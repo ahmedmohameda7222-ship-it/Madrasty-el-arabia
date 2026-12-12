@@ -397,12 +397,13 @@ class CommunicationVisualTest {
                 explicit.assertIsDisplayed().assert(hasClickAction())
                 actions(labels, false)
                 val movement = androidx.compose.ui.geometry.Offset(12f * density, 0f)
-                for (kind in listOf("move", "second", "cancel")) {
+                for (kind in listOf("move", "vertical", "second", "cancel")) {
                     owner.performTouchInput {
                         down(0, center)
                         advanceEventTime(30)
                         when (kind) {
                             "move" -> moveTo(0, center + movement)
+                            "vertical" -> moveTo(0, center - androidx.compose.ui.geometry.Offset(0f, movement.x))
                             "second" -> down(1, center - movement)
                             "cancel" -> cancel()
                         }
@@ -419,6 +420,9 @@ class CommunicationVisualTest {
                 actions(labels, true)
                 dismiss(labels)
                 explicit.performTouchInput { click() }
+                actions(labels, true)
+                dismiss(labels)
+                explicit.performClick() // Actual semantics action, not the long-press gesture.
                 actions(labels, true)
                 dismiss(labels)
             }
