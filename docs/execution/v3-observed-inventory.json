@@ -386,7 +386,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T04-04",
-      "detail": "Branch evidence includes R196/R200 dual-role Profile and clean root reselection, Native compact Profile/Gradebook Back, N14 exact scoped routes, real Web Class/Bank/tariff/payer/invoice-correction/roster-transfer and R278 Native Bank at both 320/390. All 97 inherited IDs classified without conflating routing with runtime. Distinct dirty exits such as teacher assignment, rollover, withdrawal and other owner-specific activity remain."
+      "detail": "Prior exact guards remain. Also reused actual all-profile Transfer Close, Rollover and Teacher advanced callers; three signed roster Withdrawal Close/Keep/Discard profiles passed a295173 / 49037011940. Direct different editor/row replacement is a distinct source path, not covered by Close; other frozen guard owners and final remain open."
     },
     {
       "status": "known-missing-verification",
@@ -401,7 +401,7 @@
     {
       "status": "known-missing-verification",
       "id": "G5",
-      "detail": "R121 generic compact wheel, R280 exact WD paired, and R297 WA trusted movement paired all prove only Gradebook. WA p95 deliberate move→scroll 33.5ms in four runs, zero missed, persistent raw down-to-frame reported independently. WI trusted touch and actual native counterparts, other frozen workloads and Final remain open."
+      "detail": "Existing measured WD/WA Gradebook input slices remain. Standalone Native 49036378253 on both widths passed true signed auth, pinned baseline product build and real localized 140-pupil pagination, then stopped at pre-measurement Espresso keyboard setup. Exact steady actual-window keyboard setup e40345d is being retried on both widths; neither diagnostic can qualify the gate. WI trusted touch, all other required paired and current final workloads remain."
     },
     {
       "status": "existing-pass-awaiting-mapping",
@@ -409,9 +409,9 @@
       "detail": "Ordinary historical green performance jobs need exact sample, fixture and registry matching; reuse R05/R07 qualifying public lab slices and R121 generic 390px roster mouse pairs without awarding desktop, touch, native or other owners."
     },
     {
-      "status": "known-missing-verification",
+      "status": "failed-retest-pending",
       "id": "UI-T09-11",
-      "detail": "WI/WA/WD exact held forbidden read-revocation and permitted pickers passed; Native real expiry during held media upload passed its narrower scope. Same pending-data revocation/authority path and other actual session surfaces not conflated."
+      "detail": "All three signed Web exact held forbidden read-revocation and permitted pickers passed; Native expiry during held media upload previously passed its narrower scope. Both 2ee5a23 real Android Report runs retained former child identity semantics after authoritative revocation; scoped fail-closed revalidation b89752a is awaiting exact both-width runtime, not a pass."
     },
     {
       "id": "UI-T01-01",
@@ -421,12 +421,22 @@
     {
       "id": "UI-T12-13",
       "status": "known-missing-verification",
-      "detail": "Signed real Native confirmed zero and negative Cashbook, Web Academic Report, Work Queue, finance values and chart design evidence are mapped. Frozen D14 annotated initial/changed-series motion trace, common axis with two nonzero magnitudes, quiet unchanged refresh, and applicable Attendance/dashboard/Gradebook/RecordPayment literal/no-roll comparisons are not established. Remains partial; no invented Native chart."
+      "detail": "Genuine grouped D14 Finance visualization on all three Web adapters verified first/period animation, quiet refresh and immediate Reduce; exact signed WF-007 Gradebook zero versus null/blank all three Web profiles and Native A390, signed Native Attendance 1/3 and zero and distinct Finance Cashbook cases are separate. Unreviewed exact finance/invoice/other owner modes and same-current-final mapping remain; no invented Native chart."
     },
     {
       "id": "UI-T07-07",
-      "status": "known-missing-verification",
-      "detail": "Actual Web Calendar remove all three signed profiles got 24 corner radii, 12 action gap, safe focus, no mutation on Cancel and one authentic delete. Explicit guarded Profile modal shape, priority and named action still need signed tests on Web and Native; old profile behavior already approved."
+      "status": "failed-retest-pending",
+      "detail": "Actual Web Calendar remove all three signed profiles got 24 corner radii, 12 action gap, safe focus, no mutation on Cancel and one authentic delete. Web Profile geometry passed all three; actual Native German Profile discard dialog displayed Arabic on both widths at 2ee5a23, scoped fix b89752a now pending exact runtime on both. Later priority/focus/geometry remains unverified until the actual controls are reached."
+    },
+    {
+      "id": "UI-T11-09",
+      "status": "failed-retest-pending",
+      "detail": "Signed secure Native A390 and Web Android/Desktop known 8s playback reached genuine Pause/Seek/progression and explicit secure Stop as applicable. WI signed media reports actual 0.051s seekable versus verified 8s bytes; scoped cloud WPE isolated component and all six loopback transport variations work, not equivalent to the hosted signed case."
+    },
+    {
+      "id": "UI-T07-05",
+      "status": "failed-retest-pending",
+      "detail": "Existing actual Inbox edge is preserved. Signed Conversation WI staged real Reply but retained open popup; Android Web timestamp hit height was 44px against 48. Scoped app fixes and truly short Desktop fixture are being retried; Native signed actual popup measurement is independent. Do not equate any with full owner coverage."
     }
   ]
 }

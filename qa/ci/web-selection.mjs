@@ -411,6 +411,10 @@ const lanes=Object.freeze({
       requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/roster-transfer-dirty-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  'roster-dirty-action-switch-web':lane('chromium',[{
+    ...run('ui-roster-dirty-action-switch.spec.ts',undefined,{QA_V3_ROSTER_DIRTY_SWITCH_ADAPTER:'web'},'off'),
+    requiredPngs:['staged','guard','kept','withdrawal'].map(stage=>`qa-artifacts/ui-after/roster-dirty-action-switch-web-${stage}.png`),
+  }],{trace:'off'}),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'roster-withdrawal-dirty-exit-'+adapter,lane(engine,[{
       ...run('ui-roster-withdrawal-dirty-exit.spec.ts',undefined,{QA_V3_ROSTER_WITHDRAWAL_DIRTY_ADAPTER:adapter},'off'),

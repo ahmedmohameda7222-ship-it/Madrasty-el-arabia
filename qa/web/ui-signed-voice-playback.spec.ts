@@ -106,6 +106,72 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
     expect(downloaded.length).toBe(raw.length);
     expect(hash(downloaded)).toBe(hash(raw));
     expect(downloaded.readUInt32LE(40)/(downloaded.readUInt32LE(24)*2)).toBe(seconds);
+    // Diagnostic only, after the real signed WI player has failed its unchanged
+    // oracle. No app content, authorized route, cookie, player source, or
+    // provider response is modified. The comparison pages are inert.
+    async function diagnoseWebKitMedia(locale:"de"|"ar",appPage:import("@playwright/test").Page){
+      const modes=["app-signed-bytes","inert-routed","inert-unrouted"] as const;
+      const results=await Promise.all(modes.map(async mode=>{
+        const isolated=mode==="app-signed-bytes"?null:await browser.newContext({
+          ...browserOptionsFor("ios"),baseURL:localOrigin,serviceWorkers:"block",
+        });
+        try{
+          const probe=isolated?await isolated.newPage():appPage;
+          if(isolated){
+            await isolated.addCookies([{name:"madrasty-session",value:recipient.token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+            if(mode==="inert-routed")await isolated.route(()=>true,route=>route.continue());
+            const asset=await probe.goto("/manifest.webmanifest",{waitUntil:"domcontentloaded",timeout:6_000});
+            if(asset?.status()!==200||new URL(probe.url()).origin!==localOrigin)return {mode,stage:"inert-origin"};
+            await probe.setContent("<button>Play protected diagnostic</button><button>Play blob diagnostic</button>",{timeout:4_000});
+          }
+          const outcome=await probe.evaluate(async ({path,size,sha,control})=>{
+            const response=await fetch(path,{credentials:"same-origin",redirect:"error",cache:"no-store",
+              signal:AbortSignal.timeout(5_000)});
+            const bytes=await response.arrayBuffer();
+            const actualSha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),
+              value=>value.toString(16).padStart(2,"0")).join("");
+            const summary={status:response.status,bytes:bytes.byteLength,shaMatches:actualSha===sha,
+              secure:isSecureContext,contentType:response.headers.get("content-type")==="audio/wav",
+              length:Number(response.headers.get("content-length")??"NaN"),metaLength:Number(response.headers.get("media-content-length")??"NaN")};
+            if(!control||response.status!==200||bytes.byteLength!==size||actualSha!==sha)return summary;
+            const source=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));
+            const samples:{kind:string;event:string;duration:number;position:number;ready:number;error:number|null}[]=[];
+            const targets=[["protected",path],["blob",source]] as const;
+            for(const [kind,url] of targets){
+              const audio=document.createElement("audio");
+              const sample=(event:string)=>{if(samples.filter(row=>row.kind===kind).length>=16)return;
+                samples.push({kind,event,duration:audio.duration,position:audio.currentTime,ready:audio.readyState,error:audio.error?.code??null});};
+              for(const event of ["loadedmetadata","durationchange","playing","timeupdate","ended","stalled","error"])
+                audio.addEventListener(event,()=>sample(event));
+              audio.preload="none";audio.src=url;document.body.appendChild(audio);
+              document.querySelectorAll("button")[kind==="protected"?0:1].addEventListener("click",()=>{
+                document.querySelectorAll("audio").forEach(candidate=>{if(candidate!==audio)candidate.pause();});
+                void audio.play().catch(()=>sample("play-rejected"));
+              });
+            }
+            Reflect.set(window,"__qaWiTransportProbe",{samples,source});
+            return summary;
+          },{path:mediaPath,size:raw.length,sha:hash(raw),control:!!isolated});
+          if(!isolated)return {mode,outcome};
+          if(outcome.status===200&&outcome.shaMatches&&outcome.bytes===raw.length){
+            for(const kind of ["protected","blob"]){
+              await probe.getByRole("button",{name:"Play "+kind+" diagnostic",exact:true}).click({timeout:4_000});
+              // Time-box only diagnostic playback; these durations cannot satisfy the main test.
+              await probe.waitForTimeout(1150);
+            }
+          }
+          const samples=await probe.evaluate(()=>{
+            const data=Reflect.get(window,"__qaWiTransportProbe");
+            if(!data)return [];
+            URL.revokeObjectURL(data.source);
+            return data.samples;
+          });
+          return {mode,outcome,samples};
+        }catch(error){return {mode,stage:"probe-failed",type:error instanceof Error?error.name:"unknown"};}
+        finally{await isolated?.close().catch(()=>{});}
+      }));
+      console.error("WI signed voice transport comparison "+locale+": "+JSON.stringify(results));
+    }
     const observations=[];
     for(const locale of ["de","ar"] as const){
       const ctx=await browser.newContext({...browserOptionsFor(adapter),baseURL:localOrigin,serviceWorkers:"block"});
@@ -226,6 +292,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
             console.error("Signed voice phase "+locale+"/"+phase+": "+JSON.stringify({
               state:result,events:await readEvents(),mediaResponses,mediaRequestsFailed,unexpectedWrites:unexpectedWrites.slice(0,5),allowedAckRequests,successfulAcks,ackFailures,
             }));
+            if(adapter==="ios"&&phase==="playing")await diagnoseWebKitMedia(locale,page).catch(()=>{});
             throw error;
           }
           return result!;

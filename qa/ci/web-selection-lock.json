@@ -731,6 +731,9 @@
   "roster-transfer-dirty-exit-web": [
     "f4e8f286395714cb91eb4e9708df399c5112632a6e2d8e6ad2231ecae0890374"
   ],
+  "roster-dirty-action-switch-web": [
+    "5485e18fc32ebd00b2b39aa37a72aba140f9590819f50efc88827d43c88bdfed"
+  ],
   "roster-withdrawal-dirty-exit-android": [
     "44905e225152503c8581b19a53b1ec31fd85d55f647d249480abcb72aee2adcc"
   ],
