@@ -146,3 +146,15 @@
 .teacher-gradebook .teacher-gradebook-entry>label{min-inline-size:min(100%,72px)}
 .teacher-gradebook .teacher-gradebook-entry input{min-block-size:48px;text-align:end;font-variant-numeric:tabular-nums}
 @media (max-height:430px){.teacher-gradebook-save{position:static}}
+
+/* The German labels have different minimum widths. Let each segment
+   preserve whole words at compact iOS widths instead of forcing equal tracks. */
+@media (max-width: 359px) {
+  .school-shell[data-platform="ios"][data-persona="teacher"] .teacher-academic-switch:lang(de) {
+    grid-template-columns: repeat(2, minmax(min-content, 1fr));
+  }
+  .school-shell[data-platform="ios"][data-persona="teacher"] .teacher-academic-switch:lang(de) > button {
+    overflow-wrap: normal;
+    padding-inline: 5px;
+  }
+}

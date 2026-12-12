@@ -8,9 +8,9 @@ import {localOrigin,performanceProduction} from "../support/target";
 const german="Unterrichtsdokumentation";
 const compoundBoundary="Unterrichts".length;
 
-async function expectSemanticCompound(locator:Locator){
+async function expectGermanLabel(locator:Locator,accessibleName:string,lineBoundary:number){
   await expect(locator).toBeVisible();
-  await expect(locator).toHaveAccessibleName(german,{exact:true});
+  await expect(locator).toHaveAccessibleName(accessibleName,{exact:true});
   // Test line fragments as well as character rows. WPE can give isolated
   // characters no advance; that alone is not proof of clipping. The enclosing
   // full fragment still has to paint inside the visible label.
@@ -49,8 +49,8 @@ async function expectSemanticCompound(locator:Locator){
     };
   });
   const evidence=JSON.stringify(layout);
-  expect(layout.text).toBe(german);
-  expect([[0],[0,compoundBoundary]],`only the real German compound boundary may start a second line; ${evidence}`).toContainEqual(layout.starts);
+  expect(layout.text).toBe(accessibleName.replace(/\s/g,""));
+  expect([[0],[0,lineBoundary]],`only the intended German word boundary may start a second line; ${evidence}`).toContainEqual(layout.starts);
   expect(layout.outside,`no painted German glyph may extend outside its label or viewport; ${evidence}`).toEqual([]);
   expect(layout.linesInside,`each German line must have a positive, contained paint fragment; ${evidence}`).toEqual(layout.starts.map(()=>true));
 }
@@ -99,8 +99,16 @@ test("Teacher Academics phone visual polish keeps German labels whole and Arabic
           await expect(page.locator(".school-shell")).toHaveCSS("background-color",adapter==="ios"?"rgb(0, 0, 0)":"rgb(18, 18, 18)");
           expect(await page.getByRole("main").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
         }else{
-          await expectSemanticCompound(segment);
-          await expectSemanticCompound(panelHeading);
+          const adjacentName="Bewertete Aktivitäten";
+          const adjacent=page.getByRole("button",{name:adjacentName,exact:true});
+          await expectGermanLabel(segment,german,compoundBoundary);
+          await expectGermanLabel(adjacent,adjacentName,"Bewertete".length);
+          await expectGermanLabel(panelHeading,german,compoundBoundary);
+          for(const control of [segment,adjacent]){
+            const box=await control.boundingBox();
+            expect(box?.width??0).toBeGreaterThanOrEqual(adapter==="ios"?44:48);
+            expect(box?.height??0).toBeGreaterThanOrEqual(adapter==="ios"?44:48);
+          }
         }
         await page.screenshot({path:`${sink}/teacher-academics-${adapter}-${locale}-${theme}-${width}.png`,animations:"disabled"});
       }finally{await context.close();}
