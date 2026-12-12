@@ -883,20 +883,32 @@ class AuthenticatedJourneyTest {
                 waitForText("Bewertungsliste")
                 compose.waitUntil(25_000){compose.onAllNodes(scoreMatcher).fetchSemanticsNodes().size==1}
                 val score=compose.onNode(scoreMatcher)
-                score.performScrollTo().performTextReplacement("7")
+                score.performScrollTo().performClick()
+                score.assertIsFocused()
+                score.performTextInput("7")
                 score.assertTextContains("7")
-                if(android.os.Build.VERSION.SDK_INT>=30){
-                    compose.runOnIdle{android.view.inspector.WindowInspector.getGlobalWindowViews()
-                        .firstOrNull{it.hasWindowFocus()}?.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
-                }
+                val bulk=compose.onNode(hasClickAction() and hasText("Ausgewählte Punkte speichern",substring=false))
+                bulk.assertIsDisplayed().assertIsEnabled()
+                awaitFocusedImeHidden()
                 val gradeBack=compose.onNode(hasClickAction() and hasText("Zurück",substring=false))
-                gradeBack.assertIsDisplayed().performClick()
-                waitForText("Ungespeicherte Änderungen verwerfen?")
+                val confirm=hasText("Ungespeicherte Änderungen verwerfen?",substring=false) and hasAnyAncestor(isDialog())
+                fun expectGradeGuard(){
+                    gradeBack.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                    try{
+                        compose.waitUntil(7_500){compose.onAllNodes(confirm,useUnmergedTree=true).fetchSemanticsNodes().size==1}
+                    }catch(problem:Throwable){
+                        runCatching{captureProfile("teacher-de-light-gradebook-guard-failure",fullWindow=true)}
+                        throw AssertionError("Gradebook Back after enabled bulk draft: editor="+
+                            compose.onAllNodes(scoreMatcher).fetchSemanticsNodes().size+
+                            ", dialogs="+compose.onAllNodes(isDialog()).fetchSemanticsNodes().size,problem)
+                    }
+                }
+                captureProfile("teacher-de-light-gradebook-before-exit")
+                expectGradeGuard()
                 click("Abbrechen",dialog=true)
                 score.performScrollTo().assertTextContains("7")
                 captureProfile("teacher-de-light-gradebook-dirty-kept")
-                gradeBack.assertIsDisplayed().performClick()
-                waitForText("Ungespeicherte Änderungen verwerfen?")
+                expectGradeGuard()
                 click("Änderungen verwerfen",dialog=true)
                 waitForText("Hausaufgaben korrigieren")
                 assertTrue(gradeRows().all{it.isNull("score")})
