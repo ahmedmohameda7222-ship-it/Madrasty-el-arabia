@@ -30,7 +30,7 @@ import { NotificationLink } from "@/features/comms/NotificationCenter";
 const roleTab: Record<Persona, Destination> = { admin: "students", teacher: "attendance", guardian: "children" };
 const childScope = z.uuid();
 
-export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction }: { roleAction?:ReactNode; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
+export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, compactTitle }: { compactTitle?:string; roleAction?:ReactNode; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
   const text = dictionary(locale);
   const account = useRef<HTMLDialogElement>(null);
   const profileLabel = locale==="ar"?"الملف الشخصي":"Profil";
@@ -43,7 +43,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
     <header className="school-header">
       <Link className="brand" href={brandHref ?? `/${locale}`} aria-label={text.school} title={text.school}>
         <Image src="/school-192.png" alt="" width={44} height={44} />
-        <span>{text.school}</span>
+        {compactTitle?<span className="shell-brand-labels"><span className="shell-brand-name">{text.school}</span><span className="shell-compact-title" aria-hidden="true" dir="auto">{compactTitle}</span></span>:<span>{text.school}</span>}
       </Link>
       {contextualBack && <div className="school-header-context">{contextualBack}</div>}
       <div className="header-actions">
@@ -164,6 +164,40 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
     pathname === `/${locale}/directory` || pathname === `/${locale}/account/preferences`;
   const screenMode = useScreenMode();
   const showTabs = screenMode==="root" || screenMode==="browse";
+  // Mirror the visible heading only for supported list roots, never an editor.
+  // The actual heading remains accessible and the mirror is never persisted.
+  const [collapsedHeading,setCollapsedHeading]=useState<{path:string;title:string}>();
+  const collapseSelector=screenMode==="root"
+    ? pathname===root+"/home" ? ":scope > h1.home-timed-greeting"
+    : pathname===root+"/students" ? ".family-workspace-heading h1"
+    : pathname===root+"/messages" ? ".comms-hub-heading h1"
+    : pathname===root+"/more" ? ":scope > h1" : undefined
+    : undefined;
+  useLayoutEffect(()=>{
+    const area=main.current,node=shell.current;
+    if(!area||!node||!collapseSelector||node.dataset.platform!=="ios"){setCollapsedHeading(undefined);return;}
+    const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+    let heading:HTMLElement|null=null;
+    const update=()=>{
+      if(!heading)return;
+      const progress=Math.max(0,Math.min(1,area.scrollTop/52));
+      const value=media.matches?(progress>=1?1:0):progress;
+      node.style.setProperty("--shell-title-progress",String(value));
+    };
+    const identify=()=>{
+      const next=area.querySelector<HTMLElement>(collapseSelector);
+      if(heading!==next){heading?.removeAttribute("data-shell-large-title");heading=next;heading?.setAttribute("data-shell-large-title","true");}
+      const title=heading?.textContent?.trim()??"";
+      setCollapsedHeading(previous=>title?(previous?.path===pathname&&previous.title===title?previous:{path:pathname,title}):undefined);
+      if(!heading)node.style.removeProperty("--shell-title-progress");else update();
+    };
+    identify();
+    const observer=new MutationObserver(identify);
+    observer.observe(area,{childList:true,subtree:true,characterData:true});
+    area.addEventListener("scroll",update,{passive:true});
+    media.addEventListener("change",update);
+    return ()=>{observer.disconnect();area.removeEventListener("scroll",update);media.removeEventListener("change",update);heading?.removeAttribute("data-shell-large-title");node.style.removeProperty("--shell-title-progress");};
+  },[collapseSelector,pathname,search,actor.accountId,actor.sessionId,actor.persona]);
   const onProfile=pathname===`/${locale}/account/profile`;
   const onPreferences=pathname===`/${locale}/account/preferences`;
   const onNotifications=pathname===`${root}/more/notifications`;
@@ -377,7 +411,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       }}>{roleName(role)}</button>)}
     </dialog>
   );
-  const header = <SchoolHeader roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}><NotificationLink locale={locale} returnTo={guardian?(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:""))):undefined}/></SchoolHeader>;
+  const header = <SchoolHeader compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}><NotificationLink locale={locale} returnTo={guardian?(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:""))):undefined}/></SchoolHeader>;
   return (
     <div ref={shell} className="school-shell" data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>

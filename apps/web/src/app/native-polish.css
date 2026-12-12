@@ -825,3 +825,21 @@
 
 /* School-year selection is a full-sized native control. */
 .report-year-select { min-height: 44px; flex: 1 1 0; inline-size: 0; max-inline-size: 100%; }
+
+/* B02: iOS list roots retain a single accessible heading and a stable compact toolbar. */
+.shell-compact-title { display:none; }
+@media (max-width:959px) {
+  .school-shell[data-platform="ios"] > .school-header .brand .shell-brand-labels {
+    display:grid; min-inline-size:0; align-items:center; white-space:normal;
+  }
+  .school-shell[data-platform="ios"] > .school-header .shell-brand-labels > span { grid-area:1/1; }
+  .school-shell[data-platform="ios"] > .school-header .shell-brand-labels > .shell-brand-name { opacity:calc(1 - var(--shell-title-progress,0)); }
+  .school-shell[data-platform="ios"] > .school-header .shell-brand-labels > .shell-compact-title {
+    display:block; font-size:17px; line-height:23px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    opacity:var(--shell-title-progress,0); transform:translateY(calc(4px * (1 - var(--shell-title-progress,0))));
+  }
+  .school-shell[data-platform="ios"] .school-content [data-shell-large-title] { font-size:34px; line-height:41px; opacity:calc(1 - var(--shell-title-progress,0)); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .school-shell .shell-compact-title { transform:none!important; }
+}
