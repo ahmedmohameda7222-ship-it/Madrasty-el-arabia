@@ -51,8 +51,9 @@ test("UI-T08-04 actual Calendar shared Save press paints promptly, cancels and l
     await page.getByRole("button",{name:new RegExp("^"+date.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"))}).tap();
     const reason=page.getByRole("textbox",{name:"Grund / Notiz",exact:true});
     const save=page.getByRole("button",{name:"Änderung speichern",exact:true});
-    const free=page.getByRole("button",{name:/Unterricht fällt aus/});
-    const teaching=page.getByRole("button",{name:/Unterricht findet statt/});
+    const dayChoices=page.getByRole("group",{name:"Was soll an diesem Tag gelten?",exact:true});
+    const free=dayChoices.getByRole("button",{name:/Unterricht fällt aus$/});
+    const teaching=dayChoices.getByRole("button",{name:/Unterricht findet statt$/});
     await expect(reason).toBeVisible();
     await expect(save).toHaveClass(/\bnative-button\b/);
     await expect(save).toBeDisabled();
