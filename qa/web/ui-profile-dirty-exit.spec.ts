@@ -68,3 +68,56 @@ test("UI-T04-04 own Profile guards supported exits with no persisted edit",async
   expect(await read()).toEqual(before);
  }finally{await school.close();}
 });
+
+test("UI-T04-05 pending Profile save blocks shell Back until the real write resolves",async({page,context})=>{
+ test.setTimeout(75_000);
+ const school=schoolFixtures();
+ let release=()=>{};
+ try{
+  await school.seed();
+  const token=await school.bearer("guardian-de","guardian");
+  await context.addCookies([
+    {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+    {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
+  ]);
+  const path="/account/profile";
+  const read=async()=> (await fixtureApi(school,path,{token,persona:"guardian"})).payload.data;
+  const before=await read();
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  let writes=0;
+  await context.route(localOrigin+"/api/v1"+path,async route=>{
+    if(route.request().method()==="PATCH"){writes++;await held;}
+    await route.continue();
+  });
+  await page.goto("/de/account/profile?returnTo=%2Fde%2Fschool%2Fhome",{timeout:25_000});
+  await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
+  const old=page.url();
+  const main=page.locator("#school-content");
+  await main.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
+  const phone=main.locator('input[name="phone"]');
+  const staged="+491700000072";
+  await phone.fill(staged);
+  const save=main.getByRole("button",{name:"Speichern",exact:true});
+  const started=page.waitForRequest(request=>new URL(request.url()).pathname==="/api/v1"+path&&request.method()==="PATCH");
+  await save.click();
+  await started;
+  await expect(main.getByRole("button",{name:"Abbrechen",exact:true})).toBeDisabled();
+  const back=page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first();
+  await back.click();
+  await expect(page).toHaveURL(old);
+  await expect(phone).toHaveValue(staged);
+  await expect(main.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true})).toHaveCount(0);
+  expect(await read()).toEqual(before);
+  expect(writes).toBe(1);
+  mkdirSync("qa-artifacts/ui-after",{recursive:true});
+  await page.screenshot({path:"qa-artifacts/ui-after/profile-save-held-desktop.png",animations:"disabled"});
+  const finished=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1"+path&&response.request().method()==="PATCH");
+  release();
+  expect((await finished).ok()).toBe(true);
+  await expect(phone).toHaveCount(0);
+  expect((await read()).guardian.phone).toBe(staged);
+  await back.click();
+  await expect(page).toHaveURL(/\/de\/school\/home$/,{timeout:20_000});
+  expect(writes).toBe(1);
+ }finally{release();await school.close();}
+});
