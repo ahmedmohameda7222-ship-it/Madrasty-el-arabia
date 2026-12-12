@@ -5,7 +5,7 @@ import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { fixtureEmail, localOrigin } from "../support/target";
+import { localOrigin } from "../support/target";
 
 test.use({
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
@@ -114,25 +114,41 @@ test("UI-T04-05 pending attendance open defers an available role exit without a 
   try{
     await school.seed();
     const admin=await school.bearer("admin","admin");
-    const {apple}=await setUpCalendar(school,admin);
-    const teacher=await school.bearer("teacher","teacher");
-    const match=(await fixtureApi(school,"/staff/admin-candidates?q="+encodeURIComponent(fixtureEmail(school.run,"teacher")),{token:admin,persona:"admin"})).payload.data;
-    expect(match).toHaveLength(1);
-    await fixtureApi(school,`/staff/${match[0].accountId}/admin-membership`,{token:admin,persona:"admin",method:"PATCH",key:randomUUID(),
-      body:{enabled:true,revision:match[0].revision}});
+    const {year,ids,command}=await setUpCalendar(school,admin);
+    // Administrative membership deliberately removes teaching scope; use the
+    // real supported Teacher/Guardian combination and an assigned class.
+    const staff=(await fixtureApi(school,"/school/staff",{token:admin,persona:"admin"})).payload.data;
+    const dual=staff.find((member:{accountId:string})=>member.accountId===ids["dual-role"]);
+    expect(dual).toBeTruthy();
+    const classroom=await command("/school/classes","pending-role-class",{
+      yearId:year.id,code:"QA_ROLE",nameAr:"فصل اختبار الأدوار",nameDe:"QA Rollenklasse",capacity:6,
+    });
+    await command(`/school/classes/${classroom.id}/assignments`,"pending-role-teacher",{
+      staffId:dual.id,kind:"primary",subjectId:null,from:schoolClock.startsOn,untilExclusive:schoolClock.endsExclusive,
+      capabilities:["attendance.read","attendance.mark","attendance.approve"],
+    });
+    await command(`/school/classes/${classroom.id}/enrollments`,"pending-role-roster",{
+      studentIds:[ids.revoked],from:schoolClock.startsOn,revision:classroom.revision,
+    });
+    const teacher=await school.bearer("dual-role","teacher");
+    const session=(await fixtureApi(school,"/auth/session",{token:teacher})).payload.data;
+    expect(session.personas.sort()).toEqual(["guardian","teacher"]);
+    if(session.activePersona!=="teacher")await fixtureApi(school,"/auth/persona",{
+      token:teacher,persona:session.activePersona,method:"POST",body:{persona:"teacher"},
+    });
     const actor={token:teacher,persona:"teacher"} as const;
     const day=schoolClock.nextMonth+"-23";
-    const path=`/attendance/classes/${apple.id}/days/${day}`;
+    const path=`/attendance/classes/${classroom.id}/days/${day}`;
     expect((await fixtureApi(school,path,actor)).payload.data.state).toBe("unstarted");
     await context.addCookies([
       {name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},
       {name:"madrasty-csrf",value:randomUUID().replaceAll("-","").repeat(2),url:localOrigin,sameSite:"Lax"},
     ]);
-    await page.goto(`/de/school/attendance?date=${day}&class=${apple.id}`);
+    await page.goto(`/de/school/attendance?date=${day}&class=${classroom.id}`);
     const url=page.url();
     const account=page.getByRole("button",{name:"Profil",exact:true});
     const menu=page.getByRole("dialog",{name:"Profil",exact:true});
-    const otherRole=menu.getByRole("button",{name:"Zur Verwaltung wechseln",exact:true});
+    const otherRole=menu.getByRole("button",{name:"Zur Ansicht für Elternteil wechseln",exact:true});
     await account.click();
     await expect(otherRole).toBeEnabled();
     await menu.getByRole("button",{name:"Schließen",exact:true}).click();
@@ -169,7 +185,7 @@ test("UI-T04-05 pending attendance open defers an available role exit without a 
     await expect(page.getByRole("heading",{name:"Anwesenheitsentwurf",exact:true})).toBeVisible();
     const result=(await fixtureApi(school,path,actor)).payload.data;
     expect(result.state).toBe("open");
-    expect(result.counts.unmarked).toBe(2);
+    expect(result.counts.unmarked).toBe(1);
     expect(opens).toBe(1);
   }finally{release();await school.close();}
 });
