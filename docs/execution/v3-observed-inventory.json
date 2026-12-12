@@ -208,7 +208,7 @@
     {
       "status": "known-missing-verification",
       "id": "G5",
-      "detail": "One actual same-runner pair is captured (both p95 17.3ms); a second counterordered pair, all other G5 workloads and final exact-candidate proof remain open."
+      "detail": "R121 completed two compatible same-runner roster pairs, p95 17.2ms baseline vs 17.1ms candidate in each and no missed frames. Other G5 workloads and exact final-candidate evidence remain open."
     },
     {
       "status": "known-missing-verification",

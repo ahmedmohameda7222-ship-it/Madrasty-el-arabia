@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+
+const read=path=>JSON.parse(readFileSync(path,'utf8'));
+test('guard work accounts for all exact direct consumers without treating inherited source as passing',()=>{
+  const plan=read('docs/superpowers/plans/native-ui-v3-task-registry.json');
+  const scope=read('docs/execution/v3-vertical-guard-consumers.json');
+  const observations=read('docs/execution/v3-observed-case-map.json');
+  assert.equal(scope.mode,'direct-branch-observations-only');
+  assert.deepEqual(Object.keys(scope.cases),['UI-T04-04','UI-T04-05']);
+  for(const [id,value] of Object.entries(scope.cases)){
+    const rows=plan.consumer_bindings.filter(row=>row.case_ids.includes(id));
+    const direct=rows.filter(row=>row.direct_case_ids.includes(id)).map(row=>row.file_id).sort();
+    assert.deepEqual(Object.keys(value),['observed','open']);
+    assert.deepEqual([...Object.keys(value.observed),...Object.keys(value.open)].sort(),direct);
+    assert.deepEqual([direct.length,rows.length-direct.length],id==='UI-T04-04'?[8,97]:[13,12]);
+    assert.ok([...Object.values(value.observed),...Object.values(value.open)].every(note=>typeof note==='string'&&note.length>10));
+    assert.ok(observations.partial[id] || observations.branchClosed[id]);
+    if(Object.keys(value.open).length){
+      assert.ok(observations.partial[id]);
+      assert.ok(!observations.branchClosed[id]);
+    }
+  }
+});

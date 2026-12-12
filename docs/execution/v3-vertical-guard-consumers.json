@@ -1,0 +1,38 @@
+{
+  "mode": "direct-branch-observations-only",
+  "cases": {
+    "UI-T04-04": {
+      "observed": {
+        "WF-007": "Bulk and individual dirty grades, three Web adapters, R80/R108. Clause alignment still pending.",
+        "WF-013": "R86/R113 per-date/class draft preservation and authoritative Save on three Web adapters.",
+        "WF-056": "R117 and R120/R124 compiled edit plus internal and shell Back across all three adapters. Chromium actual unload, WebKit existing cancelable listener observation only.",
+        "AK-010": "R99 bulk and R114/R122 individual exact 320/390, focused draft after cancel and no writes on discard.",
+        "AK-019": "R99 320/390 unsaved row and exact Back restoration under existing offline draft policy."
+      },
+      "open": {
+        "AK-064": "Shell inherited Back guard integration visible; exact supported tab and root reselection trace not yet mapped.",
+        "WF-042": "R127 direct dirty pre-submit payment (unlike pending submit) is running; true draft cancel and correct invoice return not verified.",
+        "WU-013": "Actual Profile shell Back proven across adapters; tab/reselection applicability and source-equivalent state bindings remain."
+      }
+    },
+    "UI-T04-05": {
+      "observed": {
+        "WF-013": "R102 actual dual-role Teacher pending sheet-open guard with unchanged active persona, then one authoritative Open; adapters distinct.",
+        "WF-018": "R63/R71/R74/R118 real protected recording, signed upload, explicit Back/directory/sibling as available; recipient playback from one authorized send.",
+        "WF-020": "R90/R94 real supported discard and R98 actual WebKit session expiry during held signed PUT.",
+        "WF-042": "R111/R115 exact simple/advanced held payment on all three adapters, and R88 real Web expired pending receipt.",
+        "AK-025": "R97 actual wide sibling and Back protected while recording/upload, then one authoritative send.",
+        "AK-049": "R64/R68 real basic and advanced pending payment both emulator widths with one authoritative completion."
+      },
+      "open": {
+        "WU-003": "Determine whether settings sheet is a supported exit for each pending consumer. Source-derived absence cannot generalize outside active task.",
+        "WU-013": "R102 role menu and WI/WA/WD busy exits scoped; exact per-consumer and variant map remains.",
+        "WF-007": "Distinct already-started eligible grade Save update and exit not established by unsaved Gradebook checks.",
+        "WF-056": "Existing profile mutation guard source is known; exact held write and supported Back or close are not evidenced.",
+        "WF-061": "Calendar busy modal close policy exists in source; actual held mutation/close and no duplicate completion need reconciliation.",
+        "AK-027": "R100 explicit discard proven. R119 definitive expiry failed UI retirement, R125 actual fix retest pending.",
+        "AK-064": "Pending native workspace Back proved in the exact task slices only. Relevant hook and authority reset remain unqualified until real expiry and other applicability match."
+      }
+    }
+  }
+}

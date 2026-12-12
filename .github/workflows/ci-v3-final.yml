@@ -72,7 +72,7 @@ jobs:
             *) exit 2 ;;
           esac
   domain-regression:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT')) }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_G5_ARCHIVE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     strategy:
@@ -95,7 +95,7 @@ jobs:
           SUITE: ${{ matrix.suite }}
         run: bash qa/ci/run-domain.sh "$SUITE"
   performance-plan:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT')) }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_G5_ARCHIVE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -270,7 +270,7 @@ jobs:
 
   dense-roster-paired:
     name: G5 same-runner dense roster pairs
-    if: github.event_name == 'push' && github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && (github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -390,7 +390,7 @@ jobs:
   require-final:
     name: Require every applicable V3 gate
     if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
-    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production]
+    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production, dense-roster-paired]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -409,6 +409,11 @@ jobs:
         with:
           name: v3-native-scope-proof-${{ github.sha }}
           path: ${{ runner.temp }}/v3-current-native-proof
+      - uses: actions/download-artifact@v4
+        with:
+          name: v3-g5-dense-roster-paired-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-current-g5-roster
+      - run: node qa/performance/verify-dense-roster-pairs.mjs "$RUNNER_TEMP/v3-current-g5-roster" 1821d9f47fffa7729badf8465ed875225d442163 "$GITHUB_SHA"
       - env:
           QA_FINAL_JOB_RESULTS: ${{ toJSON(needs) }}
           QA_FINAL_SCOPE_WEB_FILE: ${{ runner.temp }}/v3-current-web-proof/v3-web-verified.json

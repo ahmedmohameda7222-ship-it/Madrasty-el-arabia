@@ -74,7 +74,7 @@ test('dense roster pairs use one isolated worker, same exact measurement harness
   const workflow=parse(read('.github/workflows/ci-v3-final.yml','utf8'));
   const paired=workflow.jobs['dense-roster-paired'];
   assert.match(paired.if,/V3_COMPILED_G5_PAIR_PILOT/);
-  assert.doesNotMatch(paired.if,/V3_FULL_ACCEPTANCE/);
+  assert.match(paired.if,/V3_FULL_ACCEPTANCE/);
   assert.equal(paired.steps.filter(step=>step.uses==='actions/checkout@v4').length,2);
   assert.match(workflow.jobs['performance-plan'].if,/V3_COMPILED_G5_PAIR_PILOT/);
   const driver=read('qa/ci/run-dense-roster-pairs.sh','utf8');
@@ -83,7 +83,10 @@ test('dense roster pairs use one isolated worker, same exact measurement harness
   assert.match(driver,/Refusing to stop a nonmatching database container/);
   assert.match(driver,/start-stack.ps1 -Fresh/);
   assert.match(driver,/verify-dense-roster-pairs[.]mjs/);
-  assert.doesNotMatch(JSON.stringify(workflow.jobs['require-final'].needs),/dense-roster-paired/);
+  assert.ok(workflow.jobs['require-final'].needs.includes('dense-roster-paired'));
+  assert.ok(workflow.jobs['require-final'].needs.includes('performance-completeness'));
+  assert.match(JSON.stringify(workflow.jobs['require-final'].steps),/verify-dense-roster-pairs[.]mjs/);
+  assert.doesNotMatch(read('qa/ci/final-audit.mjs','utf8'),/gates.*id:.*G5/);
 });
 
 test('own-profile dirty exit is measured on its actual supported browser adapter routes',()=>{
