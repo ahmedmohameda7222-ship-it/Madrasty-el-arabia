@@ -126,6 +126,12 @@ const lanes=Object.freeze({
       requiredPngs:['held','settled'].map(state=>`qa-artifacts/ui-after/populated-pull-${adapter}-${state}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
+    'more-authorized-pull-'+adapter,lane(engine,[{
+      ...run('ui-more-authorized-pull.spec.ts',undefined,{QA_V3_MORE_PULL_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/more-authorized-pull-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
     requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],

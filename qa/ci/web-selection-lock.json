@@ -466,6 +466,12 @@
   "populated-inbox-pull-android": [
     "ce47572ec8a254854b01db53be64e4966b4ba2a7dad49c89da9a073ffc62d9eb"
   ],
+  "more-authorized-pull-android": [
+    "3fd6ab3088d4c56f7a4464e5744ff5b83470ac744c8de07dad37282c30ac7ba1"
+  ],
+  "more-authorized-pull-ios": [
+    "985af7a6c637cc1fa29cd80fe856fb00d69465a23007c7aa3cf8769c8097b47c"
+  ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
   ]

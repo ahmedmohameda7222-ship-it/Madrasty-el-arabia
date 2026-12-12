@@ -674,3 +674,12 @@ test('actual held task pull is separate from transaction-free dirty and eligible
     assert.deepEqual(target.specs[0].requiredPngs,[`qa-artifacts/ui-after/task-pending-pull-${adapter}.png`]);
   }
 });
+
+test('eligible More revalidates the actual server menu, not a second Home or Inbox reader',()=>{
+  for(const [adapter,engine] of [['android','chromium'],['ios','webkit']]){
+    const target=getWebLane('more-authorized-pull-'+adapter);
+    assert.equal(target.engine,engine);
+    assert.equal(target.specs.length,1);
+    assert.equal(target.specs[0].file,'ui-more-authorized-pull.spec.ts');
+  }
+});
