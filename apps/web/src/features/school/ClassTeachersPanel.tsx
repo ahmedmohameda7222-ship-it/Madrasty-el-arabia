@@ -1,9 +1,12 @@
 "use client";
 import {AsyncSurface} from "@/ui/AsyncSurface";
 import {ActiveTask} from "@/ui/ScreenMode";
-import {useEffect,useState,type FormEvent} from "react";
+import {NativeActionGroup,NativeButton} from "@/ui/NativeControls";
+import {NativeOverlay} from "@/ui/NativeOverlays";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import type {z} from "zod";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {
   assignmentActions,assignmentSchema,assignmentWithSubstitutesSchema,
   staffSchema,publishingOptions,type Locale,type SchoolClass,type SchoolYear,
@@ -35,7 +38,7 @@ function problem(locale:Locale,error:unknown){
 export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
  locale:Locale;schoolClass:SchoolClass;year:SchoolYear;canManage?:boolean;
 }){
- const t=copy[locale],cmd=useAdminCommand();
+ const t=copy[locale],cmd=useAdminCommand(),router=useRouter();
  const [assignments,setAssignments]=useState<Assignment[]>([]),[teachers,setTeachers]=useState<Teacher[]>([]);
  const [open,setOpen]=useState(false);
  const [teacherId,setTeacherId]=useState("");
@@ -43,6 +46,10 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
  const [start,setStart]=useState(year.startsOn),[end,setEnd]=useState(year.endsExclusive);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[reload,setReload]=useState(0);
  const [loading,setLoading]=useState(true);
+ const [advancedExit,setAdvancedExit]=useState(false);
+ const advancedTrigger=useRef<HTMLAnchorElement|null>(null);
+ const exitTitle=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+ const hasDraft=teacherId!==""||(open&&(start!==year.startsOn||end!==year.endsExclusive));
  useEffect(()=>{
   const controller=new AbortController();
   setLoading(true);
@@ -123,7 +130,25 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
   {error&&<p role="alert" className={css.error}>{error}</p>}
   {success&&<p role="status" className={css.success}>{success}</p>}
   {canManage&&<div className={css.actions}>
-    <Link className={css.smallButton} href={detailUrl}>{t.details}</Link>
+    <Link className={css.smallButton} href={detailUrl} aria-disabled={busy||undefined} onClick={event=>{
+      if(event.defaultPrevented||event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      if(busy){event.preventDefault();return;}
+      if(!hasDraft)return;
+      event.preventDefault();
+      advancedTrigger.current=event.currentTarget;
+      setAdvancedExit(true);
+    }}>{t.details}</Link>
   </div>}
+  <NativeOverlay open={advancedExit} trigger={advancedTrigger} className="scope-sheet auth-form" aria-label={exitTitle} onDismiss={()=>setAdvancedExit(false)}>
+    <h2>{exitTitle}</h2>
+    <NativeActionGroup>
+      <NativeButton autoFocus onClick={()=>setAdvancedExit(false)}>{t.cancel}</NativeButton>
+      <NativeButton variant="destructive" disabled={busy} onClick={()=>{
+        if(busy)return;
+        setAdvancedExit(false);setOpen(false);setTeacherId("");setStart(year.startsOn);setEnd(year.endsExclusive);
+        router.push(detailUrl);
+      }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+    </NativeActionGroup>
+  </NativeOverlay>
  </section>;
 }
