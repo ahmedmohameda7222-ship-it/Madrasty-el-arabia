@@ -210,10 +210,13 @@ test("announcement draft survives changing tabs without selecting recipients aut
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:admin,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/de/school/more/broadcasts");
+    await expect(page.getByRole("button",{name:"Veröffentlichte Mitteilungen",exact:true})).toHaveAttribute("aria-pressed","true");
+    await page.getByRole("button",{name:"Neue Mitteilung",exact:true}).click();
     await expect(page.getByLabel("Zielgruppe")).toHaveValue("");
     await page.getByLabel("Titel",{exact:true}).fill("Unpublished QA draft");
     await page.getByRole("button",{name:"Veröffentlichte Mitteilungen"}).click();
     await page.getByRole("button",{name:"Neue Mitteilung"}).click();
+    await expect(page.getByLabel("Zielgruppe")).toHaveValue("");
     await expect(page.getByLabel("Titel",{exact:true})).toHaveValue("Unpublished QA draft");
     await expect(page.getByRole("button",{name:"Vorschau erstellen"})).toBeDisabled();
   }finally{await school.close();}
@@ -682,12 +685,20 @@ test("first-contact attachment preserves typed text and opens the actual compose
     expect((await searched).ok()).toBe(true);
     const row=page.locator(".comms-person-row").filter({hasText:target.displayName});
     await expect(row).toHaveCount(1);
+    const header=page.locator(".school-header");
+    const account=header.getByRole("button",{name:"Profil",exact:true});
+    await account.click();
+    const accountMenu=header.getByRole("dialog",{name:"Profil",exact:true});
+    await expect(accountMenu.getByRole("link",{name:"Profil",exact:true})).toBeVisible();
+    await expect(accountMenu.getByRole("link",{name:"App-Einstellungen",exact:true})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(accountMenu).not.toBeVisible();
     await row.click();
     await expect(page.locator(".comms-first-contact")).toBeVisible();
     const firstComposer=page.locator(".comms-directory[data-compose=true] .comms-composer");
     await expect(page.locator(".school-nav")).toBeHidden();
-    await expect(page.locator(".school-header").getByRole("link",{name:"Profil",exact:true})).toBeVisible();
-    await expect(page.locator(".school-header .account-settings-action")).toBeVisible();
+    await expect(account).toHaveCount(0);
+    await expect(header.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Zurück zu Personen",exact:true})).toBeVisible();
     for(const height of [844,480]){
       await page.setViewportSize({width:390,height});

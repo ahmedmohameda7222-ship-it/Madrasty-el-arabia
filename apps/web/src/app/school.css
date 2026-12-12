@@ -647,6 +647,22 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-publish-menu-items{position:absolute;z-index:6;inset-inline-end:0;inset-block-start:calc(100% + 4px);inline-size:min(250px,calc(100vw - 48px));background:var(--card);border:1px solid var(--rule);border-radius:16px;box-shadow:0 8px 28px #0002;overflow:hidden}
 .comms-publish-menu-items a{display:flex;align-items:center;min-block-size:44px;padding:8px 14px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .comms-publish-menu-items a+a{border-block-start:1px solid var(--rule)}
+.comms-inbox-actions .comms-publish-menu-items > button.plain-button {
+  display: flex;
+  justify-content: flex-start;
+  inline-size: 100%;
+  min-block-size: 44px;
+  border-radius: 0;
+  padding-inline: 14px;
+  background: var(--card);
+  color: var(--ink);
+}
+.comms-inbox-actions .comms-publish-menu-items > button + button { border-block-start: 1px solid var(--rule); }
+.comms-inbox-actions .comms-publish-menu-items > button[aria-pressed=true] {
+  background: var(--selected-container);
+  color: var(--on-selected-container);
+  box-shadow: inset 0 0 0 2px var(--control-outline);
+}
 .comms-publications{min-inline-size:0}
 .comms-publications .comms-segments{min-inline-size:0}
 .comms-publications .comms-segments button{font-size:.875rem}
