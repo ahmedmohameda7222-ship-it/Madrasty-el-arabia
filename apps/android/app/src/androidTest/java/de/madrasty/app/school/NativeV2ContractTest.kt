@@ -304,6 +304,10 @@ class NativeV2ContractTest {
             assertEquals(WorkspacePage.Tabs, navigation.page)
             navigation.choose(SchoolTab.Children)
         }
+        // runOnIdle waits before the mutation. Observe the recomposed root
+        // and its enabled BackHandler before sending the real hardware key.
+        compose.onNodeWithText("QA tab: Children").assertExists()
+        compose.waitForIdle()
         keyBack()
         compose.waitUntil(8_000) { roots.get() == 1 }
         compose.runOnIdle {
