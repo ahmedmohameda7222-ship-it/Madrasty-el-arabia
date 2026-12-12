@@ -1,3 +1,4 @@
+import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -483,4 +484,17 @@ test('authenticated Native Home hold is distinct from ordinary callback and exac
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'home-pull-authenticated'/);
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/home-pull-authenticated\).*matrix home-pull-authenticated.*width==390.*length==1/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/homeProbe\?\.verifyCompleted/);
+});
+
+test('hosted emulator runner scripts parse line by line before a device is launched',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  for(const name of ['ordinary-emulator','authenticated-emulator']){
+    const step=jobs[name].steps.find(item=>item.uses==='reactivecircus/android-emulator-runner@v2');
+    assert.ok(step);
+    for(const line of step.with.script.split("\n").filter(value=>value.trim())){
+      const result=spawnSync('sh',['-n'],{input:line,encoding:'utf8'});
+      assert.equal(result.status,0,result.stderr);
+    }
+  }
 });
