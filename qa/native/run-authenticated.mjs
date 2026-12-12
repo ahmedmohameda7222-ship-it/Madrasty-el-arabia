@@ -59,9 +59,10 @@ const voiceExpiry=voiceVariant==="voice-expiry";
 const editorVariant=process.env.QA_NATIVE_EDITOR_VARIANT??"";
 const systemProfileBack=editorVariant==="system-profile-back";
 const rootReselect=editorVariant==="root-reselect";
+const detailReselect=editorVariant==="detail-reselect";
 assert.ok(editorVariant===""||(direct&&(
   (process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&["dirty-editors","individual-grade","system-grade-back"].includes(editorVariant))||
-  (process.env.QA_NATIVE_JOURNEY==="nativeRoleProfileGuardianGerman"&&(systemProfileBack||profilePending||rootReselect))
+  (process.env.QA_NATIVE_JOURNEY==="nativeRoleProfileGuardianGerman"&&(systemProfileBack||profilePending||rootReselect||detailReselect))
 )),"Unexpected isolated native editor variant");
 const individualGrade=editorVariant==="individual-grade";
 const systemGradeBack=editorVariant==="system-grade-back";
@@ -430,7 +431,7 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scope isolation capture");
       }
-      if(editorVariant)for(const name of rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
+      if(editorVariant)for(const name of detailReselect?["guardian-de-light-detail-reselect-before","guardian-de-light-detail-reselect-after"]:rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
         ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept",systemGradeBack?"teacher-de-light-gradebook-system-back-caller":"teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");

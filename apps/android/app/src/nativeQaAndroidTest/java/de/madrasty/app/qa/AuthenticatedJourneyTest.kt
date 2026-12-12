@@ -185,7 +185,8 @@ class AuthenticatedJourneyTest {
         val systemProfileBack=editorVariant=="system-profile-back"
         val profilePending=editorVariant=="profile-pending"
         val rootReselect=editorVariant=="root-reselect"
-        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
+        val detailReselect=editorVariant=="detail-reselect"
+        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -229,6 +230,39 @@ class AuthenticatedJourneyTest {
                 compose.runOnIdle{model.signIn(email(principal),password)}
                 compose.waitUntil(45_000){!model.pending&&model.session!=null}
                 assertEquals(persona,model.session?.actor?.persona)
+                if(detailReselect){
+                    phase="$principal actual Kinder detail reselection"
+                    val actor=requireNotNull(model.session).actor
+                    val ids=runBlocking(Dispatchers.Main.immediate){childIds(model.schoolRequest("/me/children?limit=100"))}
+                    assertEquals(setOf(id("ahmed")),ids)
+                    val tab=compose.onNode(hasClickAction() and hasText("Kinder",substring=false))
+                    tab.assertIsDisplayed().performTouchInput{click()}
+                    waitForText("Lernbericht")
+                    val original=nav.value
+                    compose.waitUntil(20_000){original.child==id("ahmed")}
+                    compose.onNodeWithText("Lernbericht",substring=false).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+                    waitForText("Schuljahr")
+                    compose.runOnIdle{
+                        assertTrue(original.page is WorkspacePage.Report)
+                        assertTrue(original.hasTabCaller())
+                    }
+                    tab.assertIsDisplayed().assertIsSelected()
+                    captureProfile("guardian-de-light-detail-reselect-before",fullWindow=true)
+                    tab.performTouchInput{click()}
+                    waitForText("Lernbericht")
+                    compose.onNodeWithText("Schuljahr",substring=false).assertDoesNotExist()
+                    tab.assertIsSelected()
+                    compose.runOnIdle{
+                        assertTrue(nav.value===original)
+                        assertEquals(WorkspacePage.Tabs,original.page)
+                        assertEquals(SchoolTab.Children,original.tab)
+                        assertEquals(id("ahmed"),original.child)
+                        assertEquals(actor,model.session?.actor)
+                        assertTrue(!original.hasTabCaller())
+                    }
+                    captureProfile("guardian-de-light-detail-reselect-after",fullWindow=true)
+                    return
+                }
                 if(rootReselect){
                     phase="$principal clean Kinder root reselection"
                     val actor=requireNotNull(model.session).actor
