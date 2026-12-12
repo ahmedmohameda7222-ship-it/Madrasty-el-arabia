@@ -9,7 +9,9 @@ const deferred=id=>({group:'cases',id,status:'owner-deferred',ownerMessage:'Sent
 const records=[deferred('UI-T03-08'),deferred('UI-T12-14'),verified('cases','UI-T04-05'),verified('scenes','S1'),verified('obligations','performance')];
 
 test('current immutable evidence and the two exact owner deferments are the only route to ready',()=>{
-  const check=(r=records)=>checkCandidateEvidence({candidate,inventory,records:r});
+  const checkedTransport=new Set(['cases:UI-T04-05','scenes:S1','obligations:performance']);
+  const check=(r=records)=>checkCandidateEvidence({candidate,inventory,records:r,hasVerifiedProof:({key,ref})=>checkedTransport.has(key)&&ref==="actions/jobs/123"});
+  assert.equal(checkCandidateEvidence({candidate,inventory,records}).ready,false,"a checkout-supplied evidence reference is not independently verified");
   assert.equal(check().ready,true);
   assert.equal(check(records.slice(0,-1)).ready,false);
   assert.equal(check([...records.slice(0,-1),verified('obligations','performance',other)]).ready,false);
@@ -60,4 +62,16 @@ test('full final is reachable before its workflow is on main, only by explicit o
   assert.ok(workflow.jobs['domain-regression'].strategy.matrix.suite.includes(opt));
   assert.ok(workflow.jobs['performance-plan'].steps.find(step=>step.id==='select').env.MODE.includes(opt));
   assert.match(workflow.jobs['require-final'].if,/^always\(\) && \(/);
+});
+
+test('explicit evidence-only branch checkpoint cannot be mistaken for full qualification',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8'));
+  const check="github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT'";
+  assert.ok(workflow.jobs['domain-regression'].if.includes(check));
+  assert.ok(workflow.jobs['performance-plan'].if.includes(check));
+  assert.equal(workflow.jobs.audit.if,undefined);
+  assert.match(workflow.jobs['require-final'].if,/V3_FULL_ACCEPTANCE/);
+  assert.doesNotMatch(workflow.jobs['require-final'].if,/V3_EVIDENCE_CHECKPOINT/);
 });

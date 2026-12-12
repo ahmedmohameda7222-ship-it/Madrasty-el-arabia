@@ -11,7 +11,9 @@ export function verifyJobResults(results,required){
   assert.ok(!gaps.length,`Required current-candidate jobs did not succeed: ${gaps.join(', ')}`);
 }
 
-export function checkCandidateEvidence({candidate,inventory,records}){
+// Only a trusted external importer may supply a proof matcher. The checked-out
+// evidence file describes assertions, but cannot certify its own artifacts.
+export function checkCandidateEvidence({candidate,inventory,records,hasVerifiedProof=()=>false}){
   assert.match(candidate,shaPattern,'candidate must be a full Git SHA');
   const groups=Object.entries(inventory);
   assert.ok(groups.length>0,'empty acceptance inventory');
@@ -28,15 +30,20 @@ export function checkCandidateEvidence({candidate,inventory,records}){
     assert.ok(!entries.has(key),`duplicate evidence entry ${key}`);
     entries.add(key);
     counts[group]??={};
-    counts[group][status]=(counts[group][status]??0)+1;
+    let counted=status;
     if(status==='owner-deferred'){
       assert.ok(group==='cases'&&physicalCases.has(id)&&ownerMessage===ownerDeferral,`invalid owner deferment ${key}`);
     }else if(status==='verified'){
-      if(!Array.isArray(evidence)||!evidence.length||!evidence.every(item=>item&&item.sha===candidate&&typeof item.ref==='string'&&item.ref.length>0&&typeof item.assertion==='string'&&item.assertion.length>0))gaps.push({key,reason:'missing-candidate-proof'});
+      const proven=Array.isArray(evidence)&&evidence.length>0&&evidence.every(item=>
+        item&&item.sha===candidate&&typeof item.ref==='string'&&item.ref.length>0&&
+        typeof item.assertion==='string'&&item.assertion.length>0&&
+        hasVerifiedProof({key,candidate,ref:item.ref,assertion:item.assertion})===true);
+      if(!proven){counted='pending-proof';gaps.push({key,reason:'missing-candidate-proof'});}
     }else{
       assert.ok(incompleteStates.has(status),`unknown evidence status for ${key}`);
       gaps.push({key,reason:status});
     }
+    counts[group][counted]=(counts[group][counted]??0)+1;
   }
   for(const key of allowed)if(!entries.has(key))gaps.push({key,reason:'unreconciled'});
   return {candidate,ready:gaps.length===0,total:allowed.size,counts,gaps};

@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/ci-v3-final.yml'
       - 'qa/ci/final-*'
+      - 'qa/ci/evidence-*.mjs'
       - 'qa/ci/*upgrade*'
       - 'qa/ci/migration-topology.test.mjs'
       - 'qa/ci/run-domain.sh'
@@ -62,6 +63,7 @@ jobs:
             *) exit 2 ;;
           esac
   domain-regression:
+    if: ${{ !(github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     strategy:
@@ -84,6 +86,7 @@ jobs:
           SUITE: ${{ matrix.suite }}
         run: bash qa/ci/run-domain.sh "$SUITE"
   performance-plan:
+    if: ${{ !(github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
