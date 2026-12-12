@@ -422,6 +422,7 @@ test('N14 native clean-root reselection uses the real authenticated compact root
   const rows=androidMatrix('root-reselect').include;
   assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'root-reselect'})));
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/root-reselect\).*matrix root-reselect.*width==320.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/root-reselect-wide\).*matrix root-reselect.*width==390.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'root-reselect'/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-light-clean-root-reselect-after/);
 });
