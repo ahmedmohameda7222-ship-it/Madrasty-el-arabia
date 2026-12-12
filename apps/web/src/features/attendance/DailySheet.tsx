@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeButton } from "../../ui/NativeControls";
 import {ActiveTask} from "@/ui/ScreenMode";
 import Link from "next/link";
 import {z} from "zod";
@@ -188,7 +189,9 @@ function Sheet({locale,classId,day,current,update}:{locale:Locale;classId:string
   const lastSync=useRef<string | undefined>(undefined);
   const [patches,setPatches]=useState<Record<string,AttendanceRow>>({});
   const [issues,setIssues]=useState<Conflict[]>([]);
-  const [pending,setPending]=useState(false);
+  const [operation,setOperation]=useState<"save"|"approve"|"other">();
+  const inFlight=useRef(false);
+  const pending=operation!==undefined;
   const [outcome,setOutcome]=useState<Outcome>();
   const [confirm,setConfirm]=useState<{
     kind:"bulk"|"approve";rows:{rowId:string;revision:number}[];approvalRevision?:number;
@@ -234,14 +237,16 @@ function Sheet({locale,classId,day,current,update}:{locale:Locale;classId:string
     });
   },[connection,pending,persona,privateDraft.ready,privateDraft.local?.sync,sheet?.id]);
 
-  async function action(operation:()=>Promise<void>){
-    setPending(true);
+  async function action(run:()=>Promise<void>,kind:"save"|"approve"|"other"="other"){
+    if(inFlight.current)return;
+    inFlight.current=true;
+    setOperation(kind);
     setOutcome(undefined);
-    try {await operation();}
+    try {await run();}
     catch(error){
       if(error instanceof ApiResponseError&&[401,403,404,409].includes(error.status))update();
       setOutcome({notice:explain(locale,error),problem:true});
-    }finally{setPending(false);setConfirm(undefined);}
+    }finally{inFlight.current=false;setOperation(undefined);setConfirm(undefined);}
   }
   function discard(id:string){
     setDrafts((current)=>{const after={...current};delete after[id];return after;});
@@ -284,7 +289,7 @@ function Sheet({locale,classId,day,current,update}:{locale:Locale;classId:string
       <div className="header-actions">
         <h2><bdi>{locale==="ar"?value.classroom.nameAr:value.classroom.nameDe}</bdi></h2>
         <bdi dir="ltr">{value.schoolDate}</bdi>
-        <button type="button" className="plain-button" disabled={pending} onClick={update}>{text.refresh}</button>
+        <button type="button" className="plain-button" disabled={pending||edits.length>0} onClick={update}>{text.refresh}</button>
       </div>
       {!value.teachingDay&&<p className="notice">{text.closed}{value.closedReason&&<> <bdi>{value.closedReason}</bdi></>}</p>}
       {value.state==="unstarted"&&<>
@@ -341,11 +346,11 @@ function Sheet({locale,classId,day,current,update}:{locale:Locale;classId:string
           </li>)}
         </ul>
         {editable&&<div className="header-actions attendance-save-actions">
-          <button type="button" className={persona==="teacher"&&approvalReady?"plain-button":"primary-button"} disabled={pending||!edits.length} onClick={()=>void action(async()=>{
+          <NativeButton variant={persona==="teacher"&&approvalReady?"secondary":"primary"} busy={operation==="save"} busyLabel={dictionary(locale).pending} disabled={pending||!edits.length} onClick={()=>void action(async()=>{
             const result=await privateDraft.send(value);
             if(result.changes)applyChanges(result.changes);
             else if(result.queued)setOutcome({notice:text.pendingSend});
-          })}>{text.save}</button>
+          }, "save")}>{text.save}</NativeButton>
           <button type="button" className="plain-button" disabled={pending||!bulk.length} onClick={()=>setConfirm({kind:"bulk",rows:bulk.map(({id,revision})=>({rowId:id,revision}))})}>{text.markAll}</button>
           {confirm?.kind==="bulk"&&<button type="button" className="plain-button" disabled={pending} onClick={()=>void action(async()=>{
             applyChanges(await command(`/attendance/sheets/${id}/mark-present`,"POST",{
@@ -356,14 +361,14 @@ function Sheet({locale,classId,day,current,update}:{locale:Locale;classId:string
         {value.canApprove&&value.approvalRevision&&<div className={persona==="teacher"?"header-actions attendance-approval-actions":"header-actions"}>
           {(persona!=="teacher"||confirm?.kind!=="approve")&&<button type="button" className={persona==="teacher"&&approvalReady?"primary-button":"plain-button"} disabled={pending||Boolean(value.counts.unmarked||edits.length)}
             onClick={()=>setConfirm({kind:"approve",approvalRevision:value.approvalRevision??undefined,rows:value.rows.map(({id,revision})=>({rowId:id,revision}))})}>{text.approve}</button>}
-          {confirm?.kind==="approve"&&<button type="button" className="primary-button"
-            disabled={pending||Boolean(value.counts.unmarked||edits.length)} onClick={()=>void action(async()=>{
+          {confirm?.kind==="approve"&&<NativeButton variant="primary" busy={operation==="approve"} busyLabel={dictionary(locale).pending}
+            disabled={Boolean(value.counts.unmarked||edits.length)} onClick={()=>void action(async()=>{
               await command(`/attendance/sheets/${id}/approve`,"POST",{
                 approvalRevision:confirm.approvalRevision,expectedRows:confirm.rows,
               },attendanceSheetSchema);
               setOutcome({notice:text.approved});
               update();
-            })}>{text.confirmApproval}</button>}
+            }, "approve")}>{text.confirmApproval}</NativeButton>}
           {persona==="teacher"&&confirm?.kind==="approve"&&<button type="button" className="plain-button" disabled={pending} onClick={()=>setConfirm(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</button>}
         </div>}
       </>}

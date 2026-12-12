@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
 import Link from "next/link";
 import { useEffect,useState,type FormEvent } from "react";
 import {
@@ -188,9 +189,9 @@ function HomeworkForm({locale,offering,item,saved,cancel}:{
     </select></label>
     {links.visible?.cursor&&<button type="button" className="plain-button" onClick={()=>void links.more()} disabled={links.busy}>{text.more}</button>}
     {notice&&<p role="alert">{notice}</p>}
-    <div className="header-actions">
-      <button className="primary-button" type="submit" disabled={busy}>{text.save}</button>
-      <button className="plain-button" type="button" disabled={busy} onClick={cancel}>{text.cancel}</button>
-    </div>
+    <NativeActionGroup className="header-actions">
+      <NativeButton variant="primary" type="submit" busy={busy} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
+      <NativeButton disabled={busy} onClick={cancel}>{text.cancel}</NativeButton>
+    </NativeActionGroup>
   </form>;
 }

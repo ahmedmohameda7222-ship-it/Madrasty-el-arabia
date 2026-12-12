@@ -1,5 +1,7 @@
 "use client";
 
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
 import Link from "next/link";
 import {z} from "zod";
 import {useSearchParams} from "next/navigation";
@@ -312,6 +314,7 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
   return <div className="auth-form">
     {error&&<p role="alert">{error}</p>}
     {notice&&<p role="status">{notice}</p>}
+    <ActiveTask/>
     {selected&&<p>{text[selected.state]}</p>}
     {review?<section className="notice auth-form">
       <h2>{text.preview}</h2>
@@ -324,11 +327,11 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
           <p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.body}</p>
         </article>;
       })}
-      <div className="header-actions">
-        {!signed&&<button type="button" className="primary-button" disabled={busy} onClick={()=>void save()}>{busy?text.busy:text.save}</button>}
-        {signed&&selected?.state!=="published"&&<button type="button" className="primary-button" disabled={busy} onClick={()=>void lifecycle("publish")}>{text.publish}</button>}
-        <button type="button" className="plain-button" disabled={busy} onClick={()=>setReview(undefined)}>{text.edit}</button>
-      </div>
+      <NativeActionGroup>
+        {!signed&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} onClick={()=>void save()}>{text.save}</NativeButton>}
+        {signed&&selected?.state!=="published"&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} onClick={()=>void lifecycle("publish")}>{text.publish}</NativeButton>}
+        <NativeButton disabled={busy} onClick={()=>setReview(undefined)}>{text.edit}</NativeButton>
+      </NativeActionGroup>
     </section>:<form className="auth-form" onSubmit={preview}>
       <label>{text.audience}<select value={classId} onChange={(event)=>setClassId(event.target.value)} disabled={busy}>
         <option value="">{locale==="ar"?"اختر المستلمين":"Empfänger auswählen"}</option>

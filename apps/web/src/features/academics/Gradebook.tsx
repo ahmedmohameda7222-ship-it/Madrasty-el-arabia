@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {z} from "zod";
@@ -197,8 +198,8 @@ function GradeSheet({locale,item,version,exit,allowExit}:{locale:Locale;item:Hom
       <Link className="plain-button" href={`/${locale}/school/more/homework?work=${item.id}`} onNavigate={event=>{if(!allowExit())event.preventDefault();}}>{text.details}</Link>
       <button type="button" className="plain-button" disabled={busy} onClick={refresh}>{text.refresh}</button>
     </div>
-    {item.canGrade&&changed>0&&<button type="button" className="primary-button teacher-gradebook-save" disabled={busy||!page.visible?.items||!!page.visible.error}
-      onClick={()=>void commit()}>{text.bulk} · {new Intl.NumberFormat(locale).format(changed)}</button>}
+    {item.canGrade&&changed>0&&<NativeButton variant="primary" className="teacher-gradebook-save" busy={busy} busyLabel={dictionary(locale).pending}
+      disabled={!page.visible?.items||!!page.visible.error} onClick={()=>void commit()}>{text.bulk} · {new Intl.NumberFormat(locale).format(changed)}</NativeButton>}
     {banner&&<p role={banner.error?"alert":"status"}>{banner.message}</p>}
     {report&&<p>{text.graded} · <bdi>{new Intl.NumberFormat(locale).format(report.graded)} / {new Intl.NumberFormat(locale).format(report.total)}</bdi></p>}
     <AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((row)=>{
@@ -264,6 +265,7 @@ function IndividualGrade({locale,item,row,disabled,saved,refresh,exit}:{
       setEditor({...draftOf(row),feedback:row.feedback??"",beforeFeedback:row.feedback});setNotice(undefined);
     }}>{text.individual}</button>}
     {row.canEdit&&editor&&<form className="auth-form" onSubmit={save}>
+      <ActiveTask/>
       <label>{text.score}<input inputMode="decimal" maxLength={24} value={editor.raw} disabled={saving||disabled}
         onChange={(event)=>setEditor({...editor,raw:event.target.value})}/></label>
       <label>{text.feedback}<textarea maxLength={3000} value={editor.feedback} disabled={saving||disabled}
@@ -272,8 +274,10 @@ function IndividualGrade({locale,item,row,disabled,saved,refresh,exit}:{
         onChange={(event)=>setEditor({...editor,reason:event.target.value})}/></label>}
       {editor.revision!==row.revision&&<button type="button" className="plain-button" disabled={saving||disabled}
         onClick={()=>setEditor({...draftOf(row),raw:editor.raw,reason:editor.reason,feedback:editor.feedback,beforeFeedback:row.feedback})}>{text.rebase}</button>}
-      <button type="submit" className="primary-button" disabled={saving||disabled}>{text.save}</button>
-      <button type="button" className="plain-button" disabled={saving||disabled} onClick={()=>setEditor(undefined)}>{text.cancel}</button>
+      <NativeActionGroup>
+        <NativeButton type="submit" variant="primary" busy={saving} busyLabel={dictionary(locale).pending} disabled={disabled}>{text.save}</NativeButton>
+        <NativeButton disabled={saving||disabled} onClick={()=>setEditor(undefined)}>{text.cancel}</NativeButton>
+      </NativeActionGroup>
     </form>}
     {notice&&<p aria-live="polite">{notice}</p>}
     {row.corrected&&<button type="button" className="plain-button" aria-expanded={displayHistory}

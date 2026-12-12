@@ -28,7 +28,7 @@ import de.madrasty.app.academics.academicPages
 import de.madrasty.app.academics.academicRead
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
-import de.madrasty.app.school.Submit
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.SchoolButton
@@ -114,7 +114,7 @@ private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, in
     val dateValid=validFinanceDate(date)&&date>="1900-01-01"&&date<=today
     if(!dateValid)Text(stringResource(R.string.receipt_simple_invalid_date))
     val ready=minor!=null&&minor>0L&&refValid&&dateValid
-    Submit(ready,R.string.receipt_confirm_payment,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+    SchoolSubmit(ready,R.string.receipt_confirm_payment,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
         val input=JSONObject().put("externalReceiptRef",ref).put("receivedDate",date).put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
             .put("allocations",JSONArray().put(JSONObject().put("invoiceId",initial.getString("id")).put("invoiceRevision",initial.getInt("revision")).put("amountMinor",minor)))
         onPending(true)
@@ -158,7 +158,7 @@ private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JS
         FinanceBalanceCard(stringResource(R.string.receipt_total),financeMoney(prepared.getLong("amountMinor"),currency))
         for((invoice,value) in rows){Text(receiptInvoiceLabel(invoice));Text(isolate(value))}
         TextButton(enabled=!pending,onClick={review=null}) {Text(stringResource(R.string.fee_edit))}
-        Submit(true,R.string.receipt_confirm,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        SchoolSubmit(true,R.string.receipt_confirm,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             onPending(true)
             try {
                 result=model.schoolCommand(attempts,"/finance/receipts","POST",prepared)

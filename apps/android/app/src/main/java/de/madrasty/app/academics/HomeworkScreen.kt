@@ -33,7 +33,7 @@ import de.madrasty.app.R
 import de.madrasty.app.comms.HomeworkConversation
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
-import de.madrasty.app.school.Submit
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableDate
@@ -261,7 +261,7 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
         }
     }
     if(lesson!=null&&plans?.none{it.getString("id")==lesson}==true)Text(stringResource(R.string.homework_lesson))
-    Submit(title.isNotBlank()&&instructions.isNotBlank()&&timetableDate(issue)&&timetableDate(due)&&issue<=due,R.string.homework_save){
+    SchoolSubmit(title.isNotBlank()&&instructions.isNotBlank()&&timetableDate(issue)&&timetableDate(due)&&issue<=due,R.string.homework_save){
         val body=JSONObject().put("title",title.trim()).put("instructions",instructions.trim())
             .put("issuedOn",issue).put("dueOn",due).put("lessonId",lesson?:JSONObject.NULL)
         val output=if(item==null)model.schoolCommand(attempts,"/academics/homework","POST",body.put("offeringId",offering))

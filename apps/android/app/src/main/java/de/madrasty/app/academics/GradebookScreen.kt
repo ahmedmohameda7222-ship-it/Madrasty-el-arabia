@@ -37,7 +37,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.madrasty.app.R
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.school.Submit
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableObject
@@ -225,7 +225,7 @@ private fun GradeRoster(
             }
         }
         if(homework.optBoolean("canGrade")&&drafts.isNotEmpty()){
-            Submit(drafts.size<=1000,R.string.gradebook_bulk){
+            SchoolSubmit(drafts.size<=1000,R.string.gradebook_bulk){
                 val candidates=drafts.entries.toList()
                 val invalid=candidates.filterNot{it.value.valid}
                 if(invalid.isNotEmpty()){
@@ -311,7 +311,7 @@ private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject
             val feedback=draft.raw.trim().takeIf(String::isNotEmpty)
             val scoreChanged=proposedScore!=draft.score.previous
             val feedbackChanged=feedback!=draft.previous
-            Submit(draft.score.valid&&(scoreChanged||feedbackChanged),success=null){
+            SchoolSubmit(draft.score.valid&&(scoreChanged||feedbackChanged),success=null){
                 val body=JSONObject().put("revision",draft.score.revision)
                 if(scoreChanged)body.put("score",proposedScore?:JSONObject.NULL)
                 if(feedbackChanged)body.put("feedback",feedback?:JSONObject.NULL)

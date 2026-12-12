@@ -1,5 +1,15 @@
 package de.madrasty.app.ui
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import de.madrasty.app.identity.HttpFailure
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.semantics.heading
@@ -55,21 +65,30 @@ internal fun SchoolButton(
     variant: SchoolButtonVariant = SchoolButtonVariant.Secondary,
     enabled: Boolean = true,
     busy: Boolean = false,
+    reserveBusy: Boolean = false,
 ) {
     val pending = stringResource(R.string.pending)
     val hitTarget = modifier.heightIn(min = 48.dp)
     val semantics = if (busy) Modifier.semantics { stateDescription = pending } else Modifier
     val interactive = enabled && !busy
+    val content: @Composable () -> Unit = {
+        if (reserveBusy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(20.dp).clearAndSetSemantics {}) {
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+            Text(label, Modifier.weight(1f, fill = false))
+        } else Text(label)
+    }
     when (variant) {
-        SchoolButtonVariant.Primary -> Button(onClick, hitTarget.then(semantics), enabled = interactive) { Text(label) }
-        SchoolButtonVariant.Secondary -> FilledTonalButton(onClick, hitTarget.then(semantics), enabled = interactive) { Text(label) }
+        SchoolButtonVariant.Primary -> Button(onClick, hitTarget.then(semantics), enabled = interactive) { content() }
+        SchoolButtonVariant.Secondary -> FilledTonalButton(onClick, hitTarget.then(semantics), enabled = interactive) { content() }
         SchoolButtonVariant.Destructive -> Button(
             onClick, hitTarget.then(semantics), enabled = interactive,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
             ),
-        ) { Text(label) }
+        ) { content() }
     }
 }
 
@@ -173,4 +192,33 @@ internal fun SchoolStepCaption(label: String, current: Int, total: Int) {
 internal fun SchoolMultiline(label: String, value: String, onValueChange: (String) -> Unit) {
     OutlinedTextField(value, onValueChange, Modifier.fillMaxWidth(), label = { Text(label) },
         minLines = 3, maxLines = 5)
+}
+
+/** Keeps the actual operation and its caller's receipt handling unchanged. */
+@Composable
+internal fun SchoolSubmit(
+    enabled: Boolean,
+    label: Int = R.string.school_save,
+    success: Int? = R.string.saved,
+    modifier: Modifier = Modifier,
+    action: suspend () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<Int?>(null) }
+    SchoolButton(stringResource(label), modifier = modifier, variant = SchoolButtonVariant.Primary,
+        enabled = enabled, busy = pending, reserveBusy = true, onClick = {
+            if (enabled && !pending) {
+                pending = true
+                status = null
+                scope.launch {
+                    try { action(); status = success }
+                    catch (error: CancellationException) { throw error }
+                    catch (error: HttpFailure) { status = if (error.status == 409) R.string.conflict else R.string.generic_error }
+                    catch (_: Exception) { status = R.string.generic_error }
+                    finally { pending = false }
+                }
+            }
+        })
+    status?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
 }

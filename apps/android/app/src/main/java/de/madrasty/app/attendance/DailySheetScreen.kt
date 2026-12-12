@@ -1,5 +1,7 @@
 package de.madrasty.app.attendance
 
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +38,7 @@ import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.loadAccountSurface
 import de.madrasty.app.school.Field
-import de.madrasty.app.school.Submit
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.classLabel
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.tableRows
@@ -254,7 +256,7 @@ private fun ActiveSheet(
     }
 
     val saveAction: @Composable (JSONObject) -> Unit = { value ->
-        Submit(!busy && drafts.isNotEmpty(), R.string.attendance_save, success = null) {
+        SchoolSubmit(!busy && drafts.isNotEmpty(), R.string.attendance_save, success = null) {
             submit {
                 val delivered = local.send(value, false)
                 delivered.changes?.let(::apply)
@@ -282,7 +284,7 @@ private fun ActiveSheet(
             }
             if (state=="unstarted") {
                 Text(stringResource(R.string.attendance_unstarted))
-                if (canMark||canApprove) Submit(!busy,R.string.attendance_open,success=null) {
+                if (canMark||canApprove) SchoolSubmit(!busy,R.string.attendance_open,success=null) {
                     submit { model.schoolCommand(attempts,"$path/open","POST",JSONObject());reload() }
                 }
             }
@@ -426,11 +428,10 @@ internal fun AttendanceConfirmationDialog(
 ){
     val label=stringResource(if(approval)R.string.attendance_confirm_approval else R.string.attendance_confirm_bulk)
     val cancel=stringResource(R.string.cancel)
-    val pending=stringResource(R.string.pending)
     AlertDialog(
         onDismissRequest=onDismiss,
         title={Text(label)},
-        confirmButton={Button(enabled=!busy,onClick=onConfirm){Text(if(busy)pending else label)}},
+        confirmButton={SchoolButton(label,onClick=onConfirm,variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true)},
         dismissButton={TextButton(enabled=!busy,onClick=onDismiss){Text(cancel)}},
     )
 }

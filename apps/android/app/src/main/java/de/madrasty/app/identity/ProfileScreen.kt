@@ -37,7 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.api.decodeData
-import de.madrasty.app.school.Submit
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
@@ -288,7 +288,7 @@ private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,ad
         OutlinedTextField(phone,{phone=it},label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth(),singleLine=true)
         OutlinedTextField(address,{address=it},label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth())
     }){
-        Submit(name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        SchoolSubmit(name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             save(JSONObject().put("kind",kind).put("displayName",name.trim()).put("revision",row.getInt("revision"))
                 .put("birthDate",nullable(birth)).put("phone",nullable(phone)).put(addressKey,nullable(address)))
         }
@@ -305,7 +305,7 @@ private fun ChildProfileForm(row:JSONObject,changed:(Boolean)->Unit,cancel:()->U
         ProfileDate(birth){birth=it}
         if(!row.isNull("age"))Text(stringResource(R.string.profile_age,row.getInt("age")))
     }){
-        Submit(name.trim().length in 1..200,R.string.profile_save,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        SchoolSubmit(name.trim().length in 1..200,R.string.profile_save,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             save(JSONObject().put("kind","child").put("id",row.getString("id")).put("revision",row.getInt("revision"))
                 .put("displayName",name.trim()).put("birthDate",nullable(birth)))
         }
