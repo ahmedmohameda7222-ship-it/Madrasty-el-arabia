@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -61,8 +62,25 @@ internal fun BankSettings(close:()->Unit,request:suspend (String,JSONObject?,Str
     var refresh by remember{mutableIntStateOf(0)}
     var state by remember{mutableStateOf<String?>(null)}
     val read=academicRead(bankPath,refresh){request(it,null,"GET",null)}
-    val leave={if(!pending.value)close()}
+    var dirty by remember(refresh){mutableStateOf(false)}
+    var confirmExit by remember(refresh){mutableStateOf(false)}
+    val leave:()->Unit={
+        if(!pending.value){
+            if(dirty)confirmExit=true else close()
+        }
+    }
     BackHandler(onBack=leave)
+    if(confirmExit){
+        val prompt=stringResource(R.string.publish_unsaved_changes)
+        val confirm=stringResource(R.string.publish_discard_changes)
+        val cancel=stringResource(R.string.cancel)
+        AlertDialog(onDismissRequest={confirmExit=false},text={Text(prompt)},
+            confirmButton={TextButton(enabled=!pending.value,onClick={
+                if(!pending.value){confirmExit=false;close()}
+            }){Text(confirm)}},
+            dismissButton={TextButton(onClick={confirmExit=false}){Text(cancel)}},
+        )
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         TextButton(enabled=!pending.value,onClick=leave){Text(stringResource(R.string.back))}
@@ -70,17 +88,20 @@ internal fun BankSettings(close:()->Unit,request:suspend (String,JSONObject?,Str
         state?.let{Text(stringResource(R.string.finance_bank_saved)+" · "+isolate(it))}
         AsyncSurface(read,SkeletonShape.Settings){value->
             key(value.getInt("revision")){
-                BankEditor(request,value,pending,refresh={refresh++},saved={state=it;refresh++})
+                BankEditor(request,value,pending,onDraftChanged={dirty=it},refresh={refresh++},saved={state=it;refresh++})
             }
         }
     }
 }
 
 @Composable
-private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSONObject,settings:JSONObject,pendingState:MutableState<Boolean>,refresh:()->Unit,saved:(String)->Unit){
+private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSONObject,settings:JSONObject,pendingState:MutableState<Boolean>,
+    onDraftChanged:(Boolean)->Unit,refresh:()->Unit,saved:(String)->Unit){
     val current=settings.optJSONObject("active")
-    var name by remember{mutableStateOf(current?.optString("beneficiary").orEmpty())}
-    var iban by remember{mutableStateOf(current?.optString("iban").orEmpty())}
+    val originalName=current?.optString("beneficiary").orEmpty()
+    val originalIban=current?.optString("iban").orEmpty()
+    var name by remember{mutableStateOf(originalName)}
+    var iban by remember{mutableStateOf(originalIban)}
     var proposal by remember{mutableStateOf<JSONObject?>(null)}
     var challenge by remember{mutableStateOf<String?>(null)}
     var proof by remember{mutableStateOf<String?>(null)}
@@ -92,6 +113,9 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
     var message by remember{mutableStateOf<Int?>(null)}
     val scope=rememberCoroutineScope()
 
+    fun reportDraft(){
+        onDraftChanged(name!=originalName||iban!=originalIban||proposal!=null)
+    }
     fun resetVerification(){
         proof=null;commandId=null;password=""
     }
@@ -127,9 +151,9 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
     val reviewed=proposal
     if(reviewed==null){
         Text(stringResource(R.string.finance_bank_new),style=MaterialTheme.typography.titleLarge)
-        Field(R.string.finance_beneficiary,name,!pending){name=it.take(140)}
+        Field(R.string.finance_beneficiary,name,!pending){name=it.take(140);reportDraft()}
         OutlinedTextField(
-            value=iban, onValueChange={iban=it.take(80)}, enabled=!pending, singleLine=true,
+            value=iban, onValueChange={iban=it.take(80);reportDraft()}, enabled=!pending, singleLine=true,
             modifier=Modifier.fillMaxWidth(), label={Text(stringResource(R.string.finance_iban))},
             textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),
         )
@@ -138,6 +162,7 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
             run{
                 val input=JSONObject().put("beneficiary",name).put("iban",iban).put("revision",settings.getInt("revision"))
                 proposal=request("$bankPath/preview",input,"POST",null)
+                reportDraft()
                 resetVerification()
             }
         })
@@ -165,7 +190,7 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
             }
         },
     )
-    TextButton(enabled=!pending,onClick={proposal=null;resetVerification();message=null}){
+    TextButton(enabled=!pending,onClick={proposal=null;reportDraft();resetVerification();message=null}){
         Text(stringResource(R.string.publish_edit))
     }
 }
