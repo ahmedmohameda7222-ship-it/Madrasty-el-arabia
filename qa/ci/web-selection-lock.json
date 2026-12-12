@@ -190,5 +190,14 @@
   ],
   "held-scope-revoke-webkit": [
     "f9a4a329625acaf7b6086805ba6c44c71742f11ce10d65ec0452a7e0c95c2252"
+  ],
+  "role-isolation-chromium-android": [
+    "8c76d0817ec04ceefd2be81e33b77a8c2f1021d6e8aaffd19e5043a3137ba580"
+  ],
+  "role-isolation-chromium-web": [
+    "8c76d0817ec04ceefd2be81e33b77a8c2f1021d6e8aaffd19e5043a3137ba580"
+  ],
+  "role-isolation-webkit-ios": [
+    "6196b01671cbc669cad4ea0669f9b0c77851f30ff309a6b86e4499a8463eadbb"
   ]
 }

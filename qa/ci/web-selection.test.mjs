@@ -342,3 +342,18 @@ test('the scope-revocation pilot reuses only the existing exact real revocation 
     assert.equal(expected,1);
   }
 });
+
+test('role isolation explicitly locks all three browser profiles with one real role transition per lane',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selector.run,/role-isolation\).*startswith\("role-isolation-"\).*length==3/);
+  const names=listWebMatrix().filter(row=>row.lane.startsWith('role-isolation-')).map(row=>row.lane);
+  assert.deepEqual(names,['role-isolation-chromium-android','role-isolation-chromium-web','role-isolation-webkit-ios']);
+  for(const name of names){
+    const [{file,env,expected}]=getWebLane(name).specs;
+    assert.equal(file,'ui-native-v3-role-isolation.spec.ts');
+    assert.equal(env.QA_V3_ROLE_ISOLATION_PROFILE,name.split('-').at(-1));
+    assert.equal(expected,1);
+  }
+});
