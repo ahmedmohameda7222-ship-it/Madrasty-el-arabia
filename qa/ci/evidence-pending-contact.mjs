@@ -26,7 +26,7 @@ export function verifyPendingContactPayload({width,proof,readEntry}){
   assert.ok(widths.includes(width),'unexpected Native ContactInfo profile');
   assert.match(proof.candidate,/^[a-f0-9]{40}$/);
   assert.match(proof.digest,/^sha256:[a-f0-9]{64}$/);
-  assert.ok([proof.runId,proof.jobId,proof.artifactId].every(v=>Number.isSafeInteger(v)&&v>0),'invalid ContactInfo provenance');
+  assert.ok([proof.runId,proof.runAttempt,proof.jobId,proof.artifactId].every(v=>Number.isSafeInteger(v)&&v>0),'invalid ContactInfo provenance');
   const xml=readEntry(xmlPath,128*1024).toString('utf8');
   assert.equal((xml.match(/<testcase\b/g)??[]).length,1,'unexpected ContactInfo XML test count');
   verifyNativeXml(xml,[method]);
@@ -39,7 +39,7 @@ export function verifyPendingContactPayload({width,proof,readEntry}){
   // This is an exact observation, not the whole case or visual classification.
   // PNG structure does not prove a specific modal/raster has visually settled.
   return Object.freeze({
-    caseId:'UI-T04-05',scope:'native-contact-overlay',width,candidate:proof.candidate,runId:proof.runId,
+    caseId:'UI-T04-05',scope:'native-contact-overlay',width,candidate:proof.candidate,runId:proof.runId,runAttempt:proof.runAttempt,
     jobId:proof.jobId,artifactId:proof.artifactId,archiveDigest:proof.digest,screenshots,observationOnly:true,
   });
 }

@@ -5,6 +5,7 @@ import {checkCandidateEvidence,verifyJobResults} from './final-evidence.mjs';
 import {closeCurrentScope} from './evidence-scope-closure.mjs';
 import {closeCurrentFinance} from './evidence-finance-closure.mjs';
 import {closeCurrentBackFallback} from './evidence-android-back-fallback.mjs';
+import {closeCurrentPendingExit} from './evidence-pending-closure.mjs';
 
 const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -41,7 +42,12 @@ if(webScope||nativeScope){
 const finance=process.env.QA_FINAL_FINANCE_FILE;
 if(finance){
   assert.equal(process.argv[2],'require','historical report mode cannot import live Finance closure');
-  addCurrent(closeCurrentFinance({candidate,runId:Number(process.env.GITHUB_RUN_ID),finance:read(finance)}));
+  const compiled=read(finance),runId=Number(process.env.GITHUB_RUN_ID);
+  addCurrent(closeCurrentFinance({candidate,runId,finance:compiled}));
+  assert.ok(webScope&&nativeScope,'the qualification requires all current pending exit evidence reports');
+  addCurrent(closeCurrentPendingExit({
+    candidate,runId,runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),web:read(webScope),native:read(nativeScope),compiled,
+  }));
 }
 const result=checkCandidateEvidence({candidate,inventory,records,
   hasVerifiedProof:item=>liveProofs.some(hasProof=>hasProof(item))});

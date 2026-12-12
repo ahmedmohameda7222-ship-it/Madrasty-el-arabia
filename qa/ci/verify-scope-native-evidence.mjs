@@ -4,6 +4,7 @@ import {actionsEvidenceReader} from './evidence-github-read.mjs';
 import {nativeScopeMethods,verifyNativeScopeArtifact} from './evidence-native-scope.mjs';
 import {backFallbackCase,backFallbackProducers,exactBackJob,verifyBackArtifact} from './evidence-android-back-fallback.mjs';
 import {pendingContactSource,verifyPendingContactArtifact} from './evidence-pending-contact.mjs';
+import {pendingNativeProducers,verifyPendingNativeArtifact} from './evidence-pending-native.mjs';
 
 const repository='ahmedmohameda7222-ship-it/Madrasty-el-arabia';
 const pilotBranch='feat/native-ui-v3-implementation-2026-12-12';
@@ -58,6 +59,22 @@ async function main(){
     return verifyPendingContactArtifact({candidate,repository,branch,width,run,job,artifact,log,bytes});
   })):undefined;
   const [backProofs,pendingContact]=await Promise.all([fallbackBackPromise,pendingContactPromise]);
+  let pendingNative;
+  if(full){
+    pendingNative=[];
+    const required=pendingNativeProducers();
+    for(let i=0;i<required.length;i+=3){
+      pendingNative.push(...await Promise.all(required.slice(i,i+3).map(async source=>{
+        const matches=jobs.filter(job=>job.name===source.job&&job.run_attempt===run.run_attempt);
+        const uploads=artifacts.filter(artifact=>artifact.name===source.artifact);
+        assert.equal(matches.length,1,'expected one current Native pending producer');
+        assert.equal(uploads.length,1,'expected one current Native pending archive');
+        const [job]=matches,[artifact]=uploads;
+        const [log,bytes]=await Promise.all([read.logs(job.id),read.archive(artifact.id)]);
+        return verifyPendingNativeArtifact({candidate,repository,branch,key:source.key,run,job,artifact,log,bytes});
+      })));
+    }
+  }
   const fallbackBack=backProofs?{
     mode,candidate,protectedCase:backFallbackCase,decision:'existing-authorized-backhandler',
     completeCase:false,featureClaim:false,bounded:backProofs,
@@ -65,7 +82,7 @@ async function main(){
   const output=process.env.QA_SCOPE_NATIVE_OUTPUT;
   assert.ok(output?.endsWith('/v3-native-verified.json'));
   writeFileSync(output,JSON.stringify({mode,candidate,protectedCase:'UI-T06-05',completeCase:false,bounded,
-    ...(fallbackBack?{fallbackBack}:{}),...(pendingContact?{pendingContact}:{}),
+    ...(fallbackBack?{fallbackBack}:{}),...(pendingContact?{pendingContact}:{}),...(pendingNative?{pendingNative}:{}),
   },null,2));
   console.log(`Verified ${bounded.length} exact Android scope producers and ${bounded.reduce((n,x)=>n+x.screenshots.length,0)} required screenshot hashes (${mode}); no complete case claim.`);
 }

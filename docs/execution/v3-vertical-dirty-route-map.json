@@ -82,7 +82,7 @@
       },
       "WR-037": {
         "component": "InvoiceDetails",
-        "note": "InvoiceDetails and FamilyFinance provide actual caller and selected scope; do not treat all browse routes as dirty edits. Payment composer is separately mapped."
+        "note": "R274 exact invoice correction reason/filtered contextual Back passes WA/WI/WD. Family Finance and payment composer are separate owners; do not infer dirty guards across browse scopes or another correction exit."
       },
       "WR-038": {
         "component": "IssueInvoices",

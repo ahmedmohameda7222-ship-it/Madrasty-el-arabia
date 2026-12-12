@@ -46,7 +46,7 @@ async function main(){
         return verifyWebArtifact({candidate,repository,branch,lane,run,job,artifact,log,bytes});
       })));
     }
-    pendingOrdinaryWeb=recordPendingOrdinaryWeb({candidate,runId:run.id,rows});
+    pendingOrdinaryWeb=recordPendingOrdinaryWeb({candidate,runId:run.id,runAttempt:run.run_attempt,rows});
     pendingTrusted=[];
     for(let i=0;i<pendingTrustedVoice.length;i+=3){
       pendingTrusted.push(...await Promise.all(pendingTrustedVoice.slice(i,i+3).map(async descriptor=>{

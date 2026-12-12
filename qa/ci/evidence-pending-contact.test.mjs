@@ -3,7 +3,7 @@ import test from 'node:test';
 import {crc32,deflateSync} from 'node:zlib';
 import {pendingContactSource,verifyPendingContactPayload} from './evidence-pending-contact.mjs';
 
-const candidate='a'.repeat(40),proof={candidate,digest:'sha256:'+'1'.repeat(64),runId:101,jobId:201,artifactId:301};
+const candidate='a'.repeat(40),proof={candidate,digest:'sha256:'+'1'.repeat(64),runId:101,runAttempt:1,jobId:201,artifactId:301};
 const method='nativeContactVoiceDeliveryAndRecipientPlayback';
 const xml='<testsuites tests="1" failures="0" errors="0" skipped="0"><testsuite><testcase name="'+method+'" classname="de.madrasty.app.qa.AuthenticatedJourneyTest"/></testsuite></testsuites>';
 function raster(w,h){

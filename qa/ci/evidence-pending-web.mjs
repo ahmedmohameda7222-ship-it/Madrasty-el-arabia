@@ -27,15 +27,17 @@ export function currentPendingWebProducers({run,jobs,artifacts}){
   return picks;
 }
 
-export function recordPendingOrdinaryWeb({candidate,runId,rows}){
+export function recordPendingOrdinaryWeb({candidate,runId,runAttempt,rows}){
   assert.match(candidate,/^[a-f0-9]{40}$/);
   assert.ok(Number.isSafeInteger(runId)&&runId>0);
+  assert.ok(Number.isSafeInteger(runAttempt)&&runAttempt>0);
   assert.equal(rows.length,pendingOrdinaryWebLanes.length);
   for(const [index,lane] of pendingOrdinaryWebLanes.entries()){
     const item=rows[index];
     const expected=getWebLane(lane);
     assert.equal(item.candidate,candidate);
     assert.equal(item.runId,runId);
+    assert.equal(item.runAttempt,runAttempt);
     assert.equal(item.lane,lane);
     assert.match(item.archiveDigest,/^sha256:[a-f0-9]{64}$/);
     assert.ok(Number.isSafeInteger(item.jobId)&&item.jobId>0);
@@ -45,5 +47,5 @@ export function recordPendingOrdinaryWeb({candidate,runId,rows}){
   }
   assert.equal(new Set(rows.map(x=>x.jobId)).size,rows.length);
   assert.equal(new Set(rows.map(x=>x.artifactId)).size,rows.length);
-  return {candidate,runId,caseId:'UI-T04-05',observationOnly:true,completeCase:false,rows};
+  return {candidate,runId,runAttempt,caseId:'UI-T04-05',observationOnly:true,completeCase:false,rows};
 }

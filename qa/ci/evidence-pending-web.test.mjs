@@ -14,7 +14,7 @@ const jobs=pendingOrdinaryWebLanes.map((lane,index)=>{
 const artifacts=pendingOrdinaryWebLanes.map((lane,index)=>({id:200+index,name:'v3-web-'+lane}));
 const rows=pendingOrdinaryWebLanes.map((lane,index)=>{
   const required=getWebLane(lane).specs;
-  return {candidate,lane,runId:run.id,jobId:jobs[index].id,artifactId:artifacts[index].id,
+  return {candidate,lane,runId:run.id,runAttempt:run.run_attempt,jobId:jobs[index].id,artifactId:artifacts[index].id,
     archiveDigest:'sha256:'+'1'.repeat(64),selected:required.reduce((sum,spec)=>sum+spec.expected,0),
     requiredPngs:required.flatMap(spec=>spec.requiredPngs??[]).length};
 });
@@ -40,15 +40,15 @@ test('pending Web provenance rejects previous attempts, ambiguous uploads and hi
   assert.throws(()=>currentPendingWebProducers({run:{...run,path:'.github/workflows/ci-v3-web.yml'},jobs,artifacts}),/only the current Full workflow/);
 });
 test('ordinary Web proof remains observation-only and refuses candidate, attempt-lineage, missing-lane and artifact substitutions',()=>{
-  const record=recordPendingOrdinaryWeb({candidate,runId:42,rows});
+  const record=recordPendingOrdinaryWeb({candidate,runId:42,runAttempt:2,rows});
   assert.equal(record.observationOnly,true);
   assert.equal(record.completeCase,false);
   assert.equal(record.caseId,'UI-T04-05');
-  assert.throws(()=>recordPendingOrdinaryWeb({candidate,runId:42,rows:rows.slice(1)}));
+  assert.throws(()=>recordPendingOrdinaryWeb({candidate,runId:42,runAttempt:2,rows:rows.slice(1)}));
   for(const replacement of [
-    {candidate:'b'.repeat(40)},{runId:43},{lane:rows[1].lane},{artifactId:rows[1].artifactId},
+    {candidate:'b'.repeat(40)},{runId:43},{runAttempt:1},{lane:rows[1].lane},{artifactId:rows[1].artifactId},
     {selected:0},{requiredPngs:rows[0].requiredPngs+1},{archiveDigest:'unverified'},
   ]){
-    assert.throws(()=>recordPendingOrdinaryWeb({candidate,runId:42,rows:[{...rows[0],...replacement},...rows.slice(1)]}));
+    assert.throws(()=>recordPendingOrdinaryWeb({candidate,runId:42,runAttempt:2,rows:[{...rows[0],...replacement},...rows.slice(1)]}));
   }
 });

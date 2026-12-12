@@ -9,7 +9,8 @@
     "dense-g5": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
     "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
     "verified-recent-guards": "docs/execution/v3-vertical-closure.md#verified-recent-guard-and-refresh-instances",
-    "verified-settings-and-admissions": "docs/execution/v3-vertical-closure.md#mapped-settings-and-admissions-instances"
+    "verified-settings-and-admissions": "docs/execution/v3-vertical-closure.md#mapped-settings-and-admissions-instances",
+    "verified-invoice-correction": "docs/execution/v3-vertical-closure.md#mapped-invoice-correction-exit"
   },
   "groups": {
     "bindings": {
@@ -160,6 +161,9 @@
         "W-049-family-import",
         "A-002-account-preferences",
         "W-NEST-new-family-wizard"
+      ],
+      "verified-invoice-correction": [
+        "W-037-invoice-correction"
       ]
     },
     "regions": {

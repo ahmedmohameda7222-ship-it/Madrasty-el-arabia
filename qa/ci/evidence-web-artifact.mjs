@@ -30,5 +30,5 @@ export function verifyWebArtifact({candidate,repository,branch,lane,run,job,arti
       requiredCount:expected.specs.reduce((sum,spec)=>sum+spec.expected,0),
       requiredPngs:expected.specs.flatMap(spec=>spec.requiredPngs??[]),
       selectionDigests:lock[lane]},
-  }),runId:proof.runId,jobId:proof.jobId,artifactId:proof.artifactId});
+  }),runId:proof.runId,runAttempt:proof.runAttempt,jobId:proof.jobId,artifactId:proof.artifactId});
 }
