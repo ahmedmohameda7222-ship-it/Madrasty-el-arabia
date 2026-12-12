@@ -16,7 +16,10 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
     assert.equal(report.groups[group].counts['branch-closed'],0);
     assert.equal(report.groups[group].counts.unreconciled+report.groups[group].counts.partial,report.groups[group].total);
   }
-  assert.equal(report.groups.gates.counts.partial,4);
+  assert.equal(report.groups.gates.counts.partial,5);
+  assert.equal(report.groups.gates.rows.find(row=>row.id==='G2')?.status,'partial');
+  assert.equal(report.exactGaps.find(row=>row.id==='G2')?.status,'known-missing-verification');
+  assert.equal(report.exactGaps.find(row=>row.id==='UI-T04-05')?.status,'failed-retest-pending');
   assert.equal(report.groups.cases.counts.partial,46);
   assert.equal(report.observationOnly,true);
 });

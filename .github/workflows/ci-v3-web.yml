@@ -28,6 +28,7 @@ on:
       - 'qa/web/role-pages.spec.ts'
       - 'qa/web/ui-guided-workflows.spec.ts'
       - 'qa/web/ui-contact-refresh.spec.ts'
+      - 'qa/web/ui-profile-dirty-exit.spec.ts'
 permissions:
   contents: read
 concurrency:
