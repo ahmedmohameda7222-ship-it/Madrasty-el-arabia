@@ -232,3 +232,35 @@ test('optional local delivery observation distinguishes abort from forwarding th
     assert.deepEqual(await outcome,[true,"aborted"]);
   }finally{release();if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});}
 });
+
+test("terminal observer waits for full original body and treats a gate-generated fallback as aborted",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"madrasty-terminal-delivery-"));
+  let finishBody,opening;
+  const bodyStarted=new Promise(resolve=>{opening=resolve;});
+  const backend=createServer((req,res)=>{
+    res.writeHead(200);
+    if(req.url==="/slow"){
+      res.write("original ");
+      finishBody=()=>res.end("body");
+      opening();
+    }else res.end("must not be forwarded");
+  });
+  const outcomes=[];
+  let proxy;
+  try{
+    const certs=localCertificates(dir),ca=readFileSync(certs.ca),upstreamPort=await listen(backend);
+    proxy=loopbackProxy({...certs.web,origin:"https://127.0.0.1:4301",upstreamPort,
+      beforeDelivery:async event=>{if(event.url==="/gate-fail")throw Error("synthetic gate failure");},
+      observeCompletedDelivery:(event,stage)=>outcomes.push([event.url,stage]),
+    });
+    await listen(proxy,4301);
+    const slow=get(4301,{ca,path:"/slow"});
+    await bodyStarted;
+    const fallback=await get(4301,{ca,path:"/gate-fail"});
+    assert.equal(fallback.status,504);
+    assert.deepEqual(outcomes,[["/gate-fail","aborted"]]);
+    finishBody();
+    assert.equal((await slow).body,"original body");
+    assert.deepEqual(outcomes,[["/gate-fail","aborted"],["/slow","forwarded"]]);
+  }finally{finishBody?.();if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});}
+});

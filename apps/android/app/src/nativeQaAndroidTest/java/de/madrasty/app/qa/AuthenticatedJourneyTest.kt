@@ -4455,9 +4455,11 @@ class AuthenticatedJourneyTest {
                 assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
                 waitForText("Meine Einsätze")
                 val oldSurface=compose.onNodeWithText("Meine Einsätze",substring=false)
-                captureProfile("teacher-home-before-old-read")
+                oldSurface.assertIsDisplayed()
+                captureProfile("teacher-home-before-old-read",fullWindow=true)
                 val armed=context.filesDir.resolve("native-qa-scope-armed")
                 val ready=context.filesDir.resolve("native-qa-scope-ready")
+                val masked=context.filesDir.resolve("native-qa-scope-masked")
                 val release=context.filesDir.resolve("native-qa-scope-release")
                 val released=context.filesDir.resolve("native-qa-scope-released")
                 click("Mehr")
@@ -4470,17 +4472,35 @@ class AuthenticatedJourneyTest {
                 assertFalse(release.exists())
                 openAccountMenu()
                 clickWorkflowControl("workspace-role-switch","Ansicht wechseln",popup=true)
+                // The repository mutex serializes real role selection behind
+                // this in-flight GET. The local transition must hide Teacher
+                // content immediately, but the actor must still be Teacher.
+                val switching=hasText("Wechsel von",substring=true) and hasAnyAncestor(isDialog())
+                compose.waitUntil(5_000){compose.onAllNodes(switching).fetchSemanticsNodes().size==1}
+                compose.onNode(switching).assertIsDisplayed()
+                oldSurface.assertDoesNotExist()
+                compose.runOnIdle{
+                    assertEquals(teacherActor,model.session?.actor)
+                    assertEquals(Persona.Admin,model.switchingPersona)
+                    assertTrue(model.pending)
+                }
+                assertFalse(released.exists())
+                captureProfile("teacher-to-admin-pending-old-read",fullWindow=true)
+                oldSurface.assertDoesNotExist()
+                assertFalse(released.exists())
+                assertTrue(masked.createNewFile())
+                assertTrue(release.createNewFile())
+                compose.waitUntil(20_000){released.isFile&&released.length()>0}
+                assertTrue(released.readText().trim() in setOf("forwarded","aborted"))
                 compose.waitUntil(30_000){!model.pending&&model.session?.actor?.persona==Persona.Admin}
                 val adminActor=checkNotNull(model.session).actor
                 assertEquals(teacherActor.accountId,adminActor.accountId)
                 assertEquals(teacherActor.sessionId,adminActor.sessionId)
                 oldSurface.assertDoesNotExist()
-                assertTrue(release.createNewFile())
-                compose.waitUntil(20_000){released.isFile}
                 val adminRoot=hasClickAction() and hasText("Admin",substring=false) and isEnabled() and !hasTestTag("workspace-role-switch")
                 compose.waitUntil(20_000){compose.onAllNodes(adminRoot).fetchSemanticsNodes().size==1}
                 oldSurface.assertDoesNotExist()
-                captureProfile("admin-home-after-old-read-release")
+                captureProfile("admin-home-after-old-read-release",fullWindow=true)
                 compose.onNode(adminRoot).assertIsDisplayed().performClick()
                 waitForText("Rechnungen")
                 oldSurface.assertDoesNotExist()

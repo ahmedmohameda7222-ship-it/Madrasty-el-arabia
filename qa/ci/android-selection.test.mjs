@@ -360,7 +360,7 @@ test('editor IME Back diagnostic retries only one Profile and the missing 320dp 
   assert.match(journey,/waitUntil\(15_000\)\{focusedImeVisible\(\)\}[\s\S]{0,130}Espresso\.pressBack\(\)[\s\S]{0,120}waitUntil\(15_000\)\{!focusedImeVisible\(\)\}/);
 });
 
-test('Native late-scope probe uses one existing isolated promoted role and the normal exact caller',async()=>{
+test('Native scope probe binds one existing promoted role and measures actual release after masking',async()=>{
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   const rows=androidMatrix('held-teacher-read').include;
@@ -368,7 +368,8 @@ test('Native late-scope probe uses one existing isolated promoted role and the n
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_SCOPE_VARIANT,/matrix\.variant.*held-teacher-read/);
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
   assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery/);
-  assert.match(runner,/scopeReadGate\?\.verifyCompleted\(\)/);
+  assert.match(runner,/observeCompletedDelivery:scopeReadGate\?\.observeDelivery/);
+  assert.match(runner,/if\(scopeReadGate\)\{\s*const outcome=scopeReadGate\.verifyCompleted\(\)/);
 });
 
 test('Compose Inbox ends one isolated gesture lane without replacing the original authenticated voice journeys',async()=>{

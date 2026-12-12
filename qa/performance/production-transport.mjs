@@ -54,7 +54,7 @@ export async function inspectIsolatedReceiptCommand(req,observe){
 
 // The TLS terminator is only for the disposable runner. No public listen
 // address, arbitrary upstream, trust bypass, or remote request forwarding.
-export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeReceiptIdentity}){
+export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeCompletedDelivery,observeReceiptIdentity}){
   const target=new URL(origin);
   if(target.protocol!=="https:"||target.hostname!=="127.0.0.1"||target.username||target.password||
     target.pathname!=="/"||target.search||target.hash||!Number.isInteger(upstreamPort)||upstreamPort<1024||upstreamPort>65535){
@@ -84,11 +84,25 @@ export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observ
       response.on("error",()=>res.destroy());
       const event={method:req.method,url:req.url,status:response.statusCode??502};
       observeStatus?.(event);
+      let forwardingOriginal=false;
+      if(observeCompletedDelivery){
+        let completed=false;
+        const terminal=outcome=>{
+          if(completed)return;
+          completed=true;
+          observeCompletedDelivery(event,outcome);
+        };
+        // A terminal success says the proxy flushed the actual response,
+        // not that Android later rendered or accepted its bytes.
+        res.once("finish",()=>terminal(forwardingOriginal?"forwarded":"aborted"));
+        res.once("close",()=>terminal("aborted"));
+      }
       if(beforeDelivery){
         try{await beforeDelivery(event);}
         catch{if(!res.destroyed&&!res.headersSent){res.writeHead(504);res.end();}response.destroy();return;}
         if(res.destroyed||response.destroyed){observeDelivery?.(event,"aborted");return;}
       }
+      forwardingOriginal=true;
       res.writeHead(event.status,stripHopHeaders(response.headers));response.pipe(res);
       observeDelivery?.(event,"forwarded");
     });

@@ -283,15 +283,22 @@ const scopeReadGate=heldScopeRead?createScopeReadGate({
   armed:()=>qaShell("test -f files/native-qa-scope-armed").then(()=>true,()=>false),
   hold:async()=>{
     await qaShell("umask 077; touch files/native-qa-scope-ready");
-    const deadline=Date.now()+45_000;
+    // AuthRepository's client call has a 15s ceiling. Do not mark the old
+    // case successful by letting a network timeout unblock the mutex.
+    const deadline=Date.now()+11_000;
     do{
       if(await qaShell("test -f files/native-qa-scope-release").then(()=>true,()=>false)){
-        await qaShell("touch files/native-qa-scope-released");
+        await qaShell("test -f files/native-qa-scope-masked");
         return;
       }
-      await delay(200);
+      await delay(100);
     }while(Date.now()<deadline);
-    throw Error("Isolated Native scope release acknowledgement timed out");
+    throw Error("Isolated Native pending role was not sampled before the transport deadline");
+  },
+  recordOutcome:outcome=>{
+    void qaShell("umask 077; echo "+outcome+" > files/native-qa-scope-released").catch(()=>{
+      console.error("Could not write isolated scope delivery acknowledgement");
+    });
   },
 }):undefined;
 let confirmNativeDiscard,expireNativeSession,expiryConfirmed=false;
@@ -458,6 +465,7 @@ try{
     observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??reportRevokeGate?.observeDelivery,
+    observeCompletedDelivery:scopeReadGate?.observeDelivery,
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
   await listen(webProxy,4301);
   let ready=false;
@@ -617,7 +625,7 @@ try{
     const deviceHash=command("adb",["shell","run-as","de.madrasty.app.nativeqa","sha256sum","files/native-qa-fixture.json"]).split(/\s+/)[0];
     assert.ok(deviceHash===digest,"Native fixture integrity check failed");
     if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired");
-    if(scopeReadGate)await qaShell("rm -f files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-release files/native-qa-scope-released");
+    if(scopeReadGate)await qaShell("rm -f files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-masked files/native-qa-scope-release files/native-qa-scope-released");
     if(inboxProbe)await qaShell("rm -f files/native-qa-inbox-armed files/native-qa-inbox-observed files/native-qa-inbox-finished");
     if(homeProbe)await qaShell("rm -f files/native-qa-home-armed files/native-qa-home-ready files/native-qa-home-release files/native-qa-home-finished");
     if(preferenceProbes)await qaShell("rm -f files/native-qa-prefs-clean files/native-qa-prefs-dirty files/native-qa-prefs-ready files/native-qa-prefs-release files/native-qa-prefs-finished");
@@ -659,7 +667,11 @@ try{
         contactTextGate.verifyCompleted();
         console.log("Verified one isolated Native text rejection, one authoritative send retry and one correctly targeted reaction.");
       }
-      scopeReadGate?.verifyCompleted();
+      if(scopeReadGate){
+        const outcome=scopeReadGate.verifyCompleted();
+        console.log("Verified private Teacher UI masked locally before transport release; old response "+outcome+
+          ". Admin activated only after release; not a late old read delivered into an already-active Admin workspace.");
+      }
       if(releaseVersionMode){
         assert.ok(releaseVersionReads>0,"Actual Native ReleaseVersionGate must receive a real loopback policy");
         console.log("Verified real localized Native "+releaseVersionMode+" release policy and contained download intent.");
@@ -733,7 +745,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=paymentRetryGate?3:preferencesPull?2:scopedLanguage?4:dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:voiceContact?3:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=paymentRetryGate?3:preferencesPull?2:scopedLanguage?4:dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:heldScopeRead?3:dirtyPayment||systemProfileBack?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:voiceContact?3:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       const exactStages=selected.length===1 && ({
@@ -815,7 +827,7 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scoped dirty Profile capture");
       }
-      if(heldScopeRead)for(const name of ["teacher-home-before-old-read","admin-home-after-old-read-release"]){
+      if(heldScopeRead)for(const name of ["teacher-home-before-old-read","teacher-to-admin-pending-old-read","admin-home-after-old-read-release"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scope isolation capture");
       }
@@ -871,7 +883,7 @@ try{
     catch{console.error("Private payment retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(publicationRetryGate)try{await qaShell("rm -f "+publicationRetryFiles.join(" "));}
     catch{console.error("Private Calendar retry coordination cleanup failed; disposable emulator will be destroyed");}
-    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-release files/native-qa-scope-released'"]);}
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-masked files/native-qa-scope-release files/native-qa-scope-released'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
   }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
