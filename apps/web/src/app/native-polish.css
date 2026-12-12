@@ -479,8 +479,8 @@
 }
 
 .school-header-context { display: none; }
-.role-hero[data-persona="guardian"] > div { min-inline-size: 0; flex: 1 1 auto; }
-.role-hero[data-persona="guardian"] h2 { overflow-wrap: anywhere; }
+.role-hero-content { min-inline-size: 0; flex: 1 1 auto; }
+.role-hero h2 { overflow-wrap: anywhere; }
 .role-hero[data-persona="guardian"] .guardian-home-scope { padding: 0; margin: 8px 0 12px; background: transparent; border: 0; color: var(--on-primary); }
 .role-hero[data-persona="guardian"] .guardian-home-scope > button { background: transparent; color: var(--on-primary); border: 1px solid currentColor; max-inline-size: 100%; white-space: normal; }
 @media (max-width: 959px) {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { SchoolLink } from "./SchoolLink";
 import type { Persona } from "@madrasty/contracts";
 
 export function RoleHero({ persona, title, detail, action, highlights, emphasizeDetail, scopeControl, titleContent }: {
@@ -20,7 +20,7 @@ export function RoleHero({ persona, title, detail, action, highlights, emphasize
         <p className={emphasizeDetail?"role-hero-summary":undefined}>{detail}</p>
         {highlights?.length?<ul className="role-hero-highlights">{highlights.map((line,i)=><li key={i}>{line}</li>)}</ul>:null}
         {scopeControl}
-        <Link href={action.href} className="hero-action">{action.label}</Link>
+        <SchoolLink href={action.href} className="hero-action">{action.label}</SchoolLink>
       </div>
       <Image src={`/notebook-${persona}.svg`} width={120} height={140} unoptimized alt="" />
     </section>

@@ -352,7 +352,7 @@ button, a, [role="button"] { touch-action: manipulation; }
 .copy-value { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; }
 .copy-value bdi { grid-column: 1; overflow-wrap: anywhere; text-align: start; }
 .copy-value button { grid-column: 2; grid-row: 1 / span 2; }
-.role-hero { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; border-radius: 24px; background: var(--primary); color: var(--on-primary); }
+.role-hero { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 20px; border-radius: 24px; background: var(--primary); color: var(--on-primary); }
 .role-hero img { max-inline-size: 31%; height: auto; }
 .role-hero p { margin-block: 4px 12px; }
 .hero-action { background: var(--card); color: var(--ink); }
@@ -471,7 +471,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .admin-start-section { display:grid; gap:10px; min-inline-size:0; }
 .admin-start-date { display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:.875rem; gap:8px; }
 .admin-start a:not(.hero-action) { text-decoration:none; }
-.admin-start-hero .role-hero { padding:16px; min-block-size:0; }
+.admin-start-hero .role-hero { min-block-size:0; }
 .admin-start-hero .role-hero h2 { font-size:1.1rem; }
 .admin-start-hero .role-hero img { max-inline-size:32%; }
 .admin-start-panel { background:var(--card); border:1px solid var(--rule); border-radius:18px; padding:14px; display:grid; gap:10px; min-inline-size:0; }
@@ -515,7 +515,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .admin-start-metrics .admin-start-panel { grid-template-rows:auto auto auto; align-content:start; }
 .admin-start-metrics .admin-start-panel dd { grid-row:2; }
 .admin-start-metrics .admin-start-panel dt { grid-row:3; }
-@media(max-width:22rem){ .admin-start-hero .role-hero img { display:block; max-inline-size:25%; } .admin-start-hero .role-hero { padding:12px; gap:8px; } .admin-start-actions a span { width:44px;height:44px; } }
+@media(max-width:22rem){ .admin-start-hero .role-hero img { display:block; max-inline-size:25%; } .role-hero { gap:8px; } .admin-start-actions a span { width:44px;height:44px; } }
 
 /* Communication person picker. Reuse application tokens and motion preferences. */
 .comms-directory { display:grid; gap:12px; min-inline-size:0; max-inline-size:680px; margin-inline:auto; }
@@ -816,7 +816,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-review-card{display:grid;gap:5px;border:1px solid var(--rule);border-radius:12px;padding:10px;min-inline-size:0;overflow-wrap:anywhere}
 .family-review-card small,.family-review-line span{font-size:.78rem;color:var(--muted)}
 .family-review-line{display:flex;align-items:start;justify-content:space-between;gap:8px;flex-wrap:wrap;border-block-start:1px solid var(--rule);padding-block-start:6px}
-.family-wizard-actions{display:grid;grid-template-columns:1fr 1.5fr;gap:12px;align-items:stretch;margin-block-start:8px}.family-wizard-actions button{margin:0!important;min-inline-size:0;min-block-size:48px;font-size:.9rem;overflow-wrap:normal}
+.family-wizard-actions{display:grid;grid-template-columns:1fr 1.5fr;gap:12px;align-items:stretch;margin-block-start:8px}.family-wizard-actions button{margin:0!important;min-inline-size:44px;min-block-size:48px;font-size:.9rem;overflow-wrap:normal}
 @media(max-width:360px){.family-workspace{gap:8px}.family-detail-card,.family-wizard{padding:10px}.family-metrics button{padding:10px}.family-list-row{padding:8px;gap:8px}.family-avatar{flex-basis:36px;inline-size:36px;block-size:36px}.family-step-track li small{display:none}.family-filter-panel{grid-template-columns:minmax(0,1fr)}}
 
 /* Audit 2026-11-25: keep full profile title width on narrow iPhones. */
@@ -1114,7 +1114,6 @@ select.native-scope-select,
 }
 .comms-message-menu-trigger:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
 
-.role-hero {padding:20px;}
 .role-hero-content {min-inline-size:0;overflow-wrap:anywhere;}
 .role-hero .hero-action {background:var(--card);color:var(--ink);}
 .confirmed-number {font-variant-numeric:tabular-nums;}
@@ -1164,3 +1163,5 @@ select.native-scope-select,
   .comms-composer[data-action-motion=true] .comms-primary-icon{animation:comms-action-enter 180ms ease-out both}
 }
 @keyframes comms-action-enter{from{opacity:0}to{opacity:1}}
+
+@media (max-width:359px){.family-wizard-actions{grid-template-columns:minmax(0,1fr)}}

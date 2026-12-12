@@ -3,6 +3,9 @@ package de.madrasty.app.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.Shapes
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -65,19 +68,22 @@ private fun schoolTypography(arabic: Boolean) = Typography().let { base ->
 
 private val defaultType = schoolTypography(false)
 private val arabicType = schoolTypography(true)
+private val schoolShapes=Shapes(
+    extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(16.dp),
+    large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp),
+)
 
 @Composable
 fun SchoolTheme(darkMode: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (darkMode) dark else light,
         typography = if (LocalConfiguration.current.locales[0].language == "ar") arabicType else defaultType,
+        shapes = schoolShapes,
         content = content,
     )
 }
 
 @Composable
 internal fun SchoolWorkspaceTheme(content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val shapes = MaterialTheme.shapes
-    MaterialTheme(colorScheme = colors, shapes = shapes.copy(extraSmall = shapes.medium), content = content)
+    MaterialTheme(shapes = schoolShapes, content = content)
 }

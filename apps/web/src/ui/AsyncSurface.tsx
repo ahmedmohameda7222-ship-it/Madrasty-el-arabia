@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { dictionary } from "@/i18n";
 import type { Locale } from "@madrasty/contracts";
+import { NativeButton } from "./NativeControls";
 import { Icon } from "./Icon";
 import { ConfirmedAt } from "./RecordValues";
 
@@ -115,5 +116,5 @@ function Forbidden({ locale, action }: { locale: Locale; action?: ReactNode }) {
 }
 
 function Retry({ locale, retry }: { locale: Locale; retry: () => void }) {
-  return <button className="plain-button" type="button" onClick={retry}>{dictionary(locale).retry}</button>;
+  return <NativeButton onClick={retry}>{dictionary(locale).retry}</NativeButton>;
 }

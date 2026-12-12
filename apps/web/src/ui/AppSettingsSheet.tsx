@@ -2,6 +2,7 @@
 import {NativeOverlay} from "./NativeOverlays";
 import {useRef,useState,type ReactNode} from "react";
 import type {Locale} from "@madrasty/contracts";
+import {dictionary} from "@/i18n";
 import {Icon} from "./Icon";
 import {LanguageSettings} from "./PresentationLanguage";
 
@@ -9,12 +10,12 @@ export function AppSettingsSheet({locale,children,languageOnly=false}:{locale:Lo
  const trigger=useRef<HTMLButtonElement>(null);
  const [open,setOpen]=useState(false);
  const title=languageOnly?(locale==="ar"?"لغة التطبيق":"App-Sprache"):(locale==="ar"?"إعدادات التطبيق":"App-Einstellungen");
- const close=locale==="ar"?"إغلاق":"Schließen";
+ const close=dictionary(locale).close;
  return <>
   <button ref={trigger} type="button" className="plain-button app-settings-trigger" aria-label={title} aria-haspopup="dialog"
     aria-expanded={open} onClick={()=>setOpen(true)}>{languageOnly?<span>{title}</span>:<Icon name="settings"/>}</button>
   <NativeOverlay open={open} trigger={trigger} className="scope-sheet app-settings-sheet" aria-label={title}
-    onDismiss={()=>setOpen(false)}>
+    dismissOutside onDismiss={()=>setOpen(false)}>
     <div className="sheet-header"><h2>{title}</h2><button className="plain-button" type="button" onClick={()=>setOpen(false)}>{close}</button></div>
     {open&&<><LanguageSettings locale={locale}/>{children}</>}
   </NativeOverlay>

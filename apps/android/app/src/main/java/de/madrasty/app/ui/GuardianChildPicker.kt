@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 internal fun GuardianChildPicker(choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String, choose: (String) -> Unit) {
     val selected = choices.firstOrNull { it.id == selectedId }
     val title = selected?.label ?: fallbackTitle
-    if (choices.size <= 1 && selected != null) {
+    if (choices.isEmpty() || choices.size == 1 && selected != null) {
         Text(isolate(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         return
     }
