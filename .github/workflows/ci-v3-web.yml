@@ -35,12 +35,13 @@ jobs:
           node-version: '24'
       - id: select
         env:
-          MODE: ${{ inputs.mode || 'shadow' }}
+          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SCOPE_PILOT') && 'scope' || 'shadow') }}
         shell: bash
         run: |
           set -euo pipefail
           case "$MODE" in
             full) lanes=$(node qa/ci/web-selection.mjs matrix) ;;
+            scope) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="guardian-scope-chromium" or .lane=="guardian-scope-webkit" or .lane=="teacher-scope-webkit")]} | select(.include|length==3)') ;;
             shadow) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="core-chromium" or .lane=="core-webkit" or .lane=="account-recovery" or .lane=="compat-firefox" or .lane=="ios-finance-guardian-de-de-320" or .lane=="guardian-scope-chromium" or .lane=="guardian-scope-webkit" or .lane=="teacher-scope-webkit")]} | select(.include|length==8)') ;;
             *) exit 2 ;;
           esac

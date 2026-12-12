@@ -24,6 +24,10 @@ const financeIos=Object.fromEntries(['admin-de','admin-ar','guardian-de-de','gua
   }];
 })));
 const compat=(engine)=>lane(engine,[run('ui-work-queues-ready.spec.ts')],{config:'ui-compatibility.config.ts'});
+const guardianScope=(engine,profiles)=>lane(engine,[{
+  ...run('ui-guardian-children.spec.ts','linked guardian child is explicit on first visit',{QA_V3_SCOPE_PROFILES:'1'}),
+  requiredPngs:profiles.flatMap(profile=>['initial','picker','switched'].map(state=>`qa-artifacts/ui-after/UIX09-guardian-ar-children-${profile}-${state}.png`)),
+}]);
 const lanes=Object.freeze({
   ...financeIos,
   'compat-firefox':compat('firefox'),
@@ -42,8 +46,8 @@ const lanes=Object.freeze({
   'finance-guardian-de':finance('guardian-de-de'),
   'finance-guardian-ar':finance('guardian-ar-ar'),
   'guardian-navigation':lane('chromium',[run('ui-native-reference-overlay.spec.ts')]),
-  'guardian-scope-chromium':lane('chromium',[run('ui-guardian-children.spec.ts','linked guardian child is explicit on first visit')]),
-  'guardian-scope-webkit':lane('webkit',[run('ui-guardian-children.spec.ts','linked guardian child is explicit on first visit')]),
+  'guardian-scope-chromium':guardianScope('chromium',['390-android','1280-web']),
+  'guardian-scope-webkit':guardianScope('webkit',['390-ios']),
   'account-recovery':lane('chromium',[run('ui-native-v3-recovery.spec.ts',undefined,{},undefined,2)],{trace:'off',artifacts:false}),
   'inbox-gestures':lane('chromium',[run('ui-native-v3-gestures.spec.ts',undefined,{},undefined,2)]),
   'inventory-teacher':inventory('teacher:teacher:de'),

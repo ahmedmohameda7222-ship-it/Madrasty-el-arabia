@@ -127,3 +127,13 @@ test('all current Web invocations have a committed list-mode evidence fingerprin
   }
   assert.notDeepEqual(lock['compat-firefox'],lock['compat-webkit']);
 });
+
+test('the same-branch scope pilot selects only the three actual scope lanes, not a smaller full matrix',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(step.env.MODE,/github[.]event_name == 'push'.*V3_WEB_SCOPE_PILOT/);
+  assert.match(step.run,/full\) lanes=\$\(node qa\/ci\/web-selection[.]mjs matrix\)/);
+  assert.match(step.run,/scope\).*guardian-scope-chromium.*guardian-scope-webkit.*teacher-scope-webkit.*length==3/);
+});
