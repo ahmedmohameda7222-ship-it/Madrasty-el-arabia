@@ -8,10 +8,11 @@
     "vertical-pending": "docs/execution/v3-vertical-closure.md#next-vertical-group-guarded-busy-and-media-exit-t04-05",
     "mapped-pull-threshold": "docs/execution/v3-vertical-closure.md#related-mapped-evidence-not-case-closure",
     "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
-    "finance-shell-caller": "docs/execution/v3-vertical-closure.md#partial-finance-workspace-return-t03-09"
+    "finance-shell-caller": "docs/execution/v3-vertical-closure.md#closed-finance-workspace-return-t03-09"
   },
   "branchClosed": {
-    "UI-T06-05": "vertical-picker"
+    "UI-T06-05": "vertical-picker",
+    "UI-T03-09": "finance-shell-caller"
   },
   "partial": {
     "UI-T01-01": "legacy-r14",
@@ -25,7 +26,6 @@
     "UI-T02-10": "legacy-r14",
     "UI-T03-01": "legacy-r14",
     "UI-T03-02": "legacy-r14",
-    "UI-T03-09": "finance-shell-caller",
     "UI-T03-10": "legacy-r14",
     "UI-T04-01": "legacy-r14",
     "UI-T04-04": "legacy-r15",

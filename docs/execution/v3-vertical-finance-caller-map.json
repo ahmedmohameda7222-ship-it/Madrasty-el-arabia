@@ -6,13 +6,13 @@
     "WR-042": "Authorized academic oversight branch mounts AdminClassMonitor, not a selected-invoice caller. Existing read-only academic role evidence is separate.",
     "WF-030": "Kasse & Bank visible authorized Finance route target preserved in actual Web report scope; its independent cashbook record/mutation proof is not payment caller proof.",
     "WF-032": "Fee settings navigation is a separate capability-scoped browse owner. No change or new fee setting write is exercised or inferred by this task case.",
-    "WF-033": "R166/R173 and R181 exact selected period restored for detail and row quick in WI/WA/WD. R182 Native 320 detail restores the initial selected period, but new non-default row probe proves period loss at clean Back.",
+    "WF-033": "R166/R173/R181 actual three Web adapters preserved billing period in the authorized route and selected invoice; R187 explicitly edited Dec 2026 to Jan 2027 on both Native widths and restored the actual filtered lists through both entry points.",
     "WF-034": "R166/R173 actual report-to-invoice secondary navigation and return active row verified across the three Web adapters; absent in the Task.",
     "WF-036": "R166/R173 real authorized Finance Reports start preserves the selected period through actual route and invoice detail.",
-    "AK-042": "R143/R158 existing native payment form and guard verified in isolation. Real FinancePage browse versus active Task placement awaits R175 and 320 actual workspace.",
-    "AK-045": "R182 authentic 320dp detail shows a single native Back while browsing and in active payment; no extra control while task and the original detail/period are restored on exit.",
-    "AK-064": "R182 exact 320dp authorized Admin tab, family-grouped list then Alle Rechnungen, selected invoice and hidden navigation; confirmed clean and dirty detail return with original current period.",
-    "AK-088": "Observe its one selected authorized primary tab in browse and hidden root navigation in the real selected-invoice Task; do not infer alternate roles from shared source."
+    "AK-042": "R187 actual period filter and authorized Jan row are visible after ordinary return and dirty discard at 320dp and 390dp for both native payment callers.",
+    "AK-045": "R187 tests frozen one Back and pending draft confirm/cancel on both task widths, hides shell in Task, restores original invoice or exact flat rows in Browse.",
+    "AK-064": "R187 real Admin navigation, family invoices and flat list, same actor/capability, one authorized caller and unchanged authority after real Back.",
+    "AK-088": "Active Admin tab restored once on both Compose widths while absent from Task. R166/R173 and R181 cover equivalent distinct Web Shell and Finance secondary nav; no guardian posting action invented."
   },
   "inherited": {
     "WU-003": "No full app settings escape is visible inside the active Web payment Task; separate relevant language-only Calendar proof is not finance caller evidence.",
@@ -26,12 +26,10 @@
     "WF-059": "Read-only Admin class monitor is not a Finance caller. Scope protection must remain independently verified.",
     "WF-060": "Admin teaching overview is a different authorized domain, not a selected-invoice payment route.",
     "AK-043": "Native Finance Reports may open invoices with existing scope, but the live starting actor/route must match before borrowing a caller snapshot.",
-    "AK-044": "Native InvoiceDetails has actual invoice-document and row quick-payment actions with separate prior route; the route path under test cannot be inferred from direct RecordPayment.",
+    "AK-044": "R187 proves distinct real native invoice document and quick payment row independently at both widths through retained period, real Back/cancel/confirm and unchanged receipts.",
     "AK-046": "Native IssueInvoices creates a distinct scoped issuer review; this is not the selected issued-invoice payment being staged here."
   },
   "genuinelyRemaining": [
-    "R182 Native row-quick 320 truly lost the non-default month on clean Back; exact hosted 320 and 390 GREEN required after preserving the active valid list context.",
-    "Native detail with a non-default period has genuinely different coverage from the successful 320 current-period run; verify both width variants and the resolved exact invoice and period.",
-    "Confirm exact candidate screenshot and route evidence before closing any native detail or quick caller on the immutable final candidate."
+    "Exact same-candidate required artifact import for both web/natural quick and native task/detail, independent from these already verified branch observations. Physical acceptance and other frozen cases remain separate."
   ]
 }

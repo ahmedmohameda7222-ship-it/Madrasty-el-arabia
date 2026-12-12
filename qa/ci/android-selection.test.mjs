@@ -367,6 +367,7 @@ test('Compose Inbox ends one isolated gesture lane without replacing the origina
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   assert.deepEqual(androidMatrix('inbox-pull').include,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'inbox-pull'})));
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull\).*matrix inbox-pull.*width==320.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull-wide\).*matrix inbox-pull.*width==390.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_INBOX_VARIANT,/matrix\.variant == 'inbox-pull'/);
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
   assert.match(runner,/beforeDelivery:scopeReadGate\?\.beforeDelivery\?\?inboxProbe\?\.beforeDelivery/);

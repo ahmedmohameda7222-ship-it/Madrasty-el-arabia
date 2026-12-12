@@ -15,6 +15,7 @@ test('branch QA reconciliation separates actual mapped subsets and unknowns from
   assert.equal(report.total,130);
   assert.equal(Object.values(report.counts).reduce((a,b)=>a+b),130);
   assert.equal(report.rows.find(x=>x.id==='UI-T06-05').status,'branch-closed');
+  assert.equal(report.rows.find(x=>x.id==='UI-T03-09').status,'branch-closed');
   assert.equal(report.rows.find(x=>x.id==='UI-T08-10').status,'partial');
   assert.equal(report.rows.find(x=>x.status==='unreconciled').reference,undefined);
   assert.equal(report.counts['owner-deferred'],2);

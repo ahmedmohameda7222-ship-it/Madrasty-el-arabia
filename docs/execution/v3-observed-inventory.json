@@ -234,11 +234,6 @@
       "status": "known-missing-verification",
       "id": "UI-T09-11",
       "detail": "WI/WA/WD exact held forbidden read-revocation and permitted pickers passed; Native real expiry during held media upload passed its narrower scope. Same pending-data revocation/authority path and other actual session surfaces not conflated."
-    },
-    {
-      "status": "known-missing-verification",
-      "id": "UI-T03-09",
-      "detail": "Actual invoice-detail and row-quick passed Web WI/WA/WD; native detail initially scoped to the current period passed 320/390. Both native row quick widths lost a user-selected next month. Scoped fix still needs exact emulator proof through both supported callers and independent candidate evidence."
     }
   ]
 }
