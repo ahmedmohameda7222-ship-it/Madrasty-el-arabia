@@ -222,10 +222,19 @@ test("legacy primary and subject assignments render the volunteer only once",asy
 });
 
 
-test("student relationship Back preserves family context and guardian access changes persist across roles",async({page,context,browser})=>{
+test("student relationship Back preserves family context and guardian access changes persist across roles",async({page,context,browser,browserName})=>{
   test.setTimeout(120_000);
   const school=schoolFixtures();
-  const guardianContext=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844}});
+  const heldRevoke=process.env.QA_V3_HELD_SCOPE_REVOKE==="1";
+  const isApple=browserName==="webkit";
+  const guardianContext=await browser.newContext({
+    baseURL:localOrigin,viewport:{width:390,height:844},serviceWorkers:heldRevoke?"block":"allow",
+    ...(heldRevoke?{hasTouch:true,isMobile:true,userAgent:isApple
+      ?"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+      :"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36"}:{}),
+  });
+  let releaseOld=()=>{};
+  let oldSnapshotHasChild=false,oldDeliveryAttempted=false;
   try{
     const ids=await school.seed();
     const admin=await school.bearer("admin","admin"),guardian=await school.bearer("guardian-de","guardian");
@@ -253,6 +262,7 @@ test("student relationship Back preserves family context and guardian access cha
     await guardianContext.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     const guardianPage=await guardianContext.newPage();
     await guardianPage.goto("/de/school/children?child="+child);
+    if(heldRevoke)await expect(guardianPage.locator(".school-shell")).toHaveAttribute("data-platform",isApple?"ios":"android");
     const forbidden=guardianPage.locator(".school-content [data-async-state='forbidden']");
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
@@ -287,6 +297,27 @@ test("student relationship Back preserves family context and guardian access cha
     await expect(guardianPage.locator(".guardian-child-identity h2")).toHaveText(childName,{timeout:30_000});
     await expect(guardianPage.getByRole("link",{name:"Lernbericht",exact:true})).toBeVisible();
 
+    if(heldRevoke){
+      const barrier=new Promise<void>(resolve=>{releaseOld=resolve;});
+      let holdNext=true;
+      await guardianContext.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/me/children",async route=>{
+        if(!holdNext||route.request().method()!=="GET"){await route.continue();return;}
+        holdNext=false;
+        const older=await route.fetch();
+        const body=await older.json();
+        oldSnapshotHasChild=older.ok()&&Array.isArray(body.data)&&body.data.some((item:{id:string})=>item.id===child);
+        await barrier;
+        // The real scoped read may have aborted the request after a newer
+        // response. Both transport abort and ignoring late bytes are allowed.
+        try{await route.fulfill({response:older});}
+        catch(error){if(!guardianPage.isClosed()&&!/abort|intercept|handled/i.test(String(error)))throw error;}
+        finally{oldDeliveryAttempted=true;}
+      });
+      await guardianPage.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      await expect.poll(()=>oldSnapshotHasChild,{timeout:15000}).toBe(true);
+      await expect(guardianPage.locator(".guardian-child-identity h2")).toHaveText(childName);
+    }
+
     await row.getByRole("button",{name:revocation,exact:true}).click();
     const revokeForm=page.locator("form").filter({has:page.getByRole("textbox",{name:"Grund",exact:true})});
     await revokeForm.getByRole("textbox",{name:"Grund",exact:true}).fill("QA cancelled revocation");
@@ -308,6 +339,29 @@ test("student relationship Back preserves family context and guardian access cha
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
     await expect(guardianPage.locator(".guardian-child-action")).toHaveCount(0);
+    if(heldRevoke){
+      // The confirmed forbidden view is painted before the old authorized
+      // payload is released. Frame checks run on the same live document.
+      await guardianPage.evaluate(privateLabel=>{
+        let frames=0,staleFrames=0;
+        const check=()=>{
+          frames++;
+          const old=[...document.querySelectorAll(".school-content *")].some(node=>
+            node.childElementCount===0&&node.textContent?.includes(privateLabel)&&node.getClientRects().length>0
+            &&getComputedStyle(node).visibility!=="hidden");
+          if(old||document.getAnimations().some(animation=>"animationName" in animation&&String(animation.animationName).includes("view-transition")))staleFrames++;
+          if(frames<45)requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+        Object.defineProperty(window,"__qaRevokedFrames",{value:()=>({frames,staleFrames}),configurable:true});
+      },childName);
+      releaseOld();
+      await expect.poll(()=>oldDeliveryAttempted,{timeout:15000}).toBe(true);
+      await expect.poll(()=>guardianPage.evaluate(()=>Reflect.get(window,"__qaRevokedFrames")())).toEqual({frames:45,staleFrames:0});
+      await expect(forbidden).toBeVisible();
+      await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
+    }
+
     // The owner removed the redundant family overview. Neither the old family
     // shortcuts nor revoked-child actions should be rendered after revalidation.
     await expect(guardianPage.locator(".guardian-family-actions, .guardian-family-action")).toHaveCount(0);
@@ -324,5 +378,5 @@ test("student relationship Back preserves family context and guardian access cha
     await page.locator(".family-workspace > .family-back").click();
     await expect(page).toHaveURL(url=>url.searchParams.get("family")===family&&!url.searchParams.has("student"));
     await expect(page.getByRole("heading",{name:familyName,exact:true})).toBeVisible();
-  }finally{await guardianContext.close();await school.close();}
+  }finally{releaseOld();await guardianContext.close();await school.close();}
 });

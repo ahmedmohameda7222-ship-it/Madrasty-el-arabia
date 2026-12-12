@@ -184,5 +184,11 @@
   ],
   "role-pages-webkit": [
     "04681bd3f43927babd477ff00bf36088b2072f3a7523d1370e7e33bf8253c548"
+  ],
+  "held-scope-revoke-chromium": [
+    "d3c8e950275ce2656ee38dd263259a78a2167c8118569c6b92d9990e58cc0946"
+  ],
+  "held-scope-revoke-webkit": [
+    "f9a4a329625acaf7b6086805ba6c44c71742f11ce10d65ec0452a7e0c95c2252"
   ]
 }

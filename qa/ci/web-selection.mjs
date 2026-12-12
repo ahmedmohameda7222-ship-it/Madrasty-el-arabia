@@ -38,6 +38,9 @@ const lanes=Object.freeze({
   'advanced-payment-webkit':advancedPayment('webkit'),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
+  ...Object.fromEntries(['chromium','webkit'].map(engine=>['held-scope-revoke-'+engine,lane(engine,[
+    run('ui-guided-workflows.spec.ts','student relationship Back preserves family context and guardian access changes persist across roles',{QA_V3_HELD_SCOPE_REVOKE:'1'}),
+  ])])),
   ...financeIos,
   'compat-firefox':compat('firefox'),
   'compat-webkit':compat('webkit'),

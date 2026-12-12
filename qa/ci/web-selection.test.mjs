@@ -328,3 +328,17 @@ test('the frozen no-private-content after expiry is distinct from explicit media
   assert.match(lock.webkit,/^[a-f0-9]{64}$/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/expired-voice-sign-in[.]png/);
 });
+
+test('the scope-revocation pilot reuses only the existing exact real revocation journey',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selector.run,/held-scope-revoke\).*held-scope-revoke-chromium.*held-scope-revoke-webkit.*length==2/);
+  for(const engine of ['chromium','webkit']){
+    const [{file,grep,env,expected}]=getWebLane('held-scope-revoke-'+engine).specs;
+    assert.equal(file,'ui-guided-workflows.spec.ts');
+    assert.match(grep,/guardian access changes persist across roles$/);
+    assert.deepEqual(env,{QA_V3_HELD_SCOPE_REVOKE:'1'});
+    assert.equal(expected,1);
+  }
+});
