@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           case "$MODE" in
             full) lanes=$(node qa/ci/web-selection.mjs matrix) ;;
-            shadow) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="core-chromium" or .lane=="core-webkit" or .lane=="account-recovery")]} | select(.include|length==3)') ;;
+            shadow) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="core-chromium" or .lane=="core-webkit" or .lane=="account-recovery" or .lane=="compat-firefox" or .lane=="ios-finance-guardian-de-de-320")]} | select(.include|length==5)') ;;
             *) exit 2 ;;
           esac
           echo "lanes=$lanes" >> "$GITHUB_OUTPUT"
@@ -60,7 +60,7 @@ jobs:
           version: '2.121.0'
       - name: Start this lane's disposable synthetic stack and browser
         env:
-          ENGINE: ${{ matrix.project }}
+          ENGINE: ${{ matrix.engine }}
         shell: bash
         run: |
           set -euo pipefail
@@ -91,4 +91,4 @@ jobs:
             qa-artifacts/ui-after/
             qa-artifacts/ui-manifests/
             qa-artifacts/readiness/routes-*.json
-          if-no-files-found: warn
+          if-no-files-found: error

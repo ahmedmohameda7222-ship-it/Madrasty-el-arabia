@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -11,6 +12,7 @@ const lane=getWebLane(id);
 const evidence=resolve(process.env.RUNNER_TEMP??tmpdir(),'v3-web-output',id);
 const temporary=mkdtempSync(join(tmpdir(),'madrasty-v3-web-'));
 let selected=0;
+const screenshots=[];
 try{
   if(lane.artifacts)mkdirSync(evidence,{recursive:true});
   for(const [index,spec] of lane.specs.entries()){
@@ -18,16 +20,21 @@ try{
     const trace=lane.artifacts?(spec.trace??lane.trace):'off';
     const reporters=lane.artifacts?'line,./qa/ci/web-evidence-reporter.mjs':'./qa/ci/web-evidence-reporter.mjs';
     const output=join(lane.artifacts?evidence:temporary,`test-${index}`);
-    const args=['qa:web',`--project=${lane.project}`,'--timeout=120000','--retries=0',`--trace=${trace}`,`--reporter=${reporters}`,`--output=${output}`,spec.file];
+    const args=['exec','playwright','test','--config',`qa/${lane.config}`,`--project=${lane.project}`,'--timeout=120000','--retries=0',`--trace=${trace}`,`--reporter=${reporters}`,`--output=${output}`,spec.file];
     if(spec.grep)args.push('--grep',spec.grep);
     const child=spawnSync('pnpm',args,{stdio:lane.artifacts?'inherit':'ignore',env:{...process.env,...spec.env,QA_SCREENSHOTS_ONLY:'1',QA_WEB_RESULT_FILE:resultFile}});
     if(child.error)throw new Error(`V3 web runner could not start for approved lane ${id}`);
     let summary;
     try{summary=JSON.parse(readFileSync(resultFile,'utf8'));}catch{/* missing evidence fails below */}
-    selected+=checkWebResult(summary).selected;
+    selected+=checkWebResult(summary,spec.expected).selected;
     if(child.status!==0)throw new Error(`V3 web runtime failed for approved lane ${id}`);
+    for(const path of spec.requiredPngs??[]){
+      const bytes=readFileSync(path);
+      if(bytes.length<33||!bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')))throw new Error(`Missing or invalid required screenshot: ${path}`);
+      screenshots.push({path,sha256:createHash('sha256').update(bytes).digest('hex')});
+    }
   }
   const candidate=process.env.GITHUB_SHA??'local';
-  if(lane.artifacts)writeFileSync(join(evidence,'evidence.json'),JSON.stringify({candidate,lane:id,engine:lane.project,selected,passed:selected}));
+  if(lane.artifacts)writeFileSync(join(evidence,'evidence.json'),JSON.stringify({candidate,lane:id,engine:lane.engine,project:lane.project,selected,passed:selected,screenshots}));
   console.log(`V3 web lane ${id}: ${selected} selected and passed, verified result count`);
 }finally{rmSync(temporary,{recursive:true,force:true});}

@@ -10,7 +10,7 @@ test('current V3 browser lanes use exact engines and retain four finance and thr
   assert.deepEqual(matrix.filter(row=>row.lane.startsWith('inventory-')).map(row=>row.lane).sort(),['inventory-admin','inventory-guardian','inventory-teacher']);
   for(const row of matrix){
     const lane=getWebLane(row.lane);
-    assert.ok(['chromium','webkit'].includes(row.project));
+    assert.ok(['chromium','webkit','firefox','iphone-webkit'].includes(row.project));
     assert.equal(lane.project,row.project);
     assert.ok(lane.specs.length>0);
     for(const run of lane.specs)assert.ok(existsSync(`qa/web/${run.file}`),run.file);
@@ -61,4 +61,35 @@ test('the existing isolated no-Dev-Tools-badge setting reaches the server before
   const serverStep=workflow.jobs.browser.steps.find(step=>(step.run??'').includes('qa_browser_start_server'));
   assert.equal(serverStep?.env?.QA_SCREENSHOTS_ONLY,'1');
   assert.match(readFileSync('apps/web/next.config.ts','utf8'),/devIndicators: process\.env\.QA_SCREENSHOTS_ONLY === "1" \? false/);
+});
+
+test('a green invocation may not silently lose a required test from its filter',async()=>{
+  const {checkWebResult}=await import('./web-result.mjs');
+  const outcome={selected:1,passed:1,failed:0,skipped:0,interrupted:0,status:'passed'};
+  assert.throws(()=>checkWebResult(outcome,2),/V3 web selection/);
+  assert.deepEqual(checkWebResult(outcome,1),outcome);
+  for(const {lane} of listWebMatrix())for(const spec of getWebLane(lane).specs)assert.ok(Number.isInteger(spec.expected)&&spec.expected>0,lane+' '+spec.file);
+});
+
+test('all established iPhone WebKit finance cases use their original device, actor, viewport and only their intended supported tests',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const source=parse(readFileSync('.github/workflows/ui-remediation-checks.yml','utf8')).jobs['finance-ios-webkit'].strategy.matrix.include;
+  assert.equal(source.length,32);
+  for(const row of source){
+    const lane=getWebLane(`ios-finance-${row.scenario}-${row.width}`);
+    assert.equal(lane.engine,'webkit');
+    assert.equal(lane.project,'iphone-webkit');
+    assert.equal(lane.config,'ui-finance-ios.config.ts');
+    const spec=lane.specs.find(spec=>spec.file===row.spec);
+    assert.deepEqual(spec.env,{QA_FINANCE_SCENARIO:row.scenario,QA_FINANCE_WIDTH:row.width});
+    assert.equal(spec.expected,1);
+    if(row.spec==='ui-finance-mobile-ux.spec.ts')assert.equal(spec.requiredPngs.length,row.scenario.startsWith('admin-')?7:2);
+  }
+  for(const browser of ['firefox','webkit']){
+    const lane=getWebLane('compat-'+browser);
+    assert.equal(lane.project,browser);
+    assert.equal(lane.config,'ui-compatibility.config.ts');
+    assert.equal(lane.specs[0].file,'ui-work-queues-ready.spec.ts');
+  }
 });
