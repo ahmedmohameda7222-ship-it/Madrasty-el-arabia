@@ -93,6 +93,7 @@ export function androidMatrix(kind){
     'partial-auth-profile-admin':{width:390,journey:'nativeRoleProfileAdminGerman'},
     'partial-auth-profile-teacher':{width:390,journey:'nativeRoleProfileTeacherArabic'},
   });
+  if(kind==='partial-auth-payment-both')return {include:paymentRetry};
   if(kind==='partial-auth-batch')return {include:Object.values(partialAuth)};
   if(Object.hasOwn(partialAuth,kind))return {include:[partialAuth[kind]]};
   const dirtyPayment=[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'dirty-payment'}));

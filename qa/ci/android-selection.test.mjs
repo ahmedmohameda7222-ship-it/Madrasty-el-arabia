@@ -696,11 +696,14 @@ test('partial Android provider cohort includes only six independent matching sco
   const rows=androidMatrix('partial-auth-batch').include;
   assert.equal(rows.length,6);
   assert.deepEqual(rows,keys.map(key=>androidMatrix('partial-auth-'+key).include[0]));
+  assert.deepEqual(androidMatrix('partial-auth-payment-both').include,rows.slice(0,2));
   const full=androidMatrix('authenticated-full').include;
   for(const entry of rows)assert.equal(full.filter(row=>JSON.stringify(row)===JSON.stringify(entry)).length,1);
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
   assert.match(workflow.jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant == 'payment-retry'/);
+  const select=workflow.jobs.matrix.steps.find(step=>step.id==='select').run;
+  assert.match(select,/V3_ANDROID_PARTIAL_PAYMENT_BATCH\) selected=partial-auth-payment-both/);
 });
 
 test('late native batch keeps two red retests separate from both scoped text cases',()=>{
