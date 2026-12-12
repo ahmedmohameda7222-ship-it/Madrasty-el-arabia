@@ -1895,6 +1895,7 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().isEmpty()}
                 beginPull(210f)
                 assertTrue(pullProgress()>=.99f)
+                unchanged()
                 list.performTouchInput{cancel()}
                 unchanged()
                 compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().isEmpty()}

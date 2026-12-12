@@ -18,6 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.DropdownMenu
 import de.madrasty.app.ui.PolishModalSheet
@@ -101,6 +105,11 @@ import org.json.JSONObject
 
 private val officeTitles=mapOf("student_affairs" to R.string.conversation_student_affairs,"accounts" to R.string.conversation_accounts)
 
+private class InboxPullRelease {
+    var eligible = false
+    fun claim(): Boolean = eligible.also { eligible = false }
+}
+
 // SchoolNavigation is recreated for each account/session/persona.
 internal class ThreadInboxState {
     var countRevision by mutableStateOf(0)
@@ -115,6 +124,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
     val scope=rememberCoroutineScope()
     var manual by remember{mutableStateOf(0)}
     var refreshing by remember{mutableStateOf(false)}
+    val pullRelease=remember{InboxPullRelease()}
     var actionError by remember{mutableStateOf(false)}
     var queryTerm by remember{mutableStateOf(state.search.trim())}
     LaunchedEffect(state.search){delay(250);val next=state.search.trim();if(next!=queryTerm){queryTerm=next;state.list.scrollToItem(0)}}
@@ -154,7 +164,29 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         }
         if(refreshError)Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.generic_error),Modifier.weight(1f));TextButton(onClick={manual++}){Text(stringResource(R.string.retry))}}
         if(actionError)Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
-        PullToRefreshBox(isRefreshing=refreshing,onRefresh={if(!refreshing){refreshing=true;manual++;state.countRevision++}},modifier=Modifier.weight(1f).fillMaxWidth()){
+        PullToRefreshBox(
+            isRefreshing=refreshing,
+            onRefresh={if(pullRelease.claim()&&!refreshing){refreshing=true;manual++;state.countRevision++}},
+            // Keep Material's indicator, scroll ownership and threshold.
+            // Observe the pointer lifecycle without consuming any movement.
+            // Compose dispatches cancellation as a consumed synthetic up; only
+            // an actual single-pointer release may invoke the existing reload.
+            modifier=Modifier.weight(1f).fillMaxWidth().pointerInput(pullRelease){
+                awaitEachGesture {
+                    val first=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                    pullRelease.eligible=false
+                    var single=true
+                    while(true){
+                        val event=awaitPointerEvent(PointerEventPass.Initial)
+                        if(event.changes.any{it.pressed&&it.id!=first.id})single=false
+                        if(event.changes.none{it.pressed}){
+                            pullRelease.eligible=single&&event.changes.any{it.id==first.id&&it.changedToUp()}
+                            break
+                        }
+                    }
+                }
+            },
+        ){
             Column(Modifier.fillMaxSize()){
                 AsyncSurface(view){page->
                     if(page.data.isEmpty())Text(stringResource(R.string.empty))

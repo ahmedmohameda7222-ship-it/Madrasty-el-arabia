@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir,writeFile } from "node:fs/promises";
 import { expect,test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { browserOptionsFor } from "../support/editor-platform";
@@ -105,7 +105,12 @@ test("UI-T08-10 inbox caps live pull, retreats just below arm and suppresses a p
     expect(await content.innerText()).toBe(original);
   }finally{
     release();
-    await info.attach("pull-boundary-frames",{body:JSON.stringify(timeline),contentType:"application/json"});
-    await school.close();
+    try{
+      // The workflow archives ui-manifests on passing runs. A transient
+      // reporter attachment alone was not present in the successful ZIPs.
+      const evidenceDir="qa-artifacts/ui-manifests";
+      await mkdir(evidenceDir,{recursive:true});
+      await writeFile(evidenceDir+"/pull-boundary-"+info.project.name+".json",JSON.stringify(timeline));
+    }finally{await school.close();}
   }
 });
