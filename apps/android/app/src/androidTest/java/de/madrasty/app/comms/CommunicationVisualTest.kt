@@ -406,7 +406,10 @@ class CommunicationVisualTest {
                 }
             }
             fun dismiss(labels: List<String>) {
-                compose.onNodeWithTag("qa-hold-outside").assertIsDisplayed().performTouchInput { click() }
+                // Use the popup's normal system Back. The host's bottom
+                // spacer need not be outside a separate Material window.
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(5_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty()}
                 actions(labels, false)
             }
             fun rawTouch(down:Long,action:Int,vararg points:Pair<Int,androidx.compose.ui.geometry.Offset>){

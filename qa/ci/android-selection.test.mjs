@@ -743,8 +743,8 @@ test('interrupted communication and summary recovery select independent profile 
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   const select=jobs.matrix.steps.find(step=>step.id==='select').run;
-  assert.match(select,/V3_ANDROID_COMMS_AND_FINANCE_SUMMARY_PARTIAL\) MODE=comms-and-finance-summary/);
-  assert.match(select,/comms-and-finance-summary\)[\s\S]{1,400}matrix ordinary-comms-hold[\s\S]{1,300}matrix finance-summary-recovery/);
+  assert.match(select,/V3_ANDROID_COMMS_AND_FINANCE_SUMMARY_PARTIAL\|V3_ANDROID_COMMS_AND_SCOPE_RETEST\) MODE=comms-and-finance-summary/);
+  assert.match(select,/comms-and-finance-summary\)[\s\S]{1,400}matrix ordinary-comms-hold[\s\S]{1,600}matrix finance-summary-recovery/);
   const a=androidMatrix('ordinary-comms-hold').include,b=androidMatrix('finance-summary-recovery').include;
   assert.deepEqual(a.map(x=>x.width),[320,390]);
   assert.ok(a.every(x=>x.journey.endsWith('#nativeInboxAndMessageHoldCancelOnInterruptedIntent')));

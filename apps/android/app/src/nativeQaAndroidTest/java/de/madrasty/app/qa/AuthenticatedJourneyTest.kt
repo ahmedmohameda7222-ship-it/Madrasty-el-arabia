@@ -4471,24 +4471,65 @@ class AuthenticatedJourneyTest {
                 // teaching endpoint returns 200, before its body delivery.
                 compose.waitUntil(25_000){ready.isFile}
                 assertFalse(release.exists())
-                openAccountMenu()
-                clickWorkflowControl("workspace-role-switch","Ansicht wechseln",popup=true)
-                // The repository mutex serializes real role selection behind
-                // this in-flight GET. The local transition must hide Teacher
-                // content immediately, but the actor must still be Teacher.
-                val switching=hasText("Wechsel von",substring=true) and hasAnyAncestor(isDialog())
-                compose.waitUntil(5_000){compose.onAllNodes(switching).fetchSemanticsNodes().size==1}
-                compose.onNode(switching).assertIsDisplayed()
-                oldSurface.assertDoesNotExist()
-                compose.runOnIdle{
-                    assertEquals(teacherActor,model.session?.actor)
-                    assertEquals(Persona.Admin,model.switchingPersona)
-                    assertTrue(model.pending)
+                // The repository serializes the real role POST behind the
+                // old authorized GET. Observe the app's transition first;
+                // do not spend the remaining hold budget polling a label.
+                fun pendingTransition()=
+                    model.pending&&model.switchingPersona==Persona.Admin&&model.session?.actor==teacherActor
+                fun activeAdmin()=model.session?.actor?.persona==Persona.Admin&&!model.pending
+                val oldHeading=hasText("Meine Einsätze",substring=false)
+                fun localizedTitle(lang:String):String{
+                    val configuration=android.content.res.Configuration(context.resources.configuration)
+                    configuration.setLocale(java.util.Locale.forLanguageTag(lang))
+                    val localized=context.createConfigurationContext(configuration)
+                    return localized.getString(R.string.nav_role_switch_loading,
+                        localized.getString(R.string.nav_teacher_role),localized.getString(R.string.nav_admin))
                 }
-                assertFalse(released.exists())
-                captureProfile("teacher-to-admin-pending-old-read",fullWindow=true)
-                oldSurface.assertDoesNotExist()
-                assertFalse(released.exists())
+                val dialogTitle=hasText(localizedTitle("de"),substring=false)
+                fun titleCount()=compose.onAllNodes(dialogTitle,useUnmergedTree=true).fetchSemanticsNodes().size
+                fun dialogCount()=compose.onAllNodes(isDialog(),useUnmergedTree=true).fetchSemanticsNodes().size
+                fun assertMasked(){
+                    // Clearing semantics removes accessible descendants from
+                    // the merged tree; the debug unmerged tree may retain
+                    // children behind a clearing node and is not a leak oracle.
+                    compose.onNode(oldHeading).assertDoesNotExist()
+                    compose.onNodeWithTag("workspace-account-menu").assertDoesNotExist()
+                    assertFalse("The held response was released before the real mask",release.exists()||released.exists())
+                    compose.runOnIdle{assertTrue("Actual Teacher→Admin transition must still be pending",pendingTransition())}
+                }
+                try{
+                    openAccountMenu()
+                    clickWorkflowControl("workspace-role-switch","Ansicht wechseln",popup=true)
+                    compose.waitUntil(1_500){pendingTransition()||activeAdmin()}
+                    assertFalse("Admin was already active before the held response could be deliberately released",activeAdmin())
+                    assertTrue("Role action did not enter the real pending Teacher→Admin state",pendingTransition())
+                    // Save the real renderer sample before any title polling
+                    // so a separate dialog matcher error cannot lose the image.
+                    captureProfile("teacher-to-admin-pending-old-read",fullWindow=true)
+                    assertMasked()
+                    // A platform dialog uses a separate Compose owner and
+                    // need not expose the heading as a descendant in the
+                    // merged tree. Still require real localized heading,
+                    // visible to the user, and one real dialog semantics root.
+                    compose.waitUntil(1_500){activeAdmin()||titleCount()==1&&dialogCount()==1}
+                    assertMasked()
+                    compose.onNode(dialogTitle,useUnmergedTree=true).assertIsDisplayed()
+                    assertEquals("Expected one real pending-role dialog root",1,dialogCount())
+                    assertMasked()
+                }catch(problem:Throwable){
+                    runCatching{captureProfile("teacher-to-admin-pending-diagnostic",fullWindow=true)}
+                    val detail=runCatching{
+                        val arTitle=hasText(localizedTitle("ar"),substring=false)
+                        "pending="+model.pending+",target="+model.switchingPersona+
+                            ",persona="+model.session?.actor?.persona+",titleDE="+titleCount()+
+                            ",titleAR="+compose.onAllNodes(arTitle,useUnmergedTree=true).fetchSemanticsNodes().size+
+                            ",dialogs="+dialogCount()+",oldHeading="+
+                            compose.onAllNodes(oldHeading,useUnmergedTree=true).fetchSemanticsNodes().size+
+                            ",released="+released.exists()
+                    }.getOrDefault("renderer diagnostic unavailable")
+                    android.util.Log.i("MadrastyNativeQA","Held Teacher transition: "+detail)
+                    throw AssertionError("Held Teacher transition: "+detail,problem)
+                }
                 assertTrue(masked.createNewFile())
                 assertTrue(release.createNewFile())
                 compose.waitUntil(20_000){released.isFile&&released.length()>0}
