@@ -84,6 +84,12 @@ const lanes=Object.freeze({
       requiredPngs:['before','after'].map(state=>`qa-artifacts/ui-after/detail-reselect-${adapter}-${state}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'calendar-dirty-modal-'+adapter,lane(engine,[{
+      ...run('ui-calendar-dirty-modal.spec.ts',undefined,{QA_V3_CALENDAR_DIRTY_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/calendar-dirty-modal-${adapter}-kept.png`],
+    }],{trace:'off'}),
+  ])),
   'calendar-busy-desktop':lane('chromium',[{
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],

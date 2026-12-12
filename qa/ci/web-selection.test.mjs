@@ -560,3 +560,15 @@ test('N14 clean detail tests the three actual adapters without replaying clean r
   }
   assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/clean-detail-reselect\).*length==3/);
 });
+
+
+test('the actual dirty Calendar modal is not a replay of the held-write suite',async()=>{
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const target=getWebLane('calendar-dirty-modal-'+adapter);
+    assert.equal(target.engine,engine);
+    assert.equal(target.specs.length,1);
+    assert.equal(target.specs[0].file,'ui-calendar-dirty-modal.spec.ts');
+    assert.equal(target.specs[0].env.QA_V3_CALENDAR_DIRTY_ADAPTER,adapter);
+    assert.equal(target.specs[0].requiredPngs.length,1);
+  }
+});
