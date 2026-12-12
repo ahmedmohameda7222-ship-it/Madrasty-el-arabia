@@ -864,7 +864,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(selected.includes(optionalNativeJourneys.guardianMaterialRipple)){
         try{

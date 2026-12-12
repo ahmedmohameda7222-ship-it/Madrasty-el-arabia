@@ -81,7 +81,7 @@ class NativeFinanceNumericPresentationTest {
             compose.waitUntil(20_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
             return compose.onNode(match).performScrollTo().assertIsDisplayed()
         }
-        fun assertPrimaryMetric(node:SemanticsNodeInteraction){
+        fun assertPrimaryMetric(node:SemanticsNodeInteraction,stage:String){
             val results=mutableListOf<TextLayoutResult>()
             node.performSemanticsAction(SemanticsActions.GetTextLayoutResult){get->assertTrue(get(results))}
             assertEquals(1,results.size)
@@ -89,6 +89,42 @@ class NativeFinanceNumericPresentationTest {
             assertEquals(36.sp,rendered.layoutInput.style.fontSize)
             assertEquals(44.sp,rendered.layoutInput.style.lineHeight)
             assertEquals("tnum",rendered.layoutInput.style.fontFeatureSettings)
+            if(rendered.hasVisualOverflow){
+                val input=rendered.layoutInput
+                val nodeBounds=node.fetchSemanticsNode().boundsInRoot
+                val visibleBoxes=input.text.text.indices.filter{offset->
+                    val char=input.text.text[offset]
+                    !char.isWhitespace()&&Character.getType(char)!=Character.FORMAT.toInt()
+                }.map(rendered::getBoundingBox)
+                val lines=(0 until rendered.lineCount).map{line->JSONObject()
+                    .put("left",rendered.getLineLeft(line).toDouble())
+                    .put("right",rendered.getLineRight(line).toDouble())
+                    .put("top",rendered.getLineTop(line).toDouble())
+                    .put("bottom",rendered.getLineBottom(line).toDouble())
+                    .put("ellipsized",rendered.isLineEllipsized(line))}
+                val geometry=JSONObject().put("stage",stage)
+                    .put("overflowWidth",rendered.didOverflowWidth).put("overflowHeight",rendered.didOverflowHeight)
+                    .put("exceededMaxLines",rendered.multiParagraph.didExceedMaxLines)
+                    .put("layoutWidth",rendered.size.width).put("layoutHeight",rendered.size.height)
+                    .put("paragraphWidth",rendered.multiParagraph.width.toDouble())
+                    .put("paragraphHeight",rendered.multiParagraph.height.toDouble())
+                    .put("minWidth",input.constraints.minWidth).put("maxWidth",input.constraints.maxWidth)
+                    .put("minHeight",input.constraints.minHeight).put("maxHeight",input.constraints.maxHeight)
+                    .put("nodeWidth",nodeBounds.width.toDouble()).put("nodeHeight",nodeBounds.height.toDouble())
+                    .put("density",input.density.density.toDouble()).put("fontScale",input.density.fontScale.toDouble())
+                    .put("lineCount",rendered.lineCount).put("maxLines",input.maxLines)
+                    .put("lines",org.json.JSONArray(lines))
+                if(visibleBoxes.isNotEmpty())geometry.put("visibleCellBounds",org.json.JSONArray(listOf(
+                    visibleBoxes.minOf{it.left}.toDouble(),visibleBoxes.minOf{it.top}.toDouble(),
+                    visibleBoxes.maxOf{it.right}.toDouble(),visibleBoxes.maxOf{it.bottom}.toDouble()
+                )))
+                // No text, IDs, images or credentials in logs. These are
+                // character layout cells, not a measured raster ink boundary.
+                android.util.Log.e("MadrastyNativeQA","Native primary metric layout "+geometry)
+                runCatching{capture(stage)}.onFailure{
+                    android.util.Log.e("MadrastyNativeQA","Native metric diagnostic capture unavailable: "+it.javaClass.simpleName)
+                }
+            }
             assertFalse("primary number is clipped",rendered.hasVisualOverflow)
         }
         // Strip Unicode directional formatting only, independently of the
@@ -141,12 +177,12 @@ class NativeFinanceNumericPresentationTest {
             compose.onAllNodes(outstanding).assertCountEquals(0)
             compose.onAllNodes(zero).assertCountEquals(0)
             mark("release")
-            assertPrimaryMetric(textNode(zero))
+            assertPrimaryMetric(textNode(zero),"confirmed-zero")
             compose.onAllNodesWithText("Daten konnten nicht geladen werden",substring=false).assertCountEquals(0)
             capture("confirmed-zero")
 
             compose.runOnIdle{nav.open(WorkspacePage.Receipts())}
-            assertPrimaryMetric(textNode(cash))
+            assertPrimaryMetric(textNode(cash),"signed-cashbook")
             textNode(hasText("QA numeric precision expense",substring=true))
             textNode(debitText)
             capture("signed-cashbook")

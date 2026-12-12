@@ -11,6 +11,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
+import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -42,13 +43,15 @@ class NativeClassDisclosureTargetTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
 
-    private fun capture(lang:String){
-        compose.waitForIdle()
-        instrumentation.waitForIdleSync()
+    private fun capture(lang:String,diagnostic:Boolean=false){
+        if(!diagnostic){
+            compose.waitForIdle()
+            instrumentation.waitForIdleSync()
+        }
         val frame=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
-            put(MediaStore.MediaColumns.DISPLAY_NAME,"admin-$lang-class-disclosure-expanded.png")
+            put(MediaStore.MediaColumns.DISPLAY_NAME,if(diagnostic)"admin-$lang-class-disclosure-diagnostic.png" else "admin-$lang-class-disclosure-expanded.png")
             put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
             put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
             put(MediaStore.MediaColumns.IS_PENDING,1)
@@ -85,6 +88,13 @@ class NativeClassDisclosureTargetTest {
         }
         fun control(label:String)=hasClickAction() and hasText(label,substring=false)
         fun tap(node:SemanticsNodeInteraction)=node.performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+        var stage="mount"
+        var language="de"
+        var rowWidth=0
+        var rowHeight=0
+        var visibleClassEditors=-1
+        var allTextActions=-1
+        var canCapture=false
         try{
             compose.setContent{
                 key(locale.value){
@@ -104,6 +114,13 @@ class NativeClassDisclosureTargetTest {
             val id=seeded.getString("id")
             val before=listOf("revision","nameDe","nameAr","capacity").map{seeded.optString(it)}
             for(lang in listOf("de","ar")){
+                language=lang
+                stage="$lang-open-caller"
+                rowWidth=0
+                rowHeight=0
+                visibleClassEditors=-1
+                allTextActions=-1
+                canCapture=false
                 compose.runOnIdle{locale.value=lang}
                 val localized=context.createConfigurationContext(Configuration(context.resources.configuration).apply{setLocale(Locale.forLanguageTag(lang))})
                 val admin=control(localized.getString(R.string.nav_admin)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
@@ -115,16 +132,36 @@ class NativeClassDisclosureTargetTest {
                 val expanded=SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,localized.getString(R.string.school_section_expanded))
                 val opening=control(openLabel) and collapsed
                 val closing=control(closeLabel) and expanded
-                fun hasEditor()=compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
+                // The independent roster always renders its day and search
+                // inputs. Count only the real ClassForm's three editable fields.
+                val classFields=listOf(R.string.school_name_ar,R.string.school_name_de,R.string.class_cap)
+                    .map{hasSetTextAction() and hasText(localized.getString(it),substring=false)}
+                fun assertClassEditor(open:Boolean){
+                    val counts=classFields.map{compose.onAllNodes(it).fetchSemanticsNodes().size}
+                    visibleClassEditors=counts.sum()
+                    allTextActions=compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size
+                    assertEquals(List(classFields.size){if(open)1 else 0},counts)
+                    if(open){
+                        unique(classFields[0]).assertTextContains(seeded.getString("nameAr"))
+                        unique(classFields[1]).assertTextContains(seeded.getString("nameDe"))
+                        unique(classFields[2]).assertTextContains(seeded.optString("capacity"))
+                    }
+                }
                 tap(unique(entry))
                 compose.waitUntil(25_000){nav.page is WorkspacePage.Enrollment}
+                canCapture=true
                 val period="${year.getString("startsOn")} – ${year.getString("endsExclusive")}"
                 tap(unique(control(period)))
                 tap(unique(control(classLabel(seeded,lang))))
                 for(method in listOf("label","center","outer-row","keyboard")){
-                    val row=unique(opening).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(56.dp).assertWidthIsAtLeast(56.dp)
-                    assertFalse(hasEditor())
+                    stage="$lang-$method-collapsed"
+                    val row=unique(opening).performScrollTo().assertIsDisplayed()
                     val bounds=row.fetchSemanticsNode().boundsInWindow
+                    rowWidth=bounds.width.roundToInt()
+                    rowHeight=bounds.height.roundToInt()
+                    row.assertHeightIsAtLeast(56.dp).assertWidthIsAtLeast(56.dp)
+                    assertClassEditor(open=false)
+                    stage="$lang-$method-activate"
                     when(method){
                         "label"->{
                             val text=unique(hasText(openLabel,substring=false),unmerged=true).fetchSemanticsNode().boundsInWindow
@@ -145,20 +182,34 @@ class NativeClassDisclosureTargetTest {
                             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
                         }
                     }
+                    stage="$lang-$method-expanded"
                     val open=unique(closing).assertIsDisplayed()
-                    assertTrue(hasEditor())
+                    assertClassEditor(open=true)
                     assertEquals(0,compose.onAllNodes(opening).fetchSemanticsNodes().size)
                     val after=rows(classes).single{it.getString("id")==id}
                     assertEquals(before,listOf("revision","nameDe","nameAr","capacity").map{after.optString(it)})
                     if(method=="keyboard")capture(lang)
+                    stage="$lang-$method-reset"
                     tap(open)
                     unique(opening).assertIsDisplayed()
-                    assertFalse(hasEditor())
+                    assertClassEditor(open=false)
                 }
+                stage="$lang-return"
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.More}
                 compose.runOnIdle{assertEquals(actor,model.session?.actor)}
             }
+        }catch(failure:Throwable){
+            val source=failure.stackTrace.firstOrNull{
+                it.className==NativeClassDisclosureTargetTest::class.java.name ||
+                    it.className.startsWith(NativeClassDisclosureTargetTest::class.java.name+"\$")
+            }?.lineNumber ?: -1
+            val frame=canCapture&&model.session?.actor?.persona==Persona.Admin&&
+                runCatching{capture(language,diagnostic=true)}.isSuccess
+            // No typed field value, class identifier, or semantics dump.
+            android.util.Log.e("MadrastyNativeQA",
+                "Class disclosure stage=$stage sourceLine=$source rowWidthPx=$rowWidth rowHeightPx=$rowHeight classInputs=$visibleClassEditors allTextActions=$allTextActions frame=$frame")
+            throw failure
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}

@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -106,24 +107,45 @@ class NativeSavedImportResumeTest {
             assertEquals(Persona.Admin,actor.persona)
             tap(click("Schüler"))
             compose.waitUntil(20_000){nav.tab==SchoolTab.Students}
-            fun resume(){
-                tap(click("Familien importieren"))
-                compose.waitUntil(20_000){nav.page==WorkspacePage.Import()}
-                shown(label("CSV- oder XLSX-Datei auswählen · 1 / 4"))
-                shown(hasText(item.getString("fileName"),substring=true))
-                tap(click("Vorschau anzeigen"))
-                shown(label("Zeilen prüfen · 3 / 4"))
-                shown(label("Neu · 1"))
-                val child=hasText(item.getString("childName"),substring=true)
-                val guardian=hasText(item.getString("guardianName"),substring=true)
-                shown(child and guardian)
-                exact(label("Zeilen übernehmen") and hasClickAction()).assertIsNotEnabled()
+            fun <T> step(name:String,action:()->T):T {
+                try{return action()}catch(error:Throwable){
+                    // Fixed source stage only. No UI dumps, body, names or IDs.
+                    android.util.Log.e("MadrastyNativeQA","Native saved Import stage="+name+
+                        " failure="+error.javaClass.simpleName)
+                    throw error
+                }
             }
-            resume()
+            val rowContent=SemanticsMatcher("exact resumed saved synthetic row"){node->
+                if(SemanticsProperties.Text !in node.config)false else
+                    node.config[SemanticsProperties.Text].any{
+                        it.text.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"")==
+                            item.getString("childName")+" · "+item.getString("guardianName")
+                    }
+            }
+            val commit=label("Zeilen übernehmen") and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+            fun resume(lane:String){
+                step("$lane-entry"){
+                    tap(click("Familien importieren"))
+                    compose.waitUntil(20_000){nav.page==WorkspacePage.Import()}
+                    shown(label("CSV- oder XLSX-Datei auswählen · 1 / 4"))
+                    shown(hasText(item.getString("fileName"),substring=true))
+                    tap(click("Vorschau anzeigen"))
+                }
+                step("$lane-review-heading"){shown(label("Zeilen prüfen · 3 / 4"))}
+                step("$lane-review-count"){shown(label("Neu · 1"))}
+                step("$lane-review-row"){shown(rowContent)}
+                // A disabled control must still be a named real button. Do
+                // not require a published click action on disabled semantics.
+                step("$lane-unconfirmed-disabled"){shown(commit).assertIsNotEnabled()}
+            }
+            resume("first")
             capture("review")
-            tap(click("Zurück"))
-            compose.waitUntil(20_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Students}
-            resume()
+            step("return-to-caller"){
+                tap(click("Zurück"))
+                compose.waitUntil(20_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Students}
+            }
+            resume("reopened")
             tap(click("Spalten zuordnen"))
             shown(label("Spalten zuordnen · 2 / 4"))
             // Compare the rendered saved control value to the actual fixture

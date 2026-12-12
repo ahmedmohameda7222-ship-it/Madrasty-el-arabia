@@ -897,3 +897,9 @@ test('Full-screen Inbox, actual Timeline and Invoice Edit witnesses remain four 
   assert.deepEqual(androidMatrix('inbox-conversation-invoice').include,desired);
   assert.equal(desired.length,4);
 });
+
+test('Five red-only Native Class, typography, Ripple and Import witnesses use disjoint scopes',()=>{
+  const desired=[...androidMatrix('class-metrics-and-device-clock').include,...androidMatrix('saved-import-resume-390').include];
+  assert.deepEqual(androidMatrix('class-metrics-ripple-import-retest').include,desired);
+  assert.equal(desired.length,5);
+});

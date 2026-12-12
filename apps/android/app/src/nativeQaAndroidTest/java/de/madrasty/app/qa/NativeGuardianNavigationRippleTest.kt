@@ -81,19 +81,21 @@ class NativeGuardianNavigationRippleTest {
     private fun liveTab(label:String,selected:Boolean):android.graphics.Rect?{
         val bottom=context.resources.displayMetrics.heightPixels*.77
         val root=instrumentation.uiAutomation.rootInActiveWindow ?: return null
-        // Traverse real Android accessibility nodes. Resolve a matching
-        // label's actionable ancestor only within the bottom navigation.
-        // This does not interact with or change native focus/selection.
+        // A selected Compose Role.Tab is exported as selected, but AndroidX
+        // deliberately suppresses isClickable/ACTION_CLICK for that node.
+        // Use the real selected or available destination's geometry; actual
+        // physical DOWN/UP below, not ACTION_CLICK, exercises reselection.
         val tabs=root.findAccessibilityNodeInfosByText(label).mapNotNull{leaf->
             if(leaf.text?.toString()!=label&&leaf.contentDescription?.toString()!=label)return@mapNotNull null
             var target:AccessibilityNodeInfo?=leaf
             repeat(3){
                 val candidate=target ?: return@mapNotNull null
-                if(candidate.isClickable&&candidate.isVisibleToUser){
+                val expectedTabState=if(selected)candidate.isSelected&&!candidate.isClickable
+                    else !candidate.isSelected&&candidate.isClickable
+                if(expectedTabState&&candidate.isVisibleToUser){
                     val bounds=android.graphics.Rect()
                     candidate.getBoundsInScreen(bounds)
-                    return@mapNotNull bounds.takeIf{candidate.isSelected==selected&&bounds.top>=bottom&&
-                        bounds.width()>0&&bounds.height()>0}
+                    if(bounds.top>=bottom&&bounds.width()>0&&bounds.height()>0)return@mapNotNull bounds
                 }
                 target=candidate.parent
             }
