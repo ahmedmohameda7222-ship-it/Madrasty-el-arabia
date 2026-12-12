@@ -1,4 +1,13 @@
 {
+  "calendar-cramped-date-ios": [
+    "af207b6f93863675f1efd8b1ea8adde3e7a797f10960e300ffd022bf4f1d4e7f"
+  ],
+  "calendar-cramped-date-android": [
+    "438bcbc9b2b1a1f28ef297f18c85644feb88343d3ba234aea74d14cf78aa5b96"
+  ],
+  "calendar-cramped-date-web": [
+    "438bcbc9b2b1a1f28ef297f18c85644feb88343d3ba234aea74d14cf78aa5b96"
+  ],
   "after-active-role-isolation-ios": [
     "6196b01671cbc669cad4ea0669f9b0c77851f30ff309a6b86e4499a8463eadbb"
   ],

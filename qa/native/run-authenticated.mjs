@@ -830,7 +830,9 @@ try{
     const profile=process.env.QA_NATIVE_VOICE_PROFILE??"";
     const discard=process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1";
     const expiry=process.env.QA_NATIVE_V3_UPLOAD_EXPIRY==="1";
-    assert.ok(!(discard&&expiry),"Distinct outcomes require independent voice invocations");
+    const playback=process.env.QA_NATIVE_V3_VOICE_PLAYBACK==="1";
+    assert.ok(!(discard&&expiry)&&!(playback&&(discard||expiry)),"Distinct outcomes require independent voice invocations");
+    if(playback)assert.equal(process.env.QA_V3_CI_VOICE_EVIDENCE,"1","Signed playback requires exact CI evidence");
     assert.ok(!(discard||expiry)||process.env.QA_V3_CI_VOICE_EVIDENCE==="1","Interrupted upload requires its own CI evidence");
     assert.ok(!profile||(browser==="chromium"&&["android-web","desktop-web"].includes(profile)),"Supported authenticated voice profile only");
     const trustFile="/usr/local/share/ca-certificates/madrasty-voice-qa.crt",nss=join(homedir(),".pki/nssdb");
@@ -842,15 +844,19 @@ try{
       if(!existsSync(join(nss,"cert9.db")))command("certutil",["-N","-d","sql:"+nss,"--empty-password"]);
       command("certutil",["-A","-d","sql:"+nss,"-n","Madrasty voice QA CA","-t","C,,","-i",certificates.ca]);nssTrusted=true;
       const output=join(process.env.RUNNER_TEMP,"native-reference-voice-https");
-      const voiceArgs=["qa:web","--project="+browser,"--output",output,"ui-native-reference-voice.spec.ts"];
-      const voiceEnv={...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca,...((discard||expiry)?{QA_V3_VOICE_DISCARD_DIR:browserHoldDir}:{})};
+      const playbackAdapter=browser==="webkit"?"ios":profile==="android-web"?"android":"web";
+      if(playback)assert.ok(browser==="webkit"?!profile:["android-web","desktop-web"].includes(profile),
+        "Signed playback needs one explicit existing Web profile");
+      const voiceArgs=["qa:web","--project="+browser,"--output",output,playback?"ui-signed-voice-playback.spec.ts":"ui-native-reference-voice.spec.ts"];
+      const voiceEnv={...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca,...((discard||expiry)?{QA_V3_VOICE_DISCARD_DIR:browserHoldDir}:{}),
+        ...(playback?{QA_V3_SIGNED_VOICE_PLAYBACK_ADAPTER:playbackAdapter}:{})};
       if(process.env.QA_V3_CI_VOICE_EVIDENCE==="1"){
         const resultFile=join(root,"isolated-voice-result.json");
         voiceArgs.push("--trace=off","--reporter=line,./qa/ci/web-evidence-reporter.mjs","--retries=0",
-          "--grep",expiry?"expired session hides active voice upload before release$":discard?"explicitly discards an active signed voice upload without sending$":"controlled microphone PCM preview pauses, resumes, plays and discards$");
+          "--grep",playback?"UI-T11-09 signed known-duration voice can pause, seek and render real playback progression$":expiry?"expired session hides active voice upload before release$":discard?"explicitly discards an active signed voice upload without sending$":"controlled microphone PCM preview pauses, resumes, plays and discards$");
         await run("pnpm",voiceArgs,{...voiceEnv,QA_WEB_RESULT_FILE:resultFile});
         const voice=JSON.parse(readFileSync(resultFile,"utf8"));
-        const voiceLock=expiry?"../ci/trusted-voice-expiry-lock.json":discard?"../ci/trusted-voice-discard-lock.json":"../ci/trusted-voice-delivery-lock.json";
+        const voiceLock=playback?"../ci/trusted-voice-playback-lock.json":expiry?"../ci/trusted-voice-expiry-lock.json":discard?"../ci/trusted-voice-discard-lock.json":"../ci/trusted-voice-delivery-lock.json";
         const identity=JSON.parse(readFileSync(new URL(voiceLock,import.meta.url),"utf8"))[browser];
         assert.match(identity,/^[a-f0-9]{64}$/);
         checkWebResult(voice,1,identity);
@@ -862,7 +868,7 @@ try{
         }
         const heldExit=process.env.QA_NATIVE_V3_UPLOAD_BACK==="1";
         const optionCapture=!heldExit?null:profile==="desktop-web"?"desktop":profile==="android-web"?"android":browser==="webkit"?"ios":null;
-        const required=expiry?["expired-voice-sign-in.png"]:discard
+        const required=playback?["de","ar"].flatMap(locale=>["paused","seeked","resumed-position"].map(stage=>"signed-voice-"+playbackAdapter+"-"+locale+"-"+stage+".png")):expiry?["expired-voice-sign-in.png"]:discard
           ?["held-upload-discard.png","upload-discarded.png"]
           :["populated-inbox.png","populated-conversation.png","recording.png","paused-preview.png","recipient-playback-dark.png",...(profile==="desktop-web"&&heldExit?["desktop-sibling-exit-blocked.png"]:[]),...(optionCapture?[`${optionCapture}-media-overlay-upload-held.png`]:[])];
         const paths=readdirSync(output,{recursive:true}).map(String);
@@ -873,7 +879,25 @@ try{
           assert.ok(bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected authentic voice PNG");
           return {path:matching[0],sha256:createHash("sha256").update(bytes).digest("hex")};
         });
-        writeFileSync(join(output,"evidence.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,engine:browser,profile:profile||"ios-reference",...(expiry?{variant:"expiry"}:discard?{variant:"discard"}:{}),selected:1,passed:1,selectionDigest:voice.selectionDigest,screenshots}));
+        let playbackManifest;
+        if(playback){
+          const name="signed-voice-"+playbackAdapter+".json";
+          const matches=paths.filter(path=>path.split(/[\\/]/).at(-1)===name);
+          assert.equal(matches.length,1,"Missing or ambiguous signed playback manifest");
+          const bytes=readFileSync(join(output,matches[0]));
+          assert.ok(bytes.length>0&&bytes.length<12*1024,"Expected bounded signed playback evidence");
+          const manifest=JSON.parse(bytes.toString("utf8"));
+          assert.deepEqual([manifest.caseId,manifest.scope,manifest.adapter,manifest.browserName,manifest.durationMs,manifest.frames,
+            manifest.rate,manifest.recordingExercised,manifest.physicalDevice],
+            ["UI-T11-09","signed-recipient-known-pcm-playback",playbackAdapter,browser,8000,128000,16000,false,false]);
+          assert.match(manifest.fixturePcmSha256,/^[a-f0-9]{64}$/);
+          assert.deepEqual(manifest.observations.map(row=>row.locale),["de","ar"]);
+          assert.ok(manifest.observations.every(row=>row.browserWrites===0&&row.successfulMediaReads>0&&row.trace.length===6));
+          playbackManifest={path:matches[0],sha256:createHash("sha256").update(bytes).digest("hex")};
+        }
+        writeFileSync(join(output,"evidence.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,engine:browser,profile:profile||"ios-reference",
+          ...(playback?{variant:"playback",playbackManifest}:expiry?{variant:"expiry"}:discard?{variant:"discard"}:{}),
+          selected:1,passed:1,selectionDigest:voice.selectionDigest,screenshots}));
       }else await run("pnpm",voiceArgs,voiceEnv);
     }finally{
       if(nssTrusted)command("certutil",["-D","-d","sql:"+nss,"-n","Madrasty voice QA CA"]);

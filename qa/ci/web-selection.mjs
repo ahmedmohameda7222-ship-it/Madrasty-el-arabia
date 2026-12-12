@@ -87,6 +87,12 @@ const lanes=Object.freeze({
       run('ui-native-v3-role-isolation.spec.ts',undefined,{QA_V3_ROLE_ISOLATION_PROFILE:adapter,QA_V3_ROLE_ISOLATION_RELEASE_ORDER:'after-active'},'off'),
     ],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'calendar-cramped-date-'+adapter,lane(engine,[{
+      ...run('ui-calendar-cramped-date-focus.spec.ts',undefined,{QA_V3_CALENDAR_CRAMPED_DATE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['focused-date','reachable-action'].map(stage=>`qa-artifacts/ui-after/calendar-cramped-date-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),
