@@ -205,3 +205,12 @@ test('gesture-only replays do not duplicate the original contact suite at final 
     assert.equal(getWebLane('contact-refresh-'+engine).specs[0].expected,7);
   }
 });
+
+test('session-only replays exercise both sign-out scopes without duplicating them at Final',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const mode=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(row=>row.id==='select');
+  assert.match(mode.run,/contact-session\).*contact-session-chromium.*contact-session-webkit.*length==2/);
+  assert.match(mode.run,/full\).*\.lane!="contact-session-chromium" and \.lane!="contact-session-webkit"/);
+  for(const engine of ['chromium','webkit'])assert.equal(getWebLane('contact-session-'+engine).specs[0].expected,2);
+});
