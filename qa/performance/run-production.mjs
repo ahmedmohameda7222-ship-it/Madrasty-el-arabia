@@ -176,6 +176,10 @@ try{
     const failures=[];
     const selectedBrowser=process.env.QA_ACCEPTANCE_BROWSER;
     const batch=process.env.QA_NATIVE_REFERENCE_BATCH;
+    const checkIdentity=process.env.QA_V3_COMPILED_REFERENCE_EVIDENCE==="1";
+    const referenceExpected=[4,1,2,1,3];
+    const {checkWebResult}=checkIdentity?await import("../ci/web-result.mjs"):{};
+    const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
     assert.ok(batch===undefined||/^[0-4]$/.test(batch),"Unknown native reference phase");
     for(const browser of selectedBrowser?[selectedBrowser]:["chromium","webkit"]){
@@ -187,12 +191,27 @@ try{
         [["ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts"],"Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"]
       ].entries()){
         if(batch!==undefined&&index!==Number(batch))continue;
-        try{await run("pnpm",["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-production",browser,specs[0]),...specs,"--grep",grep]);}
+        try{
+          const args=["qa:web","--project="+browser,"--output",join(process.env.RUNNER_TEMP,"native-reference-production",browser,specs[0]),...specs,"--grep",grep];
+          if(checkIdentity){
+            const result=join(dir,`compiled-reference-${browser}-${index}.json`);
+            args.push("--trace=off","--retries=0","--reporter=line,./qa/ci/web-evidence-reporter.mjs");
+            await run("pnpm",args,{...env,QA_WEB_RESULT_FILE:result});
+            const proof=JSON.parse(readFileSync(result,"utf8"));
+            checkWebResult(proof,referenceExpected[index]);
+            verified.push({browser,batch:index,selected:proof.selected,digest:proof.selectionDigest});
+          }else await run("pnpm",args);
+        }
         catch(error){failures.push(new Error(browser+" "+specs.join(",")+" failed",{cause:error}));}
       }
       verifyApplicationTls();
     }
     if(failures.length)throw new AggregateError(failures,"Native reference production acceptance failed");
+    if(checkIdentity){
+      const path=join(process.env.RUNNER_TEMP,"native-reference-production");
+      mkdirSync(path,{recursive:true});
+      writeFileSync(join(path,"verified.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,productionTls:true,verified}));
+    }
   }else if(process.env.QA_PR43_PERFORMANCE==="1"){
     // PR43 baseline and candidate use identical diagnostics on the real compiled app.
     // Keep failures visible and continue collecting independent scenarios.

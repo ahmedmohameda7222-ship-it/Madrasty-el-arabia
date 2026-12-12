@@ -12,6 +12,8 @@ on:
       - 'qa/ci/run-domain.sh'
       - 'qa/ci/domain-topology.test.mjs'
       - 'qa/ci/performance-selection*.mjs'
+      - 'qa/ci/production-reference-topology.test.mjs'
+      - 'qa/performance/run-production.mjs'
 permissions:
   contents: read
 concurrency:
@@ -63,7 +65,7 @@ jobs:
             *) exit 2 ;;
           esac
   domain-regression:
-    if: ${{ !(github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     strategy:
@@ -86,7 +88,7 @@ jobs:
           SUITE: ${{ matrix.suite }}
         run: bash qa/ci/run-domain.sh "$SUITE"
   performance-plan:
-    if: ${{ !(github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -207,6 +209,56 @@ jobs:
           path: qa-artifacts/performance/production-shard-summary.json
           if-no-files-found: error
           retention-days: 7
+  reference-production:
+    name: Compiled role and navigation continuity (${{ matrix.browser }}, batch ${{ matrix.phase }})
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) || (github.event_name == 'push' && github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["chromium","webkit"]' || '["webkit"]') }}
+        phase: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[0,1,2,3,4]' || '[1]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Start this compiled browser lane on a fresh isolated fixture
+        env:
+          ENGINE: ${{ matrix.browser }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh "$ENGINE"
+          if ! command -v certutil >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Run existing compiled-Next browser assertions over trusted loopback TLS
+        env:
+          QA_NATIVE_REFERENCE_ACCEPTANCE: '1'
+          QA_V3_COMPILED_REFERENCE_EVIDENCE: '1'
+          QA_ACCEPTANCE_BROWSER: ${{ matrix.browser }}
+          QA_NATIVE_REFERENCE_BATCH: ${{ matrix.phase }}
+        run: node qa/performance/run-production.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-compiled-reference-${{ matrix.browser }}-${{ matrix.phase }}
+          path: ${{ runner.temp }}/native-reference-production
+          if-no-files-found: error
+          retention-days: 7
+
   audit:
     name: Audit inventory (not final readiness)
     runs-on: ubuntu-24.04
@@ -288,7 +340,7 @@ jobs:
   require-final:
     name: Require every applicable V3 gate
     if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
-    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence]
+    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:

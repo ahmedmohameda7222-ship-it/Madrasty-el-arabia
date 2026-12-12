@@ -34,7 +34,7 @@ test('CI 04 shadow report cannot impersonate the callable full final decision',a
   assert.deepEqual(workflow.permissions,{contents:'read'});
   assert.ok(Object.hasOwn(workflow.on,'workflow_dispatch'));
   for(const name of ['core','web','android'])assert.match(workflow.jobs[name].if,/workflow_dispatch/);
-  assert.deepEqual(workflow.jobs['require-final'].needs,['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence']);
+  assert.deepEqual(workflow.jobs['require-final'].needs,['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production']);
   assert.match(JSON.stringify(workflow.jobs['require-final'].steps),/final-audit\.mjs require/);
   assert.match(JSON.stringify(workflow.jobs.audit.steps),/final-audit\.mjs report/);
 });
@@ -44,7 +44,7 @@ test('current frozen catalog is audited without claiming acceptance',async()=>{
   const audited=execFileSync(process.execPath,['qa/ci/final-audit.mjs','report'],{encoding:'utf8'});
   assert.match(audited,/2\/866 resolved/);
   assert.match(audited,/ready=false/);
-  const scoped=JSON.stringify(Object.fromEntries(['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence'].map(id=>[id,{result:'success'}])));
+  const scoped=JSON.stringify(Object.fromEntries(['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production'].map(id=>[id,{result:'success'}])));
   const full=spawnSync(process.execPath,['qa/ci/final-audit.mjs','require'],{env:{...process.env,QA_FINAL_JOB_RESULTS:scoped},encoding:'utf8'});
   assert.notEqual(full.status,0);
   assert.match(full.stderr,/final acceptance evidence remains open/);
@@ -68,7 +68,7 @@ test('explicit evidence-only branch checkpoint cannot be mistaken for full quali
   const {parse}=await import('yaml');
   const {readFileSync}=await import('node:fs');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8'));
-  const check="github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT'";
+  const check="github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT'";
   assert.ok(workflow.jobs['domain-regression'].if.includes(check));
   assert.ok(workflow.jobs['performance-plan'].if.includes(check));
   assert.equal(workflow.jobs.audit.if,undefined);
