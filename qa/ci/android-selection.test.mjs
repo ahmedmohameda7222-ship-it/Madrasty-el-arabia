@@ -177,7 +177,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
@@ -358,4 +358,15 @@ test('Native late-scope probe uses one existing isolated promoted role and the n
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
   assert.match(runner,/beforeDelivery:scopeReadGate\?\.beforeDelivery/);
   assert.match(runner,/scopeReadGate\?\.verifyCompleted\(\)/);
+});
+
+test('Compose Inbox ends one isolated gesture lane without replacing the original authenticated voice journeys',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.deepEqual(androidMatrix('inbox-pull').include,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'inbox-pull'})));
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull\).*matrix inbox-pull.*width==320.*length==1/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_INBOX_VARIANT,/matrix\.variant == 'inbox-pull'/);
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/beforeDelivery:scopeReadGate\?\.beforeDelivery\?\?inboxProbe\?\.beforeDelivery/);
+  assert.match(runner,/inboxProbe\?\.verifyCompleted\(\)/);
 });

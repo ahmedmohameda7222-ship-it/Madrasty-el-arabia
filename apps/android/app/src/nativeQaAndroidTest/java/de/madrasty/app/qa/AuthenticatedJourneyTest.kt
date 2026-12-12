@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.MutableState
@@ -1724,6 +1725,7 @@ class AuthenticatedJourneyTest {
     @Test fun nativeContactVoiceDeliveryAndRecipientPlayback(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
+        val inboxPull=InstrumentationRegistry.getArguments().getString("inboxVariant")=="inbox-pull"
         val voiceVariant=InstrumentationRegistry.getArguments().getString("voiceVariant")
         assertTrue(voiceVariant==null||voiceVariant in listOf("wide-voice","voice-discard","voice-expiry"))
         val wideVoice=voiceVariant=="wide-voice"
@@ -1848,6 +1850,71 @@ class AuthenticatedJourneyTest {
             signIn("guardian-ar",Persona.Guardian)
             clickText("Kontakt")
             textNode(greeting,true).assertIsDisplayed()
+            if(inboxPull){
+                assertNull(InstrumentationRegistry.getArguments().getString("pendingExitGate"))
+                val state=navigation.value.inbox
+                val list=compose.onNode(hasScrollAction())
+                list.assertIsDisplayed()
+                val original=compose.runOnIdle{
+                    assertEquals(0,state.list.firstVisibleItemIndex)
+                    assertEquals(0,state.list.firstVisibleItemScrollOffset)
+                    state.countRevision
+                }
+                val progress=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+                val density=context.resources.displayMetrics.density
+                fun beginPull(distanceDp:Float){
+                    list.performTouchInput{
+                        val start=Offset(width*.62f,20f*density)
+                        assertTrue(start.y+distanceDp*density<height)
+                        down(start)
+                        repeat(12){i->
+                            advanceEventTime(32L)
+                            moveTo(start+Offset(0f,(i+1)*distanceDp*density/12f))
+                        }
+                    }
+                }
+                fun pullProgress():Float{
+                    compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().size==1}
+                    return compose.onNode(progress).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+                }
+                fun unchanged(){
+                    compose.runOnIdle{
+                        assertEquals(original,state.countRevision)
+                        assertEquals(SchoolTab.Messages,navigation.value.tab)
+                    }
+                }
+                // Compare native Material positions; never apply the web
+                // controller's 144 CSS px threshold to the Compose owner.
+                beginPull(120f)
+                assertTrue(pullProgress() in .05f..0.99f)
+                captureProfile("guardian-de-dark-inbox-native-before-threshold")
+                list.performTouchInput{up()}
+                unchanged()
+                compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().isEmpty()}
+                beginPull(210f)
+                assertTrue(pullProgress()>=.99f)
+                list.performTouchInput{cancel()}
+                unchanged()
+                compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().isEmpty()}
+                beginPull(210f)
+                assertTrue(pullProgress()>=.99f)
+                captureProfile("guardian-de-dark-inbox-native-above-threshold")
+                unchanged()
+                assertTrue(context.filesDir.resolve("native-qa-inbox-armed").createNewFile())
+                list.performTouchInput{up()}
+                compose.waitUntil(5_000){context.filesDir.resolve("native-qa-inbox-observed").isFile}
+                compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().isEmpty()}
+                assertTrue(context.filesDir.resolve("native-qa-inbox-finished").createNewFile())
+                textNode(greeting,true).assertIsDisplayed()
+                compose.runOnIdle{
+                    assertEquals(original+1,state.countRevision)
+                    assertEquals(0,state.list.firstVisibleItemIndex)
+                    assertEquals(0,state.list.firstVisibleItemScrollOffset)
+                    assertEquals(SchoolTab.Messages,navigation.value.tab)
+                }
+                signOut()
+                return
+            }
             captureProfile("guardian-de-dark-contact-populated")
             clickText(greeting,true)
             compose.waitUntil(30_000){navigation.value.page==WorkspacePage.Thread(thread)}
