@@ -1,6 +1,6 @@
 "use client";
 
-import {nativeMotionVars,titleCollapseProgress} from "./NativeMotion";
+import {compactPillStep,nativeMotionVars,titleCollapseProgress} from "./NativeMotion";
 import {NativeOverlay} from "./NativeOverlays";
 import {ScreenModeProvider, useScreenMode} from "./ScreenMode";
 import Image from "next/image";
@@ -370,6 +370,71 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const compactBack = pathname !== `/${locale}/directory` && showBack;
   const callerSection=noticeCaller?.pathname===`/${locale}/directory`?"chat":noticeCaller?.pathname===root+"/more/updates"?"home":noticeCaller&&[root+"/more/news",root+"/more/broadcasts"].includes(noticeCaller.pathname)?"feed":undefined;
   const active = resolveSchoolTab({persona:actor.persona,pathname:noticeCaller?.pathname??pathname,root,destinations,commSection:noticeCaller?callerSection:commSection,returnChild:noticeCaller?childScope.safeParse(noticeCaller.searchParams.get("returnChild")).data:returnChild,overlayCaller:guardian&&(onProfile||onPreferences)?returnTo:undefined});
+  // G6 is a release capability, not inferred from a browser name or user agent.
+  const compactCapability=process.env.NEXT_PUBLIC_MADRASTY_G6_COMPACT_NAV === "verified";
+  const listRoute=[`${root}/students`,`${root}/more/staff`,`${root}/more/invoices`,
+    `${root}/more/homework`,`${root}/more/notifications`,`${root}/more/publications`].includes(pathname)
+    && !["work","invoice","notice","staff","student","compose","edit"].some(key=>routeParams.has(key));
+  const [compactNav,setCompactNav]=useState(false);
+  const pillProgress=useRef({top:0,down:0,up:0,compact:false});
+  const compactOpener=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    const area=main.current,node=shell.current;
+    const nav=node?.querySelector<HTMLElement>(".school-nav");
+    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+    const viewport=window.visualViewport;
+    function expand(){
+      pillProgress.current={top:area?.scrollTop??0,down:0,up:0,compact:false};
+      setCompactNav(false);
+    }
+    expand();
+    if(!compactCapability||!listRoute||!showTabs||!area||!node||!nav||
+        node.dataset.platform!=="ios"||!viewport||typeof ResizeObserver!=="function"||
+        !window.matchMedia("(display-mode: standalone)").matches)return;
+    const fits=()=>[...nav.querySelectorAll<HTMLElement>(":scope > a")].every(link=>
+      link.offsetWidth>=44 && link.scrollWidth<=link.clientWidth && link.scrollHeight<=link.clientHeight);
+    let linksFit=fits();
+    let pointerDown=false;
+    const excluded=()=>{
+      const focused=document.activeElement;
+      return reduced.matches||pointerDown||viewport.scale!==1||viewport.width>959||innerHeight-viewport.height>90||
+        area.scrollHeight-area.clientHeight<144||!linksFit||
+        !!document.querySelector("dialog[open]")||
+        (CSS.supports("selector(:popover-open)")&&!!document.querySelector("[popover]:popover-open"))||
+        (focused!==compactOpener.current&&!!focused?.closest("input,textarea,select,[contenteditable=true],.school-nav"));
+    };
+    function scroll(){
+      if(excluded()){expand();return;}
+      const next=compactPillStep(pillProgress.current,area.scrollTop);
+      const changed=next.compact!==pillProgress.current.compact;
+      pillProgress.current=next;
+      if(changed)setCompactNav(next.compact);
+    }
+    const beforeTouch=()=>{pointerDown=true;};
+    const endTouch=()=>{pointerDown=false;};
+    const focusCheck=()=>{if(excluded())expand();};
+    const geometry=()=>{if(nav.querySelector(":scope > a"))linksFit=fits();focusCheck();};
+    const resize=new ResizeObserver(geometry);
+    resize.observe(node);
+    const overlayObserver=new MutationObserver(focusCheck);
+    overlayObserver.observe(node,{subtree:true,attributes:true,attributeFilter:["open"]});
+    area.addEventListener("scroll",scroll,{passive:true});
+    node.addEventListener("pointerdown",beforeTouch,{passive:true});
+    window.addEventListener("pointerup",endTouch);
+    window.addEventListener("pointercancel",endTouch);
+    node.addEventListener("focusin",focusCheck);
+    node.addEventListener("toggle",focusCheck,true);
+    viewport.addEventListener("resize",geometry);
+    reduced.addEventListener("change",focusCheck);
+    return ()=>{
+      resize.disconnect();overlayObserver.disconnect();area.removeEventListener("scroll",scroll);
+      node.removeEventListener("pointerdown",beforeTouch);window.removeEventListener("pointerup",endTouch);
+      window.removeEventListener("pointercancel",endTouch);node.removeEventListener("focusin",focusCheck);
+      node.removeEventListener("toggle",focusCheck,true);viewport.removeEventListener("resize",geometry);
+      reduced.removeEventListener("change",focusCheck);
+    };
+  },[compactCapability,listRoute,pathname,search,showTabs,actor.accountId,actor.sessionId,actor.persona,visibleDestinations.length]);
+
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -465,7 +530,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   );
   const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}</SchoolHeader>;
   return (
-    <div ref={shell} className="school-shell" style={nativeMotionVars} data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
+    <div ref={shell} className="school-shell" style={nativeMotionVars} data-g6-chrome={compactCapability?"verified":"static"} data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       {!hidePrivate&&<a className="skip-link" href="#school-content">{text.skip}</a>}
       {changingTo && <div className="workspace-switch-overlay" role="status">
         <p>{locale === "ar" ? `جارٍ الانتقال من واجهة ${roleName(actor.persona)} إلى واجهة ${roleName(changingTo)}…` : `Wechsel von ${roleName(actor.persona)} zu ${roleName(changingTo)} …`}</p>
@@ -477,7 +542,13 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       {!hidePrivate&&rolePicker}
       <div className="school-body" inert={hidePrivate} aria-hidden={hidePrivate||undefined}
         style={hidePrivate?{visibility:"hidden"}:undefined}>
-        {showTabs && <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length} inert={!!changingTo}>
+        {showTabs && <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length} data-compact={compactNav||undefined} inert={!!changingTo}>
+          {compactNav?<button ref={compactOpener} type="button" className="plain-button native-compact-pill"
+            aria-label={locale==="ar"?"إظهار كل التبويبات":"Alle Bereiche anzeigen"}
+            onClick={()=>{pillProgress.current={top:main.current?.scrollTop??0,down:0,up:0,compact:false};setCompactNav(false);
+              requestAnimationFrame(()=>shell.current?.querySelector<HTMLElement>(".school-nav a[aria-current]")?.focus({preventScroll:true}));}}>
+            <Icon name={active}/><span>{active==="more"?moreLabel:active==="messages"?(locale==="ar"?"التواصل":"Kontakt"):text[active]}</span>
+          </button>:<>
           {visibleDestinations.map((tab) => {
             const tabRoot = `${root}/${tab}`;
             const selected = active === tab;
@@ -513,6 +584,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
               {secondary.map(({ href, label }) => <SchoolLink key={href} href={href} scroll={false}>{label}</SchoolLink>)}
             </div>
           )}
+          </>}
         </nav>}
         <span id="chat-nav-unread" className="chat-nav-screenreader">{unreadMessages>0?(locale==="ar"?`${unreadMessages} رسائل غير مقروءة`:`${unreadMessages} ungelesene Nachrichten`):""}</span>
         <main id="school-content" ref={main} className="school-content" tabIndex={-1} inert={!!changingTo}>

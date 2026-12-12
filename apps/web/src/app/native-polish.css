@@ -447,7 +447,7 @@
 
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
-      .school-shell[data-platform="ios"] .school-nav {
+      .school-shell[data-platform="ios"][data-g6-chrome="verified"] .school-nav {
         background: var(--reference-glass,color-mix(in srgb, var(--card) 80%, transparent));
         border-color: color-mix(in srgb, var(--ink) 16%, transparent);
         box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), var(--glass-shadow);
@@ -855,3 +855,11 @@
 
 /* Anchored actions use the trigger's point without altering the bubble footprint. */
 .school-shell .comms-message-footer > .comms-message-actions[data-anchored-actions][open] {flex:0 1 auto;}
+
+@media (max-width:959px) {
+  .school-shell[data-platform="ios"] .school-nav[data-compact="true"] {
+    display:flex; justify-self:center; padding:0; min-block-size:48px; align-items:center;
+  }
+  .native-compact-pill {gap:8px; min-block-size:48px; min-inline-size:44px; margin:0; border-radius:999px;}
+  .native-compact-pill > svg {inline-size:24px;block-size:24px;}
+}
