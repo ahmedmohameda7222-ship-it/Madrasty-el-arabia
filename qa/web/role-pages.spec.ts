@@ -193,6 +193,10 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
     try{
       await page.setViewportSize({width:320,height:820});
       await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"}]);
+      const beforeHydration=await page.request.get("/de/school/home");
+      expect(beforeHydration.ok()).toBe(true);
+      const profileMarkup=(await beforeHydration.text()).match(/<button\b[^>]*\baria-label="Profil"[^>]*>/)?.[0];
+      expect(profileMarkup,"the authenticated server renders Profile as an actual disabled button until the client can open it").toMatch(/\sdisabled(?:[\s=>])/);
       await page.goto("/de/school/home");
       const nav=page.locator(".school-nav");
       const header=page.locator(".school-shell > .school-header");
@@ -227,10 +231,13 @@ test("promoted teacher uses five tabs and returns to the teaching tools",async({
           return body;
         };
       });
-      const returned=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST",{timeout:10_000});
       await account.click();
-      await menu.getByRole("button",{name:/Zur Ansicht für .* wechseln/}).click();
-      const returnResponse=await returned;
+      const returnToTeacher=menu.getByRole("button",{name:"Zur Ansicht für Lehrkraft wechseln",exact:true});
+      await expect(returnToTeacher).toBeEnabled();
+      const [returnResponse]=await Promise.all([
+        page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/persona"&&response.request().method()==="POST",{timeout:10_000}),
+        returnToTeacher.click(),
+      ]);
       expect(returnResponse.status()).toBe(200);
       await expect.poll(()=>returnedPersona).toBe("teacher");
       expect((await fixtureApi(school,"/auth/session",{token:teacher})).payload.data.activePersona).toBe("teacher");

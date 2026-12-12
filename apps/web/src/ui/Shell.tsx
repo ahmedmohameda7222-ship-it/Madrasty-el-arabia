@@ -35,6 +35,8 @@ const childScope = z.uuid();
 export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, compactTitle, taskMode = false, partitionHidden = false }: { partitionHidden?:boolean; taskMode?:boolean; compactTitle?:string; roleAction?:ReactNode; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
   const text = dictionary(locale);
   const account = useRef<HTMLDialogElement>(null);
+  const [accountMenuReady,setAccountMenuReady]=useState(false);
+  useLayoutEffect(()=>{setAccountMenuReady(true);},[]);
   const profileLabel = locale==="ar"?"الملف الشخصي":"Profil";
   const settingsLabel = locale==="ar"?"إعدادات التطبيق":"App-Einstellungen";
   const pathname=usePathname();
@@ -53,7 +55,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
       <div className="header-actions">
         {children}
         {!taskMode && (profileHref ? accountMenu ? <button type="button" className="plain-button account-profile-action" aria-label={profileLabel}
-          aria-haspopup="dialog" onClick={()=>account.current?.showModal()}><AccountIcon name="user"/></button>
+          aria-haspopup="dialog" disabled={!accountMenuReady} onClick={()=>account.current?.showModal()}><AccountIcon name="user"/></button>
           : <SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={profileLabel}><AccountIcon name="user"/></SchoolLink>
           : settingsHref ? <SchoolLink href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-current={settingsCurrent?"page":undefined} aria-label={settingsLabel}><AccountIcon name="settings"/></SchoolLink>
           : <AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>)}
