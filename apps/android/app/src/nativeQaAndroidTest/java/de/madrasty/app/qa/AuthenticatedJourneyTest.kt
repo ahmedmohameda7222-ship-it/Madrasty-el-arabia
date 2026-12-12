@@ -883,7 +883,8 @@ class AuthenticatedJourneyTest {
                 waitForText("Bewertungsliste")
                 compose.waitUntil(25_000){compose.onAllNodes(scoreMatcher).fetchSemanticsNodes().size==1}
                 val score=compose.onNode(scoreMatcher)
-                score.performScrollTo().performTextReplacement("7").assertTextContains("7")
+                score.performScrollTo().performTextReplacement("7")
+                score.assertTextContains("7")
                 if(android.os.Build.VERSION.SDK_INT>=30){
                     compose.runOnIdle{android.view.inspector.WindowInspector.getGlobalWindowViews()
                         .firstOrNull{it.hasWindowFocus()}?.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
