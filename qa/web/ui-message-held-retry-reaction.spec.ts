@@ -141,9 +141,18 @@ test("UI-T11-08 actual held text send retries once with the same identity and re
     expect(final.find(message=>message.id===sibling.id)?.reactions).toEqual([]);
     expect(reactionWrites).toEqual([{path:reactionPath,body:{emoji:"👍"}}]);
     expect(attempts).toHaveLength(2);
-    await activate(timestamp);
+    if(adapter==="web"){
+      // Dismiss from the actual desktop menu with its keyboard affordance.
+      // The top-layer reaction panel can otherwise intercept a pointer click
+      // on its timestamp opener even after the reaction has been confirmed.
+      const activated=menu.getByRole("button",{name:"Reaktionen 👍",exact:true});
+      await expect(activated).toHaveAttribute("aria-pressed","true");
+      await activated.focus({timeout:8000});
+      await page.keyboard.press("Escape");
+      await expect(timestamp).toBeFocused();
+    }else await activate(timestamp);
     await expect(menu).not.toHaveAttribute("open","");
-    await confirmed.screenshot({path:`${out}/message-held-retry-${adapter}-reacted.png`,animations:"disabled"});
+    await confirmed.screenshot({path:`${out}/message-held-retry-${adapter}-reacted.png`,animations:"disabled",timeout:8000});
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
     await writeFile(`qa-artifacts/ui-manifests/message-held-retry-${adapter}.json`,JSON.stringify({
       adapter,case:"UI-T11-08",scope:"signed-synthetic-text-and-reacted-row",attempts:2,heldRequests:1,

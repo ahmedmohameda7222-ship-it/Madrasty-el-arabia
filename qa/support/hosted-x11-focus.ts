@@ -11,10 +11,13 @@ const focusX11=String.raw`
 import ctypes as c, sys
 x=c.CDLL("libX11.so.6")
 D,W,P=c.c_void_p,c.c_ulong,c.POINTER
+class Text(c.Structure):
+  _fields_=[("value",D),("encoding",W),("format",c.c_int),("nitems",W)]
 for name,args,restype in [
   ("XOpenDisplay",[c.c_char_p],D), ("XDefaultRootWindow",[D],W),
   ("XQueryTree",[D,W,P(W),P(W),P(P(W)),P(c.c_uint)],c.c_int),
-  ("XFetchName",[D,W,P(c.c_char_p)],c.c_int),("XFree",[D],c.c_int),
+  ("XInternAtom",[D,c.c_char_p,c.c_int],W),
+  ("XGetTextProperty",[D,W,P(Text),W],c.c_int),("XFree",[D],c.c_int),
   ("XRaiseWindow",[D,W],c.c_int),("XSetInputFocus",[D,W,c.c_int,W],c.c_int),
   ("XSync",[D,c.c_int],c.c_int),("XGetInputFocus",[D,P(W),P(c.c_int)],c.c_int),
   ("XCloseDisplay",[D],c.c_int),
@@ -30,14 +33,22 @@ def children(parent):
   try: return list(entries[:n.value]) if entries else []
   finally:
     if entries: x.XFree(entries)
-def entries(window,depth):
-  title=c.c_char_p()
-  if x.XFetchName(display,window,c.byref(title)) and title:
+utf8=x.XInternAtom(display,b"UTF8_STRING",0)
+atoms=[x.XInternAtom(display,field,0) for field in (b"_NET_WM_NAME",b"WM_NAME")]
+def matches(window):
+  for atom in atoms:
+    title=Text()
+    if not x.XGetTextProperty(display,window,c.byref(title),atom) or not title.value: continue
     try:
-      # Reject unrelated titles, including identically prefixed pages.
-      text=title.value.decode("utf-8","replace")
-      if text==label or text.startswith(label+" - "): yield window
-    finally: x.XFree(title)
+      # Chromium writes UTF8_STRING, which legacy XFetchName rejects.
+      # Use only bounded UTF8 or legacy XA_STRING (ASCII markers for both).
+      if title.encoding not in (utf8,31) or title.format!=8 or not 0<title.nitems<=1024: continue
+      text=c.string_at(title.value,title.nitems).decode("utf-8","replace")
+      if text==label or text.startswith(label+" - "): return True
+    finally: x.XFree(title.value)
+  return False
+def entries(window,depth):
+  if matches(window): yield window
   if depth:
     for child in children(window): yield from entries(child,depth-1)
 hits=list(entries(x.XDefaultRootWindow(display),4))

@@ -926,3 +926,13 @@ test('Family Finance Clear and communication hold preserve separate exact behavi
     assert.equal(comms.expected,1);
   }
 });
+
+test('message, archived preview and OS-focus recovery run only the three actually failed profiles',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  const row=select.run.split('\n').find(line=>line.includes('message-archive-focus-red)'));
+  assert.ok(row);
+  assert.deepEqual([...row.matchAll(/\.lane=="([^"]+)"/g)].map(match=>match[1]),
+    ['message-held-retry-web','inbox-archive-web','inbox-real-focus-android-x11']);
+  assert.match(row,/length==3/);
+});
