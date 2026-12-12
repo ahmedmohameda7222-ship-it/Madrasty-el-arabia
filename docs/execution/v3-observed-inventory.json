@@ -198,7 +198,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T04-04",
-      "detail": "Mapped dirty Gradebook browser Back, Attendance history, Profile/Payment explicit controls passed within known slices. Both native 320/390 Gradebook and Profile IME-first then application Back paths now have exact evidence; inherited/applicable authorization and scene reconciliation remain partial."
+      "detail": "R196 actual dual-role guarded Profile plus R200 clean root reselection passed WA/WI/WD. Both Native compact Profile/Gradebook passed IME-first guarded Back; Native clean root and exact wider caller applicability remain. All 97 inherited IDs classified without conflating routing with runtime."
     },
     {
       "status": "known-missing-verification",
@@ -223,7 +223,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T08-10",
-      "detail": "Exact cap, edge retreat, focus exclusion and held duplicate pass on the real shared controller in direct Chromium, distinct from the pending authenticated Inbox profiles and Native Material threshold. Scope-specific platform fallbacks, draft/IME cases remain."
+      "detail": "R186 authentic compact Web two engines pass cap, retreat, focused, and held dedupe; R189/R192 Native actual populated Inbox pause/cancel and one valid request at 320/390; R201 Home ordinary callback cancellation/commit passed. Native actual keyboard still caused a native refresh, now isolated for product fix; applicable Home and other exclusions remain."
     },
     {
       "status": "existing-pass-awaiting-mapping",

@@ -7,6 +7,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.LayoutDirection
 import de.madrasty.app.ui.releaseSchoolDrag
 import de.madrasty.app.ui.schoolInboxReveal
@@ -14,6 +15,8 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -117,6 +120,8 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
     var manual by remember{mutableStateOf(0)}
     var refreshing by remember{mutableStateOf(false)}
     val pullRelease=remember{NativePullRelease()}
+    val keyboard=WindowInsets.ime
+    val density=LocalDensity.current
     var actionError by remember{mutableStateOf(false)}
     var queryTerm by remember{mutableStateOf(state.search.trim())}
     LaunchedEffect(state.search){delay(250);val next=state.search.trim();if(next!=queryTerm){queryTerm=next;state.list.scrollToItem(0)}}
@@ -158,7 +163,9 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         if(actionError)Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
         PullToRefreshBox(
             isRefreshing=refreshing,
-            onRefresh={if(pullRelease.claim()&&!refreshing){refreshing=true;manual++;state.countRevision++}},
+            // Keep the search interaction in control while the actual system
+            // keyboard is visible. An eligible pull may resume after it closes.
+            onRefresh={if(pullRelease.claim()&&!refreshing&&keyboard.getBottom(density)==0){refreshing=true;manual++;state.countRevision++}},
             modifier=pullRelease.observe(Modifier.weight(1f).fillMaxWidth()),
         ){
             Column(Modifier.fillMaxSize()){
