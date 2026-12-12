@@ -643,3 +643,15 @@ test('the actual dirty-task exclusion does not schedule another clean Home run',
   }
   assert.throws(()=>getWebLane('task-pull-exclusion-web'),/unknown V3 web lane/i);
 });
+
+
+test('a populated authorized Inbox retains an actual separate anchor and held transport scope',async()=>{
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium']]){
+    const target=getWebLane('populated-inbox-pull-'+adapter);
+    assert.equal(target.engine,engine);
+    assert.equal(target.specs.length,1);
+    assert.equal(target.specs[0].file,'ui-populated-inbox-pull.spec.ts');
+    assert.equal(target.specs[0].env.QA_V3_POPULATED_PULL_ADAPTER,adapter);
+    assert.equal(target.specs[0].requiredPngs.length,2);
+  }
+});

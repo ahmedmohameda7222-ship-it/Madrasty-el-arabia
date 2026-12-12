@@ -114,6 +114,12 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/task-pull-exclusion-${adapter}.png`],
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
+    'populated-inbox-pull-'+adapter,lane(engine,[{
+      ...run('ui-populated-inbox-pull.spec.ts',undefined,{QA_V3_POPULATED_PULL_ADAPTER:adapter},'off'),
+      requiredPngs:['held','settled'].map(state=>`qa-artifacts/ui-after/populated-pull-${adapter}-${state}.png`),
+    }],{trace:'off'}),
+  ])),
   'calendar-busy-desktop':lane('chromium',[{
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],
