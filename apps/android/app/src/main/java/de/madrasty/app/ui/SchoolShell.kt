@@ -105,6 +105,7 @@ fun SchoolShell(
     roleAction: (() -> Unit)? = null,
     homeRefreshing: Boolean = false,
     refreshHome: (() -> Unit)? = null,
+    reselectChildScroll: (SchoolTab) -> Unit = {},
     content: @Composable (SchoolTab) -> Unit,
 ) {
     key(actor.accountId, actor.sessionId, actor.persona) {
@@ -185,7 +186,11 @@ fun SchoolShell(
                 if (showRootActions) SchoolNavigationBar(
                     actor.persona, active, { next ->
                         if (next != active) changeTab(next)
-                        else shellScroll?.let { scroll -> navigationScope.launch { scroll.scrollTo(0) } }
+                        else {
+                            val scroll = shellScroll
+                            if (scroll != null) navigationScope.launch { scroll.scrollTo(0) }
+                            else reselectChildScroll(next)
+                        }
                     }, unreadMessages, mayManageStudents,
                 )
             },

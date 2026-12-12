@@ -1,5 +1,6 @@
 package de.madrasty.app.attendance
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -69,7 +70,7 @@ private val conflictLabels = mapOf(
 private data class Confirmation(val approval:Boolean,val rows:JSONArray,val approvalRevision:Int?=null)
 
 @Composable
-fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},openHistory:(String?,String?)->Unit) {
+fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},reselection:Int=0,openHistory:(String?,String?)->Unit) {
     val language=if (LocalConfiguration.current.locales[0].language=="de") "de" else "ar"
     var chosen by remember(initialClass) { mutableStateOf(initialClass.orEmpty()) }
     var day by remember(initialDate) { mutableStateOf(initialDate.orEmpty()) }
@@ -89,6 +90,14 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
     }
     val known=(classes as? AsyncState.Ready)?.content?.getString("date")
     val polished = model.session?.actor?.persona == Persona.Teacher
+    val viewportScroll = rememberScrollState()
+    var handledReselection by remember { mutableStateOf(reselection) }
+    LaunchedEffect(reselection) {
+        if (handledReselection != reselection) {
+            handledReselection = reselection
+            viewportScroll.scrollTo(0)
+        }
+    }
     val controls: @Composable () -> Unit = {
         if (polished) {
             PolishDateField(R.string.attendance_date, input) { input = it }
@@ -141,12 +150,12 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
         ?.getJSONArray("classes")?.tableRows()?.any { it.getString("id") == chosen } == true
     if (known != null && canOpenSheet) {
         key(chosen, known) {
-            ActiveSheet(model, chosen, known, language, refresh, { row -> openHistory(chosen, row) }, controls) {
+            ActiveSheet(model, chosen, known, language, refresh, { row -> openHistory(chosen, row) }, controls, viewportScroll) {
                 refresh++
             }
         }
     } else {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(viewportScroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             controls()
         }
     }
@@ -162,6 +171,7 @@ private fun ActiveSheet(
     refresh: Int,
     openHistory: (String) -> Unit,
     viewportHeader: (@Composable () -> Unit)? = null,
+    viewportScroll: ScrollState? = null,
     reload: () -> Unit,
 ) {
     val path="/attendance/classes/$classId/days/$day"
@@ -383,7 +393,7 @@ private fun ActiveSheet(
         feedback?.let { AttendanceStatus(it) }
     } else {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(viewportScroll ?: rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 viewportHeader()
                 sheetContent()
             }

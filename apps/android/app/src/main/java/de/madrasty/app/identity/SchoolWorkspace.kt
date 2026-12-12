@@ -628,7 +628,18 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
     var composeMenu by remember{mutableStateOf(false)}
     var homeRefresh by remember(session.actor) { mutableStateOf(0) }
     var homeRefreshing by remember(session.actor) { mutableStateOf(false) }
+    var attendanceReselection by remember(session.actor) { mutableStateOf(0) }
     SchoolShell(session.actor,state.tab,state::choose,roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+        reselectChildScroll={ tab ->
+            when (tab) {
+                SchoolTab.Messages -> {
+                    val list = state.inbox.list
+                    if (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0) list.requestScrollToItem(0)
+                }
+                SchoolTab.Attendance -> attendanceReselection++
+                else -> Unit
+            }
+        },
         homeRefreshing=homeRefreshing,refreshHome={
             if (!homeRefreshing) {
                 homeRefreshing = true
@@ -665,7 +676,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                  pullRefreshVersion=homeRefresh,
                  onRefreshSettled={homeRefreshing=false},
             )
-            SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,
+            SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,reselection=attendanceReselection,
                 openOffline={state.open(WorkspacePage.OfflineAttendance)},openHistory={classId,rowId->
                     state.open(WorkspacePage.AttendanceHistory(classId=classId,rowId=rowId))})
             SchoolTab.Children -> ChildrenScreen(model,
