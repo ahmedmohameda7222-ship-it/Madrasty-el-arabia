@@ -81,3 +81,29 @@ test('reusable Final parent and exact leaf name retained, same runner steps with
   assert.equal(final.jobs.web.uses,'./.github/workflows/ci-v3-web.yml');
   assert.ok(Object.values(final.jobs).some(job=>Array.isArray(job.needs)&&job.needs.includes('web')));
 });
+
+test('push routing resolves in Bash without provider expression growth or widening the recovery matrix',()=>{
+  assert.equal(selector.env.MODE,"${{ inputs.mode || '' }}");
+  const modePrefix=selectorScript.slice(0,selectorScript.indexOf('case "$MODE" in'));
+  const modeOnly=(marker,requested='')=>{
+    const result=spawnSync('bash',['-c',modePrefix+'\nprintf "%s" "$MODE"'],{
+      env:{...process.env,PUSH_MARKER:marker,MODE:requested},encoding:'utf8',
+    });
+    assert.equal(result.status,0,result.stderr);
+    return result.stdout;
+  };
+  assert.equal(modeOnly('V3_WEB_MATRIX_ROUTING_RECOVERY','full'),'full');
+  assert.equal(modeOnly('V3_WEB_MATRIX_ROUTING_RECOVERY\nunexpected'),'shadow');
+  assert.equal(modeOnly('V3_WEB_SEARCH_HOLD_RETRY one'),'search-hold-single');
+  assert.equal(modeOnly('V3_WEB_SEARCH_HOLD_RETRY_other'),'shadow');
+  assert.equal(modeOnly('V3_CASE_A390_GRADE_AND_WD_PRESS_RETEST'),'mapped-wd-calendar-press');
+  assert.equal(modeOnly('V3_CASE_SIGNED_REPORT_AND_IMPORT_RECEIPT_RETRY'),'mapped-final-import-receipt');
+  assert.equal(modeOnly('V3_CASE_VOICE_AND_CONVERSATION_EDGE'),'mapped-conversation-menu-edge');
+  assert.equal(modeOnly('V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY'),'mapped-gradebook-numeric-web');
+  const laneNames=launch(selectorScript,'',undefined,'V3_WEB_MATRIX_ROUTING_RECOVERY').lanes.include.map(row=>row.lane).sort();
+  assert.deepEqual(laneNames,[
+    'calendar-desktop-press-feedback',
+    ...['conversation-menu-edge','family-import-mapping-edit','gradebook-numeric'].flatMap(owner=>
+      ['android','ios','web'].map(profile=>owner+'-'+profile)),
+  ].sort());
+});

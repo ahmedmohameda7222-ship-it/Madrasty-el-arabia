@@ -133,7 +133,8 @@ test('the same-branch scope pilot selects only the three actual scope lanes, not
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
   const step=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(step.env.MODE,/github[.]event_name == 'push'.*V3_WEB_SCOPE_PILOT/);
+  assert.match(step.env.PUSH_MARKER,/github[.]event_name == 'push'/);
+  assert.match(step.run,/V3_WEB_SCOPE_PILOT\) MODE=scope ;;/);
   assert.match(step.run,/full\) lanes=\$\(node qa\/ci\/web-selection[.]mjs matrix\)/);
   assert.match(step.run,/scope\).*guardian-scope-chromium.*guardian-scope-webkit.*teacher-scope-webkit.*length==3/);
 });
@@ -143,7 +144,7 @@ test('finance fixture replay can run only the exact affected 320px WebKit lane',
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
   const step=jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(step.env.MODE,/V3_WEB_FINANCE_EMPTY_PILOT/);
+  assert.match(step.run,/V3_WEB_FINANCE_EMPTY_PILOT\) MODE=finance-empty ;;/);
   assert.match(step.run,/finance-empty\).*ios-finance-guardian-de-de-320.*length==1/);
   assert.match(step.run,/full\) lanes=\$\(node qa\/ci\/web-selection[.]mjs matrix\)/);
 });
@@ -190,7 +191,7 @@ test('only the missing WebKit payment fallback runs in the branch pilot, with th
   const {readFileSync}=await import('node:fs');
   const job=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix;
   const step=job.steps.find(row=>row.id==='select');
-  assert.match(step.env.MODE,/V3_WEB_PAYMENT_BACK_PILOT/);
+  assert.match(step.run,/V3_WEB_PAYMENT_BACK_PILOT\) MODE=payment-back ;;/);
   assert.match(step.run,/payment-back\).*payment-back-webkit.*length==1/);
   const lane=getWebLane('payment-back-webkit');
   assert.equal(lane.engine,'webkit');
@@ -251,7 +252,7 @@ test('CI 02 preserves all seven legacy sign-in tests and separately pilots held-
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
   const selection=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(selection.env.MODE,/V3_WEB_SESSION_EXPIRY_PILOT/);
+  assert.match(selection.run,/V3_WEB_SESSION_EXPIRY_PILOT\) MODE=session-expiry ;;/);
   assert.match(selection.run,/session-expiry\).*session-expiry-chromium.*session-expiry-webkit.*length==2/);
   for(const engine of ['chromium','webkit']){
     assert.deepEqual(getWebLane('sign-in-errors-'+engine).specs.map(({file,expected})=>[file,expected]),[['ui-sign-in-errors.spec.ts',7]]);
@@ -285,7 +286,7 @@ test('the attendance pending-exit pilot selects only the held Open/class-role co
   const {readFileSync}=await import('node:fs');
   const {parse}=await import('yaml');
   const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(selector.env.MODE,/V3_WEB_ATTENDANCE_PENDING_PILOT/);
+  assert.match(selector.run,/V3_WEB_ATTENDANCE_PENDING_PILOT\) MODE=attendance-pending ;;/);
   assert.match(selector.run,/attendance-pending\).*attendance-pending-chromium.*attendance-pending-webkit.*length==2/);
   for(const engine of ['chromium','webkit']){
     const lane=getWebLane('attendance-pending-'+engine);
@@ -468,7 +469,7 @@ test('role workflow comparison runs only the exact coalesced locked Chromium and
   const {readFileSync}=await import('node:fs');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
   const selector=jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(selector.env.MODE,/V3_WEB_ROLE_WORKFLOW_EQUIVALENCE_PILOT/);
+  assert.match(selector.run,/V3_WEB_ROLE_WORKFLOW_EQUIVALENCE_PILOT\) MODE=role-workflow-equivalence ;;/);
   assert.match(selector.run,/role-workflow-equivalence\).*role-pages-chromium.*role-pages-webkit.*length==2/);
   for(const engine of ['chromium','webkit']){
     const lane=getWebLane('role-pages-'+engine);
@@ -506,7 +507,7 @@ test('compatibility qualification reuses the existing locked WebKit work-queue c
   const {readFileSync}=await import('node:fs');
   const {parse}=await import('yaml');
   const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(s=>s.id==='select');
-  assert.match(step.env.MODE,/V3_WEB_COMPAT_WEBKIT_PILOT.*compat-webkit/);
+  assert.match(step.run,/V3_WEB_COMPAT_WEBKIT_PILOT\) MODE=compat-webkit ;;/);
   assert.match(step.run,/compat-webkit\).*lane=="compat-webkit"\)\]\} \| select\(\.include\|length==1\)/);
   assert.equal(getWebLane('compat-webkit').config,'ui-compatibility.config.ts');
   assert.equal(getWebLane('compat-webkit').specs[0].file,'ui-work-queues-ready.spec.ts');
@@ -828,7 +829,7 @@ test('Staff creation Cancel isolates all three Web adapters and the synthetic cr
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
   const step=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(step.env.MODE,/V3_STAFF_CANCEL_GEOMETRY_PILOT/);
+  assert.match(step.run,/V3_STAFF_CANCEL_GEOMETRY_PILOT\) MODE=staff-cancel-geometry ;;/);
   assert.match(step.run,/staff-cancel-geometry\).*length==3/);
   for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
     const lane=getWebLane('staff-cancel-geometry-'+adapter);
@@ -842,7 +843,7 @@ test('first case cohort shares three profiles without running arbitrary retries 
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
   const select=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(select.env.MODE,/V3_CASE_COHORT_FIRST_BATCH/);
+  assert.match(select.run,/V3_CASE_COHORT_FIRST_BATCH\) MODE=calendar-navigation-cohort ;;/);
   assert.match(select.run,/calendar-navigation-cohort\).*length==3/);
   assert.match(select.run,/case-cohort-retry\)/);
   assert.match(select.run,/--arg child "\$child".*length==1/);
@@ -861,7 +862,7 @@ test('actual News Publish retry selects one independent fail-closed case per req
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
   const select=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(select.env.MODE,/V3_CASE_PUBLISH_RETRY_BATCH/);
+  assert.match(select.run,/V3_CASE_PUBLISH_RETRY_BATCH\) MODE=news-publish-held-retry ;;/);
   assert.match(select.run,/news-publish-held-retry\).*length==3/);
   assert.match(select.run,/news-publish-held-single\)/);
   assert.match(select.run,/news-publish-held-retry-ios\|news-publish-held-retry-android\|news-publish-held-retry-web/);
@@ -902,7 +903,7 @@ test('hosted native window blur is an exact separate headed retry, not a second 
 test('retry batch replays only the red Calendar, News and Archive slices, not verified cross-tab siblings',async()=>{
   const {parse}=await import('yaml');
   const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(select.env.MODE,/V3_CASE_CALENDAR_NEWS_RETEST/);
+  assert.match(select.run,/V3_CASE_CALENDAR_NEWS_RETEST\) MODE=calendar-news-retest ;;/);
   const retry=select.run.split('\n').find(line=>line.includes('calendar-news-retest)'));
   assert.match(retry,/calendar-modal-focus-loop\|news-publish-held-retry/);
   assert.match(retry,/length==8/);
@@ -1010,7 +1011,7 @@ test('distinct account isolation does not replay same-account persona or current
 test('actual Admin Finance chart uses only the three isolated adapters and four bilingual captures each',async()=>{
   const {parse}=await import('yaml');
   const matrix=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(matrix.env.MODE,/V3_CASE_CHART_AND_NATIVE_NAV/);
+  assert.match(matrix.run,/V3_CASE_CHART_AND_NATIVE_NAV\) MODE=finance-chart-only ;;/);
   assert.match(matrix.run,/finance-chart-only\).*finance-overview-chart-\(android\|ios\|web\).*include\|length==3/);
   for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
     const lane=getWebLane('finance-overview-chart-'+adapter);
@@ -1025,7 +1026,7 @@ test('actual Admin Finance chart uses only the three isolated adapters and four 
 test('F15 Web runs only two independently locked owners across three profiles plus the red WI scroll',async()=>{
   const {parse}=await import('yaml');
   const matrix=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(matrix.env.MODE,/V3_CASE_F15_WEB_AND_NATIVE_INBOX_EVIDENCE/);
+  assert.match(matrix.run,/V3_CASE_F15_WEB_AND_NATIVE_INBOX_EVIDENCE\) MODE=f15-web-and-wi-scroll ;;/);
   const selector=matrix.run.split('\n').find(line=>line.includes('f15-web-and-wi-scroll)'));
   assert.ok(selector?.includes('length==7'));
   assert.ok(selector.includes('comms-ordinary-scroll-wi'));
@@ -1042,7 +1043,7 @@ test('F15 Web runs only two independently locked owners across three profiles pl
 test('actual microphone policy trials use isolated exact WI, WA and WD lanes',async()=>{
   const {parse}=await import('yaml');
   const matrix=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(matrix.env.MODE,/V3_CASE_MICROPHONE_AND_GRADE_RETRY/);
+  assert.match(matrix.run,/V3_CASE_MICROPHONE_AND_GRADE_RETRY\) MODE=browser-microphone-denial ;;/);
   const selector=matrix.run.split('\n').find(line=>line.includes('browser-microphone-denial)'));
   assert.ok(selector?.includes('length==3'));
   for(const [adapter,project] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
