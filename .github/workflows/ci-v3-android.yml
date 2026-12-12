@@ -54,6 +54,7 @@ jobs:
               V3_ANDROID_GUARDED_EXIT_PILOT) MODE=guarded-exits ;;
               V3_ANDROID_PAYMENT_EXIT_PILOT) MODE=payment-exits ;;
               V3_ANDROID_ADVANCED_PAYMENT_PILOT) MODE=advanced-payment ;;
+              V3_ANDROID_DIRTY_PAYMENT_PILOT) MODE=dirty-payment ;;
               V3_ANDROID_WIDE_VOICE_PILOT) MODE=wide-voice ;;
               V3_ANDROID_VOICE_DISCARD_PILOT) MODE=voice-discard ;;
               V3_ANDROID_VOICE_EXPIRY_PILOT) MODE=voice-expiry ;;
@@ -74,6 +75,7 @@ jobs:
             voice-expiry) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-expiry | jq -ce 'select(.include|length==1)') ;;
             closing-pending) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix closing-pending | jq -ce 'select(.include|length==2)') ;;
             advanced-payment) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix advanced-payment | jq -ce 'select(.include|length==2)') ;;
+            dirty-payment) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-payment | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
             family) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==430 and (.journey|endswith(".FamilyVisualTest#arabicDark")))]} | select(.include|length==1)'); authenticated='{"include":[]}' ;;
             payment-exits) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]} | select(.include|length==2)') ;;
             guarded-exits) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeContactVoiceDeliveryAndRecipientPlayback" or .journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]} | select(.include|length==4)') ;;
@@ -87,7 +89,7 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
   ordinary-apks:
     needs: matrix
-    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade'
+    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'dirty-payment'
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -244,7 +246,7 @@ jobs:
     env:
       QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
       QA_NATIVE_JOURNEY: ${{ matrix.journey }}
-      QA_NATIVE_PAYMENT_VARIANT: ${{ matrix.variant == 'advanced-payment' && 'advanced-payment' || '' }}
+      QA_NATIVE_PAYMENT_VARIANT: ${{ (matrix.variant == 'advanced-payment' || matrix.variant == 'dirty-payment') && matrix.variant || '' }}
       QA_NATIVE_VOICE_VARIANT: ${{ (matrix.variant == 'wide-voice' || matrix.variant == 'voice-discard' || matrix.variant == 'voice-expiry') && matrix.variant || '' }}
       QA_NATIVE_EDITOR_VARIANT: ${{ (matrix.variant == 'dirty-editors' || matrix.variant == 'individual-grade') && matrix.variant || '' }}
     steps:
@@ -307,7 +309,7 @@ jobs:
           retention-days: 7
   private-media:
     needs: [matrix]
-    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'dirty-payment'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -333,7 +335,7 @@ jobs:
           retention-days: 7
   complete:
     needs: [matrix, ordinary-emulator, authenticated-emulator, private-media]
-    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade'
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors' && needs.matrix.outputs.mode != 'individual-grade' && needs.matrix.outputs.mode != 'dirty-payment'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -367,7 +369,7 @@ jobs:
         run: test "$ORDINARY" = success
   recording-checkpoint:
     needs: [matrix, public-native-cache, authenticated-emulator]
-    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits' || needs.matrix.outputs.mode == 'advanced-payment' || needs.matrix.outputs.mode == 'wide-voice' || needs.matrix.outputs.mode == 'voice-discard' || needs.matrix.outputs.mode == 'voice-expiry' || needs.matrix.outputs.mode == 'closing-pending' || needs.matrix.outputs.mode == 'dirty-editors' || needs.matrix.outputs.mode == 'individual-grade')
+    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits' || needs.matrix.outputs.mode == 'advanced-payment' || needs.matrix.outputs.mode == 'wide-voice' || needs.matrix.outputs.mode == 'voice-discard' || needs.matrix.outputs.mode == 'voice-expiry' || needs.matrix.outputs.mode == 'closing-pending' || needs.matrix.outputs.mode == 'dirty-editors' || needs.matrix.outputs.mode == 'individual-grade' || needs.matrix.outputs.mode == 'dirty-payment')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

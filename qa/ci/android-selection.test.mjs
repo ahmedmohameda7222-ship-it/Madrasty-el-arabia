@@ -177,7 +177,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('individual-grade').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);

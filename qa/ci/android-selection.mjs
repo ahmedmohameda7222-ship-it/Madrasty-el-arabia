@@ -32,6 +32,8 @@ export function androidMatrix(kind){
   if(kind==='authenticated')return {include:[320,390].flatMap(width=>nativeJourneys.map(journey=>({width,journey})))};
   const advancedPayment=[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'advanced-payment'}));
   if(kind==='advanced-payment')return {include:advancedPayment};
+  const dirtyPayment=[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'dirty-payment'}));
+  if(kind==='dirty-payment')return {include:dirtyPayment};
   const wideVoice=[{width:840,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'wide-voice'}];
   if(kind==='wide-voice')return {include:wideVoice};
   const voiceDiscard=[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-discard'}];
@@ -46,7 +48,7 @@ export function androidMatrix(kind){
   if(kind==='dirty-editors')return {include:dirtyEditors};
   const individualGrade=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'individual-grade'}));
   if(kind==='individual-grade')return {include:individualGrade};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

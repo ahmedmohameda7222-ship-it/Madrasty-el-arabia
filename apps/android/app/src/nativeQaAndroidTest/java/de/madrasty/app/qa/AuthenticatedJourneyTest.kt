@@ -1086,6 +1086,8 @@ class AuthenticatedJourneyTest {
         val invoicePath="/finance/invoices/$invoiceId"
         val receiptId=mutableStateOf<String?>(null)
         val paymentExitCount=mutableStateOf(0)
+        val paymentVariant=InstrumentationRegistry.getArguments().getString("paymentVariant")
+        val dirtyPayment=paymentVariant=="dirty-payment"
         val showInvoice=mutableStateOf(false)
         val guardianNav=SchoolNavigation()
         instrumentation.runOnMainSync{
@@ -1120,7 +1122,10 @@ class AuthenticatedJourneyTest {
                                 if(session.actor.persona==Persona.Guardian&&showInvoice.value)SchoolWorkspace(model,session,guardianNav)
                                 else if(showInvoice.value) InvoiceDetails(model,invoiceId,null,null,{}, {},{receiptId.value=it;showInvoice.value=false},null,{})
                                 else if(receipt!=null) ReceiptDetails(model,receipt,{showInvoice.value=true},{showInvoice.value=true})
-                                else if(session?.actor?.persona==Persona.Admin) RecordPayment(model,invoiceId,{receiptId.value=it},{},{paymentExitCount.value++})
+                                else if(session?.actor?.persona==Persona.Admin) RecordPayment(model,invoiceId,{receiptId.value=it},{},{
+                                    paymentExitCount.value++
+                                    if(dirtyPayment)showInvoice.value=true
+                                })
                             }
                         }
                     }
@@ -1137,10 +1142,38 @@ class AuthenticatedJourneyTest {
             assertEquals(0,initial.getJSONArray("receiptIds").length())
             waitForText("Erhaltener Betrag")
             val amount=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
+            if(dirtyPayment){
+                assertNull(InstrumentationRegistry.getArguments().getString("pendingExitGate"))
+                amount.performScrollTo().performClick()
+                amount.performTextReplacement("12,34")
+                amount.assertTextContains("12,34").assertIsFocused()
+                awaitFocusedImeHidden()
+                val back=compose.onNode(hasClickAction() and hasText("Zurück",substring=false))
+                fun remainInDraft(){
+                    compose.runOnIdle{assertEquals(0,paymentExitCount.value);assertNull(receiptId.value)}
+                    waitForText("Ungespeicherte Änderungen verwerfen?")
+                }
+                back.assertIsDisplayed().performClick()
+                captureProfile("finance-de-light-dirty-payment-exit-probe",fullWindow=true)
+                remainInDraft()
+                compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false)).assertIsDisplayed().performClick()
+                amount.performScrollTo().assertTextContains("12,34")
+                assertEquals(original,read(invoicePath).getLong("balanceMinor"))
+                captureProfile("finance-de-light-dirty-payment-kept",fullWindow=true)
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                remainInDraft()
+                compose.onNode(hasClickAction() and hasText("Änderungen verwerfen",substring=false)).assertIsDisplayed().performClick()
+                compose.waitUntil(20_000){showInvoice.value}
+                compose.runOnIdle{assertEquals(1,paymentExitCount.value);assertNull(receiptId.value)}
+                val unchanged=read(invoicePath)
+                assertEquals(original,unchanged.getLong("balanceMinor"))
+                assertEquals(0,unchanged.getJSONArray("receiptIds").length())
+                signOut()
+                return
+            }
             amount.performScrollTo().performTextReplacement("0")
             compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false)).assertIsNotEnabled()
             assertEquals(original,read(invoicePath).getLong("balanceMinor"))
-            val paymentVariant=InstrumentationRegistry.getArguments().getString("paymentVariant")
             assertTrue(paymentVariant==null||paymentVariant=="advanced-payment")
             val advanced=paymentVariant=="advanced-payment"
             if(advanced){

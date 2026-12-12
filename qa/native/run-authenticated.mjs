@@ -37,9 +37,11 @@ const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
   child.once("error",()=>reject(Error("Could not run "+file)));
   child.once("exit",(code,signal)=>code===0?resolve():reject(Error(file+" exited "+(code??signal))));
 });
-const guardedOperation=direct?pendingExitKind(process.env.QA_NATIVE_JOURNEY):undefined;
 const paymentVariant=process.env.QA_NATIVE_PAYMENT_VARIANT??"";
-assert.ok(paymentVariant===""||(direct&&guardedOperation==="payment"&&paymentVariant==="advanced-payment"),"Unexpected isolated native payment variant");
+const paymentJourney=direct&&pendingExitKind(process.env.QA_NATIVE_JOURNEY)==="payment";
+assert.ok(paymentVariant===""||(paymentJourney&&["advanced-payment","dirty-payment"].includes(paymentVariant)),"Unexpected isolated native payment variant");
+const dirtyPayment=paymentVariant==="dirty-payment";
+const guardedOperation=direct&&!dirtyPayment?pendingExitKind(process.env.QA_NATIVE_JOURNEY):undefined;
 const voiceVariant=process.env.QA_NATIVE_VOICE_VARIANT??"";
 assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice","voice-discard","voice-expiry"].includes(voiceVariant)),"Unexpected isolated native voice variant");
 const voiceDiscard=voiceVariant==="voice-discard";
@@ -336,7 +338,8 @@ try{
         assert.match(readNativeDiscard(),/^(staged|cancelled)\|true$/,"Expired holder must not attach media");
         console.log("Verified expired native session hid the private thread while one signed PUT was deliberately not forwarded.");
       }else if(pendingGate)console.log("Verified exactly one real guarded Android operation released by confirmed UI assertions.");
-      if(paymentVariant)console.log("Verified the isolated synthetic advanced payment confirmation variant.");
+      if(paymentVariant==="advanced-payment")console.log("Verified the isolated synthetic advanced payment confirmation variant.");
+      if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
       const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
@@ -364,7 +367,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=dirtyPayment?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
@@ -373,6 +376,10 @@ try{
         ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept","teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");
+      }
+      if(dirtyPayment)for(const name of ["finance-de-light-dirty-payment-exit-probe","finance-de-light-dirty-payment-kept"]){
+        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native dirty-payment capture");
       }
       if(pendingGate){
         const names=guardedOperation==="voice"?(voiceExpiry?["guardian-de-dark-voice-expired-signed-out"]:voiceDiscard
