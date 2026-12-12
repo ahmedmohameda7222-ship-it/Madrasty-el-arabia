@@ -40,6 +40,7 @@ import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.SchoolNavigation
 import de.madrasty.app.identity.SchoolWorkspace
 import de.madrasty.app.identity.WorkspacePage
+import de.madrasty.app.navigation.schoolResourceFromUri
 import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.identity.decodeSchoolCapabilityAccess
 import de.madrasty.app.ui.InterfaceLanguageProvider
@@ -1138,6 +1139,97 @@ class AuthenticatedJourneyTest {
             captureProfile("notice-unavailable-de")
         }finally{
             if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending}}
+            compose.waitForIdle()
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun nativeGuardianCanonicalExamLinkReturnsToRealCaller(){
+        val store=ViewModelStore()
+        val navigation=mutableStateOf(SchoolNavigation())
+        lateinit var model:IdentityViewModel
+        val fixtureExam=fixture.getJSONObject("notifications").getString("examId")
+        val title="Native official exam"
+        val child=id("ahmed")
+        val uri=android.net.Uri.parse(BuildConfig.API_ORIGIN.trimEnd('/')+"/de/open/exam/"+fixtureExam+"?child="+child)
+        val canonical=requireNotNull(schoolResourceFromUri(uri))
+        assertEquals(fixtureExam,canonical.id)
+        assertEquals(child,canonical.childId)
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String){
+            compose.runOnIdle{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            assertEquals(Persona.Guardian,model.session?.actor?.persona)
+            assertNull(model.failure)
+        }
+        fun signOut(){
+            compose.runOnIdle{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending&&model.session==null}
+            assertNull(model.failure)
+        }
+        val contactTab=hasText("Kontakt",substring=false) and hasClickAction()
+        val backButton=hasText("Zurück",substring=false) and hasClickAction()
+        fun contactCaller(){
+            compose.waitUntil(30_000){navigation.value.page==WorkspacePage.Tabs&&navigation.value.tab==SchoolTab.Messages}
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("contact-compose").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("contact-compose").assertIsDisplayed()
+        }
+        fun openCaller(){
+            compose.waitUntil(25_000){compose.onAllNodes(contactTab).fetchSemanticsNodes().size==1}
+            compose.onNode(contactTab).performTouchInput{click()}
+            contactCaller()
+        }
+        fun goBack(){
+            compose.onAllNodes(backButton).assertCountEquals(1)
+            compose.onNode(backButton).assertIsDisplayed().performClick()
+            contactCaller()
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            model.session?.let{session->key(session.actor,navigation.value){SchoolWorkspace(model,session,navigation.value)}}
+                        }
+                    }
+                }
+            }
+            signIn("guardian-ar")
+            openCaller()
+            val actor=requireNotNull(model.session).actor
+            // Use the canonical production URI parser and shared model entry
+            // called by MainActivity. OS link registration is a separate check.
+            compose.runOnIdle{model.routeSchoolResource(canonical)}
+            compose.waitUntil(30_000){navigation.value.page==WorkspacePage.Exams(child,fixtureExam)}
+            assertEquals(SchoolTab.Children,navigation.value.activeTab(Persona.Guardian))
+            val exam=compose.onAllNodesWithText(title,substring=true)
+            compose.waitUntil(30_000){exam.fetchSemanticsNodes().isNotEmpty()}
+            val renderedExam=exam.onFirst()
+            renderedExam.assertIsDisplayed()
+            captureProfile("guardian-de-canonical-exam-existing-detail",region=renderedExam)
+            goBack()
+            assertEquals(actor,model.session?.actor)
+
+            signOut()
+            compose.runOnIdle{navigation.value=SchoolNavigation()}
+            signIn("guardian-other")
+            openCaller()
+            val other=requireNotNull(model.session).actor
+            assertNotEquals(actor.accountId,other.accountId)
+            compose.runOnIdle{model.routeSchoolResource(canonical)}
+            compose.waitUntil(30_000){navigation.value.page is WorkspacePage.ResourceUnavailable}
+            compose.onAllNodesWithText(title,substring=true).assertCountEquals(0)
+            val denial=compose.onNodeWithText("Zurück",substring=false)
+            denial.assertIsDisplayed()
+            captureProfile("guardian-de-canonical-exam-safe-recovery",region=denial)
+            goBack()
+            assertEquals(other,model.session?.actor)
+            compose.onAllNodesWithText(title,substring=true).assertCountEquals(0)
+        }finally{
+            if(model.session!=null)signOut()
             compose.waitForIdle()
             instrumentation.runOnMainSync{store.clear()}
         }
