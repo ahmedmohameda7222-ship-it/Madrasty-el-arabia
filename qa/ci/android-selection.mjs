@@ -58,10 +58,10 @@ export function androidMatrix(kind){
   if(kind==='wide-voice')return {include:wideVoice};
   const voiceDiscard=[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-discard'}];
   if(kind==='voice-discard')return {include:voiceDiscard};
-  const voiceExpiry=[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'}];
+  const voiceExpiry=[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'}));
   if(kind==='voice-expiry')return {include:voiceExpiry};
   if(kind==='closing-pending')return {include:[
-    ...voiceExpiry,
+    ...voiceExpiry.filter(row=>row.width===390),
     ...androidMatrix('authenticated').include.filter(row=>row.width===390&&row.journey==='nativeRoleProfileGuardianGerman'),
   ]};
   const dirtyEditors=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'dirty-editors'}));
