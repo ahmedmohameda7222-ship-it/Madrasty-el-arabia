@@ -2,6 +2,7 @@ import {randomUUID} from "node:crypto";
 import {mkdir} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {threadReaderState} from "../../packages/contracts/src/comms/messages";
+import {threadSummary} from "../../packages/contracts/src/comms/threads";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {fixtureApi} from "../support/api";
@@ -32,6 +33,12 @@ test("UI-T11-01 archived authorized Inbox row shows localized status without add
     const initial=threadReaderState.parse((await fixtureApi(school,stateEndpoint,{...auth,method:"PATCH",
       body:{archived:true,pinned:true,muted:true}})).payload.data);
     expect(initial).toMatchObject({archived:true,pinned:true,muted:true});
+    // The authoritative Inbox intentionally only supplies a bounded preview.
+    const archived=threadSummary.array().parse((await fixtureApi(school,"/threads?limit=30&includeEmpty=false&archived=true",auth)).payload.data)
+      .find(row=>row.id===threadId);
+    expect(archived).toMatchObject({archived:true,pinned:true,muted:true});
+    expect(archived?.latestPreview).toBe(preview.slice(0,140));
+    expect(archived?.unread).toBeGreaterThan(0);
     const cookies={url:localOrigin,secure:performanceProduction,sameSite:"Lax" as const};
     const prefix=performanceProduction?"__Host-":"";
     const csrf=randomUUID().replaceAll("-","")+randomUUID().replaceAll("-","");
@@ -53,7 +60,12 @@ test("UI-T11-01 archived authorized Inbox row shows localized status without add
       await page.goto(`/${entry.locale}/school/messages`);
       await expect(page.locator("html")).toHaveAttribute("dir",entry.dir);
       await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
-      const inbox=page.locator(".inbox-panel"),row=inbox.locator(".comms-swipe-row").filter({hasText:preview});
+      const inbox=page.locator(".inbox-panel");
+      // Bind the visible archive row to its backend identity, not to the full
+      // message body, which only belongs to the opened Conversation.
+      const row=inbox.locator(".comms-swipe-row").filter({
+        has:page.locator(`a.comms-thread-row[href*="thread=${threadId}"]`),
+      });
       const filter=inbox.getByRole("button",{name:entry.filter,exact:true});
       await filter.click();
       await expect(filter).toHaveAttribute("aria-pressed","true");
@@ -66,6 +78,8 @@ test("UI-T11-01 archived authorized Inbox row shows localized status without add
       expect((await avatar.boundingBox())?.height).toBe(48);
       await expect(link.locator("time")).toHaveCSS("font-size","12px");
       const small=link.locator(".comms-thread-copy small");
+      await expect(small).toHaveText(archived!.latestPreview!);
+      await expect(link.locator(".notice-count")).toHaveText(String(archived!.unread));
       await expect(small).toHaveCSS("-webkit-line-clamp","2");
       const strip=link.locator(".comms-thread-indicators");
       await expect(strip.getByRole("img")).toHaveCount(3);

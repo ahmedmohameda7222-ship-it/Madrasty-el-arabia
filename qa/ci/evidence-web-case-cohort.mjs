@@ -42,7 +42,12 @@ function realizedRows(log,step,expected){
   assert.ok(Number.isFinite(start)&&Number.isFinite(end)&&start<=end,'invalid execution time bounds');
   const result=[];
   for(const line of log.split(/\r?\n/)){
-    const match=line.match(/^(\S+) ((?:calendar-modal-focus-loop|clean-tab-context|finance-summary-retry|payment-held-retry)-(?:android|ios|web)): (verified|failed|not-selected)(?: \((locked-selection|child-execution|child-evidence)\))?(?: at (.+))?\s*$/);
+    // The first hosted generation printed its exact loopback health body without a newline.
+    const mergedHealth='{"data":{"status":"ok","apiVersion":"v1"}}';
+    const stampPrefix=/^\S+ /.exec(line)?.[0]??'';
+    const record=line.startsWith(stampPrefix+mergedHealth)
+      ?stampPrefix+line.slice(stampPrefix.length+mergedHealth.length):line;
+    const match=record.match(/^(\S+) ((?:calendar-modal-focus-loop|clean-tab-context|finance-summary-retry|payment-held-retry)-(?:android|ios|web)): (verified|failed|not-selected)(?: \((locked-selection|child-execution|child-evidence)\))?(?: at (.+))?\s*$/);
     if(!match)continue;
     const [,time,lane,status,stage,sites]=match,stamp=Date.parse(time);
     if(stamp>=start&&stamp<end+1000)result.push({lane,status,

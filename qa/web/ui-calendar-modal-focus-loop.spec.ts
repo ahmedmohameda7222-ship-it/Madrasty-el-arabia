@@ -51,9 +51,13 @@ test("UI-T07-01 actual Calendar weekdays dialog wraps keyboard focus and isolate
       await expect(page.getByRole("heading",{level:1,name:sample.title,exact:true})).toBeVisible();
 
       const opener=page.getByRole("button",{name:sample.weekdays,exact:true});
-      const outside=page.getByRole("button",{name:sample.newYear,exact:true,includeHidden:true});
+      const outside=page.getByRole("button",{name:sample.newYear,exact:true});
       await expect(outside).toBeEnabled();
       await expect(outside).toBeVisible();
+      // Keep that exact real button after the modal makes it inaccessible.
+      // includeHidden changes Playwright's name computation for the
+      // decorative aria-hidden plus; it is not the normal accessible name.
+      const backgroundButton=await outside.elementHandle();
       if(adapter==="web")await opener.click();else await opener.tap();
 
       const dialog=page.getByRole("dialog",{name:sample.weekdays,exact:true});
@@ -76,8 +80,12 @@ test("UI-T07-01 actual Calendar weekdays dialog wraps keyboard focus and isolate
 
       // The background button is a real enabled New Year action. Its direct focus attempt
       // must be rejected by top-layer inertness; a real keyboard activation still hits Close.
-      await outside.evaluate(button=>(button as HTMLButtonElement).focus());
-      await expect(outside).not.toBeFocused();
+      const background=await backgroundButton.evaluate(button=>{
+        (button as HTMLButtonElement).focus();
+        return {connected:button.isConnected,focused:button===button.ownerDocument.activeElement};
+      });
+      expect(background).toEqual({connected:true,focused:false});
+      await backgroundButton.dispose();
       await expect(first).toBeFocused();
       await expect(page.locator("dialog:modal")).toHaveCount(1);
       await page.keyboard.press("Enter");

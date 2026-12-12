@@ -32,7 +32,8 @@ function checkLaunch(run,workflow,retryMarker,expectedRunId,expectedRunAttempt){
   assert.equal(run.run_attempt,expectedRunAttempt,'not the selected Publication attempt');
   const firstLine=run.head_commit?.message?.split(/\r?\n/,1)[0];
   if(run.path===full) assert.ok(run.event==='workflow_dispatch'||(run.event==='push'&&firstLine==='V3_FULL_ACCEPTANCE'));
-  else assert.ok(run.path===workflow&&run.event==='push'&&(firstLine===batch||firstLine===retryMarker),
+  else assert.ok(run.path===workflow&&run.event==='push'&&(firstLine===batch||firstLine===retryMarker||
+    (workflow===web&&firstLine==='V3_CASE_CALENDAR_NEWS_RETEST')),
     'unexpected publication runner or retry profile');
 }
 

@@ -898,3 +898,15 @@ test('hosted native window blur is an exact separate headed retry, not a second 
   assert.equal(spec.file,'ui-inbox-axis-lock-android.spec.ts');
   assert.deepEqual(spec.env,{QA_V3_INBOX_TRUSTED_BLUR_ONLY:'1',QA_V3_INBOX_OS_FOCUS:'1'});
 });
+
+test('retry batch replays only the red Calendar, News and Archive slices, not verified cross-tab siblings',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(select.env.MODE,/V3_CASE_CALENDAR_NEWS_RETEST/);
+  const retry=select.run.split('\n').find(line=>line.includes('calendar-news-retest)'));
+  assert.match(retry,/calendar-modal-focus-loop\|news-publish-held-retry/);
+  assert.match(retry,/length==8/);
+  assert.match(retry,/inbox-archive-android.*inbox-archive-ios/);
+  assert.doesNotMatch(retry,/inbox-archive-web/);
+  assert.doesNotMatch(retry,/clean-tab-context/);
+});

@@ -40,7 +40,14 @@ test("UI-T05-04 actual News Publish retains the signed draft on rejection and co
     await page.getByLabel("Veröffentlichen & verwalten").click();
     await activate(page.getByRole("link",{name:"Neue Neuigkeit",exact:true}));
     const title="QA News "+randomUUID().slice(0,8),body="Synthetische Nachricht für den Veröffentlichungstest.";
-    await page.getByLabel("Zielgruppe",{exact:true}).selectOption("school");
+    // The label wraps a native select with visible option text. Its exact
+    // accessible combobox name, unlike the text of the outer label node,
+    // remains "Zielgruppe" with every real authorized audience present.
+    const audience=page.getByRole("combobox",{name:"Zielgruppe",exact:true});
+    await expect(audience).toBeVisible();
+    await expect(audience.locator('option[value="school"]')).toHaveText("Ganze Schule");
+    await audience.selectOption("school");
+    await expect(audience).toHaveValue("school");
     await page.getByLabel("Titel",{exact:true}).fill(title);
     await page.getByLabel("Text",{exact:true}).fill(body);
     await activate(page.getByRole("button",{name:"Vorschau",exact:true}));
