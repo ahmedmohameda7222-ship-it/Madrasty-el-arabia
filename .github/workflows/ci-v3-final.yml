@@ -79,7 +79,7 @@ jobs:
             *) exit 2 ;;
           esac
   domain-regression:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_ARCHIVE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WD_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WA_PAIR_PILOT' || github.event.head_commit.message == 'V3_PERFORMANCE_GUARDIAN_FINANCE_RETEST')) }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_ARCHIVE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WD_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WA_PAIR_PILOT' || github.event.head_commit.message == 'V3_PERFORMANCE_GUARDIAN_FINANCE_RETEST' || github.event.head_commit.message == 'V3_PERFORMANCE_REFERENCE_RECOVERY')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     strategy:
@@ -116,7 +116,7 @@ jobs:
           node-version: '24'
       - id: select
         env:
-          MODE: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && 'full' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_PERFORMANCE_GUARDIAN_FINANCE_RETEST') && 'guardian-finance-pair') || 'shadow' }}
+          MODE: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && 'full' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_PERFORMANCE_GUARDIAN_FINANCE_RETEST') && 'guardian-finance-pair') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_PERFORMANCE_REFERENCE_RECOVERY') && 'reference-recovery') || 'shadow' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -133,6 +133,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Reserve local fixture ports before fetching dependencies
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: node qa/readiness/runner-ports.mjs reserve
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.revision == 'baseline' && '1821d9f47fffa7729badf8465ed875225d442163' || github.sha }}
@@ -155,8 +159,6 @@ jobs:
             mkdir -p "comparison-app/$(dirname "$file")"
             cp "$file" "comparison-app/$file"
           done
-      - run: node qa/readiness/runner-ports.mjs reserve
-        working-directory: comparison-app
       - uses: supabase/setup-cli@v1
         with:
           version: '2.121.0'

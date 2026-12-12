@@ -36,3 +36,12 @@ test('Guardian Finance baseline measurement reruns exactly the immutable referen
   ]);
   assert.ok(performanceMatrix('full').include.some(row=>row.revision==='baseline'&&row.slice==='journey-chromium-finance-3'));
 });
+
+
+test('reference recovery selects only the three observed pinned-reference failures outside the ongoing pair',()=>{
+  assert.deepEqual(performanceMatrix('reference-recovery').include,[
+    {revision:'baseline',slice:'journey-chromium-finance-0'},
+    {revision:'baseline',slice:'journey-chromium-finance-2'},
+    {revision:'baseline',slice:'nav-webkit-normal-guardian-1'},
+  ]);
+});

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {reservedPortList, conflictPorts, hostedRunner} from './runner-ports.mjs';
+import {reservedPortList, conflictPorts, hostedRunner, lingeringFixturePorts, awaitFixturePortDrain} from './runner-ports.mjs';
 
 test('adds fixture ports without dropping pre-existing reservations or duplicating ranges',()=>{
   assert.equal(reservedPortList('100-110,55420-55422,60000',[4300,55420,55421,55424,55425]),'100-110,55420-55422,60000,4300,55424,55425');
@@ -17,4 +17,18 @@ test('host mutation is restricted to the disposable hosted Linux environment',()
   const valid={GITHUB_ACTIONS:'true',RUNNER_ENVIRONMENT:'github-hosted',RUNNER_OS:'Linux',RUNNER_TEMP:'/tmp/runner',LOCALAPPDATA:'/tmp/runner'};
   assert.equal(hostedRunner(valid),true);
   for(const env of [{...valid,RUNNER_ENVIRONMENT:'self-hosted'},{...valid,LOCALAPPDATA:'/home/user'},{}])assert.equal(hostedRunner(env),false);
+});
+
+const ephemeral='TIME-WAIT 0 0 127.0.0.1:55422 127.0.0.1:443';
+const listener='LISTEN 0 4096 [::]:55421 [::]:* users:(("test",pid=4,fd=1))';
+const peer='TIME-WAIT 0 0 127.0.0.1:12345 127.0.0.1:55425';
+test('isolates TIME-WAIT on local fixture ports without hiding active listeners',()=>{
+  assert.deepEqual(lingeringFixturePorts([ephemeral,listener,peer].join('\n')),[55422]);
+  assert.deepEqual(lingeringFixturePorts([ephemeral,ephemeral.replace('TIME-WAIT','LISTEN')].join('\n')),[]);
+});
+test('waits only for existing TIME-WAIT state and fails closed at the bound',()=>{
+  let polls=0,waits=0;
+  assert.deepEqual(awaitFixturePortDrain({read:()=>++polls<=2?ephemeral:listener,wait:ms=>{assert.equal(ms,1000);waits++;},maxWaitMs:2000}),[55422]);
+  assert.equal(waits,2);
+  assert.throws(()=>awaitFixturePortDrain({read:()=>ephemeral,wait:()=>{},maxWaitMs:1000}),/55422/);
 });
