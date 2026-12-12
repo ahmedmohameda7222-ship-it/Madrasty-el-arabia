@@ -79,10 +79,11 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   const [ack,setAck]=useState<ChatMessage>(),[lost,setLost]=useState(false);
   const [attachment,setAttachment]=useState<string>(),[consumed,setConsumed]=useState<string>(),[preparing,setPreparing]=useState(false);
   const protectComposer=!lost&&(preparing||!!attachment||attempt?.pending===true);
+  const [exitWarning,setExitWarning]=useState(false);
   useEffect(()=>{
-    if(!protectComposer)return;
+    if(!protectComposer){setExitWarning(false);return;}
     const beforeUnload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
-    const showGuard=()=>setNotice(locale==="ar"?"أكمل إرسال المرفق أو ألغِه قبل المغادرة.":"Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.");
+    const showGuard=()=>setExitWarning(true);
     const detachHistory=guardHistoryExit((window as Window&{navigation?:EventTarget}).navigation,showGuard);
     const blockLink=(event:MouseEvent)=>{
       if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
@@ -94,7 +95,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
     window.addEventListener("beforeunload",beforeUnload);
     document.addEventListener("click",blockLink,true);
     return ()=>{detachHistory();window.removeEventListener("beforeunload",beforeUnload);document.removeEventListener("click",blockLink,true);};
-  },[protectComposer,locale]);
+  },[protectComposer]);
   const [archived,setArchived]=useState(thread.archived),[notice,setNotice]=useState("");
   const archiveBusy=useRef(false);
   const [pinned,setPinned]=useState(thread.pinned),[muted,setMuted]=useState(thread.muted),[preferenceBusy,setPreferenceBusy]=useState(false);
@@ -210,6 +211,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
     </div>
     {away&&!term&&<button type="button" className="comms-tail-action" onClick={jumpToLatest}>{locale==="ar"?"أحدث الرسائل ↓":"Neueste Nachrichten ↓"}</button>}
     {thread.canReply?<form className="comms-composer auth-form" data-action-motion={process.env.NEXT_PUBLIC_MADRASTY_G3_MOTION==="verified"} onSubmit={compose}>
+      {protectComposer&&exitWarning&&<p className="notice" role="alert">{locale==="ar"?"أكمل إرسال المرفق أو ألغِه قبل المغادرة.":"Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt."}</p>}
       {quote&&<div className="notice comms-reply-draft">
         <span>{text.reply} · <bdi>{quote.authorName??text.school}</bdi></span>
         {quote.body&&<p dir="auto">{quote.body.slice(0,140)}</p>}

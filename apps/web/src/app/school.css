@@ -31,6 +31,7 @@
   --tonal-surface: #e8eeeb;
   --skeleton-base: #e9e9ee;
   --skeleton-highlight: #d8d8df;
+  --overlay-scrim: rgb(0 0 0 / 32%);
   --chat-canvas: #f2f2f7;
   --chat-incoming: #ffffff;
   --chat-outgoing: #deeee9;
@@ -79,6 +80,7 @@
     --tonal-surface: #26312c;
     --skeleton-base: #2c2c2e;
     --skeleton-highlight: #38383a;
+    --overlay-scrim: rgb(0 0 0 / 48%);
     --chat-canvas: #111b18;
     --chat-incoming: #252b29;
     --chat-outgoing: #155747;
@@ -91,6 +93,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not(:is([data-theme="light"], :not([data-theme]):has(.school-shell[data-theme="light"]))) {
     color-scheme: dark;
+    --overlay-scrim: rgb(0 0 0 / 48%);
     --canvas: #121212;
     --card: #1c1c1c;
     --inset: #282828;
@@ -154,8 +157,8 @@ button:disabled { cursor: default; }
 }
 .skip-link:focus { position: fixed; z-index: 3; inset-block-start: 8px; inset-inline-start: 8px; background: var(--card); padding: 8px; }
 .public-page { max-inline-size: 38rem; margin-inline: auto; padding: env(safe-area-inset-top) var(--page-inset) 32px; }
-.public-page.public-sign-in { max-inline-size:452px; padding-inline:16px; }
-.public-sign-in .brand img { inline-size:56px; block-size:56px; object-fit:contain; }
+.public-page:is(.public-sign-in,.public-security-action) { max-inline-size:452px; padding-inline:16px; }
+:is(.public-sign-in,.public-security-action) .brand img { inline-size:56px; block-size:56px; object-fit:contain; }
 .public-sign-in-actions { display:flex; flex-wrap:wrap; gap:12px; }
 .public-sign-in-actions>a { max-inline-size:100%; overflow-wrap:anywhere; white-space:normal; }
 
@@ -307,12 +310,12 @@ button, a, [role="button"] { touch-action: manipulation; }
 .scope-sheet {
   position: fixed; inset-block-end: 0; inset-block-start: auto; margin: 0 auto; inline-size: min(100%, 38rem);
   max-block-size: calc(100dvh - env(safe-area-inset-top) - 12px); padding: 12px 16px max(16px, env(safe-area-inset-bottom));
-  border: 1px solid var(--rule); border-block-end: 0; border-radius: 24px 24px 0 0; background: var(--card); color: var(--ink);
+  border: 1px solid var(--rule); border-block-end: 0; border-radius: 28px 28px 0 0; background: var(--card); color: var(--ink);
 }
 .account-actions .group-row { align-items: center; gap: 12px; text-decoration: none; }
 .account-actions .sheet-header { justify-content: flex-end; }
 .shell-scope-row { display: flex; align-items: center; inline-size: 100%; gap: 12px; flex-wrap: wrap; }
-.scope-sheet::backdrop { background: rgb(5 20 26 / 48%); }
+.scope-sheet::backdrop { background: var(--overlay-scrim); }
 .group-list { list-style: none; padding: 0; margin: 0; background: var(--card); border: 1px solid var(--rule); border-radius: 16px; }
 .group-list li + li { border-block-start: 1px solid var(--rule); }
 .group-row { text-align: start; inline-size: 100%; min-block-size: 52px; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; background: transparent; border: 0; color: var(--ink); }
@@ -1102,7 +1105,7 @@ select.native-scope-select,
 .school-content .teacher-gradebook .teacher-gradebook-entry > label > input {min-block-size:48px; font-variant-numeric:tabular-nums;}
 
 .native-overlay { overscroll-behavior:contain; }
-.native-overlay::backdrop { background:rgb(5 20 26 / 48%); }
+.native-overlay::backdrop { background:var(--overlay-scrim); }
 .native-overlay .sheet-header button { min-block-size:44px; }
 .school-shell[data-platform="android"] .native-overlay .sheet-header button { min-block-size:48px; }
 

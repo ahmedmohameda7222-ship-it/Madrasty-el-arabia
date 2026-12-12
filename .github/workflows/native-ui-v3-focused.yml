@@ -52,6 +52,7 @@ jobs:
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-states.spec.ts --grep "UI-T06-04 inbox clear retains search focus and keyboard entry"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 public sign-in"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "VR07 public settings keeps keyboard focus"
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 public recovery|VR07 public settings uses"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-controls.spec.ts
           if [[ "$QA_BROWSER_PROJECT" == "chromium" ]]; then
             pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-public.spec.ts --grep "D17 real offline connection"

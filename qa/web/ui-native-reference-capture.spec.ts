@@ -26,7 +26,9 @@ test("capture authenticated Kinder reference evidence",async({browser},info)=>{
             await expect(shell).toHaveAttribute("data-platform","ios");
             const heading=page.getByRole("heading",{level:1});
             await expect(heading).toHaveCSS("font-size","34px");
-            await expect(page.locator(".school-header .brand")).toBeHidden();
+            const brand=page.locator(".school-header a.brand");
+            await expect(brand).toBeVisible();
+            await expect(brand).toHaveAttribute("href",`/${locale}/school/home`);
             await expect(page.locator(".guardian-child-identity")).toHaveCSS("border-radius","13px");
             const list=page.locator(".guardian-child-group .group-list").first();
             await expect(list).toHaveCSS("border-radius","13px");

@@ -152,7 +152,12 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             await page.emulateMedia({colorScheme:theme,reducedMotion:"reduce"});
             const response=await page.goto(root+route);
             expect(response?.status()).toBe(200);
-            await expect(page).toHaveURL(localOrigin+root+route);
+            const requested=new URL(root+route,localOrigin);
+            if(s.persona==="admin"&&route==="invoices"){
+              // Staff FamilyFinance records the current school period in the URL.
+              requested.searchParams.set("period",clock.month);
+            }
+            await expect(page).toHaveURL(requested.href);
           }
           await go("finance-reports");
           await expect(page.getByText(s.persona==="admin"?(s.locale==="ar"?"رصيد الخزنة الحالي":"Aktueller Kassenbestand"):(s.locale==="ar"?"المبلغ المتبقي":"Offener Betrag"),{exact:true}).first()).toBeVisible();
