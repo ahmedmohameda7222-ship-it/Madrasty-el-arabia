@@ -30,6 +30,7 @@ export const optionalNativeJourneys=Object.freeze({
   guardianCleanBrowse:"nativeGuardianCleanBrowseFiltersSurviveDifferentTabRoundTrip",
   guardianReportRevocation:"nativeGuardianReportRevocationDiscardsHeldAuthorizedRead",
   canonicalExam:"nativeGuardianCanonicalExamLinkReturnsToRealCaller",
+  inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
 });
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
 export const screenshotMinimums={
@@ -41,6 +42,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.guardianCleanBrowse]: 6,
   [optionalNativeJourneys.guardianReportRevocation]: 3,
   [optionalNativeJourneys.canonicalExam]: 2,
+  [optionalNativeJourneys.inboxRootReselect]: 2,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,
   "nativeRoleProfileTeacherGerman": 14,
@@ -58,6 +60,11 @@ export const screenshotMinimums={
   "nativeAdminContactBroadcastBothCohorts": 8,
   "nativePromotedTeacherSwitchesAdminAndReturnsToTeaching": 8
 };
+export function nativeTestClass(name){
+  assert.ok(acceptedNativeJourney(name),"Unknown native journey");
+  return name===optionalNativeJourneys.inboxRootReselect
+    ?"de.madrasty.app.qa.NativeInboxReselectionTest":"de.madrasty.app.qa.AuthenticatedJourneyTest";
+}
 export function selectedJourneys(value){
   if(value===undefined||value==="")return nativeJourneys;
   assert.ok(acceptedNativeJourney(value),"Unknown native journey");
@@ -68,8 +75,11 @@ export function verifyNativeXml(xml,expected){
   const attr=name=>suite.match(new RegExp(name+'="(\\d+)"'))?.[1];
   assert.equal(Number(attr("tests")),expected.length,"Exact selected native journeys must execute");
   for(const name of ["failures","errors","skipped"])assert.equal(attr(name),"0",name);
-  const names=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="de\.madrasty\.app\.qa\.AuthenticatedJourneyTest"/g)].map(match=>match[1]).sort();
+  const cases=[...xml.matchAll(/<testcase\b[^>]*name="([^"]+)" classname="([^"]+)"/g)];
+  assert.equal((xml.match(/<testcase\b/g)??[]).length,expected.length,"unexpected native XML case count");
+  const names=cases.map(match=>match[1]).sort();
   assert.deepEqual(names,[...expected].sort());
+  for(const [,name,actualClass] of cases)assert.equal(actualClass,nativeTestClass(name),"wrong class for native method");
   return names;
 }
 
@@ -82,7 +92,7 @@ export function verifyNativeInstrumentation(raw,expected){
   assert.deepEqual(matches(/^INSTRUMENTATION_CODE: (-?\d+)\s*$/),["-1"],"Android instrumentation must finish successfully");
   assert.equal(lines.filter(line=>/^OK \(1 test\)\s*$/.test(line)).length,1,"JUnit must report exactly one passing test");
   assert.ok(!lines.some(line=>/^(?:FAILURES!!!|INSTRUMENTATION_FAILED:|INSTRUMENTATION_ABORTED:|INSTRUMENTATION_STATUS: stack=)/.test(line)),"Android instrumentation reports failure");
-  const klass="de.madrasty.app.qa.AuthenticatedJourneyTest";
+  const klass=nativeTestClass(expected);
   assert.deepEqual(matches(/^INSTRUMENTATION_STATUS: class=(.+?)\s*$/),[klass,klass]);
   assert.deepEqual(matches(/^INSTRUMENTATION_STATUS: test=(.+?)\s*$/),[expected,expected]);
   assert.deepEqual(matches(/^INSTRUMENTATION_STATUS: numtests=(\d+)\s*$/),["1","1"]);

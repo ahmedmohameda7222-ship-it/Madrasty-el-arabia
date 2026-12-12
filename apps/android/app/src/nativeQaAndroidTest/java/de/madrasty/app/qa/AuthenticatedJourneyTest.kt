@@ -1126,22 +1126,11 @@ class AuthenticatedJourneyTest {
                 phone.assertTextContains("+491700009991")
                 compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false)).assertIsDisplayed()
                 compose.onNode(hasClickAction() and hasText("Speichern",substring=false)).assertIsDisplayed()
-                // Complete IME animation before the real cancel tap. Keep the
-                // dirty-form confirmation and persistence assertions unchanged.
-                if(android.os.Build.VERSION.SDK_INT>=30){
-                    compose.runOnIdle{
-                        android.view.inspector.WindowInspector.getGlobalWindowViews()
-                            .firstOrNull{it.hasWindowFocus()}?.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
-                    }
-                    compose.waitUntil(30_000){
-                        var ready=false
-                        instrumentation.runOnMainSync{
-                            val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.hasWindowFocus()}
-                            ready=focused?.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
-                        }
-                        ready
-                    }
-                }else androidx.test.espresso.Espresso.closeSoftKeyboard()
+                // Recheck the live focused window through IME transitions, not only
+                // the first window observed before the real Cancel action.
+                phase="$principal hide Profile IME before cancel"
+                awaitFocusedImeHidden()
+                phase="$principal Profile cancel and keep"
                 click("Abbrechen")
                 try{
                     compose.waitUntil(10000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
@@ -1152,16 +1141,31 @@ class AuthenticatedJourneyTest {
                         "; dialogs="+compose.onAllNodes(isDialog()).fetchSemanticsNodes().size,failure)
                 }
                 compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertIsEnabled().assertTextContains("Abbrechen").performClick()
+                fun tapProfileSave(expectedPhone:String){
+                    awaitFocusedImeHidden()
+                    assertEquals(expectedPhone,phone.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+                    val target=hasClickAction() and hasText("Speichern",substring=false) and isEnabled()
+                    compose.waitUntil(15_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+                    compose.onNode(target).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                }
                 phone.assertExists().assertTextContains("+491700009991")
-                click("Speichern")
+                phase="$principal Profile confirm first save"
+                tapProfileSave("+491700009991")
                 waitForText("Bearbeiten")
                 assertEquals("+491700009991",read().getJSONObject(section).getString("phone"))
                 compose.waitUntil(30_000){compose.onAllNodesWithText("+491700009991",substring=true).fetchSemanticsNodes().isNotEmpty()}
                 click("Bearbeiten")
-                phone.assertTextContains("+491700009991").performScrollTo().performTextReplacement(previous)
-                click("Speichern")
-                compose.waitUntil(30_000){compose.onAllNodes(hasClickAction() and hasText("Bearbeiten",substring=false)).fetchSemanticsNodes().size==1}
-                assertEquals(previous,read().getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")})
+                assertEquals("+491700009991",phone.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+                phone.performScrollTo().performTextReplacement(previous)
+                phase="$principal Profile confirm restoration save"
+                try{
+                    tapProfileSave(previous)
+                    compose.waitUntil(30_000){compose.onAllNodes(hasClickAction() and hasText("Bearbeiten",substring=false)).fetchSemanticsNodes().size==1}
+                    assertEquals(previous,read().getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")})
+                }catch(problem:Throwable){
+                    runCatching{captureProfile("profile-"+principal+"-restore-failure",fullWindow=true)}
+                    throw problem
+                }
                 for(lang in listOf(requireNotNull(selectedLanguage)))for(mode in listOf(false,true)){
                     reset(lang,mode,WorkspacePage.Profile)
                     val ar=lang=="ar"
@@ -2563,6 +2567,103 @@ class AuthenticatedJourneyTest {
             }
             waitForText("Erhaltener Betrag")
             val amount=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
+            if(paymentVariant=="payment-retry"){
+                val args=InstrumentationRegistry.getArguments()
+                assertEquals("private-file",args.getString("fixtureMode"))
+                assertEquals("payment-retry",args.getString("paymentRetryGate"))
+                assertNull(args.getString("pendingExitGate"))
+                fun marker(stage:String)=context.filesDir.resolve("native-qa-payment-retry-"+stage)
+                for(stage in listOf("armed","held","reject","provider-ready","deliver","finished"))assertFalse(marker(stage).exists())
+                val actor=requireNotNull(model.session).actor
+                val retryMinor=1234L
+                val options=read("/finance/receipt-options")
+                assertTrue(options.getBoolean("cashEnabled"))
+                assertEquals(initial.getString("currency"),options.getString("currency"))
+                val confirm=compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false))
+                val success=compose.onNodeWithText("Beleg erfasst",substring=false)
+                fun activate(enabled:Boolean){
+                    if(!confirm.isDisplayed())confirm.performScrollTo()
+                    confirm.assertIsDisplayed()
+                    if(enabled)confirm.assertIsEnabled() else confirm.assertIsNotEnabled()
+                    confirm.performTouchInput{click()}
+                }
+                fun pending(){
+                    success.assertDoesNotExist()
+                    compose.onNodeWithText("Beleg öffnen",substring=false).assertDoesNotExist()
+                    amount.assertTextContains("12,34")
+                    confirm.assertIsNotEnabled()
+                    compose.runOnIdle{
+                        assertEquals(actor,model.session?.actor)
+                        assertEquals(0,paymentExitCount.value)
+                        assertNull(receiptId.value)
+                    }
+                }
+                fun unchanged(){
+                    val actual=read(invoicePath)
+                    assertEquals(initial.getString("id"),actual.getString("id"))
+                    assertEquals(initial.getString("state"),actual.getString("state"))
+                    assertEquals(initial.getInt("revision"),actual.getInt("revision"))
+                    assertEquals(original,actual.getLong("balanceMinor"))
+                    assertEquals(initial.getLong("allocatedMinor"),actual.getLong("allocatedMinor"))
+                    assertEquals(0,actual.getJSONArray("receiptIds").length())
+                }
+                amount.performScrollTo().performTextReplacement("12,34")
+                amount.assertTextContains("12,34")
+                awaitFocusedImeHidden()
+                assertTrue(marker("armed").createNewFile())
+                activate(enabled=true)
+                compose.waitUntil(25_000){marker("held").isFile}
+                pending()
+                activate(enabled=false)
+                pending()
+                unchanged()
+                captureProfile("finance-de-payment-retry-held",fullWindow=true)
+                assertTrue(marker("reject").createNewFile())
+                val error="Daten konnten nicht geladen werden"
+                waitForText(error)
+                compose.onNodeWithText(error,substring=false).performScrollTo().assertIsDisplayed()
+                amount.assertTextContains("12,34")
+                confirm.assertIsEnabled()
+                success.assertDoesNotExist()
+                unchanged()
+                captureProfile("finance-de-payment-retry-rejected",fullWindow=true)
+
+                activate(enabled=true)
+                compose.waitUntil(25_000){marker("provider-ready").isFile}
+                pending()
+                activate(enabled=false)
+                val committed=read(invoicePath)
+                assertEquals("partial",committed.getString("state"))
+                assertEquals(original-retryMinor,committed.getLong("balanceMinor"))
+                assertEquals(retryMinor,committed.getLong("allocatedMinor"))
+                val confirmedReceipts=committed.getJSONArray("receiptIds")
+                assertEquals(1,confirmedReceipts.length())
+                val storedId=confirmedReceipts.getString(0)
+                assertTrue(marker("deliver").createNewFile())
+                waitForText("Beleg erfasst")
+                success.performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText(error,substring=false).assertDoesNotExist()
+                confirm.assertDoesNotExist()
+                captureProfile("finance-de-payment-retry-confirmed",fullWindow=true)
+                click("Beleg öffnen")
+                compose.waitUntil(30_000){receiptId.value==storedId}
+                val receipt=read("/finance/receipts/$storedId")
+                assertEquals("staff",receipt.getString("scope"))
+                assertEquals("cash",receipt.getString("method"))
+                assertEquals(options.getString("schoolDate"),receipt.getString("receivedDate"))
+                assertEquals(initial.getString("currency"),receipt.getString("currency"))
+                assertEquals(retryMinor,receipt.getLong("amountMinor"))
+                assertEquals(retryMinor,receipt.getLong("appliedMinor"))
+                val allocations=receipt.getJSONArray("allocations")
+                assertEquals(1,allocations.length())
+                assertEquals(invoiceId,allocations.getJSONObject(0).getString("invoiceId"))
+                assertEquals(retryMinor,allocations.getJSONObject(0).getLong("amountMinor"))
+                assertEquals(original-retryMinor,allocations.getJSONObject(0).getLong("invoiceBalanceMinor"))
+                assertEquals(confirmedReceipts.toString(),read(invoicePath).getJSONArray("receiptIds").toString())
+                assertTrue(marker("finished").createNewFile())
+                signOut()
+                return
+            }
             if(dirtyPayment){
                 assertNull(InstrumentationRegistry.getArguments().getString("pendingExitGate"))
                 if(dirtyReview){

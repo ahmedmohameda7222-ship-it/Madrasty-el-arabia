@@ -5,7 +5,72 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createServer} from "node:http";
 import {request} from "node:https";
-import {localCertificates,loopbackProxy} from "./production-transport.mjs";
+import {Readable} from "node:stream";
+import {createHash} from "node:crypto";
+import {inspectIsolatedReceiptCommand,localCertificates,loopbackProxy} from "./production-transport.mjs";
+
+test("isolated receipt observer handles only opted-in exact JSON POST and emits only command digests",async()=>{
+  const key="isolated-command";
+  const make=(overrides={},body=['{"amountMinor":',Buffer.from("1234}")])=>Object.assign(Readable.from(body),{
+    method:"POST",url:"/api/v1/finance/receipts",
+    headers:{"idempotency-key":key,"content-type":"application/json; charset=utf-8",authorization:"unrelated-fixture-header"},
+    ...overrides,
+  });
+  const sha=value=>createHash("sha256").update(value).digest("hex");
+  const seen=[];
+  assert.equal(await inspectIsolatedReceiptCommand(make(),undefined),undefined);
+  for(const off of [{method:"GET"},{url:"/api/v1/finance/receipts?bad=1"},{url:"/api/v1/events"}]){
+    const request=make(off);
+    assert.equal(await inspectIsolatedReceiptCommand(request,value=>seen.push(value)),undefined);
+    assert.equal(request.readableEnded,false);
+  }
+  const body=await inspectIsolatedReceiptCommand(make(),value=>seen.push(value));
+  assert.equal(body.toString(),'{"amountMinor":1234}');
+  assert.deepEqual(seen,[{keySha256:sha(key),bodySha256:sha(body)}]);
+  await assert.rejects(inspectIsolatedReceiptCommand(make({headers:{"content-type":"application/json"}}),value=>seen.push(value)),/metadata/);
+  await assert.rejects(inspectIsolatedReceiptCommand(make({},[Buffer.alloc(8193)]),value=>seen.push(value)),/Oversized/);
+  await assert.rejects(inspectIsolatedReceiptCommand(make({},[]),value=>seen.push(value)),/Empty/);
+  assert.equal(seen.length,1);
+});
+
+test("isolated receipt observer preserves authenticated upstream body, rejects the first transport, and forwards exactly one",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"madrasty-payment-observer-"));
+  const path="/api/v1/finance/receipts",body='{"amountMinor":1234}',calls=[],identities=[];
+  const backend=createServer((req,res)=>{
+    const bytes=[];
+    req.on("data",chunk=>bytes.push(chunk));
+    req.on("end",()=>{
+      calls.push({path:req.url,body:Buffer.concat(bytes).toString(),key:req.headers["idempotency-key"]});
+      res.writeHead(201);res.end("authoritative");
+    });
+  });
+  let proxy;
+  try{
+    const certs=localCertificates(dir);
+    const port=await listen(backend),ca=readFileSync(certs.ca);
+    proxy=loopbackProxy({...certs.web,origin:"https://127.0.0.1:4301",upstreamPort:port,
+      observeReceiptIdentity:identity=>identities.push(identity),
+      beforeForward:({url})=>{if(url===path&&identities.length===1)throw Error("isolated rejection");},
+    });
+    await listen(proxy,4301);
+    const submit=()=>new Promise((resolve,reject)=>{
+      const req=request({hostname:"127.0.0.1",port:4301,ca,path,method:"POST",
+        headers:{"content-type":"application/json","idempotency-key":"fixture-command"}},res=>{
+        res.resume();res.on("end",()=>resolve(res.statusCode));
+      });
+      req.setTimeout(5000,()=>req.destroy(Error("isolated receipt test timed out")));
+      req.on("error",reject);req.end(body);
+    });
+    assert.equal(await submit(),504);
+    assert.deepEqual(calls,[]);
+    assert.equal(await submit(),201);
+    assert.equal(identities.length,2);
+    assert.deepEqual(identities[0],identities[1]);
+    assert.deepEqual(calls,[{path,body,key:"fixture-command"}]);
+  }finally{
+    if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});
+  }
+});
 
 const listen=(server,port=0)=>new Promise((resolve,reject)=>server.once("error",reject).listen(port,"127.0.0.1",()=>resolve(server.address().port)));
 const close=server=>new Promise(resolve=>server.close(resolve));

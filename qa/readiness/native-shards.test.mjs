@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFileSync} from "node:fs";
 import {parse} from "yaml";
-import {nativeJourneys,optionalNativeJourneys,selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums} from "../native/native-shards.mjs";
+import {nativeJourneys,optionalNativeJourneys,selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums,nativeTestClass} from "../native/native-shards.mjs";
 const workflow=parse(readFileSync(".github/workflows/native-reference-parity.yml","utf8"));
 const source=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt","utf8");
 test("all real native methods are catalogued and historic jobs keep both original widths",()=>{
@@ -13,7 +13,11 @@ test("all real native methods are catalogued and historic jobs keep both origina
  assert.deepEqual(job.strategy.matrix.journey,nativeJourneys);
  const optional=Object.values(optionalNativeJourneys);
  assert.ok(optional.every(name=>!nativeJourneys.includes(name)));
- assert.deepEqual([...source.matchAll(/@Test fun (\w+)\(/g)].map(m=>m[1]).sort(),[...nativeJourneys,...optional].sort());
+ const inboxSource=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeInboxReselectionTest.kt","utf8");
+ const catalogued=[...nativeJourneys,...optional];
+ const list=file=>[...file.matchAll(/@Test fun (\w+)\(/g)].map(m=>m[1]).sort();
+ assert.deepEqual(list(source),catalogued.filter(name=>nativeTestClass(name).endsWith(".AuthenticatedJourneyTest")).sort());
+ assert.deepEqual(list(inboxSource),catalogued.filter(name=>nativeTestClass(name).endsWith(".NativeInboxReselectionTest")).sort());
  for(const name of optional)assert.deepEqual(selectedJourneys(name),[name]);
  assert.equal(new Set(nativeJourneys).size,20);
  assert.ok(Object.values(screenshotMinimums).reduce((a,b)=>a+b,0)>=85);
@@ -123,4 +127,15 @@ test("the native custom-invoice journey reads retained periods through the rende
  assert.match(journey,/assertBillingMonth\(nextMonth\)/);
  assert.match(journey,/assertBillingMonth\(month\)/);
  assert.doesNotMatch(journey,/\bmonthLabel\b/);
+});
+
+test('only the exact Inbox method may use the separate authenticated class',()=>{
+ const method=optionalNativeJourneys.inboxRootReselect;
+ const klass='de.madrasty.app.qa.NativeInboxReselectionTest';
+ assert.equal(nativeTestClass(method),klass);
+ assert.throws(()=>nativeTestClass('invented'));
+ const xml='<testsuites tests="1" failures="0" errors="0" skipped="0"><testsuite><testcase name="'+method+'" classname="'+klass+'"/></testsuite></testsuites>';
+ assert.deepEqual(verifyNativeXml(xml,[method]),[method]);
+ assert.throws(()=>verifyNativeXml(xml.replace(klass,'de.madrasty.app.qa.AuthenticatedJourneyTest'),[method]),/wrong class/);
+ assert.throws(()=>verifyNativeXml(xml.replace('</testsuite>','<testcase name="irrelevant" classname="example.Fake"/></testsuite>'),[method]),/case count/);
 });
