@@ -75,7 +75,7 @@ jobs:
               V3_ANDROID_DIRTY_PAYMENT_PILOT) MODE=dirty-payment ;;
               V3_ANDROID_DIRTY_PAYMENT_GREEN_PILOT) MODE=dirty-payment-green ;;
               V3_ANDROID_DIRTY_PAYMENT_REVIEW_PILOT) MODE=dirty-payment-review ;;
-              V3_ANDROID_FINANCE_TASK_SHELL_PILOT) MODE=finance-task-shell ;;
+              V3_ANDROID_FINANCE_TASK_SHELL_PILOT|V3_ANDROID_FINANCE_TASK_SHELL_COMPACT_RETEST) MODE=finance-task-shell ;;
               V3_ANDROID_FINANCE_CALLER_CLOSURE_PILOT) MODE=finance-caller-closure ;;
               V3_ANDROID_FINANCE_CALLER_RETENTION_PILOT) MODE=finance-caller-retention ;;
               V3_ANDROID_WIDE_VOICE_PILOT) MODE=wide-voice ;;
@@ -229,7 +229,11 @@ jobs:
             advanced-payment) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix advanced-payment | jq -ce 'select(.include|length==2)') ;;
             dirty-payment) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-payment | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
             dirty-payment-green) ordinary='{"include":[]}'; base=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '[.include[] | select(.width==390 and .journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]'); advanced=$(node qa/ci/android-selection.mjs matrix advanced-payment | jq -ce '[.include[] | select(.width==390)]'); authenticated=$(node qa/ci/android-selection.mjs matrix dirty-payment | jq -ce --argjson base "$base" --argjson advanced "$advanced" '{include:(.include+$base+$advanced)} | select(.include|length==4)') ;;
-            finance-task-shell) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix finance-task-shell | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            finance-task-shell)
+              ordinary='{"include":[]}'
+              if [[ "$PUSH_MARKER" == V3_ANDROID_FINANCE_TASK_SHELL_COMPACT_RETEST ]]; then width=320; else width=390; fi
+              authenticated=$(node qa/ci/android-selection.mjs matrix finance-task-shell | jq -ce --argjson width "$width" '{include:[.include[] | select(.width==$width)]} | select(.include|length==1)') ;;
+
             finance-caller-closure) ordinary='{"include":[]}'; detail=$(node qa/ci/android-selection.mjs matrix finance-task-shell | jq -ce '[.include[] | select(.width==320)]'); quick=$(node qa/ci/android-selection.mjs matrix finance-quick-shell | jq -ce '.include'); authenticated=$(jq -cen --argjson detail "$detail" --argjson quick "$quick" '{include:($detail+$quick)} | select(.include|length==3)') ;;
             finance-caller-retention) ordinary='{"include":[]}'; detail=$(node qa/ci/android-selection.mjs matrix finance-task-shell | jq -ce '.include'); quick=$(node qa/ci/android-selection.mjs matrix finance-quick-shell | jq -ce '.include'); authenticated=$(jq -cen --argjson detail "$detail" --argjson quick "$quick" '{include:($detail+$quick)} | select(.include|length==4)') ;;
             dirty-payment-review) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix dirty-payment-review | jq -ce 'select(.include|length==1)') ;;

@@ -330,11 +330,11 @@ test('Finance task shell isolates the first full caller probe and keeps both dev
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   const rows=androidMatrix('finance-task-shell').include;
   assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'finance-task-shell'})));
-  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/finance-task-shell\).*matrix finance-task-shell.*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/finance-task-shell\)[\s\S]{1,310}V3_ANDROID_FINANCE_TASK_SHELL_COMPACT_RETEST[^\n]*width=320; else width=390[\s\S]{1,300}matrix finance-task-shell[^\n]*width==\$width.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant.*finance-task-shell/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/finance-de-light-shell-period-restored/);
   const journey=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt','utf8');
-  assert.match(journey,/periodInput\.performScrollTo\(\)\.assertIsDisplayed\(\)\.performClick\(\)[\s\S]{0,160}dismissVisibleImeUsingSystemBack/);
+  assert.match(journey,/periodInput\.performScrollTo\(\)\.assertIsDisplayed\(\)\.performTouchInput\{click\(\)\}[\s\S]{0,1600}if\(focusedImeVisible\(\)\)dismissVisibleImeUsingSystemBack\{keepPeriodCaller\(\)\}/);
 });
 
 test('Native Finance closure schedules both row-quick widths without duplicating the active wide detail probe',async()=>{

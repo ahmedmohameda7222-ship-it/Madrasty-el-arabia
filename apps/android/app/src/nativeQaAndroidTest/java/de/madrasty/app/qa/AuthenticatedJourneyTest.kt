@@ -2526,13 +2526,22 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(25_000){compose.onAllNodes(month).fetchSemanticsNodes().size==1}
                 val periodInput=compose.onNode(month)
                 periodInput.assertTextContains(other.getString("period"))
-                periodInput.performScrollTo().assertIsDisplayed().performClick()
+                periodInput.performScrollTo().assertIsDisplayed().performTouchInput{click()}
+                periodInput.assertIsFocused()
                 periodInput.performTextReplacement(period)
-                dismissVisibleImeUsingSystemBack{
+                periodInput.assertTextContains(period)
+                compose.waitUntil(25_000){compose.onAllNodes(invoiceRow).fetchSemanticsNodes().size==1}
+                fun keepPeriodCaller(){
                     periodInput.assertTextContains(period)
                     compose.runOnIdle{assertTrue((financeNav.page as? WorkspacePage.Invoices)?.all==true)}
+                    compose.onNode(hasClickAction() and hasText(otherNumber,substring=true)).assertDoesNotExist()
                 }
-                compose.waitUntil(25_000){compose.onAllNodes(invoiceRow).fetchSemanticsNodes().size==1}
+                // The caller's period may use a hardware-input profile and
+                // already have no soft keyboard. Do not send an unnecessary
+                // app Back in that case; the amount editor's real IME Back
+                // and all draft/return checks below remain mandatory.
+                if(focusedImeVisible())dismissVisibleImeUsingSystemBack{keepPeriodCaller()}
+                else{awaitFocusedImeHidden();keepPeriodCaller()}
                 if(!financeQuickShell)compose.onNode(invoiceRow).performScrollTo().assertIsDisplayed().performClick()
                 assertCaller()
                 openPayment()
