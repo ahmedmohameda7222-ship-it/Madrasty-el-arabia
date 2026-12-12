@@ -858,6 +858,11 @@
        title or header actions off-screen; enlarged text can still wrap. */
     max-inline-size:min(100%, max(50%, 6rem));
   }
+  .school-shell[data-platform="ios"] .school-header-context:has(.shell-context-title) > .more-back-link[data-compact-child-back="true"] {
+    /* Fit Kinderprofil and its chevron at normal phone size. A larger
+       accessibility scale can still wrap; trailing actions stay fixed. */
+    max-inline-size:min(100%, max(50%, 8.5rem));
+  }
 }
 
 /* Anchored actions use the trigger's point without altering the bubble footprint. */

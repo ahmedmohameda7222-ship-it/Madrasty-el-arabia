@@ -142,3 +142,18 @@ test('Finance shell continuities require both real Chromium profiles over compil
   assert.match(runner,/Exact compiled Finance shell identity required/);
   assert.match(runner,/"payment-task-shell-"\+financeAdapter/);
 });
+
+test('Guardian contextual Back retest retains exact real case lock and only the affected report and Finance screenshots',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const job=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8')).jobs['reference-production'];
+  assert.match(job.if,/V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT/);
+  assert.match(job.strategy.matrix.browser,/V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' && '\["chromium","webkit"\]'/);
+  assert.match(job.strategy.matrix.phase,/V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' && '\["nav-parent-back-geometry"\]'/);
+  const {referenceImages}=await import('./compiled-reference-image-evidence.mjs');
+  assert.equal(referenceImages('parent-back').length,8);
+  assert.ok(referenceImages('parent-back').every(({name})=>/^(report|finance)-/.test(name)));
+  const suite=readFileSync('qa/web/ui-native-reference-capture.spec.ts','utf8');
+  assert.match(suite,/expect\(fit.lines\).toBe\(1\)/);
+  assert.match(suite,/expect\(fit.fits&&fit.clearOfActions\).toBe\(true\)/);
+});

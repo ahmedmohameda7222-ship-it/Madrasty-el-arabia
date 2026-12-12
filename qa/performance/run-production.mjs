@@ -201,7 +201,7 @@ try{
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
     const profileAdapter=batch?.match(/^profile-own-(ios|android|web)$/)?.[1];
     const financeAdapter=batch?.match(/^finance-task-shell-(android|web)$/)?.[1];
-    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||batch==="nav-parent-capture"||batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"||batch==="grade-dirty-history"||profileAdapter||financeAdapter,"Unknown native reference phase");
+    assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||batch==="nav-parent-capture"||batch==="nav-parent-back-geometry"||batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"||batch==="grade-dirty-history"||profileAdapter||financeAdapter,"Unknown native reference phase");
     if(financeAdapter){
       assert.equal(selectedBrowser,"chromium");
       assert.ok(checkIdentity,"Exact compiled Finance shell identity required");
@@ -239,21 +239,23 @@ try{
       checkWebResult(proof,3,lock[selectedBrowser]);
       verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest});
       verifyApplicationTls();
-    }else if(batch==="nav-parent-finance"||batch==="nav-parent-capture"){
+    }else if(batch==="nav-parent-finance"||batch==="nav-parent-capture"||batch==="nav-parent-back-geometry"){
       assert.ok(selectedBrowser&&checkIdentity,"Exact compiled parent continuity identity required");
       const finance=batch==="nav-parent-finance";
+      const backOnly=batch==="nav-parent-back-geometry";
       const result=join(dir,"compiled-"+batch+"-"+selectedBrowser+".json");
       const screenshotDir=join(process.env.RUNNER_TEMP,"native-reference-production","captures");
       await run("pnpm",["qa:web","--project="+selectedBrowser,"--trace=off","--retries=0",
         ...(!finance?["--output",screenshotDir]:[]),
         "--reporter=line,./qa/ci/web-evidence-reporter.mjs",finance?"ui-final-parent-finance.spec.ts":"ui-native-reference-capture.spec.ts",
-        "--grep",finance?"guardian Kinder opens the single two-tab finance workspace$":"capture authenticated parent root and academic states$"],{...env,QA_WEB_RESULT_FILE:result});
+        "--grep",finance?"guardian Kinder opens the single two-tab finance workspace$":"capture authenticated parent root and academic states$"],
+        {...env,QA_WEB_RESULT_FILE:result,...(backOnly?{QA_V3_REFERENCE_FINANCE_BACK_ONLY:"1"}:{})});
       const proof=JSON.parse(readFileSync(result,"utf8"));
       const lock=referenceLock[finance?"parent-finance":"parent-capture"][selectedBrowser];
       assert.match(lock,/^[a-f0-9]{64}$/);
       checkWebResult(proof,1,lock);
       const screenshots=finance?[]:(await import("../ci/compiled-reference-image-evidence.mjs"))
-        .collectReferenceImages(screenshotDir,"parent").map(shot=>({...shot,path:"captures/"+shot.path}));
+        .collectReferenceImages(screenshotDir,backOnly?"parent-back":"parent").map(shot=>({...shot,path:"captures/"+shot.path}));
       verified.push({browser:selectedBrowser,batch,selected:proof.selected,digest:proof.selectionDigest,...(!finance?{screenshots}:{})});
       verifyApplicationTls();
     }else if(batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"||batch==="grade-dirty-history"){

@@ -37,9 +37,10 @@ export function verifyReferenceRaster(png,width,height,name){
 }
 
 export function referenceImages(kind){
-  assert.ok(kind==='parent'||kind==='phase-two','Unknown compiled capture evidence scope');
+  assert.ok(kind==='parent'||kind==='parent-back'||kind==='phase-two','Unknown compiled capture evidence scope');
+  const surfaces=kind==='parent-back'?['report','finance']:roots;
   return ['de','ar'].flatMap(locale=>['light','dark'].flatMap(theme=>[
-    ...roots.map(root=>({name:`${root}-${locale}-${theme}-393.png`,width:393,height:852})),
+    ...surfaces.map(root=>({name:`${root}-${locale}-${theme}-393.png`,width:393,height:852})),
     ...(kind==='phase-two'?[320,393,430].map(width=>({name:`kinder-${locale}-${theme}-${width}.png`,width,height:852})):[]),
   ]));
 }

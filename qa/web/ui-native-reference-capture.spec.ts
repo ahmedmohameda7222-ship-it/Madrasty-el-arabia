@@ -82,6 +82,7 @@ test("capture authenticated Kinder reference evidence",async({browser},info)=>{
 // Each visual artifact is explicit about that difference.
 test("capture authenticated parent root and academic states",async({browser},info)=>{
   test.setTimeout(360_000);
+  const backOnly=process.env.QA_V3_REFERENCE_FINANCE_BACK_ONLY==="1";
   const school=schoolFixtures();
   try{
     const ids=await school.seed();
@@ -100,7 +101,7 @@ test("capture authenticated parent root and academic states",async({browser},inf
           ["report","more/reports?child="+ids.ahmed+"&returnChild="+ids.ahmed+"&yearId="+year.id,".reference-report-panel","children"],
           ["finance","more/finance-reports?returnChild="+ids.ahmed,"[data-parent-open-invoices]","children"],
           ["inbox","messages",".comms-hub-heading","messages"],
-        ]){
+        ].filter(([name])=>!backOnly||name==="report"||name==="finance")){
           const page=await context.newPage();
           try{
           await page.goto("/"+locale+"/school/"+path,{timeout:30000});
@@ -125,10 +126,31 @@ test("capture authenticated parent root and academic states",async({browser},inf
             await expect(nav).toHaveCount(1);
             await expect(nav).toHaveAttribute("href",new RegExp("/school/"+owner+"(?:\\?|$)"));
           }
+          if(name==="report"||name==="finance"){
+            const back=page.getByRole("link",{name:locale==="de"?"Zurück zum Kinderprofil":"العودة إلى ملف الطفل",exact:true});
+            await expect(back).toBeVisible();
+            await expect(back).toHaveAttribute("href",`/${locale}/school/children?child=${ids.ahmed}`);
+            const fit=await back.evaluate(anchor=>{
+              const label=[...anchor.childNodes].find(node=>node.nodeType===Node.TEXT_NODE&&node.textContent?.trim());
+              if(!label)throw new Error("Missing visible contextual Back label text");
+              const text=document.createRange();text.selectNodeContents(label);
+              const fragments=[...text.getClientRects()].filter(rect=>rect.width>0);
+              const box=anchor.getBoundingClientRect();
+              const actions=anchor.closest("header")?.querySelector(".header-actions")?.getBoundingClientRect();
+              return {lines:new Set(fragments.map(rect=>Math.round(rect.top))).size,
+                width:box.width,height:box.height,
+                fits:fragments.every(rect=>rect.left>=box.left-1&&rect.right<=box.right+1),
+                clearOfActions:!actions||actions.width===0||box.right<=actions.left+1||actions.right<=box.left+1};
+            });
+            expect(fit.lines).toBe(1);
+            expect(fit.width).toBeGreaterThanOrEqual(44);
+            expect(fit.height).toBeGreaterThanOrEqual(44);
+            expect(fit.fits&&fit.clearOfActions).toBe(true);
+          }
           expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
           const stem=name+"-"+locale+"-"+colorScheme+"-393";
           await page.screenshot({path:info.outputPath(stem+".png"),animations:"disabled"});
-          if(locale==="de"&&colorScheme==="light")
+          if(!backOnly&&locale==="de"&&colorScheme==="light")
             console.log("REFERENCE_SURFACE "+name+" "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
           }finally{await page.close({runBeforeUnload:false});}
         }
