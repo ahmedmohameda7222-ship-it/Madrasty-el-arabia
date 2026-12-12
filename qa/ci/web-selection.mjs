@@ -35,6 +35,12 @@ const advancedPayment=(engine)=>lane(engine,[{
 }]);
 const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'work-queue-numeric-'+adapter,lane(engine,[{
+      ...run('ui-work-queue-numeric.spec.ts',undefined,{QA_V3_WORK_QUEUE_NUMERIC_PROFILE:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['pending','zero','empty'].map(stage=>`qa-artifacts/ui-after/work-queue-numeric-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'class-disclosure-target-'+adapter,lane(engine,[{
       ...run('ui-class-disclosure-target.spec.ts',undefined,{QA_V3_CLASS_DISCLOSURE_ADAPTER:adapter},'off'),
       requiredPngs:[`qa-artifacts/ui-after/class-disclosure-target-${adapter}.png`],

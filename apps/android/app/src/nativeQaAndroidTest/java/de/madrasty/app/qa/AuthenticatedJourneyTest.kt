@@ -4444,7 +4444,7 @@ class AuthenticatedJourneyTest {
             assertEquals(child,issueRoute.student);assertEquals(month,issueRoute.period);assertTrue(issueRoute.custom)
             waitForText("Individuelle Monatsgebühr")
             val dueLabel="Fälligkeitsdatum (YYYY-MM-DD)"
-            val monthLabel="Abrechnungsmonat (YYYY-MM)"
+            val billingMonthFieldLabel="Abrechnungsmonat (YYYY-MM)"
             val lineAr="رسوم شهرية خاصة"
             val lineDe="Native individuelle Monatsgebühr"
             val pupilInvoiceRead="/finance/invoices?limit=25&studentId=$child&period=$month"
@@ -4481,7 +4481,7 @@ class AuthenticatedJourneyTest {
                 }
                 assertReview("45,00","first-ready")
                 visible(hasClickAction() and hasText("Bearbeitung fortsetzen")).assertIsEnabled().performTouchInput{click()}
-                visible(hasSetTextAction() and hasText(monthLabel)).assertTextContains(month)
+                visible(hasSetTextAction() and hasText(billingMonthFieldLabel)).assertTextContains(month)
                 visible(hasSetTextAction() and hasText(dueLabel)).assertTextContains("$month-25")
                 visible(hasText("Ausgewählt: 1"))
                 visible(hasText(childName,substring=true) and isSelected())

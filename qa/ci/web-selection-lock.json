@@ -1,4 +1,13 @@
 {
+  "work-queue-numeric-android": [
+    "6955d439f616c50a3dbb1dc707a44f0ba802d4c69457ec0a4a88442f5af7b76c"
+  ],
+  "work-queue-numeric-ios": [
+    "f4edd2ab633a69c037fc100df76c474c4187f910f7e697359b2caa21bd8e85ae"
+  ],
+  "work-queue-numeric-web": [
+    "6955d439f616c50a3dbb1dc707a44f0ba802d4c69457ec0a4a88442f5af7b76c"
+  ],
   "class-disclosure-target-android": [
     "02c5a125a600f564131a348217a84a4af9ecf766ff0cb70ce6feba5ad74bc6b6"
   ],
