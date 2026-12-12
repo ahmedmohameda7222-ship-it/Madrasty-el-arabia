@@ -199,6 +199,12 @@ const lanes=Object.freeze({
       requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/class-teacher-dirty-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'inbox-search-clear-'+adapter,lane(engine,[{
+      ...run('ui-inbox-search-clear-profiles.spec.ts',undefined,{QA_V3_INBOX_SEARCH_CLEAR_ADAPTER:adapter},'off'),
+      requiredPngs:['no-match','restored'].map(stage=>`qa-artifacts/ui-after/inbox-search-clear-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
     requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],

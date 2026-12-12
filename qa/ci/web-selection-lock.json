@@ -568,6 +568,15 @@
   "class-teacher-dirty-exit-web": [
     "e2c0c5a43e7c99603093fcf1b5b50e6481ecdfbfd3d24392c3ecf16ee51be658"
   ],
+  "inbox-search-clear-android": [
+    "e18b2becc731aa5f661e66a296e51f6dac8a7b2353796c4b11834afdae882853"
+  ],
+  "inbox-search-clear-ios": [
+    "a830c1debb21266f797faea2382fd9eb2e6e3c03a8a1f943e24f51b6640b21e0"
+  ],
+  "inbox-search-clear-web": [
+    "e18b2becc731aa5f661e66a296e51f6dac8a7b2353796c4b11834afdae882853"
+  ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
   ]

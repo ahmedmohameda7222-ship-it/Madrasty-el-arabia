@@ -768,3 +768,13 @@ test('actual class teacher draft guards its advanced assignment link, not unchan
     assert.deepEqual(lane.specs[0].requiredPngs,['staged','kept'].map(stage=>`qa-artifacts/ui-after/class-teacher-dirty-${adapter}-${stage}.png`));
   }
 });
+
+test('actual populated Inbox search tests clear, default restoration and geometry by real adapter',()=>{
+  for(const [adapter,engine] of [['android','chromium'],['ios','webkit'],['web','chromium']]){
+    const lane=getWebLane('inbox-search-clear-'+adapter);
+    assert.equal(lane.engine,engine);
+    assert.equal(lane.specs.length,1);
+    assert.equal(lane.specs[0].file,'ui-inbox-search-clear-profiles.spec.ts');
+    assert.deepEqual(lane.specs[0].requiredPngs,['no-match','restored'].map(stage=>`qa-artifacts/ui-after/inbox-search-clear-${adapter}-${stage}.png`));
+  }
+});
