@@ -31,42 +31,61 @@ function boundedJson(url,{ca,method="GET",headers={},body,limit=2500}){
   });
 }
 
-export function createPaymentAuthority({invoiceId,baseline,readInvoice}){
-  assert.ok(uuid.test(invoiceId??""),"Expected the isolated seeded invoice");
-  const field=row=>row?.id===invoiceId&&Number.isSafeInteger(row?.revision)&&Number.isSafeInteger(row?.balanceMinor)&&Number.isSafeInteger(row?.allocatedMinor)&&Array.isArray(row?.receiptIds);
-  assert.ok(field(baseline)&&baseline.balanceMinor>paymentMinor&&baseline.receiptIds.length===0,"Expected valid unpaid isolated invoice baseline");
+export function createPaymentAuthority({invoiceId,baseline,readInvoice,secondInvoice}){
+  const firstMinor=secondInvoice?736:paymentMinor;
+  const lines=[{invoiceId,baseline,readInvoice,minor:firstMinor}];
+  if(secondInvoice)lines.push({...secondInvoice,minor:paymentMinor-firstMinor});
+  assert.equal(new Set(lines.map(line=>line.invoiceId)).size,lines.length,"Isolated invoice IDs must be distinct");
+  const field=(line,row)=>row?.id===line.invoiceId&&Number.isSafeInteger(row?.revision)&&Number.isSafeInteger(row?.balanceMinor)&&Number.isSafeInteger(row?.allocatedMinor)&&Array.isArray(row?.receiptIds);
+  for(const line of lines){
+    assert.ok(uuid.test(line.invoiceId??"")&&field(line,line.baseline)&&line.baseline.balanceMinor>line.minor&&
+      line.baseline.receiptIds.length===0,"Expected valid unpaid isolated invoice baseline");
+  }
   let unchanged=false,committed=false;
   return {
     async beforeReject(){
-      const row=await readInvoice();
-      assert.ok(field(row)&&row.revision===baseline.revision&&row.state===baseline.state&&
-        row.balanceMinor===baseline.balanceMinor&&row.allocatedMinor===baseline.allocatedMinor&&row.receiptIds.length===0,
-        "An in-flight rejected attempt changed the isolated authoritative invoice");
+      const rows=await Promise.all(lines.map(line=>line.readInvoice()));
+      for(const [index,line] of lines.entries()){
+        const row=rows[index],before=line.baseline;
+        assert.ok(field(line,row)&&row.revision===before.revision&&row.state===before.state&&
+          row.balanceMinor===before.balanceMinor&&row.allocatedMinor===before.allocatedMinor&&row.receiptIds.length===0,
+          "An in-flight rejected attempt changed the isolated authoritative invoice");
+      }
       unchanged=true;
     },
     async beforeDelivery(){
       assert.ok(unchanged&&!committed,"Expected a previously verified unique held payment rejection");
-      const row=await readInvoice();
-      assert.ok(field(row)&&row.revision===baseline.revision+1&&row.state==="partial"&&
-        row.balanceMinor===baseline.balanceMinor-paymentMinor&&row.allocatedMinor===baseline.allocatedMinor+paymentMinor&&
-        row.receiptIds.length===1&&uuid.test(row.receiptIds[0]??""),
-        "Authentic retry did not produce the expected committed invoice before delivery");
+      const rows=await Promise.all(lines.map(line=>line.readInvoice()));
+      for(const [index,line] of lines.entries()){
+        const row=rows[index],before=line.baseline;
+        assert.ok(field(line,row)&&row.revision===before.revision+1&&row.state==="partial"&&
+          row.balanceMinor===before.balanceMinor-line.minor&&row.allocatedMinor===before.allocatedMinor+line.minor&&
+          row.receiptIds.length===1&&uuid.test(row.receiptIds[0]??""),
+          "Authentic retry did not produce the expected committed invoice before delivery");
+      }
+      assert.equal(new Set(rows.map(row=>row.receiptIds[0])).size,1,"Expected one shared authoritative receipt across the exact invoice allocations");
       committed=true;
     },
     verify(){assert.ok(unchanged&&committed,"Both independent held authority checkpoints are required");},
   };
 }
 
-export async function independentPaymentAuthority({ca,run,password,publishableKey,invoiceId}){
+export async function independentPaymentAuthority({ca,run,password,publishableKey,invoiceId,secondInvoiceId,advanced=false}){
   assert.ok(/^qa-[a-f0-9]{32}$/.test(run??"")&&typeof password==="string"&&password.length>0&&
     typeof publishableKey==="string"&&publishableKey.startsWith("sb_publishable_")&&uuid.test(invoiceId??""),
     "Expected verified disposable Native QA bindings only");
+  assert.ok(advanced?uuid.test(secondInvoiceId??"")&&secondInvoiceId!==invoiceId:secondInvoiceId===undefined,
+    "Expected both distinct seeded invoices only for advanced retry");
   const token=await boundedJson(auth+"/auth/v1/token?grant_type=password",{
     ca,method:"POST",headers:{apikey:publishableKey},body:{email:run+".admin@madrasty.invalid",password},limit:12000,
   });
   assert.ok(typeof token?.access_token==="string"&&token.access_token.length>0,"Independent synthetic Admin session unavailable");
   const headers={authorization:"Bearer "+token.access_token,"x-school-persona":"admin"};
   await boundedJson(app+"/api/v1/auth/session",{ca,headers,limit:12000});
-  const readInvoice=async()=>(await boundedJson(app+"/api/v1/finance/invoices/"+invoiceId,{ca,headers})).data;
-  return createPaymentAuthority({invoiceId,baseline:await readInvoice(),readInvoice});
+  const reader=id=>async()=>(await boundedJson(app+"/api/v1/finance/invoices/"+id,{ca,headers})).data;
+  const readInvoice=reader(invoiceId);
+  const secondRead=advanced?reader(secondInvoiceId):null;
+  const [baseline,secondBaseline]=await Promise.all([readInvoice(),secondRead?.()]);
+  return createPaymentAuthority({invoiceId,baseline,readInvoice,
+    secondInvoice:secondRead?{invoiceId:secondInvoiceId,baseline:secondBaseline,readInvoice:secondRead}:undefined});
 }

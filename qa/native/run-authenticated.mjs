@@ -49,8 +49,9 @@ const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
 });
 const paymentVariant=process.env.QA_NATIVE_PAYMENT_VARIANT??"";
 const paymentJourney=direct&&pendingExitKind(process.env.QA_NATIVE_JOURNEY)==="payment";
-assert.ok(paymentVariant===""||(paymentJourney&&["advanced-payment","dirty-payment","dirty-payment-review","finance-task-shell","finance-quick-shell","payment-retry"].includes(paymentVariant)),"Unexpected isolated native payment variant");
-const paymentRetry=paymentVariant==="payment-retry";
+assert.ok(paymentVariant===""||(paymentJourney&&["advanced-payment","dirty-payment","dirty-payment-review","finance-task-shell","finance-quick-shell","payment-retry","advanced-payment-retry"].includes(paymentVariant)),"Unexpected isolated native payment variant");
+const advancedPaymentRetry=paymentVariant==="advanced-payment-retry";
+const paymentRetry=paymentVariant==="payment-retry"||advancedPaymentRetry;
 const dirtyPayment=paymentVariant==="dirty-payment"||paymentVariant==="dirty-payment-review";
 const financeQuickShell=paymentVariant==="finance-quick-shell";
 const financeTaskShell=paymentVariant==="finance-task-shell"||financeQuickShell;
@@ -546,6 +547,8 @@ try{
       paymentAuthority=await independentPaymentAuthority({
         ca,run:checked.QA_RUN_ID,password:checked.QA_SEED_PASSWORD,
         publishableKey:status.PUBLISHABLE_KEY,invoiceId:seeded.finance?.invoiceId,
+        secondInvoiceId:advancedPaymentRetry?seeded.finance?.secondInvoiceId:undefined,
+        advanced:advancedPaymentRetry,
       });
     }
     console.log("QA APK assembly and real provider fixture seed finished");
@@ -764,7 +767,7 @@ try{
       }
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
       if(paymentRetryGate)for(const stage of ["held","rejected","confirmed"]){
-        const png=readFileSync(join("qa-artifacts/native-account","finance-de-payment-retry-"+stage+".png"));
+        const png=readFileSync(join("qa-artifacts/native-account","finance-de-"+(advancedPaymentRetry?"advanced-":"")+"payment-retry-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native payment retry capture");
       }
       if(contactTextGate)for(const stage of ["held","rejected","reacted"]){

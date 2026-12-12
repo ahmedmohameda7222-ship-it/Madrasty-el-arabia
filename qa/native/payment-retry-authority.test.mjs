@@ -24,3 +24,23 @@ test("rejects early mutation, stale balance, wrong invoice and extra receipts",a
     await assert.rejects(proof.beforeDelivery(),/expected committed/);
   }
 });
+
+test("advanced authority requires both exact split deltas and the very same receipt ID",async()=>{
+  const firstId="12345678-0000-0000-0000-000000000001";
+  const secondId="12345678-0000-0000-0000-000000000003";
+  const shared="12345678-0000-0000-0000-000000000005";
+  const baselineFor=id=>({id,revision:1,balanceMinor:4500,allocatedMinor:0,state:"unpaid",receiptIds:[]});
+  const result=(id,minor,receipt)=>({id,revision:2,balanceMinor:4500-minor,allocatedMinor:minor,state:"partial",receiptIds:[receipt]});
+  for(const [secondMinor,secondReceipt,expected] of [
+    [498,shared,null], [499,shared,/expected committed/], [498,"12345678-0000-0000-0000-000000000007",/one shared/],
+  ]){
+    const firstBaseline=baselineFor(firstId),secondBaseline=baselineFor(secondId);
+    const first=[firstBaseline,result(firstId,736,shared)];
+    const second=[secondBaseline,result(secondId,secondMinor,secondReceipt)];
+    const proof=createPaymentAuthority({invoiceId:firstId,baseline:firstBaseline,readInvoice:async()=>first.shift(),
+      secondInvoice:{invoiceId:secondId,baseline:secondBaseline,readInvoice:async()=>second.shift()}});
+    await proof.beforeReject();
+    if(expected)await assert.rejects(proof.beforeDelivery(),expected);
+    else {await proof.beforeDelivery();proof.verify();}
+  }
+});

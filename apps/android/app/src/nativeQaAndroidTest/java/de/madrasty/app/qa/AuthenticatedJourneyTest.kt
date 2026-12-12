@@ -2595,7 +2595,9 @@ class AuthenticatedJourneyTest {
             }
             waitForText("Erhaltener Betrag")
             val amount=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
-            if(paymentVariant=="payment-retry"){
+            if(paymentVariant in listOf("payment-retry","advanced-payment-retry")){
+                val advancedRetry=paymentVariant=="advanced-payment-retry"
+                val capturePrefix=if(advancedRetry)"finance-de-advanced-payment-retry" else "finance-de-payment-retry"
                 val args=InstrumentationRegistry.getArguments()
                 assertEquals("private-file",args.getString("fixtureMode"))
                 assertEquals("payment-retry",args.getString("paymentRetryGate"))
@@ -2607,8 +2609,23 @@ class AuthenticatedJourneyTest {
                 val options=read("/finance/receipt-options")
                 assertTrue(options.getBoolean("cashEnabled"))
                 assertEquals(initial.getString("currency"),options.getString("currency"))
-                val confirm=compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false))
-                val success=compose.onNodeWithText("Beleg erfasst",substring=false)
+                val firstMinor=if(advancedRetry)736L else retryMinor
+                val secondMinor=retryMinor-firstMinor
+                val secondId=data.getString("secondInvoiceId")
+                val secondPath="/finance/invoices/$secondId"
+                val secondInitial=if(advancedRetry)read(secondPath) else null
+                val confirmLabel=if(advancedRetry)"Bestätigen" else "Zahlung bestätigen"
+                val successLabel=if(advancedRetry)"Vollständig zugeordnet" else "Beleg erfasst"
+                val confirm=compose.onNode(hasClickAction() and hasText(confirmLabel,substring=false))
+                val success=compose.onNodeWithText(successLabel,substring=advancedRetry)
+                val edit=compose.onNode(hasClickAction() and hasText("Bearbeitung fortsetzen",substring=false))
+                fun staged(){
+                    if(!advancedRetry){amount.assertTextContains("12,34");return}
+                    compose.onNodeWithText(de.madrasty.app.ui.isolate("7,36"),substring=false).assertExists()
+                    compose.onNodeWithText(de.madrasty.app.ui.isolate("4,98"),substring=false).assertExists()
+                    val total=de.madrasty.app.ui.isolate(de.madrasty.app.finance.financeMoney(retryMinor,initial.getString("currency")))
+                    compose.onNodeWithText(total,substring=false).assertExists()
+                }
                 fun activate(enabled:Boolean){
                     if(!confirm.isDisplayed())confirm.performScrollTo()
                     confirm.assertIsDisplayed()
@@ -2618,25 +2635,70 @@ class AuthenticatedJourneyTest {
                 fun pending(){
                     success.assertDoesNotExist()
                     compose.onNodeWithText("Beleg öffnen",substring=false).assertDoesNotExist()
-                    amount.assertTextContains("12,34")
+                    staged()
                     confirm.assertIsNotEnabled()
+                    if(advancedRetry){
+                        confirm.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Wird gespeichert"))
+                        edit.assertIsNotEnabled()
+                    }
                     compose.runOnIdle{
                         assertEquals(actor,model.session?.actor)
                         assertEquals(0,paymentExitCount.value)
                         assertNull(receiptId.value)
                     }
                 }
-                fun unchanged(){
-                    val actual=read(invoicePath)
-                    assertEquals(initial.getString("id"),actual.getString("id"))
-                    assertEquals(initial.getString("state"),actual.getString("state"))
-                    assertEquals(initial.getInt("revision"),actual.getInt("revision"))
-                    assertEquals(original,actual.getLong("balanceMinor"))
-                    assertEquals(initial.getLong("allocatedMinor"),actual.getLong("allocatedMinor"))
+                fun unchanged(path:String,before:JSONObject){
+                    val actual=read(path)
+                    assertTrue(before.getString("id")==actual.getString("id"))
+                    assertEquals(before.getString("state"),actual.getString("state"))
+                    assertEquals(before.getInt("revision"),actual.getInt("revision"))
+                    assertEquals(before.getLong("balanceMinor"),actual.getLong("balanceMinor"))
+                    assertEquals(before.getLong("allocatedMinor"),actual.getLong("allocatedMinor"))
                     assertEquals(0,actual.getJSONArray("receiptIds").length())
                 }
-                amount.performScrollTo().performTextReplacement("12,34")
-                amount.assertTextContains("12,34")
+                if(advancedRetry){
+                    val other=checkNotNull(secondInitial)
+                    assertTrue(other.getString("id")!=initial.getString("id"))
+                    assertEquals(initial.getString("currency"),other.getString("currency"))
+                    assertEquals(0,other.getJSONArray("receiptIds").length())
+                    click("Mehrere Rechnungen oder Überzahlung")
+                    waitForText("Zuordnungsbetrag")
+                    click("Weitere Rechnungen desselben Zahlers")
+                    val pick=hasClickAction() and hasText("Rechnung auswählen",substring=false)
+                    // The production payer-anchored list excludes the first
+                    // invoice. Require the exact second seeded number before
+                    // touching its single real authorized picker row.
+                    val number=hasText(other.getString("invoiceNumber"),substring=true)
+                    compose.waitUntil(20_000){compose.onAllNodes(number).fetchSemanticsNodes().isNotEmpty()}
+                    if(compose.onAllNodes(pick).fetchSemanticsNodes().size!=1){
+                        val search=compose.onNode(hasSetTextAction() and hasText("Name des Zahlers, Schülers oder Rechnungsnummer",substring=false))
+                        search.performScrollTo().performTextReplacement(other.getString("invoiceNumber"))
+                        awaitFocusedImeHidden()
+                        click("Suchen")
+                    }
+                    compose.waitUntil(20_000){
+                        compose.onAllNodes(pick).fetchSemanticsNodes().size==1&&
+                            compose.onAllNodes(number).fetchSemanticsNodes().isNotEmpty()
+                    }
+                    compose.onNode(pick).performScrollTo().assertIsEnabled().performTouchInput{click()}
+                    val allocation=hasSetTextAction() and hasText("Zuordnungsbetrag",substring=false)
+                    compose.waitUntil(20_000){compose.onAllNodes(allocation).fetchSemanticsNodes().size==2}
+                    val values=listOf("7,36","4,98")
+                    for((index,draft) in values.withIndex()){
+                        val field=compose.onAllNodes(allocation)[index].performScrollTo().assertIsDisplayed()
+                        field.performTextReplacement(draft).assertTextContains(draft)
+                    }
+                    awaitFocusedImeHidden()
+                    click("Externen Geldeingang bestätigt")
+                    click("Vorschau")
+                    staged()
+                    for(numberText in listOf(initial.getString("invoiceNumber"),other.getString("invoiceNumber"))){
+                        compose.onNodeWithText(numberText,substring=true).assertExists()
+                    }
+                }else{
+                    amount.performScrollTo().performTextReplacement("12,34")
+                    amount.assertTextContains("12,34")
+                }
                 awaitFocusedImeHidden()
                 assertTrue(marker("armed").createNewFile())
                 activate(enabled=true)
@@ -2646,16 +2708,18 @@ class AuthenticatedJourneyTest {
                 pending()
                 // The exact independent host session already verified the
                 // unchanged invoice before posting the "held" marker.
-                captureProfile("finance-de-payment-retry-held",fullWindow=true)
+                captureProfile("$capturePrefix-held",fullWindow=true)
                 assertTrue(marker("reject").createNewFile())
                 val error="Daten konnten nicht geladen werden"
                 waitForText(error)
                 compose.onNodeWithText(error,substring=false).performScrollTo().assertIsDisplayed()
-                amount.assertTextContains("12,34")
+                staged()
+                if(advancedRetry)edit.assertIsEnabled()
                 confirm.assertIsEnabled()
                 success.assertDoesNotExist()
-                unchanged()
-                captureProfile("finance-de-payment-retry-rejected",fullWindow=true)
+                unchanged(invoicePath,initial)
+                secondInitial?.let{unchanged(secondPath,it)}
+                captureProfile("$capturePrefix-rejected",fullWindow=true)
 
                 activate(enabled=true)
                 compose.waitUntil(25_000){marker("provider-ready").isFile}
@@ -2667,23 +2731,33 @@ class AuthenticatedJourneyTest {
                 // AuthRepository mutex and starve the API response.
                 assertTrue(marker("deliver").createNewFile())
                 try{
-                    waitForText("Beleg erfasst")
+                    if(advancedRetry)compose.waitUntil(30_000){
+                        compose.onAllNodesWithText(successLabel,substring=true).fetchSemanticsNodes().size==1
+                    } else waitForText("Beleg erfasst")
                 }catch(problem:Throwable){
-                    runCatching{captureProfile("finance-de-payment-retry-delivery-failed",fullWindow=true)}
+                    runCatching{captureProfile("$capturePrefix-delivery-failed",fullWindow=true)}
                     throw problem
                 }
                 val committed=read(invoicePath)
                 assertEquals(initial.getInt("revision")+1,committed.getInt("revision"))
                 assertEquals("partial",committed.getString("state"))
-                assertEquals(original-retryMinor,committed.getLong("balanceMinor"))
-                assertEquals(retryMinor,committed.getLong("allocatedMinor"))
+                assertEquals(original-firstMinor,committed.getLong("balanceMinor"))
+                assertEquals(initial.getLong("allocatedMinor")+firstMinor,committed.getLong("allocatedMinor"))
                 val confirmedReceipts=committed.getJSONArray("receiptIds")
                 assertEquals(1,confirmedReceipts.length())
                 val storedId=confirmedReceipts.getString(0)
+                secondInitial?.let{before->
+                    val settled=read(secondPath)
+                    assertEquals(before.getInt("revision")+1,settled.getInt("revision"))
+                    assertEquals("partial",settled.getString("state"))
+                    assertEquals(before.getLong("balanceMinor")-secondMinor,settled.getLong("balanceMinor"))
+                    assertEquals(before.getLong("allocatedMinor")+secondMinor,settled.getLong("allocatedMinor"))
+                    assertTrue(settled.getJSONArray("receiptIds").length()==1&&settled.getJSONArray("receiptIds").getString(0)==storedId)
+                }
                 success.performScrollTo().assertIsDisplayed()
                 compose.onNodeWithText(error,substring=false).assertDoesNotExist()
                 confirm.assertDoesNotExist()
-                captureProfile("finance-de-payment-retry-confirmed",fullWindow=true)
+                captureProfile("$capturePrefix-confirmed",fullWindow=true)
                 click("Beleg öffnen")
                 compose.waitUntil(30_000){receiptId.value==storedId}
                 val receipt=read("/finance/receipts/$storedId")
@@ -2694,10 +2768,18 @@ class AuthenticatedJourneyTest {
                 assertEquals(retryMinor,receipt.getLong("amountMinor"))
                 assertEquals(retryMinor,receipt.getLong("appliedMinor"))
                 val allocations=receipt.getJSONArray("allocations")
-                assertEquals(1,allocations.length())
-                assertEquals(invoiceId,allocations.getJSONObject(0).getString("invoiceId"))
-                assertEquals(retryMinor,allocations.getJSONObject(0).getLong("amountMinor"))
-                assertEquals(original-retryMinor,allocations.getJSONObject(0).getLong("invoiceBalanceMinor"))
+                assertEquals(if(advancedRetry)2 else 1,allocations.length())
+                val allocated=(0 until allocations.length()).map(allocations::getJSONObject).associateBy{it.getString("invoiceId")}
+                assertTrue(allocated.keys==if(advancedRetry)setOf(invoiceId,secondId) else setOf(invoiceId))
+                val firstAllocation=allocated.getValue(invoiceId)
+                assertEquals(firstMinor,firstAllocation.getLong("amountMinor"))
+                assertEquals(original-firstMinor,firstAllocation.getLong("invoiceBalanceMinor"))
+                secondInitial?.let{before->
+                    val secondAllocation=allocated.getValue(secondId)
+                    assertEquals(secondMinor,secondAllocation.getLong("amountMinor"))
+                    assertEquals(before.getLong("balanceMinor")-secondMinor,secondAllocation.getLong("invoiceBalanceMinor"))
+                    assertEquals(confirmedReceipts.toString(),read(secondPath).getJSONArray("receiptIds").toString())
+                }
                 assertEquals(confirmedReceipts.toString(),read(invoicePath).getJSONArray("receiptIds").toString())
                 assertTrue(marker("finished").createNewFile())
                 signOut()
