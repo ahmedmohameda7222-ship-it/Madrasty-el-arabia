@@ -6,6 +6,7 @@ import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock as clock } from "../fixtures/clock";
 import { fixtureApi } from "../support/api";
 import { localOrigin } from "../support/target";
+import {browserOptionsFor} from "../support/editor-platform";
 import { invoiceDetail, invoicePreview, invoiceBatch } from "../../packages/contracts/src/finance/invoices";
 import { receiptDetail, receiptMutation } from "../../packages/contracts/src/finance/receipts";
 
@@ -376,16 +377,21 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
   }finally{await school.close();}
 });
 
-test("UI-T04-05 pending payment rejects same-document Back without a duplicate receipt", async ({ page, context, browserName }) => {
+const paymentProfile=process.env.QA_V3_PAYMENT_PROFILE;
+const paymentBrowserOptions=paymentProfile?{...browserOptionsFor(paymentProfile),isMobile:paymentProfile!=="web"}:{viewport:{width:390,height:844}};
+test("UI-T04-05 pending payment rejects same-document Back without a duplicate receipt", async ({ page, context, browser, browserName }) => {
   test.skip(browserName !== "chromium", "Cancelable Navigation API traversal is verified in Chromium; fallback coverage remains separate.");
   test.setTimeout(120_000);
-  await verifyPendingPaymentExit(page,context,"history");
+  if(!paymentProfile){await verifyPendingPaymentExit(page,context,"history");return;}
+  const configured=await browser.newContext({...paymentBrowserOptions,baseURL:localOrigin,serviceWorkers:"block"});
+  try{await verifyPendingPaymentExit(await configured.newPage(),configured,"history");}
+  finally{await configured.close();}
 });
 
 test("UI-T04-05 pending payment guards the explicit Back fallback in WebKit", async ({ browser, browserName }) => {
   test.skip(browserName !== "webkit", "This covers the explicit Back fallback, not Navigation API support.");
   test.setTimeout(120_000);
-  const context=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844},serviceWorkers:"block"});
+  const context=await browser.newContext({...paymentBrowserOptions,baseURL:localOrigin,serviceWorkers:"block"});
   try { await verifyPendingPaymentExit(await context.newPage(),context,"explicit"); }
   finally { await context.close(); }
 });
@@ -393,7 +399,7 @@ test("UI-T04-05 pending payment guards the explicit Back fallback in WebKit", as
 test("UI-T04-05 advanced receipt keeps review and one authoritative completion during Back",async ({browser,browserName})=>{
   test.skip(browserName!=="chromium"&&browserName!=="webkit","Qualify the two supported Back behaviors, separately.");
   test.setTimeout(120_000);
-  const context=await browser.newContext({baseURL:localOrigin,viewport:{width:390,height:844},serviceWorkers:"block"});
+  const context=await browser.newContext({...paymentBrowserOptions,baseURL:localOrigin,serviceWorkers:"block"});
   try { await verifyPendingPaymentExit(await context.newPage(),context,browserName==="chromium"?"history":"explicit","advanced"); }
   finally { await context.close(); }
 });
@@ -441,6 +447,7 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
       await page.getByRole("button",{name:"Prüfen",exact:true}).click();
       expect(attempts).toBe(0);
     }
+    if(paymentProfile)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",paymentProfile);
     const paymentUrl=page.url();
     const payment=page.getByRole("button",{name:variant==="advanced"?"Bestätigen":"Zahlung bestätigen",exact:true});
     await payment.click();
@@ -485,6 +492,10 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
     if(exit==="explicit"&&variant==="simple"){
       mkdirSync("qa-artifacts/ui-after",{recursive:true});
       await page.screenshot({path:"qa-artifacts/ui-after/payment-back-webkit-pending.png"});
+    }
+    if(paymentProfile){
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/ui-after/payment-profile-${paymentProfile}-${variant}-held.png`});
     }
     const receipt=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/receipts"&&response.request().method()==="POST");
     release();

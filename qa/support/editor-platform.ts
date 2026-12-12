@@ -3,10 +3,14 @@ const androidUserAgent="Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537
 const requested=process.env.QA_V3_EDITOR_WEB_PROFILE;
 if(requested&&!["android","web","ios"].includes(requested))throw Error("Unknown synthetic editor browser profile");
 export const editorPlatform=requested;
-export const editorBrowserOptions={
-  userAgent:requested==="web"?undefined:requested==="android"?androidUserAgent:iosUserAgent,
-  viewport:requested==="web"?{width:1280,height:900}:{width:390,height:844},
-  hasTouch:requested!=="web",
-  reducedMotion:"reduce" as const,
-  colorScheme:"light" as const,
-};
+export function browserOptionsFor(profile?:string){
+  if(profile&&!["android","web","ios"].includes(profile))throw Error("Unknown synthetic browser profile");
+  return {
+    userAgent:profile==="web"?undefined:profile==="android"?androidUserAgent:iosUserAgent,
+    viewport:profile==="web"?{width:1280,height:900}:{width:390,height:844},
+    hasTouch:profile!=="web",
+    reducedMotion:"reduce" as const,
+    colorScheme:"light" as const,
+  };
+}
+export const editorBrowserOptions=browserOptionsFor(requested);

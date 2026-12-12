@@ -36,6 +36,15 @@ const advancedPayment=(engine)=>lane(engine,[{
 const lanes=Object.freeze({
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([profile,engine])=>[
+    'payment-profile-'+profile,lane(engine,[
+      {...run('ui-finance-populated.spec.ts',engine==='webkit'
+        ?'UI-T04-05 pending payment guards the explicit Back fallback in WebKit':'UI-T04-05 pending payment rejects same-document Back',
+        {QA_V3_PAYMENT_PROFILE:profile}),requiredPngs:[`qa-artifacts/ui-after/payment-profile-${profile}-simple-held.png`]},
+      {...run('ui-finance-populated.spec.ts','UI-T04-05 advanced receipt keeps review and one authoritative completion during Back',
+        {QA_V3_PAYMENT_PROFILE:profile}),requiredPngs:[`qa-artifacts/ui-after/payment-profile-${profile}-advanced-held.png`]},
+    ]),
+  ])),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...Object.fromEntries([['chromium','android'],['chromium','web'],['webkit','ios']].map(([engine,profile])=>[
