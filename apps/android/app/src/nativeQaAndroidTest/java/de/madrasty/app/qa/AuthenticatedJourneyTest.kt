@@ -1023,10 +1023,24 @@ class AuthenticatedJourneyTest {
             amount.performScrollTo().performTextReplacement("0")
             compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false)).assertIsNotEnabled()
             assertEquals(original,read(invoicePath).getLong("balanceMinor"))
-            amount.performScrollTo().performTextReplacement("20.00")
-            amount.performImeAction()
-            compose.waitForIdle()
-            click("Zahlung bestätigen")
+            val paymentVariant=InstrumentationRegistry.getArguments().getString("paymentVariant")
+            assertTrue(paymentVariant==null||paymentVariant=="advanced-payment")
+            val advanced=paymentVariant=="advanced-payment"
+            if(advanced){
+                assertEquals("payment",InstrumentationRegistry.getArguments().getString("pendingExitGate"))
+                click("Mehrere Rechnungen oder Überzahlung")
+                waitForText("Zuordnungsbetrag")
+                val allocation=compose.onNode(hasSetTextAction() and hasText("Zuordnungsbetrag",substring=false))
+                allocation.performScrollTo().performTextReplacement("20.00")
+                click("Externen Geldeingang bestätigt")
+                click("Vorschau")
+                click("Bestätigen")
+            }else{
+                amount.performScrollTo().performTextReplacement("20.00")
+                amount.performImeAction()
+                compose.waitForIdle()
+                click("Zahlung bestätigen")
+            }
             guardedExit("payment"){
                 val back=compose.onNode(hasClickAction() and hasText("Zurück",substring=false))
                 back.assertIsDisplayed().performClick()
@@ -1034,11 +1048,12 @@ class AuthenticatedJourneyTest {
                 // for the previously focused numeric keyboard window.
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 compose.runOnIdle{assertEquals(0,paymentExitCount.value);assertNull(receiptId.value)}
+                if(advanced)compose.onNode(hasClickAction() and hasText("Bearbeitung fortsetzen",substring=false)).assertIsNotEnabled()
                 // Initial zero receipts and final exactly one are both checked by
                 // the authorized read; the proxy proves no POST forwarded yet.
-                captureProfile("finance-de-light-payment-exit-held",fullWindow=true)
+                captureProfile(if(advanced)"finance-de-light-advanced-payment-exit-held" else "finance-de-light-payment-exit-held",fullWindow=true)
             }
-            waitForText("Beleg erfasst")
+            waitForText(if(advanced)"Beleg öffnen" else "Beleg erfasst")
             if(InstrumentationRegistry.getArguments().getString("pendingExitGate")=="payment"){
                 compose.onNode(hasClickAction() and hasText("Zurück",substring=false)).assertIsDisplayed().performClick()
                 compose.runOnIdle{assertEquals(1,paymentExitCount.value)}

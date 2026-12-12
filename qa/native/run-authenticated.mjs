@@ -37,6 +37,8 @@ const run=(file,args,env=process.env)=>new Promise((resolve,reject)=>{
   child.once("exit",(code,signal)=>code===0?resolve():reject(Error(file+" exited "+(code??signal))));
 });
 const guardedOperation=direct?pendingExitKind(process.env.QA_NATIVE_JOURNEY):undefined;
+const paymentVariant=process.env.QA_NATIVE_PAYMENT_VARIANT??"";
+assert.ok(paymentVariant===""||(direct&&guardedOperation==="payment"&&paymentVariant==="advanced-payment"),"Unexpected isolated native payment variant");
 const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
@@ -50,7 +52,7 @@ const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async(
   throw Error("Isolated Android pending-exit acknowledgement timed out");
 }):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -251,6 +253,7 @@ try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
       if(pendingGate)console.log("Verified exactly one real guarded Android operation released by confirmed UI assertions.");
+      if(paymentVariant)console.log("Verified the isolated synthetic advanced payment confirmation variant.");
     }
     catch(error){
       const sites=[...new Set([...raw.matchAll(/AuthenticatedJourneyTest\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
@@ -284,7 +287,8 @@ try{
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
       if(pendingGate){
-        const name=guardedOperation==="voice"?"guardian-de-dark-voice-upload-exit-held":"finance-de-light-payment-exit-held";
+        const name=guardedOperation==="voice"?"guardian-de-dark-voice-upload-exit-held":
+          paymentVariant?"finance-de-light-advanced-payment-exit-held":"finance-de-light-payment-exit-held";
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact held-operation capture");
       }

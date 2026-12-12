@@ -169,3 +169,17 @@ test('payment-only replay keeps both native widths without repeating already ver
   assert.match(jobs['recording-checkpoint'].if,/outputs.mode == 'payment-exits'/);
   assert.match(jobs.complete.if,/outputs.mode != 'payment-exits'/);
 });
+
+test('full Android preserves all authentic journeys and adds exactly both distinct advanced payment profiles',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const advanced=androidMatrix('advanced-payment').include;
+  assert.deepEqual(advanced.map(row=>row.width),[320,390]);
+  assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced]);
+  const step=jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/full\).*authenticated-full/);
+  assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant/);
+  assert.match(JSON.stringify(jobs['authenticated-emulator'].steps),/advanced-payment/);
+});

@@ -51,11 +51,13 @@ jobs:
               V3_ANDROID_RECORDING_BACK_PILOT) MODE=recording ;;
               V3_ANDROID_GUARDED_EXIT_PILOT) MODE=guarded-exits ;;
               V3_ANDROID_PAYMENT_EXIT_PILOT) MODE=payment-exits ;;
+              V3_ANDROID_ADVANCED_PAYMENT_PILOT) MODE=advanced-payment ;;
               *) MODE=shadow ;;
             esac
           fi
           case "$MODE" in
-            full) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated) ;;
+            full) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated-full) ;;
+            advanced-payment) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix advanced-payment | jq -ce 'select(.include|length==2)') ;;
             family) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==430 and (.journey|endswith(".FamilyVisualTest#arabicDark")))]} | select(.include|length==1)'); authenticated='{"include":[]}' ;;
             payment-exits) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]} | select(.include|length==2)') ;;
             guarded-exits) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeContactVoiceDeliveryAndRecipientPlayback" or .journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]} | select(.include|length==4)') ;;
@@ -69,7 +71,7 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
   ordinary-apks:
     needs: matrix
-    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits'
+    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment'
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -224,6 +226,7 @@ jobs:
     env:
       QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
       QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+      QA_NATIVE_PAYMENT_VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -276,7 +279,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v3-android-auth-${{ matrix.width }}-${{ matrix.journey }}
+          name: v3-android-auth-${{ matrix.width }}-${{ matrix.journey }}${{ matrix.variant == 'advanced-payment' && '-advanced-payment' || '' }}
           path: |
             apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
             qa-artifacts/native-account/
@@ -284,7 +287,7 @@ jobs:
           retention-days: 7
   private-media:
     needs: [matrix]
-    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -310,7 +313,7 @@ jobs:
           retention-days: 7
   complete:
     needs: [matrix, ordinary-emulator, authenticated-emulator, private-media]
-    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits'
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -334,7 +337,7 @@ jobs:
         run: test "$ORDINARY" = success
   recording-checkpoint:
     needs: [matrix, authenticated-emulator]
-    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits')
+    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits' || needs.matrix.outputs.mode == 'advanced-payment')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
