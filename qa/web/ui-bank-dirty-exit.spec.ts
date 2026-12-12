@@ -36,14 +36,19 @@ test(adapter==="ios"?"UI-T04-04 Bank beneficiary keeps its draft on the supporte
     const shell=page.locator(".school-shell");
     await expect(shell).toHaveAttribute("data-platform",adapter);
     const caller=page.url();
-    const bankLink=page.getByRole("link",{name:"Zahlungskonto",exact:true});
+    const bankLink=page.getByRole("link",{name:"Zahlungskonto",exact:true})
+      .and(page.locator('a[href="/de/school/more/bank"]'));
+    const feeAmount=page.getByRole("textbox",{name:/^Monatsbeitrag pro Schüler/});
     const heading=page.getByRole("heading",{name:"Zahlungskonto",exact:true,level:1});
     const beneficiary=page.getByRole("textbox",{name:"Name des Zahlungsempfängers",exact:true});
     const proposal=page.locator("form").filter({has:beneficiary});
     const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     async function enter(){
+      // The server-rendered link can appear before client navigation has
+      // hydrated. Wait for the real billing-options-backed fee editor.
+      await expect(feeAmount).toBeEditable({timeout:25_000});
       await bankLink.click();
-      await expect(page).toHaveURL(/\/de\/school\/more\/bank$/);
+      await expect(page).toHaveURL(/\/de\/school\/more\/bank$/,{timeout:15_000});
       await expect(heading).toBeVisible();
       await expect(beneficiary).toBeVisible();
       await expect(shell).toHaveAttribute("data-screen-mode","task");

@@ -2,11 +2,13 @@
 
 import { NativeActionGroup, NativeButton, NativeScopeSelect } from "../../ui/NativeControls";
 import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeOverlay } from "@/ui/NativeOverlays";
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 import {AutomaticBilling} from "./AutomaticBilling";
 
-import {useRef,useState,type FormEvent} from "react";
+import {useLayoutEffect,useRef,useState,type FormEvent} from "react";
+import {useRouter} from "next/navigation";
 import {
   billingOptions,billingPupil,feeTariff,feeTariffInput,payerEdit,payerProfile,type Locale,
 } from "@madrasty/contracts";
@@ -30,10 +32,34 @@ function SettingsForm({locale,options,student}:{locale:Locale;options:Billing;st
   const [tab,setTab]=useState<"tariffs"|"payer">(student?"payer":"tariffs");
   const [month,setMonth]=useState(options.schoolMonth),[day,setDay]=useState(String(options.dueDay??1));
   const [amount,setAmount]=useState(""),[revision,setRevision]=useState(0);
+  const [confirmed,setConfirmed]=useState({month,day,amount});
   const [selected,setSelected]=useState(student),[attempted,setAttempted]=useState(false);
   const lock=useRef(false);
   const [term,setTerm]=useState(""),[query,setQuery]=useState("");
   const [pending,setPending]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
+  const router=useRouter();
+  const [tariffExit,setTariffExit]=useState<{href:string;replace:boolean}>();
+  const [exitBusy,setExitBusy]=useState(false);
+  const tariffExitOrigin=useRef<HTMLElement|null>(null);
+  const tariffDirty=tab==="tariffs"&&(amount!==confirmed.amount||month!==confirmed.month||day!==confirmed.day);
+  useLayoutEffect(()=>{
+    if(!tariffDirty&&!pending)return;
+    const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    function link(event:MouseEvent){
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+      const anchor=event.target.closest<HTMLAnchorElement>("a[href]");
+      if(!anchor||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download")||anchor.getAttribute("href")?.startsWith("#"))return;
+      const path=new URL(anchor.href);
+      if(path.origin!==location.origin||path.href===location.href)return;
+      event.preventDefault();event.stopPropagation();
+      if(pending||lock.current){setExitBusy(true);return;}
+      tariffExitOrigin.current=anchor;
+      setTariffExit(current=>current??{href:path.pathname+path.search+path.hash,replace:anchor.classList.contains("more-back-link")});
+    }
+    window.addEventListener("beforeunload",unload);
+    document.addEventListener("click",link,true);
+    return ()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true);};
+  },[tariffDirty,pending]);
   const records=useAcademicPage(tab==="tariffs"?"/finance/tariffs?limit=25":null,tariffs,revision);
   const candidates=useAcademicPage(tab==="payer"&&!selected?`/finance/pupils?limit=25&period=${options.schoolMonth}&q=${encodeURIComponent(query)}`:null,pupils,revision);
   const profile=useTimetableRead(tab==="payer"&&selected?`/finance/children/${selected}/payer`:null,payerProfile,revision);
@@ -41,14 +67,31 @@ function SettingsForm({locale,options,student}:{locale:Locale;options:Billing;st
   async function save(event:FormEvent){
     event.preventDefault();setAttempted(true);setError("");setNotice("");
     if(!validated.success||month<options.schoolMonth||lock.current)return;
-    lock.current=true;setPending(true);
+    lock.current=true;setPending(true);setExitBusy(false);
     try{
       await command("/finance/tariffs","POST",validated.data,feeTariff);
+      setConfirmed({month,day,amount});
       setAttempted(false);setNotice(text.saved);setRevision((value)=>value+1);
     }catch(problem){setError(timetableError(locale,problem));}
-    finally{lock.current=false;setPending(false);}
+    finally{lock.current=false;setPending(false);setExitBusy(false);}
   }
   return <>
+    <NativeOverlay open={!!tariffExit} trigger={tariffExitOrigin} onDismiss={()=>setTariffExit(undefined)}
+      className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
+      <p>{locale==="ar"?"لم يُحفَظ تعديل الاشتراك الشهري بعد.":"Der Monatsbeitrag wurde noch nicht gespeichert."}</p>
+      <NativeActionGroup>
+        <NativeButton onClick={()=>setTariffExit(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
+        <NativeButton variant="destructive" onClick={()=>{
+          const exit=tariffExit;
+          if(!exit||lock.current)return;
+          setTariffExit(undefined);
+          setMonth(confirmed.month);setDay(confirmed.day);setAmount(confirmed.amount);
+          setAttempted(false);
+          if(exit.replace)router.replace(exit.href);else router.push(exit.href);
+        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
+    {exitBusy&&<p role="status">{locale==="ar"?"انتظر انتهاء حفظ الاشتراك الشهري.":"Warte, bis der Monatsbeitrag gespeichert ist."}</p>}
     <div className={`${css.tabs} ${css.feeTabs}`}>
       <button className="plain-button" type="button" aria-label={text.tariffs} aria-pressed={tab==="tariffs"} onClick={()=>setTab("tariffs")}>{locale==="ar"?"الرسوم":"Gebühren"}</button>
       <button className="plain-button" type="button" aria-label={text.payer} aria-pressed={tab==="payer"} onClick={()=>setTab("payer")}>{locale==="ar"?"مسؤول السداد":"Zahler"}</button>

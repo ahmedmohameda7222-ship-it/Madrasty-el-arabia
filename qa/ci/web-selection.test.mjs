@@ -719,3 +719,11 @@ test('real tariff editor and non-history bank fallback do not count as a payment
   assert.equal(fee.specs[0].requiredPngs.length,2);
   assert.equal(getWebLane('bank-dirty-exit-ios').engine,'webkit');
 });
+
+test('actual selected pupil payer effective month remains separate from the tariff and bank guard owners',()=>{
+  for(const adapter of ['android','ios','web']){
+    const lane=getWebLane('payer-dirty-exit-'+adapter);
+    assert.equal(lane.specs[0].file,'ui-payer-dirty-exit.spec.ts');
+    assert.equal(lane.specs[0].requiredPngs.length,2);
+  }
+});

@@ -523,6 +523,15 @@
   "fee-settings-dirty-exit-web": [
     "89396a2e9c376fad2f48c2185d9114cdee8c1812f023f529e894fa2bd92e5619"
   ],
+  "payer-dirty-exit-android": [
+    "f91659f3a858fe24c2f714ca05b9623c7d40a3e89cf3fa63997d8ee8fcdcdc9d"
+  ],
+  "payer-dirty-exit-ios": [
+    "f09ac92665d3e6986b7fadcb8f66900b6afd4d33f1ae369d2e3f422dd70418c8"
+  ],
+  "payer-dirty-exit-web": [
+    "f91659f3a858fe24c2f714ca05b9623c7d40a3e89cf3fa63997d8ee8fcdcdc9d"
+  ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
   ]
