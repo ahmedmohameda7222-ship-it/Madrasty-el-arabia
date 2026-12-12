@@ -1,4 +1,5 @@
 import {randomUUID} from "node:crypto";
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test,type Locator} from "@playwright/test";
 import {directoryEntrySchema} from "../../packages/contracts/src/account";
 import {threadDetail,threadReceipt} from "../../packages/contracts/src/comms/threads";
@@ -20,6 +21,7 @@ test("UI-T11-03 actual Inbox and message long-press intent and accessible menu a
   const school=schoolFixtures();
   const evidence:{owner:Owner;path:string;events?:Entry[];actions?:string[]}[]=[];
   const browserWrites:string[]=[];
+  const dismissals:{owner:Owner;focus:string;method:string}[]=[];
   let cdp:Awaited<ReturnType<typeof context.newCDPSession>>|undefined;
   try{
     await school.seed();
@@ -151,7 +153,40 @@ test("UI-T11-03 actual Inbox and message long-press intent and accessible menu a
               if(variant!=="cancel")await send(variant==="valid-hold"?"touchEnd":"touchCancel",[]);
               await stop();
             }
-            if(variant==="valid-hold"){await expect(group).toHaveCount(1);await escaped();}
+            if(variant==="valid-hold"){
+              await expect(group).toHaveCount(1);
+              const focus=await group.evaluate(menu=>{
+                const active=document.activeElement;
+                if(active&&menu.contains(active))return "menu";
+                if(active?.matches('button[aria-label="Chat-Aktionen"],summary.comms-message-menu-trigger'))return "opener";
+                if(active?.matches("a"))return "link";
+                if(active===document.body)return "body";
+                return "other";
+              });
+              if(focus==="menu"||focus==="opener"){
+                dismissals.push({owner,focus,method:"keyboard-escape"});
+                await escaped();
+              }else{
+                dismissals.push({owner,focus,method:"outside-touch"});
+                // A genuine touch dismissal when compatibility focus
+                // leaves the menu. The explicit-opener path below still
+                // requires natural keyboard Escape and focus restoration.
+                const point=await group.evaluate(menu=>{
+                  for(const y of [26,104,235,400,560,670,740]){
+                    for(const x of [18,Math.round(innerWidth*.5),innerWidth-18]){
+                      if(y>=innerHeight)continue;
+                      const hit=document.elementFromPoint(x,y);
+                      if(hit?.closest(".school-shell")&&!menu.contains(hit)&&
+                        !hit.closest("a,button,input,textarea,select,summary,[role=button],[role=link],.native-anchored-menu"))return {x,y};
+                    }
+                  }
+                  return null;
+                });
+                expect(point,"actual safe app area outside menu").not.toBeNull();
+                await page.touchscreen.tap(point!.x,point!.y);
+                await expect(group).toHaveCount(0);
+              }
+            }
             await expect(page).toHaveURL(baseURL);
             expect(browserWrites).toEqual([]);
           });
@@ -214,10 +249,10 @@ test("UI-T11-03 actual Inbox and message long-press intent and accessible menu a
     const after=await readThread();
     for(const key of ["lastSequence","readThroughSeq","pinned","muted","archived"] as const)expect(after[key]).toBe(before[key]);
   }finally{
-    await info.attach("comms-long-press-input",{
-      body:JSON.stringify({candidate:process.env.GITHUB_SHA??null,fixture:school.run,adapter,evidence},null,2),
-      contentType:"application/json",
-    });
+    const report=JSON.stringify({candidate:process.env.GITHUB_SHA??null,fixture:school.run,adapter,evidence,dismissals},null,2);
+    await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    await writeFile(`qa-artifacts/ui-manifests/comms-long-press-${adapter}.json`,report);
+    await info.attach("comms-long-press-input",{body:report,contentType:"application/json"});
     await school.close();
   }
 });

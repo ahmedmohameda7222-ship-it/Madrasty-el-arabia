@@ -177,6 +177,9 @@ test(title,async({page:playwrightPage,context:playwrightContext,browserName},inf
         await page.evaluate(label=>{document.title=label;},originLabel);
         const other=await hosted.control(controlLabel);
         try{
+          // Restore content-tab activation before the active pointer exists;
+          // during the hold only native X11 focus changes are permitted.
+          await page.bringToFront();
           const originWindow=await activateHostedWindow(originLabel);
           await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(true);
           await expect.poll(()=>other.evaluate(()=>document.hasFocus())).toBe(false);
