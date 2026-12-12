@@ -173,6 +173,8 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
       [...expected,"back_apis="+JSON.stringify(flags.includes("back_fallback")?[35]:[32,35]),"web_roles="+JSON.stringify(expectedRoles)].sort(),id);
   }
   check("native-font-probe-01","native-font-fixture-01",["font"]);
+  check("native-font-probe-02","native-font-fixture-01",["font"]);
+  check("native-font-probe-02",motion);
   check("native-font-probe-01",motion);
   check("native-motion-probe-02","native-font-fixture-01");
   check("native-back-fallback-01","native-back-fallback-fixture-01",["back","back_fallback"]);
