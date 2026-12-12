@@ -24,11 +24,13 @@ export const nativeJourneys=[
 ];
 export const optionalNativeJourneys=Object.freeze({
   bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
+  directorySearch:"nativeGuardianDirectorySearchClearRetainsFocus",
 });
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
 export const screenshotMinimums={
   "nativeRoleProfileLoginMatrix": 4,
   [optionalNativeJourneys.bankDirty]: 3,
+  [optionalNativeJourneys.directorySearch]: 2,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,
   "nativeRoleProfileTeacherGerman": 14,

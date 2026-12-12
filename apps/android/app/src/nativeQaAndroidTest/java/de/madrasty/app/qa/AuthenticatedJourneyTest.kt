@@ -172,6 +172,104 @@ class AuthenticatedJourneyTest {
         bitmap.recycle()
     }
 
+    @Test fun nativeGuardianDirectorySearchClearRetainsFocus(){
+        val nav=SchoolNavigation()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun readPeople(query:String):List<JSONObject>{
+            val suffix=android.net.Uri.encode(query)
+            val rows=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest("/directory?limit=30&view=all&query=$suffix"))}
+            return (0 until rows.length()).map(rows::getJSONObject).filter{it.getJSONObject("target").getString("kind")=="person"}
+        }
+        fun matches(text:String)=hasText(text,substring=true)
+        fun awaitPerson(name:String,visible:Boolean){
+            compose.waitUntil(20_000){compose.onAllNodes(matches(name)).fetchSemanticsNodes().isNotEmpty()==visible}
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            model.session?.takeIf{it.actor.persona==Persona.Guardian}?.let{SchoolWorkspace(model,it,nav)}
+                        }
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email("guardian-de"),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val original=readPeople("")
+            val names=original.map{it.optString("displayName").trim()}
+            val ordinal=names.indices.firstOrNull{
+                val name=names[it]
+                name.length in 5..100&&names.count{candidate->candidate.contains(name)}==1
+            }
+            assertNotNull("the authorized synthetic baseline must contain a named contact",ordinal)
+            val chosen=requireNotNull(ordinal)
+            val name=names[chosen]
+            val id=original[chosen].getString("id")
+            val missing="QA Directory Trefferlos 8642031"
+            val matching=readPeople(name).map{it.getString("id")}
+            assertTrue(id in matching)
+            assertTrue(readPeople(missing).isEmpty())
+            val extra=names.indices.firstOrNull{
+                val other=names[it]
+                other.length in 5..100&&original[it].getString("id") !in matching&&names.count{candidate->candidate.contains(other)}==1
+            }
+            assertNotNull("the authorized synthetic baseline must include a distinct filtered contact",extra)
+            val other=names[requireNotNull(extra)]
+
+            val contact=hasText("Kontakt",substring=false) and hasClickAction()
+            compose.waitUntil(25_000){compose.onAllNodes(contact).fetchSemanticsNodes().size==1}
+            compose.onNode(contact).performTouchInput{click()}
+            compose.waitUntil(25_000){compose.onAllNodesWithTag("contact-compose").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("contact-compose").performTouchInput{click()}
+            compose.waitUntil(25_000){nav.page==WorkspacePage.Directory}
+            val allPeople=compose.onNodeWithText("Alle Personen",substring=false)
+            allPeople.assertIsDisplayed().performClick()
+            awaitPerson(name,true)
+            awaitPerson(other,true)
+            val query=compose.onNode(hasSetTextAction() and hasText("Name oder Funktion",substring=false))
+            val clearAction=hasContentDescription("Suche zurücksetzen",substring=false) and hasClickAction()
+            query.assertIsDisplayed().assertHeightIsAtLeast(56.dp).performTouchInput{click()}
+            query.performTextReplacement(name)
+            awaitPerson(other,false)
+            awaitPerson(name,true)
+            query.assertIsFocused()
+            query.performTextReplacement(missing)
+            waitForText("Keine passenden Kontakte.")
+            awaitPerson(name,false)
+            // Measure and use the actual clear affordance while the search
+            // field owns input; don't substitute a test-only SetText reset.
+            val clear=compose.onNode(clearAction,useUnmergedTree=true)
+            clear.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            captureProfile("guardian-de-directory-search-empty",region=query)
+            clear.performTouchInput{click()}
+            query.assertIsFocused()
+            assertEquals("",query.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+            awaitPerson(name,true)
+            awaitPerson(other,true)
+            compose.onNode(clearAction,useUnmergedTree=true).assertDoesNotExist()
+            allPeople.assertIsSelected()
+            captureProfile("guardian-de-directory-search-restored",region=query)
+            query.performTextReplacement(name)
+            awaitPerson(other,false)
+            awaitPerson(name,true)
+            query.assertIsFocused()
+            compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Directory,nav.page)}
+            assertEquals(original.map{it.getString("id")},readPeople("").map{it.getString("id")})
+        }finally{
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending}
+            store.clear()
+        }
+    }
+
     @Test fun nativeRoleProfileLoginMatrix()=runRoleProfileVisualMatrix(null,null)
     @Test fun nativeRoleProfileGuardianGerman()=runRoleProfileVisualMatrix("guardian-de","de")
     @Test fun nativeRoleProfileGuardianArabic()=runRoleProfileVisualMatrix("guardian-de","ar")
