@@ -189,7 +189,8 @@ class AuthenticatedJourneyTest {
         val profileEdge=editorVariant=="profile-edge"
         val authenticatedHomePull=editorVariant=="home-pull-authenticated"
         val dirtyTaskPull=editorVariant=="profile-pull-dirty"
-        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||authenticatedHomePull||dirtyTaskPull)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
+        val scopedLanguage=editorVariant=="scoped-draft-language"
+        assertTrue(editorVariant==null||((systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||authenticatedHomePull||dirtyTaskPull||scopedLanguage)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -233,6 +234,73 @@ class AuthenticatedJourneyTest {
                 compose.runOnIdle{model.signIn(email(principal),password)}
                 compose.waitUntil(45_000){!model.pending&&model.session!=null}
                 assertEquals(persona,model.session?.actor?.persona)
+                if(scopedLanguage){
+                    phase="$principal actual preferences draft through UI language change"
+                    fun preferences()=runBlocking(Dispatchers.Main.immediate){
+                        JSONObject(model.schoolRequest("/account/preferences?locale=de")).getJSONObject("data")
+                    }
+                    fun settings(locale:String){
+                        clickWorkflowControl("workspace-account-menu",if(locale=="de")"Profil" else "الملف الشخصي",description=true)
+                        clickWorkflowControl("workspace-settings-open",if(locale=="de")"App-Einstellungen" else "إعدادات التطبيق",popup=true)
+                    }
+                    fun select(label:String,option:String){
+                        click(label)
+                        val choice=hasAnyAncestor(isPopup()) and hasClickAction() and hasText(option,substring=false)
+                        compose.waitUntil(10_000){compose.onAllNodes(choice).fetchSemanticsNodes().size==1}
+                        compose.onNode(choice).assertIsDisplayed().assertIsEnabled().performClick()
+                    }
+                    fun value(label:String,text:String){
+                        val row=hasClickAction() and hasText(label,substring=false)
+                        compose.waitUntil(15_000){compose.onAllNodes(row and hasText(text,substring=false)).fetchSemanticsNodes().size==1}
+                        val node=compose.onNode(row)
+                        if(!node.isDisplayed())node.performScrollTo()
+                        node.assertIsDisplayed().assertTextContains(text,substring=false)
+                    }
+                    fun arabicTheme(theme:String)=when(theme){"dark"->"داكن";"light"->"فاتح";else->"حسب الجهاز"}
+                    val state=nav.value
+                    val actor=requireNotNull(model.session).actor
+                    val authorized=read().getJSONArray("children")
+                    val selected=(0 until authorized.length()).map(authorized::getJSONObject).first{it.getString("id")==id("ahmed")}
+                    click("Kinder")
+                    compose.runOnIdle{state.child=selected.getString("id")}
+                    compose.waitUntil(20_000){compose.onAllNodesWithText(selected.getString("displayName"),substring=true).fetchSemanticsNodes().isNotEmpty()}
+                    val original=preferences()
+                    val staged=if(original.getString("theme")=="dark")"light" else "dark"
+                    settings("de")
+                    select("Darstellung",if(staged=="dark")"Dunkel" else "Hell")
+                    value("Darstellung",if(staged=="dark")"Dunkel" else "Hell")
+                    captureProfile("guardian-presentation-draft-before",fullWindow=true)
+                    select("App-Sprache","العربية")
+                    waitForText("إعدادات التطبيق")
+                    value("لغة التطبيق","العربية")
+                    value("المظهر",arabicTheme(staged))
+                    compose.onNodeWithText("حفظ التفضيلات",substring=false).assertIsEnabled()
+                    assertEquals(original.getInt("revision"),preferences().getInt("revision"))
+                    assertEquals(original.getString("theme"),preferences().getString("theme"))
+                    captureProfile("guardian-presentation-draft-localized",fullWindow=true)
+                    androidx.test.espresso.Espresso.pressBack()
+                    compose.waitUntil(15_000){state.page==WorkspacePage.Tabs}
+                    compose.runOnIdle{
+                        assertTrue(nav.value===state)
+                        assertEquals(SchoolTab.Children,state.tab)
+                        assertEquals(selected.getString("id"),state.child)
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    captureProfile("guardian-presentation-draft-returned",fullWindow=true)
+                    compose.runOnIdle{model.signOut(false)}
+                    compose.waitUntil(30_000){!model.pending&&model.session==null}
+                    reset("ar",false)
+                    compose.runOnIdle{model.signIn(email("guardian-other"),password)}
+                    compose.waitUntil(45_000){!model.pending&&model.session!=null}
+                    assertNotEquals(actor.accountId,model.session?.actor?.accountId)
+                    assertNotEquals(selected.getString("id"),nav.value.child)
+                    val distinct=preferences().getString("theme")
+                    assertNotEquals(staged,distinct)
+                    settings("ar")
+                    value("المظهر",arabicTheme(distinct))
+                    captureProfile("guardian-presentation-draft-distinct-account",fullWindow=true)
+                    return
+                }
                 if(authenticatedHomePull){
                     phase="$principal authenticated Home native pull"
                     val actor=requireNotNull(model.session).actor

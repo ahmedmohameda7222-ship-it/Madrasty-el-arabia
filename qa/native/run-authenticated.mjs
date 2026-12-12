@@ -66,10 +66,11 @@ const detailReselect=editorVariant==="detail-reselect";
 const profileEdge=editorVariant==="profile-edge";
 const homePull=editorVariant==="home-pull-authenticated";
 const dirtyTaskPull=editorVariant==="profile-pull-dirty";
+const scopedLanguage=editorVariant==="scoped-draft-language";
 assert.ok(editorVariant===""||(direct&&(
   (process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&["dirty-editors","individual-grade","system-grade-back"].includes(editorVariant))||
   (process.env.QA_NATIVE_JOURNEY==="nativeCalendarDraftExitAndPublicationPersistAcrossRoles"&&publicationPending)||
-  (process.env.QA_NATIVE_JOURNEY==="nativeRoleProfileGuardianGerman"&&(systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||homePull||dirtyTaskPull))
+  (process.env.QA_NATIVE_JOURNEY==="nativeRoleProfileGuardianGerman"&&(systemProfileBack||profilePending||rootReselect||detailReselect||profileEdge||homePull||dirtyTaskPull||scopedLanguage))
 )),"Unexpected isolated native editor variant");
 const individualGrade=editorVariant==="individual-grade";
 const systemGradeBack=editorVariant==="system-grade-back";
@@ -444,7 +445,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:voiceContact?3:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=scopedLanguage?4:dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:voiceContact?3:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
@@ -462,7 +463,7 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scope isolation capture");
       }
-      if(editorVariant)for(const name of dirtyTaskPull?["guardian-de-light-profile-pull-dirty"]:homePull?["guardian-de-light-home-pull-held","guardian-de-light-home-pull-settled"]:publicationPending?["teacher-de-light-calendar-create-held","teacher-de-light-calendar-draft-returned"]:profileEdge?["held","canceled","guarded","returned"].map(stage=>"guardian-de-light-profile-edge-"+stage):detailReselect?["guardian-de-light-detail-reselect-before","guardian-de-light-detail-reselect-after"]:rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
+      if(editorVariant)for(const name of scopedLanguage?["before","localized","returned","distinct-account"].map(stage=>"guardian-presentation-draft-"+stage):dirtyTaskPull?["guardian-de-light-profile-pull-dirty"]:homePull?["guardian-de-light-home-pull-held","guardian-de-light-home-pull-settled"]:publicationPending?["teacher-de-light-calendar-create-held","teacher-de-light-calendar-draft-returned"]:profileEdge?["held","canceled","guarded","returned"].map(stage=>"guardian-de-light-profile-edge-"+stage):detailReselect?["guardian-de-light-detail-reselect-before","guardian-de-light-detail-reselect-after"]:rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
         ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept",systemGradeBack?"teacher-de-light-gradebook-system-back-caller":"teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");

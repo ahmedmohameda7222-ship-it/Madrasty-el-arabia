@@ -85,6 +85,7 @@ jobs:
               V3_ANDROID_HOME_PULL_AUTH_PILOT) MODE=home-pull-authenticated ;;
               V3_ANDROID_PULL_DIRTY_TASK_PILOT) MODE=profile-pull-dirty ;;
               V3_ANDROID_PULL_DIRTY_TASK_COMPACT_PILOT) MODE=profile-pull-dirty-compact ;;
+              V3_ANDROID_SCOPED_DRAFT_LANGUAGE_PILOT) MODE=scoped-draft-language ;;
               V3_ANDROID_HOME_PULL_AUTH_COMPACT_PILOT) MODE=home-pull-auth-compact ;;
               V3_ANDROID_EDITOR_IME_BACK_PILOT) MODE=editor-ime-back ;;
               V3_ANDROID_HELD_TEACHER_READ_PILOT) MODE=held-teacher-read ;;
@@ -121,6 +122,7 @@ jobs:
             publication-pending-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix publication-pending | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             home-pull-authenticated) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix home-pull-authenticated | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
             profile-pull-dirty) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix profile-pull-dirty | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            scoped-draft-language) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix scoped-draft-language | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
             profile-pull-dirty-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix profile-pull-dirty | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             home-pull-auth-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix home-pull-authenticated | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             root-reselect) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix root-reselect | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
@@ -324,7 +326,7 @@ jobs:
       QA_NATIVE_VOICE_VARIANT: ${{ (matrix.variant == 'wide-voice' || matrix.variant == 'voice-discard' || matrix.variant == 'voice-expiry' || matrix.variant == 'voice-contact-overlay') && matrix.variant || '' }}
       QA_NATIVE_INBOX_VARIANT: ${{ (matrix.variant == 'inbox-pull' || matrix.variant == 'inbox-pull-ime') && matrix.variant || '' }}
       QA_NATIVE_SCOPE_VARIANT: ${{ (matrix.variant == 'held-teacher-read' || matrix.variant == 'dirty-role-profile') && matrix.variant || '' }}
-      QA_NATIVE_EDITOR_VARIANT: ${{ (matrix.variant == 'dirty-editors' || matrix.variant == 'individual-grade' || matrix.variant == 'system-grade-back' || matrix.variant == 'system-profile-back' || matrix.variant == 'profile-pending' || matrix.variant == 'root-reselect' || matrix.variant == 'detail-reselect' || matrix.variant == 'profile-edge' || matrix.variant == 'publication-pending' || matrix.variant == 'home-pull-authenticated' || matrix.variant == 'profile-pull-dirty') && matrix.variant || '' }}
+      QA_NATIVE_EDITOR_VARIANT: ${{ (matrix.variant == 'dirty-editors' || matrix.variant == 'individual-grade' || matrix.variant == 'system-grade-back' || matrix.variant == 'system-profile-back' || matrix.variant == 'profile-pending' || matrix.variant == 'root-reselect' || matrix.variant == 'detail-reselect' || matrix.variant == 'profile-edge' || matrix.variant == 'publication-pending' || matrix.variant == 'home-pull-authenticated' || matrix.variant == 'profile-pull-dirty' || matrix.variant == 'scoped-draft-language') && matrix.variant || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
