@@ -195,6 +195,10 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
   check("web-compatibility-01",existing,["compatibility"]);
   check("web-font-probe-01","web-font-fixture-01",["compatibility"]);
   check("web-font-probe-01",existing);
+  check("web-history-probe-01","web-history-fixture-01",["compatibility"]);
+  check("web-history-probe-01",existing);
+  check("web-history-probe-01","web-font-fixture-01");
+  check("web-font-probe-01","web-history-fixture-01");
   check("web-compatibility-01","web-font-fixture-01");
   check("web-identity-baseline-01",identity,["identity"],[...repair,"identity-login"]);
   for(const suffix of ["01","02"]){
@@ -299,6 +303,7 @@ test("B00 web font request selects only the exact fallback comparison title",t=>
     ["B00-web-compatibility-01","B00 G4 G6 browser characterization"],
     ["B00-web-roster-probe-01","B00 G5 large roster baseline characterization"],
     ["B00-web-font-probe-01","B00 G4 web font fallback comparison"],
+    ["B00-web-history-probe-01","UI-T04-06 guardian web notice and direct child history de"],
   ]){
     writeFileSync(join(cwd,"docs/execution/native-ui-v3-ci-request.json"),JSON.stringify({request_id}));
     assert.equal(execFileSync(process.execPath,["-p",expression],{cwd,encoding:"utf8"}).trim(),title,request_id);
@@ -337,5 +342,30 @@ test("B00 native selector step dispatches direct-child and notice to distinct ex
     assert.equal(result.status,0,journey+" "+result.stderr);
     assert.equal(readFileSync(output,"utf8").trim(),expected);
     if(journey.startsWith("v3"))assert.equal(readFileSync(join(cwd,"qa-artifacts/native-v3-auth/selector.txt"),"utf8").trim(),expected.split("=")[1]);
+  }
+});
+
+
+// The frozen acceptance registry binds UI-T04-06 to the shell spec, not
+// the generic characterization file. Exercise the actual workflow selector.
+test("B00 web history request selects the frozen shell spec only",t=>{
+  const workflow=readFileSync(".github/workflows/native-ui-v3-qa.yml","utf8");
+  const section=workflow.split("name: Exact G4/G6 browser characterization (not V3 acceptance)")[1];
+  assert.ok(section);
+  const expression=section.match(/spec=\$\(node -p '([^']+)'\)/)?.[1];
+  const fixed=section.match(/^\s*spec=([a-z0-9.-]+\.ts)$/m)?.[1];
+  assert.ok(expression||fixed,"actual workflow spec selector");
+  const cwd=mkdtempSync(join(tmpdir(),"b00-web-history-spec-"));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+  mkdirSync(join(cwd,"docs/execution"),{recursive:true});
+  for(const [request_id,spec] of [
+    ["B00-web-compatibility-01","ui-native-v2-contract.spec.ts"],
+    ["B00-web-roster-probe-01","ui-native-v2-contract.spec.ts"],
+    ["B00-web-font-probe-01","ui-native-v2-contract.spec.ts"],
+    ["B00-web-history-probe-01","ui-native-v2-shell.spec.ts"],
+  ]){
+    writeFileSync(join(cwd,"docs/execution/native-ui-v3-ci-request.json"),JSON.stringify({request_id}));
+    const actual=expression?execFileSync(process.execPath,["-p",expression],{cwd,encoding:"utf8"}).trim():fixed;
+    assert.equal(actual,spec,request_id);
   }
 });
