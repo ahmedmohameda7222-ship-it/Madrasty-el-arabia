@@ -174,6 +174,7 @@ class AuthenticatedJourneyTest {
 
     @Test fun nativeGuardianDirectorySearchClearRetainsFocus(){
         val nav=SchoolNavigation()
+        val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
             val app=context.applicationContext as Application
