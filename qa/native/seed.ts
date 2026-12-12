@@ -3,6 +3,7 @@ import {randomUUID} from "node:crypto";
 import {importPreviewSchema} from "../../packages/contracts/src/school/imports";
 import {directoryEntrySchema,type DirectoryTarget} from "../../packages/contracts/src/account";
 import {directStaffAccountSchema} from "../../packages/contracts/src/identity";
+import {assignmentSchema,staffSchema} from "../../packages/contracts/src/school/assignments";
 import {threadReceipt,threadSummary} from "../../packages/contracts/src/comms/threads";
 import {writeFile} from "node:fs/promises";
 import {resolve,relative} from "node:path";
@@ -33,7 +34,7 @@ try{
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
-  const {apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
+  const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
   if(process.env.QA_NATIVE_JOURNEY==="uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList"){
     // At 80dp minimum per real Material row, twelve conversations exceed
@@ -41,6 +42,7 @@ try{
     const count=12;
     const guardian=await school.bearer("guardian-ar","guardian");
     const viewer={token:guardian,persona:"guardian" as const};
+    const adminScope={token:admin,persona:"admin" as const};
     const read=async(role:"teacher"|"office")=>directoryEntrySchema.array().parse(
       (await fixtureApi(school,`/directory?limit=30&view=all&role=${role}`,viewer)).payload.data);
     const targets=new Map<string,DirectoryTarget>();
@@ -62,10 +64,32 @@ try{
           password:"Qa1!"+randomUUID(),correspondenceLocale:"de",workPhone:null,capabilities:[]},
       })).payload.data);
       assert.equal(staff.role,"teacher");
-      await calendarCommand(`/school/classes/${apple.id}/assignments`,`native-inbox-roster-${n}`,{
-        staffId:staff.staffId,kind:"support",subjectId:null,from:schoolClock.startsOn,untilExclusive:schoolClock.endsExclusive,
-        capabilities:["comms.class"],
+      const profile=staffSchema.parse((await fixtureApi(school,`/school/staff/${staff.staffId}`,adminScope)).payload.data);
+      const schoolDate=(await fixtureApi(school,"/school/publishing-options",viewer)).payload.data.schoolDate;
+      assert.match(schoolDate,/^\d{4}-\d{2}-\d{2}$/);
+      assert.equal(profile.id,staff.staffId);
+      assert.equal(profile.accountId,staff.accountId);
+      assert.equal(profile.role,"teacher");
+      assert.equal(profile.disabled,false);
+      // Newly provisioned teachers start today, not at the beginning of the
+      // already-running school year. Intersect the actual active ranges.
+      const from=profile.activeFrom>year.startsOn?profile.activeFrom:year.startsOn;
+      const untilExclusive=profile.activeUntil&&profile.activeUntil<year.endsExclusive?profile.activeUntil:year.endsExclusive;
+      assert.ok(from<=schoolDate&&schoolDate<untilExclusive,"New support teacher must be assignable today");
+      const result=await fixtureApi(school,`/school/classes/${apple.id}/assignments`,{
+        ...adminScope,method:"POST",key:`${school.run}.native-inbox-roster-${n}`,status:[201,422],
+        body:{staffId:staff.staffId,kind:"support",subjectId:null,from,untilExclusive,capabilities:["comms.class"]},
       });
+      // Report bounded numeric stage only; status 422 never advances setup.
+      console.log("Native Inbox support seed stage: staffIndex="+i+" assignmentStatus="+result.response.status);
+      assert.equal(result.response.status,201,"Authoritative active-window support assignment must succeed");
+      const assignment=assignmentSchema.parse(result.payload.data);
+      assert.equal(assignment.staffId,staff.staffId);
+      assert.equal(assignment.classId,apple.id);
+      assert.equal(assignment.kind,"support");
+      assert.equal(assignment.from,from);
+      assert.equal(assignment.untilExclusive,untilExclusive);
+      assert.deepEqual(assignment.capabilities,["comms.class"]);
       addedStaff.push(staff.staffId);
     }
     const authorizedTeachers=await read("teacher");

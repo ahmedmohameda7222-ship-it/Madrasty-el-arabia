@@ -209,6 +209,7 @@ export function androidMatrix(kind){
   if(kind==='custom-invoice-review-edit-390')return {include:customInvoiceReviewEdit};
   if(kind==='inbox-conversation-invoice')return {include:[...inboxRootReselect,...conversationVertical,...customInvoiceReviewEdit]};
   if(kind==='native-authority-replays')return {include:[...contactTextRetry,...individualGradeSaveRetry,...conversationVertical,...customInvoiceReviewEdit]};
+  if(kind==='native-inbox-import-metric-retest')return {include:[...inboxRootReselect,familyResume[1],...financeNumeric]};
   if(kind==='conversation-grade-calendar-writes')return {include:[...conversationVertical,...individualGradeSaveRetry,...publicationRetry]};
   const authHomePull=systemProfileBack.map(row=>({...row,variant:'home-pull-authenticated'}));
   if(kind==='home-pull-authenticated')return {include:authHomePull};

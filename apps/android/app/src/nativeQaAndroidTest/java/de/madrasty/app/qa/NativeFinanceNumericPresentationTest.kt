@@ -36,10 +36,24 @@ class NativeFinanceNumericPresentationTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
 
+    private fun appOwnsActiveWindow():Boolean {
+        var focused=false
+        instrumentation.runOnMainSync{
+            focused=android.view.inspector.WindowInspector.getGlobalWindowViews().any{it.hasWindowFocus()}
+        }
+        val owner=instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString()
+        return focused&&owner==context.packageName
+    }
+
     private fun capture(stage:String){
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
+        compose.waitUntil(8_000){appOwnsActiveWindow()}
         val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        if(!appOwnsActiveWindow()){
+            bitmap.recycle()
+            error("Unexpected external window obscured Native Finance capture")
+        }
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.MediaColumns.DISPLAY_NAME,"finance-de-numeric-$stage.png")
@@ -89,20 +103,42 @@ class NativeFinanceNumericPresentationTest {
             assertEquals(36.sp,rendered.layoutInput.style.fontSize)
             assertEquals(44.sp,rendered.layoutInput.style.lineHeight)
             assertEquals("tnum",rendered.layoutInput.style.fontFeatureSettings)
-            if(rendered.hasVisualOverflow){
-                val input=rendered.layoutInput
-                val nodeBounds=node.fetchSemanticsNode().boundsInRoot
-                val visibleBoxes=input.text.text.indices.filter{offset->
-                    val char=input.text.text[offset]
-                    !char.isWhitespace()&&Character.getType(char)!=Character.FORMAT.toInt()
-                }.map(rendered::getBoundingBox)
+            val input=rendered.layoutInput
+            val nodeBounds=node.fetchSemanticsNode().boundsInRoot
+            val visibleOffsets=input.text.text.indices.filter{offset->
+                val char=input.text.text[offset]
+                !char.isWhitespace()&&Character.getType(char)!=Character.FORMAT.toInt()
+            }
+            val visibleBoxes=visibleOffsets.map(rendered::getBoundingBox)
+            // MultiParagraph.width may report the unused input width constraint.
+            // Compare real line and visible-character cells to the measured AND
+            // ancestor-clipped text node instead. The small tolerance is for
+            // fractional layout coordinates only, not a whole clipped pixel.
+            val width=minOf(rendered.size.width.toFloat(),nodeBounds.width)
+            val height=minOf(rendered.size.height.toFloat(),nodeBounds.height)
+            val epsilon=0.01f
+            fun fits(left:Float,top:Float,right:Float,bottom:Float):Boolean=
+                listOf(left,top,right,bottom).all{it.isFinite()}&&left>=-epsilon&&top>=-epsilon&&
+                    right>=left&&bottom>=top&&right<=width+epsilon&&bottom<=height+epsilon
+            val linesFit=rendered.lineCount>0&&(0 until rendered.lineCount).all{line->
+                !rendered.isLineEllipsized(line)&&fits(
+                    rendered.getLineLeft(line),rendered.getLineTop(line),rendered.getLineRight(line),rendered.getLineBottom(line))
+            }
+            val glyphsFit=visibleOffsets.isNotEmpty()&&visibleOffsets.zip(visibleBoxes).all{(offset,box)->
+                val line=rendered.getLineForOffset(offset)
+                offset in rendered.getLineStart(line) until rendered.getLineEnd(line,visibleEnd=true)&&
+                    box.width>0f&&box.height>0f&&fits(box.left,box.top,box.right,box.bottom)
+            }
+            val layoutFits=width>0f&&height>0f&&!rendered.didOverflowHeight&&
+                !rendered.multiParagraph.didExceedMaxLines&&linesFit&&glyphsFit
+            if(!layoutFits){
                 val lines=(0 until rendered.lineCount).map{line->JSONObject()
                     .put("left",rendered.getLineLeft(line).toDouble())
                     .put("right",rendered.getLineRight(line).toDouble())
                     .put("top",rendered.getLineTop(line).toDouble())
                     .put("bottom",rendered.getLineBottom(line).toDouble())
                     .put("ellipsized",rendered.isLineEllipsized(line))}
-                val geometry=JSONObject().put("stage",stage)
+                val geometry=JSONObject().put("stage",stage).put("linesFit",linesFit).put("visibleCellsFit",glyphsFit)
                     .put("overflowWidth",rendered.didOverflowWidth).put("overflowHeight",rendered.didOverflowHeight)
                     .put("exceededMaxLines",rendered.multiParagraph.didExceedMaxLines)
                     .put("layoutWidth",rendered.size.width).put("layoutHeight",rendered.size.height)
@@ -125,7 +161,7 @@ class NativeFinanceNumericPresentationTest {
                     android.util.Log.e("MadrastyNativeQA","Native metric diagnostic capture unavailable: "+it.javaClass.simpleName)
                 }
             }
-            assertFalse("primary number is clipped",rendered.hasVisualOverflow)
+            assertTrue("Primary numeric lines or visible character cells do not fit the real text node",layoutFits)
         }
         // Strip Unicode directional formatting only, independently of the
         // production money formatter, so sign, decimal scale and unit are tested.

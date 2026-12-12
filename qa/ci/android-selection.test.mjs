@@ -916,3 +916,10 @@ test('Scoped authoritativeness replay runs only the six specific red Native sour
   assert.deepEqual(androidMatrix('native-authority-replays').include,desired);
   assert.equal(desired.length,6);
 });
+
+test('Inbox fixture, saved Import screen and visible metric geometry replay four exact Native scopes',()=>{
+  const desired=[...androidMatrix('partial-auth-inbox-both').include,...androidMatrix('saved-import-resume-390').include,
+    ...androidMatrix('finance-numeric').include];
+  assert.deepEqual(androidMatrix('native-inbox-import-metric-retest').include,desired);
+  assert.equal(desired.length,4);
+});

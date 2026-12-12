@@ -110,8 +110,15 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
     suspend fun resume(id:String){
         val status=model.objectAt("$base/$id/status")
         if(status.getString("state")=="committed"){receipt=model.objectAt("$base/$id/receipt");stage=4;return}
-        inspect(id);stage=2
-        if(status.getString("state")=="review"){preview=model.objectAt("$base/$id/preview");stage=3}
+        inspect(id)
+        // The history button owns its coroutine in stage 1. Don't unmount
+        // that button with an intermediate stage while its saved review
+        // request is still in flight.
+        if(status.getString("state")=="review"){
+            val restoredPreview=model.objectAt("$base/$id/preview")
+            preview=restoredPreview
+            stage=3
+        }else stage=2
     }
     LaunchedEffect(Unit){history=try{model.records(base)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}}
     LaunchedEffect(initialJob,restoreAttempt) {
