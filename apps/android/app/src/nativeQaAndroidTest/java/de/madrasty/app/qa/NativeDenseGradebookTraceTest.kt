@@ -112,25 +112,42 @@ class NativeDenseGradebookTraceTest {
             // The input remains real and focused. Stabilize the active Android
             // window outside every performance sample; Espresso's independent
             // idling keyboard helper stopped before measurement on both widths.
+            val gradeWindow=compose.activity.window
             fun stableKeyboard(expected:Boolean?=null):Boolean{
                 var last:Pair<Boolean,Int>?=null
                 var since=0L
-                compose.waitUntil(7_500){
-                    var current:Pair<Boolean,Int>?=null
-                    instrumentation.runOnMainSync{
-                        val owner=WindowInspector.getGlobalWindowViews().singleOrNull{
-                            it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()
+                val scoped=expectedWidth==320&&!probe
+                var diagnostic="G5_IME_DIAGNOSTIC attached=0 focused=0 inset=0 visible=-1 bottom=0 roots=0"
+                try{
+                    compose.waitUntil(7_500){
+                        var current:Pair<Boolean,Int>?=null
+                        instrumentation.runOnMainSync{
+                            val shown=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()}
+                            // The TestRule's exact Gradebook Activity, not an
+                            // independent popup or another concurrently focused root.
+                            val decor=gradeWindow.decorView
+                            val attached=decor.isAttachedToWindow&&decor.isShown
+                            val focused=attached&&decor.hasWindowFocus()
+                            val owner=if(scoped)decor.takeIf{focused} else shown.singleOrNull()
+                            current=owner?.rootWindowInsets?.let{it.isVisible(WindowInsets.Type.ime()) to it.getInsets(WindowInsets.Type.ime()).bottom}
+                            if(scoped){
+                                val visible=when(current?.first){true->1;false->0;null->-1}
+                                diagnostic="G5_IME_DIAGNOSTIC attached=${if(attached)1 else 0} focused=${if(focused)1 else 0} "+
+                                    "inset=${if(current==null)0 else 1} visible=$visible bottom=${current?.second?:0} roots=${shown.size}"
+                            }
                         }
-                        current=owner?.rootWindowInsets?.let{it.isVisible(WindowInsets.Type.ime()) to it.getInsets(WindowInsets.Type.ime()).bottom}
+                        val state=current
+                        val valid=state!=null&&(expected==null||state.first==expected)&&
+                            (if(state.first)state.second>0 else state.second==0)
+                        if(!valid){last=null;false}else{
+                            val now=SystemClock.elapsedRealtime()
+                            if(last!=state){last=state;since=now}
+                            now-since>=180L
+                        }
                     }
-                    val state=current
-                    val valid=state!=null&&(expected==null||state.first==expected)&&
-                        if(state.first)state.second>0 else state.second==0
-                    if(!valid){last=null;false}else{
-                        val now=SystemClock.elapsedRealtime()
-                        if(last!=state){last=state;since=now}
-                        now-since>=180L
-                    }
+                }catch(problem:Throwable){
+                    if(scoped)throw AssertionError(diagnostic,problem)
+                    throw problem
                 }
                 return checkNotNull(last).first
             }
