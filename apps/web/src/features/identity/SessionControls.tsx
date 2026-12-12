@@ -12,6 +12,7 @@ import { discardAttendanceDrafts } from "@/features/attendance/draft-store";
 import { detachBrowserPush } from "@/features/comms/push-device";
 import { webHeaders } from "@/api/client-headers";
 import { PasswordField } from "./PasswordField";
+import { clearSignedOutTabStorage } from "./signed-out-tab-storage";
 import { AccountIcon } from "@/ui/AccountIcon";
 export { webHeaders } from "@/api/client-headers";
 
@@ -148,9 +149,15 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
     }
   }
 
+  function clearTabSession(allDevices: boolean) {
+    try { clearSignedOutTabStorage(window.sessionStorage,session,allDevices); }
+    catch { /* Local sign-out must still complete if tab storage is unavailable. */ }
+  }
+
   async function completeSignOut(allDevices: boolean) {
     try {
       await revokeWebSession(allDevices);
+      clearTabSession(allDevices);
       window.location.replace(`/${locale}/account/sign-in`);
     } catch {
       setError(text.revoked);
@@ -169,6 +176,7 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
     const secure = window.location.protocol === "https:";
     document.cookie = `${secure ? "__Host-" : ""}madrasty-locked=${allDevices ? "all" : "current"}; Path=/; SameSite=Strict; Max-Age=2592000${secure ? "; Secure" : ""}`;
     chatDrafts.clear();
+    clearTabSession(allDevices);
     setSigningOut(true);
     setRevocation(allDevices);
     void detachBrowserPush().catch(()=>undefined);

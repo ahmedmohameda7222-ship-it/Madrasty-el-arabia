@@ -31,6 +31,7 @@ test("UI-T04-07 a real second account never renders the prior account's held chi
       await page.locator('input[name="password"]').fill(school.password);
       await page.getByRole("button",{name:"Anmelden",exact:true}).click();
       await expect(page).toHaveURL(/\/de\/school\/home$/,{timeout:30_000});
+      await page.waitForLoadState("domcontentloaded");
       await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",scope);
     };
     await page.goto("/de/account/sign-in");
@@ -65,12 +66,18 @@ test("UI-T04-07 a real second account never renders the prior account's held chi
     await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
     await expect.poll(()=>oldHeld).toBe(true);
 
-    const closed=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/sign-out"&&response.request().method()==="POST");
-    await page.goto("/de/account/preferences");
+    await page.getByRole("button",{name:"Profil",exact:true}).click();
+    await page.getByRole("dialog",{name:"Profil",exact:true}).getByRole("link",{name:"App-Einstellungen",exact:true}).click();
+    await expect(page).toHaveURL(/\/de\/account\/preferences(?:\?|$)/);
     const label="Abmelden";
     await page.locator(".session-controls > .header-actions").getByRole("button",{name:label,exact:true}).click();
-    await page.getByRole("dialog",{name:/^Beim Abmelden/}).getByRole("button",{name:label,exact:true}).click();
-    expect((await closed).status()).toBe(204);
+    const confirm=page.getByRole("dialog",{name:/^Beim Abmelden/}).getByRole("button",{name:label,exact:true});
+    await expect(confirm).toBeEnabled();
+    const [closed]=await Promise.all([
+      page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/auth/sign-out"&&response.request().method()==="POST"),
+      confirm.click(),
+    ]);
+    expect(closed.status()).toBe(204);
     await expect(page).toHaveURL(/\/de\/account\/sign-in/);
     await expect(oldLabel).toHaveCount(0);
     expect((await context.request.get(localOrigin+"/api/v1/auth/session",{headers:{authorization:"Bearer "+oldToken}})).status()).toBe(401);
@@ -100,6 +107,8 @@ test("UI-T04-07 a real second account never renders the prior account's held chi
     await page.evaluate(()=>Reflect.get(window,"__qaAccountSwitchSettled")());
     await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__qaAccountSwitchFrames")())).toEqual({postReleaseFrames:45,stale:0});
     await expect(oldLabel).toHaveCount(0);
+    expect.soft(await page.evaluate(key=>sessionStorage.getItem(key)===null,oldSelectionKey),
+      "Old guardian child selection is removed from this tab").toBe(true);
     expect(await page.evaluate(({childId,childLabel,accountId,sessionId})=>{
       const needles=[childId,childLabel,accountId,sessionId];
       return [localStorage,sessionStorage].every(store=>Array.from({length:store.length},(_,i)=>store.key(i))
