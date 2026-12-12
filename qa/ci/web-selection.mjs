@@ -86,6 +86,7 @@ const lanes=Object.freeze({
   'guardian-scope-chromium':guardianScope('chromium',['390-android','1280-web']),
   'guardian-scope-webkit':guardianScope('webkit',['390-ios']),
   ...Object.fromEntries(['chromium','webkit'].flatMap(engine=>[
+    ['role-pages-'+engine,lane(engine,[run('role-pages.spec.ts',undefined,{},undefined,9)],{trace:'off',artifacts:false})],
     ['sign-in-errors-'+engine,lane(engine,[run('ui-sign-in-errors.spec.ts',undefined,{},undefined,7)],{trace:'off',artifacts:false})],
     ['session-expiry-'+engine,lane(engine,[run('ui-finance-populated.spec.ts','UI-T04-05 session expiry hides the pending receipt before its request is released')],{trace:'off',artifacts:false})],
   ])),

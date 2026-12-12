@@ -23,6 +23,7 @@ on:
       - 'qa/web/ui-finance-mobile-ux.spec.ts'
       - 'qa/web/ui-finance-populated.spec.ts'
       - 'qa/web/ui-sign-in-errors.spec.ts'
+      - 'qa/web/role-pages.spec.ts'
       - 'qa/web/ui-guided-workflows.spec.ts'
       - 'qa/web/ui-contact-refresh.spec.ts'
 permissions:
@@ -32,7 +33,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   matrix:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' || startsWith(github.event.head_commit.message, 'V3_ANDROID_') || startsWith(github.event.head_commit.message, 'V3_COMPILED_') || github.event.head_commit.message == 'V3_WEB_PILOT_ROUTING_CHECKPOINT')) }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' || startsWith(github.event.head_commit.message, 'V3_ANDROID_') || startsWith(github.event.head_commit.message, 'V3_COMPILED_') || github.event.head_commit.message == 'V3_WEB_PILOT_ROUTING_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_EVIDENCE_CHECKPOINT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:

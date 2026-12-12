@@ -178,5 +178,11 @@
   ],
   "attendance-pending-webkit": [
     "3b16ec918f2962c48ff49b54c9a8678700ae01de592009b368c0705b86065d69"
+  ],
+  "role-pages-chromium": [
+    "fe451204770877588dc7b4c23f9c8c6e11975f7c30b2d7f8f7595c386b743956"
+  ],
+  "role-pages-webkit": [
+    "04681bd3f43927babd477ff00bf36088b2072f3a7523d1370e7e33bf8253c548"
   ]
 }

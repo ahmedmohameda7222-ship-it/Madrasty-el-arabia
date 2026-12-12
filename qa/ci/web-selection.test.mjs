@@ -299,3 +299,20 @@ test('the trusted WebKit discard replay uses a single real host-side signed PUT 
   assert.match(runner,/beforeForward:browserVoiceGate\?\.beforeForward/);
   assert.match(runner,/browserVoiceGate.verifyCompleted\(\)/);
 });
+
+test('all six old role and launch phases remain in full on both browsers without a repeated shadow run',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parse}=await import('yaml');
+  const historical=readFileSync('.github/workflows/performance-regression.yml','utf8');
+  for(const name of ['signin','desktop','first-run','install','switch','promoted'])
+    assert.match(historical,new RegExp('role-'+name+'\\) pattern='));
+  const matrix=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix;
+  assert.match(matrix.if,/V3_WEB_EVIDENCE_CHECKPOINT/);
+  assert.doesNotMatch(matrix.steps.find(step=>step.id==='select').run,/shadow\).*role-pages/);
+  for(const engine of ['chromium','webkit']){
+    const lane=getWebLane('role-pages-'+engine);
+    assert.deepEqual(lane.specs.map(({file,expected})=>[file,expected]),[['role-pages.spec.ts',9]]);
+    assert.equal(lane.trace,'off');
+    assert.equal(lane.artifacts,false);
+  }
+});
