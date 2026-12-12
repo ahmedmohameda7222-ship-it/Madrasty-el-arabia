@@ -54,7 +54,7 @@
       },
       "WR-027": {
         "component": "ClassWorkspace",
-        "note": "Selected class disclosure and class chooser guard mapped in R263 real WA/WI/WD. Class teacher assignment, roster transfer/withdrawal and rollover have distinct actual control owners and remain unmapped in this branch."
+        "note": "Selected class disclosure and class chooser guard mapped in R263 real WA/WI/WD. Class teacher assignment has green real save and clean cancel, no guarded route-unmount evidence; transfer and rollover have actual historical API coverage, no dirty exit coverage. First exact roster Close probe stages date, target and reason, with unchanged dated roster and enrollment history. Withdrawal and Rollover remain separate."
       },
       "WR-028": {
         "component": "Curriculum",
@@ -74,7 +74,7 @@
       },
       "WR-033": {
         "component": "FeeSettings",
-        "note": "R266 monthly tariff edit/Bank-link no-write guard mapped all three Web adapters; separate selected pupil payer effective month RED and exact fix retest, plus automatic schedule draft, remain separate."
+        "note": "R266 monthly tariff edit/Bank-link and R269 selected pupil payer effective-month/Select Pupil no-write guards both pass all three Web adapters. Requirements for automatic schedule and permitted shell return are separate."
       },
       "WR-036": {
         "component": "Homework",

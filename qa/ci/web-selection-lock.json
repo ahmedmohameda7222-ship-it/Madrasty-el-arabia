@@ -541,6 +541,15 @@
   "invoice-correction-dirty-exit-web": [
     "a6de48ef9f1d9df617140c6062cf4eae2136064c4d32f914cf1e18719c225013"
   ],
+  "roster-transfer-dirty-exit-android": [
+    "f4e8f286395714cb91eb4e9708df399c5112632a6e2d8e6ad2231ecae0890374"
+  ],
+  "roster-transfer-dirty-exit-ios": [
+    "c740ad26f59665d25d46289f40743c83199197459350dfa5d3c5bbc20ed97fd9"
+  ],
+  "roster-transfer-dirty-exit-web": [
+    "f4e8f286395714cb91eb4e9708df399c5112632a6e2d8e6ad2231ecae0890374"
+  ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
   ]
