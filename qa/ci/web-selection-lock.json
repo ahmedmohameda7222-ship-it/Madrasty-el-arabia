@@ -530,6 +530,24 @@
   "import-choice-target-web": [
     "9414f19f3f04ff99e5194c21eb15f4f02fee367a44b5b160394ba80fcb4981b3"
   ],
+  "news-publish-teacher-class-android": [
+    "1ef04b418691a58ebe733eeb998ddaa604c9bde2895a9ff06fce8ea277f84cc2"
+  ],
+  "news-publish-teacher-class-ios": [
+    "465016f3a6d1aff223c3b799ecd83c9934f2eacc6938545008455cf246664f60"
+  ],
+  "news-publish-teacher-class-web": [
+    "1ef04b418691a58ebe733eeb998ddaa604c9bde2895a9ff06fce8ea277f84cc2"
+  ],
+  "inbox-unread-count-exact-android": [
+    "7ced84fc8b10a8a2bd99efeb6683a19b6deaabc3ea9680483c79873516bd13ab"
+  ],
+  "inbox-unread-count-exact-ios": [
+    "970264b11b9d458c107839d84f9011b051470127253912123f01c534b57c43e6"
+  ],
+  "inbox-unread-count-exact-web": [
+    "7ced84fc8b10a8a2bd99efeb6683a19b6deaabc3ea9680483c79873516bd13ab"
+  ],
   "grade-individual-save-retry-android": [
     "0a506ae74e3df55f2071eda58923e4ba172652bb1a5e87ff30b2c149b55e4bc7"
   ],

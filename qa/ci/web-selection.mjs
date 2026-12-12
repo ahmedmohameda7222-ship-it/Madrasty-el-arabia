@@ -520,6 +520,17 @@ const lanes=Object.freeze({
         `qa-artifacts/ui-after/import-choice-target-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'})],
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['news-publish-teacher-class-'+adapter,lane(engine,[{
+      ...run('ui-news-publish-held-retry.spec.ts',undefined,{QA_V3_NEWS_PUBLISH_ADAPTER:adapter,QA_V3_NEWS_PUBLISH_SCOPE:'teacher-class'},'off'),
+      requiredPngs:['held','rejected','published'].map(stage=>`qa-artifacts/ui-after/news-publish-held-retry-teacher-class-${adapter}-${stage}.png`),
+    }],{trace:'off'})],
+    ['inbox-unread-count-exact-'+adapter,lane(engine,[{
+      ...run('ui-inbox-unread-count-exact.spec.ts',undefined,{QA_V3_UNREAD_COUNT_ADAPTER:adapter},'off'),
+      requiredPngs:['row','tab'].flatMap(owner=>['de','ar'].map(locale=>
+        `qa-artifacts/ui-after/inbox-unread-${owner}-${adapter}-${locale}-100.png`)),
+    }],{trace:'off'})],
+  ])),
   'grade-individual-busy-desktop':lane('chromium',[{
     ...run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil',{QA_V3_EDITOR_WEB_PROFILE:'web',QA_V3_GRADE_PENDING_INDIVIDUAL:'1'},'off'),
     requiredPngs:['qa-artifacts/ui-after/grade-individual-save-held-desktop.png'],

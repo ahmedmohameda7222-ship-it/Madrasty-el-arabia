@@ -16,6 +16,7 @@ on:
       - 'qa/web/ui-clean-tab-context.spec.ts'
       - 'qa/web/ui-inbox-new-chat-palette.spec.ts'
       - 'qa/web/ui-news-publish-held-retry.spec.ts'
+      - 'qa/web/ui-inbox-unread-count-exact.spec.ts'
       - 'qa/web/ui-finance-summary-network-retry.spec.ts'
       - 'qa/web/ui-finance-overview-chart.spec.ts'
       - 'qa/web/ui-finance-overview-chart-d14.spec.ts'
@@ -151,6 +152,7 @@ jobs:
           if [[ -z "$MODE" ]]; then
             case "$PUSH_MARKER" in
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
+              V3_WEB_CLASS_NEWS_AND_UNREAD_EXACT) MODE=class-news-and-unread-exact ;;
               V3_WEB_CALENDAR_REMOVE_AND_IMPORT_HIT_TARGETS) MODE=calendar-remove-and-import-hit-targets ;;
               V3_WEB_INDIVIDUAL_GRADE_SAVE_RETRY) MODE=individual-grade-save-retry ;;
               V3_WEB_ROSTER_ALT_AND_VOICE_WI_DIAGNOSTIC) MODE=roster-direct-switch-wd ;;
@@ -432,6 +434,7 @@ jobs:
             finance-chart-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^finance-overview-chart-(android|ios|web)$"))]} | select(.include|length==3)') ;;
             calendar-and-inbox-closures) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-modal-focus-loop|inbox-archive)-(android|ios|web)$"))]} | select(([.include[].lane]|sort)==["calendar-modal-focus-loop-android","calendar-modal-focus-loop-ios","calendar-modal-focus-loop-web","inbox-archive-android","inbox-archive-ios","inbox-archive-web"])') ;;
             calendar-news-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(calendar-modal-focus-loop|news-publish-held-retry)-(android|ios|web)$")) or .lane=="inbox-archive-android" or .lane=="inbox-archive-ios")]} | select(.include|length==8)') ;;
+            class-news-and-unread-exact) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(news-publish-teacher-class|inbox-unread-count-exact)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             news-publish-held-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("news-publish-held-retry-"))]} | select(.include|length==3)') ;;
             news-publish-held-single)
               child=${PUSH_MARKER#V3_CASE_PUBLISH_WEB_RETRY }
