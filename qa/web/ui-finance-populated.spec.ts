@@ -64,8 +64,12 @@ const output="qa-artifacts/ui-after/";
 async function capture(page:Page,name:string){
   const main=page.locator(".school-content");
   await expect(main.locator("h1").first()).toBeVisible();
-  await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0);
-  await expect(main.locator('[data-async-state="error"],[data-async-state="forbidden"]')).toHaveCount(0);
+  // Closed disclosures intentionally defer their reads (including the
+  // payer statement). Do not require hidden loaders to disappear before a
+  // screenshot; explicitly exercise and verify the disclosed read below.
+  const shown=":not(details:not([open]) *):visible";
+  await expect(main.locator('[data-async-state="loading"]'+shown)).toHaveCount(0);
+  await expect(main.locator(':is([data-async-state="error"],[data-async-state="forbidden"],[data-async-state="offline"])'+shown)).toHaveCount(0);
   expect(await main.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await main.evaluate(el=>el.scrollTop=0);
   await page.screenshot({path:output+name+"-top.png",animations:"disabled"});
@@ -176,7 +180,16 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             await capture(page,prefix+"overview-advanced");
           }
           if(s.persona==="guardian"&&(width===320||width===390)){
-            await page.getByText(s.locale==="ar"?"الفواتير والإيصالات":"Rechnungen und Belege",{exact:true}).click();
+            const summary=page.locator(".school-content details > summary").filter({hasText:s.locale==="ar"?/^حركات كشف الحساب$/:/^Buchungsvorgänge$/});
+            const disclosure=summary.locator("..");
+            await expect(disclosure).not.toHaveAttribute("open","");
+            const [statement]=await Promise.all([
+              page.waitForResponse(r=>r.request().method()==="GET"&&new URL(r.url()).pathname==="/api/v1/finance/reports/statement",{timeout:30_000}),
+              summary.click(),
+            ]);
+            expect(statement.status()).toBe(200);
+            await expect(disclosure).toHaveAttribute("open","");
+            await expect(disclosure.locator(".group-list > li h3").first()).toBeVisible();
             await capture(page,prefix+"overview-expanded");
           }
           await go("invoices");
@@ -316,11 +329,28 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
               await page.getByLabel("البند بالعربي",{exact:true}).fill("نشاط اختباري جديد");
               await page.getByLabel("البند بالألماني",{exact:true}).fill("QA Zusatzaktivität");
               await page.locator(".school-content input[inputmode=decimal]").fill("12.34");
+              const due=page.getByLabel("تاريخ الاستحقاق",{exact:true});
+              const dueDate=clock.month+"-25";
+              const [previewResponse]=await Promise.all([
+                page.waitForResponse(r=>{
+                  if(r.request().method()!=="POST"||new URL(r.url()).pathname!=="/api/v1/finance/invoice-previews")return false;
+                  const input=r.request().postDataJSON();
+                  return input?.kind==="manual"&&input?.dueDate===dueDate&&input?.studentIds?.[0]===item.studentId;
+                },{timeout:30_000}),
+                due.fill(dueDate),
+              ]);
+              await expect(due).toHaveValue(dueDate);
+              expect(previewResponse.status()).toBe(201);
+              const manual=invoicePreview.parse((await previewResponse.json()).data);
+              expect(manual.rows).toHaveLength(1);
+              expect(manual.rows[0]).toMatchObject({studentId:item.studentId,outcome:"ready",totalMinor:1234});
+              await expect(page.getByRole("heading",{name:"ملخص الإصدار",exact:true})).toBeVisible();
               const issue=page.getByRole("button",{name:"إنشاء فاتورة",exact:true});
               await expect(issue).toBeEnabled();
-              const issuing=page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname==="/api/v1/finance/invoice-batches");
-              await issue.click();
-              const issued=await issuing;
+              const [issued]=await Promise.all([
+                page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname==="/api/v1/finance/invoice-batches",{timeout:30_000}),
+                issue.click(),
+              ]);
               expect(issued.status()).toBe(201);
               const batch=invoiceBatch.parse((await issued.json()).data);
               expect(batch.issuedIds).toHaveLength(1);
@@ -329,9 +359,11 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
               await page.getByText("تسجيل مبلغ مرتجع",{exact:true}).click();
               await page.getByLabel("المبلغ المرتجع",{exact:true}).fill("1.00");
               await page.getByLabel("سبب الاسترداد",{exact:true}).fill("QA partial refund");
-              const refunding=page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname.endsWith("/refunds"));
-              await page.getByRole("button",{name:"تأكيد رد المبلغ",exact:true}).click();
-              expect((await refunding).status()).toBe(201);
+              const [refunding]=await Promise.all([
+                page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname===`/api/v1/finance/receipts/${after.receiptIds[0]}/refunds`,{timeout:30_000}),
+                page.getByRole("button",{name:"تأكيد رد المبلغ",exact:true}).click(),
+              ]);
+              expect(refunding.status()).toBe(201);
               await expect(page.getByText("تم تسجيل رد المبلغ",{exact:true})).toBeVisible();
               const refunded=invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+item.id,actorOptions)).payload.data);
               expect(refunded.balanceMinor).toBe(100);

@@ -153,21 +153,27 @@ fun SchoolShell(
                         if (profileAction == null) {
                             InterfaceSettingsAction(settingsAction)
                         } else Box {
-                            IconButton(onClick = { accountOpen = true }) {
-                                Icon(painterResource(R.drawable.ic_profile), stringResource(R.string.profile_title), Modifier.size(24.dp))
+                            // Use the owning screen's explicit interface locale for
+                            // both the header label and the separate popup window.
+                            val profileLabel = stringResource(R.string.profile_title)
+                            val settingsLabel = stringResource(R.string.app_settings)
+                            val roleLabel = stringResource(R.string.nav_role_switch)
+                            IconButton(onClick = { accountOpen = true }, modifier = Modifier.testTag("workspace-account-menu")) {
+                                Icon(painterResource(R.drawable.ic_profile), profileLabel, Modifier.size(24.dp))
                             }
                             DropdownMenu(expanded = accountOpen, onDismissRequest = { accountOpen = false }) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.profile_title)) },
+                                    modifier = Modifier.testTag("workspace-profile-open"),
+                                    text = { Text(profileLabel) },
                                     onClick = { accountOpen = false; profileAction() },
                                 )
                                 if (settingsAction != null) DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.app_settings)) },
+                                    text = { Text(settingsLabel) },
                                     onClick = { accountOpen = false; settingsAction() },
                                 )
                                 if (roleAction != null) DropdownMenuItem(
                                     modifier = Modifier.testTag("workspace-role-switch"),
-                                    text = { Text(stringResource(R.string.nav_role_switch)) },
+                                    text = { Text(roleLabel) },
                                     onClick = { accountOpen = false; roleAction() },
                                 )
                             }

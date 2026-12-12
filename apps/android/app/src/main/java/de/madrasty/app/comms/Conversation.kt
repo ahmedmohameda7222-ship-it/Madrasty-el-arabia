@@ -584,6 +584,12 @@ internal fun ChatMessageItem(
     val hasContent=message.string("body")!=null||media.length()>0
     if(!hasContent&&message.getString("source")=="human")Text(stringResource(R.string.chat_message_redacted))
     val actionLabel=stringResource(R.string.chat_reactions)
+    // Resolve these in the actual Conversation locale, outside the separate
+    // Material dropdown window, as for the timestamp action description.
+    val replyLabel=stringResource(R.string.chat_reply)
+    val copyLabel=stringResource(R.string.chat_copy_text)
+    val copyError=stringResource(R.string.generic_error)
+    val reportLabel=stringResource(R.string.chat_report_message)
     val stamp=isolate(Instant.parse(message.getString("createdAt")).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0])))
     Box{
     TextButton(onClick={actions=!actions},modifier=Modifier.heightIn(min=48.dp).testTag("chat-message-timestamp-actions").semantics{contentDescription=actionLabel},
@@ -602,10 +608,10 @@ internal fun ChatMessageItem(
     }
     DropdownMenu(expanded=actions,onDismissRequest={actions=false}){
     if(message.optBoolean("replyable")&&thread.optBoolean("canReply")){
-        DropdownMenuItem(text={Text(stringResource(R.string.chat_reply))},onClick={actions=false;reply(message)})
+        DropdownMenuItem(modifier=Modifier.testTag("chat-action-reply"),text={Text(replyLabel)},onClick={actions=false;reply(message)})
     }
     message.string("body")?.let{body->
-        DropdownMenuItem(text={Text(stringResource(R.string.chat_copy_text))},onClick={
+        DropdownMenuItem(text={Text(copyLabel)},onClick={
             copyFailed=runCatching{
                 val clip=ClipData.newPlainText("",body)
                 if(Build.VERSION.SDK_INT>=33)clip.description.extras=PersistableBundle().apply{putBoolean("android.content.extra.IS_SENSITIVE",true)}
@@ -614,14 +620,14 @@ internal fun ChatMessageItem(
             }.isFailure
             if(!copyFailed)actions=false
         })
-        if(copyFailed)Text(stringResource(R.string.generic_error))
+        if(copyFailed)Text(copyError)
     }
     if(hasContent||message.getString("source")=="system")DropdownMenuItem(
-        text={Text(stringResource(R.string.chat_reactions))},
+        text={Text(actionLabel)},
         onClick={actions=false;showReactions=!showReactions},
     )
     if(hasContent)DropdownMenuItem(
-        text={Text(stringResource(R.string.chat_report_message))},
+        text={Text(reportLabel)},
         onClick={actions=false;showReport=true},
     )
     }

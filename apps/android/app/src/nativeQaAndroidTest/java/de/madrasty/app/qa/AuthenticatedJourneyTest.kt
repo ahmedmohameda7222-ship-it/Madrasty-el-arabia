@@ -90,16 +90,12 @@ class AuthenticatedJourneyTest {
     }
 
     private fun openAccountMenu(){
-        val opener=hasClickAction() and hasContentDescription("Profil",substring=false)
-        compose.waitUntil(30_000){compose.onAllNodes(opener).fetchSemanticsNodes().size==1}
-        compose.onNode(opener).assertIsEnabled().performClick()
+        clickWorkflowControl("workspace-account-menu","Profil",description=true)
     }
 
     private fun openProfileFromAccountMenu(){
         openAccountMenu()
-        val entry=hasClickAction() and hasText("Profil",substring=false) and hasAnyAncestor(isPopup())
-        compose.waitUntil(30_000){compose.onAllNodes(entry).fetchSemanticsNodes().size==1}
-        compose.onNode(entry).assertIsDisplayed().assertIsEnabled().performClick()
+        clickWorkflowControl("workspace-profile-open","Profil",popup=true)
     }
 
     // Dialogs and localized CompositionLocals can replace the original
@@ -1224,8 +1220,11 @@ class AuthenticatedJourneyTest {
             assertTrue(greetingRecord.getBoolean("replyable"))
             val greetingTimestamp=hasTestTag("chat-message-timestamp-actions") and
                 hasAnyAncestor(hasTestTag("chat-bubble-"+greetingRecord.getString("id")))
-            val replyItem=hasText("Antworten",substring=false) and hasClickAction() and hasAnyAncestor(isPopup())
-            fun assertReplyMenu(){compose.waitUntil(30_000){compose.onAllNodes(replyItem).fetchSemanticsNodes().size==1}}
+            val replyItem=hasTestTag("chat-action-reply") and hasClickAction() and hasAnyAncestor(isPopup())
+            fun assertReplyMenu(){
+                compose.waitUntil(30_000){compose.onAllNodes(replyItem).fetchSemanticsNodes().size==1}
+                compose.onNode(replyItem).assertIsDisplayed().assertIsEnabled().assertTextContains("Antworten",substring=false)
+            }
             fun dismissReplyMenu(){
                 androidx.test.espresso.Espresso.pressBack()
                 compose.waitUntil(15_000){compose.onAllNodes(replyItem).fetchSemanticsNodes().isEmpty()}
@@ -1557,7 +1556,9 @@ class AuthenticatedJourneyTest {
             val target=hasClickAction() and hasText(label,substring=substring) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
             val node=compose.onNode(target)
-            node.performScrollTo()
+            // The year arrows are fixed in the month sheet header and have
+            // no scroll ancestor. Scroll only an actually offscreen control.
+            if(!node.isDisplayed())node.performScrollTo()
             node.assertIsDisplayed().assertIsEnabled().performClick()
         }
         fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
@@ -1592,7 +1593,11 @@ class AuthenticatedJourneyTest {
                 val picker="finance-month-open"
                 clickWorkflowControl(picker,"Monat auswählen",scroll=true)
                 val years=desired.year-current.year
-                repeat(kotlin.math.abs(years)){click(if(years>0)"+" else "−")}
+                repeat(kotlin.math.abs(years)){offset->
+                    val direction=if(years>0)1 else -1
+                    click(if(direction>0)"+" else "−")
+                    waitForText((current.year+(offset+1)*direction).toString())
+                }
                 val short=desired.month.getDisplayName(java.time.format.TextStyle.SHORT,java.util.Locale.GERMAN)
                 clickWorkflowControl("finance-month-choice-"+desired.monthValue,short,scroll=true)
                 assertBillingMonth(to)

@@ -14,36 +14,41 @@ for(const locale of ["ar","de"] as const)for(const scheme of ["light","dark"] as
       try{
         await context.route(url=>url.origin!==origin,route=>route.abort());
         await context.addCookies([{name:"madrasty-ui-locale",value:locale,url:origin}]);
-        const page=await context.newPage();
         for(const [scene,path] of Object.entries({signin:"/account/sign-in",recover:"/account/security/recover",inviteMissing:"/invite",install:"/install"})){
-          const key=`${scene}-${locale}-${scheme}-${width}`;
-          const response=await page.goto("/"+locale+path);
-          expect(response?.status(),key).toBe(200);
-          await page.evaluate(()=>document.fonts.ready);
-          await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
-          await expect(page.locator("html")).toHaveAttribute("lang",locale);
-          await expect(page.getByRole("heading",{level:1})).toHaveCount(1);
-          await expect(page.getByRole("heading",{level:1})).toBeVisible();
-          await expect(page.locator(".school-nav")).toHaveCount(0);
-          const signIn=page.locator(`main a[href="/${locale}/account/sign-in"]`);
-          if(scene==="inviteMissing"||scene==="install"){
-            // The invite state is client-resolved; do not inventory an
-            // intermediate frame that hasn't rendered its existing exit.
-            await expect(signIn).toBeVisible();
-          }
-          expect(await page.evaluate(()=>document.documentElement.scrollWidth),key).toBeLessThanOrEqual(width+1);
-          const targets=await page.locator("main :is(a[href],button,input,select,summary):visible:not(:disabled)").evaluateAll(elements=>elements.map(node=>{
-            const rect=node.getBoundingClientRect();
-            return {kind:node.tagName,label:node.getAttribute("aria-label")||node.textContent?.trim().slice(0,100)||node.getAttribute("type")||"",width:rect.width,height:rect.height};
-          }));
-          expect(targets.length,key).toBeGreaterThan(0);
-          expect(targets.filter(target=>target.width<44||target.height<44),key).toEqual([]);
-          evidence.push({key,targets,viewport:width});
-          if(width!==390)await page.screenshot({path:info.outputPath(key+".png"),fullPage:true,animations:"disabled"});
-          if(width===320&&(scene==="inviteMissing"||scene==="install")){
-            await signIn.tap();
-            await expect(page).toHaveURL(url=>url.pathname===`/${locale}/account/sign-in`);
-          }
+          // Isolate independent scene renders from the previous page's in-app
+          // exit navigation. Every touch exit still runs in its original page.
+          const page=await context.newPage();
+          try{
+            const key=`${scene}-${locale}-${scheme}-${width}`;
+            const response=await page.goto("/"+locale+path);
+            expect(response?.status(),key).toBe(200);
+            await expect(page).toHaveURL(origin+"/"+locale+path);
+            await page.evaluate(()=>document.fonts.ready);
+            await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
+            await expect(page.locator("html")).toHaveAttribute("lang",locale);
+            await expect(page.getByRole("heading",{level:1})).toHaveCount(1);
+            await expect(page.getByRole("heading",{level:1})).toBeVisible();
+            await expect(page.locator(".school-nav")).toHaveCount(0);
+            const signIn=page.locator(`main a[href="/${locale}/account/sign-in"]`);
+            if(scene==="inviteMissing"||scene==="install"){
+              // The invite state is client-resolved; do not inventory an
+              // intermediate frame that hasn't rendered its existing exit.
+              await expect(signIn).toBeVisible();
+            }
+            expect(await page.evaluate(()=>document.documentElement.scrollWidth),key).toBeLessThanOrEqual(width+1);
+            const targets=await page.locator("main :is(a[href],button,input,select,summary):visible:not(:disabled)").evaluateAll(elements=>elements.map(node=>{
+              const rect=node.getBoundingClientRect();
+              return {kind:node.tagName,label:node.getAttribute("aria-label")||node.textContent?.trim().slice(0,100)||node.getAttribute("type")||"",width:rect.width,height:rect.height};
+            }));
+            expect(targets.length,key).toBeGreaterThan(0);
+            expect(targets.filter(target=>target.width<44||target.height<44),key).toEqual([]);
+            evidence.push({key,targets,viewport:width});
+            if(width!==390)await page.screenshot({path:info.outputPath(key+".png"),fullPage:true,animations:"disabled"});
+            if(width===320&&(scene==="inviteMissing"||scene==="install")){
+              await signIn.tap();
+              await expect(page).toHaveURL(url=>url.pathname===`/${locale}/account/sign-in`);
+            }
+          }finally{await page.close();}
         }
       }finally{await context.close();}
     }
