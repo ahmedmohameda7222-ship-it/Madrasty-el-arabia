@@ -98,8 +98,10 @@ test("native calendar Back and broadcast use the current focused Android window,
  const helper=source.split("private fun awaitFocusedImeHidden(){")[1]?.split("private fun captureProfile")[0];
  assert.ok(helper);
  assert.match(helper,/WindowInspector\.getGlobalWindowViews\(\)/);
- assert.match(helper,/focused\.windowInsetsController\?\.hide/);
- assert.match(helper,/focused\.rootWindowInsets\?\.isVisible/);
+ assert.match(helper,/getGlobalWindowViews\(\)\.filter\{it\.hasWindowFocus\(\)\}/);
+ assert.match(helper,/focused\.filter\{it\.rootWindowInsets!=null\}/);
+ assert.match(helper,/owners\.isNotEmpty\(\)&&owners\.none\{it\.rootWindowInsets\?\.isVisible\(ime\)==true\}/);
+ assert.match(helper,/focused\.forEach\{it\.windowInsetsController\?\.hide\(ime\)\}/);
  const calendar=source.split("@Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){")[1].split("@Test fun ")[0];
  const broadcast=source.split("@Test fun nativeAdminContactBroadcastBothCohorts(){")[1].split("@Test fun ")[0];
  assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*click\("Zurück"\)/);
@@ -108,4 +110,14 @@ test("native calendar Back and broadcast use the current focused Android window,
  assert.match(broadcast,/awaitFocusedImeHidden\(\)/);
  assert.doesNotMatch(calendar,/contentView\.hasWindowFocus/);
  assert.doesNotMatch(broadcast,/contentView\.hasWindowFocus/);
+});
+
+test("the native custom-invoice journey reads retained periods through the rendered picker",()=>{
+ const journey=source.split("@Test fun nativeAdminCustomFamilyInvoiceAndSchedule(){")[1]?.split("@Test fun ")[0];
+ assert.ok(journey);
+ assert.match(journey,/onNodeWithTag\("finance-month-open"\)\.assertTextContains\(label\)/);
+ assert.match(journey,/clickWorkflowControl\("finance-month-choice-"\+desired\.monthValue,short,scroll=true\)/);
+ assert.match(journey,/assertBillingMonth\(nextMonth\)/);
+ assert.match(journey,/assertBillingMonth\(month\)/);
+ assert.doesNotMatch(journey,/\bmonthLabel\b/);
 });

@@ -540,7 +540,8 @@ internal fun ChatMessageItem(
     val media=message.getJSONArray("attachments")
     BoxWithConstraints(Modifier.fillMaxWidth()){
     val bubbleLimit=minOf(maxWidth*0.84f,if(media.length()>0)360.dp else 480.dp)
-    Row(Modifier.fillMaxWidth().bringIntoViewRequester(location),horizontalArrangement=if(own)Arrangement.End else Arrangement.Start){
+    Row(Modifier.fillMaxWidth().bringIntoViewRequester(location).testTag("chat-bubble-"+message.getString("id")),
+        horizontalArrangement=if(own)Arrangement.End else Arrangement.Start){
     CommunicationBubble(own,bubbleLimit,samePrevious,sameNext){
     if(!own&&(thread.optString("kind")!="direct"||message.optString("source")=="system"))Text(chatAuthor(message),style=MaterialTheme.typography.labelMedium)
     message.optJSONObject("reply")?.let{quote->

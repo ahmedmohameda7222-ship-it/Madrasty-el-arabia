@@ -1220,14 +1220,23 @@ class AuthenticatedJourneyTest {
                 // The toolbar still has one legitimate conversation menu; no per-message ellipsis.
                 assertTrue("No permanent bubble ellipses",nodes.size<=1)
             }
-            timestamps[1].performClick()
-            waitForText("Antworten")
-            timestamps[1].performClick()
-            compose.onNodeWithText("Antworten",substring=false).assertDoesNotExist()
+            val greetingRecord=rows("$root/messages?limit=30&timeline=true").single{it.optString("body")==greeting}
+            assertTrue(greetingRecord.getBoolean("replyable"))
+            val greetingTimestamp=hasTestTag("chat-message-timestamp-actions") and
+                hasAnyAncestor(hasTestTag("chat-bubble-"+greetingRecord.getString("id")))
+            val replyItem=hasText("Antworten",substring=false) and hasClickAction() and hasAnyAncestor(isPopup())
+            fun assertReplyMenu(){compose.waitUntil(30_000){compose.onAllNodes(replyItem).fetchSemanticsNodes().size==1}}
+            fun dismissReplyMenu(){
+                androidx.test.espresso.Espresso.pressBack()
+                compose.waitUntil(15_000){compose.onAllNodes(replyItem).fetchSemanticsNodes().isEmpty()}
+                assertFullscreen()
+            }
+            compose.onNode(greetingTimestamp).assertIsDisplayed().assertIsEnabled().performClick()
+            assertReplyMenu()
+            dismissReplyMenu()
             compose.onNodeWithText(greeting,substring=true).performTouchInput { longClick() }
-            waitForText("Antworten")
-            timestamps[1].performClick()
-            compose.onNodeWithText("Antworten",substring=false).assertDoesNotExist()
+            assertReplyMenu()
+            dismissReplyMenu()
             val reply="Native QA actual Android reply"
             compose.onNodeWithTag("chat-input").performTextInput(reply)
             compose.onNodeWithTag("chat-send-action").assertIsEnabled().performClick()
@@ -1393,15 +1402,27 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(30_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
                 compose.onNode(matcher).performScrollTo().assertIsDisplayed().performClick()
             }
+            fun openMonitorSection(field:String,label:String){
+                val matcher=hasTestTag("monitor-section-$field") and hasClickAction()
+                compose.waitUntil(30_000){
+                    compose.onAllNodes(matcher).fetchSemanticsNodes().size==1
+                }
+                val action=compose.onNode(matcher)
+                action.performScrollTo().assertIsDisplayed().assertIsEnabled().assertTextContains(label).performClick()
+                compose.waitUntil(30_000){
+                    compose.onAllNodes(matcher and isSelected()).fetchSemanticsNodes().size==1
+                }
+            }
             clickMonitor("Klasse A",true)
-            clickMonitor("Prüfungen und Noten")
+            openMonitorSection("exams","Prüfungen und Noten")
             compose.waitUntil(30_000){compose.onAllNodesWithText("Native official exam",substring=true).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithText("Native official exam",substring=true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Native private draft exam",substring=true).assertDoesNotExist()
             compose.onNodeWithText("16,5 / 20",substring=true).performScrollTo().assertIsDisplayed()
-            clickMonitor("Schüler",false)
+            openMonitorSection("students","Schüler")
             clickMonitor(fixture.getString("monitorStudent"),true)
-            clickMonitor("Prüfungen und Noten")
+            waitForText("Schülerprofil")
+            openMonitorSection("exams","Prüfungen und Noten")
             compose.waitUntil(30_000){compose.onAllNodesWithText("Native official exam",substring=true).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithText("Native official exam",substring=true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("16,5 / 20",substring=true).performScrollTo().assertIsDisplayed()
@@ -1409,7 +1430,7 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(30_000){compose.onAllNodesWithText("Klasse A",substring=true).fetchSemanticsNodes().isNotEmpty()}
             clickMonitor("Zurück")
             clickMonitor("Klasse B",true)
-            clickMonitor("Prüfungen und Noten")
+            openMonitorSection("exams","Prüfungen und Noten")
             waitForText("Noch nichts veröffentlicht")
             compose.onNodeWithText("Native official exam",substring=true).assertDoesNotExist()
             compose.onNodeWithText("Native private draft exam",substring=true).assertDoesNotExist()
@@ -1561,6 +1582,10 @@ class AuthenticatedJourneyTest {
             assertNull(model.failure)
             val searchLabel="Familie, Schüler oder Erziehungsberechtigte suchen"
             waitForText("Familienrechnungen")
+            fun assertBillingMonth(period:String){
+                val label=java.time.YearMonth.parse(period).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.GERMAN))
+                compose.onNodeWithTag("finance-month-open").assertTextContains(label)
+            }
             fun chooseBillingMonth(from:String,to:String){
                 val current=java.time.YearMonth.parse(from)
                 val desired=java.time.YearMonth.parse(to)
@@ -1570,8 +1595,7 @@ class AuthenticatedJourneyTest {
                 repeat(kotlin.math.abs(years)){click(if(years>0)"+" else "−")}
                 val short=desired.month.getDisplayName(java.time.format.TextStyle.SHORT,java.util.Locale.GERMAN)
                 clickWorkflowControl("finance-month-choice-"+desired.monthValue,short,scroll=true)
-                val label=desired.format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.GERMAN))
-                compose.onNodeWithTag(picker).assertTextContains(label)
+                assertBillingMonth(to)
             }
             chooseBillingMonth(month,nextMonth)
             fill(searchLabel,familyName)
@@ -1582,8 +1606,7 @@ class AuthenticatedJourneyTest {
             assertEquals(nextMonth,(nav.value.page as WorkspacePage.Invoices).period)
             click("Zurück")
             compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(searchLabel,substring=false)).fetchSemanticsNodes().size==1}
-            val retainedPeriod=java.time.YearMonth.parse(nextMonth).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.GERMAN))
-            compose.onNodeWithTag("finance-month-open").assertTextContains(retainedPeriod)
+            assertBillingMonth(nextMonth)
             field(searchLabel).assertTextContains(familyName,substring=true)
             chooseBillingMonth(nextMonth,month)
             clickWorkflowControl("finance-family-$family",familyName,scroll=true)
@@ -1631,7 +1654,7 @@ class AuthenticatedJourneyTest {
             click("Zurück")
             compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(searchLabel,substring=false)).fetchSemanticsNodes().size==1}
             field(searchLabel).assertTextContains(familyName,substring=true)
-            field(monthLabel).assertTextContains(month,substring=true)
+            assertBillingMonth(month)
             // Preserve the actual school schedule and use a future start.
             // Begin at 08:00, then choose 09:00 through the real Material3
             // clock dial, rather than merely confirming the existing time.

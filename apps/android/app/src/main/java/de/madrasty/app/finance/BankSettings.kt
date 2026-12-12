@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,26 +56,28 @@ internal fun BankSettings(model:IdentityViewModel,close:()->Unit) =
 
 @Composable
 internal fun BankSettings(close:()->Unit,request:suspend (String,JSONObject?,String,String?)->JSONObject){
-    ActiveTask()
+    val pending=remember{mutableStateOf(false)}
+    ActiveTask(preventBack=pending.value)
     var refresh by remember{mutableIntStateOf(0)}
     var state by remember{mutableStateOf<String?>(null)}
     val read=academicRead(bankPath,refresh){request(it,null,"GET",null)}
-    BackHandler(onBack=close)
+    val leave={if(!pending.value)close()}
+    BackHandler(onBack=leave)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
+        TextButton(enabled=!pending.value,onClick=leave){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.finance_bank),style=MaterialTheme.typography.headlineMedium)
         state?.let{Text(stringResource(R.string.finance_bank_saved)+" · "+isolate(it))}
         AsyncSurface(read,SkeletonShape.Settings){value->
             key(value.getInt("revision")){
-                BankEditor(request,value,refresh={refresh++},saved={state=it;refresh++})
+                BankEditor(request,value,pending,refresh={refresh++},saved={state=it;refresh++})
             }
         }
     }
 }
 
 @Composable
-private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSONObject,settings:JSONObject,refresh:()->Unit,saved:(String)->Unit){
+private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSONObject,settings:JSONObject,pendingState:MutableState<Boolean>,refresh:()->Unit,saved:(String)->Unit){
     val current=settings.optJSONObject("active")
     var name by remember{mutableStateOf(current?.optString("beneficiary").orEmpty())}
     var iban by remember{mutableStateOf(current?.optString("iban").orEmpty())}
@@ -84,7 +87,7 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
     var chosen by remember{mutableStateOf<String?>(null)}
     var commandId by remember{mutableStateOf<String?>(null)}
     var password by remember{mutableStateOf("")}
-    var pending by remember{mutableStateOf(false)}
+    var pending by pendingState
     var runningLabel by remember{mutableStateOf(R.string.finance_bank_apply)}
     var message by remember{mutableStateOf<Int?>(null)}
     val scope=rememberCoroutineScope()
