@@ -66,6 +66,12 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/finance-task-${adapter}-dirty.png`,`qa-artifacts/ui-after/finance-task-${adapter}-caller.png`],
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'profile-dual-role-'+adapter,lane(engine,[{
+      ...run('ui-profile-role-guard.spec.ts',undefined,{QA_V3_PROFILE_ROLE_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/profile-dual-role-${adapter}-kept.png`],
+    }],{trace:'off'}),
+  ])),
   'calendar-busy-desktop':lane('chromium',[{
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],

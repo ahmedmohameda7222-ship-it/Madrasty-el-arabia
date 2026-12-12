@@ -372,5 +372,14 @@
   ],
   "pull-boundary-android": [
     "5935d57438320c0b66fc2ee188bb6e775bc6d3fed20a9d0d803ab9dc8e52b453"
+  ],
+  "profile-dual-role-ios": [
+    "4357a7107c1cb521b7897f302b1741d070e8519f5e60373d21cd1fe1aff1609c"
+  ],
+  "profile-dual-role-android": [
+    "7a908259c4e45844bc94d40c06b49cf6d0a6d7610e675840720d8ec7db50a6d5"
+  ],
+  "profile-dual-role-web": [
+    "7a908259c4e45844bc94d40c06b49cf6d0a6d7610e675840720d8ec7db50a6d5"
   ]
 }
