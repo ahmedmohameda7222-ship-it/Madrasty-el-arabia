@@ -55,9 +55,10 @@ const publicationPending=process.env.QA_NATIVE_EDITOR_VARIANT==="publication-pen
 const guardedOperation=direct&&!dirtyPayment&&!financeTaskShell&&!inboxPull?
   (profilePending?"profile":publicationPending?"publication":pendingExitKind(process.env.QA_NATIVE_JOURNEY)):undefined;
 const voiceVariant=process.env.QA_NATIVE_VOICE_VARIANT??"";
-assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice","voice-discard","voice-expiry"].includes(voiceVariant)),"Unexpected isolated native voice variant");
+assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice","voice-discard","voice-expiry","voice-contact-overlay"].includes(voiceVariant)),"Unexpected isolated native voice variant");
 const voiceDiscard=voiceVariant==="voice-discard";
 const voiceExpiry=voiceVariant==="voice-expiry";
+const voiceContact=voiceVariant==="voice-contact-overlay";
 const editorVariant=process.env.QA_NATIVE_EDITOR_VARIANT??"";
 const systemProfileBack=editorVariant==="system-profile-back";
 const rootReselect=editorVariant==="root-reselect";
@@ -443,7 +444,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:voiceContact?3:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
@@ -477,6 +478,7 @@ try{
       if(pendingGate&&!profilePending&&!publicationPending){
         const names=guardedOperation==="voice"?(voiceExpiry?["guardian-de-dark-voice-expired-signed-out"]:voiceDiscard
           ?["guardian-de-dark-voice-held-upload-discard","guardian-de-dark-voice-upload-discarded"]
+          :voiceContact?["recording","held","delivered"].map(stage=>"guardian-de-dark-voice-contact-"+stage)
           :[voiceVariant?"guardian-de-dark-voice-wide-upload-exit-held":"guardian-de-dark-voice-upload-exit-held"]):
           [paymentVariant?"finance-de-light-advanced-payment-exit-held":"finance-de-light-payment-exit-held"];
         for(const name of names){

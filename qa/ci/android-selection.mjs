@@ -60,6 +60,8 @@ export function androidMatrix(kind){
   if(kind==='voice-discard')return {include:voiceDiscard};
   const voiceExpiry=[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'}));
   if(kind==='voice-expiry')return {include:voiceExpiry};
+  const voiceContact=voiceExpiry.map(row=>({...row,variant:'voice-contact-overlay'}));
+  if(kind==='voice-contact-overlay')return {include:voiceContact};
   if(kind==='closing-pending')return {include:[
     ...voiceExpiry.filter(row=>row.width===390),
     ...androidMatrix('authenticated').include.filter(row=>row.width===390&&row.journey==='nativeRoleProfileGuardianGerman'),
@@ -90,7 +92,7 @@ export function androidMatrix(kind){
   if(kind==='dirty-role-profile')return {include:dirtyRoleProfile};
   const dirtyTaskPull=systemProfileBack.map(row=>({...row,variant:'profile-pull-dirty'}));
   if(kind==='profile-pull-dirty')return {include:dirtyTaskPull};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

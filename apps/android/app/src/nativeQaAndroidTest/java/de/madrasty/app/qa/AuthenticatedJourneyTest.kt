@@ -2089,7 +2089,8 @@ class AuthenticatedJourneyTest {
         val inboxIme=inboxVariant=="inbox-pull-ime"
         val inboxPull=inboxVariant=="inbox-pull"||inboxIme
         val voiceVariant=InstrumentationRegistry.getArguments().getString("voiceVariant")
-        assertTrue(voiceVariant==null||voiceVariant in listOf("wide-voice","voice-discard","voice-expiry"))
+        assertTrue(voiceVariant==null||voiceVariant in listOf("wide-voice","voice-discard","voice-expiry","voice-contact-overlay"))
+        val contactOverlay=voiceVariant=="voice-contact-overlay"
         val wideVoice=voiceVariant=="wide-voice"
         val discardVoice=voiceVariant=="voice-discard"
         val expireVoice=voiceVariant=="voice-expiry"
@@ -2303,6 +2304,52 @@ class AuthenticatedJourneyTest {
             clickText(greeting,true)
             compose.waitUntil(30_000){navigation.value.page==WorkspacePage.Thread(thread)}
             assertFullscreen()
+            if(contactOverlay){
+                val actor=requireNotNull(model.session).actor
+                val name=read(root).getString("contactName")
+                val before=rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet()
+                val info=compose.onNodeWithText("Kontaktinformationen",substring=false)
+                fun contactThenClose(stage:String){
+                    clickText(name,true)
+                    waitForText("Kontaktinformationen")
+                    info.assertIsDisplayed()
+                    assertFullscreen()
+                    assertEquals(actor,model.session?.actor)
+                    captureProfile("guardian-de-dark-voice-contact-"+stage,fullWindow=true)
+                    clickText("Schließen")
+                    compose.waitUntil(15_000){compose.onAllNodesWithText("Kontaktinformationen",substring=false).fetchSemanticsNodes().isEmpty()}
+                    assertFullscreen()
+                }
+                instrumentation.uiAutomation.grantRuntimePermission(context.packageName,android.Manifest.permission.RECORD_AUDIO)
+                waitVoice()
+                compose.onNodeWithTag("chat-voice-action").performClick()
+                elapsed()
+                contactThenClose("recording")
+                compose.onNodeWithText("Aufnahme läuft",substring=true).assertIsDisplayed()
+                elapsed()
+                clickIcon("Senden")
+                assertEquals("voice",InstrumentationRegistry.getArguments().getString("pendingExitGate"))
+                guardedExit("voice"){
+                    contactThenClose("held")
+                    val discard=textNode("Anhang aus Entwurf entfernen")
+                    discard.performScrollTo().assertIsDisplayed().assertIsEnabled()
+                    assertEquals(before,rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet())
+                }
+                waitVoice()
+                val delivered=rows(root+"/messages?mediaOnly=true&limit=100").filter{it.getString("id") !in before && it.getBoolean("own")}
+                assertEquals(1,delivered.size)
+                val attachment=delivered.single().getJSONArray("attachments")
+                assertEquals(1,attachment.length())
+                val voice=attachment.getJSONObject(0)
+                assertEquals("voice",voice.getString("kind"))
+                assertTrue(voice.getInt("durationMs")>0)
+                assertTrue(voice.getInt("bytes")>44)
+                assertEquals(actor,model.session?.actor)
+                assertFullscreen()
+                captureProfile("guardian-de-dark-voice-contact-delivered",fullWindow=true)
+                signOut()
+                return
+            }
             val timeline=hasAnyAncestor(hasTestTag("chat-timeline-viewport"))
             val timelineGreeting=timeline and hasText(greeting,substring=true)
             // The wide inbox legitimately shows the same greeting as the row
