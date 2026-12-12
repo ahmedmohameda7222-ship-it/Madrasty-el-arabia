@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.rememberCoroutineScope
 import de.madrasty.app.ui.InterfaceSettingsAction
+import de.madrasty.app.ui.InterfaceLanguageProvider
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -306,12 +307,17 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
 @Composable
 private fun ContactProfileDialog(thread:JSONObject,staff:Boolean,open:(ReportTarget)->Unit,close:()->Unit){
     val contact=thread.optJSONObject("contact")
-    val german=androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de"
+    val language=androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+    val german=language=="de"
+    val title=stringResource(R.string.chat_contact_information)
+    val closeLabel=stringResource(R.string.close)
     PolishModalSheet(onDismiss=close) {
+     // Keep the thread's selected app language in the Material sheet window.
+     InterfaceLanguageProvider(language,{}) {
       Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically){
-            Text(stringResource(R.string.chat_contact_information),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-            TextButton(onClick=close,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.close))}
+            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+            TextButton(onClick=close,modifier=Modifier.heightIn(min=48.dp)){Text(closeLabel)}
         }
         ThreadAvatar(thread)
         Text(threadTitle(thread),style=MaterialTheme.typography.titleLarge)
@@ -341,6 +347,7 @@ private fun ContactProfileDialog(thread:JSONObject,staff:Boolean,open:(ReportTar
             }
         }
       }
+     }
     }
 }
 

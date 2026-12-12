@@ -529,6 +529,6 @@ test('the actual Native ContactInfo modal gets its own active recording and held
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   assert.deepEqual(androidMatrix('voice-contact-overlay').include,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-contact-overlay'})));
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_VOICE_VARIANT,/matrix\.variant == 'voice-contact-overlay'/);
-  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/voice-contact-overlay\).*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/matrix voice-contact-overlay[^\n]*\[320,390\]/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/guardian-de-dark-voice-contact-/);
 });

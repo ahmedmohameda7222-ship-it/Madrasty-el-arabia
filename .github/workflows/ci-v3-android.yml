@@ -136,7 +136,7 @@ jobs:
             wide-voice) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix wide-voice | jq -ce 'select(.include|length==1)') ;;
             voice-discard) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-discard | jq -ce 'select(.include|length==1)') ;;
             voice-expiry) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-expiry | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
-            voice-contact-overlay) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-contact-overlay | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            voice-contact-overlay) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-contact-overlay | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
             voice-expiry-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-expiry | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             closing-pending) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix closing-pending | jq -ce 'select(.include|length==2)') ;;
             advanced-payment) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix advanced-payment | jq -ce 'select(.include|length==2)') ;;

@@ -2311,11 +2311,11 @@ class AuthenticatedJourneyTest {
                 val info=compose.onNodeWithText("Kontaktinformationen",substring=false)
                 fun contactThenClose(stage:String){
                     clickText(name,true)
-                    waitForText("Kontaktinformationen")
+                    try{compose.waitUntil(5_000){info.isDisplayed()}}
+                    finally{captureProfile("guardian-de-dark-voice-contact-"+stage,fullWindow=true)}
                     info.assertIsDisplayed()
                     assertFullscreen()
                     assertEquals(actor,model.session?.actor)
-                    captureProfile("guardian-de-dark-voice-contact-"+stage,fullWindow=true)
                     clickText("Schließen")
                     compose.waitUntil(15_000){compose.onAllNodesWithText("Kontaktinformationen",substring=false).fetchSemanticsNodes().isEmpty()}
                     assertFullscreen()
@@ -2326,7 +2326,6 @@ class AuthenticatedJourneyTest {
                 elapsed()
                 contactThenClose("recording")
                 compose.onNodeWithText("Aufnahme läuft",substring=true).assertIsDisplayed()
-                elapsed()
                 clickIcon("Senden")
                 assertEquals("voice",InstrumentationRegistry.getArguments().getString("pendingExitGate"))
                 guardedExit("voice"){
