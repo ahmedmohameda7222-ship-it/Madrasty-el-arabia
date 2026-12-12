@@ -194,6 +194,11 @@ export function androidMatrix(kind){
   const familyResume=[{width:390,journey:optionalNativeJourneys.familyWizardBackEdit},
     {width:390,journey:optionalNativeJourneys.savedImportResume}];
   if(kind==='family-resume-two')return {include:familyResume};
+  if(kind==='native-family-consent-and-narrow-publish')return {include:[
+    familyResume[0],
+    {width:320,journey:optionalNativeJourneys.homeworkCreateRetry},
+    {width:320,journey:optionalNativeJourneys.nativeSchoolwideNewsRetry},
+  ]};
   if(kind==='saved-import-resume-390')return {include:[familyResume[1]]};
   if(kind==='class-metrics-ripple-import-retest')return {include:[...classDisclosure,...financeNumeric,...guardianMaterialRipple,familyResume[1]]};
   if(kind==='import-and-contact-retry')return {include:[familyResume[1],...contactTextRetry]};

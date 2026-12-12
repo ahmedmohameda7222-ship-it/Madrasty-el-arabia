@@ -919,8 +919,16 @@ try{
   assert.ok(status.API_URL==="http://127.0.0.1:55421","Unexpected local Auth address");
   assert.ok(typeof status.PUBLISHABLE_KEY==="string"&&status.PUBLISHABLE_KEY.startsWith("sb_publishable_"),"Local CLI must provide an actual publishable key");
   const seedEnv={...process.env,...local};
+  const wiWire=process.env.QA_V3_WI_AUDIO_WIRE==="1";
+  if(wiWire)assert.ok(process.env.QA_NATIVE_VOICE_BROWSER==="webkit"&&!process.env.QA_NATIVE_VOICE_PROFILE&&
+    process.env.QA_NATIVE_V3_VOICE_PLAYBACK==="1"&&process.env.QA_V3_CI_VOICE_EVIDENCE==="1","Only the isolated signed WI playback lane may trace byte framing");
+  const wiWireEnv=wiWire?{QA_WI_AUDIO_WIRE_TARGET:join(root,"wi-voice-target"),QA_WI_AUDIO_WIRE_LOG:join(root,"wi-voice-wire")}:{};
   if(reportRevocation)applySyntheticReportRevocation=year=>run("pnpm",["exec","tsx","qa/native/report-revoke-fixture.ts",year],seedEnv);
   const appEnv={...process.env,...checked,APP_ORIGIN:process.env.QA_NATIVE_VOICE_BROWSER?"http://127.0.0.1:4300":webOrigin,SUPABASE_URL:authOrigin,SUPABASE_PUBLISHABLE_KEY:status.PUBLISHABLE_KEY};
+  if(wiWire){
+    const preload=join(process.cwd(),"qa/native/wi-voice-byte-tap.cjs");
+    Object.assign(appEnv,wiWireEnv,{NODE_OPTIONS:[appEnv.NODE_OPTIONS,"--require "+JSON.stringify(preload)].filter(Boolean).join(" ")});
+  }
   for(const env of [seedEnv,appEnv]){
     for(const name of ["QA_PERFORMANCE_MODE","NODE_ENV","DATABASE_TLS_CA_PEM","BREVO_API_KEY","RESEND_API_KEY","FCM_SERVICE_ACCOUNT_B64","WEB_PUSH_PRIVATE_KEY","WEB_PUSH_PUBLIC_KEY","SCHOOL_EMAIL_PROVIDER","NODE_TLS_REJECT_UNAUTHORIZED"])delete env[name];
   }
@@ -995,7 +1003,7 @@ try{
       if(playback)assert.ok(browser==="webkit"?!profile:["android-web","desktop-web"].includes(profile),
         "Signed playback needs one explicit existing Web profile");
       const voiceArgs=["qa:web","--project="+browser,"--output",output,playback?"ui-signed-voice-playback.spec.ts":"ui-native-reference-voice.spec.ts"];
-      const voiceEnv={...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca,...((discard||expiry)?{QA_V3_VOICE_DISCARD_DIR:browserHoldDir}:{}),
+      const voiceEnv={...seedEnv,...wiWireEnv,NODE_EXTRA_CA_CERTS:certificates.ca,...((discard||expiry)?{QA_V3_VOICE_DISCARD_DIR:browserHoldDir}:{}),
         ...(playback?{QA_V3_SIGNED_VOICE_PLAYBACK_ADAPTER:playbackAdapter}:{})};
       if(process.env.QA_V3_CI_VOICE_EVIDENCE==="1"){
         const resultFile=join(root,"isolated-voice-result.json");
@@ -1641,7 +1649,7 @@ try{
         [optionalNativeJourneys.conversationVerticalHold]: ["guardian-de-timeline-pan-",["before","moved"]],
         [optionalNativeJourneys.conversationMenuEdge]: ["guardian-de-conversation-menu-edge-",["open","reply"]],
         [optionalNativeJourneys.inboxMenuEdge]: ["guardian-inbox-menu-edge-",["de","ar"]],
-        [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned"]],
+        [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned","consent-label-checked","consent-glyph-unchecked"]],
         [optionalNativeJourneys.gradeNumeric]: ["teacher-de-gradebook-numeric-",["recorded-zero","ungraded"]],
         [optionalNativeJourneys.attendanceNumeric]: ["guardian-de-attendance-numeric-",["unknown","confirmed"]],
         [optionalNativeJourneys.nativeAttendanceSaveRetry]: ["teacher-de-attendance-save-retry-",["held","queued","committed-held","confirmed"]],

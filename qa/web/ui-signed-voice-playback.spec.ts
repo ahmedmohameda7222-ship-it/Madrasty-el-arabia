@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from "node:crypto";
-import {writeFile} from "node:fs/promises";
-import {expect,test} from "@playwright/test";
+import {open,rename,writeFile} from "node:fs/promises";
+import {expect,test,type Request as BrowserRequest} from "@playwright/test";
 import {chatMessage,deliveryAckInput,deliveryAckReceipt,threadReaderState} from "../../packages/contracts/src/comms/messages";
 import {mediaUploadGrant,mediaUploadState} from "../../packages/contracts/src/comms/chatMedia";
 import {setUpCalendar} from "../fixtures/calendar";
@@ -106,6 +106,39 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
     expect(downloaded.length).toBe(raw.length);
     expect(hash(downloaded)).toBe(hash(raw));
     expect(downloaded.readUInt32LE(40)/(downloaded.readUInt32LE(24)*2)).toBe(seconds);
+    const wire=adapter==="ios"&&process.env.QA_V3_WI_AUDIO_WIRE==="1";
+    const wireTarget=process.env.QA_WI_AUDIO_WIRE_TARGET,wireLog=process.env.QA_WI_AUDIO_WIRE_LOG;
+    const setWirePhase=async(phase:string)=>{
+      if(!wire||!wireTarget)return;
+      try{
+        const marker=wireTarget+".next";
+        await writeFile(marker,createHash("sha256").update(mediaPath).digest("hex")+" "+phase+"\n",{mode:0o600});
+        await rename(marker,wireTarget);
+      }catch{console.error("WI transport trace unavailable: could not mark synthetic phase.");}
+    };
+    const serverWire=async()=>{
+      if(!wireLog)return [];
+      try{
+        const h=await open(wireLog,"r");
+        try{
+          const bytes=Buffer.alloc(16*1024);
+          const {bytesRead}=await h.read(bytes,0,bytes.length,0);
+          return bytes.subarray(0,bytesRead).toString("utf8").split("\n").flatMap(row=>{
+            try{
+              const v=JSON.parse(row);
+              if(!["de-original","ar-original","de-controls","ar-controls","de-fresh-mouse","ar-fresh-mouse"].includes(v.phase)||
+                !["audio","empty","video","other","absent"].includes(v.type)||!["single","other","none"].includes(v.range)||
+                !["flushed-to-os","closed-before-finish"].includes(v.terminal)||!["chunked","identity","other","absent"].includes(v.transfer))return [];
+              const numeric=(n:unknown)=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0?n:null;
+              return [{n:numeric(v.n),phase:v.phase,type:v.type,range:v.range,started:numeric(v.started),finished:numeric(v.finished),
+                terminal:v.terminal,bodyBytes:numeric(v.bodyBytes),status:numeric(v.status),length:numeric(v.length),
+                metaLength:numeric(v.metaLength),transfer:v.transfer}];
+            }catch{return [];}
+          });
+        }finally{await h.close();}
+      }catch{return [];}
+    };
+
     // Diagnostic only, after the real signed WI player has failed its unchanged
     // oracle. No app content, authorized route, cookie, player source, or
     // provider response is modified. The comparison pages are inert.
@@ -132,7 +165,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           parent.appendChild(audio);
           root.appendChild(button);active.push(audio);
           const sample=(event:string,bytes?:number)=>{
-            if(events.filter(row=>row.mode===mode).length<20)events.push({mode,event,t:performance.now(),
+            if(events.filter(row=>row.mode===mode).length<20)events.push({mode,event,t:performance.now(),at:Date.now(),
               duration:audio.duration,position:audio.currentTime,error:audio.error?.code??null,bytes});
           };
           for(const event of ["loadstart","loadedmetadata","durationchange","playing","timeupdate","ended","stalled","error"])
@@ -207,6 +240,35 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           await route.continue();
         });
         const page=await ctx.newPage();
+        const wireRows:object[]=[];
+        if(wire){
+          const requestIds=new WeakMap<BrowserRequest,{n:number;kind:string;range:string}>();
+          let sequence=0;
+          const add=(request:BrowserRequest,event:string,data:object={})=>{
+            if(wireRows.length>=96||request.method()!=="GET")return;
+            const u=new URL(request.url());
+            if(u.origin!==localOrigin||u.pathname!==mediaPath||u.search)return;
+            let info=requestIds.get(request);
+            if(!info){
+              const type=request.resourceType(),h=request.headers().range;
+              info={n:++sequence,kind:["media","fetch","xhr","other"].includes(type)?type:"other",
+                range:/^bytes=\d{1,8}-\d{0,8}$/.test(h??"")?"single":h?"other":"none"};
+              requestIds.set(request,info);
+            }
+            wireRows.push({...info,event,at:Date.now(),...data});
+          };
+          const size=(n:string|undefined)=>/^\d{1,8}$/.test(n??"")?Number(n):null;
+          page.on("request",r=>add(r,"start"));
+          page.on("response",p=>{
+            const h=p.headers(),te=h["transfer-encoding"];
+            add(p.request(),"response",{status:p.status(),length:size(h["content-length"]),metaLength:size(h["media-content-length"]),
+              transfer:te==="chunked"||te==="identity"?te:te?"other":"absent"});
+          });
+          page.on("requestfinished",r=>add(r,"finish"));
+          page.on("requestfailed",r=>add(r,"fail"));
+          await setWirePhase(locale+(inputDiagnostic?"-fresh-mouse":"-original"));
+        }
+
         page.on("requestfailed",request=>{
           const u=new URL(request.url());
           if(u.origin===localOrigin&&u.pathname===mediaPath&&request.method()==="GET")mediaRequestsFailed++;
@@ -257,7 +319,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
               if(entries.length>=60)return;
               const audio=panel.querySelector("audio");
               const track=panel.querySelector(".chat-voice-track");
-              entries.push({event,t:performance.now(),original:audio===original,connected:original.isConnected,
+              entries.push({event,t:performance.now(),at:Date.now(),original:audio===original,connected:original.isConnected,
                 visibility:document.visibilityState,duration:original.duration,position:original.currentTime,
                 wave:track?.getAttribute("data-wave")==="true",network:original.networkState,ready:original.readyState});
             };
@@ -332,12 +394,16 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
             }));
             if(adapter==="ios"&&phase==="playing"&&!inputDiagnostic){
               actualTouchPlayingFailed=true;
+              await setWirePhase(locale+"-controls");
               await compareWebKitInApp(page,playerSelector).catch(()=>{});
             }
             if(inputDiagnostic&&phase==="playing"){
               const native=await page.evaluate(()=>Reflect.get(window,"__qaWiAppAudioTrace")?.entries??[]);
               console.error("WI real signed fresh "+inputDiagnostic+" failed: "+JSON.stringify(native));
             }
+            if(wire)console.error("WI protected synthetic HTTP observation: "+JSON.stringify({
+              locale,inputDiagnostic:inputDiagnostic??"touch",phase,browser:wireRows,server:await serverWire(),
+            }));
             throw error;
           }
           return result!;

@@ -710,6 +710,51 @@ class AuthenticatedJourneyTest {
             shown(de.madrasty.app.ui.isolate(adult)+" · Bestätigt")
             text(de.madrasty.app.ui.isolate(beforeName)).assertDoesNotExist()
             text("Speichern").performScrollTo().assertIsNotEnabled()
+            phase="review-actual-consent-target"
+            val consentLabel="Ich habe die Angaben und Berechtigungen geprüft."
+            val match=hasText(consentLabel,substring=false) and hasClickAction() and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Checkbox)
+            compose.waitUntil(20_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            val consent=compose.onNode(match).performScrollTo().assertIsDisplayed().assertIsOff()
+            val label=compose.onNode(hasText(consentLabel,substring=false),useUnmergedTree=true).assertIsDisplayed()
+            label.assertHasNoClickAction()
+            val density=context.resources.displayMetrics.density
+            val row=consent.fetchSemanticsNode().boundsInRoot
+            val bounds=label.fetchSemanticsNode().boundsInRoot
+            assertTrue(row.height>=48*density-1)
+            val layout=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            label.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult){assertTrue(it(layout))}
+            val measured=layout.single()
+            val letter=measured.getBoundingBox(measured.layoutInput.text.length-2).center
+            val farText=androidx.compose.ui.geometry.Offset(bounds.left-row.left+letter.x,bounds.top-row.top+letter.y)
+            val bitmap=consent.captureToImage().asAndroidBitmap()
+            val glyph=try{
+                val ink=mutableListOf<Pair<Int,Int>>()
+                val background=bitmap.getPixel(1,bitmap.height/2)
+                fun luminance(px:Int)=android.graphics.Color.red(px)*3+android.graphics.Color.green(px)*6+android.graphics.Color.blue(px)
+                val limit=minOf(bitmap.width,(bounds.left-row.left-3*density).toInt())
+                assertTrue(limit>25*density)
+                for(y in 0 until bitmap.height)for(x in 0 until limit){
+                    if(luminance(background)-luminance(bitmap.getPixel(x,y))>500)ink.add(x to y)
+                }
+                assertTrue("Real checkbox outline must be painted independently from its label",ink.isNotEmpty())
+                val first=ink.minOf{it.first};val last=ink.maxOf{it.first}
+                val top=ink.minOf{it.second};val bottom=ink.maxOf{it.second}
+                assertTrue((last-first+1)/density in 16f..24f&&(bottom-top+1)/density in 16f..24f)
+                val x=(first+last)/2;val y=(top+bottom)/2
+                assertTrue("Unchecked outline must surround an unpainted interior",luminance(background)-luminance(bitmap.getPixel(x,y))<200)
+                androidx.compose.ui.geometry.Offset(x.toFloat(),y.toFloat())
+            }finally{bitmap.recycle()}
+            assertTrue(kotlin.math.abs(farText.x-glyph.x)>=30*density)
+            consent.performTouchInput{click(farText)}
+            consent.assertIsOn()
+            text("Speichern").assertIsEnabled()
+            captureProfile("admin-de-family-wizard-consent-label-checked",fullWindow=true)
+            consent.performTouchInput{click(glyph)}
+            consent.assertIsOff()
+            text("Speichern").assertIsNotEnabled()
+            captureProfile("admin-de-family-wizard-consent-glyph-unchecked",fullWindow=true)
+            noCreatedFamily()
             shown(de.madrasty.app.ui.isolate(afterName))
             captureProfile("admin-de-family-wizard-review-edited",fullWindow=true)
             phase="one-return-to-students"
