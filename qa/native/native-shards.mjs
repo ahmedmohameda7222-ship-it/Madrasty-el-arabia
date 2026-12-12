@@ -36,6 +36,8 @@ export const optionalNativeJourneys=Object.freeze({
   gradeSaveRetry:"uiT0503_nativeIndividualGradeSaveRejectsThenRetriesOnce",
   financeSummaryCold:"uiT0909_nativeFinanceSummaryColdFailureOffersOneRetry",
   financeSummaryStale:"uiT0909_nativeFinanceSummaryStaleFailureRetainsConfirmedData",
+  releaseVersionOptional:"uiT1205NativeOptionalUpdateKeepsActualLocalizedSignIn",
+  releaseVersionMandatory:"uiT1205NativeMandatoryUpdateGatesActualLocalizedSignIn",
 });
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
 export const screenshotMinimums={
@@ -53,6 +55,8 @@ export const screenshotMinimums={
   [optionalNativeJourneys.gradeSaveRetry]: 3,
   [optionalNativeJourneys.financeSummaryCold]: 2,
   [optionalNativeJourneys.financeSummaryStale]: 3,
+  [optionalNativeJourneys.releaseVersionOptional]: 2,
+  [optionalNativeJourneys.releaseVersionMandatory]: 2,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,
   "nativeRoleProfileTeacherGerman": 14,
@@ -77,6 +81,8 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";
   if([optionalNativeJourneys.financeSummaryCold,optionalNativeJourneys.financeSummaryStale].includes(name))
     return "de.madrasty.app.qa.NativeFinanceSummaryRecoveryTest";
+  if([optionalNativeJourneys.releaseVersionOptional,optionalNativeJourneys.releaseVersionMandatory].includes(name))
+    return "de.madrasty.app.qa.NativeReleaseVersionGateTest";
   return "de.madrasty.app.qa.AuthenticatedJourneyTest";
 }
 export function selectedJourneys(value){

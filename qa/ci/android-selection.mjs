@@ -137,6 +137,10 @@ export function androidMatrix(kind){
   const financeSummaryRecovery=[320,390].flatMap(width=>
     [optionalNativeJourneys.financeSummaryCold,optionalNativeJourneys.financeSummaryStale].map(journey=>({width,journey})));
   if(kind==='finance-summary-recovery')return {include:financeSummaryRecovery};
+  const releaseVersionState=[320,390].flatMap(width=>
+    [optionalNativeJourneys.releaseVersionOptional,optionalNativeJourneys.releaseVersionMandatory].map(journey=>({width,journey})));
+  if(kind==='release-version-state')return {include:releaseVersionState};
+
 
   const systemGradeBack=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'system-grade-back'}));
   if(kind==='system-grade-back')return {include:systemGradeBack};
@@ -189,7 +193,7 @@ export function androidMatrix(kind){
   if(kind==='native-report-revocation')return {include:reportRevocation};
   const canonicalExam=[320,390].map(width=>({width,journey:optionalNativeJourneys.canonicalExam}));
   if(kind==='native-canonical-exam')return {include:canonicalExam};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...paymentRetry,...inboxRootReselect,...contactTextRetry,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...individualGradeSaveRetry,...financeSummaryRecovery,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...calendarInline,...publicationRetry,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...paymentRetry,...inboxRootReselect,...contactTextRetry,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...individualGradeSaveRetry,...financeSummaryRecovery,...releaseVersionState,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...calendarInline,...publicationRetry,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

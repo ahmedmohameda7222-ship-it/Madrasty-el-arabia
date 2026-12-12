@@ -96,6 +96,12 @@ const qaShell=(script)=>new Promise((resolve,reject)=>{
 const reportStages=["armed","old-ready","revoked","first","first-read","release","retry","retry-read","finished"];
 const contactTextRetry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.contactTextRetry;
 const gradeSaveRetry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.gradeSaveRetry;
+const releaseVersionMode=direct&&(process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.releaseVersionOptional?"optional":
+  process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.releaseVersionMandatory?"mandatory":undefined);
+let releaseVersionReads=0;
+const observeReleaseStatus=({method,url,status})=>{
+  if(method==="GET"&&url==="/api/v1/client-versions"&&status===200)releaseVersionReads++;
+};
 const financeSummaryMode=direct&&(process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.financeSummaryCold?"cold":
   process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.financeSummaryStale?"stale":undefined);
 const financeSummaryFiles=["armed","held","reject","finished"].map(stage=>"files/native-qa-finance-summary-"+stage);
@@ -421,6 +427,16 @@ try{
   for(const env of [seedEnv,appEnv]){
     for(const name of ["QA_PERFORMANCE_MODE","NODE_ENV","DATABASE_TLS_CA_PEM","BREVO_API_KEY","RESEND_API_KEY","FCM_SERVICE_ACCOUNT_B64","WEB_PUSH_PRIVATE_KEY","WEB_PUSH_PUBLIC_KEY","SCHOOL_EMAIL_PROVIDER","NODE_TLS_REJECT_UNAUTHORIZED"])delete env[name];
   }
+  if(releaseVersionMode){
+    assert.equal(appEnv.APP_ORIGIN,"https://127.0.0.1:4301","Native release policy only supports the disposable loopback origin");
+    Object.assign(appEnv,{
+      ANDROID_MINIMUM_VERSION_CODE:releaseVersionMode==="mandatory"?"2":"1",
+      ANDROID_RELEASE_VERSION_CODE:"3",ANDROID_RELEASE_VERSION_NAME:"QA-release-3",
+      ANDROID_APK_URL:"https://artifacts.madrasty.invalid/qa.apk",ANDROID_APK_STORAGE_HOST:"artifacts.madrasty.invalid",
+      ANDROID_APPLICATION_ID:"de.madrasty.app.nativeqa",ANDROID_SIGNING_CERT_SHA256:Array(32).fill("EA").join(":"),
+      ANDROID_RELEASE_APK_SHA256:"f1".repeat(32),
+    });
+  }
   appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
   // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
   // The backend verifies the provider's real issuer and signature normally.
@@ -430,7 +446,7 @@ try{
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
     beforeForward:financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision),
-    observeStatus:financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
+    observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
@@ -592,6 +608,7 @@ try{
     if(financeSummaryGate)await qaShell("rm -f "+financeSummaryFiles.join(" "));
     if(reportRevocation)await qaShell("rm -f "+reportStages.map(reportFile).join(" "));
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
+    if(releaseVersionMode)releaseVersionReads=0;
     const raw=await instrument(selector);
     // Report only source locations from failed instrumentation, not exception
     // messages, UI trees, raw fixture values, or the full output stream.
@@ -621,6 +638,11 @@ try{
         console.log("Verified one isolated Native text rejection, one authoritative send retry and one correctly targeted reaction.");
       }
       scopeReadGate?.verifyCompleted();
+      if(releaseVersionMode){
+        assert.ok(releaseVersionReads>0,"Actual Native ReleaseVersionGate must receive a real loopback policy");
+        console.log("Verified real localized Native "+releaseVersionMode+" release policy and contained download intent.");
+      }
+
       if(financeSummaryGate){
         assert.ok(await financeSummaryMark(3),"Exact Native Finance Summary recovery did not finish in the UI");
         financeSummaryGate.verifyCompleted();
@@ -708,6 +730,10 @@ try{
       if(gradeSaveGate)for(const stage of ["held","rejected","confirmed"]){
         const png=readFileSync(join("qa-artifacts/native-account","teacher-de-grade-save-retry-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native Gradebook retry capture");
+      }
+      if(releaseVersionMode)for(const locale of ["de","ar"]){
+        const png=readFileSync(join("qa-artifacts/native-account","release-gate-"+releaseVersionMode+"-"+locale+".png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact localized Native release policy capture");
       }
       if(financeSummaryGate)for(const stage of financeSummaryMode==="stale"?["ready","failed","recovered"]:["failed","recovered"]){
         const png=readFileSync(join("qa-artifacts/native-account","finance-de-summary-"+financeSummaryMode+"-"+stage+".png"));
