@@ -57,3 +57,17 @@ test('all 25 inherited dirty-edit Web callers are mapped to actual owners, never
     assert.ok(note.note.trim().length>30);
   }
 });
+
+test('Finance shell closure maps the exact 11 direct and 13 inherited associations without inventing scope evidence',()=>{
+  const plan=read('docs/superpowers/plans/native-ui-v3-task-registry.json');
+  const scope=read('docs/execution/v3-vertical-finance-caller-map.json');
+  assert.equal(scope.case,'UI-T03-09');
+  assert.equal(scope.mode,'selected-invoice-caller-mapping-only');
+  const rows=plan.consumer_bindings.filter(x=>x.case_ids.includes(scope.case));
+  for(const [key,direct,count] of [['direct',true,11],['inherited',false,13]]){
+    assert.equal(Object.keys(scope[key]).length,count);
+    assert.deepEqual(Object.keys(scope[key]).sort(),rows.filter(x=>x.direct_case_ids.includes(scope.case)===direct).map(x=>x.file_id).sort());
+    assert.ok(Object.values(scope[key]).every(note=>note.length>30));
+  }
+  assert.ok(scope.genuinelyRemaining.some(note=>note.includes('quick')));
+});

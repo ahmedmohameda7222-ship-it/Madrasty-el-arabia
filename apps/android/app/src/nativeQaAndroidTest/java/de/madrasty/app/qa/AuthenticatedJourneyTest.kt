@@ -1229,7 +1229,9 @@ class AuthenticatedJourneyTest {
         fun click(label:String){
             val target=hasClickAction() and hasText(label,substring=false) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
-            compose.onNode(target).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+            val action=compose.onNode(target)
+            if(!action.isDisplayed())action.performScrollTo()
+            action.assertIsDisplayed().assertIsEnabled().performClick()
         }
         try{
             compose.setContent {

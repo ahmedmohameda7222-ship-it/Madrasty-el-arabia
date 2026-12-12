@@ -1,0 +1,37 @@
+{
+  "case": "UI-T03-09",
+  "mode": "selected-invoice-caller-mapping-only",
+  "direct": {
+    "WU-013": "R166/R173 real WI/WA/WD primary navigation present in Finance browse and absent in the payment Task, never duplicated on caller restore.",
+    "WR-042": "Authorized academic oversight branch mounts AdminClassMonitor, not a selected-invoice caller. Existing read-only academic role evidence is separate.",
+    "WF-030": "Kasse & Bank visible authorized Finance route target preserved in actual Web report scope; its independent cashbook record/mutation proof is not payment caller proof.",
+    "WF-032": "Fee settings navigation is a separate capability-scoped browse owner. No change or new fee setting write is exercised or inferred by this task case.",
+    "WF-033": "Exact selected accounting period restored in WI/WA/WD actual financed caller; existing native period input and restore remain conditional on real caller entry, not inferred.",
+    "WF-034": "R166/R173 actual report-to-invoice secondary navigation and return active row verified across the three Web adapters; absent in the Task.",
+    "WF-036": "R166/R173 real authorized Finance Reports start preserves the selected period through actual route and invoice detail.",
+    "AK-042": "R143/R158 existing native payment form and guard verified in isolation. Real FinancePage browse versus active Task placement awaits R175 and 320 actual workspace.",
+    "AK-045": "Existing invoice and Back presentation owners; direct payment snapshots do not establish period and route restoration within the workspace.",
+    "AK-064": "R175 exact authorized Admin tab, family-grouped invoice root, real Alle Rechnungen, period and detail navigation; runtime result and 320 pending.",
+    "AK-088": "Observe its one selected authorized primary tab in browse and hidden root navigation in the real selected-invoice Task; do not infer alternate roles from shared source."
+  },
+  "inherited": {
+    "WU-003": "No full app settings escape is visible inside the active Web payment Task; separate relevant language-only Calendar proof is not finance caller evidence.",
+    "WR-024": "Bank setup is a separate editor/task without a selected invoice payment amount; its historical isolated held Bank action remains covered subject to its own gate.",
+    "WR-033": "Fee settings is a browse option, not an actual caller of selected-invoice RecordPayment in this fixture.",
+    "WR-034": "R166/R173 actual scoped Reports uses approved route and period; label/link continuity already verified on three true Web adapters.",
+    "WR-043": "Authorized cashbook/receipt routes are adjacent Finance navigation, not a chosen invoice caller until an actual supported entry is demonstrated.",
+    "WF-002": "Academic assessment selection is unrelated to Finance caller even if the global shell is shared; do not borrow its data evidence.",
+    "WF-029": "Bank configuration/step-up are separate authorization and task flows. No payment guard claim based on the unrelated Bank writer.",
+    "WF-035": "Report/index behavior is relevant only when the verified period/visible secondary navigation is the actual Finance caller.",
+    "WF-059": "Read-only Admin class monitor is not a Finance caller. Scope protection must remain independently verified.",
+    "WF-060": "Admin teaching overview is a different authorized domain, not a selected-invoice payment route.",
+    "AK-043": "Native Finance Reports may open invoices with existing scope, but the live starting actor/route must match before borrowing a caller snapshot.",
+    "AK-044": "Native InvoiceDetails has actual invoice-document and row quick-payment actions with separate prior route; the route path under test cannot be inferred from direct RecordPayment.",
+    "AK-046": "Native IssueInvoices creates a distinct scoped issuer review; this is not the selected issued-invoice payment being staged here."
+  },
+  "genuinelyRemaining": [
+    "R175 390 and the 320 authorized Compose workspace detail/hidden navigation/cancel/discard/exact original period proof.",
+    "R179 and remaining actual supported profiles: real row-local quick payment, original filtered list and selected period restore with no receipt. Prior invoice-detail return is not equivalent.",
+    "Native quick-row owner/caller not verified merely by source or by native detail Back; map evidence or add the narrow real variant."
+  ]
+}

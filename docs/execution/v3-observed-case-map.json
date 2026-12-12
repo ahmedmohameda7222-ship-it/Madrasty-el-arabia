@@ -7,7 +7,8 @@
     "vertical-picker": "docs/execution/v3-vertical-closure.md#closed-group-child--assessment-scope-selection-t06-05",
     "vertical-pending": "docs/execution/v3-vertical-closure.md#next-vertical-group-guarded-busy-and-media-exit-t04-05",
     "mapped-pull-threshold": "docs/execution/v3-vertical-closure.md#related-mapped-evidence-not-case-closure",
-    "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic"
+    "held-revoke": "docs/execution/v3-vertical-closure.md#verified-held-revocation-and-first-dense-roster-diagnostic",
+    "finance-shell-caller": "docs/execution/v3-vertical-closure.md#partial-finance-workspace-return-t03-09"
   },
   "branchClosed": {
     "UI-T06-05": "vertical-picker"
@@ -24,6 +25,7 @@
     "UI-T02-10": "legacy-r14",
     "UI-T03-01": "legacy-r14",
     "UI-T03-02": "legacy-r14",
+    "UI-T03-09": "finance-shell-caller",
     "UI-T03-10": "legacy-r14",
     "UI-T04-01": "legacy-r14",
     "UI-T04-04": "legacy-r15",
@@ -45,6 +47,7 @@
     "UI-T08-10": "mapped-pull-threshold",
     "UI-T08-12": "legacy-r14",
     "UI-T09-09": "legacy-r14",
+    "UI-T09-11": "held-revoke",
     "UI-T11-01": "legacy-r14",
     "UI-T11-02": "legacy-r14",
     "UI-T11-03": "legacy-r15-r20",
@@ -57,7 +60,6 @@
     "UI-T12-05": "legacy-r14",
     "UI-T12-06": "legacy-r14",
     "UI-T12-08": "legacy-r14",
-    "UI-T12-09": "legacy-r14",
-    "UI-T09-11": "held-revoke"
+    "UI-T12-09": "legacy-r14"
   }
 }
