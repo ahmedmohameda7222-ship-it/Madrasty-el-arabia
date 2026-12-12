@@ -169,9 +169,13 @@ test("B00 workflow binds exact requests to fixtures, job outputs and persona mat
     }
     assert.equal(result.status,0,id+" "+result.stderr);
     const expected=["baseline","native","compatibility","identity","motion","font","back","back_fallback","roster"].map(k=>k+"="+flags.includes(k));
+    if(flags.includes("native_v3"))expected.push("native_v3=true");
     assert.deepEqual(readFileSync(output,"utf8").trimEnd().split(/\r?\n/).sort(),
       [...expected,"back_apis="+JSON.stringify(flags.includes("back_fallback")?[35]:[32,35]),"web_roles="+JSON.stringify(expectedRoles)].sort(),id);
   }
+  check("native-auth-probe-01","native-auth-fixture-01",["native","native_v3"]);
+  check("native-auth-probe-01",existing);
+  check("native-cache-probe-01","native-auth-fixture-01");
   check("native-font-probe-01","native-font-fixture-01",["font"]);
   check("native-font-probe-02","native-font-fixture-01",["font"]);
   check("native-font-probe-02",motion);
@@ -258,3 +262,16 @@ for(const [gate,api,method,trace,fallback=false] of [
     }
   });
 }
+
+// The first live V3 registration must select the exact authenticated case, not a legacy method.
+test("live V3 notice-back binding selects the registered class and exact method",()=>{
+  const live=JSON.parse(readFileSync(new URL("./native-ui-v3-selection.json",import.meta.url),"utf8"));
+  const frozen=JSON.parse(readFileSync(new URL("../../docs/design/native-ui-acceptance-registry-v3.json",import.meta.url),"utf8"));
+  const key="UI-T04-06:guardian-notice-back-de";
+  assert.deepEqual(runnerModule.resolveV3NativeRun({QA_NATIVE_V3_CASE:key},live,frozen),{
+    className:"de.madrasty.app.qa.NativeV2JourneyTest",selected:["uiT0406GuardianNoticeBack"],
+    selector:"de.madrasty.app.qa.NativeV2JourneyTest#uiT0406GuardianNoticeBack",screenshotMinimum:4
+  });
+  assert.throws(()=>runnerModule.resolveV3NativeRun({QA_NATIVE_V3_CASE:key,QA_NATIVE_JOURNEY:nativeJourneys[0]},live,frozen));
+  assert.throws(()=>runnerModule.resolveV3NativeRun({QA_NATIVE_V3_CASE:"UI-T04-06:unbound"},live,frozen));
+});
