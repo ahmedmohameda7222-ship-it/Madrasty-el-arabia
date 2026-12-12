@@ -20,7 +20,7 @@
       "AK-034": "Native StartConversation is invoked from directory/academic callers before a voice composer opens. Existing authenticated media journey covers the destination, not a held POST /threads."
     },
     "additional-runtime-needed": {
-      "WF-024": "Thread options can open actual shared read-only gallery while a signed upload is held. Verify it stays in the same authorized thread without dismissing or releasing the upload. A working gallery outside the held scope is not equivalent."
+      "WF-024": "R160 exact desktop confirmed in-thread gallery open/close during actual signed upload, same authorized thread, unchanged media until release and one resulting delivery. Compact adapters still need their own reachable overlay proof."
     }
   }
 }

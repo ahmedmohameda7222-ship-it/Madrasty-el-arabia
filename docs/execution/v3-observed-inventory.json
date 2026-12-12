@@ -193,7 +193,17 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T04-05",
-      "detail": "R125 closed the native held session-expiry defect. Other exact live pending Calendar/Profile/Gradebook consumers and shell applicability remain distinct from proven payment/voice/discard/expiry."
+      "detail": "Three Web adapters pass held Profile, both Gradebook writes, Attendance open, both Calendar Back owners and real locale-only sheet. Desktop real internal Profile/gallery during voice upload passed. Other applicable adapters and Native/role/overlay closure remain; 12 inherited associations mapped separately."
+    },
+    {
+      "status": "known-missing-verification",
+      "id": "UI-T04-04",
+      "detail": "Actual dirty Gradebook browser Back, Attendance history, Profile/Payment explicit controls passed within known slices. Native system Gradebook key is distinct from toolbar, and inherited owner/applicable scene reconciliation is still partial."
+    },
+    {
+      "status": "known-missing-verification",
+      "id": "UI-T04-10",
+      "detail": "R159 all three exact Web adapters passed locale change during real Calendar day save, same route/draft/authority, one real authorized update and current Arabic completion. Other applicable drafts/scopes and Native language restoration still open."
     },
     {
       "status": "known-missing-verification",

@@ -159,6 +159,9 @@ class AuthenticatedJourneyTest {
     @Test fun nativeRoleProfileAdminArabic()=runRoleProfileVisualMatrix("admin","ar")
 
     private fun runRoleProfileVisualMatrix(selectedPrincipal:String?,selectedLanguage:String?){
+        val editorVariant=InstrumentationRegistry.getArguments().getString("editorVariant")
+        val systemProfileBack=editorVariant=="system-profile-back"
+        assertTrue(editorVariant==null||(systemProfileBack&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -208,6 +211,45 @@ class AuthenticatedJourneyTest {
                 val before=read()
                 val section=if(persona==Persona.Guardian)"guardian" else "staff"
                 val previous=before.getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")}
+                if(systemProfileBack){
+                    phase="$principal dirty Profile system Back"
+                    val actor=requireNotNull(model.session).actor
+                    fun assertUnchanged(){
+                        val now=read()
+                        assertEquals(previous,now.getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")})
+                        assertEquals(before.getJSONObject(section).optInt("revision",-1),now.getJSONObject(section).optInt("revision",-1))
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    val edit=hasClickAction() and hasText("Bearbeiten",substring=false)
+                    click("Bearbeiten")
+                    val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
+                    val staged="+491700009993"
+                    assertTrue(previous!=staged)
+                    phone.performScrollTo().performClick().performTextReplacement(staged)
+                    phone.assertTextContains(staged).assertIsFocused()
+                    compose.onNodeWithTag("workspace-account-menu").assertDoesNotExist()
+                    awaitFocusedImeHidden()
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    compose.waitUntil(15_000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
+                    compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertTextContains("Abbrechen").performClick()
+                    phone.performScrollTo().assertTextContains(staged).assertIsFocused()
+                    assertUnchanged()
+                    captureProfile("guardian-de-light-profile-system-back-kept")
+                    awaitFocusedImeHidden()
+                    click("Zurück")
+                    compose.onNodeWithTag("profile-discard-confirm").assertIsDisplayed().assertIsEnabled().performClick()
+                    compose.onNode(edit).assertIsDisplayed()
+                    assertUnchanged()
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    compose.waitUntil(15_000){compose.onAllNodesWithTag("workspace-account-menu").fetchSemanticsNodes().size==1}
+                    compose.runOnIdle{
+                        assertEquals(WorkspacePage.Tabs,nav.value.page)
+                        assertEquals(SchoolTab.Home,nav.value.tab)
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    captureProfile("guardian-de-light-profile-system-back-caller")
+                    return
+                }
                 click("Bearbeiten")
                 // Capability-only/root Admin intentionally starts without a staff
                 // record or personal display name. Populate the required name

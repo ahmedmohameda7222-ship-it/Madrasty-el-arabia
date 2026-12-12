@@ -18,19 +18,19 @@
     "UI-T04-05": {
       "observed": {
         "WF-013": "R102 actual WI and R149 exact WA/WD dual-role Teacher sheet Open preserve the current role while pending, no persona write/early authoritative sheet, then one real Open.",
-        "WF-018": "R63/R71/R74/R118 real protected recording, signed upload, explicit Back/directory/sibling as available; recipient playback from one authorized send.",
+        "WF-018": "R63/R71/R74/R118 real protected recording, signed upload, explicit Back/directory/sibling as available; recipient playback from one authorized send. R160 actual WD internal Profile navigation remained blocked during recording and held PUT; source gallery allowed within the same authorized thread without dismissing or releasing the upload.",
         "WF-020": "R90/R94 real supported discard and R98 actual WebKit session expiry during held signed PUT.",
         "WF-042": "R111/R115 exact simple/advanced held payment on all three adapters, and R88 real Web expired pending receipt.",
         "AK-025": "R97 actual wide sibling and Back protected while recording/upload, then one authoritative send.",
         "AK-027": "R100 explicit discard and R125 real expired authority during held signed PUT, sign-in capture and unchanged history.",
-        "AK-049": "R64/R68 real basic and advanced pending payment both emulator widths with one authoritative completion."
+        "AK-049": "R64/R68 real basic and advanced pending payment both emulator widths with one authoritative completion.",
+        "WU-003": "R159 actual WD/WA/WI language-only sheet stays in same Calendar day/draft while exact held PUT awaits, then one real Arabic-labeled result and authorized Back. Not an account, persona or route-changing settings exit."
       },
       "open": {
-        "WU-003": "Exact R156 WA/WD/WI held Calendar preserved actual sheet/draft through language change, but success after the allowed one PUT was improperly German in Arabic (three audited RED archives). Scoped current-locale success presentation retest pending. Other settings/role not inferred.",
         "WU-013": "R102 role menu and WI/WA/WD busy exits scoped; exact per-consumer and variant map remains.",
         "WF-007": "R134 actual desktop held authorized bulk Save passed, both available exits blocked, untouched authority until one zero saved and second pupil ungraded. R139 actual WA and R144 compiled WI also pass bulk pending. R145 WD and R148 actual WA/compiled WI verified separate individual-feedback PATCH protects both supported exits and writes only the intended pupil once; unchanged other pupil and score.",
         "WF-056": "R132 WD, R137 WA and R141 compiled trusted WI held live Profile PATCH all kept the stage and shell after Back; one authorized exact write and allowed exit after release. Other supported profile owners not assumed from the Guardian scope.",
-        "WF-061": "R131/R137 real weekdays modal Escape/Close/Cancel/Save protected all three Web adapters. R153 verified real nonmodal date-exception PUT on WA/WD/WI, supported Back blocked and exactly one authoritative save. Calendar language-only action and other real modal button applicability stay separate.",
+        "WF-061": "R131/R137 real weekday modal Escape/Close/Cancel/Save protected 3 Web adapters. R153/R159 actual nonmodal date-exception PUT on WA/WD/WI blocked Back and exactly one authority change, retained locale and Arabic completion. Other actual modal action owners and documented outcomes are separate.",
         "AK-064": "Pending native workspace Back proved in the exact task slices only. Relevant hook and authority reset remain unqualified until real expiry and other applicability match."
       }
     }
