@@ -1,5 +1,8 @@
 package de.madrasty.app.attendance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
+import de.madrasty.app.ui.SkeletonShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -224,7 +227,7 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
     }
     if(child==null)TextButton(enabled=draft.valid,onClick={active=draft;retry++}){Text(stringResource(R.string.history_filter))}
     val language=LocalConfiguration.current.locales[0].language
-    AsyncSurface(state){page->
+    AsyncSurface(state,SkeletonShape.Records){page->
         if(child!=null)page.data.summary?.let{summary->FamilyAttendanceSummary(summary,active.status){status->draft=draft.copy(status=status);active=active.copy(status=status)}}
         if(page.data.preliminary.isNotEmpty()){
             Text(stringResource(R.string.history_preliminary),style=MaterialTheme.typography.titleMedium)
@@ -318,7 +321,7 @@ private fun AttendanceRecordHistory(model:IdentityViewModel,id:String){
     var reload by remember{mutableStateOf(0)}
     var state by remember(model.attendanceNetworkRevision){mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading())}
     LaunchedEffect(reload,model.attendanceNetworkRevision){state=loadAccountSurface({reload++}){model.timetableObject("$path/history")}}
-    AsyncSurface(state){value->
+    AsyncSurface(state,SkeletonShape.Detail){value->
         val row=value.getJSONObject("row")
         Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleLarge)
         Text(isolate(value.getString("schoolDate")))
@@ -352,6 +355,7 @@ private fun HistoryCorrectionEditor(model:IdentityViewModel,path:String,value:JS
     if(value.getBoolean("canCorrect"))TextButton(onClick={start(HistoryEdit.Correction)}){Text(stringResource(R.string.history_correct))}
     if(value.getBoolean("canCancel"))TextButton(onClick={start(HistoryEdit.CancelDay)}){Text(stringResource(R.string.history_cancel_day))}
     val active=mode?:return
+    ActiveTask()
     if(active==HistoryEdit.Correction){
         historyStatuses.filterKeys{it!="cancelled"&&it!=row.optString("status")&&(!cancelled||it!="absent_unexcused")}.forEach{(status,label)->
             FilterChip(selection==status,onClick={selection=status;preview=null},label={Text(stringResource(label))})
@@ -368,7 +372,7 @@ private fun HistoryCorrectionEditor(model:IdentityViewModel,path:String,value:JS
     preview?.let{review->
         Text(isolate(review.body.getString("reason")))
         historyStatuses[review.body.optString("status")]?.let{Text(stringResource(it))}
-        Submit(true,review.label){
+        SchoolSubmit(true,review.label){
             try{
                 model.schoolCommand(attempts,review.endpoint,"POST",review.body)
                 mode=null;reason="";selection="";preview=null

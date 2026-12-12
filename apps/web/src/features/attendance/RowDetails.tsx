@@ -1,6 +1,7 @@
 "use client";
 
-import { NativeChoiceRow, NativeSurface } from "../../ui/NativeControls";
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeButton, NativeChoiceRow, NativeSurface } from "../../ui/NativeControls";
 import { useEffect, useState } from "react";
 import { attendanceRowDetail, type AttendanceRow, type Locale } from "@madrasty/contracts";
 import { ApiResponseError } from "@/api/client";
@@ -56,11 +57,12 @@ export function RowDetails({locale,id,markable,changed,revision}:{
   if(!open)return <button className="plain-button" type="button" onClick={()=>setOpen(true)}>{text.details}</button>;
   return <section className="auth-card auth-form">
     <button type="button" className="plain-button" disabled={pending} onClick={close}>{common.close}</button>
-    <TimetableRead locale={locale} result={details}>{({row,excuseReason})=><>
+    <TimetableRead locale={locale} result={details} shape="detail">{({row,excuseReason})=><>
       {(excuseReason||row.locked)&&<NativeSurface>
         {excuseReason?<><h4>{text.reason}</h4><p><bdi>{excuseReason}</bdi></p></>:<p>{text.protected}</p>}
       </NativeSurface>}
       {markable&&!row.confirmedArrivalAt&&<>
+        {picked&&<ActiveTask/>}
         <fieldset disabled={pending}>
           <legend>{text.arrival}</legend>
           {(["present","late"] as const).map((status)=><NativeChoiceRow key={status} kind="radio" name={`arrival-${id}`} checked={picked===status}
@@ -68,8 +70,8 @@ export function RowDetails({locale,id,markable,changed,revision}:{
         </fieldset>
         {picked&&review!==row.revision&&<button type="button" className="plain-button" disabled={pending}
           onClick={()=>setReview(row.revision)}>{text.arrival}</button>}
-        {picked&&review===row.revision&&<button type="button" className="primary-button" disabled={pending}
-          onClick={()=>void submit(picked,review)}>{text.confirm}</button>}
+        {picked&&review===row.revision&&<NativeButton variant="primary" busy={pending} busyLabel={common.pending}
+          onClick={()=>void submit(picked,review)}>{text.confirm}</NativeButton>}
       </>}
       {row.confirmedArrivalAt&&<p>{text.recorded}</p>}
       {message&&<p role={message.error?"alert":"status"}>{message.text}</p>}

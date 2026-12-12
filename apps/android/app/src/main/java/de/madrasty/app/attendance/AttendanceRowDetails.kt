@@ -1,5 +1,8 @@
 package de.madrasty.app.attendance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
+import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.layout.Column
 import de.madrasty.app.ui.PolishRow
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +48,7 @@ internal fun AttendanceRowDetails(model:IdentityViewModel,id:String,markable:Boo
     if(!open)TextButton(onClick={open=true}){Text(stringResource(R.string.attendance_row_details))}
     else Column{
         TextButton(onClick={open=false;picked=null;review=null;stale=false}){Text(stringResource(R.string.close))}
-        AsyncSurface(detail){ data->
+        AsyncSurface(detail,SkeletonShape.Detail){ data->
             val row=data.getJSONObject("row")
             val current=row.getInt("revision")
             if(!data.isNull("excuseReason")){
@@ -59,8 +62,9 @@ internal fun AttendanceRowDetails(model:IdentityViewModel,id:String,markable:Boo
                 }
                 val option=picked
                 if(option!=null){
+                    ActiveTask()
                     if(review!=current) TextButton(onClick={review=current;stale=false}){Text(stringResource(R.string.attendance_actual))}
-                    else Submit(true,R.string.attendance_actual_save,success=null){
+                    else SchoolSubmit(true,R.string.attendance_actual_save,success=null){
                         try{
                             val result=model.schoolCommand(attempts,"$path/confirm-arrival","POST",
                                 JSONObject().put("status",option).put("revision",current).put("confirm",true))

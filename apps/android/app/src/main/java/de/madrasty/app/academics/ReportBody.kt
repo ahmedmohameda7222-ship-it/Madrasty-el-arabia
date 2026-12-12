@@ -188,7 +188,7 @@ private fun ReportValue(label:String,value:String){
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=16.dp,vertical=10.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
         Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
-        Text(isolate(value),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+        Text(isolate(value),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings="tnum"),textAlign=androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 private fun pointSummary(total:JSONObject,number:NumberFormat)=if(total.getInt("count")==0)"—" else
