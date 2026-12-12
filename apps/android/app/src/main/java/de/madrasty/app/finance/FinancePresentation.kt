@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.PolishModalSheet
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
@@ -152,7 +152,7 @@ internal fun ParentInvoiceRow(item:JSONObject,onClick:()->Unit){
 }
 
 @Composable
-internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
+internal fun FinanceMonthPicker(value:String,defaultPeriod:String?=null,onChange:(String)->Unit){
     val locale=LocalConfiguration.current.locales[0]
     val selected=runCatching{YearMonth.parse(value)}.getOrNull()
     // Resolve labels in the owning screen's locale, not the separate dialog window.
@@ -167,9 +167,13 @@ internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
             Text(selected?.format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))?:allMonthsLabel)
         }
     }
-    if(open)AlertDialog(onDismissRequest={open=false},title={Text(chooseLabel)},text={
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            TextButton(onClick={open=false;onChange("")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("finance-month-reset")){Text(allMonthsLabel)}
+    if(open)PolishModalSheet(onDismiss={open=false}){
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically){
+                Text(chooseLabel,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                TextButton(onClick={open=false},modifier=Modifier.heightIn(min=48.dp)){Text(closeLabel)}
+            }
+            if(defaultPeriod==null)TextButton(onClick={open=false;onChange("")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("finance-month-reset")){Text(allMonthsLabel)}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                 TextButton(enabled=year>1,onClick={year--}){Text("−")}
                 Text(year.toString(),style=MaterialTheme.typography.titleLarge)
@@ -183,7 +187,7 @@ internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
                             FilterChip(
                                 selected = current,
                                 onClick = { open = false; onChange(YearMonth.of(year, month.value).toString()) },
-                                modifier = Modifier.weight(1f).testTag("finance-month-choice-"+month.value),
+                                modifier = Modifier.weight(1f).heightIn(min=48.dp).testTag("finance-month-choice-"+month.value),
                                 leadingIcon = if (current) { { androidx.compose.material3.RadioButton(selected = true, onClick = null) } } else null,
                                 label = { Text(month.getDisplayName(TextStyle.SHORT, locale)) },
                             )
@@ -192,7 +196,7 @@ internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
                 }
             }
         }
-    },confirmButton={TextButton(onClick={open=false}){Text(closeLabel)}})
+    }
 }
 
 // Match the web payer filter: the authorized invoice list, not the general
@@ -210,10 +214,12 @@ internal fun FinanceScopePicker(model:IdentityViewModel,student:String?,onChange
     PolishGroup{
         PolishRow(title=title,subtitle=selectedName,onClick={open=true})
     }
-    if(open)AlertDialog(
-        onDismissRequest={open=false},title={Text(title)},
-        text={
-            Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState())){
+    if(open)PolishModalSheet(onDismiss={open=false}){
+        Column(Modifier.fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState())){
+            Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically){
+                Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                TextButton(onClick={open=false},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.close))}
+            }
                 PolishRow(title=all,selected=student==null,onClick={onChange(null);open=false})
                 academicPages(model,"/finance/invoices?limit=100",model.attendanceNetworkRevision){
                     rows->rows.distinctBy{it.getString("studentId")}.forEach{item->
@@ -222,8 +228,6 @@ internal fun FinanceScopePicker(model:IdentityViewModel,student:String?,onChange
                         PolishRow(title=isolate(item.getString("studentName")),selected=student==id,onClick={onChange(id);open=false})
                     }
                 }
-            }
-        },
-        confirmButton={TextButton(onClick={open=false}){Text(stringResource(R.string.close))}}
-    )
+        }
+    }
 }

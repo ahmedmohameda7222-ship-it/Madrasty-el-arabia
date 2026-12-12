@@ -1,5 +1,9 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
+import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +51,7 @@ private const val bankPath="/finance/bank"
 
 @Composable
 internal fun BankSettings(model:IdentityViewModel,close:()->Unit){
+    ActiveTask()
     var refresh by remember{mutableIntStateOf(0)}
     var state by remember{mutableStateOf<String?>(null)}
     val read=academicRead(bankPath,refresh){model.bankObject(it)}
@@ -56,7 +61,7 @@ internal fun BankSettings(model:IdentityViewModel,close:()->Unit){
         TextButton(onClick=close){Text(stringResource(R.string.back))}
         Text(stringResource(R.string.finance_bank),style=MaterialTheme.typography.headlineMedium)
         state?.let{Text(stringResource(R.string.finance_bank_saved)+" · "+isolate(it))}
-        AsyncSurface(read){value->
+        AsyncSurface(read,SkeletonShape.Settings){value->
             key(value.getInt("revision")){
                 BankEditor(model,value,refresh={refresh++},saved={state=it;refresh++})
             }
@@ -76,6 +81,7 @@ private fun BankEditor(model:IdentityViewModel,settings:JSONObject,refresh:()->U
     var commandId by remember{mutableStateOf<String?>(null)}
     var password by remember{mutableStateOf("")}
     var pending by remember{mutableStateOf(false)}
+    var runningLabel by remember{mutableStateOf(R.string.finance_bank_apply)}
     var message by remember{mutableStateOf<Int?>(null)}
     val scope=rememberCoroutineScope()
 
@@ -120,30 +126,38 @@ private fun BankEditor(model:IdentityViewModel,settings:JSONObject,refresh:()->U
             modifier=Modifier.fillMaxWidth(), label={Text(stringResource(R.string.finance_iban))},
             textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),
         )
-        Button(enabled=!pending&&name.isNotBlank()&&iban.isNotBlank(),onClick={
+        SchoolButton(stringResource(R.string.finance_bank_review),enabled=name.isNotBlank()&&iban.isNotBlank(),
+            variant=SchoolButtonVariant.Primary,busy=pending,reserveBusy=true,onClick={
             run{
                 val input=JSONObject().put("beneficiary",name).put("iban",iban).put("revision",settings.getInt("revision"))
                 proposal=model.bankObject("$bankPath/preview",input,"POST")
                 resetVerification()
             }
-        }){Text(stringResource(if(pending)R.string.pending else R.string.finance_bank_review))}
+        })
         return
     }
     Text(stringResource(R.string.finance_bank_review),style=MaterialTheme.typography.titleLarge)
     Text(stringResource(R.string.finance_beneficiary)+" · "+isolate(reviewed.getString("beneficiary")))
     Text(stringResource(R.string.finance_iban)+" · "+isolate(groupedIban(reviewed.getString("iban"))))
     if(proof==null)PasswordField(password,{password=it.take(1024)},R.string.password_current,!pending)
-        Button(enabled=!pending&&(proof!=null||password.isNotEmpty()),onClick={run{
-            val verified=proof?:kotlin.run {
-                val credentials=JSONObject(reviewed.toString()).put("currentPassword",password)
-                password=""
-                model.bankObject("$bankPath/step-up",credentials,"POST").getString("stepUpProof").also{proof=it}
+    SchoolButton(
+        stringResource(if(pending)runningLabel else if(proof==null)R.string.finance_bank_apply else R.string.retry),
+        enabled=proof!=null||password.isNotEmpty(),variant=SchoolButtonVariant.Primary,busy=pending,reserveBusy=true,
+        onClick={
+            runningLabel=if(proof==null)R.string.finance_bank_apply else R.string.retry
+            run {
+                val verified=proof?:kotlin.run {
+                    val credentials=JSONObject(reviewed.toString()).put("currentPassword",password)
+                    password=""
+                    model.bankObject("$bankPath/step-up",credentials,"POST").getString("stepUpProof").also{proof=it}
+                }
+                val input=JSONObject(reviewed.toString()).put("stepUpProof",verified)
+                val id=commandId?:UUID.randomUUID().toString().also{commandId=it}
+                val response=model.bankObject(bankPath,input,"PUT",id)
+                proposal=null;resetVerification();saved(response.getString("maskedIban"))
             }
-            val input=JSONObject(reviewed.toString()).put("stepUpProof",verified)
-            val id=commandId?:UUID.randomUUID().toString().also{commandId=it}
-            val response=model.bankObject(bankPath,input,"PUT",id)
-            proposal=null;resetVerification();saved(response.getString("maskedIban"))
-        }}){Text(stringResource(if(pending)R.string.pending else if(proof==null)R.string.finance_bank_apply else R.string.retry))}
+        },
+    )
     TextButton(enabled=!pending,onClick={proposal=null;resetVerification();message=null}){
         Text(stringResource(R.string.publish_edit))
     }

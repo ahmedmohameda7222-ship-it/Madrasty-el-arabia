@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.SkeletonShape
 import android.net.Uri
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Button
@@ -29,7 +30,7 @@ internal fun FamilyFinanceScreen(
 ){
     val settings=academicRead("/finance/billing-options",0){model.financeObject(it)}
     FinancePage(R.string.family_finance,close){
-        AsyncSurface(settings){options->
+        AsyncSurface(settings,SkeletonShape.Settings){options->
             val defaultPeriod=options.getString("schoolMonth")
             val period=filters.period?:defaultPeriod
             val query=filters.query
@@ -39,7 +40,7 @@ internal fun FamilyFinanceScreen(
                 TextButton(onClick={allInvoices(family,period,"open")},enabled=validBillingMonth(period)){Text(stringResource(R.string.family_finance_open))}
                 automatic?.let{TextButton(onClick=it){Text(stringResource(R.string.family_finance_automatic))}}
             }
-            Field(R.string.fee_month,period){filters.changePeriod(financeDigits(it).take(7))}
+            FinanceMonthPicker(period,defaultPeriod=defaultPeriod,onChange=filters::changePeriod)
             if(validBillingMonth(period)){
                 if(family==null){
                     Field(R.string.family_finance_search,filters.search,edit=filters::editSearch)
@@ -56,7 +57,7 @@ internal fun FamilyFinanceScreen(
                 }else{
                     val path="/finance/families/"+Uri.encode(family)+"?period=$period"+(after?.let{"&childCursor="+Uri.encode(it)}?:"")
                     val detail=academicRead(path,model.attendanceNetworkRevision){model.financeObject(it)}
-                    AsyncSurface(detail){item->
+                    AsyncSurface(detail,SkeletonShape.Records){item->
                         Text(familyLabel(item),style=MaterialTheme.typography.titleLarge)
                         Text(stringResource(R.string.family_finance_children,item.getInt("childCount")))
                         FamilyFinanceTotals(item,true)
@@ -99,6 +100,6 @@ private fun FamilyFinanceTotals(item:JSONObject,full:Boolean){
     totals.forEach{total->
         val currency=total.getString("currency")
         if(full)Text(stringResource(R.string.family_finance_total,financeMoney(total.getLong("issuedMinor"),currency),financeMoney(total.getLong("allocatedMinor"),currency)))
-        Text(stringResource(R.string.family_finance_balance,financeMoney(total.getLong("balanceMinor"),currency),total.getInt("openCount")),style=MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.family_finance_balance,financeMoney(total.getLong("balanceMinor"),currency),total.getInt("openCount")),style=MaterialTheme.typography.titleMedium.copy(fontFeatureSettings="tnum"))
     }
 }

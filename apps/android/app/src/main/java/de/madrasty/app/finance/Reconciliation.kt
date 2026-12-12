@@ -1,5 +1,9 @@
 package de.madrasty.app.finance
 
+import androidx.compose.runtime.key
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.SkeletonRegion
+import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -42,18 +46,22 @@ internal fun Reconciliation(model: IdentityViewModel, initial: String?, canPost:
             }
         }
         val filter = if (state.isEmpty()) "" else "&state=$state"
-        academicPages(model, "/finance/receipts?limit=25$filter", model.attendanceNetworkRevision) { rows ->
-            for (row in rows) {
-                HorizontalDivider()
-                val currency = row.getString("currency")
-                FinanceRecordRow(
-                    title = isolate(row.getString("receiptNumber")),
-                    subtitle = isolate(row.getString("receivedDate")) + " · " + stringResource(receiptMethodLabel(row.getString("method"))),
-                    amount = financeMoney(row.getLong("amountMinor"), currency),
-                    status = stringResource(receiptStateLabel(row.getString("state"))),
-                    onClick = { open(row.getString("id")) },
-                )
-                if (row.getLong("remainderMinor") > 0) Text(stringResource(R.string.receipt_remainder) + " · " + financeMoney(row.getLong("remainderMinor"), currency))
+        SkeletonRegion(SkeletonShape.Records) {
+            academicPages(model, "/finance/receipts?limit=25$filter", model.attendanceNetworkRevision) { rows ->
+                if(rows.isNotEmpty())PolishGroup {
+                rows.forEachIndexed { index,row -> key(row.getString("id")) {
+                    if(index>0)HorizontalDivider()
+                    val currency = row.getString("currency")
+                    FinanceRecordRow(
+                        title = isolate(row.getString("receiptNumber")),
+                        subtitle = isolate(row.getString("receivedDate")) + " · " + stringResource(receiptMethodLabel(row.getString("method"))),
+                        amount = financeMoney(row.getLong("amountMinor"), currency),
+                        status = stringResource(receiptStateLabel(row.getString("state"))),
+                        onClick = { open(row.getString("id")) },
+                    )
+                    if (row.getLong("remainderMinor") > 0) Text(stringResource(R.string.receipt_remainder) + " · " + financeMoney(row.getLong("remainderMinor"), currency))
+                } }
+                }
             }
         }
         }

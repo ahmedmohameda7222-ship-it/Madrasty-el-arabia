@@ -1,5 +1,7 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +25,7 @@ import java.time.YearMonth
 
 @Composable
 internal fun StopRequest(model: IdentityViewModel, student: String?, open: (String) -> Unit, updated: () -> Unit) {
+    ActiveTask()
     val options = academicRead("/enrollment-stops/options", 0) { model.financeObject(it) }
     Text(stringResource(R.string.stop_new_request), style = MaterialTheme.typography.titleLarge)
     AsyncSurface(options) {
@@ -58,7 +61,7 @@ private fun RequestForm(model: IdentityViewModel, initial: String?, todayMonth: 
         StopMonths(todayMonth, begins, ends)
         Text(stringResource(R.string.stop_next_month_only))
     }
-    Submit(chosen != null && begins != null && ends != null, R.string.stop_submit, success = null) {
+    SchoolSubmit(chosen != null && begins != null && ends != null, R.string.stop_submit, success = null) {
         val proposal = JSONObject().put("studentId", chosen).put("lastAttendanceMonth", todayMonth)
             .put("duration", "one_month").put("reason", "Teilnahmepause")
         val result = model.schoolCommand(attempts, "/enrollment-stops", "POST", proposal)

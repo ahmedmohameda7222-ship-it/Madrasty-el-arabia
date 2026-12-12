@@ -1,5 +1,7 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -112,6 +114,7 @@ private fun ReviewDocument(
 
 @Composable
 private fun RefundEditor(model: IdentityViewModel, review: JSONObject, receipt: String, available: Long, updated: (Int) -> Unit) {
+    ActiveTask()
     val currency = review.getString("currency")
     var reference by remember(receipt) { mutableStateOf("") }
     var date by remember(receipt) { mutableStateOf("") }
@@ -125,7 +128,7 @@ private fun RefundEditor(model: IdentityViewModel, review: JSONObject, receipt: 
         Text(isolate(prepared.getString("externalRefundRef")) + " · " + isolate(prepared.getString("refundedDate")))
         Text(financeMoney(prepared.getLong("amountMinor"), currency))
         TextButton(onClick = { preview = null }) { Text(stringResource(R.string.fee_edit)) }
-        Submit(true, R.string.receipt_confirm, success = null) {
+        SchoolSubmit(true, R.string.receipt_confirm, success = null) {
             try {
                 model.schoolCommand(attempts, "/finance/stop-reviews/${review.getString("id")}/refunds", "POST", prepared)
                 updated(R.string.stop_refund_saved)
@@ -153,6 +156,7 @@ private fun RefundEditor(model: IdentityViewModel, review: JSONObject, receipt: 
 private fun ResolutionEditor(
     model: IdentityViewModel, review: JSONObject, funds: List<JSONObject>, evidence: List<JSONObject>, updated: (Int) -> Unit,
 ) {
+    ActiveTask()
     val currency = review.getString("currency")
     val refunds = evidence.filter { it.getString("kind") == "refund" }.map { it.getString("id") }.toSet()
     var retain by remember { mutableStateOf(false) }
@@ -170,7 +174,7 @@ private fun ResolutionEditor(
         Text(isolate(prepared.getString("reason")))
         if (!retain) for (proof in evidence.filter { it.getString("id") in selected }) Text(proofLabel(proof, currency))
         TextButton(onClick = { preview = null }) { Text(stringResource(R.string.fee_edit)) }
-        Submit(true, R.string.stop_confirm_resolution, success = null) {
+        SchoolSubmit(true, R.string.stop_confirm_resolution, success = null) {
             try {
                 val result = model.schoolCommand(attempts, "/finance/stop-reviews/${review.getString("id")}", "PATCH", prepared)
                 updated(reviewStates.getValue(result.getString("state")))

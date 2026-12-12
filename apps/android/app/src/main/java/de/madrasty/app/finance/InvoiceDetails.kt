@@ -1,5 +1,7 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.ui.SkeletonRegion
 import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.layout.Arrangement
@@ -248,6 +250,7 @@ private fun InvoiceCorrectionPanel(model: IdentityViewModel, item: JSONObject, o
     val attempts = remember { mutableMapOf<String, Pair<String, String>>() }
     TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.finance_invoice_correction)) }
     if (!expanded) return
+    if(options.optBoolean("canCancel")||options.optBoolean("canReissue"))ActiveTask()
     options.optString("reason").takeIf { !options.isNull("reason") && it.isNotBlank() }?.let { Text(isolate(it)) }
     options.optString("replacementId").takeIf { !options.isNull("replacementId") && it.isNotBlank() }?.let { id ->
         TextButton(onClick = { openInvoice(id) }) { Text(stringResource(R.string.finance_replacement_open)) }
@@ -255,7 +258,7 @@ private fun InvoiceCorrectionPanel(model: IdentityViewModel, item: JSONObject, o
     if (options.optBoolean("canCancel")) {
         Text(stringResource(R.string.finance_cancel_hint))
         Field(R.string.receipt_reason, reason) { reason = it.take(500) }
-        Submit(reason.trim().length >= 3, R.string.finance_cancel_invoice, success = null) {
+        SchoolSubmit(reason.trim().length >= 3, R.string.finance_cancel_invoice, success = null) {
             model.schoolCommand(attempts, "/finance/invoices/${item.getString("id")}/corrections", "POST",
                 JSONObject().put("kind", "cancel").put("revision", item.getInt("revision")).put("reason", reason.trim()))
             refresh()
@@ -263,7 +266,7 @@ private fun InvoiceCorrectionPanel(model: IdentityViewModel, item: JSONObject, o
     }
     if (options.optBoolean("canReissue")) {
         Text(stringResource(R.string.finance_reissue_hint))
-        Submit(true, R.string.finance_reissue_invoice, success = null) {
+        SchoolSubmit(true, R.string.finance_reissue_invoice, success = null) {
             val result = model.schoolCommand(attempts, "/finance/invoices/${item.getString("id")}/corrections", "POST",
                 JSONObject().put("kind", "reissue").put("revision", item.getInt("revision")))
             openInvoice(result.getString("id"))

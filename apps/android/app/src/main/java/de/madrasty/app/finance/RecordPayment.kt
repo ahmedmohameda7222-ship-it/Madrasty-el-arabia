@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.ActiveTask
 import android.net.Uri
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +43,7 @@ import java.util.UUID
 internal fun RecordPayment(
     model: IdentityViewModel, invoiceId: String?, openReceipt: (String) -> Unit, openQueue: () -> Unit, close: () -> Unit,
 ) {
+    ActiveTask()
     var pending by remember(invoiceId) { mutableStateOf(false) }
     FinancePage(R.string.receipt_record, { if (!pending) close() }) {
         if(invoiceId == null) TextButton(enabled = !pending, onClick = openQueue) { Text(stringResource(R.string.receipt_queue)) }
