@@ -1,6 +1,8 @@
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {test} from 'node:test';
 import {nativeJourneys} from '../native/native-shards.mjs';
 import {androidMatrix,getOrdinaryJourney} from './android-selection.mjs';
@@ -758,4 +760,28 @@ test('native release policy runs only two public update modes at each required w
   const a=androidMatrix('release-version-state').include;
   assert.deepEqual(a,[320,390].flatMap(width=>['uiT1205NativeOptionalUpdateKeepsActualLocalizedSignIn','uiT1205NativeMandatoryUpdateGatesActualLocalizedSignIn'].map(journey=>({width,journey}))));
   assert.match(jobs['recording-checkpoint'].if,/mode == 'release-version-state'/);
+});
+
+test('Android Finance closure routes by commit subject only and refuses unknown scoped markers', async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select').run;
+  const launch=(marker,mode='')=>{
+    const dir=mkdtempSync(join(tmpdir(),'android-selection-'));
+    const output=join(dir,'outputs');
+    try {
+      const result=spawnSync('bash',['-c',select],{
+        env:{...process.env,PUSH_MARKER:marker,MODE:mode,GITHUB_OUTPUT:output},encoding:'utf8',
+      });
+      return {...result,outputs:result.status===0?readFileSync(output,'utf8'):''};
+    } finally { rmSync(dir,{recursive:true,force:true}); }
+  };
+  const result=launch('V3_ANDROID_FINANCE_RETRY_CLOSURES\n\nOne build, six distinct journeys.');
+  assert.equal(result.status,0,result.stderr);
+  const outputs=Object.fromEntries(result.outputs.trim().split('\n').map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]));
+  assert.deepEqual(JSON.parse(outputs.ordinary).include,[]);
+  assert.deepEqual(JSON.parse(outputs.authenticated).include,[
+    ...androidMatrix('finance-summary-recovery').include,...androidMatrix('partial-auth-payment-both').include,
+  ]);
+  assert.equal(launch('V3_ANDROID_WRONG_UNREGISTERED_MARKER').status,2);
+  assert.equal(launch('V3_ANDROID_WRONG_UNREGISTERED_MARKER','full').status,0);
 });

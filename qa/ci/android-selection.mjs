@@ -138,6 +138,7 @@ export function androidMatrix(kind){
   const financeSummaryRecovery=[320,390].flatMap(width=>
     [optionalNativeJourneys.financeSummaryCold,optionalNativeJourneys.financeSummaryStale].map(journey=>({width,journey})));
   if(kind==='finance-summary-recovery')return {include:financeSummaryRecovery};
+  if(kind==='finance-retry-closures')return {include:[...financeSummaryRecovery,...paymentRetry]};
   const distinctGuardianSwitch=[320,390].map(width=>({width,journey:optionalNativeJourneys.distinctGuardianSwitch}));
   if(kind==='distinct-guardian-switch')return {include:distinctGuardianSwitch};
   const guardianBrowseAnchor=[320,390].map(width=>({width,journey:optionalNativeJourneys.guardianBrowseAnchor}));

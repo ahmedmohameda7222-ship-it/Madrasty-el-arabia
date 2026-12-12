@@ -63,6 +63,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          PUSH_MARKER=${PUSH_MARKER%%$'\n'*}
           if [[ -z "$MODE" ]]; then
             case "$PUSH_MARKER" in
               V3_ANDROID_ORDINARY_320_BATCH|V3_ANDROID_ORDINARY_320_OUTLINE_RETRY|V3_ANDROID_ORDINARY_320_ATTENDANCE_RETRY) MODE=legacy-320-batch ;;
@@ -103,7 +104,7 @@ jobs:
               V3_ANDROID_INDIVIDUAL_GRADE_SAVE_RETRY|V3_ANDROID_GRADE_SAVE_320|V3_ANDROID_GRADE_SAVE_390) MODE=individual-grade-save-retry ;;
               V3_ANDROID_GUARDIAN_BROWSE_ANCHOR_320) MODE=guardian-browse-anchor-320 ;;
               V3_ANDROID_DISTINCT_GUARDIAN_SWITCH) MODE=distinct-guardian-switch ;;
-              V3_ANDROID_FINANCE_SUMMARY_RECOVERY_390|V3_ANDROID_FINANCE_SUMMARY_RECHECK) MODE=finance-summary-recovery-390 ;;
+              V3_ANDROID_FINANCE_SUMMARY_RECOVERY_390|V3_ANDROID_FINANCE_SUMMARY_RECHECK|V3_ANDROID_FINANCE_RETRY_CLOSURES) MODE=finance-summary-recovery-390 ;;
               V3_ANDROID_RELEASE_VERSION_STATE) MODE=release-version-state ;;
               V3_ANDROID_COMMS_AND_FINANCE_SUMMARY_PARTIAL) MODE=comms-and-finance-summary ;;
               V3_CASE_SUMMARY_AND_CALENDAR_INLINE|V3_ANDROID_CALENDAR_INLINE_320|V3_ANDROID_CALENDAR_INLINE_390) MODE=calendar-inline ;;
@@ -143,6 +144,7 @@ jobs:
               V3_ANDROID_BACK_GESTURE_PILOT) MODE=back-gesture ;;
               V3_ANDROID_SIGN_IN_FONT_PILOT) MODE=sign-in-font ;;
               V3_ANDROID_CLOSING_PENDING_PILOT) MODE=closing-pending ;;
+              V3_ANDROID_*) echo "Unknown scoped Android marker" >&2; exit 2 ;;
               *) MODE=shadow ;;
             esac
           fi
@@ -177,7 +179,9 @@ jobs:
               authenticated=$(node qa/ci/android-selection.mjs matrix distinct-guardian-switch | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
             finance-summary-recovery-390)
               ordinary='{"include":[]}'
-              if [[ "$PUSH_MARKER" == V3_ANDROID_FINANCE_SUMMARY_RECHECK ]]; then
+              if [[ "$PUSH_MARKER" == V3_ANDROID_FINANCE_RETRY_CLOSURES ]]; then
+                authenticated=$(node qa/ci/android-selection.mjs matrix finance-retry-closures | jq -ce 'select(([.include[].width] | sort)==[320,320,320,390,390,390])')
+              elif [[ "$PUSH_MARKER" == V3_ANDROID_FINANCE_SUMMARY_RECHECK ]]; then
                 authenticated=$(node qa/ci/android-selection.mjs matrix finance-summary-recovery | jq -ce 'select(([.include[].width] | sort)==[320,320,390,390])')
               else
                 authenticated=$(node qa/ci/android-selection.mjs matrix finance-summary-recovery | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==2)')
