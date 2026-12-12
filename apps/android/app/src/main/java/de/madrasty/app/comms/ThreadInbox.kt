@@ -181,6 +181,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
 @Composable
 internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Modifier=Modifier,actions:((JSONObject,String,Boolean)->Unit)?=null,open:(String)->Unit){
     var actionThread by remember{mutableStateOf<String?>(null)}
+    var swipedThread by remember{mutableStateOf<String?>(null)}
     LazyColumn(modifier.fillMaxWidth(),state=state,contentPadding=PaddingValues(bottom=84.dp)){
         items(threads.distinctBy{it.getString("id")},key={it.getString("id")}){thread->
             val threadId=thread.getString("id")
@@ -196,7 +197,9 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                     onDragCancel={drag=0f},
                     onDragEnd={
                         val speed=if(SystemClock.uptimeMillis()-lastMotion in 0L..80L)velocity.calculateVelocity().x else 0f
-                        if(distance*towardStart>0&&releaseSchoolDrag(distance,48.dp.toPx(),10.dp.toPx(),speed,800.dp.toPx()))actionThread=threadId
+                        if(distance*towardStart>0&&releaseSchoolDrag(distance,48.dp.toPx(),10.dp.toPx(),speed,800.dp.toPx())){
+                            swipedThread=threadId;actionThread=threadId
+                        }
                         drag=0f
                     },
                     onHorizontalDrag={change,amount->
@@ -208,10 +211,10 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
             }
             val actionLabel=stringResource(R.string.chat_actions)
             Box(Modifier.fillMaxWidth().clipToBounds().then(swipe)){
-            if(drag!=0f)Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.CenterEnd){
+            if(drag!=0f||menu&&swipedThread==threadId)Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.CenterEnd){
                 Box(Modifier.widthIn(min=96.dp),contentAlignment=Alignment.Center){Text("⋯",Modifier.clearAndSetSemantics{},color=MaterialTheme.colorScheme.onSecondaryContainer)}
             }
-            ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).graphicsLayer{translationX=drag}.combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{actionThread=threadId}}),
+            ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).graphicsLayer{translationX=if(menu&&swipedThread==threadId)towardStart*96.dp.toPx() else drag}.combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{swipedThread=null;actionThread=threadId}}),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
                 supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),maxLines=2,overflow=TextOverflow.Ellipsis)}},
                 leadingContent={ThreadAvatar(thread)},
@@ -222,7 +225,7 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                             val date=runCatching{java.time.Instant.parse(stamp).atZone(java.time.ZoneId.systemDefault())}.getOrNull()
                             if(date!=null){
                                 val format=if(date.toLocalDate()==java.time.LocalDate.now())java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT) else java.time.format.DateTimeFormatter.ofPattern("d MMM",locale)
-                                Text(date.format(format.withLocale(locale)),style=MaterialTheme.typography.labelSmall)
+                                Text(isolate(date.format(format.withLocale(locale))),style=MaterialTheme.typography.labelMedium)
                             }
                         }
                         if(thread.optBoolean("pinned")||thread.optBoolean("muted"))Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -235,12 +238,12 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                             Badge(Modifier.clearAndSetSemantics{contentDescription=label}){Text(if(unread>99)"99+" else unread.toString())}
                         }
                         if(actions!=null)Box{
-                            SchoolIconButton(onClick={actionThread=if(menu)null else threadId}){
+                            SchoolIconButton(onClick={swipedThread=null;actionThread=if(menu)null else threadId}){
                                 Text("⋯",Modifier.semantics{contentDescription=actionLabel},style=MaterialTheme.typography.titleLarge)
                             }
-                            DropdownMenu(expanded=menu,onDismissRequest={actionThread=null},modifier=Modifier.widthIn(min=180.dp,max=320.dp)){
+                            DropdownMenu(expanded=menu,onDismissRequest={swipedThread=null;actionThread=null},modifier=Modifier.widthIn(min=180.dp,max=320.dp)){
                                 for((field,label) in listOf("pinned" to (if(thread.optBoolean("pinned"))R.string.chat_unpin else R.string.chat_pin),"muted" to (if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute),"archived" to (if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive))){
-                                    DropdownMenuItem(modifier=Modifier.heightIn(min=48.dp),text={Text(stringResource(label))},onClick={actionThread=null;actions(thread,field,!thread.optBoolean(field))})
+                                    DropdownMenuItem(modifier=Modifier.heightIn(min=48.dp),text={Text(stringResource(label))},onClick={swipedThread=null;actionThread=null;actions(thread,field,!thread.optBoolean(field))})
                                 }
                             }
                         }

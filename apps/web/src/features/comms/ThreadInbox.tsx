@@ -122,11 +122,16 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
 function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Locale;item:ThreadSummary;current:boolean;href:string;changed:()=>void;open:boolean;setOpen:(value:boolean)=>void}){
   const text=copy[locale],actor=useAccountScope(),ar=locale==="ar";
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [swipeOpened,setSwipeOpened]=useState(false);
   const menuOpener=useRef<HTMLButtonElement>(null);
   const origin=useRef<{id:number;x:number;y:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[]}|null>(null);
   const surface=useRef<HTMLLIElement>(null),foreground=useRef<HTMLDivElement>(null);
   const swiped=useRef(0),hold=useRef<number|undefined>(undefined);
   const actionWidth=96;
+  const activity=new Date(item.activityAt),day=new Date().toDateString()===activity.toDateString();
+  const activityLabel=new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short"}).format(activity);
+  const shortActivity=new Intl.DateTimeFormat(locale,day?{hour:"2-digit",minute:"2-digit"}:{day:"numeric",month:"short"}).format(activity);
+  function closeActions(){setSwipeOpened(false);setOpen(false);}
   function clearHold(){if(hold.current!==undefined){window.clearTimeout(hold.current);hold.current=undefined;}}
   function reset(){
     clearHold();origin.current=null;
@@ -134,8 +139,10 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Local
     surface.current?.removeAttribute("data-dragging");
   }
   useEffect(()=>{
+    const cancelExtraPointer=(event:globalThis.PointerEvent)=>{if(!event.isPrimary)reset();};
     window.addEventListener("blur",reset);
-    return()=>{window.removeEventListener("blur",reset);reset();};
+    window.addEventListener("pointerdown",cancelExtraPointer,true);
+    return()=>{window.removeEventListener("blur",reset);window.removeEventListener("pointerdown",cancelExtraPointer,true);reset();};
   },[]);
   function start(event:PointerEvent<HTMLLIElement>){
     reset();
@@ -144,7 +151,7 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Local
         (event.target instanceof Element&&event.target.closest("button,input,textarea,select,[contenteditable=true]")))return;
     const {pointerId:id,clientX:x,clientY:y,timeStamp}=event;
     origin.current={id,x,y,samples:[{x,time:timeStamp}]};
-    hold.current=window.setTimeout(()=>{if(!origin.current)return;reset();swiped.current=Date.now();setOpen(true);},450);
+    hold.current=window.setTimeout(()=>{if(!origin.current)return;reset();swiped.current=Date.now();setSwipeOpened(false);setOpen(true);},450);
   }
   function move(event:PointerEvent<HTMLLIElement>){
     const from=origin.current;
@@ -169,18 +176,19 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Local
     swiped.current=Date.now();
     const x=event.clientX-from.x;
     const final=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
-    if((ar?x:-x)>0&&releaseHorizontal(x,final,actionWidth/2,10))setOpen(true);
+    if((ar?x:-x)>0&&releaseHorizontal(x,final,actionWidth/2,10)){setSwipeOpened(true);setOpen(true);}
+    else closeActions();
   }
-  async function change(field:"pinned"|"archived"|"muted",next:boolean){if(busy)return;setBusy(true);setError("");try{await requestApi(`/threads/${item.id}/state`,threadReaderState,{method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next})});setOpen(false);menuOpener.current?.focus({preventScroll:true});changed();window.dispatchEvent(new Event("madrasty-notices-changed"));}catch(problem){setError(timetableError(locale,problem));if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status))changed();}finally{setBusy(false);}}
-  return <li ref={surface} className="comms-swipe-row" data-current={current} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={reset} onLostPointerCapture={reset} onContextMenu={event=>{event.preventDefault();reset();setOpen(true);}}>
+  async function change(field:"pinned"|"archived"|"muted",next:boolean){if(busy)return;setBusy(true);setError("");try{await requestApi(`/threads/${item.id}/state`,threadReaderState,{method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next})});closeActions();menuOpener.current?.focus({preventScroll:true});changed();window.dispatchEvent(new Event("madrasty-notices-changed"));}catch(problem){setError(timetableError(locale,problem));if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status))changed();}finally{setBusy(false);}}
+  return <li ref={surface} className="comms-swipe-row" data-current={current} data-swipe-open={open&&swipeOpened||undefined} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={reset} onLostPointerCapture={reset} onContextMenu={event=>{event.preventDefault();reset();setSwipeOpened(false);setOpen(true);}}>
     <div className="comms-swipe-preview" aria-hidden="true"><Icon name="more"/></div>
     <div ref={foreground} className="comms-row-main"><Link className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{if(Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;}}}>
         <NativeAvatar name={title(locale,item)} locale={locale} size={48}/>
         <span className="comms-thread-info"><span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong><small dir="auto">{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
-        <span className="comms-thread-meta">{(item.pinned||item.muted)&&<span className="comms-thread-indicators">{item.pinned&&<span role="img" aria-label={locale==="ar"?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}{item.muted&&<span role="img" aria-label={locale==="ar"?"مكتومة":"Stumm"}><Icon name="mute"/></span>}</span>}<small>{new Date(item.activityAt).toDateString()===new Date().toDateString()?new Date(item.activityAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"}):new Date(item.activityAt).toLocaleDateString(locale==="ar"?"ar":"de-DE",{day:"numeric",month:"short"})}</small>{item.unread>0&&<span className="notice-count" role="img" aria-label={`${text.unread}: ${new Intl.NumberFormat(locale).format(item.unread)}`}>{item.unread>99?"99+":new Intl.NumberFormat(locale).format(item.unread)}</span>}</span></span>
+        <span className="comms-thread-meta">{(item.pinned||item.muted)&&<span className="comms-thread-indicators">{item.pinned&&<span role="img" aria-label={locale==="ar"?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}{item.muted&&<span role="img" aria-label={locale==="ar"?"مكتومة":"Stumm"}><Icon name="mute"/></span>}</span>}<time dateTime={item.activityAt} aria-label={activityLabel}>{shortActivity}</time>{item.unread>0&&<span className="notice-count" role="img" aria-label={`${text.unread}: ${new Intl.NumberFormat(locale).format(item.unread)}`}>{item.unread>99?"99+":new Intl.NumberFormat(locale).format(item.unread)}</span>}</span></span>
 
-    </Link><button type="button" ref={menuOpener} className="comms-icon-button comms-row-menu" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"} aria-expanded={open} onClick={()=>setOpen(!open)}><Icon name="more"/></button></div>
-    <NativeAnchoredMenu opener={menuOpener} open={open} onDismiss={()=>setOpen(false)} label={ar?"خيارات المحادثة":"Chat-Aktionen"}>
+    </Link><button type="button" ref={menuOpener} className="comms-icon-button comms-row-menu" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"} aria-expanded={open} onClick={()=>{setSwipeOpened(false);setOpen(!open);}}><Icon name="more"/></button></div>
+    <NativeAnchoredMenu opener={menuOpener} open={open} onDismiss={closeActions} label={ar?"خيارات المحادثة":"Chat-Aktionen"}>
       <div className="native-menu-actions">
       <button type="button" className="plain-button" disabled={busy} onClick={()=>void change("pinned",!item.pinned)}>{item.pinned?(ar?"إلغاء التثبيت":"Nicht mehr anheften"):(ar?"تثبيت":"Anheften")}</button>
       <button type="button" className="plain-button" disabled={busy} onClick={()=>void change("muted",!item.muted)}>{item.muted?(ar?"إلغاء الكتم":"Ton einschalten"):(ar?"كتم":"Stumm")}</button>

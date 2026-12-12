@@ -1129,3 +1129,14 @@ select.native-scope-select,
 @media (max-height:620px) {
   .skeleton :is(.skeleton-row):nth-of-type(n+5) {display:none;}
 }
+
+.comms-row-main .comms-thread-copy small {
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+}
+.comms-row-main .comms-thread-meta > time {font-size:12px;line-height:16px;white-space:normal;text-align:end;}
+.comms-row-menu {min-inline-size:44px;min-block-size:44px;}
+.school-shell[data-platform="android"] .comms-row-menu {min-inline-size:48px;min-block-size:48px;}
+.comms-swipe-row[data-swipe-open] > .comms-swipe-preview {display:grid;}
+.comms-swipe-row[data-swipe-open] > .comms-row-main {transform:translateX(-96px);background:var(--card);}
+:dir(rtl) .comms-swipe-row[data-swipe-open] > .comms-row-main {transform:translateX(96px);}
