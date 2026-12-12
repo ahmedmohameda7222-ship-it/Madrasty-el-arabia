@@ -48,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,6 +81,9 @@ import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.LocalScreenMode
+import de.madrasty.app.ui.ScreenKind
+import de.madrasty.app.ui.ScreenMode
 import de.madrasty.app.ui.isolate
 import java.util.UUID
 import java.time.Instant
@@ -169,7 +173,12 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     }
     val failed=outgoing?.pending==false
     var mediaOpen by remember(id){mutableStateOf(false)}
-    if(mediaOpen)SharedChatMediaDialog(model,id,{mediaOpen=false},{mediaOpen=false;deny()})
+    if (mediaOpen) {
+        val mediaMode = remember(id) { ScreenMode(ScreenKind.Media) }
+        CompositionLocalProvider(LocalScreenMode provides mediaMode) {
+            SharedChatMediaDialog(model, id, { mediaOpen = false }, { mediaOpen = false; deny() })
+        }
+    }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
     if(optionsOpen){
     Column(Modifier.heightIn(max=150.dp).verticalScroll(rememberScrollState())){
