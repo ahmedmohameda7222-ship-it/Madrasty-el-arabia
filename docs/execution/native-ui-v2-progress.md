@@ -14,8 +14,8 @@
 | Batch | State | Next gate |
 |---|---|---|
 | B00 | SUPERSEDED — not passed | Affected checks incorporated into B01–B10; archive PR #49 |
-| B01 | IN_PROGRESS — B01-01 focused test | Rendered design tokens/typography/icon states |
-| B02 | NOT_STARTED | Shell/navigation/guard and inset integration |
+| B01 | IMPLEMENTED_UNVERIFIED | Rendered design tokens/typography/icon states |
+| B02 | IN_PROGRESS | Shell/navigation/guard and inset integration |
 | B03 | NOT_STARTED | Controls/grouped rows/hit targets |
 | B04 | NOT_STARTED | Forms/overlays/busy and preservation rechecks |
 | B05 | NOT_STARTED | Motion/gesture and fallback evidence |
@@ -92,3 +92,6 @@ The latest owner directive supersedes historical B00 and per-task TDD/runtime sc
 
 ### B01-02 - IMPLEMENTED_UNVERIFIED (d47791f81e8781a2a5ee6fc9e6b1004d437ae643)
 - UI-T01-09/10. CS-003/004 shared relative body, title, button, navigation and supporting roles, retained IBM Plex Arabic. WU-001/005 hidden decorative SVG and 16px chevrons, retained semantic direction and assets. AK-089 Material typography, Arabic supporting line from localized configuration, AK-088 navigation and supporting styles. AK-001 and WU-008 already provide locale and label context. Local web check:types, both PostCSS parses and Android compileDebugKotlin passed. QA_PENDING_CODEX for actual computed cascade, scaling, glyphs, directional icons, accessible names and screenshots. B00 cancelled. Next B01-03.
+
+### B01-03 - IMPLEMENTED_UNVERIFIED (005f921351fba27b245ccbd8ade318acdf4bc662)
+- UI-T01-02/04. WU-011/WF-073 and AK-087/077 use shared 24 radius and 20 padding, role artwork and actions preserved. WF-002/AK-005 share offering selection within each platform. WF-034 finance links retain scoped queries and aria-current with visible marks. AK-042 adds a passive selected marker to month chips. Android compileDebugKotlin and web check:types passed. QA_PENDING_CODEX for per-role layout, zoom, selected semantics, compact finance and feature CSS overrides. Next B02-01.

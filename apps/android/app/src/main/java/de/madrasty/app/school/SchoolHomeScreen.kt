@@ -122,13 +122,15 @@ fun SchoolHomeScreen(
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
     val refresh = foregroundVersion() + pullRefreshVersion
-    ProfileGreeting(model,refresh,onRefreshSettled)
-    de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
-    when (persona) {
-        Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
-            openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent)
-        Persona.Teacher -> { TeacherHome(model,openAttendance,openSchedule,language,refresh); HomeUpdates(model,language,refresh,openUpdates) }
-        Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,language,refresh,openUpdates)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        ProfileGreeting(model,refresh,onRefreshSettled)
+        de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
+        when (persona) {
+            Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
+                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent)
+            Persona.Teacher -> { TeacherHome(model,openAttendance,openSchedule,language,refresh); HomeUpdates(model,language,refresh,openUpdates) }
+            Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,language,refresh,openUpdates)
+        }
     }
 }
 
@@ -181,8 +183,8 @@ private fun AdminHome(
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     metrics.forEach{(key,label,icon)->
                         Card(Modifier.weight(1f),shape=RoundedCornerShape(16.dp)){
-                            Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(22.dp))
+                            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
                                 Text(numbers.format(overview.getInt(key)),style=MaterialTheme.typography.headlineSmall)
                                 Text(stringResource(label),style=MaterialTheme.typography.bodySmall)
                             }
@@ -293,7 +295,7 @@ private fun DashboardPanel(content:@Composable androidx.compose.foundation.layou
 private fun DashboardValue(label:Int,value:String){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
         Text(stringResource(label),style=MaterialTheme.typography.bodyMedium)
-        Text(value,style=MaterialTheme.typography.titleSmall)
+        Text(value,style=MaterialTheme.typography.titleMedium)
     }
 }
 

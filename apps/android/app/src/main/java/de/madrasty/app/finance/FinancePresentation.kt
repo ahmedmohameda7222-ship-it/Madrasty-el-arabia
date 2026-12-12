@@ -178,7 +178,14 @@ internal fun FinanceMonthPicker(value:String,onChange:(String)->Unit){
                 Month.values().toList().chunked(3).forEach{months->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         months.forEach{month->
-                            FilterChip(selected?.year==year&&selected.monthValue==month.value,onClick={open=false;onChange(YearMonth.of(year,month.value).toString())},modifier=Modifier.weight(1f).testTag("finance-month-choice-"+month.value),label={Text(month.getDisplayName(TextStyle.SHORT,locale),maxLines=1)})
+                            val current = selected?.year == year && selected.monthValue == month.value
+                            FilterChip(
+                                selected = current,
+                                onClick = { open = false; onChange(YearMonth.of(year, month.value).toString()) },
+                                modifier = Modifier.weight(1f).testTag("finance-month-choice-"+month.value),
+                                leadingIcon = if (current) { { androidx.compose.material3.RadioButton(selected = true, onClick = null) } } else null,
+                                label = { Text(month.getDisplayName(TextStyle.SHORT, locale)) },
+                            )
                         }
                     }
                 }
