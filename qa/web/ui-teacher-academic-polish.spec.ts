@@ -9,7 +9,7 @@ import { localOrigin, performanceProduction } from "../support/target";
 
 import {editorBrowserOptions,editorPlatform} from "../support/editor-platform";
 
-test.use(editorBrowserOptions);
+test.use({...editorBrowserOptions,...(process.env.QA_V3_GRADE_BUSY_COMPILED==="1"?{serviceWorkers:"block" as const}:{})});
 
 test("Teacher can open a homework roster and save zero without grading the second pupil", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
@@ -27,8 +27,8 @@ test("Teacher can open a homework roster and save zero without grading the secon
       body: { offeringId: offering.offeringId, title, instructions: "QA mobile grading", lessonId: null, issuedOn: clock.day, dueOn: clock.homeworkDue },
     })).payload.data;
     await context.addCookies([
-      { name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" },
-      { name: "madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, sameSite: "Lax" },
+      { name: performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly: true, secure:performanceProduction, sameSite: "Lax" },
+      { name: performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf", value: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""), url: localOrigin, secure:performanceProduction, sameSite: "Lax" },
     ]);
     await page.goto("/de/school/more/grading");
     await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible({ timeout: 25_000 });
@@ -173,19 +173,36 @@ test("Teacher can open a homework roster and save zero without grading the secon
       const before=await read();
       const requestPath="/api/v1"+rosterPath+"/bulk";
       const hold=new Promise<void>(resolve=>{releaseGrade=resolve;});
+      let observeRealGrade=()=>{};
+      const intercepted=new Promise<void>(resolve=>{observeRealGrade=resolve;});
       await context.route(localOrigin+requestPath,async route=>{
-        if(route.request().method()==="POST"){gradeWrites++;await hold;}
+        if(route.request().method()==="POST"){gradeWrites++;observeRealGrade();await hold;}
         await route.continue();
       });
       const opened=page.url();
       const started=page.waitForRequest(request=>new URL(request.url()).pathname===requestPath&&request.method()==="POST");
       await save.click();
       await started;
+      await intercepted;
+      expect(gradeWrites).toBe(1);
+      const pendingAtFirstClick=await save.isDisabled();
+      await page.evaluate(()=>Reflect.set(window,"__qaExpectedGradeDocument",true));
       await page.getByRole("button",{name:"Zurück zur Übersicht",exact:true}).click();
-      await expect(page).toHaveURL(opened);
-      await page.getByRole("link",{name:"Aufgabe ansehen",exact:true}).click();
-      await expect(page).toHaveURL(opened);
-      await expect(first).toHaveValue("0");
+      try{
+        await expect(page).toHaveURL(opened);
+        await page.getByRole("link",{name:"Aufgabe ansehen",exact:true}).click();
+        await expect(page).toHaveURL(opened);
+        await expect(first).toHaveValue("0");
+        expect(await page.evaluate(()=>Reflect.get(window,"__qaExpectedGradeDocument"))).toBe(true);
+      }catch(error){
+        console.error("GRADE_BUSY_EXIT",{
+          initialSaveAlreadyDisabled:pendingAtFirstClick,
+          stayedOnOriginalRoute:page.url()===opened,
+          sameDocument:await page.evaluate(()=>Reflect.get(window,"__qaExpectedGradeDocument")===true).catch(()=>false),
+          interceptedWrites:gradeWrites,
+        });
+        throw error;
+      }
       expect(await read()).toEqual(before);
       expect(gradeWrites).toBe(1);
       mkdirSync("qa-artifacts/ui-after",{recursive:true});
