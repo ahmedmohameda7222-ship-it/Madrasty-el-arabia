@@ -233,6 +233,17 @@ button, a, [role="button"] { touch-action: manipulation; }
 .school-shell[data-platform="android"] .editor-action-area > :is(.primary-button,.plain-button) { min-inline-size:48px; }
 .editor-action-area > .primary-button { min-block-size:50px; }
 .editor-action-area > .plain-button { min-block-size:48px; }
+.native-button { display:inline-grid; place-items:center; min-block-size:48px; }
+.native-button.primary-button { min-block-size:50px; }
+.school-shell[data-platform="android"] :is(.native-button,.native-icon-button) { min-inline-size:48px; }
+.school-shell[data-platform="android"] .native-button.primary-button { min-block-size:48px; }
+.native-button-label,.native-button-busy { grid-area:1/1; }
+.native-button-label[data-invisible=true] { visibility:hidden; }
+.native-button[data-variant="destructive"]:not(:disabled) { background:var(--error-container); color:var(--error); }
+.native-icon-button { min-inline-size:44px; min-block-size:44px; padding:0; }
+.school-shell[data-platform="android"] .native-icon-button { min-block-size:48px; }
+.native-action-group[data-related=true] { gap:8px; }
+
 @media (max-width:359px) {
   .editor-action-area { flex-direction:column; }
   .editor-action-area > :is(.primary-button,.plain-button) { flex:0 0 auto; inline-size:100%; }

@@ -1,0 +1,29 @@
+"use client";
+
+import type { ButtonHTMLAttributes, HTMLAttributes } from "react";
+
+type NativeButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "destructive";
+  busy?: boolean;
+  busyLabel?: string;
+};
+
+/** Presentation only: callers own validation, decisions and pending operations. */
+export function NativeButton({ variant = "secondary", disabled, busy = false, busyLabel, children, className, type = "button", ...props }: NativeButtonProps) {
+  const visual = variant === "primary" ? "primary-button" : "plain-button";
+  const replaceLabel = busy && !!busyLabel;
+  return <button {...props} type={type} className={`${visual} native-button${className ? " " + className : ""}`}
+    data-variant={variant} aria-busy={busy || undefined} disabled={disabled || busy}>
+    <span className="native-button-label" aria-hidden={replaceLabel || undefined} data-invisible={replaceLabel || undefined}>{children}</span>
+    {replaceLabel && <span className="native-button-busy">{busyLabel}</span>}
+  </button>;
+}
+
+export function NativeIconButton({ className, type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { "aria-label": string }) {
+  return <button {...props} type={type} className={`plain-button native-icon-button${className ? " " + className : ""}`} />;
+}
+
+export function NativeActionGroup({ className, related = false, ...props }: HTMLAttributes<HTMLDivElement> & { related?: boolean }) {
+  return <div {...props} className={`editor-action-area native-action-group${className ? " " + className : ""}`}
+    data-related={related || undefined} />;
+}

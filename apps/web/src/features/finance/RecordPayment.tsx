@@ -10,6 +10,7 @@ import {useSchoolCommand} from "@/api/commands";
 import {ApiResponseError} from "@/api/client";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
+import {NativeActionGroup,NativeButton} from "@/ui/NativeControls";
 import {billingCopy,financeAmount,inputAmountMinor} from "./invoice-ui";
 import {InvoicePicker,receiptCopy,type InvoiceCandidate} from "./receipt-ui";
 
@@ -94,7 +95,7 @@ function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQ
     {attempted&&dateError&&<p role="alert">{dateError}</p>}
     {error&&<p role="alert">{error}</p>}
     {reloadNeeded&&<button type="button" className="plain-button" onClick={()=>{setReloadNeeded(false);setError("");reload();}}>{ar?"تحديث الفاتورة":"Rechnung aktualisieren"}</button>}
-    <div className={`${css.formAction} editor-action-area`} aria-busy={busy}><button type="submit" className="primary-button" disabled={busy||reloadNeeded}>{busy?(ar?"جاري التسجيل…":"Wird gespeichert…"):(ar?"تأكيد السداد":"Zahlung bestätigen")}</button></div>
+    <NativeActionGroup className={css.formAction} aria-busy={busy}><NativeButton type="submit" variant="primary" busy={busy} busyLabel={ar?"جاري التسجيل…":"Wird gespeichert…"} disabled={reloadNeeded}>{ar?"تأكيد السداد":"Zahlung bestätigen"}</NativeButton></NativeActionGroup>
     <details className={css.disclosure}><summary>{ar?"خيارات أخرى":"Weitere Optionen"}</summary><Link className="plain-button" href={root+"/record-payment?advanced=1&invoice="+initial.id+(listQuery?"&"+listQuery:"")+(fromList?"&from=list":"")} aria-disabled={busy||undefined} onNavigate={event=>{if(submitting.current)event.preventDefault();}}>{ar?"سداد عدة فواتير أو مبلغ زائد":"Mehrere Rechnungen oder Überzahlung"}</Link></details>
   </form>;
 }
@@ -149,7 +150,7 @@ function PaymentForm({locale,options,initial,onPending}:{locale:Locale;options:O
       <div className={css.balance}><small>{ar?"المبلغ المستلم":"Erhaltener Betrag"}</small><strong><bdi dir="ltr">{financeAmount(preview.amountMinor,currency,locale)}</bdi></strong></div>
       {rows.map(r=><p key={r.invoice.id}><bdi>{r.invoice.studentName}</bdi> · <bdi>{r.invoice.invoiceNumber}</bdi> · <bdi>{financeAmount(inputAmountMinor(r.amount,currency,r.invoice.balanceMinor)??0,currency,locale)}</bdi></p>)}
       <p>{text.remainder} · <bdi>{financeAmount(preview.amountMinor-assigned,currency,locale)}</bdi></p>
-      <div className={`${css.formAction} editor-action-area`} aria-busy={busy}><button type="button" className="primary-button" disabled={busy} onClick={()=>void confirm()}>{text.confirm}</button><button type="button" className="plain-button" disabled={busy} onClick={()=>setPreview(undefined)}>{text.edit}</button></div>
+      <NativeActionGroup className={css.formAction} aria-busy={busy}><NativeButton variant="primary" busy={busy} busyLabel={ar?"جاري التسجيل…":"Wird gespeichert…"} onClick={()=>void confirm()}>{text.confirm}</NativeButton><NativeButton disabled={busy} onClick={()=>setPreview(undefined)}>{text.edit}</NativeButton></NativeActionGroup>
     </div>:<>
       <form className="auth-form" onSubmit={prepare}>
         <label className={css.amountInput}><span className={css.amountLabel}>{ar?"المبلغ المستلم":"Erhaltener Betrag"} <bdi>{currency}</bdi></span><input value={amount} dir="ltr" inputMode="decimal" maxLength={22} onChange={event=>{setAmountEdited(true);setAmount(event.target.value);}} required/></label>
@@ -172,7 +173,7 @@ function PaymentForm({locale,options,initial,onPending}:{locale:Locale;options:O
         {received!==null&&assigned>received&&<p role="alert">{ar?"المبلغ المخصص للفواتير أكبر من المبلغ المستلم. عدّل مبالغ الفواتير أو صحّح المبلغ المستلم.":"Die Rechnungsbeträge übersteigen den erhaltenen Betrag. Bitte die Zuordnung oder den erhaltenen Betrag korrigieren."}</p>}
         {received!==null&&received>assigned&&<p className={css.secondary}>{text.remainder} · <bdi>{financeAmount(received-assigned,currency,locale)}</bdi></p>}
         <label className={css.checkRow}><input type="checkbox" checked={verified} onChange={event=>setVerified(event.target.checked)}/>{text.verification}</label>
-        <div className={`${css.formAction} editor-action-area`}><button type="submit" className="primary-button" disabled={!input.success||date>options.schoolDate}>{text.preview}</button></div>
+        <NativeActionGroup className={css.formAction}><NativeButton type="submit" variant="primary" disabled={!input.success||date>options.schoolDate}>{text.preview}</NativeButton></NativeActionGroup>
       </form>
       {picker&&<InvoicePicker key={payerAnchor??"all"} locale={locale} currency={currency} payerInvoice={payerAnchor} exclude={rows.map(r=>r.invoice.id)} onPick={pick}/>}
     </>}

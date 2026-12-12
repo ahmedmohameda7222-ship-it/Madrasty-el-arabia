@@ -31,6 +31,8 @@ import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 import org.json.JSONArray
@@ -190,11 +192,11 @@ private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JS
     val minor=financeMinor(amount,currency,100_000_000_000_000)
     val ref=if(method=="cash")cashReference else reference.trim()
     val ready=minor!=null&&verified&&ref.isNotEmpty()&&ref.none{it.isISOControl()||Character.getType(it)==Character.FORMAT.toInt()}&&validFinanceDate(date)&&date>="1900-01-01"&&date<=today&&allocations.all{it!=null}&&allocations.filterNotNull().sum()<=minor
-    Button(enabled=ready,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onClick={
+    SchoolButton(stringResource(R.string.fee_preview),enabled=ready,variant=SchoolButtonVariant.Primary,modifier=Modifier.fillMaxWidth(),onClick={
         val input=JSONObject().put("externalReceiptRef",ref).put("receivedDate",date).put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
         if(rows.isNotEmpty())input.put("allocations",JSONArray().apply{rows.forEachIndexed{i,row->put(JSONObject().put("invoiceId",row.first.getString("id")).put("invoiceRevision",row.first.getInt("revision")).put("amountMinor",allocations[i]))}})
         review=input;result=null;choose=false
-    }){Text(stringResource(R.string.fee_preview))}
+    })
 }
 
 @Composable
