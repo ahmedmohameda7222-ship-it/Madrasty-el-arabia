@@ -474,6 +474,7 @@ test('the native Calendar publication guard uses its own held draft variant with
   assert.deepEqual(rows,[320,390].map(width=>({width,journey:'nativeCalendarDraftExitAndPublicationPersistAcrossRoles',variant:'publication-pending'})));
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'publication-pending'/);
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/publication-pending\).*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/publication-pending-compact\).*width==320.*length==1/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/publicationStatuses,\[201\]/);
 });
 

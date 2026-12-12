@@ -14,6 +14,10 @@
       "WR-044": {
         "component": "RecordPayment",
         "note": "R130/R136 exact authorized task route, clean, simple dirty and advanced review cancel/discard across three adapters, no receipt. Actual period-aware finance caller separately measured in T03-09."
+      },
+      "WR-026": {
+        "component": "SchoolCalendar",
+        "note": "R222 actual unsaved weekdays modal across WI/WA/WD now keeps toggled Sunday/focus on Cancel and restores opener after discard with no PATCH. R153/R159 actual nonmodal date Save and R131/R137 pending weekdays remain separate; no claim about every calendar action."
       }
     },
     "read-only-in-scope": {
@@ -22,12 +26,7 @@
         "note": "R13 supervisor stored history is read-only and not DailySheet. The same wrapper also allows actual Teacher correction/cancel if the row permits it; its separate reason/preview editor and allowed exits are not covered by the supervisor pass."
       }
     },
-    "separate-held-observation": {
-      "WR-026": {
-        "component": "SchoolCalendar",
-        "note": "R153/R159 actual day and weekdays pending exits are verified, distinct from an unsaved Calendar edit before a request. Map existing unsaved-date tests separately."
-      }
-    },
+    "separate-held-observation": {},
     "client-owner-mapping-needed": {
       "WR-015": {
         "component": "FamilyExcuse",
