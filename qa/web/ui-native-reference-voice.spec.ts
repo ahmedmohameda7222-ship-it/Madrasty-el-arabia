@@ -70,15 +70,30 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
         await expect(page.locator(".school-nav")).toBeHidden();
         await readState;
-        // Real two-message thread: approved short conversation anchors at the
-        // composer, while the scrolling owner and chronological order stay unchanged.
-        await expect.poll(()=>page.locator(".comms-message-area").evaluate(area=>{
-          const timeline=area.querySelector(".comms-timeline");
-          if(!timeline)return false;
-          const box=area.getBoundingClientRect(),tail=timeline.getBoundingClientRect();
-          return area.scrollHeight<=area.clientHeight+1&&box.bottom-tail.bottom>=0&&box.bottom-tail.bottom<=24&&getComputedStyle(area).backgroundImage!=="none";
-        })).toBe(true);
         await page.screenshot({path:info.outputPath("populated-conversation.png"),animations:"disabled"});
+        if(profile==="desktop-web"){
+          // Frozen mobile wallpaper and bottom anchoring are explicitly under
+          // max-width:1023. Check the real desktop split and retained order.
+          await expect(page.locator(".comms-split")).toHaveAttribute("data-wide","true");
+          await expect(page.locator(".comms-split-sidebar")).toBeVisible();
+          await expect.poll(()=>page.locator(".comms-message-area").evaluate(area=>{
+            const first=area.querySelector(".comms-message[data-own=true]");
+            const second=area.querySelector(".comms-message[data-own=false]");
+            const input=area.parentElement?.querySelector(".comms-composer");
+            if(!first||!second||!input)return false;
+            const a=area.getBoundingClientRect(),f=first.getBoundingClientRect(),s=second.getBoundingClientRect(),b=input.getBoundingClientRect();
+            return f.top>=a.top-1&&f.bottom<=s.top&&s.bottom<=a.bottom+1&&a.bottom<=b.top+1;
+          })).toBe(true);
+        }else{
+          // Compact conversation anchors its short timeline at the composer,
+          // without changing the owner of long scrolling content.
+          await expect.poll(()=>page.locator(".comms-message-area").evaluate(area=>{
+            const timeline=area.querySelector(".comms-timeline");
+            if(!timeline)return false;
+            const box=area.getBoundingClientRect(),tail=timeline.getBoundingClientRect();
+            return area.scrollHeight<=area.clientHeight+1&&box.bottom-tail.bottom>=0&&box.bottom-tail.bottom<=24&&getComputedStyle(area).backgroundImage!=="none";
+          })).toBe(true);
+        }
       }else if(historyGuard){
         const key=randomUUID();
         await fixtureApi(apiSchool,root+"/messages",{token,persona:"guardian",method:"POST",key,status:201,body:{clientMessageId:key,body:"Testnachricht für die Rücknavigation"}});
