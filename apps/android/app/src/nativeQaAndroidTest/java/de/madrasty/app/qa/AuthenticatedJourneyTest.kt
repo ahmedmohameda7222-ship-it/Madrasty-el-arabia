@@ -1493,10 +1493,9 @@ class AuthenticatedJourneyTest {
             captureProfile("guardian-de-dark-conversation-populated")
             val timestamps=compose.onAllNodesWithTag("chat-message-timestamp-actions")
             timestamps.assertCountEquals(2)
-            compose.onAllNodesWithText("⋯",substring=false).fetchSemanticsNodes().let { nodes ->
-                // The toolbar still has one legitimate conversation menu; no per-message ellipsis.
-                assertTrue("No permanent bubble ellipses",nodes.size<=1)
-            }
+            // Neither the saved split-inbox menu nor the conversation's own
+            // toolbar is a per-message bubble action. Assert inside the timeline.
+            compose.onAllNodes(timeline and hasText("⋯",substring=false)).assertCountEquals(0)
             val greetingRecord=rows("$root/messages?limit=30&timeline=true").single{it.optString("body")==greeting}
             assertTrue(greetingRecord.getBoolean("replyable"))
             val greetingTimestamp=hasTestTag("chat-message-timestamp-actions") and
