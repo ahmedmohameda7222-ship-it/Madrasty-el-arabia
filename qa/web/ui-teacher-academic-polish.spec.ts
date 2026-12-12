@@ -147,7 +147,7 @@ test("Teacher can open a homework roster and save zero without grading the secon
       expect(await read()).toEqual(before);
       expect(gradeWrites).toBe(1);
       mkdirSync("qa-artifacts/ui-after",{recursive:true});
-      await page.screenshot({path:"qa-artifacts/ui-after/grade-save-held-desktop.png",animations:"disabled"});
+      await page.screenshot({path:`qa-artifacts/ui-after/grade-save-held-${editorPlatform==="web"?"desktop":editorPlatform}.png`,animations:"disabled"});
       const completed=page.waitForResponse(response=>new URL(response.url()).pathname===requestPath&&response.request().method()==="POST");
       releaseGrade();
       expect((await completed).ok()).toBe(true);
