@@ -10,7 +10,7 @@ test("family-first dashboard opens one guardian-and-children form with optional 
   try {
     await school.seed();
     const token = await school.bearer("admin","admin");
-    const {year,command} = await setUpCalendar(school, token);
+    const {year,berry,command} = await setUpCalendar(school, token);
     const apple = await command("/school/classes","guided-family-class",{
       yearId:year.id,code:"QA_GUIDED_FAMILY",nameAr:"عائلة اختبار الواجهة",nameDe:"UI Familienklasse",capacity:10,
     });
@@ -32,11 +32,19 @@ test("family-first dashboard opens one guardian-and-children form with optional 
     await page.getByRole("button",{name:"Weiter",exact:true}).click();
     await page.getByRole("combobox",{name:"Schuljahr für die Klassenauswahl"}).selectOption(year.id);
     await page.getByRole("textbox",{name:"Name",exact:true}).last().fill("QA Child "+seed);
-    await page.getByRole("combobox",{name:"Klasse (optional)"}).selectOption(apple.id);
+    const familyClass=page.getByRole("combobox",{name:"Klasse (optional)"});
+    await expect(familyClass.locator(`option[value="${berry.id}"]`)).toHaveCount(1);
+    await expect(familyClass.locator(`option[value="${apple.id}"]`)).toHaveCount(1);
+    await familyClass.selectOption(berry.id);
+    await expect(familyClass).toHaveValue(berry.id);
+    await familyClass.selectOption(apple.id);
+    await expect(familyClass).toHaveValue(apple.id);
+    expect((await familyClass.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.getByRole("button",{name:"Weiter",exact:true}).click();
     await page.getByRole("combobox",{name:"Zugang zum Kind",exact:true}).selectOption("approved");
     await page.getByRole("combobox",{name:"Beziehung zum Kind",exact:true}).selectOption("mother");
     await page.getByRole("button",{name:"Weiter",exact:true}).click();
+    await expect(page.getByText("UI Familienklasse",{exact:true})).toBeVisible();
     await page.getByRole("checkbox",{name:"Ich habe die Angaben und Berechtigungen geprüft."}).check();
     await page.getByRole("button",{name:"Familie und Kinder speichern",exact:true}).click();
     await expect(page).toHaveURL(/family=[0-9a-f-]{36}/);
@@ -83,7 +91,7 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
   try{
     await school.seed();
     const token=await school.bearer("admin","admin");
-    const {year,command}=await setUpCalendar(school,token);
+    const {year,berry,command}=await setUpCalendar(school,token);
     const classroom=await command("/school/classes","staff-ux-class",{
       yearId:year.id,code:"QA_TEAM_UI",nameAr:"فصل المدرس",nameDe:"Lehrkraft UI",capacity:15,
     });
@@ -101,7 +109,12 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     const schoolYear=page.getByRole("combobox",{name:"Schuljahr"});
     const classChoice=page.getByRole("combobox",{name:"Klasse (optional)"});
     await schoolYear.selectOption(year.id);
+    await expect(classChoice.locator(`option[value="${berry.id}"]`)).toHaveCount(1);
+    await classChoice.selectOption(berry.id);
+    await expect(classChoice).toHaveValue(berry.id);
     await classChoice.selectOption(classroom.id);
+    await expect(classChoice).toHaveValue(classroom.id);
+    expect((await classChoice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     // Re-emitting a change for the same controlled year must not clear loaded classes or assignment.
     await schoolYear.selectOption(year.id);
     await expect(schoolYear).toHaveValue(year.id);

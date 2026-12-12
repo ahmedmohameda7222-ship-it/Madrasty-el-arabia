@@ -28,7 +28,11 @@ const guardianScope=(engine,profiles)=>lane(engine,[{
   ...run('ui-guardian-children.spec.ts','linked guardian child is explicit on first visit',{QA_V3_SCOPE_PROFILES:'1'}),
   requiredPngs:profiles.flatMap(profile=>['initial','picker','switched'].map(state=>`qa-artifacts/ui-after/UIX09-guardian-ar-children-${profile}-${state}.png`)),
 }]);
+const guidedScope=(engine)=>lane(engine,[run('ui-guided-workflows.spec.ts',
+  'family-first dashboard opens one guardian-and-children form with optional class selection|the team workspace uses a dark compact directory and offers permanent-password classroom onboarding',{},undefined,2)]);
 const lanes=Object.freeze({
+  'guided-scope-chromium':guidedScope('chromium'),
+  'guided-scope-webkit':guidedScope('webkit'),
   ...financeIos,
   'compat-firefox':compat('firefox'),
   'compat-webkit':compat('webkit'),

@@ -1,4 +1,10 @@
 {
+  "guided-scope-chromium": [
+    "5a22e6441f2b15e083c8b0965dd00537de8ae5d2c4a3f39ffa16ad20d7f457c1"
+  ],
+  "guided-scope-webkit": [
+    "467dc158df4c2b3dc0e177539de4b56aa242611e7504b2537b18c9037373bb0e"
+  ],
   "ios-finance-admin-de-320": [
     "4a95529afac58e3adbce899a3bffc4b0179c215db54501702f23faae01c31e6a",
     "da1926f52fa092e736d44d86a51018d9a5139129fd84b594c337c4fcf3dc3c95"

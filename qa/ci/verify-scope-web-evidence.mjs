@@ -17,7 +17,7 @@ async function main(){
   const full=mode==='current-full';
   assert.ok(full||mode==='transport-pilot','unknown Scope evidence mode');
   const {runId,candidate}=full?{runId:process.env.GITHUB_RUN_ID,candidate:process.env.GITHUB_SHA}:knownPilot;
-  const lanes=full?[...pilotLanes,'teacher-scope-chromium']:pilotLanes;
+  const lanes=full?[...pilotLanes,'teacher-scope-chromium','guided-scope-chromium','guided-scope-webkit']:pilotLanes;
   const branch=full?process.env.GITHUB_REF_NAME:pilotBranch;
   assert.match(branch,/^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,159}$/);
   const read=actionsEvidenceReader({repository,token:process.env.GITHUB_TOKEN});
