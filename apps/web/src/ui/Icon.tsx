@@ -42,8 +42,9 @@ const paths = {
 } as const;
 
 export function Icon({ name }: { name: keyof typeof paths }) {
+  const size = name === "chevron" || name === "chevronDown" ? 16 : 24;
   return (
-    <svg className={name === "back" || name === "chevron" ? "mirrored" : undefined} aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"
+    <svg className={name === "back" || name === "chevron" ? "mirrored" : undefined} aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} focusable="false"
       fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d={paths[name]} />
     </svg>

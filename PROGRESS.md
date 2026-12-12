@@ -159,3 +159,5 @@ B01-01 IN_PROGRESS — conversation/hero semantic color slice; parent 0dc95364ae
 B01-01 IN_PROGRESS — shared control state palette slice; parent b2b0b49e054f5c58bd955058b06565514cb7b76e. Secondary/pressed/disabled/selected/error and focus mappings updated. Remaining native/feature consumers and case reconciliation open; QA_PENDING_CODEX. See detailed ledger.
 
 B01-01 IMPLEMENTED_UNVERIFIED — owned semantic color and theme foundations; parent da2b1c46914b0d91d3e2bd619e21c5dae5631e8d. Native slots/selected rows and remaining web control consumers migrated. Downstream feature-specific integration retained; QA_PENDING_CODEX. Next B01-02 typography and icon semantics.
+
+B01-02 IMPLEMENTED_UNVERIFIED - Map shared typography and decorative icon sizing. Parent d47791f81e8781a2a5ee6fc9e6b1004d437ae643. QA_PENDING_CODEX. See V3 ledger.

@@ -147,7 +147,7 @@ fun SchoolShell(
                     val scroll=rememberScrollState()
                     Column(Modifier.fillMaxSize().then(if(scrollContent)Modifier.verticalScroll(scroll) else Modifier).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        selectedScope?.let { Text(isolate(it.label), style = MaterialTheme.typography.bodySmall) }
+                        selectedScope?.let { Text(isolate(it.label), style = MaterialTheme.typography.bodyMedium) }
                         content(active)
                     }
                 }
@@ -194,7 +194,7 @@ internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab:
                     }else SchoolIcon(tab.icon)
                 },
                 label = {
-                    Text(visibleLabel, modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier)
+                    Text(visibleLabel, style = MaterialTheme.typography.labelMedium, modifier = if (abbreviated) Modifier.clearAndSetSemantics {} else Modifier)
                 },
             )
         }

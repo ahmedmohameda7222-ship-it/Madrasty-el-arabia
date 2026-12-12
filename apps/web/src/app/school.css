@@ -44,7 +44,7 @@
   --violet: #a492f6;
   --page-inset: clamp(16px, 4vw, 32px);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   font-size: 100%;
 }
 
@@ -130,12 +130,17 @@
 
 :lang(ar) { font-family: "IBM Plex Sans Arabic", system-ui, Tahoma, sans-serif; }
 * { box-sizing: border-box; }
-:root { background: var(--canvas); }
-body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 1.0625rem; line-height: 1.45; }
-body:lang(ar) { line-height: 1.6; }
+:root {
+  background: var(--canvas);
+  --supporting-size: .9375rem;
+  --supporting-line: 1.4;
+}
+:root:lang(ar) { --supporting-line: 1.5; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 1.0625rem; line-height: calc(24 / 17); }
+body:lang(ar) { line-height: 1.5; }
 h1, h2, p { margin-block: 0; }
-h1 { font-size: 1.75rem; font-weight: 700; line-height: 1.25; }
-h2 { font-size: 1.25rem; line-height: 1.3; }
+h1 { font-size: 1.75rem; font-weight: 700; line-height: calc(34 / 28); }
+h2 { font-size: 1.375rem; font-weight: 600; line-height: calc(28 / 22); }
 a { color: var(--primary); }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
@@ -173,7 +178,7 @@ button:disabled { cursor: default; }
 .plain-button, .primary-button, .hero-action {
   display: inline-flex; align-items: center; justify-content: center;
   min-inline-size: 44px; min-block-size: 44px; padding: 6px 12px;
-  border: 0; border-radius: 12px; font-weight: 600; text-decoration: none; text-align: center;
+  border: 0; border-radius: 12px; font-size: 1.0625rem; line-height: calc(23 / 17); font-weight: 600; text-decoration: none; text-align: center;
 }
 .plain-button { background: var(--selected-container); color: var(--on-selected-container); }
 .more-back-link { gap: .25rem; }
@@ -226,11 +231,11 @@ button, a, [role="button"] { touch-action: manipulation; }
 }
 .school-nav[data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .school-nav[data-columns="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@media (max-width: 390px) { .school-nav[data-columns="5"] a { font-size: .72rem; padding-inline: 1px; } }
+@media (max-width: 390px) { .school-nav[data-columns="5"] a { padding-inline: 1px; } }
 .school-nav a {
   display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px;
   min-block-size: 52px; padding: 4px; color: var(--muted); text-decoration: none;
-  text-align: center; font-size: .78rem; font-weight: 600; overflow-wrap: anywhere;
+  text-align: center; font-size: .6875rem; line-height: calc(15 / 11); font-weight: 500; overflow-wrap: anywhere;
 }
 .school-nav a[aria-current] { color: var(--on-selected-container); border-radius: 12px; background: var(--selected-container); }
 .school-link { position: relative; }
@@ -249,7 +254,21 @@ button, a, [role="button"] { touch-action: manipulation; }
   .school-nav .nav-label-desktop { display: inline; }
   .school-secondary { display: grid; gap: 4px; border-block-start: 1px solid var(--rule); padding-block-start: 12px; margin-block-start: 12px; }
 }
-.scope-label, .status { color: var(--muted); font-size: .875rem; }
+.scope-label, .status, .group-row small {
+  color: var(--muted); font-size: var(--supporting-size); line-height: var(--supporting-line); font-weight: 400;
+}
+.group-row strong { font-size: 1.0625rem; line-height: calc(23 / 17); font-weight: 600; }
+.school-shell[data-platform="android"] {
+  font-size: 1rem; line-height: 1.5;
+  --supporting-size: .875rem;
+  --supporting-line: calc(20 / 14);
+}
+.school-shell[data-platform="android"]:lang(ar) { --supporting-line: 1.5; }
+.school-shell[data-platform="android"] .group-row strong { font-size: 1rem; line-height: 1.5; }
+.school-shell[data-platform="android"] :where(.plain-button, .primary-button, .hero-action) {
+  font-size: .875rem; line-height: calc(20 / 14); font-weight: 500;
+}
+.school-shell[data-platform="android"] .school-nav a { font-size: .75rem; line-height: calc(16 / 12); }
 .scope-sheet {
   position: fixed; inset-block-end: 0; inset-block-start: auto; margin: 0 auto; inline-size: min(100%, 38rem);
   max-block-size: calc(100dvh - env(safe-area-inset-top) - 12px); padding: 12px 16px max(16px, env(safe-area-inset-bottom));
