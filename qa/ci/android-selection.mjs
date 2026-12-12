@@ -50,7 +50,9 @@ export function androidMatrix(kind){
   if(kind==='dirty-editors')return {include:dirtyEditors};
   const individualGrade=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'individual-grade'}));
   if(kind==='individual-grade')return {include:individualGrade};
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview]};
+  const systemGradeBack=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'system-grade-back'}));
+  if(kind==='system-grade-back')return {include:systemGradeBack};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...individualGrade,...dirtyPayment,...dirtyReview,...systemGradeBack]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

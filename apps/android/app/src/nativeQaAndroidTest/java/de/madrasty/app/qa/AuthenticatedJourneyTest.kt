@@ -764,9 +764,10 @@ class AuthenticatedJourneyTest {
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         val editorVariant=InstrumentationRegistry.getArguments().getString("editorVariant")
-        assertTrue(editorVariant==null||editorVariant in listOf("dirty-editors","individual-grade"))
+        assertTrue(editorVariant==null||editorVariant in listOf("dirty-editors","individual-grade","system-grade-back"))
         val individualGrade=editorVariant=="individual-grade"
-        val dirtyEditors=editorVariant=="dirty-editors"||individualGrade
+        val systemGradeBack=editorVariant=="system-grade-back"
+        val dirtyEditors=editorVariant=="dirty-editors"||individualGrade||systemGradeBack
         val editorNavigation=SchoolNavigation()
         val attendance=fixture.getJSONObject("attendance")
         val classroom=attendance.getString("classId")
@@ -877,6 +878,12 @@ class AuthenticatedJourneyTest {
                 assertTrue(ungraded.all{it.isNull("score")})
                 val targetNumber=ungraded.single{it.getString("studentId")==child}.getString("studentNumber")
                 val scoreMatcher=hasSetTextAction() and hasContentDescription(de.madrasty.app.ui.isolate(targetNumber),substring=false)
+                val rootTab=hasClickAction() and hasText("Kontakt",substring=false)
+                if(systemGradeBack){
+                    compose.waitUntil(20_000){compose.onAllNodes(rootTab).fetchSemanticsNodes().size==1}
+                    compose.onNode(rootTab).assertIsDisplayed()
+                    compose.onNodeWithTag("workspace-account-menu").assertIsDisplayed()
+                }
                 instrumentation.runOnMainSync{
                     editorNavigation.choose(SchoolTab.More)
                     editorNavigation.open(WorkspacePage.Gradebook(work))
@@ -921,7 +928,11 @@ class AuthenticatedJourneyTest {
                 val gradeBack=compose.onNode(hasClickAction() and hasText("Zurück",substring=false))
                 val confirm=hasText("Ungespeicherte Änderungen verwerfen?",substring=false) and hasAnyAncestor(isDialog())
                 fun expectGradeGuard(){
-                    gradeBack.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                    if(systemGradeBack){
+                        compose.onNode(rootTab).assertDoesNotExist()
+                        compose.onNodeWithTag("workspace-account-menu").assertDoesNotExist()
+                        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    }else gradeBack.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
                     try{
                         compose.waitUntil(7_500){compose.onAllNodes(confirm,useUnmergedTree=true).fetchSemanticsNodes().size==1}
                     }catch(problem:Throwable){
@@ -936,11 +947,29 @@ class AuthenticatedJourneyTest {
                 captureProfile("teacher-de-light-gradebook-dirty-dialog",fullWindow=true)
                 click("Abbrechen",dialog=true)
                 score.performScrollTo().assertTextContains("7")
+                if(systemGradeBack){
+                    score.assertIsFocused()
+                    compose.runOnIdle{assertEquals(WorkspacePage.Gradebook(work),editorNavigation.page)}
+                    assertTrue(gradeRows().all{it.isNull("feedback")&&it.isNull("score")})
+                }
                 captureProfile("teacher-de-light-gradebook-dirty-kept")
                 expectGradeGuard()
                 click("Änderungen verwerfen",dialog=true)
                 waitForText("Hausaufgaben korrigieren")
                 assertTrue(gradeRows().all{it.isNull("score")})
+                if(systemGradeBack){
+                    assertTrue(gradeRows().all{it.isNull("feedback")})
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    compose.waitUntil(15_000){compose.onAllNodes(rootTab).fetchSemanticsNodes().size==1}
+                    compose.onNode(rootTab).assertIsDisplayed()
+                    compose.runOnIdle{
+                        assertEquals(WorkspacePage.Tabs,editorNavigation.page)
+                        assertEquals(SchoolTab.More,editorNavigation.tab)
+                    }
+                    captureProfile("teacher-de-light-gradebook-system-back-caller")
+                    signOut()
+                    return
+                }
 
                 instrumentation.runOnMainSync{
                     editorNavigation.switchRoot(SchoolTab.Attendance)

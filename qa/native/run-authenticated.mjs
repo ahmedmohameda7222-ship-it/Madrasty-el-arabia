@@ -47,8 +47,9 @@ assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice",
 const voiceDiscard=voiceVariant==="voice-discard";
 const voiceExpiry=voiceVariant==="voice-expiry";
 const editorVariant=process.env.QA_NATIVE_EDITOR_VARIANT??"";
-assert.ok(editorVariant===""||(direct&&process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&["dirty-editors","individual-grade"].includes(editorVariant)),"Unexpected isolated native editor variant");
+assert.ok(editorVariant===""||(direct&&process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&["dirty-editors","individual-grade","system-grade-back"].includes(editorVariant)),"Unexpected isolated native editor variant");
 const individualGrade=editorVariant==="individual-grade";
+const systemGradeBack=editorVariant==="system-grade-back";
 const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
@@ -373,7 +374,7 @@ try{
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
       if(editorVariant)for(const name of individualGrade?["teacher-de-light-individual-grade-kept"]:
-        ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept","teacher-de-light-attendance-dirty-kept"]){
+        ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept",systemGradeBack?"teacher-de-light-gradebook-system-back-caller":"teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");
       }
