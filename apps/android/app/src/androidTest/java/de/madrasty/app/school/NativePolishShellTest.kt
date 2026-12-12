@@ -8,6 +8,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -191,6 +194,58 @@ class NativePolishShellTest {
                 capture(language,"action")
             }
         }finally{device.runOnMainSync{store.clear()}}
+    }
+
+    @Test
+    fun uiT0810HomeMaterialPullIgnoresCancelAfterThreshold(){
+        val refreshes=mutableStateOf(0)
+        val actor=SchoolPartition("qa","home-gesture",Persona.Guardian)
+        compose.setContent {
+            SchoolTheme {
+                SchoolShell(actor,SchoolTab.Home,{},refreshHome={refreshes.value++}) {
+                    Text("Authorized synthetic Home")
+                }
+            }
+        }
+        compose.onNodeWithText("Authorized synthetic Home").assertIsDisplayed()
+        val scroller=compose.onNode(hasScrollAction())
+        val progress=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        val density=InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        fun drag(distanceDp:Float){
+            scroller.performTouchInput{
+                val start=Offset(width*.62f,22f*density)
+                assertTrue(start.y+distanceDp*density<height)
+                down(start)
+                repeat(12){i->
+                    advanceEventTime(32L)
+                    moveTo(start+Offset(0f,(i+1)*distanceDp*density/12f))
+                }
+            }
+        }
+        fun fraction():Float{
+            compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().size==1}
+            return compose.onNode(progress).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+        }
+        fun idle(){compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().isEmpty()}}
+        fun expectRefresh(value:Int){compose.runOnIdle{assertEquals(value,refreshes.value)}}
+        drag(120f)
+        assertTrue(fraction() in .05f..0.99f)
+        scroller.performTouchInput{up()}
+        idle()
+        expectRefresh(0)
+        drag(210f)
+        assertTrue(fraction()>=.99f)
+        expectRefresh(0)
+        scroller.performTouchInput{cancel()}
+        idle()
+        expectRefresh(0)
+        drag(210f)
+        assertTrue(fraction()>=.99f)
+        expectRefresh(0)
+        scroller.performTouchInput{up()}
+        idle()
+        expectRefresh(1)
+        compose.onNodeWithText("Authorized synthetic Home").assertIsDisplayed()
     }
 
     @Test

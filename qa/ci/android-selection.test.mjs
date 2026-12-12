@@ -80,7 +80,8 @@ test('full ordinary matrix maps every legacy method, image target, viewport and 
   for(const row of expected)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('back-fallback').include)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('sign-in-font').include)assert.ok(actual.has(key(row)),key(row));
-  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2);
+  for(const row of androidMatrix('home-pull').include)assert.ok(actual.has(key(row)),key(row));
+  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2+1);
 });
 
 test('shadow pilots lock two exact 320dp methods and five 430dp Arabic dark family captures',()=>{
@@ -383,4 +384,14 @@ test('Native G4 probe runs the actual system scales on the same compact profile 
   assert.match(step.with.script,/settings put system font_scale "\$FONT_SCALE"/);
   assert.match(step.with.script,/settings get system font_scale/);
   assert.match(jobs['authenticated-emulator'].if,/mode != 'sign-in-font'/);
+});
+
+test('the Home native pull probe exercises the separate real SchoolShell path without rerunning Inbox',async()=>{
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  const [row]=androidMatrix('home-pull').include;
+  assert.equal(row.width,390);
+  assert.match(row.journey,/^de.*NativePolishShellTest#uiT0810HomeMaterialPullIgnoresCancelAfterThreshold$/);
+  assert.match(jobs['authenticated-emulator'].if,/mode != 'home-pull'/);
+  assert.match(jobs.matrix.steps.find(s=>s.id==='select').run,/home-pull\).*matrix home-pull.*length==1/);
 });
