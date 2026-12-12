@@ -271,6 +271,86 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun nativeAdminStaffSearchClearResetsCommittedQuery(){
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun authority(query:String):List<JSONObject>{
+            val suffix=android.net.Uri.encode(query)
+            val rows=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest("/school/staff?limit=100&query=$suffix"))}
+            return (0 until rows.length()).map(rows::getJSONObject)
+        }
+        fun named(name:String)=hasText(name,substring=true) and hasClickAction()
+        fun awaitRows(match:String,other:String,unfiltered:Boolean){
+            compose.waitUntil(20_000){
+                compose.onAllNodes(named(match)).fetchSemanticsNodes().size==1&&
+                    compose.onAllNodes(named(other)).fetchSemanticsNodes().size==(if(unfiltered)1 else 0)
+            }
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Surface {
+                            model.session?.takeIf{it.actor.persona==Persona.Admin}?.let{SchoolWorkspace(model,it,nav)}
+                        }
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val baseline=authority("")
+            val first=baseline.single{it.getString("accountId")==id("teacher-other")}
+            val second=baseline.single{it.getString("accountId")==id("teacher")}
+            val match=first.getString("displayName")
+            val other=second.getString("displayName")
+            assertEquals(listOf(first.getString("id")),authority(match).map{it.getString("id")})
+
+            val admin=hasClickAction() and hasText("Admin",substring=false) and isEnabled() and !hasTestTag("workspace-role-switch")
+            compose.waitUntil(25_000){compose.onAllNodes(admin).fetchSemanticsNodes().size==1}
+            compose.onNode(admin).assertIsDisplayed().performTouchInput{click()}
+            val link=hasClickAction() and hasText("Lehrkräfte und Verwaltung",substring=false)
+            compose.waitUntil(25_000){compose.onAllNodes(link).fetchSemanticsNodes().size==1}
+            compose.onNode(link).performScrollTo().assertIsDisplayed().performClick()
+            compose.waitUntil(25_000){nav.page==WorkspacePage.Assignments()}
+            val staffTab=compose.onNodeWithText("Mitarbeitende",substring=false)
+            staffTab.assertIsSelected()
+            awaitRows(match,other,unfiltered=true)
+            val filter=compose.onNode(hasSetTextAction() and hasText("Nach Namen suchen",substring=false))
+            val clearAction=hasContentDescription("Suche zurücksetzen",substring=false) and hasClickAction()
+            filter.assertIsDisplayed().assertHeightIsAtLeast(56.dp).performTouchInput{click()}
+            filter.performTextReplacement(match)
+            // Staff uses an intentional Search submit rather than auto-search.
+            awaitRows(match,other,unfiltered=true)
+            filter.performImeAction()
+            awaitRows(match,other,unfiltered=false)
+            val clear=compose.onNode(clearAction,useUnmergedTree=true)
+            clear.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            captureProfile("admin-de-staff-search-filtered",region=filter)
+            clear.performTouchInput{click()}
+            filter.assertIsFocused()
+            assertEquals("",filter.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+            compose.onNode(clearAction,useUnmergedTree=true).assertDoesNotExist()
+            // No second IME or button submit: Clear itself restores the real list.
+            awaitRows(match,other,unfiltered=true)
+            staffTab.assertIsSelected()
+            captureProfile("admin-de-staff-search-restored",region=filter)
+            compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Assignments(),nav.page)}
+            assertEquals(baseline.map{it.getString("id")},authority("").map{it.getString("id")})
+        }finally{
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending}
+            store.clear()
+        }
+    }
+
     @Test fun nativeRoleProfileLoginMatrix()=runRoleProfileVisualMatrix(null,null)
     @Test fun nativeRoleProfileGuardianGerman()=runRoleProfileVisualMatrix("guardian-de","de")
     @Test fun nativeRoleProfileGuardianArabic()=runRoleProfileVisualMatrix("guardian-de","ar")
