@@ -84,9 +84,14 @@ test("UI-T06-04 actual authorized Web Staff visible Clear restores provider resu
         const section=page.getByRole("heading",{name:labels.list,exact:true}).locator("xpath=../..");
         const input=section.getByRole("searchbox",{name:labels.query,exact:true});
         const clear=section.getByRole("button",{name:labels.clear,exact:true});
-        const rows=section.locator("ul button[aria-pressed] bdi");
+        const rowButtons=section.locator("ul > li > button[aria-pressed]");
+        // The decorative avatar carries its own aria-hidden BDI initial.
+        // Match only the real name in each actual, visible Staff result.
+        const names=rowButtons.locator(":scope > span:not([aria-hidden=true]) > bdi");
         const confirmRows=async(want:typeof baseline)=>{
-          await expect(rows).toHaveText(want.map(row=>row.displayName));
+          await expect(rowButtons).toHaveCount(want.length);
+          await expect(names).toHaveCount(want.length);
+          if(want.length)await expect(names).toHaveText(want.map(row=>row.displayName));
         };
         await confirmRows(baseline);
         await expect(clear).toHaveCount(0);

@@ -14,6 +14,7 @@ import {closeCurrentPaymentRetry} from './evidence-payment-retry-final.mjs';
 import {closeCurrentMessageRetry} from './evidence-message-retry-final.mjs';
 import {closeCurrentCalendarFocus} from './evidence-calendar-focus-final.mjs';
 import {closeCurrentCleanTabContext} from './evidence-clean-tab-context-final.mjs';
+import {closeCurrentTabReselection} from './evidence-tab-reselection-final.mjs';
 
 const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -82,6 +83,11 @@ if(process.env.QA_FINAL_CURRENT_PAYMENT_RETRY==='1'){
 if(process.env.QA_FINAL_CURRENT_CLEAN_TAB_CONTEXT==='1'){
   assert.equal(process.argv[2],'require','historical report cannot query current clean tab context proof');
   addCurrent(await closeCurrentCleanTabContext({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
+}
+if(process.env.QA_FINAL_CURRENT_TAB_RESELECTION==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current active-tab reselection proof');
+  addCurrent(await closeCurrentTabReselection({candidate,branch:process.env.GITHUB_REF_NAME,
     runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
 }
 if(process.env.QA_FINAL_CURRENT_CALENDAR_FOCUS==='1'){

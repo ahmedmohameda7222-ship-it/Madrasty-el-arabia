@@ -24,7 +24,8 @@
     "calendar-natural-focus-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-calendar-natural-caller-closure-t07-01",
     "numeric-presentation-real-owners": "docs/execution/v3-acceptance-continuation.md#scoped-numeric-presentation-t12-13",
     "message-retry-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-message-lifecycle-closure-t11-08",
-    "message-hold-and-ordinary-fallback": "docs/execution/v3-acceptance-continuation.md#observed-hold-and-accessible-menu-closure-t11-03"
+    "message-hold-and-ordinary-fallback": "docs/execution/v3-acceptance-continuation.md#observed-hold-and-accessible-menu-closure-t11-03",
+    "same-tab-roots-and-owned-details": "docs/execution/v3-acceptance-continuation.md#observed-owning-tab-closure-t04-03"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -43,7 +44,8 @@
     "UI-T05-02": "payment-authoritative-five-profiles",
     "UI-T07-01": "calendar-natural-focus-five-profiles",
     "UI-T11-08": "message-retry-five-profiles",
-    "UI-T11-03": "message-hold-and-ordinary-fallback"
+    "UI-T11-03": "message-hold-and-ordinary-fallback",
+    "UI-T04-03": "same-tab-roots-and-owned-details"
   },
   "partial": {
     "UI-T01-01": "legacy-r14",
@@ -59,7 +61,6 @@
     "UI-T03-02": "legacy-r14",
     "UI-T03-10": "legacy-r14",
     "UI-T04-01": "legacy-r14",
-    "UI-T04-03": "mapped-tab-reselection",
     "UI-T04-04": "legacy-r15",
     "UI-T04-06": "legacy-r15",
     "UI-T04-07": "legacy-r14",

@@ -1,6 +1,6 @@
 import {randomUUID} from "node:crypto";
 import {mkdir,mkdtemp,rm,writeFile} from "node:fs/promises";
-import {chromium,expect,test,type BrowserContext} from "@playwright/test";
+import {chromium,expect,test,type BrowserContext,type Page} from "@playwright/test";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {schoolFixtures} from "../fixtures/school";
@@ -67,6 +67,36 @@ document.querySelector("button").onclick=async event=>{
   finally{stream?.getTracks().forEach(track=>track.stop());if(context)await context.close();}
 };
 </script>`;
+
+// This hook adds only the policy header on one Chromium network response.
+// Unlike route.fetch()+fulfill(), it neither clones the signed request via
+// Node nor replays/consumes the App Router streaming HTML or its trailers.
+async function installSignedDocumentPolicy(ctx:BrowserContext,page:Page,documentUrl:string){
+  const cdp=await ctx.newCDPSession(page);
+  let applied=0,unexpected=0;
+  cdp.on("Fetch.requestPaused",async event=>{
+    try{
+      const headers=event.responseHeaders;
+      if(event.request.url!==documentUrl||event.request.method!=="GET"||event.resourceType!=="Document"||
+        event.responseErrorReason||event.responseStatusCode!==200||!headers||
+        !headers.some(header=>header.name.toLowerCase()==="content-type"&&header.value.includes("text/html"))||
+        headers.some(header=>header.name.toLowerCase()==="permissions-policy")){
+        unexpected++;
+        await cdp.send("Fetch.failRequest",{requestId:event.requestId,errorReason:"Failed"});
+        return;
+      }
+      await cdp.send("Fetch.continueResponse",{requestId:event.requestId,responseCode:event.responseStatusCode,
+        responsePhrase:event.responseStatusText,responseHeaders:[...headers,{name:"Permissions-Policy",value:microphonePolicy}]});
+      applied++;
+    }catch{
+      unexpected++;
+      await cdp.send("Fetch.failRequest",{requestId:event.requestId,errorReason:"Failed"}).catch(()=>{});
+    }
+  });
+  const urlPattern=documentUrl.replace(/[?*\\]/g,"\\$&");
+  await cdp.send("Fetch.enable",{patterns:[{urlPattern,resourceType:"Document",requestStage:"Response"}]});
+  return {snapshot:()=>({applied,unexpected}),close:()=>cdp.detach()};
+}
 
 async function probeCapability(ctx:BrowserContext,expected:RegExp,policyAllowed?:boolean){
   const probe=await ctx.newPage();
@@ -144,14 +174,14 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
       const ctx=await activeBrowser.newContext({...browserOptionsFor(adapter),baseURL:origin,serviceWorkers:"block"});
       let release=()=>{};
       const hold=new Promise<void>(resolve=>{release=resolve;});
+      let documentPolicy:Awaited<ReturnType<typeof installSignedDocumentPolicy>>|undefined;
       try{
         const page=await ctx.newPage();
         // A separate browser context starts with the same origin-scoped grant;
         // the response header alone supplies the enforced denial. This does not
         // claim browser-prompt/user rejection or OS privacy-toggle coverage.
         if(isChromium)await ctx.grantPermissions(["microphone"],{origin});
-        const documentPath="/"+locale+"/school/messages";
-        let policyOnSignedDocument=false;
+        const documentUrl=new URL("/"+locale+"/school/messages?thread="+thread,origin).href;
         let writes=0,obtained=false,forwarded=0;
         let nominated=false,released=false,heldCompanions=0,resumedCompanions=0;
         await ctx.route(()=>true,async route=>{
@@ -159,16 +189,6 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
           if(u.origin===origin&&u.pathname===probePath){
             await route.fulfill({status:200,contentType:"text/html; charset=utf-8",body:probeHtml(false),
               ...(isChromium?{headers:{"permissions-policy":microphonePolicy}}:{})});return;
-          }
-          if(isChromium&&u.origin===origin&&u.pathname===documentPath&&u.searchParams.get("thread")===thread
-            &&request.method()==="GET"&&request.isNavigationRequest()&&request.resourceType()==="document"){
-            const doc=await route.fetch({maxRedirects:0});
-            expect(doc.status()).toBe(200);
-            expect(doc.headers()["content-type"]).toContain("text/html");
-            expect(doc.headers()["permissions-policy"]).toBeUndefined();
-            await route.fulfill({response:doc,headers:{...doc.headers(),"permissions-policy":microphonePolicy}});
-            policyOnSignedDocument=true;
-            return;
           }
           if(!["GET","HEAD","OPTIONS"].includes(request.method())&&
             ((u.origin===origin&&u.pathname.startsWith("/api/v1/"))||u.pathname.startsWith("/storage/v1/"))){
@@ -205,13 +225,36 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
 
         await ctx.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:origin,
           httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:"madrasty-ui-locale",value:locale,url:origin}]);
-        await page.goto("/"+locale+"/school/messages?thread="+thread,{waitUntil:"domcontentloaded"});
+        const hydration={scriptsOk:0,scriptsFailed:0,pageErrors:0};
         const shell=page.locator(".school-shell"),composer=page.locator(".comms-composer");
-        await expect(shell).toHaveAttribute("data-platform",adapter);
         if(isChromium){
-          expect(policyOnSignedDocument).toBe(true);
-          expect(await page.evaluate(()=>(document as Document&{featurePolicy?:{allowsFeature(name:string):boolean}})
-            .featurePolicy?.allowsFeature("microphone"))).toBe(false);
+          page.on("pageerror",()=>{hydration.pageErrors++;});
+          page.on("response",response=>{
+            if(response.request().resourceType()==="script"&&new URL(response.url()).origin===origin){
+              if(response.ok())hydration.scriptsOk++;else hydration.scriptsFailed++;
+            }
+          });
+          page.on("requestfailed",request=>{
+            if(request.resourceType()==="script"&&new URL(request.url()).origin===origin)hydration.scriptsFailed++;
+          });
+          documentPolicy=await installSignedDocumentPolicy(ctx,page,documentUrl);
+        }
+        try{
+          const navigation=await page.goto(documentUrl,{waitUntil:"domcontentloaded"});
+          if(isChromium){
+            expect(navigation?.status()).toBe(200);
+            // Playwright's Response snapshot can predate the CDP header
+            // update. Assert actual document enforcement, not its snapshot.
+            await expect.poll(()=>documentPolicy?.snapshot()).toEqual({applied:1,unexpected:0});
+            expect(await page.evaluate(()=>(document as Document&{featurePolicy?:{allowsFeature(name:string):boolean}})
+              .featurePolicy?.allowsFeature("microphone"))).toBe(false);
+          }
+          await expect(shell).toHaveAttribute("data-platform",adapter,{timeout:isChromium?15_000:5_000});
+        }catch(error){
+          if(isChromium)console.error("Chromium signed document: "+JSON.stringify({
+            ...documentPolicy?.snapshot(),...hydration,signedShell:await shell.getAttribute("data-persona",{timeout:1000}).then(value=>value==="guardian",()=>false),
+          }));
+          throw error;
         }
         await expect(shell).toHaveAttribute("data-persona","guardian");
         await expect(shell).toHaveAttribute("data-view","thread");
@@ -253,7 +296,10 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
           ...(isChromium?{viableControl:true,documentPolicyDenied:true,userPromptDenied:false,osPermissionDenied:false}:{}),
           heldRead:true,forwarded,heldCompanions,resumedCompanions,writes,nativeApi:true,trustedProbeTap:true,
           textAndPhotoFallback:true,physicalDevice:false});
-      }finally{release();await ctx.close();}
+      }finally{
+        release();
+        try{await documentPolicy?.close();}finally{await ctx.close();}
+      }
     }
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
     await writeFile("qa-artifacts/ui-manifests/browser-mic-denied-"+adapter+".json",JSON.stringify({
