@@ -1290,7 +1290,11 @@ class AuthenticatedJourneyTest {
                     compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
                     compose.onNode(hasClickAction() and hasText("Finanzübersicht",substring=false)).assertDoesNotExist()
                 }
-                click("Admin")
+                compose.waitUntil(25_000){compose.onAllNodes(browseTab).fetchSemanticsNodes().size==1}
+                // This is the actual fixed navigation bar, not a row within
+                // the scrollable management body.
+                compose.onNode(browseTab).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                compose.onNode(browseTab).assertIsSelected()
                 click("Rechnungen")
                 compose.waitUntil(25_000){compose.onAllNodes(month).fetchSemanticsNodes().size==1}
                 compose.onNode(month).performScrollTo().performTextReplacement(period)
