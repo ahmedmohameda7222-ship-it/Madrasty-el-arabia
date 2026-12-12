@@ -30,7 +30,7 @@ import { NotificationLink } from "@/features/comms/NotificationCenter";
 const roleTab: Record<Persona, Destination> = { admin: "students", teacher: "attendance", guardian: "children" };
 const childScope = z.uuid();
 
-export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, compactTitle, taskMode = false }: { taskMode?:boolean; compactTitle?:string; roleAction?:ReactNode; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
+export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, compactTitle, taskMode = false, partitionHidden = false }: { partitionHidden?:boolean; taskMode?:boolean; compactTitle?:string; roleAction?:ReactNode; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
   const text = dictionary(locale);
   const account = useRef<HTMLDialogElement>(null);
   const profileLabel = locale==="ar"?"الملف الشخصي":"Profil";
@@ -40,7 +40,8 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
   const accountMenu=Boolean(profileHref && (settingsHref || roleAction));
   useLayoutEffect(()=>{account.current?.close();},[pathname]);
   return (
-    <header className="school-header">
+    <header className="school-header" inert={partitionHidden} aria-hidden={partitionHidden||undefined}
+      style={partitionHidden?{visibility:"hidden"}:undefined}>
       {taskMode ? <span className="brand"><Image src="/school-192.png" alt="" width={44} height={44} /><span>{text.school}</span></span>
         : <Link className="brand" href={brandHref ?? `/${locale}`} aria-label={text.school} title={text.school}>
           <Image src="/school-192.png" alt="" width={44} height={44} />
@@ -243,6 +244,10 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const roleDialog = useRef<HTMLDialogElement>(null);
   const [switchError, setSwitchError] = useState(false);
   const switchingRef = useRef(false);
+  const switchRequest = useRef<AbortController|null>(null);
+  const [leavingPartition,setLeavingPartition] = useState(false);
+  const hidePrivate = !!changingTo || leavingPartition;
+  useLayoutEffect(()=>()=>switchRequest.current?.abort(),[]);
   useEffect(() => setAvailablePersonas(personas), [personas]);
   useEffect(() => {
     const controller = new AbortController();
@@ -265,12 +270,14 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
         if (signal.aborted || switchingRef.current) return;
         if (session.accountId !== actor.accountId || session.sessionId !== actor.sessionId ||
             session.activePersona !== actor.persona) {
+          setLeavingPartition(true);
           window.location.replace(root + "/home");
         } else {
           setAvailablePersonas(session.personas);
         }
       } catch (error) {
         if (!signal.aborted && !switchingRef.current && error instanceof ApiResponseError && [401, 403].includes(error.status)) {
+          setLeavingPartition(true);
           chatDrafts.clear();
           window.location.replace(`/${locale}/account/sign-in`);
         }
@@ -309,19 +316,24 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       : directRole === "admin" ? "Zur Verwaltung wechseln" : `Zur Ansicht für ${roleName(directRole)} wechseln`
     : locale === "ar" ? "تغيير الواجهة" : "Ansicht wechseln";
   async function switchWorkspace(persona: Persona) {
-    if (!workspaceReady || switchingRef.current || !roleTargets.includes(persona)) return;
+    if (!workspaceReady || leavingPartition || switchingRef.current || !roleTargets.includes(persona)) return;
     switchingRef.current = true;
-    const hasDrafts = chatDrafts.hasPending(actor) || await countPrivateDrafts(actor) > 0;
-    if (hasDrafts && !window.confirm(locale === "ar" ? "قد تُحذف المسودات غير المرسلة. هل تريد المتابعة؟" : "Ungesendete Entwürfe können verloren gehen. Möchten Sie fortfahren?")) {
-      switchingRef.current = false;
-      return;
-    }
-    setChangingTo(persona);
-    setSwitchError(false);
-    const navigationKey = (role: Persona) => `workspace-navigation:${actor.accountId}:${actor.sessionId}:${role}`;
-    let destination = root + "/home";
+    const controller = new AbortController();
+    switchRequest.current = controller;
+    const {signal}=controller;
     try {
-      await requestApi("/auth/persona", sessionSchema, { method: "POST", headers: webHeaders(actor.persona), body: JSON.stringify({ persona }) });
+      const hasDrafts = chatDrafts.hasPending(actor) || await countPrivateDrafts(actor) > 0;
+      if(signal.aborted)return;
+      if (hasDrafts && !window.confirm(locale === "ar" ? "قد تُحذف المسودات غير المرسلة. هل تريد المتابعة؟" : "Ungesendete Entwürfe können verloren gehen. Möchten Sie fortfahren?")) {
+        switchingRef.current = false;
+        return;
+      }
+      setChangingTo(persona);
+      setSwitchError(false);
+      const navigationKey = (role: Persona) => `workspace-navigation:${actor.accountId}:${actor.sessionId}:${role}`;
+      let destination = root + "/home";
+      await requestApi("/auth/persona", sessionSchema, { method: "POST", headers: webHeaders(actor.persona), body: JSON.stringify({ persona }), signal });
+      if(signal.aborted)return;
       try {
         sessionStorage.setItem(navigationKey(actor.persona), profileReturn(locale, pathname + (search ? "?" + search : "")));
         destination = profileReturn(locale, sessionStorage.getItem(navigationKey(persona)));
@@ -330,11 +342,14 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       }
       chatDrafts.clear();
       await Promise.allSettled([discardAttendanceDrafts(), detachBrowserPush(false)]);
-      window.location.replace(destination);
+      if(!signal.aborted)window.location.replace(destination);
     } catch {
+      if(signal.aborted)return;
       switchingRef.current = false;
       setSwitchError(true);
       setChangingTo(undefined);
+    } finally {
+      if(switchRequest.current===controller)switchRequest.current=null;
     }
   }
   const profileBack=<SchoolLink className="plain-button more-back-link" href={returnTo} replace><Icon name="back"/>{text.back}</SchoolLink>;
@@ -444,10 +459,10 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       }}>{roleName(role)}</button>)}
     </dialog>
   );
-  const header = <SchoolHeader taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}</SchoolHeader>;
+  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}</SchoolHeader>;
   return (
     <div ref={shell} className="school-shell" data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
-      <a className="skip-link" href="#school-content">{text.skip}</a>
+      {!hidePrivate&&<a className="skip-link" href="#school-content">{text.skip}</a>}
       {changingTo && <div className="workspace-switch-overlay" role="status">
         <p>{locale === "ar" ? `جارٍ الانتقال من واجهة ${roleName(actor.persona)} إلى واجهة ${roleName(changingTo)}…` : `Wechsel von ${roleName(actor.persona)} zu ${roleName(changingTo)} …`}</p>
         <div className="skeleton" aria-hidden="true">
@@ -455,8 +470,9 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
         </div>
       </div>}
       {header}
-      {rolePicker}
-      <div className="school-body">
+      {!hidePrivate&&rolePicker}
+      <div className="school-body" inert={hidePrivate} aria-hidden={hidePrivate||undefined}
+        style={hidePrivate?{visibility:"hidden"}:undefined}>
         {showTabs && <nav className="school-nav" aria-label={text.navigation} data-columns={visibleDestinations.length} inert={!!changingTo}>
           {visibleDestinations.map((tab) => {
             const tabRoot = `${root}/${tab}`;

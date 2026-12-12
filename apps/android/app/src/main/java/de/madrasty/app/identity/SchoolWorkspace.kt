@@ -36,6 +36,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -380,11 +382,16 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
 @Composable
 internal fun SchoolWorkspace(model: IdentityViewModel, session: SchoolSession, state: SchoolNavigation) {
     SchoolWorkspaceTheme {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            if (session.actor.persona == Persona.Admin) {
-                SchoolWorkspaceContent(model, session, state)
-            } else {
-                CompositionLocalProvider(LocalGuardianSelection provides GuardianSelection(state.child){state.child=it}){SchoolWorkspaceContent(model, session, state)}
+        val switching = model.switchingPersona != null
+        val contentModifier = if (switching) Modifier.fillMaxSize().alpha(0f).clearAndSetSemantics { }
+            else Modifier.fillMaxSize()
+        Surface(modifier = contentModifier, color = MaterialTheme.colorScheme.background) {
+            key(session.actor) {
+                if (session.actor.persona == Persona.Admin) {
+                    SchoolWorkspaceContent(model, session, state)
+                } else {
+                    CompositionLocalProvider(LocalGuardianSelection provides GuardianSelection(state.child){state.child=it}){SchoolWorkspaceContent(model, session, state)}
+                }
             }
         }
     }
