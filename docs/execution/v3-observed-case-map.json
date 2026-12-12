@@ -14,14 +14,16 @@
     "mapped-tab-reselection": "docs/execution/v3-vertical-closure.md#reused-actual-tab-reselection-observations-t04-03",
     "mapped-family-wizard-steps": "docs/execution/v3-vertical-closure.md#reused-family-wizard-forward-and-import-resume-t06-06",
     "mapped-calendar-modal-focus": "docs/execution/v3-vertical-closure.md#reused-actual-calendar-modal-focus-observations-t07-01",
-    "android-system-back-fallback": "docs/execution/v3-vertical-closure.md#android-system-back-fallback-g1"
+    "android-system-back-fallback": "docs/execution/v3-vertical-closure.md#android-system-back-fallback-g1",
+    "staff-cancel-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-staff-cancel-closure-t02-02"
   },
   "branchClosed": {
     "UI-T08-10": "mapped-pull-threshold",
     "UI-T04-10": "mapped-presentation-language",
     "UI-T04-05": "vertical-pending",
     "UI-T06-05": "vertical-picker",
-    "UI-T03-09": "finance-shell-caller"
+    "UI-T03-09": "finance-shell-caller",
+    "UI-T02-02": "staff-cancel-five-profiles"
   },
   "partial": {
     "UI-T01-01": "legacy-r14",
