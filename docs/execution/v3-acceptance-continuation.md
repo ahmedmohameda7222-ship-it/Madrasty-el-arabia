@@ -19,3 +19,7 @@ The prior release's two hardware deferrals are historical only. On the continuat
 
 ## First three unresolved performance shards
 Trigger only the immutable 1821d9f WebKit Finance reference shard 0 and the candidate Guardian navigation shards WebKit 2 and Chromium 1. Old hosted reds were the original legacy-navigation oracle and the old standalone Preferences ready-frame selector; both harness refinements already exist on deployed main. The passed WI overlay tap pilot is not a substitute. Retain proven prior shards separately; this result does not mark the performance aggregate or candidate as accepted.
+
+## New branch Calendar result and exact Teacher WebKit follow-up
+- Exact new-branch official Calendar Android Web job `49017684686 / 150771668464` succeeded. Downloaded `16634884708` contains locked successful scope and candidate `c37d492`. The app rendered .98 with 90ms entry, first visible ~32ms, returned to 1 after trusted cancel, no scale under reduced motion (0ms transition), no form write. This is verified for that WA control only.
+- R352 Android Web already passed Teacher’s four visual states. Original WI German 320 measured at least one invalid Range, but the actual cloud WPE component render with current CSS did not reproduce it. Keep visible full glyph/line bounds and exact accessible label, report actual font and failing indices, and allow zero-width individual shaping only when the whole real painted line is positive and demonstrably within the control. Replay only the previously red WI lane.

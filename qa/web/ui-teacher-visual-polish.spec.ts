@@ -11,31 +11,48 @@ const compoundBoundary="Unterrichts".length;
 async function expectSemanticCompound(locator:Locator){
   await expect(locator).toBeVisible();
   await expect(locator).toHaveAccessibleName(german,{exact:true});
-  // A soft separator may split text nodes but must not modify the accessible
-  // name. Measure the actual painted characters, not the DOM break position.
+  // Test line fragments as well as character rows. WPE can give isolated
+  // characters no advance; that alone is not proof of clipping. The enclosing
+  // full fragment still has to paint inside the visible label.
   const layout=await locator.evaluate(element=>{
     const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
-    const rects:{char:string;top:number;left:number;right:number}[]=[];
+    const characters:{char:string;node:Node;offset:number;top:number;left:number;right:number}[]=[];
     const range=document.createRange();
     for(let node=walker.nextNode();node;node=walker.nextNode()){
       const text=node.textContent??"";
-      for(let index=0;index<text.length;index++){
-        const char=text[index];
+      for(let offset=0;offset<text.length;offset++){
+        const char=text[offset];
         if(/[\s\u00ad\u200b]/u.test(char))continue;
-        range.setStart(node,index);
-        range.setEnd(node,index+1);
+        range.setStart(node,offset);
+        range.setEnd(node,offset+1);
         const box=range.getBoundingClientRect();
-        rects.push({char,top:box.top,left:box.left,right:box.right});
+        characters.push({char,node,offset,top:box.top,left:box.left,right:box.right});
       }
     }
     const bounds=element.getBoundingClientRect();
-    const starts=rects.flatMap((box,i)=>i===0||Math.abs(box.top-rects[i-1].top)>2?[i]:[]);
-    return {text:rects.map(({char})=>char).join(""),starts,
-      inside:rects.every(box=>box.right>box.left&&box.left>=bounds.left-1&&box.right<=bounds.right+1&&box.left>=0&&box.right<=innerWidth+1)};
+    const starts=characters.flatMap((box,i)=>i===0||Math.abs(box.top-characters[i-1].top)>2?[i]:[]);
+    const fragments=starts.map((start,line)=>{
+      const first=characters[start],last=characters[(starts[line+1]??characters.length)-1];
+      range.setStart(first.node,first.offset);
+      range.setEnd(last.node,last.offset+1);
+      return Array.from(range.getClientRects()).filter(rect=>rect.width>0).map(rect=>[rect.left,rect.right,rect.top,rect.bottom]);
+    });
+    const within=(left:number,right:number)=>left>=bounds.left-1&&right<=bounds.right+1&&left>=0&&right<=innerWidth+1;
+    return {
+      text:characters.map(({char})=>char).join(""),starts,fragments,
+      element:[bounds.left,bounds.right,bounds.top,bounds.bottom],
+      font:getComputedStyle(element).font,
+      zeroAdvance:characters.flatMap((box,i)=>box.right===box.left?[i]:[]),
+      outside:characters.flatMap((box,i)=>box.right>box.left&&!within(box.left,box.right)?[i]:[]),
+      linesInside:fragments.map((line,i)=>line.length>0&&line.every(([l,r,t,b])=>
+        within(l,r)&&t>=bounds.top-1&&b<=bounds.bottom+1&&Math.abs(t-characters[starts[i]].top)<=2)),
+    };
   });
+  const evidence=JSON.stringify(layout);
   expect(layout.text).toBe(german);
-  expect(layout.inside,"each painted compound glyph stays inside the label and viewport").toBe(true);
-  expect([[0],[0,compoundBoundary]],"only the real German compound boundary may start a second line").toContainEqual(layout.starts);
+  expect([[0],[0,compoundBoundary]],`only the real German compound boundary may start a second line; ${evidence}`).toContainEqual(layout.starts);
+  expect(layout.outside,`no painted German glyph may extend outside its label or viewport; ${evidence}`).toEqual([]);
+  expect(layout.linesInside,`each German line must have a positive, contained paint fragment; ${evidence}`).toEqual(layout.starts.map(()=>true));
 }
 
 test("Teacher Academics phone visual polish keeps German labels whole and Arabic dark layout readable",async({browser,browserName})=>{
