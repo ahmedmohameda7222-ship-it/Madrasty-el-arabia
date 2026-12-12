@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -97,6 +98,7 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.AsyncState
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import de.madrasty.app.ui.isolate
@@ -315,9 +317,18 @@ private fun ContactProfileDialog(thread:JSONObject,staff:Boolean,open:(ReportTar
      // Keep the thread's selected app language in the Material sheet window.
      InterfaceLanguageProvider(language,{}) {
       Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically){
-            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-            TextButton(onClick=close,modifier=Modifier.heightIn(min=48.dp)){Text(closeLabel)}
+        BoxWithConstraints(Modifier.fillMaxWidth()){
+            // Stacking gives the long localized heading a full row, without
+            // shrinking the Close target or imposing a fixed header height.
+            if(maxWidth<320.dp||androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f){
+                Column(Modifier.fillMaxWidth()){
+                    Text(title,Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                    TextButton(onClick=close,modifier=Modifier.align(Alignment.End).heightIn(min=48.dp)){Text(closeLabel)}
+                }
+            }else Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically){
+                Text(title,Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                TextButton(onClick=close,modifier=Modifier.heightIn(min=48.dp)){Text(closeLabel)}
+            }
         }
         ThreadAvatar(thread)
         Text(threadTitle(thread),style=MaterialTheme.typography.titleLarge)

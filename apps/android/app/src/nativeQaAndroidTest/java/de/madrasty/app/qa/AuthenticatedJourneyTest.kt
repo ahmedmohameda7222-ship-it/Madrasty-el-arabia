@@ -2379,7 +2379,18 @@ class AuthenticatedJourneyTest {
                 val info=compose.onNodeWithText("Kontaktinformationen",substring=false)
                 fun contactThenClose(stage:String){
                     clickText(name,true)
-                    try{compose.waitUntil(5_000){info.isDisplayed()}}
+                    try{
+                        compose.waitUntil(5_000){info.isDisplayed()}
+                        // Synchronize the Material sheet animation before
+                        // recording the active native window at compact size.
+                        compose.mainClock.advanceTimeBy(600)
+                        compose.waitForIdle()
+                        if(context.resources.configuration.screenWidthDp<=350&&context.resources.configuration.fontScale<=1.05f){
+                            val layout=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                            info.performSemanticsAction(SemanticsActions.GetTextLayoutResult){it(layout)}
+                            assertEquals(1,layout.single().lineCount)
+                        }
+                    }
                     finally{captureProfile("guardian-de-dark-voice-contact-"+stage,fullWindow=true)}
                     info.assertIsDisplayed()
                     assertFullscreen()

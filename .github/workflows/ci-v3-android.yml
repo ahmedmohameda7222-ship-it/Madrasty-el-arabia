@@ -68,6 +68,7 @@ jobs:
               V3_ANDROID_VOICE_DISCARD_PILOT) MODE=voice-discard ;;
               V3_ANDROID_VOICE_EXPIRY_PILOT) MODE=voice-expiry ;;
               V3_ANDROID_VOICE_CONTACT_OVERLAY_PILOT) MODE=voice-contact-overlay ;;
+              V3_ANDROID_VOICE_CONTACT_COMPACT_VISUAL_PILOT) MODE=voice-contact-compact ;;
               V3_ANDROID_VOICE_EXPIRY_COMPACT_PILOT) MODE=voice-expiry-compact ;;
               V3_ANDROID_DIRTY_EDITORS_PILOT) MODE=dirty-editors ;;
               V3_ANDROID_INDIVIDUAL_GRADE_PILOT) MODE=individual-grade ;;
@@ -139,6 +140,7 @@ jobs:
             voice-discard) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-discard | jq -ce 'select(.include|length==1)') ;;
             voice-expiry) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-expiry | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
             voice-contact-overlay) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-contact-overlay | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
+            voice-contact-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-contact-overlay | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             voice-expiry-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-expiry | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             closing-pending) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix closing-pending | jq -ce 'select(.include|length==2)') ;;
             advanced-payment) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix advanced-payment | jq -ce 'select(.include|length==2)') ;;
