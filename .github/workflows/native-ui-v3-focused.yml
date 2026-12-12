@@ -49,3 +49,4 @@ jobs:
           trap 'qa_browser_stop_server || true' EXIT
           qa_browser_start_server "$RUNNER_TEMP/native-ui-v3.log"
           pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-contract.spec.ts --grep "UI-T01-01 dark New Chat semantic foreground"
+          pnpm qa:web --project="$QA_BROWSER_PROJECT" --timeout=120000 ui-native-v2-states.spec.ts --grep "UI-T06-04 inbox clear retains search focus and keyboard entry"

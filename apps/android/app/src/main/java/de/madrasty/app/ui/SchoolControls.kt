@@ -149,7 +149,7 @@ internal fun SchoolSearchField(label: Int, value: String, onChange: (String) -> 
 
 @Composable
 private fun TextButtonLikeClear(onClick: () -> Unit) {
-    val label=stringResource(R.string.profile_clear)
+    val label=stringResource(R.string.clear_filter)
     SchoolIconButton(onClick, modifier=Modifier.semantics { contentDescription=label }) {
         Text("×", modifier=Modifier.clearAndSetSemantics { })
     }

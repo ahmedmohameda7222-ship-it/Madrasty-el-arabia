@@ -1,5 +1,6 @@
 "use client";
 
+import {useRef} from "react";
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, DialogHTMLAttributes, Ref, TextareaHTMLAttributes } from "react";
 import { AccountIcon } from "./AccountIcon";
 import { Icon } from "./Icon";
@@ -51,13 +52,15 @@ export function NativeSearchField({ locale, label, value, onValueChange, clear, 
   locale:"ar"|"de"; label:string; value:string; onValueChange:(value:string)=>void; clear?:()=>void;
   disabled?:boolean; placeholder?:string; maxLength?:number;
 }) {
+  const input=useRef<HTMLInputElement>(null);
   return <div className="native-search-field">
     <Icon name="search"/>
-    <input type="search" dir="auto" aria-label={label} value={value}
+    <input ref={input} type="search" dir="auto" aria-label={label} value={value}
       placeholder={placeholder} disabled={disabled} maxLength={maxLength}
       onChange={event=>onValueChange(event.target.value)} />
     {value&&<NativeIconButton aria-label={locale==="ar"?"مسح البحث":"Suche leeren"} disabled={disabled}
-      onClick={()=>{if(clear)clear();else onValueChange("");}}><Icon name="close"/></NativeIconButton>}
+      onMouseDown={event=>{if(document.activeElement===input.current)event.preventDefault();}}
+      onClick={()=>{if(clear)clear();else onValueChange("");input.current?.focus({preventScroll:true});}}><Icon name="close"/></NativeIconButton>}
   </div>;
 }
 

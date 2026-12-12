@@ -54,11 +54,14 @@ async function renderWithoutScope(){
   await new Promise(resolve=>setImmediate(resolve));
   return {children,handlers,transitions,document};
 }
+function descendantControls(nodes){
+  return nodes.flatMap(node=>[node,...descendantControls(node.children??[])]);
+}
 test("empty attendance scope honors local language and provides retry and home",async()=>{
   const ui=await renderWithoutScope();
   assert.equal(ui.document.documentElement.lang,"de");
-  assert.ok(ui.children.some(node=>node.tag==="button"&&node.textContent==="Erneut versuchen"));
-  const home=ui.children.find(node=>node.tag==="button"&&node.textContent==="Zur Startseite");
+  assert.ok(descendantControls(ui.children).some(node=>node.tag==="button"&&node.textContent==="Erneut versuchen"));
+  const home=descendantControls(ui.children).find(node=>node.tag==="button"&&node.textContent==="Zur Startseite");
   assert.ok(home);
   home.click();
   await new Promise(resolve=>setImmediate(resolve));
@@ -82,11 +85,11 @@ test("every authenticated standalone school shell receives the verified session 
 
 test("offline Home remains the same control through pageshow refresh and wins over a later reconnect",async()=>{
   const ui=await renderWithoutScope();
-  const home=ui.children.find(node=>node.tag==="button"&&node.textContent==="Zur Startseite");
+  const home=descendantControls(ui.children).find(node=>node.tag==="button"&&node.textContent==="Zur Startseite");
   assert.ok(home);
   ui.handlers.get("pageshow")({persisted:false});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(ui.children.find(node=>node.textContent==="Zur Startseite"),home,"refresh must not detach the navigation control");
+  assert.equal(descendantControls(ui.children).find(node=>node.textContent==="Zur Startseite"),home,"refresh must not detach the navigation control");
   home.click();
   ui.handlers.get("online")();
   await new Promise(resolve=>setImmediate(resolve));
