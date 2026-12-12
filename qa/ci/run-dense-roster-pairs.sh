@@ -13,6 +13,9 @@ for checkout in "$root" "$baseline"; do
   [[ ! -e "$checkout/qa/.env.local" && ! -L "$checkout/qa/.env.local" ]]
 done
 if [[ -n "${NODE_TLS_REJECT_UNAUTHORIZED:-}" ]]; then exit 2; fi
+profile="${QA_G5_ROSTER_PROFILE:-compact-wheel}"
+case "$profile" in compact-wheel|desktop-web) ;; *) exit 2 ;; esac
+export QA_G5_ROSTER_PROFILE="$profile"
 out="$RUNNER_TEMP/g5-paired-evidence"
 mkdir -p "$out"
 export QA_FIXTURE_CLOCK="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -67,4 +70,4 @@ for entry in 1-baseline 1-candidate 2-candidate 2-baseline; do
   stop_fixture
   workspace=
 done
-node qa/performance/verify-dense-roster-pairs.mjs "$out" "$baseline_sha" "$GITHUB_SHA"
+node qa/performance/verify-dense-roster-pairs.mjs "$out" "$baseline_sha" "$GITHUB_SHA" "$profile"

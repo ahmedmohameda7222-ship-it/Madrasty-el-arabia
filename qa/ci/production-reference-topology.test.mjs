@@ -169,3 +169,20 @@ test('Finance row quick-payment pilots the distinct flat-list Back caller withou
   assert.match(journey,/QA_V3_FINANCE_QUICK_SHELL/);
   assert.match(journey,/url\.searchParams\.get\("view"\)==="all"&&url\.searchParams\.get\("period"\)===scope/);
 });
+
+test('desktop Gradebook CR-10 uses its exact desktop pointer profile, never compact mouse evidence',()=>{
+  const workflow=parse(read('.github/workflows/ci-v3-final.yml','utf8'));
+  const paired=workflow.jobs['dense-roster-paired'];
+  assert.match(paired.strategy.matrix.profile,/V3_COMPILED_G5_WD_PAIR_PILOT' && '\["desktop-web"\]'/);
+  assert.match(paired.strategy.matrix.profile,/'\["compact-wheel","desktop-web"\]'/);
+  assert.match(workflow.jobs['performance-plan'].if,/V3_COMPILED_G5_WD_PAIR_PILOT/);
+  const steps=JSON.stringify(workflow.jobs['require-final'].steps);
+  assert.match(steps,/for profile in compact-wheel desktop-web/);
+  const runner=read('qa/performance/verify-dense-roster-pairs.mjs','utf8');
+  assert.match(runner,/\["dense-roster-wd",1280,900\].*\["dense-roster",390,844\]/);
+  assert.match(runner,/wrong exact paired Gradebook environment/);
+  const profile=read('qa/web/ui-native-v3-dense-roster.spec.ts','utf8');
+  assert.match(profile,/matchMedia\("\(pointer:fine\)"\)/);
+  assert.match(profile,/hasTouch:false/);
+  assert.match(profile,/toHaveAttribute\("data-platform","web"\)/);
+});

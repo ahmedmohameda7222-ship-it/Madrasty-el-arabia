@@ -182,6 +182,10 @@ try{
     assert.ok([process.env.GITHUB_SHA,"1821d9f47fffa7729badf8465ed875225d442163"].includes(approvedG5Revision));
     assert.equal(result.sha,approvedG5Revision);
     assert.equal(result.loaded,140);
+    const g5Profile=process.env.QA_G5_ROSTER_PROFILE??"compact-wheel";
+    assert.ok(["compact-wheel","desktop-web"].includes(g5Profile));
+    assert.deepEqual([result.environment.profile,result.environment.width,result.environment.height],
+      g5Profile==="desktop-web"?["dense-roster-wd",1280,900]:["dense-roster",390,844]);
     assert.equal(result.warmups,3);
     assert.equal(result.samples.length,20);
     assert.ok(result.samples.every(sample=>sample.frameGapsMs.length===12&&Number.isFinite(sample.feedbackMs)));

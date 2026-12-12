@@ -20,8 +20,12 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
   const os=execFileSync("uname",["-srm"],{encoding:"utf8"}).trim();
   const sha=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
   const records=denseRosterRecords;
+  const profile=process.env.QA_G5_ROSTER_PROFILE??"compact-wheel";
+  expect(["compact-wheel","desktop-web"]).toContain(profile);
+  const desktop=profile==="desktop-web";
+  const viewportSize=desktop?{width:1280,height:900}:{width:390,height:844};
   const school=schoolFixtures();
-  const context=await browser.newContext({baseURL:localOrigin,serviceWorkers:"block",viewport:{width:390,height:844},
+  const context=await browser.newContext({baseURL:localOrigin,serviceWorkers:"block",viewport:viewportSize,hasTouch:false,
     colorScheme:"light",reducedMotion:"reduce"});
   const samples:ScopeSample[]=[];
   let warmups=0,refreshIntervalMs:number|null=null,loaded=0;
@@ -34,6 +38,14 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
     ]);
     const page=await context.newPage();
     await page.goto("/de/school/more/grading");
+    if(desktop){
+      expect(page.viewportSize()).toEqual({width:1280,height:900});
+      expect(await page.evaluate(()=>matchMedia("(pointer:fine)").matches&&navigator.maxTouchPoints===0)).toBe(true);
+      // The pinned baseline predates the adapter marker. It receives the
+      // identical actual desktop browser profile, not a forged DOM marker.
+      if(sha!=="1821d9f47fffa7729badf8465ed875225d442163")
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","web");
+    }
     await page.getByRole("button",{name:new RegExp(work.title)}).click();
     const fields=page.getByRole("textbox",{name:/Punkte von 20/});
     const more=page.getByRole("button",{name:"Weitere anzeigen",exact:true});
@@ -131,7 +143,7 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
       mkdirSync(destination,{recursive:true});
       writeFileSync(join(destination,"dense-roster-diagnostic.json"),JSON.stringify({
         phase:"diagnostic-not-paired",sha,loaded,warmups,refreshIntervalMs,samples,
-        environment:{profile:"dense-roster",platform:"chromium",locale:"de",theme:"light",width:390,height:844,os,
+        environment:{profile:desktop?"dense-roster-wd":"dense-roster",platform:"chromium",locale:"de",theme:"light",...viewportSize,os,
           browserVersion:browser.version(),revisionClass:"production",records,latencyProfile:"loopback",
           fixtureShape:"g5-v1:140 actual students, four 35-row pages, same class role, same scroll input",powerProfile:"default runner"},
       },null,2)+"\n");
