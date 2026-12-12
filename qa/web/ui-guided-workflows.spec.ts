@@ -128,9 +128,15 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     const teacherName="QA Volunteer "+Date.now();
     await page.locator('input[name="displayName"]').fill(teacherName);
     await page.locator('input[name="email"]').fill(`qa-${school.run}-volunteer@madrasty.invalid`);
-    await page.locator('input[name="password"]').fill("QA-volunteer-permanent-2026");
-    await page.getByRole("button",{name:"Konto erstellen"}).click();
-    await expect(page.getByText(teacherName)).toBeVisible();
+    const syntheticPassword="QA-volunteer-permanent-2026";
+    await page.locator('input[name="password"]').fill(syntheticPassword);
+    await page.locator('input[name="confirmPassword"]').fill(syntheticPassword);
+    const [provisioned]=await Promise.all([
+      page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/staff/provision"&&response.request().method()==="POST",{timeout:25_000}),
+      page.getByRole("button",{name:"Konto erstellen"}).click(),
+    ]);
+    expect(provisioned.status(),"actual authorized staff provisioning response").toBe(201);
+    await expect(page.getByText(teacherName)).toBeVisible({timeout:25_000});
     // Wait for the account-creation refresh before leaving the workspace.
     await expect(page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true})).toBeEnabled();
     // Use a separate tab for the persisted-state check so the source page refresh cannot interrupt navigation.
