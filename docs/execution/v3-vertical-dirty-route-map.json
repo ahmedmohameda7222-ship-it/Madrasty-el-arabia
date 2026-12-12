@@ -54,7 +54,7 @@
       },
       "WR-027": {
         "component": "ClassWorkspace",
-        "note": "Selected class disclosure and class chooser guard mapped in R263 real WA/WI/WD. Class teacher assignment has green real save and clean cancel, no guarded route-unmount evidence; transfer and rollover have actual historical API coverage, no dirty exit coverage. R275 actual transfer Close stages date, target and reason with exact Keep/Discard and unchanged dated roster/history across WA/WI/WD. Withdrawal, Rollover and teacher draft route exit remain separate."
+        "note": "Selected class disclosure and class chooser guard mapped in R263 real WA/WI/WD. Class teacher assignment has green real save and clean cancel, no guarded route-unmount evidence; transfer and rollover have actual historical API coverage, no dirty exit coverage. R275 actual transfer Close stages date, target and reason with exact Keep/Discard and unchanged dated roster/history across WA/WI/WD. R290 exact Rollover toggle now passes WA/WI/WD. Withdrawal and teacher draft route exit remain separate."
       },
       "WR-028": {
         "component": "Curriculum",
