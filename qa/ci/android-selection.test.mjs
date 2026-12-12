@@ -50,3 +50,10 @@ test('Android callable full execution retains credential-free compile, isolated 
   assert.ok(!jobs['private-media'].needs.includes('authenticated-emulator'));
   assert.deepEqual(jobs['complete'].needs,['ordinary-emulator','authenticated-emulator','private-media']);
 });
+
+test('Android job-level env uses only contexts GitHub can evaluate before allocating a runner',async()=>{
+  const {parse}=await import('yaml');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  for(const [id,job] of Object.entries(workflow.jobs))assert.doesNotMatch(JSON.stringify(job.env??{}),/\brunner\./,id);
+  for(const id of ['authenticated-emulator','private-media'])assert.ok(workflow.jobs[id].steps.some(step=>(step.run??'').includes('LOCALAPPDATA=$RUNNER_TEMP')));
+});

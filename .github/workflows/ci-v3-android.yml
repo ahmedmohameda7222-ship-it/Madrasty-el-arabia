@@ -180,7 +180,6 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.matrix.outputs.authenticated) }}
     env:
-      LOCALAPPDATA: ${{ runner.temp }}
       QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
       QA_NATIVE_JOURNEY: ${{ matrix.journey }}
     steps:
@@ -188,6 +187,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - run: node qa/readiness/runner-ports.mjs reserve
       - uses: supabase/setup-cli@v1
         with:
@@ -248,7 +248,6 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.matrix.outputs.media) }}
     env:
-      LOCALAPPDATA: ${{ runner.temp }}
       QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
       QA_FINAL_PARENT_MEDIA_ONLY: '1'
     steps:
@@ -256,6 +255,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - run: node qa/readiness/runner-ports.mjs reserve
       - uses: supabase/setup-cli@v1
         with:
