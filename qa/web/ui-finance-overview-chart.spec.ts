@@ -2,6 +2,7 @@ import {createHash} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {receiptMutation} from "../../packages/contracts/src/finance/receipts";
+import {setUpCalendar} from "../fixtures/calendar";
 import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
@@ -35,6 +36,8 @@ test("UI-T12-13 actual Admin FinanceOverview renders authorized cash and bank ba
   try{
     await school.seed();
     const admin=await school.bearer("admin","admin");
+    // The isolated school has no currency/time zone until Admin configures it.
+    await setUpCalendar(school,admin);
     const finance=await school.bearer("finance","admin");
     const auth={token:admin,persona:"admin" as const};
     const overview=async(month?:string):Promise<Overview>=>

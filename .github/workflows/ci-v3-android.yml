@@ -110,7 +110,7 @@ jobs:
               V3_CASE_SUMMARY_AND_CALENDAR_INLINE|V3_ANDROID_CALENDAR_INLINE_BOTH|V3_ANDROID_CALENDAR_INLINE_320|V3_ANDROID_CALENDAR_INLINE_390) MODE=calendar-inline ;;
               V3_CASE_MESSAGE_AND_NATIVE_RETEST|V3_ANDROID_WIDE_POPUP_RETRY|V3_ANDROID_GRADE_TOUCH_320_RETRY|V3_ANDROID_CONTACT_TEXT_320_RETRY|V3_ANDROID_CONTACT_TEXT_390_RETRY) MODE=late-auth-retest ;;
               V3_ANDROID_PARTIAL_AUTH_BATCH|V3_ANDROID_ADVANCED_HELD_RETRY_BOTH|V3_ANDROID_PAYMENT_AND_ANCHOR_RETEST|V3_ANDROID_PARTIAL_PAYMENT_BATCH|V3_ANDROID_PARTIAL_PAYMENT_320|V3_ANDROID_PARTIAL_PAYMENT_390|V3_ANDROID_PARTIAL_INBOX_320|V3_ANDROID_PARTIAL_INBOX_390|V3_ANDROID_PARTIAL_PROFILE_ADMIN|V3_ANDROID_PARTIAL_PROFILE_TEACHER) MODE=partial-auth-batch ;;
-              V3_CASE_PARTIAL_BATCH|V3_ANDROID_COMMS_HOLD_BOTH|V3_ANDROID_ARCHIVE_RETRY_320|V3_ANDROID_ARCHIVE_RETRY_390) MODE=ordinary-inbox-archive ;;
+              V3_CASE_PARTIAL_BATCH|V3_CASE_CHART_AND_COMMS_RETEST|V3_ANDROID_COMMS_HOLD_BOTH|V3_ANDROID_ARCHIVE_RETRY_320|V3_ANDROID_ARCHIVE_RETRY_390) MODE=ordinary-inbox-archive ;;
               V3_ANDROID_AUTH_RED_RETEST|V3_ANDROID_AUTH_RED_PROFILE_320|V3_ANDROID_AUTH_RED_GRADE_390|V3_ANDROID_AUTH_RED_CALENDAR_390) MODE=auth-red-retest ;;
               V3_CASE_PUBLISH_RETRY_BATCH|V3_ANDROID_PUBLICATION_RETRY_320|V3_ANDROID_PUBLICATION_RETRY_390) MODE=publication-retry ;;
               V3_ANDROID_PUBLICATION_PENDING_PILOT) MODE=publication-pending ;;
@@ -222,8 +222,8 @@ jobs:
               ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-inbox-clear | jq -ce --argjson width "$width" '{include:[.include[] | select($width==0 or .width==$width)]} | select(.include|length==(if $width==0 then 2 else 1 end))')
               authenticated='{"include":[]}' ;;
             ordinary-inbox-archive)
-              case "$PUSH_MARKER" in V3_CASE_PARTIAL_BATCH|V3_ANDROID_COMMS_HOLD_BOTH) width=0 ;; V3_ANDROID_ARCHIVE_RETRY_320) width=320 ;; V3_ANDROID_ARCHIVE_RETRY_390) width=390 ;; *) exit 2 ;; esac
-              if [[ "$PUSH_MARKER" == V3_ANDROID_COMMS_HOLD_BOTH ]]; then
+              case "$PUSH_MARKER" in V3_CASE_PARTIAL_BATCH|V3_CASE_CHART_AND_COMMS_RETEST|V3_ANDROID_COMMS_HOLD_BOTH) width=0 ;; V3_ANDROID_ARCHIVE_RETRY_320) width=320 ;; V3_ANDROID_ARCHIVE_RETRY_390) width=390 ;; *) exit 2 ;; esac
+              if [[ "$PUSH_MARKER" == V3_ANDROID_COMMS_HOLD_BOTH || "$PUSH_MARKER" == V3_CASE_CHART_AND_COMMS_RETEST ]]; then
                 ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-comms-hold | jq -ce 'select(([.include[].width] | sort)==[320,390])')
               else
                 ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-inbox-archive | jq -ce --argjson width "$width" '{include:[.include[] | select($width==0 or .width==$width)]} | select(.include|length==(if $width==0 then 2 else 1 end))')
