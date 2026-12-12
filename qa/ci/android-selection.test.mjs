@@ -220,3 +220,13 @@ test('dirty editors add two actual Compose variant rows without redefining histo
   assert.match(source,/teacher-de-light-gradebook-dirty-kept/);
   assert.match(source,/teacher-de-light-attendance-dirty-kept/);
 });
+
+test('Android pilot cannot report a runtime failure when its upstream APK build was the blocker',async()=>{
+  const {parse}=await import('yaml');
+  const checkpoint=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs['recording-checkpoint'];
+  assert.ok(checkpoint.needs.includes('public-native-cache'));
+  const step=checkpoint.steps[0];
+  assert.match(step.env.APK_BUILD,/needs\.public-native-cache\.result/);
+  assert.match(step.run,/APK build did not complete successfully; instrumentation was not qualified/);
+  assert.match(step.run,/test "\$AUTHENTICATED" = success/);
+});

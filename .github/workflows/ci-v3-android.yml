@@ -343,13 +343,19 @@ jobs:
           ORDINARY: ${{ needs.ordinary-emulator.result }}
         run: test "$ORDINARY" = success
   recording-checkpoint:
-    needs: [matrix, authenticated-emulator]
+    needs: [matrix, public-native-cache, authenticated-emulator]
     if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits' || needs.matrix.outputs.mode == 'advanced-payment' || needs.matrix.outputs.mode == 'wide-voice' || needs.matrix.outputs.mode == 'dirty-editors')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require actual authenticated recording and Back on both Android widths
+      - name: Require the selected authenticated Android runtime cases
         env:
+          APK_BUILD: ${{ needs.public-native-cache.result }}
           AUTHENTICATED: ${{ needs.authenticated-emulator.result }}
         shell: bash
-        run: test "$AUTHENTICATED" = success
+        run: |
+          if [ "$APK_BUILD" != success ]; then
+            echo "APK build did not complete successfully; instrumentation was not qualified: $APK_BUILD"
+            exit 1
+          fi
+          test "$AUTHENTICATED" = success
