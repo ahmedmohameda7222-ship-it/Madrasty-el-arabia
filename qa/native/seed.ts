@@ -249,7 +249,8 @@ try{
     assert.ok(directory.some(entry=>entry.target.kind==="person"&&entry.target.id===support.id));
   }
   // A separate day leaves the live teacher/guardian mutation journey untouched.
-  const day=schoolClock.holiday;
+  const day=process.env.QA_NATIVE_JOURNEY==="uiT1213NativeAttendanceShowsConfirmedCountsOnlyAfterAuthorizedRead"?
+    schoolClock.day:schoolClock.holiday;
   const teacher=await school.bearer("teacher","teacher"),otherTeacher=await school.bearer("teacher-other","teacher");
   const command=(name:string,token=teacher)=>({method:"POST" as const,token,persona:"teacher" as const,key:school.run+".native-monitor."+name});
   const path=`/attendance/classes/${apple.id}/days/${day}`;

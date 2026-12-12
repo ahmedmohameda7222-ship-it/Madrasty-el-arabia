@@ -355,11 +355,6 @@
       "detail": "Actual new-chat pressed contrast red both WD themes (~1.13), scoped semantic pair repaired. WA/WD at 3d1916e both passed rest, keyboard focus, true held pointer and cancel, six verified images each. Other semantic control callers, locales and Native still not closed."
     },
     {
-      "id": "UI-T11-03",
-      "status": "known-missing-verification",
-      "detail": "Native ordinary both widths passed timed and interrupted hold, approved actions and cancellation; real WA movement passes both actual scroll owners. Native signed Conversation actual held timeline-scroll remains in-flight; physical WI/fallback distinction remains."
-    },
-    {
       "id": "UI-T08-03",
       "status": "failed-retest-pending",
       "detail": "Real A320 persistent Material tab and selected semantics are observed. Exact A390 real pointer delivered at observed Material indicator center 91/1535, raster stayed identical (49025660854/150798472813/16639555260). Need real Material PressInteraction and frame diagnosis, no threshold relaxation."

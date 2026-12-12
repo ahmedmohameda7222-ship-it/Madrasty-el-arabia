@@ -107,8 +107,9 @@ class NativeNewsPublicationRetryTest {
             tap(control("Alle ansehen"))
             compose.waitUntil(20_000){nav.page==WorkspacePage.Updates}
             val manage=hasClickAction() and hasContentDescription("Veröffentlichen und verwalten",substring=false)
+            val popupAction=hasAnyAncestor(isPopup()) and hasClickAction()
             val itemLabel=hasText("Neuer Beitrag",substring=false)
-            val newNewsMenuItem=hasAnyAncestor(isPopup()) and itemLabel and hasClickAction()
+            val newNewsMenuItem=popupAction and itemLabel
             var menuPhase="feed-management-popup"
             try{
                 // These two setup actions use the actual native accessible
@@ -117,7 +118,13 @@ class NativeNewsPublicationRetryTest {
                 visible(manage).assertIsEnabled().performClick()
                 compose.waitUntil(12_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().size==1}
                 menuPhase="new-news-popup-item"
-                exact(newNewsMenuItem).assertIsEnabled().assertIsDisplayed().performClick()
+                val localizedNew=exact(newNewsMenuItem).assertIsEnabled().assertIsDisplayed()
+                exact(popupAction and named("Schulmitteilungen")).assertIsEnabled().assertIsDisplayed()
+                exact(popupAction and named("Beiträge verwalten")).assertIsEnabled().assertIsDisplayed()
+                for(label in listOf("منشور جديد","إعلانات المدرسة","إدارة المنشورات")){
+                    compose.onAllNodes(popupAction and named(label)).assertCountEquals(0)
+                }
+                localizedNew.performClick()
                 menuPhase="authorized-editor-transition"
                 compose.waitUntil(20_000){nav.page==WorkspacePage.Publication(PublicationSection.News,create=true)}
             }catch(problem:Throwable){

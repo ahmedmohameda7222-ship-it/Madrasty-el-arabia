@@ -26,6 +26,7 @@ import {independentGradeAuthority} from "./grade-save-retry-authority.mjs";
 import {createNewsRetryGate,independentNewsAuthority} from "./native-news-retry-gate.mjs";
 import {createGradeSaveRetryGate} from "./grade-save-retry-gate.mjs";
 import {createFinanceSummaryRecoveryGate} from "./finance-summary-recovery-gate.mjs";
+import {createAttendanceNumericGate} from "./attendance-numeric-gate.mjs";
 import {isolatedFinanceNumericGate} from "./finance-numeric-gate.mjs";
 
 const authOrigin="https://127.0.0.1:55425";
@@ -135,6 +136,27 @@ const observeReleaseStatus=({method,url,status})=>{
 };
 const financeSummaryMode=direct&&(process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.financeSummaryCold?"cold":
   process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.financeSummaryStale?"stale":undefined);
+const attendanceNumeric=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.attendanceNumeric;
+const attendanceNumericFiles=["armed","held","release","finished"].map(stage=>"files/native-qa-attendance-numeric-"+stage);
+const attendanceNumericMark=index=>qaShell("test -f "+attendanceNumericFiles[index]).then(()=>true,()=>false);
+let attendanceNumericChild;
+const attendanceNumericGate=attendanceNumeric?createAttendanceNumericGate({
+  bindChild:()=>attendanceNumericChild,
+  isArmed:()=>attendanceNumericMark(0),
+  async hold(deadline){
+    assert.ok(await attendanceNumericMark(0),"Native Attendance numeric scope was not armed");
+    assert.ok(performance.now()<deadline,"Native Attendance hold deadline elapsed before marking the response");
+    await qaShell("umask 077; touch "+attendanceNumericFiles[1]);
+    do{
+      if(await attendanceNumericMark(2)){
+        assert.ok(performance.now()<deadline,"Native Attendance release arrived after its held deadline");
+        return;
+      }
+      await delay(100);
+    }while(performance.now()<deadline);
+    throw Error("Isolated Attendance numeric hold was not released");
+  },
+}):undefined;
 const numericFinance=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.financeNumeric;
 let numericBinding;
 const numericFiles=["armed","held","release","finished"].map(stage=>"files/native-qa-finance-numeric-"+stage);
@@ -415,6 +437,8 @@ const microphoneOsDenialGate=checkMicrophoneOsDenial?{
 const savedImportEditCommit=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportEditCommit;
 const checkSavedImport=savedImportEditCommit||direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportResume;
 const savedImportCommands=[],savedImportCommandStatus=[];
+const savedImportAuth=new Map([["/api/v1/auth/revocation-ticket",0],["/api/v1/auth/sign-out",0],["/api/v1/auth/revoke",0]]);
+let savedImportTicketStatus;
 let savedImportId;
 let savedImportWrites=0;
 const savedImportReads={history:0,status:0,inspection:0,preview:0};
@@ -422,11 +446,24 @@ const savedImportGate=checkSavedImport?{
   beforeForward({method,url}){
     if(!savedImportId||["GET","HEAD","OPTIONS"].includes(method))return;
     if(savedImportEditCommit){
+      // AuthRepository obtains one revocation ticket before installing
+      // the session. Exact cleanup callbacks are admitted separately once
+      // that lifecycle has started, including cleanup of an early failed test.
+      if(method==="POST"&&savedImportAuth.has(url)){
+        const ticketPath="/api/v1/auth/revocation-ticket";
+        const isTicket=url===ticketPath;
+        if(savedImportAuth.get(url)!==0||(isTicket?savedImportCommands.length!==0:savedImportAuth.get(ticketPath)!==1)){
+          savedImportWrites++;
+          throw Error("Unexpected Native Import auth lifecycle phase");
+        }
+        savedImportAuth.set(url,1);
+        return;
+      }
       // Exactly one mapping followed by one commit of the same owned job.
       // Instrumentation independently checks provider revision/body and real UI.
       const job="/api/v1/school/family-imports/"+savedImportId;
       const expected=[["PUT",job+"/mapping"],["POST",job+"/commit"]][savedImportCommands.length];
-      if(!expected||expected[0]!==method||expected[1]!==url){
+      if(savedImportTicketStatus!==200||!expected||expected[0]!==method||expected[1]!==url){
         savedImportWrites++;
         throw Error("Unexpected Native Import edit/commit write");
       }
@@ -440,6 +477,7 @@ const savedImportGate=checkSavedImport?{
   },
   observeStatus({method,url,status}){
     if(savedImportEditCommit&&savedImportId){
+      if(method==="POST"&&url==="/api/v1/auth/revocation-ticket")savedImportTicketStatus=status;
       const job="/api/v1/school/family-imports/"+savedImportId;
       if((method==="PUT"&&url===job+"/mapping")||(method==="POST"&&url===job+"/commit"))
         savedImportCommandStatus.push(status);
@@ -455,6 +493,8 @@ const savedImportGate=checkSavedImport?{
   verifyCompleted(){
     if(savedImportEditCommit){
       assert.equal(savedImportWrites,0,"Native Import edit/commit must issue no collateral application write");
+      assert.equal(savedImportAuth.get("/api/v1/auth/revocation-ticket"),1);
+      assert.equal(savedImportTicketStatus,200);
       assert.deepEqual(savedImportCommands,["PUT","POST"]);
       assert.deepEqual(savedImportCommandStatus,[200,200]);
       console.log("Verified one exact Native Import remap and one commit with no collateral application writes.");
@@ -567,7 +607,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate","grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate","class-news-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate","grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate","class-news-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -676,11 +716,11 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    beforeForward:attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
     observeStatus:newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
-    beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery,
+    beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
-    observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery,
+    observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery,
     isolatedNewsIdentity:newsGate,
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
   await listen(webProxy,4301);
@@ -799,6 +839,13 @@ try{
       savedImportId=JSON.parse(readFileSync(fixturePath,"utf8")).savedImport?.id;
       assert.match(savedImportId??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
     }
+    if(attendanceNumericGate){
+      const seeded=JSON.parse(readFileSync(fixturePath,"utf8"));
+      attendanceNumericChild=seeded.ids?.ahmed;
+      assert.match(attendanceNumericChild??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+      assert.match(seeded.monitorAttendance?.date??"",/^\d{4}-\d{2}-\d{2}$/);
+      assert.equal(seeded.monitorAttendance?.date,seeded.attendance?.date,"Isolated approved Attendance fixture must be the same school day");
+    }
     if(numericGate)numericBinding=JSON.parse(readFileSync(fixturePath,"utf8")).numericFinance;
     console.log("QA APK assembly and real provider fixture seed finished");
   }else{
@@ -877,6 +924,7 @@ try{
     if(newsGate)await qaShell("rm -f "+newsStages.map(newsFile).join(" "));
     if(gradeSaveGate)await qaShell("rm -f "+gradeStages.map(gradeFile).join(" "));
     if(financeSummaryGate)await qaShell("rm -f "+financeSummaryFiles.join(" "));
+    if(attendanceNumericGate)await qaShell("rm -f "+attendanceNumericFiles.join(" "));
     if(numericGate)await qaShell("rm -f "+numericFiles.join(" "));
     if(reportRevocation)await qaShell("rm -f "+reportStages.map(reportFile).join(" "));
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
@@ -991,6 +1039,11 @@ try{
         console.log("Verified real localized Native "+releaseVersionMode+" release policy and contained download intent.");
       }
 
+      if(attendanceNumericGate){
+        assert.ok(await attendanceNumericMark(3),"Signed Attendance numeric journey did not finish in the app");
+        attendanceNumericGate.verify();
+        console.log("Verified signed Attendance counts and units only after genuine held response, no domain writes.");
+      }
       if(numericGate){
         assert.ok(await numericMark(3),"Numeric rendered and authoritative read checkpoints incomplete");
         numericGate.verifyCompleted();
@@ -1035,7 +1088,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(invoiceHistoryDisclosure){
         // Bounded numeric/status evidence only: no URL, statement row, pupil or invoice.
@@ -1120,6 +1173,7 @@ try{
         [optionalNativeJourneys.teacherAttendanceReselect]: ["teacher-de-attendance-clean-reselect-",["scrolled","reset"]],
         [optionalNativeJourneys.conversationVerticalHold]: ["guardian-de-timeline-pan-",["before","moved"]],
         [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned"]],
+        [optionalNativeJourneys.attendanceNumeric]: ["guardian-de-attendance-numeric-",["unknown","confirmed"]],
         [optionalNativeJourneys.financeNumeric]: ["finance-de-numeric-",["confirmed-zero","signed-cashbook"]],
       }[selected[0]]);
       if(exactStages){
@@ -1277,6 +1331,8 @@ try{
   // Keep the private resource directory alive until asynchronous assembly exits.
   if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
+    if(attendanceNumericGate)try{await qaShell("rm -f "+attendanceNumericFiles.join(" "));}
+    catch{console.error("Private Attendance numeric coordination cleanup failed; disposable emulator will be destroyed");}
     if(numericGate)try{await qaShell("rm -f "+numericFiles.join(" "));}
     catch{console.error("Private Finance numeric marker cleanup failed; disposable emulator will be destroyed");}
     if(financeSummaryGate)try{await qaShell("rm -f "+financeSummaryFiles.join(" "));}
