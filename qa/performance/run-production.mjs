@@ -20,6 +20,15 @@ assert.equal(process.env.RUNNER_ENVIRONMENT,"github-hosted");
 assert.equal(process.env.RUNNER_OS,"Linux");
 assert.ok(process.env.RUNNER_TEMP&&process.env.LOCALAPPDATA);
 assert.notEqual(process.env.NODE_TLS_REJECT_UNAUTHORIZED,"0");
+const compactPrefetch=process.env.QA_V3_COMPACT_PREFETCH_DIAGNOSTIC==="1";
+if(compactPrefetch){
+  assert.equal(process.env.GITHUB_WORKFLOW,"V3 isolated production prefetch diagnostic");
+  assert.equal(process.env.GITHUB_EVENT_NAME,"push");
+  assert.equal(process.env.GITHUB_REF,"refs/heads/qa/native-ui-v3-acceptance-closure");
+  const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
+  assert.equal(event.after,process.env.GITHUB_SHA);
+  assert.equal(event.head_commit?.message,"V3_CASE_N02_AND_NATIVE_INBOX_GEOMETRY");
+}
 const container="supabase_db_madrasty_final_qa";
 const workdir=join(process.env.LOCALAPPDATA,"MadrastyBuild/qa-supabase");
 const command=(file,args,options={})=>execFileSync(file,args,{encoding:"utf8",...options});
@@ -94,7 +103,19 @@ try{
   }
   assert.ok(ready,"production HTTPS health endpoint unavailable");
   const slice=process.env.QA_PRODUCTION_SLICE;
-  if(slice&&slice!=="legacy"){
+  if(compactPrefetch){
+    assert.equal(slice,undefined,"Use only the explicit diagnostic selection");
+    assert.equal(command("git",["rev-parse","HEAD"]).trim(),process.env.GITHUB_SHA);
+    await run("pnpm",["qa:web","--project=chromium","--trace","off","--retries=0",
+      "--output",join(process.env.RUNNER_TEMP,"n02-production-prefetch"),"ui-n02-production-prefetch.spec.ts"]);
+    verifyApplicationTls();
+    const evidence=JSON.parse(readFileSync("qa-artifacts/ui-manifests/n02-production-prefetch-wa.json","utf8"));
+    assert.deepEqual(evidence,{
+      profile:"WA",locale:"de",fixture:"isolated-authorized-teacher",candidate:process.env.GITHUB_SHA,
+      observations:["production-framework-prefetch-before-touch","scoped-feedback-before-target-release","exact-app-router-href-back-forward"],
+      nextPrefetchStatus:200,mutationAttempts:0,
+    });
+  }else if(slice&&slice!=="legacy"){
     const strict=process.env.QA_PR43_PERFORMANCE==="1";
     const baseline=process.env.QA_PERFORMANCE_BASELINE==="1";
     const profile=process.env.QA_UNIFIED_PROFILE_ACCEPTANCE==="1";

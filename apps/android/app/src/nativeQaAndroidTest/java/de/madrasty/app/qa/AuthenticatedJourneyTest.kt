@@ -334,6 +334,164 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val text=chat.getString("verticalTail")
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        lateinit var appView:android.view.View
+        val locale=mutableStateOf("de")
+        val density=context.resources.displayMetrics.density
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val payload=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            check(payload.getBoolean("canReply"))
+            listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{payload.getString(it)}
+        }
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(20_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher).assertIsDisplayed()
+        }
+        fun windowOrigin(view:android.view.View):Offset{
+            val s=IntArray(2)
+            val w=IntArray(2)
+            view.getLocationOnScreen(s)
+            view.getLocationInWindow(w)
+            return Offset((s[0]-w[0]).toFloat(),(s[1]-w[1]).toFloat())
+        }
+        fun screenRect(view:android.view.View):androidx.compose.ui.geometry.Rect{
+            val at=IntArray(2)
+            view.getLocationOnScreen(at)
+            return androidx.compose.ui.geometry.Rect(at[0].toFloat(),at[1].toFloat(),(at[0]+view.width).toFloat(),(at[1]+view.height).toFloat())
+        }
+        fun translated(r:androidx.compose.ui.geometry.Rect,p:Offset)=
+            androidx.compose.ui.geometry.Rect(r.left+p.x,r.top+p.y,r.right+p.x,r.bottom+p.y)
+        fun inside(r:androidx.compose.ui.geometry.Rect,window:androidx.compose.ui.geometry.Rect)=
+            r.left>=window.left-2f&&r.top>=window.top-2f&&r.right<=window.right+2f&&r.bottom<=window.bottom+2f
+        fun evidence(r:androidx.compose.ui.geometry.Rect)=JSONArray(listOf(r.left,r.top,r.right,r.bottom))
+        fun popupView():android.view.View?{
+            var result:android.view.View?=null
+            instrumentation.runOnMainSync{
+                result=android.view.inspector.WindowInspector.getGlobalWindowViews().singleOrNull{view->
+                    val type=(view.layoutParams as? android.view.WindowManager.LayoutParams)?.type
+                    view.isAttachedToWindow&&view.hasWindowFocus()&&type!=null&&
+                        type in android.view.WindowManager.LayoutParams.FIRST_SUB_WINDOW..android.view.WindowManager.LayoutParams.LAST_SUB_WINDOW&&
+                        view.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                }
+            }
+            return result
+        }
+
+        try{
+            compose.setContent{InterfaceLanguageProvider(locale.value,{}){SchoolTheme(darkMode=false){Surface{
+                val view=androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.SideEffect{appView=view}
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            assertEquals(listOf("false","false","false"),before.drop(2))
+            phase="signed-inbox"
+            val contact=hasClickAction() and hasText("Kontakt",substring=false) and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
+            node(contact).performTouchInput{click()}
+            val label=hasTestTag("thread-row-preview-"+thread)
+            val viewportMatcher=SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(label)
+            val trigger=hasTestTag("thread-row-actions-"+thread) and hasClickAction()
+            val results=JSONArray()
+            for((lang,labels) in listOf(
+                "de" to listOf("Chat-Aktionen","Chat anheften","Chat stummschalten","Für mich archivieren"),
+                "ar" to listOf("خيارات المحادثة","تثبيت المحادثة","كتم المحادثة","أرشفة عندي"),
+            )){
+                compose.runOnIdle{locale.value=lang}
+                val anchor=node(trigger and hasContentDescription(labels.first())).assertIsEnabled()
+                val preview=compose.onNode(label,useUnmergedTree=true).assertIsDisplayed()
+                preview.assertTextContains(de.madrasty.app.ui.isolate(text),substring=false)
+                val viewportNode=compose.onNode(viewportMatcher,useUnmergedTree=true).assertIsDisplayed()
+                val anchorBounds=anchor.fetchSemanticsNode().boundsInWindow
+                val rawViewport=viewportNode.fetchSemanticsNode().boundsInWindow
+                var mainOrigin=Offset.Zero
+                lateinit var visible:androidx.compose.ui.geometry.Rect
+                instrumentation.runOnMainSync{
+                    val frame=android.graphics.Rect()
+                    appView.getWindowVisibleDisplayFrame(frame)
+                    visible=androidx.compose.ui.geometry.Rect(frame.left.toFloat(),frame.top.toFloat(),frame.right.toFloat(),frame.bottom.toFloat())
+                    mainOrigin=windowOrigin(appView)
+                }
+                val opener=translated(anchorBounds,mainOrigin)
+                val viewport=translated(rawViewport,mainOrigin)
+                assertTrue("Actual Inbox opener has a full 48dp hit target",opener.width>=48*density-1&&opener.height>=48*density-1)
+                assertTrue("Real Inbox row anchor visible and near its first list edge",
+                    inside(opener,visible)&&inside(opener,viewport)&&opener.top-viewport.top<=112*density)
+                phase="real-inbox-popup-"+lang
+                anchor.performTouchInput{click()}
+                val popupMatcher=hasAnyAncestor(isPopup()) and hasClickAction()
+                node(popupMatcher and hasText(labels[1],substring=false)).assertIsEnabled()
+                compose.waitUntil(15_000){popupView()!=null}
+                compose.waitForIdle()
+                val popup=requireNotNull(popupView())
+                val popupWindowBounds=node(isPopup()).fetchSemanticsNode().boundsInWindow
+                lateinit var nativeWindow:androidx.compose.ui.geometry.Rect
+                var popupOrigin=Offset.Zero
+                instrumentation.runOnMainSync{nativeWindow=screenRect(popup);popupOrigin=windowOrigin(popup)}
+                val menu=translated(popupWindowBounds,popupOrigin)
+                assertTrue(menu.width in (180*density-2)..(320*density+2))
+                assertTrue("Real menu stays inside the visible system frame and popup subwindow",
+                    inside(menu,nativeWindow)&&inside(menu,visible))
+                assertTrue("Popup overlaps the actual anchor horizontally",menu.right>opener.left&&menu.left<opener.right)
+                val gap=listOf(menu.top-opener.bottom,menu.bottom-opener.top,menu.top-opener.top,menu.bottom-opener.bottom)
+                    .minOf{kotlin.math.abs(it)}
+                assertTrue("Actual geometric attachment to existing Inbox origin",gap<=32*density)
+                val bounds=labels.drop(1).map{labelText->
+                    val item=node(popupMatcher and hasText(labelText,substring=false)).assertIsEnabled()
+                    val r=translated(item.fetchSemanticsNode().boundsInWindow,popupOrigin)
+                    assertTrue(r.width>=48*density-1&&r.height>=48*density-1&&inside(r,menu))
+                    r
+                }
+                compose.onAllNodes(popupMatcher).assertCountEquals(3)
+                assertTrue(bounds.zipWithNext().all{(a,b)->b.top>=a.bottom-2})
+                captureProfile("guardian-inbox-menu-edge-"+lang,fullWindow=true)
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(15_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty()}
+                node(trigger and hasContentDescription(labels.first())).assertIsEnabled()
+                compose.runOnIdle{
+                    assertEquals(WorkspacePage.Tabs,nav.page)
+                    assertEquals(SchoolTab.Messages,nav.tab)
+                    assertEquals(actor,model.session?.actor)
+                }
+                results.put(JSONObject().put("locale",lang).put("viewport",evidence(visible))
+                    .put("list",evidence(viewport)).put("opener",evidence(opener)).put("popupWindow",evidence(nativeWindow))
+                    .put("menu",evidence(menu)).put("rows",JSONArray(bounds.map(::evidence))).put("gap",gap.toDouble()))
+            }
+            assertEquals(before,authority())
+            context.filesDir.resolve("native-qa-inbox-menu-edge.json").writeText(JSONObject()
+                .put("caseId","UI-T07-05").put("owner","AK-035").put("widthDp",width).put("density",density.toDouble())
+                .put("samples",results).put("dismissedWithSystemBack",true).put("sameAuthority",true).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native Inbox menu edge phase=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun nativeConversationVerticalHoldNeverOpensActions(){
         assertEquals(390,context.resources.configuration.screenWidthDp)
         val chat=fixture.getJSONObject("chat")

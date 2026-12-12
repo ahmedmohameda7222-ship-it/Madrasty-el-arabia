@@ -481,6 +481,8 @@ const observeProfileDiscard=profileDiscardPriority?({method,url})=>{
 const conversationVertical=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.conversationVerticalHold;
 const conversationMenuEdge=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.conversationMenuEdge;
 const conversationMenuEdgeFile="files/native-qa-conversation-menu-edge.json";
+const inboxMenuEdge=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.inboxMenuEdge;
+const inboxMenuEdgeFile="files/native-qa-inbox-menu-edge.json";
 const conversationPanFile="files/native-qa-conversation-pan.json";
 let conversationWriteAttempts=0;
 const checkMonitorClassClear=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.monitorClassClear;
@@ -541,7 +543,7 @@ const inboxSearchGate=checkInboxSearch?{
     console.log("Verified real Native Inbox authorized match, no match, visible Clear, alternate, and exact restore with no conversation writes.");
   },
 }:undefined;
-const observeConversationVertical=(conversationVertical||conversationMenuEdge)?({method,url})=>{
+const observeConversationVertical=(conversationVertical||conversationMenuEdge||inboxMenuEdge)?({method,url})=>{
   if(!["GET","HEAD","OPTIONS"].includes(method)&&/^[/]api[/]v1[/]threads(?:[/?]|$)/.test(url)){
     conversationWriteAttempts++;
     throw Error("Real Native Conversation observation must remain read-only");
@@ -1145,6 +1147,7 @@ try{
     if(paymentRetryGate)await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));
     if(conversationVertical)await qaShell("rm -f "+conversationPanFile);
     if(conversationMenuEdge)await qaShell("rm -f "+conversationMenuEdgeFile);
+    if(inboxMenuEdge)await qaShell("rm -f "+inboxMenuEdgeFile);
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
     if(homeworkGate)await qaShell("rm -f "+homeworkStages.map(homeworkFile).join(" "));
     if(newsGate)await qaShell("rm -f "+newsStages.map(newsFile).join(" "));
@@ -1210,6 +1213,33 @@ try{
         assert.ok(profileDiscardReads>=5,"Expected signed Profile reads before and after each localized confirmation");
         assert.equal(profileDiscardWrites,0,"Profile dirty Cancel and confirmed Discard must not write");
         console.log("Verified signed bilingual Native Profile safe Cancel, explicit Discard, rendered geometry and no Profile writes.");
+      }
+      if(inboxMenuEdge){
+        assert.ok(width===320||width===390);
+        assert.equal(conversationWriteAttempts,0,"Popup only observation attempted a thread write");
+        const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",inboxMenuEdgeFile]);
+        assert.ok(raw.length<=4096);
+        const {caseId,owner,widthDp,density,samples,dismissedWithSystemBack,sameAuthority}=JSON.parse(raw);
+        assert.deepEqual({caseId,owner,widthDp,dismissedWithSystemBack,sameAuthority},
+          {caseId:"UI-T07-05",owner:"AK-035",widthDp:width,dismissedWithSystemBack:true,sameAuthority:true});
+        assert.ok(Number.isFinite(density)&&density>1&&density<=5);
+        assert.deepEqual(samples.map(s=>s.locale),["de","ar"]);
+        const inside=(inner,outer)=>inner[0]>=outer[0]-2&&inner[1]>=outer[1]-2&&inner[2]<=outer[2]+2&&inner[3]<=outer[3]+2;
+        for(const {viewport,list,opener,popupWindow,menu,rows,gap} of samples){
+          assert.ok(Array.isArray(rows)&&rows.length===3);
+          for(const rect of [viewport,list,opener,popupWindow,menu,...rows])
+            assert.ok(Array.isArray(rect)&&rect.length===4&&rect.every(Number.isFinite)&&rect[2]>rect[0]&&rect[3]>rect[1]);
+          assert.ok(inside(menu,viewport)&&inside(menu,popupWindow)&&inside(opener,viewport)&&inside(opener,list));
+          assert.ok(menu[2]>opener[0]&&menu[0]<opener[2]&&opener[1]-list[1]<=112*density);
+          assert.ok(menu[2]-menu[0]>=180*density-2&&menu[2]-menu[0]<=320*density+2);
+          assert.ok(Number.isFinite(gap)&&gap>=0&&gap<=32*density);
+          assert.ok(rows.every(rect=>inside(rect,menu)&&rect[2]-rect[0]>=48*density-1&&rect[3]-rect[1]>=48*density-1));
+        }
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/guardian-inbox-menu-edge.json",
+          JSON.stringify({caseId,owner,widthDp,density,samples,dismissedWithSystemBack,sameAuthority,writeAttempts:conversationWriteAttempts}));
+        console.log("Verified real localized Native Inbox menu geometry, visible anchor/back and zero thread writes.");
+        await qaShell("rm -f "+inboxMenuEdgeFile);
       }
       if(conversationMenuEdge){
         assert.ok(width===320||width===390);
@@ -1506,6 +1536,7 @@ try{
         [optionalNativeJourneys.nativeSchoolwideNewsRetry]: ["admin-de-news-publish-",["held","rejected","committed-held","confirmed"]],
         [optionalNativeJourneys.conversationVerticalHold]: ["guardian-de-timeline-pan-",["before","moved"]],
         [optionalNativeJourneys.conversationMenuEdge]: ["guardian-de-conversation-menu-edge-",["open","reply"]],
+        [optionalNativeJourneys.inboxMenuEdge]: ["guardian-inbox-menu-edge-",["de","ar"]],
         [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned"]],
         [optionalNativeJourneys.gradeNumeric]: ["teacher-de-gradebook-numeric-",["recorded-zero","ungraded"]],
         [optionalNativeJourneys.attendanceNumeric]: ["guardian-de-attendance-numeric-",["unknown","confirmed"]],

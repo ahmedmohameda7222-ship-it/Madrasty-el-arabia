@@ -319,7 +319,7 @@ try{
   }
 
   const micDenialFixture=process.env.QA_NATIVE_JOURNEY==="uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft";
-  if(micDenialFixture||["nativeConversationVerticalHoldNeverOpensActions","uiT0705NativeConversationMenuAnchorsAndStagesExactReply"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+  if(micDenialFixture||["nativeConversationVerticalHoldNeverOpensActions","uiT0705NativeConversationMenuAnchorsAndStagesExactReply","uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const guardian=await school.bearer("guardian-ar","guardian");
     const viewer={token:guardian,persona:"guardian" as const};
     const directory=(await fixtureApi(school,"/directory?limit=100",viewer)).payload.data;

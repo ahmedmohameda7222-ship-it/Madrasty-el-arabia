@@ -1,0 +1,54 @@
+name: V3 isolated production prefetch diagnostic
+on:
+  push:
+    branches: [qa/native-ui-v3-acceptance-closure]
+    paths:
+      - '.github/workflows/ci-v3-prefetch-diagnostic.yml'
+      - 'qa/web/ui-n02-production-prefetch.spec.ts'
+      - 'qa/performance/run-production.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: v3-n02-prefetch-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  signed-compact-prefetch:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure' && github.event.head_commit.message == 'V3_CASE_N02_AND_NATIVE_INBOX_GEOMETRY'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Prepare disposable database and actual Chromium in parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File qa/start-stack.ps1 &
+          stack_pid=$!
+          trap 'kill "$stack_pid" 2>/dev/null || true' EXIT
+          bash qa/readiness/install-browser.sh chromium
+          if ! command -v certutil >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+          wait "$stack_pid"
+          trap - EXIT
+      - name: Verify actual signed Next prefetch and pending route over disposable loopback TLS
+        env:
+          QA_V3_COMPACT_PREFETCH_DIAGNOSTIC: '1'
+        run: node qa/performance/run-production.mjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: v3-n02-production-prefetch-${{ github.sha }}
+          path: qa-artifacts/ui-manifests/n02-production-prefetch-wa.json
+          if-no-files-found: error
+          retention-days: 7
