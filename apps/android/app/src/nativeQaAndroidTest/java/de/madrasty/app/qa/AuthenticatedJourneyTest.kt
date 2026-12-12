@@ -281,6 +281,7 @@ class AuthenticatedJourneyTest {
                     guardedExit("profile"){
                         fun stillHeld(){
                             phone.assertTextContains(staged)
+                            compose.onNodeWithText("Speichern",substring=false).assertIsNotEnabled()
                             compose.onNodeWithTag("profile-discard-cancel").assertDoesNotExist()
                             compose.onNodeWithTag("workspace-account-menu").assertDoesNotExist()
                             compose.runOnIdle{
@@ -295,13 +296,18 @@ class AuthenticatedJourneyTest {
                         stillHeld()
                         click("Abbrechen")
                         stillHeld()
-                        val notSaved=read().getJSONObject(section)
-                        assertEquals(revision,notSaved.getInt("revision"))
-                        assertEquals(previous,if(notSaved.isNull("phone"))"" else notSaved.getString("phone"))
+                        // This app repository serializes all requests for this
+                        // session. Reading here would wait for the PATCH and
+                        // turn a valid held operation into a client timeout.
+                        // The isolated transport still has not forwarded it.
                         captureProfile("guardian-de-light-profile-save-held")
                     }
                     val edit=hasClickAction() and hasText("Bearbeiten",substring=false)
-                    compose.waitUntil(25_000){compose.onAllNodes(edit).fetchSemanticsNodes().size==1}
+                    try{compose.waitUntil(25_000){compose.onAllNodes(edit).fetchSemanticsNodes().size==1}}
+                    catch(problem:Throwable){
+                        runCatching{captureProfile("guardian-de-light-profile-save-release-failure",fullWindow=true)}
+                        throw problem
+                    }
                     val saved=read().getJSONObject(section)
                     assertEquals(staged,saved.getString("phone"))
                     assertEquals(revision+1,saved.getInt("revision"))

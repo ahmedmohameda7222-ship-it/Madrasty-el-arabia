@@ -95,6 +95,10 @@ let confirmNativeDiscard,expireNativeSession,expiryConfirmed=false;
 const observeExpiryStatus=voiceExpiry?nativeExpiryDiagnostic(label=>{
   if(expiryConfirmed)console.log("Synthetic Android expiry stage "+label);
 }):undefined;
+const profileStatuses=[];
+const observeAppStatus=profilePending?({method,url,status})=>{
+  if(method==="PATCH"&&url==="/api/v1/account/profile")profileStatuses.push(status);
+}:observeExpiryStatus;
 const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async()=>{
   await qaShell("umask 077; touch files/native-qa-hold-ready");
   if(voiceExpiry){
@@ -227,7 +231,7 @@ try{
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
-  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"?pendingGate.beforeForward:undefined,observeStatus:observeExpiryStatus,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"?pendingGate.beforeForward:undefined,observeStatus:observeAppStatus,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery});
   await listen(webProxy,4301);
   let ready=false;
   for(let attempt=0;attempt<30&&!ready;attempt++){
@@ -372,6 +376,7 @@ try{
     try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
+      if(profilePending)assert.deepEqual(profileStatuses,[200],"Expected exactly one successful native Profile PATCH after release");
       scopeReadGate?.verifyCompleted();
       if(inboxIme)await qaShell("test -f files/native-qa-inbox-armed && test -f files/native-qa-inbox-finished");
       inboxProbe?.verifyCompleted();
