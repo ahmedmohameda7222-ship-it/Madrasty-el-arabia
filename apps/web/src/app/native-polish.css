@@ -240,7 +240,7 @@
     color: var(--ink);
   }
 
-  :root[data-theme="dark"] .school-shell:is([data-platform="ios"], [data-platform="android"]) {
+  :root:is([data-theme="dark"], :not([data-theme]):has(.school-shell[data-theme="dark"])) .school-shell:is([data-platform="ios"], [data-platform="android"]) {
     --canvas: #121212;
     --card: #1c1c1c;
     --inset: #282828;
@@ -248,7 +248,7 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .school-shell:is([data-platform="ios"], [data-platform="android"]) {
+    :root:not(:is([data-theme="light"], :not([data-theme]):has(.school-shell[data-theme="light"]))) .school-shell:is([data-platform="ios"], [data-platform="android"]) {
       --canvas: #121212;
       --card: #1c1c1c;
       --inset: #282828;
@@ -270,7 +270,7 @@
     --reference-selected: #deeee9;
     --reference-glass: rgba(255,255,255,.86);
   }
-  :root[data-theme="dark"] .school-shell[data-platform="ios"] {
+  :root:is([data-theme="dark"], :not([data-theme]):has(.school-shell[data-theme="dark"])) .school-shell[data-platform="ios"] {
     --canvas: #000;
     --card: #1c1c1e;
     --inset: #2c2c2e;
@@ -282,7 +282,7 @@
     --reference-glass: rgba(28,28,30,.88);
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .school-shell[data-platform="ios"] {
+    :root:not(:is([data-theme="light"], :not([data-theme]):has(.school-shell[data-theme="light"]))) .school-shell[data-platform="ios"] {
       --canvas: #000;
       --card: #1c1c1e;
       --inset: #2c2c2e;
@@ -686,8 +686,8 @@
 /* D3: port approved flat inbox / full-screen conversation, scoped to mobile. */
 @media(max-width:1023px){
   .school-shell[data-platform="ios"][data-view="contact"]:has(.comms-hub[data-chat-open=false]){--canvas:#fff;--card:#fff}
-  :root[data-theme=dark] .school-shell[data-platform="ios"][data-view="contact"]:has(.comms-hub[data-chat-open=false]){--canvas:#000;--card:#000}
-  @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .school-shell[data-platform="ios"][data-view="contact"]:has(.comms-hub[data-chat-open=false]){--canvas:#000;--card:#000}}
+  :root:is([data-theme="dark"], :not([data-theme]):has(.school-shell[data-theme="dark"])) .school-shell[data-platform="ios"][data-view="contact"]:has(.comms-hub[data-chat-open=false]){--canvas:#000;--card:#000}
+  @media(prefers-color-scheme:dark){:root:not(:is([data-theme="light"], :not([data-theme]):has(.school-shell[data-theme="light"]))) .school-shell[data-platform="ios"][data-view="contact"]:has(.comms-hub[data-chat-open=false]){--canvas:#000;--card:#000}}
   .school-shell[data-view="thread"] > .school-header{display:none}
   .school-shell[data-view="thread"] .comms-thread-screen > .comms-thread-toolbar{padding:4px 12px;min-block-size:56px;grid-template-columns:44px 40px minmax(0,1fr) 44px}
   .comms-hub .comms-hub-heading h1{font-size:34px;font-weight:750}
@@ -708,8 +708,8 @@
   .comms-row-menu:not([aria-expanded=true]):not(:focus-visible):not(:hover){opacity:0;pointer-events:none}
   .comms-row-main:focus-within .comms-row-menu,.comms-row-main:hover .comms-row-menu{pointer-events:auto}
   .school-shell[data-view="thread"]{--chat-bg:#efece4;--chat-in:#fff;--chat-out:#d9f3e4;--chat-ink:#151619;--chat-muted:#6d6d75}
-  :root[data-theme=dark] .school-shell[data-view="thread"]{--chat-bg:#111b18;--chat-in:#252b29;--chat-out:#155747;--chat-ink:#f4f4f7;--chat-muted:#a1a1aa}
-  @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .school-shell[data-view="thread"]{--chat-bg:#111b18;--chat-in:#252b29;--chat-out:#155747;--chat-ink:#f4f4f7;--chat-muted:#a1a1aa}}
+  :root:is([data-theme="dark"], :not([data-theme]):has(.school-shell[data-theme="dark"])) .school-shell[data-view="thread"]{--chat-bg:#111b18;--chat-in:#252b29;--chat-out:#155747;--chat-ink:#f4f4f7;--chat-muted:#a1a1aa}
+  @media(prefers-color-scheme:dark){:root:not(:is([data-theme="light"], :not([data-theme]):has(.school-shell[data-theme="light"]))) .school-shell[data-view="thread"]{--chat-bg:#111b18;--chat-in:#252b29;--chat-out:#155747;--chat-ink:#f4f4f7;--chat-muted:#a1a1aa}}
   .school-shell[data-view="thread"] .comms-message-area{background:var(--chat-bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170' viewBox='0 0 170 170'%3E%3Cg fill='none' stroke='%23847e65' opacity='.12' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M13 18q10-6 22 0v23q-12-5-22 0zm22 0q11-6 21 0v23q-12-5-21 0zM35 18v23M103 10l5 8 9 2-6 6 1 9-9-4-8 4 2-9-7-6 10-2zM70 64l15-22 7 5-15 22-10 5zm11-16 7 5M120 67h24v27h-24zM124 74h15m-15 6h12m-12 6h15M23 104l10-17 10 17-10 7zM33 87v-8M81 122a12 12 0 1 1-24 0 12 12 0 1 1 24 0zm-12-7v8l5 3M132 137q-5-13-15-2-2 9 15 18 17-10 14-18-9-10-14 2zM7 64h12m-6-6v12M149 22l9 9m-9 0 9-9M9 151l6-3 5 5-5 5zM96 96l8 3-3 8-8-3z'/%3E%3C/g%3E%3C/svg%3E")}
   /* Auto margin consumes only surplus space. Long timelines retain their
      ordinary top origin and scrolling; never use column-reverse or negative offsets. */
@@ -774,8 +774,8 @@
 @media (max-width:959px){
  .school-shell[data-reference-root="true"][data-platform="ios"] .school-content h1{font-size:2.125rem;font-weight:750;line-height:1.13;letter-spacing:-1.1px}
  .school-shell[data-reference-inbox="true"][data-platform="ios"]{--canvas:#fff;--card:#fff;--inset:#e9e9ee}
- :root[data-theme="dark"] .school-shell[data-reference-inbox="true"][data-platform="ios"]{--canvas:#000;--card:#000;--inset:#2c2c2e}
- @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .school-shell[data-reference-inbox="true"][data-platform="ios"]{--canvas:#000;--card:#000;--inset:#2c2c2e}}
+ :root:is([data-theme="dark"], :not([data-theme]):has(.school-shell[data-theme="dark"])) .school-shell[data-reference-inbox="true"][data-platform="ios"]{--canvas:#000;--card:#000;--inset:#2c2c2e}
+ @media(prefers-color-scheme:dark){:root:not(:is([data-theme="light"], :not([data-theme]):has(.school-shell[data-theme="light"]))) .school-shell[data-reference-inbox="true"][data-platform="ios"]{--canvas:#000;--card:#000;--inset:#2c2c2e}}
  .school-shell[data-reference-inbox="true"][data-platform="ios"] .comms-hub{position:relative;padding-block-start:0;margin-block-start:5px}
  .school-shell[data-reference-inbox="true"][data-platform="ios"] .inbox-filter-strip{grid-template-columns:1fr}
  .school-shell[data-reference-inbox="true"][data-platform="ios"] .inbox-filter-strip .comms-publish-menu-items{inset-inline-start:0;inset-inline-end:auto}

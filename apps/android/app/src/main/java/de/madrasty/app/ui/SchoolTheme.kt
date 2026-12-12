@@ -56,15 +56,5 @@ fun SchoolTheme(darkMode: Boolean = isSystemInDarkTheme(), content: @Composable 
 internal fun SchoolWorkspaceTheme(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shapes = MaterialTheme.shapes
-    val scoped = when {
-        colors.background == dark.background -> colors.copy(
-            background = Color(0xFF121212), surface = Color(0xFF1C1C1C),
-            surfaceVariant = Color(0xFF282828), outlineVariant = Color(0xFF3B3B3B),
-        )
-        else -> colors.copy(
-            background = Color(0xFFF7F8FA), surfaceVariant = Color(0xFFEDF2EF),
-            outlineVariant = Color(0xFFC9D3CD),
-        )
-    }
-    MaterialTheme(colorScheme = scoped, shapes = shapes.copy(extraSmall = shapes.medium), content = content)
+    MaterialTheme(colorScheme = colors, shapes = shapes.copy(extraSmall = shapes.medium), content = content)
 }

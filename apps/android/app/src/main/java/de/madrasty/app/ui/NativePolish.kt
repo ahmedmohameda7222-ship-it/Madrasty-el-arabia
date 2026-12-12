@@ -84,10 +84,11 @@ internal fun PolishRow(
         else Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
     // Keep text, selection and click semantics on the same ListItem node.
     // Nesting a selectable Surface around ListItem creates two merging boundaries.
+    val selectedContent = if (selected == true) MaterialTheme.colorScheme.onSecondaryContainer else Color.Unspecified
     ListItem(
-        headlineContent = { Text(title) },
+        headlineContent = { Text(title, color = selectedContent) },
         modifier = interaction.heightIn(min = 56.dp),
-        supportingContent = subtitle?.let { { Text(it) } },
+        supportingContent = subtitle?.let { { Text(it, color = selectedContent) } },
         leadingContent = leading,
         trailingContent = trailing,
         colors = ListItemDefaults.colors(containerColor =

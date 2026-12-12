@@ -48,9 +48,9 @@
   font-size: 100%;
 }
 
-:root[data-theme="light"] { color-scheme: light; }
+:root:is([data-theme="light"], :not([data-theme]):has(.school-shell[data-theme="light"])) { color-scheme: light; }
 
-:root[data-theme="dark"] {
+:root:is([data-theme="dark"], :not([data-theme]):has(.school-shell[data-theme="dark"])) {
   color-scheme: dark;
     --canvas: #121212;
     --card: #1c1c1c;
@@ -89,7 +89,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not(:is([data-theme="light"], :not([data-theme]):has(.school-shell[data-theme="light"]))) {
     color-scheme: dark;
     --canvas: #121212;
     --card: #1c1c1c;
