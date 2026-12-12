@@ -214,3 +214,12 @@ test('session-only replays exercise both sign-out scopes without duplicating the
   assert.match(mode.run,/full\).*\.lane!="contact-session-chromium" and \.lane!="contact-session-webkit"/);
   for(const engine of ['chromium','webkit'])assert.equal(getWebLane('contact-session-'+engine).specs[0].expected,2);
 });
+
+test('explicit Android-only replay markers never start duplicated Web shadow suites',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
+  assert.match(jobs.matrix.if,/!\(github\.event_name == 'push'.*startsWith\(github\.event\.head_commit\.message, 'V3_ANDROID_'\)/);
+  assert.match(jobs.matrix.steps.find(r=>r.id==='select').run,/full\).*node qa\/ci\/web-selection/);
+  assert.match(jobs['trusted-voice'].if,/inputs\.mode == 'full'/);
+});
