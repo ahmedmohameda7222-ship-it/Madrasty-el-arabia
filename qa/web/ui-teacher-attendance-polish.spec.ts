@@ -40,17 +40,23 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
     await row.selectOption(nextMark);
     await row.blur();
     if(process.env.QA_V3_ATTENDANCE_DIRTY_BACK==="1"){
-      const attendanceUrl=page.url();
-      const homeNav=page.locator(".school-nav");
-      const calendar=homeNav.getByRole("link",{name:"Kalender",exact:true});
+      const attendanceUrl=new URL(page.url());
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+      await expect(page.locator(".school-nav")).toBeHidden();
+      const attendanceDay=page.locator('.teacher-attendance-controls input[type="date"]');
+      await expect(attendanceDay).toHaveAttribute("aria-describedby","date-format-attendance-day");
+      const showDay=page.getByRole("button",{name:"Tag anzeigen",exact:true});
+      const otherDay=schoolClock.nextMonth+"-24";
       let writes=0;
       page.on("request",request=>{
         if(request.method()==="PATCH"&&new URL(request.url()).pathname===`/api/v1/attendance/sheets/${sheet.payload.data.id}/rows`)writes++;
       });
-      await calendar.click();
-      await expect(page).toHaveURL(url=>url.pathname==="/de/school/calendar");
-      await page.evaluate(()=>window.history.back());
-      await expect(page).toHaveURL(attendanceUrl);
+      await attendanceDay.fill(otherDay);
+      await showDay.click();
+      await expect(page).toHaveURL(url=>url.pathname==="/de/school/attendance"&&url.searchParams.get("date")===otherDay);
+      await attendanceDay.fill(day);
+      await showDay.click();
+      await expect(page).toHaveURL(url=>url.pathname===attendanceUrl.pathname&&url.searchParams.get("date")===day&&url.searchParams.get("class")===apple.id);
       await expect(row).toHaveValue(nextMark);
       const authoritative=(await fixtureApi(school,path,actor)).payload.data;
       expect(authoritative.rows.find((item:{studentId:string})=>item.studentId===ids.omar)?.status).toBe(previousMark||null);
@@ -67,11 +73,21 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
     const nav = page.locator(".school-nav");
     const scrollClearance = await page.getByRole("main").evaluate(main => getComputedStyle(main).scrollPaddingBlockEnd);
     await expect(page.locator(".attendance-save-actions")).toHaveCSS("bottom", scrollClearance);
-    await expect.poll(async () => {
-      const [action, bar] = await Promise.all([save.boundingBox(), nav.boundingBox()]);
-      return !!action && !!bar && action.y + action.height <= bar.y;
-    }).toBe(true);
-    await nav.getByRole("link", { name: "Kalender" }).click({ trial: true });
+    if(process.env.QA_V3_ATTENDANCE_DIRTY_BACK==="1"){
+      await expect(nav).toBeHidden();
+      await save.scrollIntoViewIfNeeded();
+      await expect.poll(async () => {
+        const [action,main]=await Promise.all([save.boundingBox(),page.getByRole("main").boundingBox()]);
+        return !!action&&!!main&&action.y+action.height<=main.y+main.height+1;
+      }).toBe(true);
+      await save.click({trial:true});
+    }else{
+      await expect.poll(async () => {
+        const [action, bar] = await Promise.all([save.boundingBox(), nav.boundingBox()]);
+        return !!action && !!bar && action.y + action.height <= bar.y;
+      }).toBe(true);
+      await nav.getByRole("link", { name: "Kalender" }).click({ trial: true });
+    }
     const stage = process.env.POLISH_CAPTURE_STAGE;
     const directory = `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;
     if (stage === "before" || stage === "after") {
