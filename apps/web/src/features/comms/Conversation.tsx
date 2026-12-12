@@ -74,6 +74,21 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   const [attempt,setAttempt]=useState<{payload:Proposed;pending:boolean;failed:boolean}|undefined>(restored?.retry?{payload:restored.retry,pending:false,failed:true}:undefined);
   const [ack,setAck]=useState<ChatMessage>(),[lost,setLost]=useState(false);
   const [attachment,setAttachment]=useState<string>(),[consumed,setConsumed]=useState<string>(),[preparing,setPreparing]=useState(false);
+  const protectComposer=!lost&&(preparing||!!attachment||attempt?.pending===true);
+  useEffect(()=>{
+    if(!protectComposer)return;
+    const beforeUnload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    const blockLink=(event:MouseEvent)=>{
+      if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+      const link=event.target.closest<HTMLAnchorElement>("a[href]");
+      if(!link||link.hasAttribute("download")||link.target==="_blank"||link.getAttribute("href")?.startsWith("#"))return;
+      event.preventDefault();event.stopPropagation();
+      setNotice(locale==="ar"?"أكمل إرسال المرفق أو ألغِه قبل المغادرة.":"Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.");
+    };
+    window.addEventListener("beforeunload",beforeUnload);
+    document.addEventListener("click",blockLink,true);
+    return ()=>{window.removeEventListener("beforeunload",beforeUnload);document.removeEventListener("click",blockLink,true);};
+  },[protectComposer,locale]);
   const [archived,setArchived]=useState(thread.archived),[notice,setNotice]=useState("");
   const archiveBusy=useRef(false);
   const [pinned,setPinned]=useState(thread.pinned),[muted,setMuted]=useState(thread.muted),[preferenceBusy,setPreferenceBusy]=useState(false);

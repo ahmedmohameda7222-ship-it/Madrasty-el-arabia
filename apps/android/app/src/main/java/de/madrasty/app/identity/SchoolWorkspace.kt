@@ -505,17 +505,19 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         return
     }
     if(page is WorkspacePage.Thread){
+        val closeThread = { if (state.chatDrafts.canLeave(page.id)) state.back() }
+        val openThreadReference: (ReportTarget) -> Unit = { if (state.chatDrafts.canLeave(page.id)) state.openReportSource(it) }
         CompositionLocalProvider(LocalScreenMode provides mode) {
         if(LocalConfiguration.current.screenWidthDp>=840&&state.tab==SchoolTab.Messages){
             Row(Modifier.fillMaxSize().safeDrawingPadding()){
                 Column(Modifier.weight(.35f).fillMaxSize().padding(12.dp)){
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(stringResource(R.string.comms_chats),style=MaterialTheme.typography.titleLarge);TextButton(onClick={state.open(WorkspacePage.Directory)}){Text("+")}}
-                    ThreadInbox(model,state.inbox,state::selectSplitThread,ChatThreadCounts(model,state.inbox.countRevision).archivedThreads)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(stringResource(R.string.comms_chats),style=MaterialTheme.typography.titleLarge);TextButton(onClick={if (state.chatDrafts.canLeave(page.id)) state.open(WorkspacePage.Directory)}){Text("+")}}
+                    ThreadInbox(model,state.inbox,{if (state.chatDrafts.canLeave(page.id)) state.selectSplitThread(it)},ChatThreadCounts(model,state.inbox.countRevision).archivedThreads)
                 }
                 VerticalDivider()
-                Box(Modifier.weight(.65f).fillMaxSize()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)}}
+                Box(Modifier.weight(.65f).fillMaxSize()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,openThreadReference,closeThread)}}
             }
-        }else key(page.id){ThreadScreen(model,page.id,state.chatDrafts,state::openReportSource,state::back)}
+        }else key(page.id){ThreadScreen(model,page.id,state.chatDrafts,openThreadReference,closeThread)}
         }
         return
     }

@@ -4,7 +4,7 @@ import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField} from "./FinanceDateField";
 
 import Link from "next/link";
-import {useRef,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import {invoiceDetail,receiptMutation,receiptOptions,recordReceiptInput,schoolDateSchema,type Locale} from "@madrasty/contracts";
 import {useSchoolCommand} from "@/api/commands";
 import {ApiResponseError} from "@/api/client";
@@ -17,18 +17,28 @@ type Options=ReturnType<typeof receiptOptions.parse>;
 export function RecordPayment({locale,invoice,advanced=false,listQuery="",fromList=false}:{locale:Locale;invoice?:string;advanced?:boolean;listQuery?:string;fromList?:boolean}){
   const text=receiptCopy[locale],options=useTimetableRead("/finance/receipt-options",receiptOptions);
   const root=`/${locale}/school/more`,listHref=root+"/invoices"+(listQuery?"?"+listQuery:""),invoiceHref=invoice?root+"/invoices?invoice="+invoice+(listQuery?"&"+listQuery:""):listHref;
+  const paymentPending=useRef(false);
+  const [blockingExit,setBlockingExit]=useState(false);
+  function setPaymentPending(value:boolean){paymentPending.current=value;setBlockingExit(value);}
+  useEffect(()=>{
+    if(!blockingExit)return;
+    const guard=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    window.addEventListener("beforeunload",guard);
+    return ()=>window.removeEventListener("beforeunload",guard);
+  },[blockingExit]);
   const selected=useTimetableRead(invoice?`/finance/invoices/${invoice}`:null,invoiceDetail);
   return <section className={`${css.workspace} ${css.narrowForm} auth-form`}>
     <h1>{text.record}</h1>
-    <Link className="plain-button" href={invoice?(fromList?listHref:invoiceHref):advanced?root+"/receipts":listHref}>{locale==="ar"?"عودة":"Zurück"}</Link>
+    <Link className="plain-button" href={invoice?(fromList?listHref:invoiceHref):advanced?root+"/receipts":listHref}
+      aria-disabled={blockingExit||undefined} onNavigate={event=>{if(paymentPending.current)event.preventDefault();}}>{locale==="ar"?"عودة":"Zurück"}</Link>
     <TimetableRead locale={locale} result={options}>{(value)=>invoice?
-      <TimetableRead locale={locale} result={selected}>{(target)=>advanced?<PaymentForm key={target.id} locale={locale} options={value} initial={target}/>:<SimpleInvoicePayment key={target.id+":"+target.revision} locale={locale} options={value} initial={target} listHref={listHref} invoiceHref={invoiceHref} listQuery={listQuery} fromList={fromList} reload={selected.retry}/>}</TimetableRead>:
-      <PaymentForm locale={locale} options={value}/>}</TimetableRead>
+      <TimetableRead locale={locale} result={selected}>{(target)=>advanced?<PaymentForm key={target.id} locale={locale} options={value} initial={target} onPending={setPaymentPending}/>:<SimpleInvoicePayment key={target.id+":"+target.revision} locale={locale} options={value} initial={target} listHref={listHref} invoiceHref={invoiceHref} listQuery={listQuery} fromList={fromList} reload={selected.retry} onPending={setPaymentPending}/>}</TimetableRead>:
+      <PaymentForm locale={locale} options={value} onPending={setPaymentPending}/>}</TimetableRead>
   </section>;
 }
 
 
-function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQuery,fromList,reload}:{locale:Locale;options:Options;initial:InvoiceCandidate;listHref:string;invoiceHref:string;listQuery:string;fromList:boolean;reload:()=>void}){
+function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQuery,fromList,reload,onPending}:{locale:Locale;options:Options;initial:InvoiceCandidate;listHref:string;invoiceHref:string;listQuery:string;fromList:boolean;reload:()=>void;onPending:(value:boolean)=>void}){
   const ar=locale==="ar",text=receiptCopy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const currency=initial.currency,root=`/${locale}/school/more`;
   const [method,setMethod]=useState<"cash"|"bank">(options.cashEnabled?"cash":"bank");
@@ -50,14 +60,14 @@ function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQ
     cashReference.current??="CASH-"+crypto.randomUUID();
     const input=recordReceiptInput.safeParse({externalReceiptRef:method==="cash"?cashReference.current:reference,method,receivedDate:date,currency,amountMinor:received,allocations:[{invoiceId:initial.id,invoiceRevision:initial.revision,amountMinor:received}],verified:true});
     if(!input.success){setError(ar?"راجع بيانات الدفع الظاهرة وحاول مرة أخرى.":"Bitte prüfe die sichtbaren Zahlungsdaten und versuche es erneut.");return;}
-    submitting.current=true;setBusy(true);
+    submitting.current=true;onPending(true);setBusy(true);
     try{setReceipt(await command("/finance/receipts","POST",input.data,receiptMutation));}
     catch(problem){
       if(problem instanceof ApiResponseError&&problem.status===409){setReloadNeeded(true);setError(ar?"تغيّرت الفاتورة أو تغيّر مرجع التحويل أو سُجّل بالفعل. حدّث الفاتورة وراجع السداد قبل المحاولة.":"Rechnung oder Buchungsreferenz wurde bereits geändert oder erfasst. Aktualisiere die Rechnung und prüfe die Zahlung.");}
       else if(problem instanceof ApiResponseError&&problem.status===422)setError(ar?"تعذر تسجيل السداد لهذه الفاتورة. راجع حالتها ومبلغ السداد، أو حدّث الفاتورة.":"Die Zahlung ist für diese Rechnung nicht möglich. Prüfe Status und Betrag oder aktualisiere die Rechnung.");
       else setError(timetableError(locale,problem));
     }
-    finally{submitting.current=false;setBusy(false);}
+    finally{submitting.current=false;onPending(false);setBusy(false);}
   }
   if(receipt){
     const balance=receipt.items.find(item=>item.invoiceId===initial.id)?.balanceMinor;
@@ -85,11 +95,11 @@ function SimpleInvoicePayment({locale,options,initial,listHref,invoiceHref,listQ
     {error&&<p role="alert">{error}</p>}
     {reloadNeeded&&<button type="button" className="plain-button" onClick={()=>{setReloadNeeded(false);setError("");reload();}}>{ar?"تحديث الفاتورة":"Rechnung aktualisieren"}</button>}
     <div className={css.formAction}><button type="submit" className="primary-button" disabled={busy||reloadNeeded}>{busy?(ar?"جاري التسجيل…":"Wird gespeichert…"):(ar?"تأكيد السداد":"Zahlung bestätigen")}</button></div>
-    <details className={css.disclosure}><summary>{ar?"خيارات أخرى":"Weitere Optionen"}</summary><Link className="plain-button" href={root+"/record-payment?advanced=1&invoice="+initial.id+(listQuery?"&"+listQuery:"")+(fromList?"&from=list":"")}>{ar?"سداد عدة فواتير أو مبلغ زائد":"Mehrere Rechnungen oder Überzahlung"}</Link></details>
+    <details className={css.disclosure}><summary>{ar?"خيارات أخرى":"Weitere Optionen"}</summary><Link className="plain-button" href={root+"/record-payment?advanced=1&invoice="+initial.id+(listQuery?"&"+listQuery:"")+(fromList?"&from=list":"")} aria-disabled={busy||undefined} onNavigate={event=>{if(submitting.current)event.preventDefault();}}>{ar?"سداد عدة فواتير أو مبلغ زائد":"Mehrere Rechnungen oder Überzahlung"}</Link></details>
   </form>;
 }
 
-function PaymentForm({locale,options,initial}:{locale:Locale;options:Options;initial?:InvoiceCandidate}){
+function PaymentForm({locale,options,initial,onPending}:{locale:Locale;options:Options;initial?:InvoiceCandidate;onPending:(value:boolean)=>void}){
   const text=receiptCopy[locale],ar=locale==="ar",{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const {currency}=options,amountText=(n:number)=>financeAmount(n,currency).split(" ")[0];
   const [method,setMethod]=useState<"bank"|"cash">(options.cashEnabled?"cash":"bank"),[date,setDate]=useState(options.schoolDate);
@@ -109,14 +119,15 @@ function PaymentForm({locale,options,initial}:{locale:Locale;options:Options;ini
     event.preventDefault();
     if(input.success){const ref=method==="cash"?(cashReference||"CASH-"+crypto.randomUUID()):reference;setCashReference(method==="cash"?ref:cashReference);setPreview({...input.data,externalReceiptRef:ref});setPicker(false);setError("");setReceipt(undefined);}
   }
+  const confirming=useRef(false);
   async function confirm(){
-    if(!preview||busy)return;
-    setBusy(true);setError("");
+    if(!preview||confirming.current)return;
+    confirming.current=true;onPending(true);setBusy(true);setError("");
     try{
       setReceipt(await command("/finance/receipts","POST",preview,receiptMutation));
       setPreview(undefined);setReference("");setCashReference("");setPayerAnchor(undefined);setAmount("");setAmountEdited(false);setVerified(false);setRows([]);
     }catch(problem){setError(timetableError(locale,problem));}
-    finally{setBusy(false);}
+    finally{confirming.current=false;onPending(false);setBusy(false);}
   }
   function updateRows(next:typeof rows){
     setRows(next);

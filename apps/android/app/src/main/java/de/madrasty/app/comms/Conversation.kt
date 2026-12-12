@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -103,6 +104,11 @@ internal data class NativeChatDraft(val body:String,val quote:JSONObject?=null,v
 // In-memory only; the owning SchoolNavigation is keyed by account/session/persona.
 internal class NativeChatDrafts {
     private val drafts=mutableMapOf<String,NativeChatDraft>()
+    private val activeComposer = mutableSetOf<String>()
+    fun canLeave(id: String) = id !in activeComposer
+    fun composerActive(id: String, active: Boolean) {
+        if (active) activeComposer.add(id) else activeComposer.remove(id)
+    }
     fun read(id:String)=drafts[id]
     fun write(id:String,value:NativeChatDraft){
         if(value.body.isEmpty()&&value.quote==null&&value.requestId==null&&!value.openMedia)drafts.remove(id)
@@ -128,6 +134,11 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     var consumed by remember(id){mutableStateOf<String?>(null)}
     var preparing by remember(id){mutableStateOf(false)}
     var forbidden by remember(id){mutableStateOf(false)}
+    val protectComposer = !forbidden && (preparing || attachment != null || outgoing?.pending == true)
+    DisposableEffect(drafts, id, protectComposer) {
+        drafts.composerActive(id, protectComposer)
+        onDispose { drafts.composerActive(id, false) }
+    }
     var archived by remember(id,thread.optBoolean("archived")){mutableStateOf(thread.optBoolean("archived"))}
     var pinned by remember(id,thread.optBoolean("pinned")){mutableStateOf(thread.optBoolean("pinned"))}
     var muted by remember(id,thread.optBoolean("muted")){mutableStateOf(thread.optBoolean("muted"))}
