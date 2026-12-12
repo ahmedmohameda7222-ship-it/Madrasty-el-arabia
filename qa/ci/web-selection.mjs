@@ -462,6 +462,13 @@ const lanes=Object.freeze({
     requiredPngs:['pending','confirmed'].map(state=>`qa-artifacts/ui-after/payment-back-webkit-${state}.png`),
   }]),
   'guardian-reference':lane('webkit',[run('ui-native-reference-capture.spec.ts','capture authenticated Kinder reference evidence')]),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
+    'teacher-phone-visual-'+adapter,lane(engine,[{
+      ...run('ui-teacher-visual-polish.spec.ts',undefined,{QA_V3_TEACHER_VISUAL_ADAPTER:adapter},'off'),
+      requiredPngs:['de-light','ar-dark'].flatMap(scene=>[320,390].map(width=>`qa-artifacts/ui-after/teacher-academics-${adapter}-${scene}-${width}.png`)),
+    }],{trace:'off'}),
+  ])),
+
   ...Object.fromEntries(['chromium','webkit'].map(engine=>['attendance-pending-'+engine,lane(engine,[
     {...run('ui-teacher-attendance-polish.spec.ts','UI-T04-05 pending attendance open defers an available role exit without a duplicate sheet'),
       requiredPngs:[`qa-artifacts/ui-after/attendance-pending-${engine}-guarded.png`]},

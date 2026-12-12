@@ -793,5 +793,11 @@
   ],
   "account-switch-isolation-web": [
     "d3045812ae90439d2244456a744eaebb55a15b56ec1cf1b74d30d948fe89769b"
+  ],
+  "teacher-phone-visual-ios": [
+    "73f97df799ad76d0dfa6ca33d60264f7116770360d931d04f9044d292d95fa23"
+  ],
+  "teacher-phone-visual-android": [
+    "849eeba413c1aa7e116707d0683fff6fb6b2080f70e1e49e2fb71bdfc02181a1"
   ]
 }

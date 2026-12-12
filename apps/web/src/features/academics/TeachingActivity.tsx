@@ -33,6 +33,12 @@ const copy={
     pending:"Noch keine Punktzahl erfasst",correction:"Begründung zur Korrektur der veröffentlichten Punktzahl",history:"Bisherige Korrekturen",
     more:"Weitere anzeigen",saved:"Änderungen gespeichert.",token:"Lehrauftrag auswählen",refresh:"Aktualisieren",classRoster:"Punkteliste der Klasse"},
 } as const;
+// Only offer the legitimate compound boundary. The localized visible
+// spelling and accessible names remain the approved string.
+function TeachingLabel({locale}:{locale:Locale}) {
+  return locale==="de" ? <>Unterrichts<wbr/>dokumentation</> : copy[locale].teaching;
+}
+
 const children=childSummarySchema.array(),offeringOptions=curriculumOffering.array(),subjectOptions=curriculumSubject.array();
 const logs=teachingEntry.array(),activities=activityEntry.array(),roster=activityRosterRow.array();
 const assignments=teachingAssignmentChoice.array(),lessonOptions=curriculumLesson.array(),corrections=activityHistoryRow.array();
@@ -70,7 +76,7 @@ function StaffWork({locale,refresh,initialActivity,polished}:{locale:Locale;refr
   };
   return <>
     <div className={polished ? "header-actions teacher-academic-switch" : "header-actions"}>
-      <button className="plain-button" aria-pressed={type==="teaching"} onClick={()=>setType("teaching")}>{text.teaching}</button>
+      <button className="plain-button" aria-label={polished?text.teaching:undefined} aria-pressed={type==="teaching"} onClick={()=>setType("teaching")}>{polished?<span className="teacher-teaching-label"><TeachingLabel locale={locale}/></span>:text.teaching}</button>
       <button className="plain-button" aria-pressed={type==="activity"} onClick={()=>setType("activity")}>{text.activity}</button>
     </div>
     <TimetableRead result={options} locale={locale}>{()=>usable.length?<label className={polished ? "auth-card academic-course-scope" : "auth-card"}>{text.context}
@@ -91,7 +97,7 @@ function TeachingPanel({locale,offering,refresh}:{locale:Locale;offering:string;
   const [editing,setEditing]=useState<TeachingEntry|"new">();
   const list=useAcademicPage(`/academics/teaching-log?offeringId=${offering}&limit=25`,logs,refresh+changed);
   return <section className={teacher ? "auth-card auth-form teacher-academic-panel teacher-academic-work" : "auth-card auth-form"}>
-    <h2>{text.teaching}</h2>
+    <h2 aria-label={teacher?text.teaching:undefined}>{teacher?<span className="teacher-teaching-label"><TeachingLabel locale={locale}/></span>:text.teaching}</h2>
     {(!teacher || !editing) && <button className={teacher ? "primary-button teacher-academic-create" : "plain-button"} onClick={()=>setEditing("new")}>{text.newLog}</button>}
     {editing&&<TeachingForm key={editing==="new"?"new":editing.id} locale={locale} offering={offering}
       item={editing==="new"?undefined:editing} cancel={()=>setEditing(undefined)} saved={()=>{setEditing(undefined);setChanged((n)=>n+1);}}/>}
