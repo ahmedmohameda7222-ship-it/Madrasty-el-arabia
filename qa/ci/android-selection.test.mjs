@@ -802,3 +802,12 @@ test('after isolated hosted fixes rerun only both held payments and the untested
     ...androidMatrix('partial-auth-payment-both').include,androidMatrix('guardian-browse-anchor').include[1],
   ]);
 });
+
+test('ordinary Archive requires two exact localized rendered rows; sibling selections are unaffected',()=>{
+  const rows=androidMatrix('ordinary-inbox-archive').include;
+  assert.deepEqual(rows.map(({width,folder,count})=>[width,folder,count]),[
+    [320,'madrasty-inbox-archive-qa',2],[390,'madrasty-inbox-archive-qa',2],
+  ]);
+  for(const id of ['ordinary-inbox-clear','ordinary-monitor-clear','ordinary-comms-hold'])
+    assert.ok(androidMatrix(id).include.every(row=>row.count===0&&row.folder===''));
+});

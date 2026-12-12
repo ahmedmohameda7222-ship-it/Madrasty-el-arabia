@@ -143,7 +143,7 @@ class CommunicationVisualTest {
         for(labels in directions){
             compose.runOnIdle{locale.value=labels[0]}
             val title=de.madrasty.app.ui.isolate("QA Archived")
-            compose.onNode(hasClickAction() and hasText(title,substring=false))
+            val archivedRow=compose.onNode(hasClickAction() and hasText(title,substring=false))
                 .assertIsDisplayed().assertHeightIsAtLeast(80.dp)
             compose.onNodeWithTag("thread-row-avatar-qa-archived",useUnmergedTree=true)
                 .assertIsDisplayed().assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
@@ -158,7 +158,8 @@ class CommunicationVisualTest {
             assertTrue(layout("thread-row-time-qa-archived").layoutInput.style.fontSize==12.sp)
             compose.onNodeWithText(de.madrasty.app.ui.isolate("QA Active"),useUnmergedTree=true).assertIsDisplayed()
             val unread=if(labels[0]=="de")"Ungelesene Nachrichten 2" else "رسائل غير مقروءة 2"
-            compose.onNodeWithContentDescription(unread,useUnmergedTree=true).assertIsDisplayed()
+            compose.onNodeWithContentDescription(unread,useUnmergedTree=true)
+                .assertIsDisplayed().assertWidthIsAtLeast(20.dp).assertHeightIsAtLeast(20.dp)
             compose.onAllNodesWithContentDescription(unread.substringBeforeLast(' '),substring=true,useUnmergedTree=true)
                 .assertCountEquals(1)
             val bounds=labels.subList(1,4).map{label->
@@ -170,6 +171,18 @@ class CommunicationVisualTest {
                 assertTrue(kotlin.math.abs((b.left-a.right).value-4f)<1f)
             }
             assertTrue((bounds.last().right-bounds.first().left).value<=60f)
+            val bitmap=archivedRow.captureToImage().asAndroidBitmap()
+            val resolver=InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+            val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+                put(MediaStore.MediaColumns.DISPLAY_NAME,"native-archive-row-${labels[0]}.png")
+                put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+                put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-inbox-archive-qa")
+                put(MediaStore.MediaColumns.IS_PENDING,1)
+            }))
+            try{
+                requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+                resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+            }finally{bitmap.recycle()}
             val menuButtons=compose.onAllNodes(hasContentDescription(labels[4]) and hasClickAction())
             menuButtons.assertCountEquals(2)
             val archivedTrigger=hasTestTag("thread-row-actions-qa-archived") and

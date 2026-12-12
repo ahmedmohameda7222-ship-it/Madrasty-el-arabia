@@ -55,19 +55,19 @@ export function androidMatrix(kind){
     return {include:rows};
   }
   const inboxArchive=[320,390].map(width=>({
-    id:'inbox-archive-'+width,width,target:'default',folder:'',count:0,
+    id:'inbox-archive-'+width,width,target:'default',folder:'madrasty-inbox-archive-qa',count:2,
     journey:'de.madrasty.app.comms.CommunicationVisualTest#nativeArchivedInboxRowKeepsLocalizedStatusAndExplicitRestore',
   }));
   if(kind==='ordinary-inbox-archive')return {include:inboxArchive};
-  const inboxClear=inboxArchive.map(row=>({...row,id:'inbox-clear-'+row.width,
+  const inboxClear=inboxArchive.map(row=>({...row,id:'inbox-clear-'+row.width,folder:'',count:0,
     journey:'de.madrasty.app.comms.InboxSearchVisualTest#inboxClearRetainsLocalizedFieldFocusAndAllowsNewInput',
   }));
   if(kind==='ordinary-inbox-clear')return {include:inboxClear};
-  const monitorClear=inboxArchive.map(row=>({...row,id:'class-monitor-clear-'+row.width,
+  const monitorClear=inboxArchive.map(row=>({...row,id:'class-monitor-clear-'+row.width,folder:'',count:0,
     journey:'de.madrasty.app.academics.AdminClassMonitorSearchTest#adminClassMonitorClearsExistingLocalClassFilterAndRetainsFocus',
   }));
   if(kind==='ordinary-monitor-clear')return {include:monitorClear};
-  const commsHold=inboxArchive.map(row=>({...row,id:'comms-interrupted-hold-'+row.width,
+  const commsHold=inboxArchive.map(row=>({...row,id:'comms-interrupted-hold-'+row.width,folder:'',count:0,
     journey:'de.madrasty.app.comms.CommunicationVisualTest#nativeInboxAndMessageHoldCancelOnInterruptedIntent',
   }));
   if(kind==='ordinary-comms-hold')return {include:commsHold};

@@ -52,6 +52,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.LaunchedEffect
@@ -250,7 +251,9 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                         val unread=thread.optInt("unread")
                         if(unread>0){
                             val label=stringResource(R.string.chat_unread)+" "+unread
-                            Badge(Modifier.clearAndSetSemantics{contentDescription=label}){Text(if(unread>99)"99+" else unread.toString())}
+                            Badge(Modifier.sizeIn(minWidth=20.dp,minHeight=20.dp).clearAndSetSemantics{contentDescription=label}){
+                                Text(if(unread>99)"99+" else unread.toString(),Modifier.padding(horizontal=4.dp))
+                            }
                         }
                         if(actions!=null)Box{
                             // Material's popup uses a separate window. Resolve
