@@ -19,6 +19,7 @@ jobs:
       baseline: ${{ steps.scope.outputs.baseline }}
       native: ${{ steps.scope.outputs.native }}
       native_v3: ${{ steps.scope.outputs.native_v3 }}
+      native_v3_direct: ${{ steps.scope.outputs.native_v3_direct }}
       compatibility: ${{ steps.scope.outputs.compatibility }}
       identity: ${{ steps.scope.outputs.identity }}
       motion: ${{ steps.scope.outputs.motion }}
@@ -54,7 +55,8 @@ jobs:
           assert.equal(request.mode,"phase");
           assert.deepEqual(request.case_ids,[]);
           const baseline=request.request_id==="B00-existing-baseline-01";
-          const nativeV3=request.request_id==="B00-native-auth-probe-01";
+          const nativeV3Direct=request.request_id==="B00-native-auth-probe-02";
+          const nativeV3=request.request_id==="B00-native-auth-probe-01"||nativeV3Direct;
           const native=nativeV3||baseline||request.request_id==="B00-native-cache-probe-01"||request.request_id==="B00-native-admin-ime-01";
           const gradebookRoster=request.request_id==="B00-web-roster-probe-01";
           const webFont=request.request_id==="B00-web-font-probe-01";
@@ -66,7 +68,10 @@ jobs:
           const backFallback=request.request_id==="B00-native-back-fallback-01";
           const back=backFallback||request.request_id==="B00-native-back-probe-01";
           const attendanceRoster=request.request_id==="B00-web-large-roster-01";
-          if(nativeV3){
+          if(nativeV3Direct){
+            assert.equal(request.fixture_manifest_revision,"B00-native-direct-child-fixture-01");
+            assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-native-direct-child-fixture-01"));
+          }else if(nativeV3){
             assert.equal(request.fixture_manifest_revision,"B00-native-auth-fixture-01");
             assert.ok(readFileSync("docs/execution/native-ui-v3-fixtures.md","utf8").includes("B00-native-auth-fixture-01"));
           }else if(attendanceRoster){
@@ -102,6 +107,7 @@ jobs:
           }
           appendFileSync(process.env.GITHUB_OUTPUT,"baseline="+baseline+"\nnative="+native+"\ncompatibility="+compatibility+"\nidentity="+identity+"\nmotion="+motion+"\nfont="+font+"\nback="+back+"\nback_fallback="+backFallback+"\nback_apis="+JSON.stringify(backFallback?[35]:[32,35])+"\nroster="+attendanceRoster+"\nweb_roles="+JSON.stringify(identityRepair?["identity-admin","identity-teacher","identity-guardian"]:identity?["identity-admin","identity-teacher","identity-guardian","identity-login"]:["admin","teacher","guardian"])+"\n");
           if(nativeV3)appendFileSync(process.env.GITHUB_OUTPUT,"native_v3=true\n");
+          if(nativeV3Direct)appendFileSync(process.env.GITHUB_OUTPUT,"native_v3_direct=true\n");
           console.log("B00 "+(baseline?"existing baseline capture":native?"native cache hypothesis probe":compatibility?"web compatibility probe":identity?"identity baseline capture":motion?"isolated G3 native API spike":"protocol-only bootstrap")+" on "+process.env.EXPECTED_SHA+"; no V3 acceptance or phase credit");
           JS
       - name: Run exact V3 runner protocol tests
@@ -494,7 +500,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journey: ${{ fromJSON(needs.runner-unit-bootstrap.outputs.native_v3 == 'true' && '["v3GuardianNoticeBack"]' || '["nativeRoleProfileGuardianGerman","nativeRoleProfileTeacherGerman","nativeRoleProfileAdminGerman"]') }}
+        journey: ${{ fromJSON(needs.runner-unit-bootstrap.outputs.native_v3_direct == 'true' && '["v3GuardianDirectChild"]' || needs.runner-unit-bootstrap.outputs.native_v3 == 'true' && '["v3GuardianNoticeBack"]' || '["nativeRoleProfileGuardianGerman","nativeRoleProfileTeacherGerman","nativeRoleProfileAdminGerman"]') }}
     env:
       QA_NATIVE_WIDTH_DP: "390"
       QA_SELECTED_JOURNEY: ${{ matrix.journey }}
@@ -544,6 +550,12 @@ jobs:
               mkdir -p qa-artifacts/native-v3-auth
               git rev-parse HEAD > qa-artifacts/native-v3-auth/tested-sha.txt
               printf '%s\n' 'UI-T04-06:guardian-notice-back-de' > qa-artifacts/native-v3-auth/selector.txt
+              ;;
+            v3GuardianDirectChild)
+              printf '%s\n' 'QA_NATIVE_V3_CASE=UI-T04-06:guardian-direct-child-de' >> "$GITHUB_ENV"
+              mkdir -p qa-artifacts/native-v3-auth
+              git rev-parse HEAD > qa-artifacts/native-v3-auth/tested-sha.txt
+              printf '%s\n' 'UI-T04-06:guardian-direct-child-de' > qa-artifacts/native-v3-auth/selector.txt
               ;;
             nativeRoleProfileGuardianGerman|nativeRoleProfileTeacherGerman|nativeRoleProfileAdminGerman)
               printf '%s\n' "QA_NATIVE_JOURNEY=$QA_SELECTED_JOURNEY" >> "$GITHUB_ENV"

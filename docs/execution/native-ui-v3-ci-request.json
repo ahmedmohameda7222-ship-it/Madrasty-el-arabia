@@ -2,6 +2,6 @@
   "batch": "B00",
   "mode": "phase",
   "case_ids": [],
-  "request_id": "B00-harness-bootstrap-12",
-  "fixture_manifest_revision": "B00-harness-only"
+  "request_id": "B00-native-auth-probe-02",
+  "fixture_manifest_revision": "B00-native-direct-child-fixture-01"
 }
