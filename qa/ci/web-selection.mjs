@@ -72,6 +72,12 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/profile-dual-role-${adapter}-kept.png`],
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'clean-root-reselect-'+adapter,lane(engine,[{
+      ...run('ui-root-tab-reselection.spec.ts',undefined,{QA_V3_RESELECT_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/clean-reselect-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
   'calendar-busy-desktop':lane('chromium',[{
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],

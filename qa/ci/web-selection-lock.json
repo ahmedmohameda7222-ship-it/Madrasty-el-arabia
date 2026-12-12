@@ -381,5 +381,14 @@
   ],
   "profile-dual-role-web": [
     "7a908259c4e45844bc94d40c06b49cf6d0a6d7610e675840720d8ec7db50a6d5"
+  ],
+  "clean-root-reselect-ios": [
+    "9beec483afd8a555d9b8ed136b100b70d2e8fbbd24c602a8ec0cfd5f3a2fe47d"
+  ],
+  "clean-root-reselect-android": [
+    "cd23767682acdffb7689e56e1d9025d5df69619f0dcac636f934d2e5d7ee7fd5"
+  ],
+  "clean-root-reselect-web": [
+    "cd23767682acdffb7689e56e1d9025d5df69619f0dcac636f934d2e5d7ee7fd5"
   ]
 }
