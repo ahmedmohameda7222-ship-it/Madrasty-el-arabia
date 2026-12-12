@@ -30,7 +30,9 @@
     "class-homework-history-disclosures": "docs/execution/v3-acceptance-continuation.md#observed-disclosure-closure-t02-03",
     "wizard-stage-edit-and-resume": "docs/execution/v3-acceptance-continuation.md#observed-existing-wizard-closure-t06-06",
     "native-navigation-timed-scroll-and-ripple": "docs/execution/v3-acceptance-continuation.md#observed-material-scroll-and-ripple-closure-t08-03",
-    "search-clear-signed-actual-owners": "docs/execution/v3-acceptance-continuation.md#observed-search-clear-and-query-closure-t06-04"
+    "search-clear-signed-actual-owners": "docs/execution/v3-acceptance-continuation.md#observed-search-clear-and-query-closure-t06-04",
+    "canonical-prefetch-and-back": "docs/execution/v3-acceptance-continuation.md#observed-canonical-prefetch-navigation-closure-t04-06",
+    "forbidden-and-expiry-safe-recovery": "docs/execution/v3-acceptance-continuation.md#observed-forbidden-and-expiry-recovery-closure-t09-11"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -54,7 +56,9 @@
     "UI-T02-03": "class-homework-history-disclosures",
     "UI-T06-06": "wizard-stage-edit-and-resume",
     "UI-T08-03": "native-navigation-timed-scroll-and-ripple",
-    "UI-T06-04": "search-clear-signed-actual-owners"
+    "UI-T06-04": "search-clear-signed-actual-owners",
+    "UI-T04-06": "canonical-prefetch-and-back",
+    "UI-T09-11": "forbidden-and-expiry-safe-recovery"
   },
   "partial": {
     "UI-T01-01": "legacy-r14",
@@ -71,7 +75,6 @@
     "UI-T03-10": "legacy-r14",
     "UI-T04-01": "legacy-r14",
     "UI-T04-04": "legacy-r15",
-    "UI-T04-06": "legacy-r15",
     "UI-T04-07": "legacy-r14",
     "UI-T05-01": "legacy-r14",
     "UI-T05-03": "legacy-r15",
@@ -84,7 +87,6 @@
     "UI-T08-04": "legacy-r14",
     "UI-T08-09": "legacy-r14",
     "UI-T08-12": "legacy-r14",
-    "UI-T09-11": "held-revoke",
     "UI-T11-02": "legacy-r14",
     "UI-T11-07": "legacy-r14",
     "UI-T11-09": "legacy-r14",

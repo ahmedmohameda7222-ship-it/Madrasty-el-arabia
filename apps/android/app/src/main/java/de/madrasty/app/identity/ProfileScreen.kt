@@ -22,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,12 +35,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
@@ -75,12 +78,16 @@ private fun ProfileDiscardConfirmation(onDismiss:()->Unit,onConfirm:()->Unit,ena
         onDismissRequest={if(enabled)onDismiss()},
         text={Text(prompt)},
         confirmButton={
+            // Read the dialog's own window, not the editor Activity behind it.
+            val windowFocused=LocalWindowInfo.current.isWindowFocused
+            var defaultAssigned by remember{mutableStateOf(false)}
             FlowRow(
                 horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.End),
                 verticalArrangement=Arrangement.spacedBy(12.dp),
             ) {
                 TextButton(onClick=onDismiss,enabled=enabled,
-                    modifier=Modifier.focusRequester(safeFocus).testTag("profile-discard-cancel").heightIn(min=48.dp)) {
+                    modifier=Modifier.focusRequester(safeFocus).focusProperties{canFocus=enabled}
+                        .testTag("profile-discard-cancel").heightIn(min=48.dp)) {
                     Text(cancelLabel)
                 }
                 TextButton(onClick=onConfirm,enabled=enabled,
@@ -90,7 +97,14 @@ private fun ProfileDiscardConfirmation(onDismiss:()->Unit,onConfirm:()->Unit,ena
                     Text(discardLabel)
                 }
             }
-            LaunchedEffect(enabled){if(enabled)safeFocus.requestFocus()}
+            // Clickable normally rejects initial Compose focus in touch mode.
+            // Only the safe control opts in; do not move focus after the user takes over.
+            LaunchedEffect(enabled,windowFocused){
+                if(enabled&&windowFocused&&!defaultAssigned){
+                    withFrameNanos{}
+                    defaultAssigned=safeFocus.requestFocus()
+                }
+            }
         },
     )
 }

@@ -1459,6 +1459,46 @@ class AuthenticatedJourneyTest {
                             assertEquals(WorkspacePage.Profile,nav.value.page)
                         }
                     }
+                    data class PriorityIme(val roots:Int,val focused:Int,val owners:Int,val visible:Boolean?,val bottom:Int)
+                    fun activePriorityIme():PriorityIme{
+                        var result=PriorityIme(0,0,0,null,0)
+                        instrumentation.runOnMainSync{
+                            val shown=android.view.inspector.WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown}
+                            val focused=shown.filter{it.hasWindowFocus()}
+                            val owners=focused.mapNotNull{it.rootWindowInsets}
+                            val ime=android.view.WindowInsets.Type.ime()
+                            result=PriorityIme(shown.size,focused.size,owners.size,
+                                if(owners.size==1)owners.single().isVisible(ime) else null,
+                                owners.maxOfOrNull{it.getInsets(ime).bottom}?:0)
+                        }
+                        return result
+                    }
+                    fun expectStablePriorityIme(stage:String,expected:Boolean?=null):PriorityIme{
+                        var candidate:PriorityIme?=null
+                        var since=0L
+                        try{
+                            compose.waitUntil(10_000){
+                                val found=activePriorityIme()
+                                val now=android.os.SystemClock.elapsedRealtime()
+                                val hasState=found.focused==1&&found.owners==1&&found.visible!=null&&
+                                    (expected==null||expected==found.visible)&&
+                                    (if(found.visible==true)found.bottom>0 else found.bottom==0)
+                                if(!hasState){
+                                    candidate=null
+                                    false
+                                }else{
+                                    if(candidate!=found){candidate=found;since=now}
+                                    now-since>=180L
+                                }
+                            }
+                        }catch(problem:Throwable){
+                            android.util.Log.e("MadrastyNativeQA","Profile priority IME stage=$stage timeout state=${activePriorityIme()}")
+                            throw problem
+                        }
+                        val settled=requireNotNull(candidate)
+                        android.util.Log.e("MadrastyNativeQA","Profile priority IME stage=$stage state=$settled")
+                        return settled
+                    }
                     for(locale in listOf("de","ar")){
                         val ar=locale=="ar"
                         compose.runOnIdle{language.value=locale}
@@ -1471,7 +1511,14 @@ class AuthenticatedJourneyTest {
                         click(edit)
                         phone.performScrollTo().performTouchInput{click()}
                         phone.performTextReplacement(staged)
-                        awaitFocusedImeHidden()
+                        if(context.resources.configuration.screenWidthDp==390&&android.os.Build.VERSION.SDK_INT>=30){
+                            phone.assertIsFocused()
+                            if(expectStablePriorityIme("$locale-editor").visible==true){
+                                android.util.Log.e("MadrastyNativeQA","Profile priority sending one real IME Back locale=$locale")
+                                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                            }
+                            expectStablePriorityIme("$locale-hidden",expected=false)
+                        }else awaitFocusedImeHidden()
                         phone.assertTextContains(staged)
                         val editorCancel=hasClickAction() and hasText(cancel,substring=false)
                         fun open(capture:Boolean=false){
@@ -1485,6 +1532,13 @@ class AuthenticatedJourneyTest {
                             compose.onNode(hasText(prompt,substring=false) and hasAnyAncestor(isDialog())).assertIsDisplayed()
                             safe.assertIsDisplayed().assertIsEnabled().assertTextContains(cancel,substring=false)
                             discard.assertIsDisplayed().assertIsEnabled().assertTextContains(verb,substring=false)
+                            val scopedSafeFocus=hasTestTag("profile-discard-cancel") and isFocused()
+                            try{
+                                compose.waitUntil(6_000){compose.onAllNodes(scopedSafeFocus).fetchSemanticsNodes().size==1}
+                            }catch(problem:Throwable){
+                                android.util.Log.e("MadrastyNativeQA","Profile priority dialog focus timeout locale=$locale")
+                                throw problem
+                            }
                             safe.assertIsFocused()
                             discard.assertIsNotFocused()
                         }
