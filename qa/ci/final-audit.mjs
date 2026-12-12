@@ -10,6 +10,7 @@ import {closeCurrentLanguage} from './evidence-language-closure.mjs';
 import {closeCurrentStaffCancel} from './case-group-staff-cancel.mjs';
 import {closeCurrentFinanceNetwork} from './evidence-finance-network-final.mjs';
 import {closeCurrentInboxArchive} from './evidence-inbox-archive-final.mjs';
+import {closeCurrentPaymentRetry} from './evidence-payment-retry-final.mjs';
 
 const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -68,6 +69,11 @@ if(process.env.QA_FINAL_CURRENT_FINANCE_NETWORK==='1'){
 if(process.env.QA_FINAL_CURRENT_INBOX_ARCHIVE==='1'){
   assert.equal(process.argv[2],'require','historical report cannot query current Inbox archive proof');
   addCurrent(await closeCurrentInboxArchive({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
+}
+if(process.env.QA_FINAL_CURRENT_PAYMENT_RETRY==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current Payment retry proof');
+  addCurrent(await closeCurrentPaymentRetry({candidate,branch:process.env.GITHUB_REF_NAME,
     runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
 }
 const result=checkCandidateEvidence({candidate,inventory,records,

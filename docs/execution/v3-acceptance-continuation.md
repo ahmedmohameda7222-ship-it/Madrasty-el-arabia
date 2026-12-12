@@ -138,3 +138,6 @@ Original exact Native Inbox runtime in 49010223655 never launched because its ea
 
 ### Native Calendar natural keyboard caller (UI-T07-01)
 The unchanged inline Year keyboard witness on Android 320/390 reproduced loss of natural Calendar opener focus after real system Back (run `49023594728`, jobs `150792266163` / `150792266270`, A390 diagnostic `16637464744`). Restore via one-use actor/session-bound keyboard caller token on exactly Calendar → Admin More. Touch, accessibility click, direct routes, persona/capability changes, and unrelated navigation don't create or retain the token. Retest the exact two red widths; no new closure until both live results are verified.
+
+### Candidate-bound T05-02 payment retry evidence intake
+The Final intake now requires the six exact Web held/rejected/confirmed lanes (simple and split allocations across WI/WA/WD) plus the four exact 320/390 Compose payment witnesses, all from the same qualification run/latest real attempts at the candidate. A bounded Web sidecar carries exact counters only; GitHub upload identity, archive digests, raster stages and selected test manifests are verified. No legacy or partial artifact is upgraded to qualified Final. Smoke only newly produced sidecar in one existing WI advanced lane.

@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-import {mkdir} from "node:fs/promises";
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {invoiceBatch,invoiceDetail,invoicePreview,payerProfile} from "../../packages/contracts/src/finance/invoices";
 import {receiptDetail,receiptMutation,receiptOptions,recordReceiptInput} from "../../packages/contracts/src/finance/receipts";
@@ -74,9 +74,11 @@ test(advanced
     })();
     const planned=second?[{invoice:before,amount:736,input:"7,36"},{invoice:second,amount:498,input:"4,98"}]:
       [{invoice:before,amount:amountMinor,input:"12,34"}];
+    let unchangedBeforeRetryChecks=0,heldNoSuccessChecks=0,rejectedDraftAvailable=false;
     const verifyNeverCommitted=async()=>{
       expect(await readInvoice()).toEqual(before);
       if(second)expect(await readSecond(second.id)).toEqual(second);
+      unchangedBeforeRetryChecks++;
     };
     const options=receiptOptions.parse((await fixtureApi(school,"/finance/receipt-options",auth)).payload.data);
     expect(options.cashEnabled).toBe(true);
@@ -157,6 +159,7 @@ test(advanced
       }
       await expect(publish).toBeDisabled();
       await expect(success).toHaveCount(0);
+      heldNoSuccessChecks++;
     };
     const tryPendingDuplicate=async()=>{
       await publish.scrollIntoViewIfNeeded();
@@ -221,6 +224,7 @@ test(advanced
     await verifyNeverCommitted();
     expect(forwarded).toBe(0);
     await capture("rejected");
+    rejectedDraftAvailable=true;
 
     const receiptResponse=page.waitForResponse(response=>new URL(response.url()).pathname===endpoint&&response.request().method()==="POST");
     await activate();
@@ -238,8 +242,11 @@ test(advanced
     }));
     expect(attempts).toHaveLength(2);
     expect(forwarded).toBe(1);
+    const authoritativeBeforeDelivery=committed.length===planned.length&&
+      committed.every(row=>row.receiptIds.length===1&&row.receiptIds[0]===receiptId);
     deliverRetry.release();
-    expect((await receiptResponse).status()).toBe(201);
+    const deliveredStatus=(await receiptResponse).status();
+    expect(deliveredStatus).toBe(201);
     await expect(success).toBeVisible();
     if(advanced)await expect(publish).toHaveCount(0);
     else await expect(amount).toHaveCount(0);
@@ -261,6 +268,17 @@ test(advanced
     expect(attempts).toHaveLength(2);
     expect(forwarded).toBe(1);
     await capture("confirmed");
+    // Assertion trace for Final: only bounded outcomes, never request bodies,
+    // command/idempotency keys, receipt/child IDs, credentials or URLs.
+    await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    await writeFile(`qa-artifacts/ui-manifests/payment-${advanced?"advanced-":""}held-retry-${adapter}.json`,JSON.stringify({
+      caseId:"UI-T05-02",fixture:"isolated-finance-receipt",profile:adapter,variant:advanced?"advanced":"simple",
+      attempts:attempts.length,sameCommand:attempts[0].key===attempts[1].key&&attempts[0].body===attempts[1].body,
+      forwarded,upstreamStatus:upstream.status,deliveredStatus,heldNoSuccessChecks,unchangedBeforeRetryChecks,
+      rejectedDraftAvailable,authoritativeBeforeDelivery,visibleAfterDelivery:await success.isVisible(),
+      receiptCount:new Set(committed.flatMap(row=>row.receiptIds)).size,
+      totalMinor:receipt.amountMinor,allocationMinor:receipt.allocations.map(item=>item.amountMinor).sort((a,b)=>a-b),
+    }));
   }finally{
     rejectFirst.release();
     deliverRetry.release();
