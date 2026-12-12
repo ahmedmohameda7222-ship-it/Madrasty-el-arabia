@@ -351,6 +351,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: v3-web-scope-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-current-web-proof
+      - uses: actions/download-artifact@v4
+        with:
+          name: v3-native-scope-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-current-native-proof
       - env:
           QA_FINAL_JOB_RESULTS: ${{ toJSON(needs) }}
+          QA_FINAL_SCOPE_WEB_FILE: ${{ runner.temp }}/v3-current-web-proof/v3-web-verified.json
+          QA_FINAL_SCOPE_NATIVE_FILE: ${{ runner.temp }}/v3-current-native-proof/v3-native-verified.json
         run: node qa/ci/final-audit.mjs require
