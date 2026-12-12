@@ -1296,6 +1296,10 @@ class AuthenticatedJourneyTest {
                 compose.onNode(browseTab).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
                 compose.onNode(browseTab).assertIsSelected()
                 click("Rechnungen")
+                // The approved Admin root groups invoices by family; its
+                // actual flat-list action owns the billing-period editor.
+                click("Alle Rechnungen")
+                compose.waitUntil(20_000){(financeNav.page as? WorkspacePage.Invoices)?.all==true}
                 compose.waitUntil(25_000){compose.onAllNodes(month).fetchSemanticsNodes().size==1}
                 compose.onNode(month).performScrollTo().performTextReplacement(period)
                 awaitFocusedImeHidden()
