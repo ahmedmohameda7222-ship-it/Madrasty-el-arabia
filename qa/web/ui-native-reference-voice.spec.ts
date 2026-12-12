@@ -152,6 +152,15 @@ test("controlled microphone PCM preview pauses, resumes, plays and discards",asy
         await expect(recorder).toHaveAttribute("data-recording-state","recording");
         expect(await page.evaluate(()=>Reflect.get(window,"__qaControlledMic").stopped)).toBe(0);
       }
+      if(heldUploadGuard){
+        const opened=page.url();
+        await expect(page.getByRole("button",{name:"Profil",exact:true})).toHaveCount(0);
+        await page.getByRole("link",{name:"Zurück zu den Chats",exact:true}).click();
+        await expect(page).toHaveURL(opened);
+        await expect(page.getByText("Schließe den Versand ab oder entferne den Anhang, bevor du den Chat verlässt.",{exact:true})).toBeVisible();
+        await expect(recorder).toHaveAttribute("data-recording-state","recording");
+        expect(await page.evaluate(()=>Reflect.get(window,"__qaControlledMic").stopped)).toBe(0);
+      }
       await page.waitForTimeout(1200); // capture a nonzero duration, not a UI synchronization sleep
       await page.screenshot({path:info.outputPath("recording.png")});
       await recorder.getByRole("button",{name:"Pause",exact:true}).click();
