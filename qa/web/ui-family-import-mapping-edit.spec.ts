@@ -58,7 +58,7 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
     expect(job).toMatch(/^[a-f0-9-]{36}$/);
     const jobUrl=(url:URL)=>url.pathname===route&&url.searchParams.get("job")===job;
     await expect(page).toHaveURL(jobUrl);
-    const map=workspace.getByLabel("Name der Sorgeberechtigten",{exact:true});
+    const map=workspace.getByRole("combobox",{name:"Name der Sorgeberechtigten",exact:true});
     const bringReview=async(column:string)=>{
       await expect(map).toHaveValue(column);
       const pending=responseFor("PUT",api+"/"+job+"/mapping");
@@ -84,7 +84,7 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
     await step(2,"Spalten zuordnen");
     await expect(map).toHaveValue("6");
     await map.selectOption("9");
-    await expect(workspace.getByLabel("Schülername",{exact:true})).toHaveValue("4");
+    await expect(workspace.getByRole("combobox",{name:"Schülername",exact:true})).toHaveValue("4");
     const revised=await bringReview("9");
     expect(revised.revision).toBe(original.data.revision);
     expect(revised.data.revision).toBeGreaterThan(original.data.revision);

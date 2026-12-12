@@ -21,7 +21,8 @@ const labels={
 // AudioContext, permissions, or the real signed application document.
 const probePath="/__isolated-native-qa-mic-permission";
 const probeHtml=`<!doctype html><meta charset="utf-8"><button>Probe</button><script>
-document.querySelector("button").onclick=async()=>{
+document.querySelector("button").onclick=async event=>{
+  document.documentElement.dataset.trusted=String(event.isTrusted);
   try{
     const audio=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1},video:false});
     audio.getTracks().forEach(track=>track.stop());
@@ -70,6 +71,7 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
           }finally{await control.detach();await cdp.detach();}
         }
         let writes=0,obtained=false,forwarded=0;
+        let nominated=false,released=false,heldCompanions=0,resumedCompanions=0;
         await ctx.route(()=>true,async route=>{
           const request=route.request(),u=new URL(request.url());
           if(u.origin===origin&&u.pathname===probePath){
@@ -79,15 +81,29 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
             ((u.origin===origin&&u.pathname.startsWith("/api/v1/"))||u.pathname.startsWith("/storage/v1/"))){
             writes++;await route.abort("failed");return;
           }
-          if(u.origin===origin&&u.pathname==="/api/v1"+messagePath&&!obtained){
-            const response=await route.fetch({maxRedirects:0});
-            expect(response.status()).toBe(200);
-            const messages=(await response.json()).data;
-            expect(messages.filter((item:{body:string})=>item.body===original)).toHaveLength(1);
-            obtained=true;
-            await hold;
-            await route.fulfill({response});forwarded++;
-            return;
+          if(u.origin===origin&&u.pathname==="/api/v1"+messagePath&&request.method()==="GET"){
+            if(!nominated){
+              // Claim the one evidence response before any async provider read.
+              // A concurrently arriving real GET must not replace the witness
+              // or show the protected transcript before we release it.
+              nominated=true;
+              const response=await route.fetch({maxRedirects:0});
+              expect(response.status()).toBe(200);
+              const messages=(await response.json()).data;
+              expect(messages.filter((item:{body:string})=>item.body===original)).toHaveLength(1);
+              obtained=true;
+              await hold;
+              await route.fulfill({response});
+              forwarded++;
+              return;
+            }
+            if(!released){
+              heldCompanions++;
+              await hold;
+              await route.continue();
+              resumedCompanions++;
+              return;
+            }
           }
           await route.continue();
         });
@@ -105,6 +121,7 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
         if(adapter==="web")await nativeProbe.click();else await nativeProbe.tap();
         await expect(probe.locator("html"),"A true denial is required; grant, prompt timeout or missing capture device are not accepted")
           .toHaveAttribute("data-result",/^(?:NotAllowedError|SecurityError)$/,{timeout:7000});
+        await expect(probe.locator("html")).toHaveAttribute("data-trusted","true");
         const denial=await probe.locator("html").getAttribute("data-result");
         if(browserName==="chromium")expect(denial).toBe("NotAllowedError");
         await probe.close();
@@ -119,8 +136,11 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
         await expect.poll(()=>obtained).toBe(true);
         await expect(page.getByText(original,{exact:true})).toHaveCount(0);
         expect(forwarded).toBe(0);
+        expect(resumedCompanions).toBe(0);
+        released=true;
         release();
         await expect.poll(()=>forwarded).toBe(1);
+        await expect.poll(()=>resumedCompanions).toBe(heldCompanions);
         await expect(page.getByText(original,{exact:true})).toBeVisible();
 
         const localeCopy=labels[locale],mic=composer.getByRole("button",{name:localeCopy.mic,exact:true});
@@ -148,7 +168,8 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
         expect(writes).toBe(0);
         expect(await read()).toEqual(baseline);
         observations.push({locale,engine:browserName,denial,control:browserName==="chromium"?"context-origin-deny":"unmodified-headless-engine",
-          heldRead:true,forwarded,writes,nativeApi:true,textAndPhotoFallback:true,physicalDevice:false});
+          heldRead:true,forwarded,heldCompanions,resumedCompanions,writes,nativeApi:true,trustedProbeTap:true,
+          textAndPhotoFallback:true,physicalDevice:false});
       }finally{release();await ctx.close();}
     }
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
