@@ -54,9 +54,9 @@ test("UI-T06-04 actual Family Finance clears draft and committed search without 
         expect(new URL(response.url()).searchParams.get("period")).toBe(period);
         return financeFamilySummary.array().parse((await response.json()).data);
       };
-      const requests:string[]=[];
+      const requests:Array<{method:string;period:string|null;query:string|null}>=[];
       const observe=(r:{method:()=>string;url:()=>string})=>{
-        if(path(r.url()))requests.push(r.method());
+        if(path(r.url()))requests.push({method:r.method(),period:new URL(r.url()).searchParams.get("period"),query:q(r.url())});
       };
       page.on("request",observe);
       try{
@@ -102,10 +102,12 @@ test("UI-T06-04 actual Family Finance clears draft and committed search without 
         await expect.poll(()=>q(page.url())).toBeNull();
         expect(new URL(page.url()).searchParams.get("period")).toBe(period);
         for(const name of names)await expect(match(name)).toBeVisible();
-        await workspace.locator("form").filter({has:input}).screenshot({
+        // A has locator is evaluated from the candidate form; scope it to the
+        // field itself rather than re-entering the workspace heading.
+        await workspace.locator("form").filter({has:page.getByRole("searchbox",{name:presentation.label,exact:true})}).screenshot({
           path:`qa-artifacts/ui-after/family-finance-clear-${adapter}-${presentation.locale}.png`,animations:"disabled",
         });
-        expect(requests).toEqual(["GET","GET","GET"]);
+        expect(requests).toEqual([names[0],names[1],""].map(query=>({method:"GET",period,query})));
       }finally{page.off("request",observe);}
     }
   }finally{await school.close();}
