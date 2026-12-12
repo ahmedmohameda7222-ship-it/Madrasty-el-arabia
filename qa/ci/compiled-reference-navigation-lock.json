@@ -12,5 +12,9 @@
     "97659037fb67883e0585481fbc37c1e1f23473bfb9710bcd4dd54f415dba5e8a",
     "7ce4ff7e740f5faa2f9f42da22e59b87e5d6e98e68ff326843ac5ef67f5bdb3e",
     "a3cf571cd80157abbca84617af53e67d449ac74b7d84314bd18ab5b4a7dfd4cc"
-  ]
+  ],
+  "parent-finance": {
+    "chromium": "c857aaf7109c27cce577c2c257ae81e96cc9861c63abe080a9658b9a95d18501",
+    "webkit": "5eaac2e2ff17d0c515717c8ea2b0a73d9e35fd885a3e016541ac836b18abd0bd"
+  }
 }

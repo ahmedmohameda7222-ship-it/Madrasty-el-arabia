@@ -27,9 +27,18 @@ test("guardian Kinder opens the single two-tab finance workspace",async({browser
       }
       const page=await context.newPage();
       await page.goto("/de/school/more");
-      if(!performanceProduction)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
-      await expect(page.locator(".school-nav [aria-current=page]")).toHaveAttribute("aria-label","Einstellungen");
-      await expect(page.locator(".school-nav [aria-current=page]")).toHaveAttribute("href","/de/school/more");
+      // The old Guardian More shortcut now redirects to standalone App
+      // Settings. Preserve the no-Finance-entry assertion there and then use
+      // the actual visible Back and Kinder paths rather than inventing a tab.
+      await expect(page).toHaveURL("/de/account/preferences");
+      await expect(page.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
+      await expect(page.locator(".school-nav")).toHaveCount(0);
+      await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
+      const settingsBack=page.locator("a.more-back-link:visible");
+      await expect(settingsBack).toHaveCount(1);
+      await expect(settingsBack).toHaveAttribute("href","/de/school/home");
+      await settingsBack.click();
+      await expect(page).toHaveURL("/de/school/home",{timeout:performanceProduction?5000:20000});
       await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
       await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
       await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/);
