@@ -21,11 +21,12 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
   const sha=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
   const records=denseRosterRecords;
   const profile=process.env.QA_G5_ROSTER_PROFILE??"compact-wheel";
-  expect(["compact-wheel","desktop-web"]).toContain(profile);
-  const desktop=profile==="desktop-web";
+  expect(["compact-wheel","desktop-web","android-web"]).toContain(profile);
+  const desktop=profile==="desktop-web",touch=profile==="android-web";
   const viewportSize=desktop?{width:1280,height:900}:{width:390,height:844};
+  const androidAgent="Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36";
   const school=schoolFixtures();
-  const context=await browser.newContext({baseURL:localOrigin,serviceWorkers:"block",viewport:viewportSize,hasTouch:false,
+  const context=await browser.newContext({baseURL:localOrigin,serviceWorkers:"block",viewport:viewportSize,hasTouch:touch,isMobile:touch,...(touch?{userAgent:androidAgent}:{}),
     colorScheme:"light",reducedMotion:"reduce"});
   const samples:ScopeSample[]=[];
   let warmups=0,refreshIntervalMs:number|null=null,loaded=0;
@@ -45,6 +46,11 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
       // identical actual desktop browser profile, not a forged DOM marker.
       if(sha!=="1821d9f47fffa7729badf8465ed875225d442163")
         await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","web");
+    }else if(touch){
+      expect(page.viewportSize()).toEqual({width:390,height:844});
+      expect(await page.evaluate(()=>matchMedia("(pointer:coarse)").matches&&navigator.maxTouchPoints>0)).toBe(true);
+      if(sha!=="1821d9f47fffa7729badf8465ed875225d442163")
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","android");
     }
     await page.getByRole("button",{name:new RegExp(work.title)}).click();
     const fields=page.getByRole("textbox",{name:/Punkte von 20/});
@@ -66,7 +72,22 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
     const viewport=page.getByRole("main");
     const box=await viewport.boundingBox();
     expect(box).toBeTruthy();
-    await page.mouse.move(box!.x+Math.round(box!.width/2),Math.min(460,box!.y+Math.round(box!.height/2)));
+    const x=box!.x+Math.round(box!.width/2),y=Math.min(440,box!.y+Math.round(box!.height/2));
+    if(!touch)await page.mouse.move(x,Math.min(460,box!.y+Math.round(box!.height/2)));
+    const inputChannel=touch?await context.newCDPSession(page):undefined;
+    async function scroll(distance:number){
+      if(!inputChannel){await page.mouse.wheel(0,distance);return;}
+      const delta=-distance;
+      await inputChannel.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+      for(let step=1;step<=12;step++){
+        await new Promise(resolve=>setTimeout(resolve,30));
+        await inputChannel.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y:y+delta*step/12}]});
+      }
+      // Preserve the actual compositor scroll and disallow fling noise by
+      // holding the last real point. This does not set scrollTop directly.
+      await new Promise(resolve=>setTimeout(resolve,200));
+      await inputChannel.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+    }
     const mainClass=await viewport.evaluate(main=>main.classList.contains("school-content"));
     expect(mainClass).toBe(true);
     const gradePath="/api/v1/academics/homework/"+work.id+"/grades";
@@ -95,14 +116,15 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
     }));
     expect(refreshIntervalMs).toBeGreaterThan(1);
     for(let iteration=0;iteration<23;iteration++){
-      const anchor=await viewport.evaluate(main=>{
+      const anchor=await viewport.evaluate((main,touchProfile)=>{
         if(main.scrollTop<200||main.scrollHeight-main.clientHeight-main.scrollTop<300)
           throw Error("Measured roster anchor must have scroll travel in both directions");
         let started:number|undefined,last=0;
-        const state={feedback:null as number|null,gaps:[] as number[],done:false};
+        const state={feedback:null as number|null,gaps:[] as number[],done:false,validInput:false};
         Reflect.set(window,"__qaG5Scroll",state);
         const initial=main.scrollTop;
-        function wheel(){
+        function authenticateInput(event:Event){
+          state.validInput=event.isTrusted&&event.type===(touchProfile?"touchstart":"wheel");
           started=performance.now();
           const frames=(now:number)=>{
             if(last)state.gaps.push(now-last);
@@ -113,17 +135,18 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
           };
           requestAnimationFrame(frames);
         }
-        main.addEventListener("wheel",wheel,{once:true,capture:true});
+        main.addEventListener(touchProfile?"touchstart":"wheel",authenticateInput,{once:true,capture:true,passive:true});
         return initial;
-      });
+      },touch);
       seen.clear();addedRequests=0;writes=0;counting=true;
-      await page.mouse.wheel(0,180);
+      await scroll(180);
       await page.waitForFunction(()=>Reflect.get(window,"__qaG5Scroll")?.done===true,undefined,{timeout:10000});
-      const result=await page.evaluate(()=>Reflect.get(window,"__qaG5Scroll") as {feedback:number|null;gaps:number[]});
+      const result=await page.evaluate(()=>Reflect.get(window,"__qaG5Scroll") as {feedback:number|null;gaps:number[];validInput:boolean});
+      expect(result.validInput,"sample starts from the actual configured browser input type").toBe(true);
       expect(result.feedback,"input must visibly move the document scroll owner").not.toBeNull();
       const forwarded=await viewport.evaluate(main=>main.scrollTop);
       expect(forwarded).toBeGreaterThan(anchor);
-      await page.mouse.wheel(0,-180);
+      await scroll(-180);
       await expect.poll(()=>viewport.evaluate(main=>main.scrollTop)).toBeCloseTo(anchor,0);
       const finalAnchor=await viewport.evaluate(main=>main.scrollTop);
       const retained=await input.evaluate(field=>document.activeElement===field&&(field as HTMLInputElement).value==="7");
@@ -143,7 +166,7 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
       mkdirSync(destination,{recursive:true});
       writeFileSync(join(destination,"dense-roster-diagnostic.json"),JSON.stringify({
         phase:"diagnostic-not-paired",sha,loaded,warmups,refreshIntervalMs,samples,
-        environment:{profile:desktop?"dense-roster-wd":"dense-roster",platform:"chromium",locale:"de",theme:"light",...viewportSize,os,
+        environment:{profile:desktop?"dense-roster-wd":touch?"dense-roster-wa":"dense-roster",platform:"chromium",locale:"de",theme:"light",...viewportSize,os,
           browserVersion:browser.version(),revisionClass:"production",records,latencyProfile:"loopback",
           fixtureShape:"g5-v1:140 actual students, four 35-row pages, same class role, same scroll input",powerProfile:"default runner"},
       },null,2)+"\n");

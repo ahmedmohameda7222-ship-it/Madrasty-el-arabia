@@ -174,8 +174,10 @@ test('desktop Gradebook CR-10 uses its exact desktop pointer profile, never comp
   const workflow=parse(read('.github/workflows/ci-v3-final.yml','utf8'));
   const paired=workflow.jobs['dense-roster-paired'];
   assert.match(paired.strategy.matrix.profile,/V3_COMPILED_G5_WD_PAIR_PILOT' && '\["desktop-web"\]'/);
-  assert.match(paired.strategy.matrix.profile,/'\["compact-wheel","desktop-web"\]'/);
+  assert.match(paired.strategy.matrix.profile,/'\["compact-wheel","desktop-web","android-web"\]'/);
+  assert.match(paired.strategy.matrix.profile,/V3_COMPILED_G5_WA_PAIR_PILOT' && '\["android-web"\]'/);
   assert.match(workflow.jobs['performance-plan'].if,/V3_COMPILED_G5_WD_PAIR_PILOT/);
+  assert.match(workflow.jobs['performance-plan'].if,/V3_COMPILED_G5_WA_PAIR_PILOT/);
   const steps=JSON.stringify(workflow.jobs['require-final'].steps);
   assert.match(steps,/for profile in compact-wheel desktop-web/);
   const runner=read('qa/performance/verify-dense-roster-pairs.mjs','utf8');
@@ -183,6 +185,8 @@ test('desktop Gradebook CR-10 uses its exact desktop pointer profile, never comp
   assert.match(runner,/wrong exact paired Gradebook environment/);
   const profile=read('qa/web/ui-native-v3-dense-roster.spec.ts','utf8');
   assert.match(profile,/matchMedia\("\(pointer:fine\)"\)/);
-  assert.match(profile,/hasTouch:false/);
+  assert.match(profile,/hasTouch:touch/);
+  assert.match(profile,/Input\.dispatchTouchEvent/);
+  assert.match(profile,/event\.isTrusted/);
   assert.match(profile,/toHaveAttribute\("data-platform","web"\)/);
 });

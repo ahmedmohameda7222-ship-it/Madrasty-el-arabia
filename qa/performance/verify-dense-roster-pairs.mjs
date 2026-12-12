@@ -5,8 +5,8 @@ import {assessFramePairs} from "./frame-pair-budget.mjs";
 
 const [directory,baseline,candidate,profile="compact-wheel"]=process.argv.slice(2);
 assert.ok(directory&&baseline&&candidate&&(process.argv.length===5||process.argv.length===6));
-assert.ok(["compact-wheel","desktop-web"].includes(profile),"unknown paired Gradebook environment");
-const identity=profile==="desktop-web"?["dense-roster-wd",1280,900]:["dense-roster",390,844];
+assert.ok(["compact-wheel","desktop-web","android-web"].includes(profile),"unknown paired Gradebook environment");
+const identity=profile==="desktop-web"?["dense-roster-wd",1280,900]:profile==="android-web"?["dense-roster-wa",390,844]:["dense-roster",390,844];
 assert.equal(baseline,"1821d9f47fffa7729badf8465ed875225d442163");
 assert.match(candidate,/^[a-f0-9]{40}$/);
 const load=(pair,role)=>{

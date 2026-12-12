@@ -14,7 +14,7 @@ for checkout in "$root" "$baseline"; do
 done
 if [[ -n "${NODE_TLS_REJECT_UNAUTHORIZED:-}" ]]; then exit 2; fi
 profile="${QA_G5_ROSTER_PROFILE:-compact-wheel}"
-case "$profile" in compact-wheel|desktop-web) ;; *) exit 2 ;; esac
+case "$profile" in compact-wheel|desktop-web|android-web) ;; *) exit 2 ;; esac
 export QA_G5_ROSTER_PROFILE="$profile"
 out="$RUNNER_TEMP/g5-paired-evidence"
 mkdir -p "$out"
