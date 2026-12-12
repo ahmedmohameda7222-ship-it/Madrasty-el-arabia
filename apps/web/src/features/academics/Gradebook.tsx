@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
@@ -89,7 +90,7 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
     <ActiveTask/>
     <h1>{text.roster}</h1>
     <button type="button" className="plain-button" onClick={()=>{if(!allowExit())return;approvedExit.current=true;setId(undefined);navigate({workId:""});setVersion((n)=>n+1);}}>{text.back}</button>
-    <TimetableRead locale={locale} result={item}>{(value)=><GradeSheet key={id} locale={locale} item={value} version={version} exit={exit} allowExit={allowExit}/>}</TimetableRead>
+    <AsyncRegion shape="roster"><TimetableRead locale={locale} result={item}>{(value)=><GradeSheet key={id} locale={locale} item={value} version={version} exit={exit} allowExit={allowExit}/>}</TimetableRead></AsyncRegion>
   </>;
   return <>
     <h1>{text.title}</h1>
@@ -103,12 +104,12 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
       </label>;
     }}</TimetableRead>
     <section className="auth-card">
-      <AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((value)=><li key={value.homeworkId}>
+      <AsyncRegion shape="queue"><AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((value)=><li key={value.homeworkId}>
         <button type="button" className="group-row" onClick={()=>{setId(value.homeworkId);navigate({workId:value.homeworkId},true);}}>
           <bdi>{value.title}</bdi><bdi>{value.classCode} · {locale==="ar"?value.subjectNameAr:value.subjectNameDe}</bdi>
           <span>{text.graded} · <bdi>{new Intl.NumberFormat(locale).format(value.graded)} / {new Intl.NumberFormat(locale).format(value.total)}</bdi></span>
         </button>
-      </li>)}</ul>}</AcademicPageItems>
+      </li>)}</ul>}</AcademicPageItems></AsyncRegion>
     </section>
   </>;
 }
@@ -202,7 +203,7 @@ function GradeSheet({locale,item,version,exit,allowExit}:{locale:Locale;item:Hom
       disabled={!page.visible?.items||!!page.visible.error} onClick={()=>void commit()}>{text.bulk} · {new Intl.NumberFormat(locale).format(changed)}</NativeButton>}
     {banner&&<p role={banner.error?"alert":"status"}>{banner.message}</p>}
     {report&&<p>{text.graded} · <bdi>{new Intl.NumberFormat(locale).format(report.graded)} / {new Intl.NumberFormat(locale).format(report.total)}</bdi></p>}
-    <AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((row)=>{
+    <AsyncRegion shape="roster"><AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((row)=>{
       const draft=drafts[row.studentId];
       return <li key={row.studentId} className="timetable-day">
         <div className="teacher-gradebook-entry">
@@ -222,7 +223,7 @@ function GradeSheet({locale,item,version,exit,allowExit}:{locale:Locale;item:Hom
         <IndividualGrade locale={locale} item={item} row={row} disabled={busy} refresh={refresh} exit={exit}
           saved={()=>{setDraft(row);refresh();}}/>
       </li>;
-    })}</ul>}</AcademicPageItems>
+    })}</ul>}</AcademicPageItems></AsyncRegion>
   </section>;
 }
 

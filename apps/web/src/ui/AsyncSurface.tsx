@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { ConfirmedAt } from "./RecordValues";
 
 export type AsyncShape = "generic" | "list" | "card" | "detail" | "home" | "queue" | "directory" |
-  "homework" | "finance" | "records" | "roster" | "calendar" | "timeline" | "inbox" | "media" | "settings";
+  "homework" | "finance" | "records" | "roster" | "calendar" | "month" | "timeline" | "inbox" | "media" | "settings";
 const Region = createContext<AsyncShape>("generic");
 
 export function AsyncRegion({ shape, children }: { shape: AsyncShape; children: ReactNode }) {
@@ -82,8 +82,8 @@ function ColdLoad({ locale, shape }: { locale: Locale; shape: AsyncShape }) {
 }
 
 function SkeletonLayout({shape}:{shape:AsyncShape}) {
-  const tiles=shape==="media"?6:shape==="calendar"?7:0;
-  const rows=shape==="card"?2:shape==="generic"?3:shape==="home"||shape==="finance"?3:5;
+  const tiles=shape==="media"?6:shape==="month"?35:shape==="calendar"?7:0;
+  const rows=shape==="card"?2:shape==="generic"||shape==="month"?3:shape==="home"||shape==="finance"?3:5;
   const avatar=shape==="directory"||shape==="roster"||shape==="inbox";
   const trailing=shape==="queue"||shape==="records"||shape==="roster"||shape==="inbox"||shape==="homework";
   return <div className={`skeleton skeleton-${shape}`} aria-hidden="true">

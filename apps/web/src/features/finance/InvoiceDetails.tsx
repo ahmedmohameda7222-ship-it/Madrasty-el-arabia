@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 import {ParentFinanceTabs} from "./FinanceNavigation";
@@ -60,7 +61,7 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
     <h1>{!staff?(invoice?(locale==="ar"?"تفاصيل الفاتورة":"Rechnungsdetails"):(locale==="ar"?"الرسوم والمدفوعات":"Finanzen")):text.invoices}</h1>
     {!staff&&!invoice&&<ParentFinanceTabs locale={locale} section="invoices" student={student} period={valid.data}/>}
     {invoice?<>{staff&&<Link className="plain-button" href={listHref}>{text.back}</Link>}
-      <TimetableRead locale={locale} result={details}>{(item)=><div className={css.invoiceDetail}>
+      <AsyncRegion shape="detail"><TimetableRead locale={locale} result={details}>{(item)=><div className={css.invoiceDetail}>
         {!staff?<GuardianInvoiceDocument locale={locale} item={item}/>:<>
         <p className={css.secondary}>{item.pricingSource==="custom_monthly"?(locale==="ar"?"رسوم شهرية بمبلغ مخصص":"Individuelle Monatsgebühr"):text[item.kind]} · <bdi>{financeDate(item.period,locale,"month")}</bdi></p>
         <div className={css.invoiceBalance}>
@@ -96,7 +97,7 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
         {item.canInquire&&<StartConversation locale={locale} label={text.ask} target={{kind:"office",id:"accounts"}}
           context={{kind:"invoice",id:item.id}}/>}
         {staff&&<ConfirmedAt locale={locale} value={item.issuedAt}/>}
-      </div>}</TimetableRead>
+      </div>}</TimetableRead></AsyncRegion>
     </>:<>
       {canIssue&&<Link className="primary-button" href={`/${locale}/school/more/issue-invoices${valid.success?"?period="+valid.data:""}`}>{locale==="ar"?"+ إنشاء فاتورة":"+ Rechnung erstellen"}</Link>}
       {canIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings#automatic-invoices`}>{locale==="ar"?"الفواتير الشهرية التلقائية":"Automatische Monatsrechnungen"}</Link>}
@@ -110,12 +111,12 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
           <option value="">{text.allStates}</option><option value="open">{locale==="ar"?"غير مدفوعة بالكامل":"Offene Rechnungen"}</option>{invoiceState.options.map((key)=><option value={key} key={key}>{text[key]}</option>)}
         </select></label>
       </div></details></div>:<ParentFinanceFilters locale={locale} month={valid.data} student={student} status={state} onMonth={value=>setMonth(value??"")} onStudent={setStudent} onStatus={setState}/>}
-      <AcademicPageItems locale={locale} page={list} emptyMessage={locale==="ar"?(staff?"لا توجد فواتير تطابق الاختيار.":"لا توجد فواتير لأطفالك في الفترة المختارة. ستظهر هنا عند إصدارها."):(staff?"Keine Rechnungen für diese Auswahl.":"Hier erscheinen die Rechnungen Ihrer Kinder, sobald sie ausgestellt sind.")}>{(invoices)=><ul className={css.recordList}>
+      <AsyncRegion shape="records"><AcademicPageItems locale={locale} page={list} emptyMessage={locale==="ar"?(staff?"لا توجد فواتير تطابق الاختيار.":"لا توجد فواتير لأطفالك في الفترة المختارة. ستظهر هنا عند إصدارها."):(staff?"Keine Rechnungen für diese Auswahl.":"Hier erscheinen die Rechnungen Ihrer Kinder, sobald sie ausgestellt sind.")}>{(invoices)=><ul className={css.recordList}>
         {invoices.map((item)=><li key={item.id}>
           <InvoiceSummaryRow locale={locale} item={item} staff={staff} href={`${root}?invoice=${item.id}${suffix}`}/>
           {canPost&&item.balanceMinor>0&&item.state!=="cancelled"&&<Link className={`plain-button ${css.invoiceQuickAction}`} href={`/${locale}/school/more/record-payment?invoice=${item.id}&from=list${suffix}`}>{receiptCopy[locale].record}</Link>}
         </li>)}
-      </ul>}</AcademicPageItems>
+      </ul>}</AcademicPageItems></AsyncRegion>
     </>}
   </section>;
 }

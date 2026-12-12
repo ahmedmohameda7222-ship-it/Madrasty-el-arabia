@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import {gestureAxis,inboxReveal,recentGestureSamples,releaseHorizontal,type GestureSample} from "../../ui/NativeMotion";
 import {NativeAnchoredMenu,NativeOverlay} from "../../ui/NativeOverlays";
 import { NativeAvatar, NativeSearchField } from "@/ui/NativeControls";
@@ -80,7 +81,7 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
   };
   const screen=thread?<>
     {!detail.value?.data&&<Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>}
-    <TimetableRead locale={locale} result={detail}>{(value)=><section className="auth-card auth-form comms-thread-screen">
+    <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail}>{(value)=><section className="auth-card auth-form comms-thread-screen">
       <Conversation key={value.id} locale={locale} thread={value} changed={reload} toolbar={<>
         <Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>
         <NativeAvatar name={title(locale,value)} locale={locale} size={48}/>
@@ -88,7 +89,7 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
       </>} context={<>
       {actor.persona==="admin"&&<p>{value.kind==="office"?(locale==="ar"?"إرسال باسم إدارة المدرسة":"Senden als Schulverwaltung"):(locale==="ar"?"محادثة خاصة باسمك":"Privat unter deinem Namen")}</p>}
       </>}/>
-    </section>}</TimetableRead>
+    </section>}</TimetableRead></AsyncRegion>
   </>:null;
   const inbox=<section className="auth-card auth-form inbox-panel">
     <div className="comms-inbox-searchbar"><form className="auth-form inbox-search" role="search" onSubmit={(event)=>{event.preventDefault();patch({search});}}>
@@ -103,7 +104,7 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
       <button className="plain-button" type="button" aria-label={text.archived} aria-pressed={archived} onClick={()=>patch({archived:!archived,filter:"all"})}>{text.archived}{archivedThreads!==undefined&&<span className="notice-count" data-archive-count={archivedThreads}>{new Intl.NumberFormat(locale).format(archivedThreads)}</span>}</button>
 
     </div>
-    <AcademicPageItems locale={locale} page={list} emptyMessage={term ? undefined : archived ? (locale==="ar"?"لا توجد محادثات في الأرشيف.":"Keine archivierten Unterhaltungen.") : (locale==="ar"?"لا توجد محادثات هنا. افتح دليل التواصل لبدء محادثة.":"Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.")}>{(rows)=><ul className="group-list">{rows.map(item=><ThreadRow key={item.id} locale={locale} item={item} current={thread===item.id} open={openActions===item.id} setOpen={value=>setOpenActions(old=>value?item.id:old===item.id?undefined:old)} href={`${root}?${withInboxThread(routeParams,item.id).toString()}`} changed={reload}/>)}</ul>}</AcademicPageItems>
+    <AsyncRegion shape="inbox"><AcademicPageItems locale={locale} page={list} emptyMessage={term ? undefined : archived ? (locale==="ar"?"لا توجد محادثات في الأرشيف.":"Keine archivierten Unterhaltungen.") : (locale==="ar"?"لا توجد محادثات هنا. افتح دليل التواصل لبدء محادثة.":"Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.")}>{(rows)=><ul className="group-list">{rows.map(item=><ThreadRow key={item.id} locale={locale} item={item} current={thread===item.id} open={openActions===item.id} setOpen={value=>setOpenActions(old=>value?item.id:old===item.id?undefined:old)} href={`${root}?${withInboxThread(routeParams,item.id).toString()}`} changed={reload}/>)}</ul>}</AcademicPageItems></AsyncRegion>
   </section>;
   return thread?<div className="comms-split" data-wide={wide}>{wide&&<aside className="comms-split-sidebar"><div className="comms-hub-heading"><h2>{locale==="ar"?"المحادثات":"Chats"}</h2><Link className="comms-icon-button" href={`/${locale}/directory`} aria-label={text.directory}><Icon name="compose"/></Link></div>{inbox}</aside>}<div className="comms-split-thread">{screen}</div></div>:<PullToRefresh locale={locale} refreshing={pulling} onRefresh={()=>{setPulling(true);reload();}}>
     <header className="comms-hub-heading">

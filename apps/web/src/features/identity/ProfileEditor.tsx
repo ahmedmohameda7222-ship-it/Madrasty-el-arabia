@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncSurface } from "@/ui/AsyncSurface";
 import {NativeOverlaySurface} from "../../ui/NativeOverlays";
 import {ActiveTask} from "@/ui/ScreenMode";
 import {useEffect,useRef,useState,type FormEvent} from "react";
@@ -112,7 +113,7 @@ export function ProfileEditor({locale,initial}:{locale:Locale;initial:AccountPro
    {buttons()}
   </form>:<dl>{row(t.name,profile.displayName)}{row(t.email,profile.loginEmail,true)}{row(t.birth,personal?.birthDate,true)}{row(t.phone,personal?.phone,true)}{row(t.address,addr)}</dl>}</section>
   {profile.guardian&&editing!=="self"&&<section className="auth-card profile-card">{child?childDetails(child):<><h2>{t.children}</h2>{profile.children.length===0?<p>{dictionary(locale).empty}</p>:<ul className="group-list">{profile.children.map(c=><li key={c.id}><button type="button" className="group-row profile-child-row" disabled={!hydrated} onClick={()=>{setSelected(c.id);setEdit(null)}}><span><bdi>{c.displayName}</bdi>{classes[c.id]&&<small>{classes[c.id]}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}</>}</section>}
-  {!editing&&actor.persona==="teacher"&&<section className="auth-card profile-card"><h2>{t.teaching}</h2>{assignmentError?<><p role="alert">{dictionary(locale)["error.unavailable"]}</p><button className="plain-button" onClick={()=>setRefreshKey(v=>v+1)}>{t.reload}</button></>:assignments===null?<p>{dictionary(locale).loading}</p>:assignments.length===0?<p>{t.noTeaching}</p>:<dl>{assignments.map(a=> <div className="profile-data-row" key={a.id}><dt><bdi>{locale==="ar"?a.classNameAr:a.classNameDe}</bdi></dt><dd><bdi>{(locale==="ar"?a.subjectNameAr:a.subjectNameDe)||a.classCode}</bdi></dd></div>)}</dl>}</section>}
+  {!editing&&actor.persona==="teacher"&&<section className="auth-card profile-card"><h2>{t.teaching}</h2>{assignmentError?<><p role="alert">{dictionary(locale)["error.unavailable"]}</p><button className="plain-button" onClick={()=>setRefreshKey(v=>v+1)}>{t.reload}</button></>:assignments===null?<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"records"}}/>:assignments.length===0?<p>{t.noTeaching}</p>:<dl>{assignments.map(a=> <div className="profile-data-row" key={a.id}><dt><bdi>{locale==="ar"?a.classNameAr:a.classNameDe}</bdi></dt><dd><bdi>{(locale==="ar"?a.subjectNameAr:a.subjectNameDe)||a.classCode}</bdi></dd></div>)}</dl>}</section>}
   {!editing&&<><section className="auth-card profile-card"><h2>{t.security}</h2><div className="profile-security-links">
    <Link href={`/${locale}/account/security?action=email&returnTo=${returnTo}`} className="group-row">{t.changeEmail}<Icon name="chevron"/></Link>
    <Link href={`/${locale}/account/security?action=password&returnTo=${returnTo}`} className="group-row">{t.changePassword}<Icon name="chevron"/></Link>

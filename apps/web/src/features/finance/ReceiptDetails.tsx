@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import css from "./FinanceWorkspace.module.css";
 
 import Link from "next/link";
@@ -21,7 +22,7 @@ export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:st
     <h1>{text.title}</h1>
     <Link className="plain-button" href={returnHref??`${root}/${staff?"receipts":"invoices"}`}>{text.back}</Link>
     {notice&&<p role="status">{notice}</p>}
-    <TimetableRead locale={locale} result={details}>{(item)=>{
+    <AsyncRegion shape="detail"><TimetableRead locale={locale} result={details}>{(item)=>{
       const money=(value:number)=><bdi dir="ltr">{financeAmount(value,item.currency,locale)}</bdi>;
       return <div className="auth-form">
         <h2><bdi>{item.receiptNumber}</bdi></h2>
@@ -55,7 +56,7 @@ export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:st
           </li>)}</ul></details>
         </>}
       </div>;
-    }}</TimetableRead>
+    }}</TimetableRead></AsyncRegion>
   </section>;
 }
 
@@ -159,7 +160,7 @@ function RefundSection({locale,item,refresh}:{locale:Locale;item:ReceiptStaffDet
   const options=useTimetableRead(open?"/finance/receipt-options":null,receiptOptions);
   return <details className={css.disclosure} open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>{ar?"تسجيل مبلغ مرتجع":"Erstattung erfassen"}</summary>
-    {open&&<TimetableRead locale={locale} result={options}>{setup=><RefundForm locale={locale} item={item} today={setup.schoolDate} refresh={refresh}/>}</TimetableRead>}
+    {open&&<AsyncRegion shape="settings"><TimetableRead locale={locale} result={options}>{setup=><RefundForm locale={locale} item={item} today={setup.schoolDate} refresh={refresh}/>}</TimetableRead></AsyncRegion>}
   </details>;
 }
 function RefundForm({locale,item,today,refresh}:{locale:Locale;item:ReceiptStaffDetail;today:string;refresh:(message:string)=>void}){

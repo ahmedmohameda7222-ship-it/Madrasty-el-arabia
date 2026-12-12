@@ -420,7 +420,7 @@ function Timeline({locale,thread,term,ack,reply,deny,recognize,updateArchive,pau
     }
   }
 
-  if(!rows)return <AsyncSurface locale={locale} state={failure?{kind:"error",message:failure,retry:()=>setInitialAttempt((n)=>n+1)}:{kind:"initialLoading"}}/>;
+  if(!rows)return <AsyncSurface locale={locale} state={failure?{kind:"error",message:failure,retry:()=>setInitialAttempt((n)=>n+1)}:{kind:"initialLoading",shape:"timeline"}}/>;
   const timeline = [...rows].sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
   return <>
     {cursor&&<button type="button" className="plain-button" onClick={()=>void older()} disabled={paging}>{text.older}</button>}

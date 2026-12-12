@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import { NativeButton } from "../../ui/NativeControls";
 import {ActiveTask} from "@/ui/ScreenMode";
 import Link from "next/link";
@@ -272,7 +273,7 @@ function Sheet({locale,classId,day,current,update}:{locale:Locale;classId:string
       else next[row.id]={status,revision:row.revision};
       return next;
     },true)}/>;
-  return <TimetableRead locale={locale} result={current}>{(confirmed:AttendanceSheet)=>{
+  return <AsyncRegion shape="roster"><TimetableRead locale={locale} result={current}>{(confirmed:AttendanceSheet)=>{
     const rows=confirmed.rows.map((row)=>patches[row.id]?.revision>row.revision?patches[row.id]:row);
     const counts={unmarked:0,present:0,late:0,absent_unexcused:0,absent_excused:0};
     for(const row of rows)counts[row.status??"unmarked"]++;
@@ -374,5 +375,5 @@ function Sheet({locale,classId,day,current,update}:{locale:Locale;classId:string
       </>}
       {outcome&&<p role={outcome.problem?"alert":"status"}>{outcome.notice}</p>}
     </section>;
-  }}</TimetableRead>;
+  }}</TimetableRead></AsyncRegion>;
 }

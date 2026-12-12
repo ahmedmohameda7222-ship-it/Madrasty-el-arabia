@@ -1123,3 +1123,9 @@ select.native-scope-select,
 .school-content .native-week-strip {grid-template-columns:repeat(7,minmax(44px,1fr));gap:4px;overflow-x:auto;scroll-snap-type:x proximity;}
 .school-shell[data-platform="android"] .school-content .native-week-strip {grid-template-columns:repeat(7,minmax(48px,1fr));}
 .native-week-strip > button {scroll-snap-align:start;scroll-margin-inline:4px;}
+
+.skeleton-month .skeleton-grid {grid-auto-flow:row;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
+.skeleton-month .skeleton-grid > span {block-size:40px;}
+@media (max-height:620px) {
+  .skeleton :is(.skeleton-row):nth-of-type(n+5) {display:none;}
+}

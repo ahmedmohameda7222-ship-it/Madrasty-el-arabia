@@ -355,11 +355,11 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   if (forbidden) return <AsyncSurface locale={locale} state={{ kind: "forbidden" }} />;
   if (settingsError) return <AsyncSurface locale={locale} state={{ kind: "error",
     message: errorMessage(locale, settingsError), retry: () => { setSettingsError(undefined); setSettingsRetry(n => n + 1); } }} />;
-  if (settings === undefined) return <AsyncSurface locale={locale} state={{ kind: "initialLoading" }} />;
+  if (settings === undefined) return <AsyncSurface locale={locale} state={{ kind: "initialLoading", shape: "month" }} />;
   if (!settings) return <div className={styles.root}><h1>{t.title}</h1><p role="status">{t.noConfig}</p></div>;
   if (yearsError) return <AsyncSurface locale={locale} state={{ kind: "error",
     message: errorMessage(locale, yearsError), retry: () => { setYearsError(undefined); setYearsRetry(n => n + 1); } }} />;
-  if (!years) return <AsyncSurface locale={locale} state={{ kind: "initialLoading" }} />;
+  if (!years) return <AsyncSurface locale={locale} state={{ kind: "initialLoading", shape: "month" }} />;
 
   return <div className={styles.root} dir={locale === "ar" ? "rtl" : "ltr"} onClickCapture={event=>{
     if(modal||!(event.target instanceof Element))return;
@@ -400,7 +400,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
 
         {calendarError ? <div className={styles.card}><p role="alert">{errorMessage(locale, calendarError)}</p>
           <button className={styles.secondary} onClick={() => { setCalendarError(undefined); setCalendarRetry(n => n + 1); }}>{t.retry}</button></div>
-          : rows === undefined ? <AsyncSurface locale={locale} state={{ kind: "initialLoading" }} />
+          : rows === undefined ? <AsyncSurface locale={locale} state={{ kind: "initialLoading", shape: "month" }} />
           : <div className={styles.columns}>
             <section className={styles.calendarCard} aria-label={t.title}>
               <div className={styles.monthHead}>

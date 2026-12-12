@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import {playReadyDashboard} from "../../ui/NativeMotion";
 import Link from "next/link";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -55,7 +56,7 @@ function SchoolUpdates({locale,today,version}:{locale:Locale;today:string;versio
     <HomeUpdates locale={locale} refresh={version}/>
     <h2>{t.allEvents}</h2>
     <div className="admin-start-panel admin-start-list">
-      {loading?<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>:null}
+      {loading?<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"card"}}/>:null}
       {events.value?.error?<p className="admin-start-muted">{t.unknown}</p>:null}
       {!loading&&!events.value?.error&&!upcoming.length?<p className="admin-start-muted">{t.noNews}</p>:null}
       {upcoming.map(item=><Link key={item.id} className="admin-start-row" href={item.kind==="news"?`${base}/news?item=${item.id}`:`/${locale}/school/calendar?item=${item.id}&month=${item.timing.start.date.slice(0,7)}&day=${item.timing.start.date}`}>
@@ -96,7 +97,7 @@ export function AdminWork({locale,initialDay,tasksOnly=false}:{locale:Locale;ini
     setAsOf(dateText||undefined);
   }
   if(!result.value?.data){
-    return <>{!tasksOnly&&<RoleHero persona="admin" title={text.work} detail={locale==="ar"?"متابعة أعمال المدرسة":"Schulaufgaben im Überblick"} action={{href:`${base}/more`,label:labels.school}}/>}<TimetableRead locale={locale} result={result}>{()=>null}</TimetableRead></>;
+    return <>{!tasksOnly&&<RoleHero persona="admin" title={text.work} detail={locale==="ar"?"متابعة أعمال المدرسة":"Schulaufgaben im Überblick"} action={{href:`${base}/more`,label:labels.school}}/>}<AsyncRegion shape="home"><TimetableRead locale={locale} result={result}>{()=>null}</TimetableRead></AsyncRegion></>;
   }
   return <TimetableRead locale={locale} result={result}>{summary=>{
     if(summary.setupRequired===true)return <RoleHero persona="admin" title={text.work}
@@ -246,6 +247,6 @@ export function WorkQueue({locale,queue,asOf}:{locale:Locale;queue:WorkQueueKey;
         </li>)}</ul>
         {payload.next&&<button className="plain-button" onClick={()=>void more()} disabled={busy}>{text.more}</button>}
         {failure&&<p role="alert">{failure}</p>}
-      </section>}:{kind:"initialLoading"}}/>
+      </section>}:{kind:"initialLoading",shape:"queue"}}/>
   </>;
 }

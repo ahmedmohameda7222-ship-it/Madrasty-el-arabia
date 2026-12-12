@@ -1,5 +1,6 @@
 "use client";
 
+import { AsyncRegion } from "@/ui/AsyncSurface";
 import { ActiveTask } from "../../ui/ScreenMode";
 import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
 import Link from "next/link";
@@ -97,7 +98,7 @@ function CalendarPublishing({locale,embedded}:{locale:Locale;embedded?:boolean})
   const error=result.value?.error;
   if(error instanceof ApiResponseError&&[401,403,404].includes(error.status))
     return <AcademicReadError locale={locale} error={error} retry={result.retry}/>;
-  if(!options)return error!==undefined?<AcademicReadError locale={locale} error={error} retry={result.retry}/>:<AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>;
+  if(!options)return error!==undefined?<AcademicReadError locale={locale} error={error} retry={result.retry}/>:<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"settings"}}/>;
   return <PublishingPanel locale={locale} kind="event" embedded={embedded} options={options}
     workspace={{data,error,retry:result.retry,reload:()=>setRefresh(value=>value+1)}}/>;
 }
@@ -146,13 +147,13 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
     {editor==="new"&&<PublishingEditor locale={locale} kind={kind} options={options}
       dismiss={()=>{setEditor(undefined);patch({view:"managed",add:undefined,create:undefined});setRefresh((value)=>value+1);workspace?.reload();}}/>}
     {selected&&<><Link className="plain-button" href={returnHref}>{kind==="event"?(locale==="ar"?"العودة إلى التقويم":"Zurück zum Kalender"):text.back}</Link>
-      <TimetableRead locale={locale} result={detail}>{(record)=>editor==="edit"?
+      <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail}>{(record)=>editor==="edit"?
         <PublishingEditor locale={locale} kind={kind} options={options} record={record} dismiss={()=>{setEditor(undefined);setRefresh((value)=>value+1);}}/>:
         <>
           <ContentCard locale={locale} record={record} detail/>
           {record.canEdit&&<button className="plain-button" type="button" onClick={()=>setEditor("edit")}>{text.edit}</button>}
         </>}
-      </TimetableRead>
+      </TimetableRead></AsyncRegion>
     </>}
     {!selected&&!editor&&<>
       {canWrite&&(kind==="event"?<div className="comms-calendar-actions">
@@ -174,7 +175,7 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
       {kind==="event"&&days.value?.error!==undefined&&<AcademicReadError locale={locale} error={days.value.error} retry={days.retry}/>}
       {workspace?.error!==undefined&&<AcademicReadError locale={locale} error={workspace.error} retry={workspace.retry}/>}
       {kind==="event"&&<h2 className="calendar-agenda-title">{day?shortDate(locale,day):text.month}</h2>}
-      {workspace?.error===undefined&&<AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
+      {workspace?.error===undefined&&<AsyncRegion shape="card"><AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
         const visible=kind==="event"&&day?entries.filter((entry)=>activeOn(entry,day)):entries;
         if(!visible.length)return <p>{kind==="event"?text.emptyDay:locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten."}</p>;
         if(kind==="event"){
@@ -197,7 +198,7 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
             <Link className="plain-button" href={detailHref(record.id)}>{text.open}</Link>
           </li>)}
         </ul>;
-      }}</AcademicPageItems>}
+      }}</AcademicPageItems></AsyncRegion>}
     </>}
   </section>;
 }
