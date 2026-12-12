@@ -5,7 +5,7 @@ import {NativeActionGroup,NativeButton,NativeChoiceRow} from "@/ui/NativeControl
 import {NativeOverlay} from "@/ui/NativeOverlays";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { z } from "zod";
 import {
   enrollmentSchema, rosterRowSchema, rolloverInput, rolloverPreviewSchema, schoolClassSchema,
@@ -72,6 +72,7 @@ const name = (item: SchoolClass, locale: Locale) => `${item.code} · ${locale ==
 const period = (year: SchoolYear) => `${year.startsOn} – ${year.endsExclusive}`;
 
 const routeId = z.uuid();
+type RolloverExitState=RefObject<(()=>"clean"|"dirty"|"pending")|null>;
 
 export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manageTeachers = false, canMonitor = false, student }: {
   locale: Locale; manageClasses: boolean; manageEnrollment: boolean; manageTeachers?: boolean;
@@ -86,6 +87,10 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
   const [failure, setFailure] = useState<unknown>();
   const [reload, setReload] = useState(0);
   const [rollover, showRollover] = useState(false);
+  const rolloverExitState=useRef<(()=>"clean"|"dirty"|"pending")|null>(null);
+  const rolloverTrigger=useRef<HTMLButtonElement|null>(null);
+  const [confirmRolloverClose,setConfirmRolloverClose]=useState(false);
+  const rolloverCloseTitle=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   const [classDirty,setClassDirty]=useState(false);
   const [classBusy,setClassBusy]=useState(false);
   const [classExit,setClassExit]=useState<{commit:()=>void}>();
@@ -156,7 +161,15 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
               setClasses((rows) => [value, ...(rows ?? []).filter((row) => row.id !== value.id)]);
             }} /></>}
         </details>}
-        {manageEnrollment && year.state !== "closed" && <button className="plain-button" onClick={() => showRollover(!rollover)}>{text.rollover}</button>}
+        {manageEnrollment && year.state !== "closed" && <button className="plain-button" onClick={event=>{
+          if(!rollover){showRollover(true);return;}
+          const exit=rolloverExitState.current?.();
+          if(exit==="pending")return;
+          if(exit==="dirty"){
+            rolloverTrigger.current=event.currentTarget;
+            setConfirmRolloverClose(true);
+          }else showRollover(false);
+        }}>{text.rollover}</button>}
         
         {current && manageClasses && <Link className="plain-button" href={`/${locale}/school/more/timetable?year=${yearId}&class=${current.id}&returnToClass=1`}>
           {locale === "ar" ? "افتح جدول الفصل" : "Wochenplan der Klasse öffnen"}
@@ -170,7 +183,19 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
     {current && classes && manageEnrollment && <Roster key={`${current.id}:${student ?? ""}`} locale={locale} schoolClass={current} classes={classes}
       editable={year?.state !== "closed"} student={student} />}
     {rollover && year && classes && <><ActiveTask/><Rollover key={year.id} locale={locale} source={year} years={years}
-      classes={classes} confirmable={manageClasses} onConfirmed={() => setReload(reload + 1)} /></>}
+      classes={classes} confirmable={manageClasses} exitState={rolloverExitState} onConfirmed={() => setReload(reload + 1)} /></>}
+    <NativeOverlay open={confirmRolloverClose&&rollover} trigger={rolloverTrigger} className="scope-sheet auth-form"
+      aria-label={rolloverCloseTitle} onDismiss={()=>setConfirmRolloverClose(false)}>
+      <h2>{rolloverCloseTitle}</h2>
+      <NativeActionGroup>
+        <NativeButton autoFocus onClick={()=>setConfirmRolloverClose(false)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
+        <NativeButton variant="destructive" onClick={()=>{
+          if(rolloverExitState.current?.()==="pending")return;
+          setConfirmRolloverClose(false);
+          showRollover(false);
+        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
   </>;
   return <>
     <h1>{text.title}</h1>
@@ -358,8 +383,8 @@ function Roster({ locale, schoolClass, classes, editable, student }: {
   </section>;
 }
 
-function Rollover({ locale, source, years, classes, confirmable, onConfirmed }: {
-  locale: Locale; source: SchoolYear; years: SchoolYear[]; classes: SchoolClass[]; confirmable: boolean; onConfirmed: () => void;
+function Rollover({ locale, source, years, classes, confirmable, exitState, onConfirmed }: {
+  locale: Locale; source: SchoolYear; years: SchoolYear[]; classes: SchoolClass[]; confirmable: boolean; exitState:RolloverExitState; onConfirmed: () => void;
 }) {
   const text = labels[locale], action = useAction(locale), command = useAdminCommand();
   const [target, setTarget] = useState("");
@@ -368,6 +393,14 @@ function Rollover({ locale, source, years, classes, confirmable, onConfirmed }: 
   const [exceptions, setExceptions] = useState<Configuration["exceptions"]>([]);
   const [preview, setPreview] = useState<Preview>();
   const [dirty, setDirty] = useState(true);
+  // A selected target is a real uncommitted configuration even before
+  // Preview. Preserve dirty's existing confirm/preview revision semantics.
+  const hasDraft=!!target&&(!preview?.confirmed||dirty);
+  useLayoutEffect(()=>{
+    const inspect=()=>action.pending?"pending" as const:hasDraft?"dirty" as const:"clean" as const;
+    exitState.current=inspect;
+    return ()=>{if(exitState.current===inspect)exitState.current=null;};
+  },[action.pending,exitState,hasDraft]);
 
   function chooseTarget(id: string) {
     setTarget(id); setMapping({}); setExceptions([]); setPreview(undefined); setDirty(true);
