@@ -48,7 +48,9 @@ const financeTaskShell=paymentVariant==="finance-task-shell"||financeQuickShell;
 const inboxVariant=process.env.QA_NATIVE_INBOX_VARIANT??"";
 const inboxPull=inboxVariant==="inbox-pull";
 assert.ok(inboxVariant===""||(inboxPull&&direct&&process.env.QA_NATIVE_JOURNEY==="nativeContactVoiceDeliveryAndRecipientPlayback"),"Unexpected isolated Native Inbox variant");
-const guardedOperation=direct&&!dirtyPayment&&!financeTaskShell&&!inboxPull?pendingExitKind(process.env.QA_NATIVE_JOURNEY):undefined;
+const profilePending=process.env.QA_NATIVE_EDITOR_VARIANT==="profile-pending";
+const guardedOperation=direct&&!dirtyPayment&&!financeTaskShell&&!inboxPull?
+  (profilePending?"profile":pendingExitKind(process.env.QA_NATIVE_JOURNEY)):undefined;
 const voiceVariant=process.env.QA_NATIVE_VOICE_VARIANT??"";
 assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice","voice-discard","voice-expiry"].includes(voiceVariant)),"Unexpected isolated native voice variant");
 const voiceDiscard=voiceVariant==="voice-discard";
@@ -57,7 +59,7 @@ const editorVariant=process.env.QA_NATIVE_EDITOR_VARIANT??"";
 const systemProfileBack=editorVariant==="system-profile-back";
 assert.ok(editorVariant===""||(direct&&(
   (process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&["dirty-editors","individual-grade","system-grade-back"].includes(editorVariant))||
-  (process.env.QA_NATIVE_JOURNEY==="nativeRoleProfileGuardianGerman"&&systemProfileBack)
+  (process.env.QA_NATIVE_JOURNEY==="nativeRoleProfileGuardianGerman"&&(systemProfileBack||profilePending))
 )),"Unexpected isolated native editor variant");
 const individualGrade=editorVariant==="individual-grade";
 const systemGradeBack=editorVariant==="system-grade-back";
@@ -222,7 +224,7 @@ try{
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
-  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"?pendingGate.beforeForward:undefined,observeStatus:observeExpiryStatus,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery});
+  webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,beforeForward:guardedOperation==="payment"||guardedOperation==="profile"?pendingGate.beforeForward:undefined,observeStatus:observeExpiryStatus,beforeDelivery:scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery});
   await listen(webProxy,4301);
   let ready=false;
   for(let attempt=0;attempt<30&&!ready;attempt++){
@@ -405,7 +407,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=profilePending?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:dirtyPayment||systemProfileBack||heldScopeRead?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
@@ -418,7 +420,7 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scope isolation capture");
       }
-      if(editorVariant)for(const name of systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
+      if(editorVariant)for(const name of profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
         ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept",systemGradeBack?"teacher-de-light-gradebook-system-back-caller":"teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");
@@ -431,7 +433,7 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native dirty-payment capture");
       }
-      if(pendingGate){
+      if(pendingGate&&!profilePending){
         const names=guardedOperation==="voice"?(voiceExpiry?["guardian-de-dark-voice-expired-signed-out"]:voiceDiscard
           ?["guardian-de-dark-voice-held-upload-discard","guardian-de-dark-voice-upload-discarded"]
           :[voiceVariant?"guardian-de-dark-voice-wide-upload-exit-held":"guardian-de-dark-voice-upload-exit-held"]):

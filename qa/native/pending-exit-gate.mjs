@@ -7,14 +7,15 @@ export function pendingExitKind(journey){
 
 const voicePath=/^\/storage\/v1\/object\/upload\/sign\/madrasty-chat-voice-staging\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.wav\?token=[A-Za-z0-9._%-]+$/i;
 export function createPendingExitGate(kind,waitForPrivateRelease,{discard=false}={}){
-  assert.ok(kind==='voice'||kind==='payment');
+  assert.ok(kind==='voice'||kind==='payment'||kind==='profile');
   assert.ok(!discard||kind==='voice','Explicit discard is for the isolated voice only');
   let seen=0,released=false,id;
   return {
     operationId(){return id;},
     async beforeForward({method,url}){
       const capture=kind==='voice'&&method==='PUT'?voicePath.exec(url):null;
-      const matches=kind==='voice'?capture!==null:method==='POST'&&url==='/api/v1/finance/receipts';
+      const matches=kind==='voice'?capture!==null:kind==='profile'?method==='PATCH'&&url==='/api/v1/account/profile':
+        method==='POST'&&url==='/api/v1/finance/receipts';
       if(!matches)return;
       seen++;
       assert.equal(seen,1,'The guarded synthetic operation must reach the transport once');

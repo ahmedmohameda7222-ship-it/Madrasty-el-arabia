@@ -183,7 +183,8 @@ class AuthenticatedJourneyTest {
     private fun runRoleProfileVisualMatrix(selectedPrincipal:String?,selectedLanguage:String?){
         val editorVariant=InstrumentationRegistry.getArguments().getString("editorVariant")
         val systemProfileBack=editorVariant=="system-profile-back"
-        assertTrue(editorVariant==null||(systemProfileBack&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
+        val profilePending=editorVariant=="profile-pending"
+        assertTrue(editorVariant==null||((systemProfileBack||profilePending)&&selectedPrincipal=="guardian-de"&&selectedLanguage=="de"))
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
@@ -233,6 +234,56 @@ class AuthenticatedJourneyTest {
                 val before=read()
                 val section=if(persona==Persona.Guardian)"guardian" else "staff"
                 val previous=before.getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")}
+                if(profilePending){
+                    phase="$principal actual pending Profile PATCH"
+                    assertEquals("profile",InstrumentationRegistry.getArguments().getString("pendingExitGate"))
+                    val actor=requireNotNull(model.session).actor
+                    val original=before.getJSONObject(section)
+                    val revision=original.getInt("revision")
+                    val staged="+491700009969"
+                    val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
+                    click("Bearbeiten")
+                    phone.performScrollTo().performTouchInput{click()}
+                    phone.performTextReplacement(staged)
+                    dismissVisibleImeUsingSystemBack{phone.assertTextContains(staged).assertIsFocused()}
+                    click("Speichern")
+                    guardedExit("profile"){
+                        fun stillHeld(){
+                            phone.assertTextContains(staged)
+                            compose.onNodeWithTag("profile-discard-cancel").assertDoesNotExist()
+                            compose.onNodeWithTag("workspace-account-menu").assertDoesNotExist()
+                            compose.runOnIdle{
+                                assertEquals(WorkspacePage.Profile,nav.value.page)
+                                assertEquals(actor,model.session?.actor)
+                            }
+                        }
+                        stillHeld()
+                        click("Zurück")
+                        stillHeld()
+                        androidx.test.espresso.Espresso.pressBack()
+                        stillHeld()
+                        click("Abbrechen")
+                        stillHeld()
+                        val notSaved=read().getJSONObject(section)
+                        assertEquals(revision,notSaved.getInt("revision"))
+                        assertEquals(previous,if(notSaved.isNull("phone"))"" else notSaved.getString("phone"))
+                        captureProfile("guardian-de-light-profile-save-held")
+                    }
+                    val edit=hasClickAction() and hasText("Bearbeiten",substring=false)
+                    compose.waitUntil(25_000){compose.onAllNodes(edit).fetchSemanticsNodes().size==1}
+                    val saved=read().getJSONObject(section)
+                    assertEquals(staged,saved.getString("phone"))
+                    assertEquals(revision+1,saved.getInt("revision"))
+                    click("Zurück")
+                    compose.waitUntil(25_000){compose.onAllNodesWithTag("workspace-account-menu").fetchSemanticsNodes().size==1}
+                    compose.runOnIdle{
+                        assertEquals(WorkspacePage.Tabs,nav.value.page)
+                        assertEquals(SchoolTab.Home,nav.value.tab)
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    captureProfile("guardian-de-light-profile-save-returned")
+                    return
+                }
                 if(systemProfileBack){
                     phase="$principal dirty Profile system Back"
                     val actor=requireNotNull(model.session).actor

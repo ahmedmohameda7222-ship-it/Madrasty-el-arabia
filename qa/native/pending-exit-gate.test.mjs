@@ -69,3 +69,16 @@ test('native expiry diagnostic returns only anonymous status buckets for exact r
   observe({method:'GET',url:'/api/v1/auth/session',status:Number.NaN});
   assert.deepEqual(log,['provider-refresh:400','app-session:401']);
 });
+
+test('native Profile hold only gates the exact authorized PATCH, not the existing read or another mutation',async()=>{
+  let attempts=0;
+  const gate=createPendingExitGate('profile',async()=>{attempts++});
+  await gate.beforeForward({method:'GET',url:'/api/v1/account/profile'});
+  await gate.beforeForward({method:'PATCH',url:'/api/v1/account/preferences'});
+  await gate.beforeForward({method:'PATCH',url:'/api/v1/account/profile?unrelated=true'});
+  assert.equal(attempts,0);
+  assert.throws(()=>gate.verifyCompleted(),/exactly one/);
+  await gate.beforeForward({method:'PATCH',url:'/api/v1/account/profile'});
+  gate.verifyCompleted();
+  assert.equal(attempts,1);
+});
