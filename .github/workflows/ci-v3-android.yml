@@ -39,10 +39,20 @@ jobs:
           node-version: '24'
       - id: select
         env:
-          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_ANDROID_SCOPE_PILOT') && 'scope' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_ANDROID_FAMILY_PILOT') && 'family' || (github.event.head_commit.message == 'V3_ANDROID_RECORDING_BACK_PILOT' && 'recording' || (github.event.head_commit.message == 'V3_ANDROID_GUARDED_EXIT_PILOT' && 'guarded-exits')) || 'shadow') }}
+          MODE: ${{ inputs.mode }}
+          PUSH_MARKER: ${{ github.event_name == 'push' && github.event.head_commit.message || '' }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ -z "$MODE" ]]; then
+            case "$PUSH_MARKER" in
+              V3_ANDROID_SCOPE_PILOT) MODE=scope ;;
+              V3_ANDROID_FAMILY_PILOT) MODE=family ;;
+              V3_ANDROID_RECORDING_BACK_PILOT) MODE=recording ;;
+              V3_ANDROID_GUARDED_EXIT_PILOT) MODE=guarded-exits ;;
+              *) MODE=shadow ;;
+            esac
+          fi
           case "$MODE" in
             full) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full); authenticated=$(node qa/ci/android-selection.mjs matrix authenticated) ;;
             family) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==430 and (.journey|endswith(".FamilyVisualTest#arabicDark")))]} | select(.include|length==1)'); authenticated='{"include":[]}' ;;
@@ -168,9 +178,14 @@ jobs:
             ~/.gradle/caches/build-cache-1
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: v3-native-public-v1-${{ runner.os }}-${{ github.sha }}
+          key: v3-native-public-v2-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/settings.gradle.kts', 'apps/android/app/build.gradle.kts', 'apps/android/build.gradle.kts') }}-${{ github.sha }}
+          restore-keys: |
+            v3-native-public-v2-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/settings.gradle.kts', 'apps/android/app/build.gradle.kts', 'apps/android/build.gradle.kts') }}-
+            v3-native-public-v1-${{ runner.os }}-c03cd1845792c4078ac861c62bcacf90b5cbd4fe
       - name: Compile the isolated test variant with public dummy resources
         if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          PUBLIC_CACHE_MATCH: ${{ steps.cache.outputs.cache-matched-key }}
         shell: bash
         run: |
           set -euo pipefail
@@ -182,7 +197,12 @@ jobs:
           printf '%s' '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/qa_network_security" /></manifest>' > "$root/AndroidManifest.xml"
           printf '%s' '<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">127.0.0.1</domain><trust-anchors><certificates src="@raw/qa_loopback_ca" /></trust-anchors></domain-config></network-security-config>' > "$root/res/xml/qa_network_security.xml"
           printf '{}' > "$root/assets/native-fixture.json"
-          bash qa/ci/android-gradle-retry.sh bash apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest -Pmadrasty.apiOrigin=https://127.0.0.1:4301 -Pmadrasty.applicationId=de.madrasty.app.nativeqa "-Pmadrasty.nativeQaDir=$root" --no-daemon --build-cache --stacktrace
+          args=(bash apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest -Pmadrasty.apiOrigin=https://127.0.0.1:4301 -Pmadrasty.applicationId=de.madrasty.app.nativeqa "-Pmadrasty.nativeQaDir=$root" --no-daemon --build-cache --stacktrace)
+          if [[ -n "$PUBLIC_CACHE_MATCH" ]] && "${args[@]}" --offline; then
+            echo "Compiled this exact candidate using verified public dependency cache"
+          else
+            bash qa/ci/android-gradle-retry.sh "${args[@]}"
+          fi
       - uses: actions/cache/save@v4
         if: steps.cache.outputs.cache-hit != 'true'
         with:
@@ -190,7 +210,7 @@ jobs:
             ~/.gradle/caches/build-cache-1
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: v3-native-public-v1-${{ runner.os }}-${{ github.sha }}
+          key: v3-native-public-v2-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/settings.gradle.kts', 'apps/android/app/build.gradle.kts', 'apps/android/build.gradle.kts') }}-${{ github.sha }}
   authenticated-emulator:
     needs: [matrix, public-native-cache]
     if: needs.matrix.outputs.mode != 'family'
@@ -227,7 +247,7 @@ jobs:
             ~/.gradle/caches/build-cache-1
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: v3-native-public-v1-${{ runner.os }}-${{ github.sha }}
+          key: v3-native-public-v2-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/settings.gradle.kts', 'apps/android/app/build.gradle.kts', 'apps/android/build.gradle.kts') }}-${{ github.sha }}
       - name: Install SDK and start the isolated test worker
         env:
           QA_NATIVE_PUBLIC_CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}

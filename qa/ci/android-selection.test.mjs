@@ -107,7 +107,8 @@ test('the branch scope pilot runs both provider-backed scope methods at both req
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
   const step=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(step.env.MODE,/github[.]event_name == 'push'.*V3_ANDROID_SCOPE_PILOT/);
+  assert.match(step.env.PUSH_MARKER,/github[.]event_name == 'push'/);
+  assert.match(step.run,/V3_ANDROID_SCOPE_PILOT\) MODE=scope/);
   assert.match(step.run,/full\).*matrix ordinary-full.*matrix authenticated/);
   assert.match(step.run,/scope\).*guardianChildMenuShowsOnlySelectedChildAndChangesContext.*length==1.*encryptedRestoreAndConcealedChildScope.*teacherAndDualPersonaUseActualScopedSessions.*length==4/);
 });
@@ -123,7 +124,7 @@ test('family capture replay selects only the failed 430dp Arabic ordinary job, n
   const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
   const jobs=workflow.jobs;
   const step=jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(step.env.MODE,/V3_ANDROID_FAMILY_PILOT/);
+  assert.match(step.run,/V3_ANDROID_FAMILY_PILOT\) MODE=family/);
   assert.match(step.run,/family\).*430.*FamilyVisualTest#arabicDark.*length==1/);
   assert.match(jobs['public-native-cache'].if,/outputs.mode != 'family'/);
   assert.match(jobs['private-media'].if,/outputs.mode != 'family'/);
@@ -140,7 +141,7 @@ test('recording Back checkpoint uses only the existing authenticated media journ
   const step=jobs.matrix.steps.find(step=>step.id==='select');
   const row=androidMatrix('authenticated').include.filter(item=>item.journey==='nativeContactVoiceDeliveryAndRecipientPlayback');
   assert.deepEqual(row.map(item=>item.width).sort(),[320,390]);
-  assert.match(step.env.MODE,/V3_ANDROID_RECORDING_BACK_PILOT/);
+  assert.match(step.run,/V3_ANDROID_RECORDING_BACK_PILOT\) MODE=recording/);
   assert.match(step.run,/recording\).*nativeContactVoiceDeliveryAndRecipientPlayback.*length==2/);
   assert.equal(spawnSync('bash',['-n','-c',step.run],{encoding:'utf8'}).status,0);
   assert.match(jobs['ordinary-apks'].if,/outputs.mode != 'recording'/);
@@ -153,7 +154,7 @@ test('recording Back checkpoint uses only the existing authenticated media journ
 test('the held exit replay selects only real payment and voice journeys, at both Android widths',async()=>{
   const {parse}=await import('yaml');
   const mode=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(mode.env.MODE,/V3_ANDROID_GUARDED_EXIT_PILOT/);
+  assert.match(mode.run,/V3_ANDROID_GUARDED_EXIT_PILOT\) MODE=guarded-exits/);
   assert.match(mode.run,/guarded-exits\).*nativeContactVoiceDeliveryAndRecipientPlayback.*nativeFinancePaymentPersistsAndPayerReadsReceipt.*length==4/);
   assert.match(mode.run,/full\).*matrix ordinary-full.*matrix authenticated/);
 });
