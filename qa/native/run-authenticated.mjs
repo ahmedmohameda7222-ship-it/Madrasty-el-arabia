@@ -56,13 +56,16 @@ if(nativeG5){
   const event=process.env.GITHUB_EVENT_NAME;
   assert.ok(event==="workflow_dispatch"||event==="push");
   const mode=process.env.QA_G5_NATIVE_MODE??"preflight";
-  assert.ok(mode==="preflight"||mode==="raw-four-trial");
+  assert.ok(mode==="preflight"||mode==="raw-four-trial"||mode==="presented-capability");
+  if(mode==="presented-capability")assert.equal(event,"push");
   if(event==="push"){
     const input=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
     assert.equal(input.after,process.env.GITHUB_SHA);
-    assert.ok(["V3_ANDROID_G5_NUMERIC_AND_NEWS","V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE","V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390","V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320","V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY","V3_WEB_G5_NATIVE_REAL_IME_SETUP","V3_ANDROID_G5_RAW_FOUR_TRIALS","V3_ANDROID_G5_RAW_FOUR_TRIALS_320"].includes(input.head_commit?.message));
+    assert.ok(["V3_ANDROID_G5_NUMERIC_AND_NEWS","V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE","V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390","V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320","V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY","V3_WEB_G5_NATIVE_REAL_IME_SETUP","V3_ANDROID_G5_RAW_FOUR_TRIALS","V3_ANDROID_G5_RAW_FOUR_TRIALS_320","V3_ANDROID_G5_PRESENTED_CAPABILITY_390"].includes(input.head_commit?.message));
     assert.equal(mode==="raw-four-trial",["V3_ANDROID_G5_RAW_FOUR_TRIALS","V3_ANDROID_G5_RAW_FOUR_TRIALS_320"].includes(input.head_commit?.message));
     if(input.head_commit?.message==="V3_ANDROID_G5_RAW_FOUR_TRIALS_320")assert.equal(process.env.QA_NATIVE_WIDTH_DP,"320");
+    assert.equal(mode==="presented-capability",input.head_commit?.message==="V3_ANDROID_G5_PRESENTED_CAPABILITY_390");
+    if(mode==="presented-capability")assert.equal(process.env.QA_NATIVE_WIDTH_DP,"390");
   }
 }
 const g5Guard=nativeG5?createG5PreflightGuard():undefined;

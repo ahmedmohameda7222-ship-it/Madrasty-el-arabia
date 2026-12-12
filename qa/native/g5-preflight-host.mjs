@@ -4,6 +4,7 @@ import {createHash} from "node:crypto";
 import {cpSync,existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from "node:fs";
 import {join,resolve} from "node:path";
 import {verifyNativeInstrumentation} from "./native-shards.mjs";
+import {collectPresentedCapability} from "./g5-presented-capability-host.mjs";
 
 export const fixedG5Baseline="1821d9f47fffa7729badf8465ed875225d442163";
 export const g5Method="nativeDenseGradebookTrace";
@@ -44,7 +45,7 @@ export function startG5Apks({qaArgs,run}){
     ":app:assembleDebug",":app:assembleDebugAndroidTest",...qaArgs]);
   // One pinned private CA and exact same debug/nativeQA flags; sequential
   // Gradle on the same host avoids shared-daemon concurrency.
-  const assembled=(async()=>{await build(baseline);await build(".");assertCleanProducts(candidate,baseline,overlay);})();
+  const assembled=(async()=>{if(process.env.QA_G5_NATIVE_MODE!=="presented-capability")await build(baseline);await build(".");assertCleanProducts(candidate,baseline,overlay);})();
   return {candidate,baseline,overlay,assembled};
 }
 
@@ -95,16 +96,17 @@ function apk(dir,type){
 export async function runG5InstalledPreflight({build,width,fixturePath,guard}){
   assert.ok([320,390].includes(width));
   const mode=process.env.QA_G5_NATIVE_MODE??"preflight";
-  assert.ok(["preflight","raw-four-trial"].includes(mode));
-  const rawMode=mode==="raw-four-trial";
-  const pairOrder=rawMode?["b1","c1","c2","b2"]:["b1","c1"];
+  assert.ok(["preflight","raw-four-trial","presented-capability"].includes(mode));
+  const rawMode=mode==="raw-four-trial",presented=mode==="presented-capability";
+  assert.ok(!presented||width===390);
+  const pairOrder=presented?["c1","c2"]:rawMode?["b1","c1","c2","b2"]:["b1","c1"];
   assertCleanProducts(build.candidate,build.baseline,build.overlay);
   const fixture=readFileSync(fixturePath);
   assert.ok(fixture.byteLength>2&&fixture.byteLength<128_000);
   guard.bind(JSON.parse(fixture).denseGradebook.work);
   const out=join(process.env.RUNNER_TEMP,"native-g5-preflight-evidence");
   mkdirSync(out,{mode:0o700});
-  const trials=[];
+  const trials=[],capabilities=[];
   function hostProfile(){
     const serial=command("adb",["get-serialno"]);
     assert.match(serial,/^emulator-[0-9]+$/);
@@ -141,13 +143,18 @@ export async function runG5InstalledPreflight({build,width,fixturePath,guard}){
     try{
       // Instrumentation must not block this node process's actual auth and
       // web proxy event loops while it signs in and reads the provider.
-      raw=await new Promise((resolve,reject)=>{
+      const instrument=()=>new Promise((resolve,reject)=>{
         execFile("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",
           "-e","observedSourceSha",sha,"-e","observedTrial",trial,"-e","observedWidthDp",String(width),
-          "-e","observedProbeOnly",String(!rawMode),"-e","class",klass+"#"+g5Method,
+          "-e","observedProbeOnly",String(!rawMode),
+          ...(presented?["-e","observedPresentedProbe","true"]:[]),"-e","class",klass+"#"+g5Method,
           pkg+".test/androidx.test.runner.AndroidJUnitRunner"],{timeout:rawMode?420_000:180_000,maxBuffer:2_000_000},
           (error,stdout)=>error?reject(Error("Diagnostic Android instrumentation transport failed")):resolve(stdout));
       });
+      if(presented){
+        const result=await collectPresentedCapability({trial,source:sha,instrument});
+        raw=result.stdout;capabilities.push(result.publicReceipt);
+      }else raw=await instrument();
     }finally{
       command("adb",["shell","run-as",pkg,"rm","-f","files/native-qa-fixture.json"]);
     }
@@ -165,10 +172,39 @@ export async function runG5InstalledPreflight({build,width,fixturePath,guard}){
     const trace=command("adb",["exec-out","run-as",pkg,"cat","files/native-g5-trace.json"],{maxBuffer:256*1024})+"\n";
     assert.ok(trace.length>0&&trace.length<=256*1024);
     writeFileSync(join(out,trial+".junit.xml"),xml);
-    writeFileSync(join(out,trial+".json"),trace);
+    if(!presented)writeFileSync(join(out,trial+".json"),trace);
+    else{
+      const meta=JSON.parse(trace);
+      assert.deepEqual([meta.source,meta.trial,meta.mode,meta.widthDp,meta.sdk,meta.samples.length],
+        [sha,trial,"paced-input-calibration",390,35,1]);
+      assert.ok(Math.abs(meta.refreshHz-60)<=1);
+      const sample=meta.samples[0];
+      assert.deepEqual([sample.warmup,sample.loaded,sample.editFocusRetained],[true,140,true]);
+      assert.ok(sample.beforeY>sample.afterY&&sample.frames.length>0);
+      Object.assign(capabilities.at(-1),{refreshHz:meta.refreshHz,anchorDeltaPx:sample.beforeY-sample.afterY});
+    }
     if(rawMode)assert.deepEqual(hostProfile(),envBefore,"Measured emulator environment changed during one trial");
     trials.push({trial,productSha:sha,appApkSha256:apkDigests[0],testApkSha256:apkDigests[1],
       junitSha256:hash(xml),traceSha256:hash(trace),traffic,...(rawMode?{host:envBefore}:{})});
+  }
+  if(presented){
+    const [control,mirror]=capabilities;
+    assert.deepEqual(control.host,mirror.host);
+    assert.equal(control.trial,"c1");assert.equal(mirror.trial,"c2");
+    assert.equal(control.virtual,null);assert.ok(mirror.virtual);
+    assert.equal(control.refreshHz,mirror.refreshHz);
+    assert.equal(trials[0].appApkSha256,trials[1].appApkSha256);
+    assert.equal(trials[0].testApkSha256,trials[1].testApkSha256);
+    assertCleanProducts(build.candidate,build.baseline,build.overlay);
+    writeFileSync(join(out,"presented-capability-receipt.json"),JSON.stringify({
+      kind:"same-candidate-a390-one-action-profiler-capability",revision:build.candidate,widthDp:390,
+      runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,overlaySha256:build.overlay,
+      qualified:false,presentMeasurement:false,controlledMirrorComparisonOnly:true,
+      virtualDisplayPtsAreCompositorPresent:false,revisionsCompared:false,physicalDevice:false,
+      capability:capabilities,trials,
+    },null,2)+"\n");
+    console.log("Verified bounded installed A390 compositor notice capability with and without screenrecord; no presentation latency or gate result.");
+    return;
   }
   if(rawMode){
     const environment=trials[0].host;

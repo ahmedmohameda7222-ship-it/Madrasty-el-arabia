@@ -5,13 +5,19 @@ import android.content.res.Configuration
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import android.os.Trace
 import android.view.FrameMetrics
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.inspector.WindowInspector
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -29,6 +35,8 @@ import de.madrasty.app.ui.InterfaceLanguageProvider
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SchoolTheme
 import java.util.Locale
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -49,6 +57,15 @@ class NativeDenseGradebookTraceTest {
         val source=checkNotNull(args.getString("observedSourceSha")).also{require(it.matches(Regex("[a-f0-9]{40}")))}
         val trial=checkNotNull(args.getString("observedTrial")).also{require(it in setOf("b1","c1","b2","c2"))}
         val probe=args.getString("observedProbeOnly")=="true"
+        // Opt-in acquisition pilot only. Never reinterpret raw developer mode
+        // or the original one-action trace as compositor presentation evidence.
+        val presentedProbe=args.getString("observedPresentedProbe")=="true"
+        check(!presentedProbe||probe)
+        data class ActualTouch(val kind:Int,val inputUptimeMs:Long,val pointer:Long,val y:Float)
+        val activeSample=AtomicInteger(-1)
+        val delivered=ConcurrentLinkedQueue<ActualTouch>()
+        val touchSlop=ViewConfiguration.get(context).scaledTouchSlop
+        val pacedEvidence=JSONArray()
         val expectedWidth=checkNotNull(args.getString("observedWidthDp")).toInt().also{require(it==320||it==390)}
         val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
         val roster=fixture.getJSONObject("denseGradebook")
@@ -68,7 +85,45 @@ class NativeDenseGradebookTraceTest {
             assertEquals(Persona.Teacher,model.session?.actor?.persona)
             compose.setContent{
                 InterfaceLanguageProvider("de",{}){
-                    SchoolTheme(darkMode=false){model.session?.let{SchoolWorkspace(model,it,nav)}}
+                    SchoolTheme(darkMode=false){
+                        if(!presentedProbe){
+                            model.session?.let{SchoolWorkspace(model,it,nav)}
+                        }else{
+                            Box(Modifier.fillMaxSize().pointerInput(Unit){
+                                // Observe the actual Android-dispatched Compose touch
+                                // path. Do not consume, request frames or change content.
+                                var firstY=0f
+                                var marked=false
+                                awaitPointerEventScope{
+                                    while(true){
+                                        val event=awaitPointerEvent(PointerEventPass.Initial)
+                                        val sample=activeSample.get()
+                                        if(sample<0)continue
+                                        event.changes.forEach{touch->
+                                            val kind=when{
+                                                touch.pressed&&!touch.previousPressed->{
+                                                    firstY=touch.position.y
+                                                    marked=false
+                                                    1
+                                                }
+                                                touch.pressed&&!marked&&firstY-touch.position.y>=touchSlop->{
+                                                    marked=true
+                                                    Trace.beginSection("NativeG5ScrollEligibleMove:"+sample)
+                                                    Trace.endSection()
+                                                    2
+                                                }
+                                                !touch.pressed&&touch.previousPressed->3
+                                                else->0
+                                            }
+                                            if(kind!=0)delivered.add(ActualTouch(kind,touch.uptimeMillis,touch.id.value,touch.position.y))
+                                        }
+                                    }
+                                }
+                            }){
+                                model.session?.let{SchoolWorkspace(model,it,nav)}
+                            }
+                        }
+                    }
                 }
             }
             val row=hasText("QA Roster ",substring=true)
@@ -156,6 +211,73 @@ class NativeDenseGradebookTraceTest {
             edit.assertIsFocused().assertTextContains("4")
             val scroller=compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
             val window=compose.activity.window
+            fun pacedSwipe(index:Int){
+                val rect=scroller.fetchSemanticsNode().boundsInWindow
+                val decor=window.decorView
+                val origin=IntArray(2)
+                instrumentation.runOnMainSync{
+                    assertTrue("Real Gradebook must own window focus",decor.isAttachedToWindow&&decor.hasWindowFocus())
+                    val screen=IntArray(2)
+                    val inWindow=IntArray(2)
+                    decor.getLocationOnScreen(screen)
+                    decor.getLocationInWindow(inWindow)
+                    origin[0]=screen[0]-inWindow[0]
+                    origin[1]=screen[1]-inWindow[1]
+                }
+                check(rect.width>0&&rect.height>0)
+                val x=origin[0]+rect.center.x
+                val initialY=origin[1]+rect.top+rect.height*.70f
+                val endY=origin[1]+rect.top+rect.height*.42f
+                val pointer=MotionEvent.PointerProperties().apply{id=0;toolType=MotionEvent.TOOL_TYPE_FINGER}
+                val clockBefore=System.nanoTime()
+                val clockElapsed=SystemClock.elapsedRealtimeNanos()
+                val clockAfter=System.nanoTime()
+                val downTime=SystemClock.uptimeMillis()
+                val sends=JSONArray()
+                fun inject(action:Int,y:Float){
+                    val now=SystemClock.uptimeMillis()
+                    val at=MotionEvent.PointerCoords().apply{this.x=x;this.y=y;size=1f
+                        pressure=if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)0f else 1f}
+                    val event=MotionEvent.obtain(downTime,now,action,1,arrayOf(pointer),arrayOf(at),0,0,
+                        1f,1f,0,0,InputDevice.SOURCE_TOUCHSCREEN,0)
+                    try{assertTrue("Actual Android finger event not accepted",instrumentation.uiAutomation.injectInputEvent(event,true))}
+                    finally{event.recycle()}
+                    sends.put(JSONArray(listOf(action,now,y.toDouble())))
+                }
+                delivered.clear()
+                activeSample.set(index)
+                Trace.beginAsyncSection("NativeG5PacedGradebookSwipe",index)
+                try{
+                    inject(MotionEvent.ACTION_DOWN,initialY)
+                    var complete=false
+                    try{
+                        for(step in 1..24){
+                            val slot=downTime+(400L*step/24)
+                            val wait=slot-SystemClock.uptimeMillis()
+                            if(wait>0)SystemClock.sleep(wait)
+                            inject(MotionEvent.ACTION_MOVE,initialY+(endY-initialY)*step/24f)
+                        }
+                        inject(MotionEvent.ACTION_UP,endY)
+                        complete=true
+                    }finally{
+                        if(!complete)inject(MotionEvent.ACTION_CANCEL,endY)
+                    }
+                    compose.waitUntil(3_000){delivered.any{it.kind==3}}
+                    val touches=delivered.toList()
+                    assertEquals(listOf(1,2,3),touches.map{it.kind})
+                    assertEquals(1,touches.map{it.pointer}.toSet().size)
+                    val [down,eligible,up]=touches
+                    assertTrue("Gesture must be wall-paced and dispatched onscreen",up.inputUptimeMs-down.inputUptimeMs in 400L..600L)
+                    assertTrue(down.inputUptimeMs<eligible.inputUptimeMs&&eligible.inputUptimeMs<up.inputUptimeMs)
+                    pacedEvidence.put(JSONObject().put("index",index)
+                        .put("monotonicBeforeNs",clockBefore).put("elapsedNs",clockElapsed).put("monotonicAfterNs",clockAfter)
+                        .put("touchSlopPx",touchSlop).put("sent",sends)
+                        .put("actual",JSONArray(touches.map{JSONArray(listOf(it.kind,it.inputUptimeMs,it.y.toDouble()))})))
+                }finally{
+                    Trace.endAsyncSection("NativeG5PacedGradebookSwipe",index)
+                    activeSample.set(-1)
+                }
+            }
             val worker=HandlerThread("native-g5-frame-metrics").apply{start()}
             val frames=mutableListOf<List<Long>>()
             val callback=Window.OnFrameMetricsAvailableListener{_, metrics, dropped->
@@ -192,8 +314,16 @@ class NativeDenseGradebookTraceTest {
                         if(expected==null)restoredY=before
                         else assertTrue("Pre-action Gradebook anchor did not reset",kotlin.math.abs(before-expected)<=1f)
                     }
+                    if(presentedProbe){
+                        // Isolated host starts both recording sources only
+                        // after auth, populated real roster, and stable focus.
+                        val ready=context.filesDir.resolve("native-g5-presented-ready")
+                        val go=context.filesDir.resolve("native-g5-presented-release")
+                        assertTrue(!go.exists()&&ready.createNewFile())
+                        compose.waitUntil(30_000){go.isFile}
+                    }
                     val start=System.nanoTime()
-                    scroller.performTouchInput{
+                    if(presentedProbe)pacedSwipe(index) else scroller.performTouchInput{
                         swipe(Offset(width*0.50f,height*0.70f),Offset(width*0.50f,height*0.42f),durationMillis=400)
                     }
                     val after=anchor.fetchSemanticsNode().positionInRoot.y
@@ -227,7 +357,7 @@ class NativeDenseGradebookTraceTest {
             val config=compose.activity.resources.configuration
             assertEquals(expectedWidth,config.screenWidthDp)
             val output=JSONObject().put("kind","trace-only-not-qualified").put("source",source).put("trial",trial)
-                .put("mode",if(probe)"one-action-preflight" else "raw-workload")
+                .put("mode",when{presentedProbe->"paced-input-calibration";probe->"one-action-preflight";else->"raw-workload"})
                 .put("densityDpi",config.densityDpi).put("orientation",config.orientation)
                 .put("locale","de").put("theme","light").put("fixture","g5-v1:140 pupils via authorized native Gradebook")
                 .put("sdk",android.os.Build.VERSION.SDK_INT).put("fingerprint",android.os.Build.FINGERPRINT)
@@ -235,6 +365,11 @@ class NativeDenseGradebookTraceTest {
                 .put("fontScale",config.fontScale.toDouble())
                 .put("refreshHz",compose.activity.display!!.refreshRate.toDouble()).put("samples",runs)
             context.filesDir.resolve("native-g5-trace.json").writeText(output.toString()+"\n")
+            if(presentedProbe){
+                val envelope=JSONObject().put("mode","one-paced-acquisition-unqualified").put("source",source)
+                    .put("trial",trial).put("widthDp",expectedWidth).put("samples",pacedEvidence)
+                context.filesDir.resolve("native-g5-paced-input.json").writeText(envelope.toString()+"\n")
+            }
         }finally{
             if(model.session!=null){
                 compose.runOnIdle{model.signOut(false)}
