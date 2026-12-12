@@ -284,7 +284,7 @@ class AuthenticatedJourneyTest {
             val rows=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest("/school/staff?limit=100&query=$suffix"))}
             return (0 until rows.length()).map(rows::getJSONObject)
         }
-        fun named(name:String)=hasText(name,substring=true) and hasClickAction()
+        fun named(name:String)=hasText(name,substring=true) and hasClickAction() and !hasSetTextAction()
         fun awaitRows(match:String,other:String,unfiltered:Boolean){
             compose.waitUntil(20_000){
                 compose.onAllNodes(named(match)).fetchSemanticsNodes().size==1&&
