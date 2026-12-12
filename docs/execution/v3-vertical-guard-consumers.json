@@ -21,16 +21,16 @@
         "WF-020": "R90/R94 real supported discard, R98 actual WI session expiry and R227 actual WA/WD expiry during held signed PUT: sign-in before release and unchanged authorized media history.",
         "WF-042": "R111/R115 exact simple/advanced held payment on all three adapters, and R88 real Web expired pending receipt.",
         "AK-025": "R97 actual wide sibling and Back protected while recording/upload, then one authoritative send.",
-        "AK-027": "R100 explicit discard and R125 real expired authority during held signed PUT, sign-in capture and unchanged history.",
+        "AK-027": "R100 explicit discard and R125/R235 real expired authority during held signed PUT at 390/320, sign-in capture before release and unchanged authorized media history.",
         "AK-049": "R64/R68 real basic and advanced pending payment both emulator widths with one authoritative completion.",
         "WU-003": "R159 actual WD/WA/WI language-only sheet stays in same Calendar day/draft while exact held PUT awaits, then one real Arabic-labeled result and authorized Back. Not an account, persona or route-changing settings exit.",
         "WF-007": "R134 actual desktop held authorized bulk Save passed, both available exits blocked, untouched authority until one zero saved and second pupil ungraded. R139 actual WA and R144 compiled WI also pass bulk pending. R145 WD and R148 actual WA/compiled WI verified separate individual-feedback PATCH protects both supported exits and writes only the intended pupil once; unchanged other pupil and score.",
         "WF-061": "R131/R137 real weekday modal Escape/Close/Cancel/Save protected 3 Web adapters. R153/R159 actual nonmodal date-exception PUT on WA/WD/WI blocked Back and exactly one authority change, retained locale and Arabic completion. All other authored modal mutations use the same execute(dialog=true), pending and modal-dismiss guards. No repeat merely to prove this shared guard; their own API/confirmation outcomes stay distinct.",
-        "WF-056": "R132 WD, R137 WA and R141 compiled trusted WI held live Profile PATCH all kept the stage and shell after Back; one authorized exact write and allowed exit after release. Real native own-Profile held PATCH also verified at both 320/390 (R208/R203), same editor and authenticated authority with one legal terminal save. The same mounted own-Profile presentation owns the pending guard; alternate-account actions and authority interruption remain independently assessed, not inferred from guardian data."
+        "WF-056": "R132 WD, R137 WA and R141 compiled trusted WI held live Profile PATCH all kept the stage and shell after Back; one authorized exact write and allowed exit after release. Real native own-Profile held PATCH also verified at both 320/390 (R208/R203), same editor and authenticated authority with one legal terminal save. The same mounted own-Profile presentation owns the pending guard; alternate-account actions and authority interruption remain independently assessed, not inferred from guardian data.",
+        "WU-013": "R102 WI / R149 WA+WD actual dual-role Teacher held Open verifies real role action rejected and permitted context retained. R111/R115 held payment, R132/R137/R141 held Profile, and R160/R163 actual voice internal Profile/gallery apply their actual same-scope shell actions. Unsupported role control inside a Task is not force-invoked."
       },
       "open": {
-        "WU-013": "R102 role menu and WI/WA/WD busy exits scoped; exact per-consumer and variant map remains.",
-        "AK-064": "Pending native workspace Back proved in the exact task slices only. Relevant hook and authority reset remain unqualified until real expiry and other applicability match."
+        "AK-064": "R235/R125 actual expiry now verified both compact Native widths; pending Payment, Profile and Calendar also mapped. Native ThreadScreen truly exposes the independent ContactProfileDialog during a guarded composer; need its actual open/close keeping the staged audio on the same thread while the signed PUT is held."
       }
     }
   }

@@ -22,6 +22,10 @@
       "WR-015": {
         "component": "FamilyExcuse",
         "note": "R224/R228 actual WI/WA/WD Guardian returned through contextual Back and reopened the same authorized child/date with the existing device-only excuse reason intact, zero submit and unchanged authority. Separate from teacher reconcile and role-safe storage clearance."
+      },
+      "WR-040": {
+        "component": "SchoolPublishing",
+        "note": "R233 actual WD silent unsaved news loss; R236 actual WI/WA/WD passes real editor Back/Keep/explicit discard, protected draft retained with focus, no mutation and correct list. This scope is independent of signed publish/withdraw and pending server outcomes."
       }
     },
     "read-only-in-scope": {
@@ -87,10 +91,6 @@
       "WR-039": {
         "component": "ReportQueue",
         "note": "Review disposition owns supported edits, not the authorized queue list; map legacy role interactions before testing more."
-      },
-      "WR-040": {
-        "component": "SchoolPublishing",
-        "note": "Identify editable create/edit route and shell behavior, not a read-only publishing feed or synthetic overlay control."
       },
       "WR-043": {
         "component": "ReceiptDetails",
