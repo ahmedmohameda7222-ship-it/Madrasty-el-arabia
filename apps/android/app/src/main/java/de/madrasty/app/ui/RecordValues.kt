@@ -7,6 +7,7 @@ import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -81,7 +82,7 @@ fun CopyValue(label: String, value: String, display: String = value) {
                     clipboard.setPrimaryClip(clip)
                     copied = Build.VERSION.SDK_INT < 33
                 },
-                modifier = Modifier.semantics { contentDescription = description },
+                modifier = Modifier.heightIn(min=48.dp).semantics { contentDescription = description },
             ) { Text(stringResource(R.string.copy)) }
         }
         if (copied) Text(stringResource(R.string.copied_value, label),

@@ -57,7 +57,7 @@ internal fun PolishDetailHeader(title: Int, onBack: () -> Unit) {
 internal fun PolishGroup(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {
         Column(content = content)
@@ -90,7 +90,7 @@ internal fun PolishRow(
     val secondaryContent = if (selected == true) scheme.onSecondaryContainer else scheme.onSurfaceVariant
     ListItem(
         headlineContent = { Text(title) },
-        modifier = interaction.heightIn(min = 56.dp),
+        modifier = interaction.heightIn(min = if (subtitle == null) 56.dp else 72.dp),
         supportingContent = subtitle?.let { { Text(it) } },
         leadingContent = leading,
         trailingContent = if (selected == null) trailing else {

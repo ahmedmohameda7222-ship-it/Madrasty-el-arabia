@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { NativeSurface } from "@/ui/NativeControls";
 import {z} from "zod";
 import {automaticBillingSettings,cashbookMonth,type Locale} from "@madrasty/contracts";
 import {useTimetableRead,TimetableRead} from "@/features/school/timetable/shared";
@@ -13,7 +14,7 @@ export function FinanceOverview({locale,month,refresh,canPost=false,canIssue=fal
  const cash=useTimetableRead(`/finance/cashbook${month?"?month="+month:""}`,cashbookMonth,refresh);
  const billing=useTimetableRead(canIssue?"/finance/automatic-billing":null,automaticBillingSettings,refresh);
  return <div className={css.workspace}>
- <TimetableRead locale={locale} result={cash}>{data=><div className={css.balance}><small>{ar?"رصيد الخزنة الحالي":"Aktueller Kassenbestand"}</small><strong><bdi>{data.balanceMinor<0?"−":""}{financeAmount(Math.abs(data.balanceMinor),data.currency,locale)}</bdi></strong><div className={css.balanceRows}><span>{ar?"مصروفات الشهر":"Barausgaben im Monat"}</span><bdi>{financeAmount(data.expenseMinor,data.currency,locale)}</bdi><span>{ar?"الإيداعات البنكية":"Bankeinzahlungen"}</span><bdi>{financeAmount(data.depositsMinor,data.currency,locale)}</bdi></div></div>}</TimetableRead>
+ <TimetableRead locale={locale} result={cash}>{data=><NativeSurface variant="metric" className={css.balance}><small>{ar?"رصيد الخزنة الحالي":"Aktueller Kassenbestand"}</small><strong><bdi>{data.balanceMinor<0?"−":""}{financeAmount(Math.abs(data.balanceMinor),data.currency,locale)}</bdi></strong><div className={css.balanceRows}><span>{ar?"مصروفات الشهر":"Barausgaben im Monat"}</span><bdi>{financeAmount(data.expenseMinor,data.currency,locale)}</bdi><span>{ar?"الإيداعات البنكية":"Bankeinzahlungen"}</span><bdi>{financeAmount(data.depositsMinor,data.currency,locale)}</bdi></div></NativeSurface>}</TimetableRead>
  {canIssue&&<Link className="primary-button" href={root+"/issue-invoices"+(month?"?period="+month:"")}>{ar?"إنشاء فاتورة":"Rechnung erstellen"}</Link>}
  {canPost&&<Link className="plain-button" href={root+"/invoices?state=open"+(month?"&period="+month:"")}>{ar?"الفواتير غير المدفوعة":"Offene Rechnungen"}</Link>}
  {canIssue&&<TimetableRead locale={locale} result={billing}>{data=>data.payerIssues.length>0?<Link className={css.recordRow} href={root+"/fee-settings"}><span><strong>{ar?"طلاب يحتاجون متابعة":"Handlungsbedarf bei Zahlern"}</strong><small>{ar?"راجع مسؤول السداد وأهلية الإشعارات.":"Zahler und Benachrichtigungsbereitschaft prüfen."}</small></span><strong>{data.payerIssues.length}</strong><span className={css.chevron} aria-hidden="true"/></Link>:<p className={css.secondary}>{ar?"لا توجد مشاكل حالية في تعيين مسؤول السداد أو أهلية الإشعارات.":"Keine aktuellen Probleme bei Zahlerzuordnung oder Benachrichtigungsbereitschaft."}</p>}</TimetableRead>}

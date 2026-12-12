@@ -57,7 +57,7 @@ internal fun FinanceBalanceCard(label: String, amount: String) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(label, style = MaterialTheme.typography.labelLarge)
-            Text(amount, style = MaterialTheme.typography.headlineSmall)
+            Text(isolate(amount), style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
         }
     }
 }
@@ -85,7 +85,7 @@ internal fun FinanceRecordRow(title: String, subtitle: String, amount: String, s
 @Composable
 private fun FinanceRecordAmount(amount: String, status: String) {
     Column(horizontalAlignment = Alignment.End) {
-        Text(amount, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End)
+        Text(isolate(amount), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
         Text(status, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
     }
 }

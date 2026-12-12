@@ -29,3 +29,7 @@ export function NativeActionGroup({ className, related = false, ...props }: HTML
   return <div {...props} className={`editor-action-area native-action-group${className ? " " + className : ""}`}
     data-related={related || undefined} />;
 }
+
+export function NativeSurface({ className, variant = "group", ...props }: HTMLAttributes<HTMLDivElement> & { variant?: "group" | "content" | "metric" }) {
+  return <div {...props} className={`native-surface${className ? " " + className : ""}`} data-surface={variant} />;
+}
