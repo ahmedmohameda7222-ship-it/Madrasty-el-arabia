@@ -4,7 +4,7 @@
     "UI-T04-04": {
       "observed": {
         "WF-007": "Bulk and individual dirty grades, three Web adapters, R80/R108. Clause alignment still pending.",
-        "WF-013": "R86/R113 per-date/class draft preservation and authoritative Save on three Web adapters. R147 actual Browser Back/Forward passed on WA/WD. WI development reached Home but did not traverse Forward; R151 trusted compiled exact replay queued without substituting direct route or weakening storage proof.",
+        "WF-013": "R86/R113 per-date/class draft preservation and authoritative Save on three Web adapters. R147 actual Back/Forward WA/WD and R151 exact WI compiled passed: authorized Home, browser Forward returns exact selected class/date/draft, zero early writes. R154 requires the proven WI compiled path once in Full.",
         "WF-056": "R117 and R120/R124 compiled edit plus internal and shell Back across all three adapters. Chromium actual unload, WebKit existing cancelable listener observation only.",
         "AK-010": "R99 bulk and R114/R122 individual exact 320/390, focused draft after cancel and no writes on discard.",
         "AK-019": "R99 320/390 unsaved row and exact Back restoration under existing offline draft policy."
@@ -17,7 +17,7 @@
     },
     "UI-T04-05": {
       "observed": {
-        "WF-013": "R102 actual dual-role Teacher pending sheet-open guard with unchanged persona then one authoritative Open on iPhone-style browser, both engines. R149 just missing WA/WD actual adapters.",
+        "WF-013": "R102 actual WI and R149 exact WA/WD dual-role Teacher sheet Open preserve the current role while pending, no persona write/early authoritative sheet, then one real Open.",
         "WF-018": "R63/R71/R74/R118 real protected recording, signed upload, explicit Back/directory/sibling as available; recipient playback from one authorized send.",
         "WF-020": "R90/R94 real supported discard and R98 actual WebKit session expiry during held signed PUT.",
         "WF-042": "R111/R115 exact simple/advanced held payment on all three adapters, and R88 real Web expired pending receipt.",
@@ -28,7 +28,7 @@
       "open": {
         "WU-003": "Determine whether settings sheet is a supported exit for each pending consumer. Source-derived absence cannot generalize outside active task.",
         "WU-013": "R102 role menu and WI/WA/WD busy exits scoped; exact per-consumer and variant map remains.",
-        "WF-007": "R134 actual desktop held authorized bulk Save passed, both available exits blocked, untouched authority until one zero saved and second pupil ungraded. R139 actual WA and R144 compiled WI also pass the exact bulk pending guard. R145 actual WD separate individual feedback PATCH passed Back/Details, unchanged unrelated pupil and true owner-only update; WI/WA individual R148 scoped compact checks only.",
+        "WF-007": "R134 actual desktop held authorized bulk Save passed, both available exits blocked, untouched authority until one zero saved and second pupil ungraded. R139 actual WA and R144 compiled WI also pass bulk pending. R145 WD and R148 actual WA/compiled WI verified separate individual-feedback PATCH protects both supported exits and writes only the intended pupil once; unchanged other pupil and score.",
         "WF-056": "R132 WD, R137 WA and R141 compiled trusted WI held live Profile PATCH all kept the stage and shell after Back; one authorized exact write and allowed exit after release. Other supported profile owners not assumed from the Guardian scope.",
         "WF-061": "R131 WD and R137 actual WA/WI held weekdays PATCH preserve staged day and disable Close/Cancel/Save, real Escape stays modal, unchanged authority, then relevant one-time update/focus. R150 now checks the actual nonmodal date-exception PUT, different shell Back affordance, saved reason and exact one authorized exception. Other equivalent dialog owners still need source mapping.",
         "AK-064": "Pending native workspace Back proved in the exact task slices only. Relevant hook and authority reset remain unqualified until real expiry and other applicability match."

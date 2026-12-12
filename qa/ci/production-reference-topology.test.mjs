@@ -117,3 +117,12 @@ test('the verified iPhone held Profile Save runs once over compiled TLS in Full'
   assert.match(selector.run,/full.*\.lane!="profile-busy-ios"/);
   assert.match(selector.run,/busy-compact-editors.*calendar\|profile/);
 });
+
+test('iPhone draft restoration stays a real browser traversal in the compiled Full lane',()=>{
+  const workflow=parse(read('.github/workflows/ci-v3-final.yml','utf8'));
+  const web=parse(read('.github/workflows/ci-v3-web.yml','utf8'));
+  assert.match(workflow.jobs['reference-production'].strategy.matrix.include,/"browser":"webkit","phase":"attendance-browser-history"/);
+  const selector=web.jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(selector.run,/full.*\.lane!="attendance-browser-history-ios"/);
+  assert.match(read('qa/web/ui-teacher-attendance-polish.spec.ts','utf8'),/await page\.goBack\(\)[\s\S]*await page\.goForward\(\)/);
+});
