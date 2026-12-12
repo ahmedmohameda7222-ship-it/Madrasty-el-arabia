@@ -59,6 +59,10 @@ export function androidMatrix(kind){
     journey:'de.madrasty.app.comms.CommunicationVisualTest#nativeArchivedInboxRowKeepsLocalizedStatusAndExplicitRestore',
   }));
   if(kind==='ordinary-inbox-archive')return {include:inboxArchive};
+  const inboxClear=inboxArchive.map(row=>({...row,id:'inbox-clear-'+row.width,
+    journey:'de.madrasty.app.comms.InboxSearchVisualTest#inboxClearRetainsLocalizedFieldFocusAndAllowsNewInput',
+  }));
+  if(kind==='ordinary-inbox-clear')return {include:inboxClear};
   if(kind==='ordinary-full'||kind==='ordinary-pilot'){
     const legacy=legacyOrdinary.map(({sources,...row},index)=>({id:`legacy-${row.width}-${String(index+1).padStart(3,'0')}`,...row}));
     const pilot=legacy.filter(row=>
@@ -67,7 +71,7 @@ export function androidMatrix(kind){
         row.journey.endsWith('#guardianChildMenuShowsOnlySelectedChildAndChangesContext'))) ||
       (row.width===430 && row.journey.endsWith('.FamilyVisualTest#arabicDark')));
     if(pilot.length!==3)throw new Error('Exactly three pilot profiles must be preserved');
-    return {include:[...shadow(),...(kind==='ordinary-full'?[...legacy,...fallback,...gestureFallback,...font,...homePull,...inboxArchive]:pilot)]};
+    return {include:[...shadow(),...(kind==='ordinary-full'?[...legacy,...fallback,...gestureFallback,...font,...homePull,...inboxArchive,...inboxClear]:pilot)]};
   }
   if(kind==='authenticated')return {include:[320,390].flatMap(width=>nativeJourneys.map(journey=>({width,journey})))};
   const advancedPayment=[320,390].map(width=>({width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'advanced-payment'}));

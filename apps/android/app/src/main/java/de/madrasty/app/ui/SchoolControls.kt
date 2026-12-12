@@ -46,6 +46,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -134,16 +136,29 @@ internal fun SchoolAvatar(name: String?, size: Dp = 40.dp) {
 }
 
 @Composable
-internal fun SchoolSearchField(label: Int, value: String, onChange: (String) -> Unit, onClear: (() -> Unit)? = null, onSearch: (() -> Unit)? = null) {
+internal fun SchoolSearchField(
+    label: Int, value: String, onChange: (String) -> Unit, onClear: (() -> Unit)? = null,
+    placeholderOnly: Boolean = false, onSearch: (() -> Unit)? = null,
+) {
+    val text=stringResource(label)
+    val focus=if(placeholderOnly)remember{FocusRequester()} else null
+    val modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)
     OutlinedTextField(
         value=value, onValueChange=onChange, singleLine=true,
-        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
-        label={Text(stringResource(label))}, shape=SchoolInputShape(),
-        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+        modifier=if(focus!=null)modifier.focusRequester(focus).semantics{contentDescription=text} else modifier,
+        label=if(placeholderOnly)null else ({Text(text)}),
+        placeholder=if(placeholderOnly)({Text(text)}) else null,
+        shape=SchoolInputShape(),
+        // Keep the Inbox's existing normal keyboard: search is debounced,
+        // not an extra IME submit. Existing labeled callers are unchanged.
+        keyboardOptions=if(placeholderOnly&&onSearch==null)KeyboardOptions.Default else KeyboardOptions(imeAction=ImeAction.Search),
         keyboardActions=if(onSearch==null)KeyboardActions.Default else KeyboardActions(onSearch={onSearch()}),
         leadingIcon={Icon(painterResource(R.drawable.ic_comms_search), contentDescription=null)},
         trailingIcon=if(value.isEmpty())null else ({
-            TextButtonLikeClear(onClick={if(onClear!=null)onClear() else onChange("")})
+            TextButtonLikeClear(onClick={
+                if(onClear!=null)onClear() else onChange("")
+                focus?.requestFocus()
+            })
         }),
     )
 }

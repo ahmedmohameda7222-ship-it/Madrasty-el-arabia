@@ -83,7 +83,7 @@ test('full ordinary matrix maps every legacy method, image target, viewport and 
   for(const row of androidMatrix('sign-in-font').include)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('home-pull').include)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('back-gesture').include)assert.ok(actual.has(key(row)),key(row));
-  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2+1+1+2);
+  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2+1+1+2+2);
 });
 
 test('shadow pilots lock two exact 320dp methods and five 430dp Arabic dark family captures',()=>{
@@ -681,4 +681,11 @@ test('latest three authenticated failures can rerun without starting any success
   assert.deepEqual(androidMatrix('auth-red-retest').include,retried.flat());
   const full=androidMatrix('authenticated-full').include;
   for(const entry of retried.flat())assert.equal(full.filter(row=>JSON.stringify(row)===JSON.stringify(entry)).length,1);
+});
+
+test('Inbox Clear separately preserves both actual component profiles without replaying prior search providers',()=>{
+  const rows=androidMatrix('ordinary-inbox-clear').include;
+  assert.deepEqual(rows.map(({id,width,target})=>[id,width,target]),[['inbox-clear-320',320,'default'],['inbox-clear-390',390,'default']]);
+  assert.ok(rows.every(row=>row.journey==='de.madrasty.app.comms.InboxSearchVisualTest#inboxClearRetainsLocalizedFieldFocusAndAllowsNewInput'));
+  assert.ok(rows.every(row=>androidMatrix('ordinary-full').include.some(entry=>JSON.stringify(entry)===JSON.stringify(row))));
 });

@@ -9,7 +9,6 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.LayoutDirection
-import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.releaseSchoolDrag
 import de.madrasty.app.ui.schoolInboxReveal
 import android.net.Uri
@@ -32,7 +31,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.rememberCoroutineScope
 import de.madrasty.app.ui.InterfaceSettingsAction
@@ -130,9 +128,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
     var queryTerm by remember{mutableStateOf(state.search.trim())}
     LaunchedEffect(state.search){delay(250);val next=state.search.trim();if(next!=queryTerm){queryTerm=next;state.list.scrollToItem(0)}}
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        OutlinedTextField(value=state.search,onValueChange={state.search=it.take(120)},modifier=Modifier.fillMaxWidth(),
-            singleLine=true,placeholder={Text(stringResource(R.string.chat_search_inbox))},shape=SchoolInputShape(),
-            leadingIcon={Icon(painterResource(R.drawable.ic_comms_search),contentDescription=null)})
+        InboxSearchField(state.search){state.search=it}
         var filtersOpen by remember{mutableStateOf(false)}
         fun selectFilter(filter:String){if(state.filter!=filter){state.filter=filter;scope.launch{state.list.scrollToItem(0)}}}
         val filterLabel=if(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de")"Unterhaltungen filtern" else "تصفية المحادثات"
