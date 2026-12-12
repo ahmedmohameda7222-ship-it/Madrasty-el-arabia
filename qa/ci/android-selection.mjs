@@ -38,6 +38,10 @@ export function androidMatrix(kind){
   if(kind==='voice-discard')return {include:voiceDiscard};
   const voiceExpiry=[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'}];
   if(kind==='voice-expiry')return {include:voiceExpiry};
+  if(kind==='closing-pending')return {include:[
+    ...voiceExpiry,
+    ...androidMatrix('authenticated').include.filter(row=>row.width===390&&row.journey==='nativeRoleProfileGuardianGerman'),
+  ]};
   const dirtyEditors=[320,390].map(width=>({width,journey:'nativeAttendanceExcuseAndApprovalPersistAcrossRoles',variant:'dirty-editors'}));
   if(kind==='dirty-editors')return {include:dirtyEditors};
   if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry]};

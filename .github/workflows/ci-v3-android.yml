@@ -59,6 +59,7 @@ jobs:
               V3_ANDROID_VOICE_EXPIRY_PILOT) MODE=voice-expiry ;;
               V3_ANDROID_DIRTY_EDITORS_PILOT) MODE=dirty-editors ;;
               V3_ANDROID_BACK_FALLBACK_PILOT) MODE=back-fallback ;;
+              V3_ANDROID_CLOSING_PENDING_PILOT) MODE=closing-pending ;;
               *) MODE=shadow ;;
             esac
           fi
@@ -69,6 +70,7 @@ jobs:
             wide-voice) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix wide-voice | jq -ce 'select(.include|length==1)') ;;
             voice-discard) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-discard | jq -ce 'select(.include|length==1)') ;;
             voice-expiry) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix voice-expiry | jq -ce 'select(.include|length==1)') ;;
+            closing-pending) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix closing-pending | jq -ce 'select(.include|length==2)') ;;
             advanced-payment) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix advanced-payment | jq -ce 'select(.include|length==2)') ;;
             family) ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-full | jq -ce '{include:[.include[] | select(.width==430 and (.journey|endswith(".FamilyVisualTest#arabicDark")))]} | select(.include|length==1)'); authenticated='{"include":[]}' ;;
             payment-exits) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix authenticated | jq -ce '{include:[.include[] | select(.journey=="nativeFinancePaymentPersistsAndPayerReadsReceipt")]} | select(.include|length==2)') ;;
@@ -83,7 +85,7 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
   ordinary-apks:
     needs: matrix
-    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'dirty-editors'
+    if: needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors'
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -303,7 +305,7 @@ jobs:
           retention-days: 7
   private-media:
     needs: [matrix]
-    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'dirty-editors'
+    if: needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -329,7 +331,7 @@ jobs:
           retention-days: 7
   complete:
     needs: [matrix, ordinary-emulator, authenticated-emulator, private-media]
-    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'dirty-editors'
+    if: always() && needs.matrix.result == 'success' && needs.matrix.outputs.mode != 'family' && needs.matrix.outputs.mode != 'back-fallback' && needs.matrix.outputs.mode != 'recording' && needs.matrix.outputs.mode != 'guarded-exits' && needs.matrix.outputs.mode != 'payment-exits' && needs.matrix.outputs.mode != 'advanced-payment' && needs.matrix.outputs.mode != 'wide-voice' && needs.matrix.outputs.mode != 'voice-discard' && needs.matrix.outputs.mode != 'voice-expiry' && needs.matrix.outputs.mode != 'closing-pending' && needs.matrix.outputs.mode != 'dirty-editors'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -363,7 +365,7 @@ jobs:
         run: test "$ORDINARY" = success
   recording-checkpoint:
     needs: [matrix, public-native-cache, authenticated-emulator]
-    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits' || needs.matrix.outputs.mode == 'advanced-payment' || needs.matrix.outputs.mode == 'wide-voice' || needs.matrix.outputs.mode == 'voice-discard' || needs.matrix.outputs.mode == 'voice-expiry' || needs.matrix.outputs.mode == 'dirty-editors')
+    if: always() && needs.matrix.result == 'success' && (needs.matrix.outputs.mode == 'recording' || needs.matrix.outputs.mode == 'guarded-exits' || needs.matrix.outputs.mode == 'payment-exits' || needs.matrix.outputs.mode == 'advanced-payment' || needs.matrix.outputs.mode == 'wide-voice' || needs.matrix.outputs.mode == 'voice-discard' || needs.matrix.outputs.mode == 'voice-expiry' || needs.matrix.outputs.mode == 'closing-pending' || needs.matrix.outputs.mode == 'dirty-editors')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

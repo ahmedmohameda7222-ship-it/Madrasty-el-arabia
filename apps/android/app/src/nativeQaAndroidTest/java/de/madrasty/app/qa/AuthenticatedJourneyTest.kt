@@ -1501,6 +1501,9 @@ class AuthenticatedJourneyTest {
                 val expiryRequest=context.filesDir.resolve("native-qa-expiry-session")
                 assertTrue(expiryRequest.createNewFile())
                 expiryRequest.writeText(sessionId)
+                // Keep the existing isolated audio prerequisite in this
+                // distinct test path; no claim about permission-denial UX.
+                instrumentation.uiAutomation.grantRuntimePermission(context.packageName,android.Manifest.permission.RECORD_AUDIO)
                 compose.onNodeWithTag("chat-voice-action").performClick()
                 elapsed()
                 clickIcon("Senden")

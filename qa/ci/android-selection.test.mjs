@@ -257,3 +257,15 @@ test('G1 fallback uses exact old/current emulator systems without the private au
   assert.match(emulator.with['api-level'],/matrix.api \|\| 35/);
   assert.match(emulator.with.script,/ro\.build\.version\.sdk/);
 });
+
+test('pending closure replays only the missing 390dp profile proof and expiry variant',async()=>{
+  const {parse}=await import('yaml');
+  const matrix=androidMatrix('closing-pending').include;
+  assert.deepEqual(matrix,[
+    {width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'},
+    {width:390,journey:'nativeRoleProfileGuardianGerman'},
+  ]);
+  assert.equal(androidMatrix('authenticated-full').include.filter(row=>row.width===390&&row.journey==='nativeRoleProfileGuardianGerman').length,1);
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.match(jobs.matrix.steps.find(step=>step.id==='select').run,/closing-pending\).*matrix closing-pending.*length==2/);
+});
