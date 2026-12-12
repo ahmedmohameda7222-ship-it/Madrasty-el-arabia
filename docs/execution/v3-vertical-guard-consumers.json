@@ -9,17 +9,16 @@
         "AK-010": "R99 bulk and R114/R122 individual exact 320/390, focused draft after cancel and no writes on discard.",
         "AK-019": "R99 320/390 unsaved row and exact Back restoration under existing offline draft policy.",
         "WF-042": "R130/R136 verified all WA/WD/WI simple/review drafts, explicit cancel/discard, correct invoice return, no receipt. Native T03-09 R135 RED, R143 exact 320/390 dirty basic GREEN and same-head pending basic/advanced green (separate product architecture). R158 exact reviewed advanced native 390 also retained allocation/authority through actual toolbar and system Back before permitted discard.",
-        "AK-064": "Real native Workspace Gradebook system Back R162 at 390/R168 at 320, Profile R168 at 390/R174 at 320, native Attendance R99 and native actual payment R143/R158. Confirmed no writes on discard in those scoped owners; other inherited editor and role/tab applicability not inferred."
+        "AK-064": "Real native Workspace Gradebook system Back R162 at 390/R168 at 320, Profile R168 at 390/R174 at 320, native Attendance R99 and native actual payment R143/R158. Confirmed no writes on discard in those scoped owners; other inherited editor and role/tab applicability not inferred.",
+        "WU-013": "R196 actual dual-role Profile passed WA/WI/WD: role exit exists while clean, is removed while dirty, actor/value persisted under cancel; after explicit discard, ordinary authorized role resumes exactly once with no Profile write. N14 actual mounted clean-root scroll reset is now exact on WA/WI/WD (R200) and Android 320/390 (R202/R207). N14 exact selected-tab tap from the same authorized Browse detail is verified on all three real Web adapters (R216) and Native 320/390 (R217/R211 XML and PNGs independently verified). Actual alternate-role dirty Profile on Native 320/390 also proves real root action before and after the protected editor, Keep retains focus, and one supported same-account transition after discard (R226/R221). Only separate applicable inherited editor owners remain."
       },
-      "open": {
-        "WU-013": "R196 actual dual-role Profile passed WA/WI/WD: role exit exists while clean, is removed while dirty, actor/value persisted under cancel; after explicit discard, ordinary authorized role resumes exactly once with no Profile write. N14 actual mounted clean-root scroll reset is now exact on WA/WI/WD (R200) and Android 320/390 (R202/R207). N14 exact selected-tab tap from the same authorized Browse detail is verified on all three real Web adapters (R216) and Native 320/390 (R217/R211 XML and PNGs independently verified). For T04-04, only other exact dirty/role and applicable editor owners are still separate."
-      }
+      "open": {}
     },
     "UI-T04-05": {
       "observed": {
         "WF-013": "R102 actual WI and R149 exact WA/WD dual-role Teacher sheet Open preserve the current role while pending, no persona write/early authoritative sheet, then one real Open.",
         "WF-018": "R63/R71/R74/R118 real protected recording, signed upload, Back/directory/sibling as available, and one authorized recipient playback. R160 and R163 actual WI/WA/WD: internal Profile route blocked while recording or PUT held; read-only gallery allowed within the same mounted authorized thread, then one real delivery.",
-        "WF-020": "R90/R94 real supported discard and R98 actual WebKit session expiry during held signed PUT.",
+        "WF-020": "R90/R94 real supported discard, R98 actual WI session expiry and R227 actual WA/WD expiry during held signed PUT: sign-in before release and unchanged authorized media history.",
         "WF-042": "R111/R115 exact simple/advanced held payment on all three adapters, and R88 real Web expired pending receipt.",
         "AK-025": "R97 actual wide sibling and Back protected while recording/upload, then one authoritative send.",
         "AK-027": "R100 explicit discard and R125 real expired authority during held signed PUT, sign-in capture and unchanged history.",

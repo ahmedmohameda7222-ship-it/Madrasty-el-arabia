@@ -18,6 +18,10 @@
       "WR-026": {
         "component": "SchoolCalendar",
         "note": "R222 actual unsaved weekdays modal across WI/WA/WD now keeps toggled Sunday/focus on Cancel and restores opener after discard with no PATCH. R153/R159 actual nonmodal date Save and R131/R137 pending weekdays remain separate; no claim about every calendar action."
+      },
+      "WR-015": {
+        "component": "FamilyExcuse",
+        "note": "R224/R228 actual WI/WA/WD Guardian returned through contextual Back and reopened the same authorized child/date with the existing device-only excuse reason intact, zero submit and unchanged authority. Separate from teacher reconcile and role-safe storage clearance."
       }
     },
     "read-only-in-scope": {
@@ -28,10 +32,6 @@
     },
     "separate-held-observation": {},
     "client-owner-mapping-needed": {
-      "WR-015": {
-        "component": "FamilyExcuse",
-        "note": "Authorized child caller hands draft to FamilyExcuse; map exact early Back and cancel/persist policy, not broad guardian browsing."
-      },
       "WR-020": {
         "component": "TeachingActivity",
         "note": "Only actual draft-capable role and detail controls apply. Do not copy Gradebook roster results to different academic workflows."
