@@ -89,6 +89,12 @@ const lanes=Object.freeze({
       run('ui-comms-long-press-intent-profiles.spec.ts',undefined,{QA_V3_COMMS_LONG_PRESS_ADAPTER:adapter},'off'),
     ],{trace:'off'})],
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'class-monitor-pupil-clear-'+adapter,lane(engine,[{
+      ...run('ui-class-monitor-pupil-search-clear.spec.ts',undefined,{QA_V3_MONITOR_PUPIL_CLEAR_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/class-monitor-pupil-clear-${adapter}-${locale}.png`),
+    }],{trace:'off'}),
+  ])),
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([profile,engine])=>[

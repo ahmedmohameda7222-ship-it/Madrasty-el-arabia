@@ -31,6 +31,7 @@ export const optionalNativeJourneys=Object.freeze({
   guardianReportRevocation:"nativeGuardianReportRevocationDiscardsHeldAuthorizedRead",
   canonicalExam:"nativeGuardianCanonicalExamLinkReturnsToRealCaller",
   inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
+  calendarInlineFocus:"uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller",
   contactTextRetry:"nativeContactTextRetryAndReactionUsesOneClientId",
 });
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
@@ -44,6 +45,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.guardianReportRevocation]: 3,
   [optionalNativeJourneys.canonicalExam]: 2,
   [optionalNativeJourneys.inboxRootReselect]: 2,
+  [optionalNativeJourneys.calendarInlineFocus]: 2,
   [optionalNativeJourneys.contactTextRetry]: 3,
   "nativeRoleProfileGuardianGerman": 16,
   "nativeRoleProfileGuardianArabic": 16,
@@ -64,8 +66,9 @@ export const screenshotMinimums={
 };
 export function nativeTestClass(name){
   assert.ok(acceptedNativeJourney(name),"Unknown native journey");
-  return name===optionalNativeJourneys.inboxRootReselect
-    ?"de.madrasty.app.qa.NativeInboxReselectionTest":"de.madrasty.app.qa.AuthenticatedJourneyTest";
+  if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
+  if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
+  return "de.madrasty.app.qa.AuthenticatedJourneyTest";
 }
 export function selectedJourneys(value){
   if(value===undefined||value==="")return nativeJourneys;

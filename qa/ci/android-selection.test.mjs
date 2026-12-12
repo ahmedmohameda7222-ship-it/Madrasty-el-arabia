@@ -83,7 +83,7 @@ test('full ordinary matrix maps every legacy method, image target, viewport and 
   for(const row of androidMatrix('sign-in-font').include)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('home-pull').include)assert.ok(actual.has(key(row)),key(row));
   for(const row of androidMatrix('back-gesture').include)assert.ok(actual.has(key(row)),key(row));
-  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2+1+1+2+2);
+  assert.equal(rows.length,new Set(expected.map(key)).size+4+2+2+1+1+2+2+2);
 });
 
 test('shadow pilots lock two exact 320dp methods and five 430dp Arabic dark family captures',()=>{
@@ -181,7 +181,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...['partial-auth-payment-320','partial-auth-payment-390','partial-auth-inbox-320','partial-auth-inbox-390'].flatMap(id=>androidMatrix(id).include),...['late-auth-contact-text-320','late-auth-contact-text-390'].flatMap(id=>androidMatrix(id).include),...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('publication-retry').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include,...androidMatrix('native-bank-dirty').include,...androidMatrix('native-directory-search').include,...androidMatrix('native-staff-search').include,...androidMatrix('native-canonical-exam').include,...androidMatrix('native-staff-cancel-geometry').include,...androidMatrix('native-guardian-clean-browse').include,...androidMatrix('native-report-revocation').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...['partial-auth-payment-320','partial-auth-payment-390','partial-auth-inbox-320','partial-auth-inbox-390'].flatMap(id=>androidMatrix(id).include),...['late-auth-contact-text-320','late-auth-contact-text-390'].flatMap(id=>androidMatrix(id).include),...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('calendar-inline').include,...androidMatrix('publication-retry').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include,...androidMatrix('native-bank-dirty').include,...androidMatrix('native-directory-search').include,...androidMatrix('native-staff-search').include,...androidMatrix('native-canonical-exam').include,...androidMatrix('native-staff-cancel-geometry').include,...androidMatrix('native-guardian-clean-browse').include,...androidMatrix('native-report-revocation').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
@@ -707,4 +707,16 @@ test('late native batch keeps two red retests separate from both scoped text cas
   assert.deepEqual(rows.map(({width,variant})=>[width,variant]),[[840,'wide-voice'],[320,'dirty-editors'],[320,undefined],[390,undefined]]);
   assert.deepEqual(rows,['wide-popup','grade-320','contact-text-320','contact-text-390'].flatMap(key=>androidMatrix('late-auth-'+key).include));
   assert.ok(rows.slice(2).every(row=>row.journey==='nativeContactTextRetryAndReactionUsesOneClientId'));
+});
+
+test('inline Calendar and existing Monitor filter remain different Native scopes',async()=>{
+  const {parse}=await import('yaml');
+  const job=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs.matrix;
+  const select=job.steps.find(step=>step.id==='select').run;
+  assert.match(select,/calendar-inline\)[\s\S]{1,540}matrix ordinary-monitor-clear[\s\S]{1,600}matrix calendar-inline/);
+  const a=androidMatrix('calendar-inline').include,m=androidMatrix('ordinary-monitor-clear').include;
+  assert.deepEqual(a.map(r=>r.width),[320,390]);
+  assert.deepEqual(m.map(r=>r.width),[320,390]);
+  assert.ok(a.every(r=>r.journey==='uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller'));
+  assert.ok(m.every(r=>r.journey.endsWith('#adminClassMonitorClearsExistingLocalClassFilterAndRetainsFocus')));
 });

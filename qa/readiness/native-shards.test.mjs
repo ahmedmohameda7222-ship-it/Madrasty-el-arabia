@@ -18,6 +18,8 @@ test("all real native methods are catalogued and historic jobs keep both origina
  const list=file=>[...file.matchAll(/@Test fun (\w+)\(/g)].map(m=>m[1]).sort();
  assert.deepEqual(list(source),catalogued.filter(name=>nativeTestClass(name).endsWith(".AuthenticatedJourneyTest")).sort());
  assert.deepEqual(list(inboxSource),catalogued.filter(name=>nativeTestClass(name).endsWith(".NativeInboxReselectionTest")).sort());
+ const calendarSource=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeCalendarInlineFocusTest.kt","utf8");
+ assert.deepEqual(list(calendarSource),catalogued.filter(name=>nativeTestClass(name).endsWith(".NativeCalendarInlineFocusTest")).sort());
  for(const name of optional)assert.deepEqual(selectedJourneys(name),[name]);
  assert.equal(new Set(nativeJourneys).size,20);
  assert.ok(Object.values(screenshotMinimums).reduce((a,b)=>a+b,0)>=85);

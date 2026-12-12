@@ -83,10 +83,14 @@ test("UI-T09-09 actual Finance summary retains confirmed scope after refresh fai
     const surface=page.getByRole("heading",{name:"Finanzübersicht",exact:true}).locator("..");
     const outstanding=surface.locator("small").filter({hasText:/^Offen$/}).locator("..");
     const confirmedAmount=outstanding.locator("strong bdi");
-    const retry=surface.getByRole("button",{name:"Erneut versuchen",exact:true});
-    const warning=surface.getByText("Der Dienst ist vorübergehend nicht verfügbar.",{exact:true});
-    const coldError=surface.locator('[data-async-state="error"]').filter({has:retry});
-    const state=surface.locator('[data-async-state="loading"]');
+    // FinanceOverview renders independent cash/chart loaders inside its
+    // own wrapper. Count only the directly rendered Finance summary region.
+    const directNotice=surface.locator(":scope > .notice");
+    const retryButton=page.getByRole("button",{name:"Erneut versuchen",exact:true});
+    const retry=directNotice.getByRole("button",{name:"Erneut versuchen",exact:true});
+    const warning=directNotice.getByText("Der Dienst ist vorübergehend nicht verfügbar.",{exact:true});
+    const coldError=surface.locator(':scope > [data-async-state="error"]').filter({has:retryButton});
+    const state=surface.locator(':scope > [data-async-state="loading"]');
     const activate=async(control:ReturnType<typeof page.getByRole>)=>{
       if(adapter==="web")await control.click();else await control.tap();
     };
@@ -103,7 +107,7 @@ test("UI-T09-09 actual Finance summary retains confirmed scope after refresh fai
     };
 
     await expect.poll(()=>summaries.length).toBe(1);
-    await expect(surface.locator(".skeleton-finance")).toBeVisible();
+    await expect(surface.locator(":scope > .skeleton-finance")).toBeVisible();
     await expect(confirmedAmount).toHaveCount(0);
     const initialError=page.waitForEvent("requestfailed",{predicate:isSummary});
     cold.release();

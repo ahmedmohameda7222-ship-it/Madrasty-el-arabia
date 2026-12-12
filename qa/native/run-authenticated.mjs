@@ -647,6 +647,10 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account","guardian-de-contact-text-retry-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native text retry/reaction capture");
       }
+      if(selected.includes(optionalNativeJourneys.calendarInlineFocus))for(const lang of ["de","ar"]){
+        const png=readFileSync(join("qa-artifacts/native-account","admin-"+lang+"-calendar-weekdays-inline-focused.png"));
+        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact authenticated Native Calendar inline focus capture");
+      }
       if(selected.includes(optionalNativeJourneys.inboxRootReselect))for(const stage of ["scrolled","reset"]){
         const png=readFileSync(join("qa-artifacts/native-account","guardian-de-light-inbox-clean-reselect-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact authenticated Native Inbox reset capture");

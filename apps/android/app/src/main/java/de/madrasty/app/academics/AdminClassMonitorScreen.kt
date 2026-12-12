@@ -27,6 +27,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,6 +44,9 @@ import de.madrasty.app.school.tableRows
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.SchoolIconButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -66,6 +71,22 @@ private fun <T> monitorRead(model:IdentityViewModel,path:String?,refresh:Int,rea
         if(path!=null)state=loadAccountSurface({retry++}){read(path)}
     }
     return state
+}
+
+internal fun monitorVisibleClasses(rooms:List<JSONObject>,language:String,query:String)=
+    rooms.filter{classLabel(it,language).contains(query.trim(),ignoreCase=true)}
+
+@Composable
+internal fun MonitorClassSearch(query:String,onChange:(String)->Unit){
+    val focus=remember{FocusRequester()}
+    val clear=stringResource(R.string.clear_filter)
+    OutlinedTextField(query,onChange,Modifier.fillMaxWidth().heightIn(min=56.dp).focusRequester(focus),
+        singleLine=true,label={Text(stringResource(R.string.monitor_search))},shape=SchoolInputShape(),
+        trailingIcon=if(query.isEmpty())null else ({
+            SchoolIconButton(onClick={onChange("");focus.requestFocus()},modifier=Modifier.semantics{contentDescription=clear}){
+                Text("×",Modifier.clearAndSetSemantics{})
+            }
+        }))
 }
 
 /** Read-only, class-first administrative view using the same official endpoints as web. */
@@ -141,9 +162,9 @@ fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="stude
                                 label={Text(isolate(item.getString("startsOn")+" – "+item.getString("endsExclusive")))})
                         }
                     }
-                    OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(stringResource(R.string.monitor_search))},shape=SchoolInputShape())
+                    MonitorClassSearch(query){query=it}
                     if(year!=null)AsyncSurface(classes){rooms->
-                        val visible=rooms.filter{classLabel(it,language).contains(query.trim(),ignoreCase=true)}
+                        val visible=monitorVisibleClasses(rooms,language,query)
                         if(visible.isEmpty())Text(stringResource(if(rooms.isEmpty())R.string.empty else R.string.filtered_empty))
                         visible.forEach{room->
                             TextButton(onClick={classroom=room.getString("classId");student=null},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){

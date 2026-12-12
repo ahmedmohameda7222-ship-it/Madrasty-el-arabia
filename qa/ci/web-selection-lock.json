@@ -718,5 +718,14 @@
   ],
   "comms-long-press-intent-web": [
     "2cc938a3453c10d9f46c64b445493d463e27d9f76d4111941c102a20580f6601"
+  ],
+  "class-monitor-pupil-clear-ios": [
+    "fbd3ce85319e3b2146a0a9e5dc69cba51c2b1662e56b97be5524bc2e12226f9d"
+  ],
+  "class-monitor-pupil-clear-android": [
+    "afa0f190c241d560818170afdb330794a83057e6396b9d247eec53176ec98f78"
+  ],
+  "class-monitor-pupil-clear-web": [
+    "afa0f190c241d560818170afdb330794a83057e6396b9d247eec53176ec98f78"
   ]
 }
