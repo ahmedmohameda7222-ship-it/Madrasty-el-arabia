@@ -110,7 +110,7 @@ jobs:
               V3_ANDROID_PUBLICATION_PENDING_COMPACT_PILOT) MODE=publication-pending-compact ;;
               V3_ANDROID_HOME_PULL_AUTH_PILOT) MODE=home-pull-authenticated ;;
               V3_ANDROID_PULL_DIRTY_TASK_PILOT|V3_CASE_CLASS_MONITOR_AND_PROFILE_RETEST) MODE=profile-pull-dirty ;;
-              V3_ANDROID_PULL_DIRTY_TASK_COMPACT_PILOT) MODE=profile-pull-dirty-compact ;;
+              V3_ANDROID_PULL_DIRTY_TASK_COMPACT_PILOT|V3_CASE_NEW_ACCOUNT_AND_DIRTY_PROFILE_COMPACT) MODE=profile-pull-dirty-compact ;;
               V3_ANDROID_SCOPED_DRAFT_LANGUAGE_PILOT) MODE=scoped-draft-language ;;
               V3_ANDROID_PREFERENCES_PULL_PILOT) MODE=preferences-draft-pull ;;
               V3_ANDROID_BANK_DRAFT_EXIT_PILOT) MODE=native-bank-dirty ;;

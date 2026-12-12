@@ -992,3 +992,17 @@ test('Class Monitor geometry retest retains existing successful iOS and desktop 
   assert.match(row,/\.lane=="class-monitor-pupil-clear-android".*length==1/);
   assert.doesNotMatch(row,/class-monitor-pupil-clear-ios|class-monitor-pupil-clear-web/);
 });
+
+test('distinct account isolation does not replay same-account persona or current motion runs',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  const row=select.run.split('\n').find(line=>line.includes('account-switch-exact)'));
+  assert.ok(row);
+  assert.match(row,/account-switch-isolation.*length==3/);
+  assert.doesNotMatch(row,/role-isolation|admin-home-reduced-motion/);
+  for(const adapter of ['android','ios','web']){
+    const [spec]=getWebLane('account-switch-isolation-'+adapter).specs;
+    assert.deepEqual(spec.env,{QA_V3_ACCOUNT_SWITCH_PROFILE:adapter});
+    assert.equal(getWebLane('admin-home-reduced-motion-'+adapter).specs[0].requiredPngs.length,4);
+  }
+});

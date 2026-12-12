@@ -112,9 +112,11 @@ const lanes=Object.freeze({
       ...run('ui-account-security-modes.spec.ts',undefined,{QA_V3_ACCOUNT_SECURITY_MODE_ADAPTER:adapter},'off'),
       requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/account-security-mode-${adapter}-${locale}.png`),
     }],{trace:'off'})],
-    ['admin-home-reduced-motion-'+adapter,lane(engine,[
-      run('ui-admin-home-reduced-motion.spec.ts',undefined,{QA_V3_HOME_REDUCED_MOTION_ADAPTER:adapter},'off'),
-    ],{trace:'off'})],
+    ['admin-home-reduced-motion-'+adapter,lane(engine,[{
+      ...run('ui-admin-home-reduced-motion.spec.ts',undefined,{QA_V3_HOME_REDUCED_MOTION_ADAPTER:adapter},'off'),
+      requiredPngs:['no-preference','reduce'].flatMap(mode=>['held','ready'].map(stage=>
+        `qa-artifacts/ui-after/admin-home-reduced-motion-${adapter}-${mode}-${stage}.png`)),
+    }],{trace:'off'})],
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'family-wizard-back-resume-'+adapter,lane(engine,[{
@@ -125,6 +127,11 @@ const lanes=Object.freeze({
   'calendar-native-press-android':lane('chromium',[
     run('ui-calendar-native-press-feedback.spec.ts',undefined,{},'off'),
   ],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'account-switch-isolation-'+adapter,lane(engine,[
+      run('ui-account-switch-isolation.spec.ts',undefined,{QA_V3_ACCOUNT_SWITCH_PROFILE:adapter},'off'),
+    ],{trace:'off'}),
+  ])),
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([profile,engine])=>[

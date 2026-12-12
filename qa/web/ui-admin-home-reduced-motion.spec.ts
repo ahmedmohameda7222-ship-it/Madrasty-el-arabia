@@ -1,4 +1,6 @@
-import {expect,test} from "@playwright/test";
+import {createHash} from "node:crypto";
+import {mkdir,writeFile} from "node:fs/promises";
+import {expect,test,type Page} from "@playwright/test";
 import {workQueuesSchema} from "../../packages/contracts/src/school/work-queues";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolFixtures} from "../fixtures/school";
@@ -7,6 +9,8 @@ import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_HOME_REDUCED_MOTION_ADAPTER??"android";
+if(!["android","ios","web"].includes(adapter))throw Error("Unknown Admin Home reduced-motion adapter");
+const imageDir="qa-artifacts/ui-after",manifestDir="qa-artifacts/ui-manifests";
 const route="/de/school/home";
 const locale="de";
 const kpis=[["Schüler","students"],["Klassen","classes"],["Lehrkräfte","teachers"]] as const;
@@ -14,12 +18,20 @@ const kpis=[["Schüler","students"],["Klassen","classes"],["Lehrkräfte","teache
 // A locally delayed read only: let the genuine fixture server answer, then
 // check the initial actual ready frame and final DOM rather than animating a
 // fabricated count or setting the app's motion verification flag from the test.
-test("UI-T08-12 actual Admin Home retains loading announcements and identical final KPI state with reduced motion",async({browser,browserName},info)=>{
+test("UI-T08-12 actual Admin Home retains loading announcements and identical final KPI state with reduced motion",async({browser,browserName})=>{
   test.setTimeout(110_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   const school=schoolFixtures();
   const observations:unknown[]=[];
+  const screenshots:{path:string;sha256:string}[]=[];
+  let equivalencePassed=false;
+  async function capture(page:Page,motion:"no-preference"|"reduce",stage:"held"|"ready"){
+    const path=`${imageDir}/admin-home-reduced-motion-${adapter}-${motion}-${stage}.png`;
+    const image=await page.screenshot({path});
+    screenshots.push({path,sha256:createHash("sha256").update(image).digest("hex")});
+  }
   try{
+    await mkdir(imageDir,{recursive:true});
     await school.seed();
     const admin=await school.bearer("admin","admin");
     await setUpCalendar(school,admin);
@@ -103,7 +115,7 @@ test("UI-T08-12 actual Admin Home retains loading announcements and identical fi
         const dashboard=main.locator(".admin-start");
         await expect(dashboard).toHaveCount(0);
         expect(reads).toBe(1);
-        await info.attach(`dashboard-${motion}-held`,{body:await page.screenshot(),contentType:"image/png"});
+        await capture(page,motion,"held");
 
         release();
         const refreshed=await response;
@@ -140,8 +152,8 @@ test("UI-T08-12 actual Admin Home retains loading announcements and identical fi
         expect(settled.mainScroll).toBe(0);
         expect(writes).toEqual([]);
         expect(reads).toBe(1);
-        await info.attach(`dashboard-${motion}-ready`,{body:await page.screenshot(),contentType:"image/png"});
-        observations.push({motion,visibleLoading:true,held,first,settled,reads,writes});
+        await capture(page,motion,"ready");
+        observations.push({motion,visibleLoading:true,held,first,settled,reads,writeAttempts:writes.length});
         return {held,settled};
       }finally{release();await ctx.close();}
     };
@@ -155,11 +167,19 @@ test("UI-T08-12 actual Admin Home retains loading announcements and identical fi
     expect(normalBoxes).toHaveLength(reducedBoxes.length);
     for(let i=0;i<normalBoxes.length;i++)for(const key of ["left","top","width","height"] as const)
       expect(Math.abs(normalBoxes[i]![key]-reducedBoxes[i]![key])).toBeLessThanOrEqual(1);
+    equivalencePassed=true;
   }finally{
-    await info.attach("admin-home-reduced-motion-evidence",{
-      body:JSON.stringify({candidate:process.env.GITHUB_SHA??null,fixture:school.run,adapter,observations},null,2),
-      contentType:"application/json",
-    });
-    await school.close();
+    try{
+      // The bounded reporter does not preserve anonymous attachments.
+      // Persist only fixed screenshots/metrics of the isolated synthetic UI.
+      const candidate=process.env.GITHUB_SHA??"";
+      const evidence=JSON.stringify({
+        candidate:/^[a-f0-9]{40}$/.test(candidate)?candidate:null,
+        fixture:school.run,adapter,equivalencePassed,screenshots,observations,
+      });
+      if(Buffer.byteLength(evidence)>12*1024)throw Error("Admin Home motion evidence exceeded its safe bound");
+      await mkdir(manifestDir,{recursive:true});
+      await writeFile(`${manifestDir}/admin-home-reduced-motion-${adapter}.json`,evidence);
+    }finally{await school.close();}
   }
 });

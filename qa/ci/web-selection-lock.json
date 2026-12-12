@@ -784,5 +784,14 @@
   ],
   "calendar-native-press-android": [
     "b275def3f4034c716d1af50da86d34efb124fb111d880254861868c3b85c92c4"
+  ],
+  "account-switch-isolation-ios": [
+    "8e08a0f12b8ed31528850cd6ca5fdc2cd9e59ddeb17d84bf376c801204dc4cc0"
+  ],
+  "account-switch-isolation-android": [
+    "d3045812ae90439d2244456a744eaebb55a15b56ec1cf1b74d30d948fe89769b"
+  ],
+  "account-switch-isolation-web": [
+    "d3045812ae90439d2244456a744eaebb55a15b56ec1cf1b74d30d948fe89769b"
   ]
 }
