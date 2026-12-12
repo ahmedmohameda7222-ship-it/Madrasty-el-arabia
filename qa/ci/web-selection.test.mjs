@@ -631,3 +631,15 @@ test('the replacement preserves both exact legacy WebKit communication suites wi
     ['ui-thread-inbox.spec.ts',3,undefined],['ui-communication-chat.spec.ts',17,undefined],
   ]);
 });
+
+
+test('the actual dirty-task exclusion does not schedule another clean Home run',async()=>{
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium']]){
+    const target=getWebLane('task-pull-exclusion-'+adapter);
+    assert.equal(target.engine,engine);
+    assert.equal(target.specs.length,1);
+    assert.equal(target.specs[0].file,'ui-task-pull-exclusion.spec.ts');
+    assert.equal(target.specs[0].env.QA_V3_TASK_PULL_ADAPTER,adapter);
+  }
+  assert.throws(()=>getWebLane('task-pull-exclusion-web'),/unknown V3 web lane/i);
+});

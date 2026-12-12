@@ -108,6 +108,12 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/home-pull-exclusions-${adapter}.png`],
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
+    'task-pull-exclusion-'+adapter,lane(engine,[{
+      ...run('ui-task-pull-exclusion.spec.ts',undefined,{QA_V3_TASK_PULL_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/task-pull-exclusion-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
   'calendar-busy-desktop':lane('chromium',[{
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],
