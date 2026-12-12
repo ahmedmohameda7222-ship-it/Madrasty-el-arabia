@@ -1410,8 +1410,9 @@ class AuthenticatedJourneyTest {
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         val voiceVariant=InstrumentationRegistry.getArguments().getString("voiceVariant")
-        assertTrue(voiceVariant==null||voiceVariant=="wide-voice")
+        assertTrue(voiceVariant==null||voiceVariant=="wide-voice"||voiceVariant=="voice-discard")
         val wideVoice=voiceVariant=="wide-voice"
+        val discardVoice=voiceVariant=="voice-discard"
         val chat=fixture.getJSONObject("chat")
         val thread=chat.getString("thread")
         val greeting=chat.getString("greeting")
@@ -1545,6 +1546,29 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Aufnahme läuft",substring=true).assertIsDisplayed()
             androidx.test.espresso.Espresso.pressBack()
             assertFullscreen()
+            if(discardVoice){
+                clickIcon("Senden")
+                guardedExit("voice"){
+                    val discard=textNode("Anhang aus Entwurf entfernen")
+                    discard.assertIsDisplayed().assertIsEnabled()
+                    captureProfile("guardian-de-dark-voice-held-upload-discard")
+                    discard.performClick()
+                    waitVoice()
+                    compose.onNodeWithText("Anhang aus Entwurf entfernen",substring=false).assertDoesNotExist()
+                    assertEquals(before,rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet())
+                    captureProfile("guardian-de-dark-voice-upload-discarded")
+                }
+                // Do not unmount the real composer before its authorized
+                // cancellation reaches the provider. The host writes only an
+                // acknowledgement after observing the exact disposable row.
+                val acknowledged=context.filesDir.resolve("native-qa-cancel-observed")
+                compose.waitUntil(20_000){acknowledged.isFile}
+                clickIcon("Zurück")
+                compose.waitUntil(15_000){navigation.value.page==WorkspacePage.Tabs}
+                assertEquals(SchoolTab.Messages,navigation.value.tab)
+                signOut()
+                return
+            }
             assertWideExitBlocked()
             compose.onNodeWithText("Aufnahme läuft",substring=true).assertIsDisplayed()
             captureProfile("guardian-de-dark-voice-recording")

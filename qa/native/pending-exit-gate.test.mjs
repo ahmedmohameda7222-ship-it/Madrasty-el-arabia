@@ -35,3 +35,15 @@ test('a failed private handshake cannot produce completion evidence',async()=>{
   await assert.rejects(gate.beforeForward(payment),/timed out/);
   assert.throws(()=>gate.verifyCompleted(),/release/);
 });
+
+test('the explicit Android voice-discard gate records a synthetic ID but never forwards its one held PUT',async()=>{
+  let uiAcknowledged=false;
+  const gate=createPendingExitGate('voice',async()=>{uiAcknowledged=true;},{discard:true});
+  assert.equal(gate.operationId(),undefined);
+  await gate.beforeForward(payment);
+  await assert.rejects(gate.beforeForward(voice),/intentionally withheld/);
+  assert.equal(uiAcknowledged,true);
+  assert.equal(gate.operationId(),'12345678-9abc-4def-8123-456789abcdef');
+  gate.verifyCompleted();
+  assert.throws(()=>createPendingExitGate('payment',async()=>{},{discard:true}),/voice only/);
+});

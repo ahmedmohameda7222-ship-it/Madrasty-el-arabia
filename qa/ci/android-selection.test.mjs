@@ -176,7 +176,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
@@ -204,6 +204,8 @@ test('only the exact provider-backed wide chat variant adds an 840dp emulator ro
   const select=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(select.run,/wide-voice\).*matrix wide-voice.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_VOICE_VARIANT,/matrix\.variant.*wide-voice/);
+  assert.deepEqual(androidMatrix('voice-discard').include,[{width:390,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-discard'}]);
+  assert.match(select.run,/voice-discard\).*matrix voice-discard.*length==1/);
 });
 
 test('dirty editors add two actual Compose variant rows without redefining historical journeys',async()=>{

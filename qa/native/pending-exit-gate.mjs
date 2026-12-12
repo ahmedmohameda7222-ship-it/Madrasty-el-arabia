@@ -5,20 +5,25 @@ export function pendingExitKind(journey){
   if(journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt')return 'payment';
 }
 
-const voicePath=/^\/storage\/v1\/object\/upload\/sign\/madrasty-chat-voice-staging\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.wav\?token=[A-Za-z0-9._%-]+$/i;
-export function createPendingExitGate(kind,waitForPrivateRelease){
+const voicePath=/^\/storage\/v1\/object\/upload\/sign\/madrasty-chat-voice-staging\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.wav\?token=[A-Za-z0-9._%-]+$/i;
+export function createPendingExitGate(kind,waitForPrivateRelease,{discard=false}={}){
   assert.ok(kind==='voice'||kind==='payment');
-  let seen=0,released=false;
+  assert.ok(!discard||kind==='voice','Explicit discard is for the isolated voice only');
+  let seen=0,released=false,id;
   return {
+    operationId(){return id;},
     async beforeForward({method,url}){
-      const matches=kind==='voice'?method==='PUT'&&voicePath.test(url):method==='POST'&&url==='/api/v1/finance/receipts';
+      const capture=kind==='voice'&&method==='PUT'?voicePath.exec(url):null;
+      const matches=kind==='voice'?capture!==null:method==='POST'&&url==='/api/v1/finance/receipts';
       if(!matches)return;
       seen++;
       assert.equal(seen,1,'The guarded synthetic operation must reach the transport once');
       // Delays forwarding; never changes the signed request, supplies a response,
       // or grants authorization. The normal provider remains authoritative.
+      if(discard)id=capture[1];
       await waitForPrivateRelease();
       released=true;
+      if(discard)throw Error('Cancelled transport intentionally withheld from Storage');
     },
     verifyCompleted(){
       assert.ok(seen===1&&released,'Missing exactly one guarded request and private release');

@@ -40,21 +40,25 @@ const guardedOperation=direct?pendingExitKind(process.env.QA_NATIVE_JOURNEY):und
 const paymentVariant=process.env.QA_NATIVE_PAYMENT_VARIANT??"";
 assert.ok(paymentVariant===""||(direct&&guardedOperation==="payment"&&paymentVariant==="advanced-payment"),"Unexpected isolated native payment variant");
 const voiceVariant=process.env.QA_NATIVE_VOICE_VARIANT??"";
-assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&voiceVariant==="wide-voice"),"Unexpected isolated native voice variant");
+assert.ok(voiceVariant===""||(direct&&guardedOperation==="voice"&&["wide-voice","voice-discard"].includes(voiceVariant)),"Unexpected isolated native voice variant");
+const voiceDiscard=voiceVariant==="voice-discard";
 const editorVariant=process.env.QA_NATIVE_EDITOR_VARIANT??"";
 assert.ok(editorVariant===""||(direct&&process.env.QA_NATIVE_JOURNEY==="nativeAttendanceExcuseAndApprovalPersistAcrossRoles"&&editorVariant==="dirty-editors"),"Unexpected isolated native editor variant");
 const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
+let confirmNativeDiscard;
 const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async()=>{
   await qaShell("umask 077; touch files/native-qa-hold-ready");
   const deadline=Date.now()+25_000;
   do{
-    try{await qaShell("test -f files/native-qa-hold-release");return;}
-    catch{await delay(200);}
+    const ready=await qaShell("test -f files/native-qa-hold-release").then(()=>true,()=>false);
+    if(!ready){await delay(200);continue;}
+    if(voiceDiscard){await confirmNativeDiscard();await qaShell("touch files/native-qa-cancel-observed");}
+    return;
   }while(Date.now()<deadline);
   throw Error("Isolated Android pending-exit acknowledgement timed out");
-}):undefined;
+},{discard:voiceDiscard}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
   const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
@@ -108,6 +112,21 @@ try{
   }
   const container="supabase_db_madrasty_final_qa";
   assert.equal(command("docker",["inspect","--format",'{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}',container]),"madrasty_final_qa|"+workdir);
+  const readNativeDiscard=()=>{
+    const id=pendingGate.operationId();
+    assert.match(id,/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i);
+    // Exact synthetic UUID in the positively identified disposable DB. The
+    // app, not the harness, must issue an actual authorized cancellation.
+    return command("docker",["exec",container,"psql","-X","-U","postgres","-d","postgres","-tA","-c",
+      "select state||'|'||(not exists(select 1 from app.thread_message_attachment where media_id=app.chat_upload.id)) from app.chat_upload where id='"+id+"'::uuid"]);
+  };
+  if(voiceDiscard)confirmNativeDiscard=async()=>{
+    for(let i=0;i<30;i++){
+      if(readNativeDiscard()==="cancelled|true")return;
+      await delay(200);
+    }
+    throw Error("The genuine Android cancel did not reach the isolated provider");
+  };
   const local=parseEnv(readFileSync("qa/.env.local","utf8"));
   const checked=productionBindings(local);
   let status;
@@ -213,7 +232,7 @@ try{
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }
   const width=Number(process.env.QA_NATIVE_WIDTH_DP??390);
-  assert.ok(voiceVariant?width===840:[320,390].includes(width),"Expected supported native QA viewport");
+  assert.ok(voiceVariant==="wide-voice"?width===840:voiceDiscard?width===390:[320,390].includes(width),"Expected supported native QA viewport");
   assert.match(command("adb",["shell","wm","size"]),new RegExp("Override size: "+width*2+"x1688(?:\\s|$)"),"Native QA viewport width not applied");
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
@@ -258,7 +277,7 @@ try{
     const digest=createHash("sha256").update(fixtureBytes).digest("hex");
     const deviceHash=command("adb",["shell","run-as","de.madrasty.app.nativeqa","sha256sum","files/native-qa-fixture.json"]).split(/\s+/)[0];
     assert.ok(deviceHash===digest,"Native fixture integrity check failed");
-    if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release");
+    if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed");
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     const raw=await instrument(selector);
     // Report only source locations from failed instrumentation, not exception
@@ -267,7 +286,10 @@ try{
     try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
       pendingGate?.verifyCompleted();
-      if(pendingGate)console.log("Verified exactly one real guarded Android operation released by confirmed UI assertions.");
+      if(voiceDiscard){
+        assert.equal(readNativeDiscard(),"cancelled|true","Expected actual authorized upload cancellation with no bound message");
+        console.log("Verified exactly one intercepted native voice PUT was deliberately not forwarded, and the authorized provider cancelled it without attachment.");
+      }else if(pendingGate)console.log("Verified exactly one real guarded Android operation released by confirmed UI assertions.");
       if(paymentVariant)console.log("Verified the isolated synthetic advanced payment confirmation variant.");
     }
     catch(error){
@@ -296,7 +318,7 @@ try{
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=editorVariant?2:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=editorVariant||voiceDiscard?2:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
@@ -306,10 +328,14 @@ try{
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");
       }
       if(pendingGate){
-        const name=guardedOperation==="voice"?(voiceVariant?"guardian-de-dark-voice-wide-upload-exit-held":"guardian-de-dark-voice-upload-exit-held"):
-          paymentVariant?"finance-de-light-advanced-payment-exit-held":"finance-de-light-payment-exit-held";
-        const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
-        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact held-operation capture");
+        const names=guardedOperation==="voice"?(voiceDiscard
+          ?["guardian-de-dark-voice-held-upload-discard","guardian-de-dark-voice-upload-discarded"]
+          :[voiceVariant?"guardian-de-dark-voice-wide-upload-exit-held":"guardian-de-dark-voice-upload-exit-held"]):
+          [paymentVariant?"finance-de-light-advanced-payment-exit-held":"finance-de-light-payment-exit-held"];
+        for(const name of names){
+          const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
+          assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact held-operation capture");
+        }
       }
     }
   } catch(error) {
@@ -329,7 +355,7 @@ try{
   // Keep the private resource directory alive until asynchronous assembly exits.
   if(assemble)await Promise.allSettled([assemble]);
   if(privateFixtureInstalled){
-    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release'"]);}
+    try{command("adb",["shell","run-as de.madrasty.app.nativeqa sh -c 'rm -f files/native-qa-fixture.json files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed'"]);}
     catch{console.error("Private QA fixture cleanup failed; disposable emulator will be destroyed");}
   }
   for(const port of forwarded){try{command("adb",["reverse","--remove","tcp:"+port]);}catch{/* Disconnected emulator. */}}
