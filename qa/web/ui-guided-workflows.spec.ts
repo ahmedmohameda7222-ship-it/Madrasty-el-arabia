@@ -1,4 +1,5 @@
 import {fixtureApi} from "../support/api";
+import {mkdirSync} from "node:fs";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
@@ -227,9 +228,11 @@ test("student relationship Back preserves family context and guardian access cha
   const school=schoolFixtures();
   const heldRevoke=process.env.QA_V3_HELD_SCOPE_REVOKE==="1";
   const isApple=browserName==="webkit";
+  const desktop=heldRevoke&&process.env.QA_V3_HELD_REVOKE_DESKTOP==="1";
+  if(desktop)expect(browserName).toBe("chromium");
   const guardianContext=await browser.newContext({
-    baseURL:localOrigin,viewport:{width:390,height:844},serviceWorkers:heldRevoke?"block":"allow",
-    ...(heldRevoke?{hasTouch:true,isMobile:true,userAgent:isApple
+    baseURL:localOrigin,viewport:desktop?{width:1280,height:900}:{width:390,height:844},serviceWorkers:heldRevoke?"block":"allow",
+    ...(heldRevoke&&!desktop?{hasTouch:true,isMobile:true,userAgent:isApple
       ?"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
       :"Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36"}:{}),
   });
@@ -262,7 +265,7 @@ test("student relationship Back preserves family context and guardian access cha
     await guardianContext.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     const guardianPage=await guardianContext.newPage();
     await guardianPage.goto("/de/school/children?child="+child);
-    if(heldRevoke)await expect(guardianPage.locator(".school-shell")).toHaveAttribute("data-platform",isApple?"ios":"android");
+    if(heldRevoke)await expect(guardianPage.locator(".school-shell")).toHaveAttribute("data-platform",desktop?"web":isApple?"ios":"android");
     const forbidden=guardianPage.locator(".school-content [data-async-state='forbidden']");
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
@@ -340,6 +343,10 @@ test("student relationship Back preserves family context and guardian access cha
     await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
     await expect(guardianPage.locator(".guardian-child-action")).toHaveCount(0);
     if(heldRevoke){
+      if(desktop){
+        mkdirSync("qa-artifacts/ui-after",{recursive:true});
+        await guardianPage.screenshot({path:"qa-artifacts/ui-after/desktop-revoke-forbidden-while-held.png",animations:"disabled"});
+      }
       // The confirmed forbidden view is painted before the old authorized
       // payload is released. Frame checks run on the same live document.
       await guardianPage.evaluate(privateLabel=>{
@@ -360,6 +367,7 @@ test("student relationship Back preserves family context and guardian access cha
       await expect.poll(()=>guardianPage.evaluate(()=>Reflect.get(window,"__qaRevokedFrames")())).toEqual({frames:45,staleFrames:0});
       await expect(forbidden).toBeVisible();
       await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
+      if(desktop)await guardianPage.screenshot({path:"qa-artifacts/ui-after/desktop-revoke-forbidden-after-release.png",animations:"disabled"});
     }
 
     // The owner removed the redundant family overview. Neither the old family

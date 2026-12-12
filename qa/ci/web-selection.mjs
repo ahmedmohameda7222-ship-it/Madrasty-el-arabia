@@ -142,6 +142,10 @@ const lanes=Object.freeze({
   ...Object.fromEntries(['chromium','webkit'].map(engine=>['held-scope-revoke-'+engine,lane(engine,[
     run('ui-guided-workflows.spec.ts','student relationship Back preserves family context and guardian access changes persist across roles',{QA_V3_HELD_SCOPE_REVOKE:'1'}),
   ])])),
+  'held-scope-revoke-desktop':lane('chromium',[{
+    ...run('ui-guided-workflows.spec.ts','student relationship Back preserves family context and guardian access changes persist across roles',{QA_V3_HELD_SCOPE_REVOKE:'1',QA_V3_HELD_REVOKE_DESKTOP:'1'},'off'),
+    requiredPngs:['qa-artifacts/ui-after/desktop-revoke-forbidden-while-held.png','qa-artifacts/ui-after/desktop-revoke-forbidden-after-release.png'],
+  }],{trace:'off'}),
   ...financeIos,
   'compat-firefox':compat('firefox'),
   'compat-webkit':compat('webkit'),

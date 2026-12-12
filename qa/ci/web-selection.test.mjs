@@ -486,3 +486,15 @@ test('Finance shell task probes keep the three true adapters and the unchanged o
   }
   assert.equal(getWebLane('payment-dirty-desktop').specs[0].env.QA_V3_FINANCE_TASK_SHELL,undefined);
 });
+
+test('held revoked child scope probe targets only the missing actual desktop profile',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
+  const step=jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/held-scope-revoke-desktop\).*select\(\.lane=="held-scope-revoke-desktop"\).*length==1/);
+  const lane=getWebLane('held-scope-revoke-desktop');
+  assert.equal(lane.engine,'chromium');
+  assert.deepEqual(lane.specs[0].env,{QA_V3_HELD_SCOPE_REVOKE:'1',QA_V3_HELD_REVOKE_DESKTOP:'1'});
+  assert.equal(lane.specs[0].requiredPngs.length,2);
+});
