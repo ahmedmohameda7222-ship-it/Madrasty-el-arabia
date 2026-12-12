@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SkeletonShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -135,7 +136,7 @@ internal fun RecordPicker(model: IdentityViewModel, mode: String, ungrouped:Bool
         FamilyChoice(fm("Status","الحالة"),status,listOf("" to fm("Alle","الكل"),"active" to fm("Aktiv","نشط"),"inactive" to fm("Inaktiv","غير نشط"))){status=it}
         FamilyChoice(fm("Klasse","الفصل"),classId,listOf("" to fm("Alle","الكل"),"none" to fm("Ohne Klasse","بدون فصل"))+classes.map{it.getString("id") to classLabel(it,language)}){classId=it}
     }
-    AsyncSurface(state) { page ->
+    AsyncSurface(state,SkeletonShape.Directory) { page ->
         if (page.data.isEmpty()) Text(stringResource(if (filter.isEmpty()) R.string.empty else R.string.filtered_empty))
         page.data.filter{it.getString("id") !in exclude}.forEach { row ->
             ListItem(modifier=Modifier.fillMaxWidth().clickable{select(row)},headlineContent={Text(isolate(row.getString("displayName")))},supportingContent={
@@ -172,7 +173,7 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
     }
     Text(stringResource(if (isStudent) R.string.student_profile else R.string.guardian_profile),
         Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-    AsyncSurface(value) { record ->
+    AsyncSurface(value,SkeletonShape.Detail) { record ->
         key(record.optInt("revision")) {
             ProfileForm(record, isStudent, new) { input ->
                 val response = model.schoolCommand(requests, path, if (new) "POST" else "PATCH", input)
@@ -361,7 +362,7 @@ fun ChildrenScreen(model: IdentityViewModel,
             if (error.status in listOf(401,403,404)) AsyncState.Forbidden() else AsyncState.Error(retry = { count++ })
         } catch (_: Exception) { AsyncState.Error(retry = { count++ }) }
     }
-    AsyncSurface(state) { records ->
+    AsyncSurface(state,SkeletonShape.Directory) { records ->
         if (records.isEmpty()) Text(stringResource(R.string.empty))
         // Keep access to locally stored drafts, which is not a family-finance shortcut.
         openOffline?.let{open->

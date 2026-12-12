@@ -262,7 +262,7 @@ private fun AdminHome(
         HomeUpdates(model,language,refresh,news)
         val upcoming=scheduleRead("/events?month="+today.take(7)+"&limit=60",refresh,model::records)
         DashboardPanel{
-            AsyncSurface(upcoming){rows->
+            AsyncSurface(upcoming,SkeletonShape.Card){rows->
                 rows.filter{item->
                     val timing=item.optJSONObject("timing")
                     val end=timing?.optJSONObject("end")?:timing?.optJSONObject("start")
@@ -342,7 +342,7 @@ fun AdminTasksScreen(model:IdentityViewModel,open:(WorkQueueSelection)->Unit,clo
 private fun TeacherHome(model: IdentityViewModel, attendance: (String,String?)->Unit, schedule:(String?)->Unit, language:String, refresh:Int) {
     val assignments = scheduleRead("/me/teaching",refresh,model::records)
     val suffix = if (language == "de") "De" else "Ar"
-    AsyncSurface(assignments) { rows ->
+    AsyncSurface(assignments,SkeletonShape.Records) { rows ->
         val primaryClasses = rows.filter { it.getString("kind") == "primary" }.map { it.getString("classId") }.toSet()
         HomeSchedule(model,null,schedule,language,refresh) { lesson,date ->
             if (lesson.getString("classId") in primaryClasses) attendance(lesson.getString("classId"),date)
@@ -376,7 +376,7 @@ private fun GuardianHome(
     schedule:(String?)->Unit, language:String, refresh:Int, openUpdates:()->Unit,
 ) {
     val children = scheduleRead("/me/children?limit=100",refresh,model::records)
-    AsyncSurface(children) { rows ->
+    AsyncSurface(children,SkeletonShape.Home) { rows ->
         val child = rows.find { it.getString("id") == chosen } ?: rows.firstOrNull()
         if (child == null) Text(stringResource(R.string.empty))
         else {
@@ -519,7 +519,7 @@ private fun HomeUpdates(model:IdentityViewModel,language:String,refresh:Int,open
         Text(stringResource(R.string.comms_feed),style=MaterialTheme.typography.titleMedium)
         TextButton(onClick=open){Text(if(language=="de")"Alle ansehen" else "عرض الكل")}
     }
-    AsyncSurface(records){rows->
+    AsyncSurface(records,SkeletonShape.Card){rows->
         if(rows.isEmpty())Text(if(language=="de")"Keine aktuellen Einträge." else "لا توجد مستجدات حاليًا.",style=MaterialTheme.typography.bodySmall)
         else DashboardPanel{
             rows.take(2).forEachIndexed{index,item->

@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.SkeletonRegion
 import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.runtime.key
 import android.net.Uri
@@ -183,13 +184,15 @@ private fun ReportResults(
     HorizontalDivider()
     Text(stringResource(R.string.finance_report_statement), style = MaterialTheme.typography.titleLarge)
     if (data.getBoolean("canExport")) ExportStatement(model, asOf, query)
-    academicPages(model, "/finance/reports/statement?limit=25&$query", version) { rows ->
-        if(rows.isNotEmpty())PolishGroup {
-            rows.forEachIndexed { index, row ->
-                if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
-                key(row.getString("kind"),row.getString("id")) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                        ReportLine(row, openInvoice, openReceipt, if (filters.student == null) ({ id -> focus(filters.copy(student = id)) }) else null)
+    SkeletonRegion(SkeletonShape.Records) {
+        academicPages(model, "/finance/reports/statement?limit=25&$query", version) { rows ->
+            if(rows.isNotEmpty())PolishGroup {
+                rows.forEachIndexed { index, row ->
+                    if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                    key(row.getString("kind"),row.getString("id")) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            ReportLine(row, openInvoice, openReceipt, if (filters.student == null) ({ id -> focus(filters.copy(student = id)) }) else null)
+                        }
                     }
                 }
             }

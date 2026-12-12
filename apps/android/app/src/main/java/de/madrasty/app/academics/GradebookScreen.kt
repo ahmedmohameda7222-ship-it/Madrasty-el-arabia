@@ -1,5 +1,7 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.SkeletonRegion
+import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -110,7 +112,7 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
         else{
             de.madrasty.app.ui.ActiveTask()
             val record=academicRead("/academics/homework/$id",version){model.timetableObject(it)}
-            AsyncSurface(record){item->
+            AsyncSurface(record,SkeletonShape.Roster){item->
                 key(id) {
                     GradeRoster(model, item, language, version, Modifier.weight(1f), exit) { requestExit { openHomework(id) } }
                 }
@@ -123,7 +125,7 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
 private fun GradingInbox(model:IdentityViewModel,language:String,version:Int,open:(String)->Unit){
     var classId by remember{mutableStateOf<String?>(null)}
     val choices=academicRead("/academics/offerings",version){model.records(it)}
-    AsyncSurface(choices){items->
+    AsyncSurface(choices,SkeletonShape.Records){items->
         val rooms=items.filter{it.optBoolean("canGrade")}.distinctBy{it.getString("classId")}
         FilterChip(classId==null,onClick={classId=null},label={Text(stringResource(R.string.gradebook_all_classes))})
         rooms.forEach{room->
@@ -132,16 +134,18 @@ private fun GradingInbox(model:IdentityViewModel,language:String,version:Int,ope
         }
     }
     val filter=classId?.let{"&classId=$it"}.orEmpty()
-    academicPages(model,"/academics/grading?limit=25$filter",version){items->
-        if(items.isNotEmpty())PolishGroup {
-            items.forEachIndexed { index, entry ->
-                if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
-                PolishRow(
-                    title=isolate(entry.getString("title")),
-                    subtitle=isolate(entry.getString("classCode"))+" · "+isolate(entry.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")),
-                    trailing={GradedCount(language,entry.getInt("graded"),entry.getInt("total"))},
-                    onClick={open(entry.getString("homeworkId"))},
-                )
+    SkeletonRegion(SkeletonShape.Queue) {
+        academicPages(model,"/academics/grading?limit=25$filter",version){items->
+            if(items.isNotEmpty())PolishGroup {
+                items.forEachIndexed { index, entry ->
+                    if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                    PolishRow(
+                        title=isolate(entry.getString("title")),
+                        subtitle=isolate(entry.getString("classCode"))+" · "+isolate(entry.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")),
+                        trailing={GradedCount(language,entry.getInt("graded"),entry.getInt("total"))},
+                        onClick={open(entry.getString("homeworkId"))},
+                    )
+                }
             }
         }
     }
@@ -189,29 +193,31 @@ private fun GradeRoster(
             TextButton(onClick = openHomework) { Text(stringResource(R.string.gradebook_homework)) }
             TextButton(onClick={updated++;count=null}){Text(stringResource(R.string.curriculum_refresh))}
             count?.let{GradedCount(language,it.first,it.second)}
-            academicPages(model,"$path?limit=35",version+updated){rows->
-                rows.forEach{row->
-                    val student=row.getString("studentId")
-                    key(student){
-                        val draft=drafts[student]
-                        HorizontalDivider()
-                        TeacherGradeIdentity(
-                            name=row.getString("studentName"),
-                            number=row.getString("studentNumber"),
-                            scoreText=formatHomeworkMark(language,gradeNumber(row,"score")),
-                            raw=draft?.raw?:scoreDraft(row).raw,
-                            editable=row.getBoolean("canEdit"),
-                        ){choose(student,(draft?:scoreDraft(row)).copy(raw=it))}
-                        if(row.getBoolean("canEdit")){
-                            if(draft?.visible==true)AcademicLongField(R.string.gradebook_reason,draft.reason,500){
-                                choose(student,draft.copy(reason=it))
+            SkeletonRegion(SkeletonShape.Roster) {
+                academicPages(model,"$path?limit=35",version+updated){rows->
+                    rows.forEach{row->
+                        val student=row.getString("studentId")
+                        key(student){
+                            val draft=drafts[student]
+                            HorizontalDivider()
+                            TeacherGradeIdentity(
+                                name=row.getString("studentName"),
+                                number=row.getString("studentNumber"),
+                                scoreText=formatHomeworkMark(language,gradeNumber(row,"score")),
+                                raw=draft?.raw?:scoreDraft(row).raw,
+                                editable=row.getBoolean("canEdit"),
+                            ){choose(student,(draft?:scoreDraft(row)).copy(raw=it))}
+                            if(row.getBoolean("canEdit")){
+                                if(draft?.visible==true)AcademicLongField(R.string.gradebook_reason,draft.reason,500){
+                                    choose(student,draft.copy(reason=it))
+                                }
+                                if(draft!=null&&draft.revision!=row.getInt("revision"))TextButton(onClick={
+                                    choose(student,scoreDraft(row).copy(raw=draft.raw,reason=draft.reason))
+                                }){Text(stringResource(R.string.gradebook_reapply))}
                             }
-                            if(draft!=null&&draft.revision!=row.getInt("revision"))TextButton(onClick={
-                                choose(student,scoreDraft(row).copy(raw=draft.raw,reason=draft.reason))
-                            }){Text(stringResource(R.string.gradebook_reapply))}
+                            problems[student]?.let{Text(stringResource(it))}
+                            GradeIndividually(model,"$path/$student",row,language,exit,{updated++}){choose(student,null);updated++}
                         }
-                        problems[student]?.let{Text(stringResource(it))}
-                        GradeIndividually(model,"$path/$student",row,language,exit,{updated++}){choose(student,null);updated++}
                     }
                 }
             }
@@ -339,7 +345,7 @@ private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject
 @Composable
 private fun GradeHistory(model:IdentityViewModel,path:String,language:String,revision:Int){
     val read=academicRead(path,revision){model.records(it)}
-    AsyncSurface(read){items->
+    AsyncSurface(read,SkeletonShape.Records){items->
         for(entry in items){
             Text(isolate(entry.getString("occurredAt")))
             entry.string("actorName")?.let{Text(isolate(it))}

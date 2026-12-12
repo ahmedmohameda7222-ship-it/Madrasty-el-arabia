@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
@@ -162,7 +163,7 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
                     if (slot == null) TimetableEditor(model,language,null,null,classId,selectedYear,{ classId = it },::saved){ editor = false }
                     else key(slot) {
                         val detail = scheduleRead("/school/timetable/$slot?date=${editDate.orEmpty()}",refresh,model::timetableObject)
-                        AsyncSurface(detail) { record ->
+                        AsyncSurface(detail,SkeletonShape.Detail) { record ->
                             key(record.getInt("revision")) {
                                 TimetableEditor(model,language,record,editDate,classId,selectedYear,{ classId = it },::saved){ editor = false; editId = null }
                             }
@@ -170,7 +171,7 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
                     }
                 }
             }
-            AsyncSurface(week) { data ->
+            AsyncSurface(week,SkeletonShape.Calendar) { data ->
                 WeekRows(data,language,if (persona == Persona.Admin) {
                     { id,occurrence -> editId = id; editDate = occurrence; editor = true }
                 } else null,guardian=persona==Persona.Guardian)

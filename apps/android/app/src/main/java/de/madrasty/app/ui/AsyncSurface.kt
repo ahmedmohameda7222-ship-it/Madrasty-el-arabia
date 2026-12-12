@@ -1,5 +1,7 @@
 package de.madrasty.app.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,10 +61,17 @@ enum class SkeletonShape(val rows: Int, val rowHeight: Int) {
     Media(3, 90), Settings(5, 56)
 }
 
+private val LocalSkeletonShape = compositionLocalOf { SkeletonShape.Generic }
+
+@Composable
+internal fun SkeletonRegion(shape: SkeletonShape, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalSkeletonShape provides shape, content=content)
+}
+
 @Composable
 fun <T> AsyncSurface(state: AsyncState<T>, shape: SkeletonShape? = null, content: @Composable (T) -> Unit) {
     when (state) {
-        is AsyncState.InitialLoading -> ColdLoad(shape ?: state.shape)
+        is AsyncState.InitialLoading -> ColdLoad(shape ?: state.shape.takeUnless { it == SkeletonShape.Generic } ?: LocalSkeletonShape.current)
         is AsyncState.Ready -> Unit
         is AsyncState.Refreshing -> DelayedRefresh(state.confirmedAt)
         is AsyncState.Empty -> Notice(

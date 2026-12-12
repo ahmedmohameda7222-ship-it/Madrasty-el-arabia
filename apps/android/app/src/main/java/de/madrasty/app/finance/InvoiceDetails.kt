@@ -1,5 +1,7 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.SkeletonRegion
+import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,7 +63,7 @@ internal fun InvoiceDetails(
         if (id != null) {
             var refresh by remember(id) { mutableIntStateOf(0) }
             val details = academicRead("/finance/invoices/$id", model.attendanceNetworkRevision + refresh) { model.financeObject(it) }
-            AsyncSurface(details) { item ->
+            AsyncSurface(details,SkeletonShape.Detail) { item ->
                 InvoiceDocument(model, item, thread, receipt, payment)
                 key(item.getInt("revision")) { InvoiceCorrectionPanel(model, item, open) { refresh++ } }
             }
@@ -100,26 +102,28 @@ private fun InvoiceList(model: IdentityViewModel, student: String?, period: Stri
         if (validBillingMonth(month)) append("&period=").append(month)
         if (state.isNotEmpty()) append("&state=").append(state)
     }
-    academicPages(model, "/finance/invoices?limit=25$filter", model.attendanceNetworkRevision) { rows ->
-        if (model.session?.actor?.persona == Persona.Guardian && rows.isNotEmpty()) {
-            PolishGroup {
-                rows.forEachIndexed { index, item ->
-                    if (index > 0) HorizontalDivider()
-                    ParentInvoiceRow(item){val id=item.getString("id");if(openFromList!=null)openFromList(id,selectedStudent,month.takeIf(::validBillingMonth),state)else open(id)}
+    SkeletonRegion(SkeletonShape.Records) {
+        academicPages(model, "/finance/invoices?limit=25$filter", model.attendanceNetworkRevision) { rows ->
+            if (model.session?.actor?.persona == Persona.Guardian && rows.isNotEmpty()) {
+                PolishGroup {
+                    rows.forEachIndexed { index, item ->
+                        if (index > 0) HorizontalDivider()
+                        ParentInvoiceRow(item){val id=item.getString("id");if(openFromList!=null)openFromList(id,selectedStudent,month.takeIf(::validBillingMonth),state)else open(id)}
+                    }
                 }
-            }
-        } else for (item in rows) {
-            HorizontalDivider()
-            val stateLabel = invoiceStates.getValue(item.getString("state"))
-            FinanceRecordRow(
-                title = isolate(item.getString("studentName")),
-                subtitle = isolate(item.getString("period")) + " · " + isolate(item.getString("invoiceNumber")),
-                amount = financeMoney(item.getLong("balanceMinor").takeIf { it > 0L } ?: item.getLong("totalMinor"), item.getString("currency")),
-                status = stringResource(stateLabel),
-                onClick = { open(item.getString("id")) },
-            )
-            if (payment != null && item.getLong("balanceMinor") > 0L && item.getString("state") != "cancelled") {
-                TextButton(onClick = { payment(item.getString("id")) }) { Text(stringResource(R.string.receipt_record)) }
+            } else for (item in rows) {
+                HorizontalDivider()
+                val stateLabel = invoiceStates.getValue(item.getString("state"))
+                FinanceRecordRow(
+                    title = isolate(item.getString("studentName")),
+                    subtitle = isolate(item.getString("period")) + " · " + isolate(item.getString("invoiceNumber")),
+                    amount = financeMoney(item.getLong("balanceMinor").takeIf { it > 0L } ?: item.getLong("totalMinor"), item.getString("currency")),
+                    status = stringResource(stateLabel),
+                    onClick = { open(item.getString("id")) },
+                )
+                if (payment != null && item.getLong("balanceMinor") > 0L && item.getString("state") != "cancelled") {
+                    TextButton(onClick = { payment(item.getString("id")) }) { Text(stringResource(R.string.receipt_record)) }
+                }
             }
         }
     }

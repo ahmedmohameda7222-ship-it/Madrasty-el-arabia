@@ -1,5 +1,6 @@
 package de.madrasty.app.identity
 
+import de.madrasty.app.ui.SkeletonShape
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -126,7 +127,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
         verticalArrangement=Arrangement.spacedBy(16.dp)) {
         PolishDetailHeader(R.string.profile_title,back)
         Column(Modifier.weight(1f).fillMaxWidth().then(if(editing)Modifier else Modifier.verticalScroll(scroll)),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        AsyncSurface(state){profile->
+        AsyncSurface(state,SkeletonShape.Detail){profile->
             val personal=profile.optJSONObject("guardian") ?: profile.optJSONObject("staff")
             val guardian=profile.optJSONObject("guardian")!=null
             val addressKey=if(guardian)"emergencyAddress" else "address"
@@ -190,7 +191,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
                     }
                     if(session.actor.persona==Persona.Teacher){
                         Text(stringResource(R.string.profile_teaching),style=MaterialTheme.typography.titleMedium)
-                        AsyncSurface(teaching){rows->
+                        AsyncSurface(teaching,SkeletonShape.Records){rows->
                             PolishGroup {
                                 if(rows.isEmpty())Text(stringResource(R.string.profile_no_teaching),Modifier.padding(16.dp))
                                 rows.forEachIndexed{index,row->

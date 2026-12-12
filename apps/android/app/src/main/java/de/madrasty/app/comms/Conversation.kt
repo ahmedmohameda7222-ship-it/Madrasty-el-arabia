@@ -1,5 +1,6 @@
 package de.madrasty.app.comms
 
+import de.madrasty.app.ui.SkeletonShape
 import android.os.SystemClock
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import de.madrasty.app.ui.releaseSchoolDrag
@@ -415,7 +416,7 @@ private fun MessageTimeline(
     }
     val rows=records
     if(rows==null){
-        if(!needsRetry)AsyncSurface<Unit>(AsyncState.InitialLoading()){}
+        if(!needsRetry)AsyncSurface<Unit>(AsyncState.InitialLoading(SkeletonShape.Timeline)){}
         return
     }
     val cursor=before
@@ -642,7 +643,7 @@ private fun SharedChatMediaDialog(model:IdentityViewModel,thread:String,close:()
                 if(failed){
                     Text(stringResource(R.string.generic_error))
                     TextButton(onClick={retry++}){Text(stringResource(R.string.broadcast_refresh))}
-                }else if(current==null){AsyncSurface<Unit>(AsyncState.InitialLoading()){}}
+                }else if(current==null){AsyncSurface<Unit>(AsyncState.InitialLoading(SkeletonShape.Media)){}}
                 else if(current.isEmpty()){Text(stringResource(R.string.chat_shared_media_empty))}
                 else{
                     for(message in current){
