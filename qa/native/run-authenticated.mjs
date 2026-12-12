@@ -21,6 +21,8 @@ import {createPublicationRetryGate} from "./publication-retry-gate.mjs";
 import {createPaymentRetryGate} from "./payment-retry-gate.mjs";
 import {independentPaymentAuthority} from "./payment-retry-authority.mjs";
 import {createContactTextRetryGate} from "./contact-text-retry-gate.mjs";
+import {independentContactTextAuthority} from "./contact-text-retry-authority.mjs";
+import {independentGradeAuthority} from "./grade-save-retry-authority.mjs";
 import {createGradeSaveRetryGate} from "./grade-save-retry-gate.mjs";
 import {createFinanceSummaryRecoveryGate} from "./finance-summary-recovery-gate.mjs";
 import {isolatedFinanceNumericGate} from "./finance-numeric-gate.mjs";
@@ -147,38 +149,55 @@ const gradeFile=stage=>{
   return "files/native-qa-grade-save-retry-"+stage;
 };
 const hasGradeMark=stage=>qaShell("test -f "+gradeFile(stage)).then(()=>true,()=>false);
-async function gradeBarrier(ready,release){
+let gradeAuthority,gradePupil;
+async function gradeBarrier(ready,release,deadline,verifyAuthority){
   assert.ok(await hasGradeMark("armed"),"Isolated Native Gradebook retry was not armed");
+  await verifyAuthority();
+  assert.ok(performance.now()<deadline,"Independent Gradebook read exhausted the held deadline");
   await qaShell("umask 077; touch "+gradeFile(ready));
-  const deadline=Date.now()+45_000;
   do{
-    if(await hasGradeMark(release))return;
-    await delay(150);
-  }while(Date.now()<deadline);
+    if(await hasGradeMark(release)){
+      assert.ok(performance.now()<deadline,"Gradebook release arrived after its held deadline");
+      return;
+    }
+    await delay(100);
+  }while(performance.now()<deadline);
   throw Error("Isolated Gradebook retry phase was not acknowledged");
 }
 const gradeSaveGate=gradeSaveRetry?createGradeSaveRetryGate({
   readTarget:async()=>command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",gradeFile("armed")]),
-  hold:()=>gradeBarrier("held","reject"),
-  retry:()=>gradeBarrier("retry-held","submit"),
+  expectedPupil:()=>gradePupil,
+  hold:(work,deadline)=>gradeBarrier("held","reject",deadline,()=>gradeAuthority.beforeReject(work)),
+  retry:(work,deadline)=>gradeBarrier("retry-held","submit",deadline,()=>gradeAuthority.beforeRetry(work)),
+  beforeResult:work=>gradeAuthority.beforeDelivery(work),
 }):undefined;
-const contactTextStages=["armed","held","reject","retry-held","submit","reaction-target","finished"];
+const contactTextStages=["armed","held","held-frame","reject","rejected-frame","retry-held","submit","reaction-target","finished"];
 const contactTextFile=stage=>{
   assert.ok(contactTextStages.includes(stage));
   return "files/native-qa-text-retry-"+stage;
 };
-let contactTextThread;
+let contactTextThread,contactTextAuthority;
 const hasContactTextMark=stage=>qaShell("test -f "+contactTextFile(stage)).then(()=>true,()=>false);
 async function contactTextBarrier(ready,release){
   assert.ok(await hasContactTextMark("armed"),"Isolated Native text retry was not armed");
+  // Shorter than the app's 15 s OkHttp call timeout. Never let a blocked
+  // same-repository read or timeout count as explicit held rejection.
+  const deadline=performance.now()+11_000;
+  if(ready==="held")await contactTextAuthority.beforeReject();
+  assert.ok(performance.now()<deadline,"Independent text authority exceeded the hold deadline");
   await qaShell("umask 077; touch "+contactTextFile(ready));
-  const deadline=Date.now()+45_000;
   do{
-    if(await hasContactTextMark(release))return;
-    await delay(150);
-  }while(Date.now()<deadline);
-  throw Error("Isolated Native text retry phase was not acknowledged");
+    if(await hasContactTextMark(release)){
+      if(ready==="held")assert.ok(await hasContactTextMark("held-frame"),"Explicit reject preceded a real pending raster");
+      else assert.ok(await hasContactTextMark("rejected-frame"),"Retry preceded a real rejected raster");
+      assert.ok(performance.now()<deadline,"Native text release exceeded the held deadline");
+      return;
+    }
+    await delay(100);
+  }while(performance.now()<deadline);
+  throw Error("Isolated Native text retry phase exceeded its held deadline");
 }
+let contactTextWitness;
 const contactTextGate=contactTextRetry?createContactTextRetryGate({
   thread:()=>contactTextThread,
   holdFirst:()=>contactTextBarrier("held","reject"),
@@ -574,8 +593,8 @@ try{
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
     beforeForward:microphoneOsDenialGate?.beforeForward??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
     observeStatus:(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeAppStatus??observeReportScope,
-    beforeDelivery:paymentRetryGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
-    observeDelivery:paymentRetryGate?.observeDelivery??reportRevokeGate?.observeDelivery,
+    beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery,
+    observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery,
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
   await listen(webProxy,4301);
@@ -658,6 +677,16 @@ try{
     if(contactTextGate){
       contactTextThread=JSON.parse(readFileSync(fixturePath,"utf8")).chat?.thread;
       assert.match(contactTextThread??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+      contactTextAuthority=await independentContactTextAuthority({ca:readFileSync(certificates.ca),
+        run:checked.QA_RUN_ID,password:checked.QA_SEED_PASSWORD,
+        publishableKey:status.PUBLISHABLE_KEY,thread:contactTextThread});
+    }
+    if(gradeSaveGate){
+      gradePupil=JSON.parse(readFileSync(fixturePath,"utf8")).ids?.ahmed;
+      gradeAuthority=await independentGradeAuthority({
+        ca,run:checked.QA_RUN_ID,password:checked.QA_SEED_PASSWORD,
+        publishableKey:status.PUBLISHABLE_KEY,pupil:gradePupil,
+      });
     }
     if(paymentRetryGate){
       // A separate synthetic Admin session is warmed on the host. The
@@ -797,7 +826,8 @@ try{
       if(conversationVertical){
         assert.equal(width,390,"exact signed Native timeline witness is A390");
         assert.equal(conversationWriteAttempts,0,"Conversation pan attempted a write");
-        const rawEvidence=await qaShell("cat "+conversationPanFile);
+        // qaShell coordinates file actions but deliberately discards stdout.
+        const rawEvidence=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",conversationPanFile]);
         assert.ok(rawEvidence.length<=512);
         const {movedDp,settledDp,holdMillis,heldElapsedMs,...state}=JSON.parse(rawEvidence);
         assert.deepEqual(state,{owner:"native-thread-timeline",direction:"older",pointerCount:1,
@@ -835,7 +865,12 @@ try{
       }
       if(contactTextGate){
         assert.ok(await hasContactTextMark("finished"),"Exact Native text retry/reaction UI did not finish");
-        contactTextGate.verifyCompleted();
+        assert.ok(await hasContactTextMark("held-frame")&&await hasContactTextMark("rejected-frame"),
+          "Both exact Native text semantic phase captures are required");
+        contactTextWitness={caseId:"UI-T11-08",width,fixture:"signed-synthetic-text-and-reacted-row",
+          ...contactTextGate.verifyCompleted(),...contactTextAuthority.verify(),
+          heldPendingRaster:true,rejectedVisibleRaster:true,exactUiFinished:true};
+        console.log("Verified bounded independent Native text authority while pending and explicit pending/rejected raster phases.");
         console.log("Verified one isolated Native text rejection, one authoritative send retry and one correctly targeted reaction.");
       }
       if(scopeReadGate){
@@ -862,6 +897,7 @@ try{
       if(gradeSaveGate){
         assert.ok(await hasGradeMark("finished"),"Exact Native Gradebook retry did not finish in the UI");
         gradeSaveGate.verifyCompleted();
+        gradeAuthority.verify();
         console.log("Verified one isolated Native Gradebook rejection, one authoritative retry and no change to the other pupil.");
       }
       if(reportRevokeGate){
@@ -995,9 +1031,18 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account","finance-de-"+(advancedPaymentRetry?"advanced-":"")+"payment-retry-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native payment retry capture");
       }
-      if(contactTextGate)for(const stage of ["held","rejected","reacted"]){
-        const png=readFileSync(join("qa-artifacts/native-account","guardian-de-contact-text-retry-"+stage+".png"));
-        assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native text retry/reaction capture");
+      if(contactTextGate){
+        assert.ok(contactTextWitness);
+        writeFileSync(join("qa-artifacts/native-account","contact-text-retry-witness.json"),JSON.stringify(contactTextWitness));
+      }
+      if(contactTextGate){
+        const digests=new Set();
+        for(const stage of ["held","rejected","reacted"]){
+          const png=readFileSync(join("qa-artifacts/native-account","guardian-de-contact-text-retry-"+stage+".png"));
+          assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native text retry/reaction capture");
+          digests.add(createHash("sha256").update(png).digest("hex"));
+        }
+        assert.equal(digests.size,3,"Native pending, rejected and reacted rasters must all be distinct");
       }
       if(calendarInline){
         assert.ok(calendarInlineWitness);

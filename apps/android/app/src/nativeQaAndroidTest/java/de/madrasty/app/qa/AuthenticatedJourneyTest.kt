@@ -3481,7 +3481,7 @@ class AuthenticatedJourneyTest {
         val args=InstrumentationRegistry.getArguments()
         assertEquals("private-file",args.getString("fixtureMode"))
         assertEquals("contact-text-retry",args.getString("contactTextRetryGate"))
-        val stages=listOf("armed","held","reject","retry-held","submit","reaction-target","finished")
+        val stages=listOf("armed","held","held-frame","reject","rejected-frame","retry-held","submit","reaction-target","finished")
         fun marker(stage:String)=context.filesDir.resolve("native-qa-text-retry-"+stage)
         for(stage in stages)assertFalse(marker(stage).exists())
         val chat=fixture.getJSONObject("chat")
@@ -3581,8 +3581,14 @@ class AuthenticatedJourneyTest {
             }
             stillPending()
             send.performTouchInput{click()}
-            assertEquals(initial.map{it.getString("id")},list().map{it.getString("id")})
+            // The host checks real unchanged provider rows in a separate
+            // signed Guardian session before "held". A request via this
+            // IdentityViewModel would block behind its held POST mutex.
+            stillPending()
+            assertFalse(marker("reject").exists())
             captureProfile("guardian-de-contact-text-retry-held",fullWindow=true)
+            stillPending()
+            assertTrue(marker("held-frame").createNewFile())
             assertTrue(marker("reject").createNewFile())
             waitForText("Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.")
             failureLabel.assertIsDisplayed()
@@ -3595,7 +3601,12 @@ class AuthenticatedJourneyTest {
                 assertEquals(client,nav.chatDrafts.read(thread)?.retry?.id)
             }
             assertTrue(list().none{it.optString("body")==text||it.optString("clientMessageId")==client})
+            failureLabel.assertIsDisplayed()
+            pendingLabel.assertDoesNotExist()
             captureProfile("guardian-de-contact-text-retry-rejected",fullWindow=true)
+            failureLabel.assertIsDisplayed()
+            pendingLabel.assertDoesNotExist()
+            assertTrue(marker("rejected-frame").createNewFile())
 
             tap(retry)
             compose.waitUntil(25_000){marker("retry-held").isFile}
@@ -4429,7 +4440,8 @@ class AuthenticatedJourneyTest {
             field(searchLabel).assertTextContains(familyName,substring=true)
             clickWorkflowControl("finance-family-$family",familyName,scroll=true)
             }else{
-                assertBillingMonth(month)
+                // This clean caller has not selected a year/month yet.
+                chooseBillingMonth(month,month)
                 fill(searchLabel,familyName)
                 click("Suchen")
                 clickWorkflowControl("finance-family-$family",familyName,scroll=true)

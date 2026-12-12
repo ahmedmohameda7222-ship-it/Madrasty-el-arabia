@@ -7,7 +7,7 @@ const app="https://127.0.0.1:4301";
 const paymentMinor=1234;
 
 // No raw responses, tokens, account labels or invoice IDs are returned/logged.
-function boundedJson(url,{ca,method="GET",headers={},body,limit=2500}){
+export function boundedJson(url,{ca,method="GET",headers={},body,limit=2500}){
   return new Promise((resolve,reject)=>{
     const wire=body===undefined?undefined:JSON.stringify(body);
     const handle=request(url,{ca,method,headers:wire?{...headers,"content-type":"application/json","content-length":Buffer.byteLength(wire)}:headers},res=>{

@@ -208,6 +208,7 @@ export function androidMatrix(kind){
   const customInvoiceReviewEdit=[{width:390,journey:optionalNativeJourneys.customInvoiceReviewEdit}];
   if(kind==='custom-invoice-review-edit-390')return {include:customInvoiceReviewEdit};
   if(kind==='inbox-conversation-invoice')return {include:[...inboxRootReselect,...conversationVertical,...customInvoiceReviewEdit]};
+  if(kind==='native-authority-replays')return {include:[...contactTextRetry,...individualGradeSaveRetry,...conversationVertical,...customInvoiceReviewEdit]};
   if(kind==='conversation-grade-calendar-writes')return {include:[...conversationVertical,...individualGradeSaveRetry,...publicationRetry]};
   const authHomePull=systemProfileBack.map(row=>({...row,variant:'home-pull-authenticated'}));
   if(kind==='home-pull-authenticated')return {include:authHomePull};

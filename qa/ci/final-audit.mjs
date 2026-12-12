@@ -11,6 +11,7 @@ import {closeCurrentStaffCancel} from './case-group-staff-cancel.mjs';
 import {closeCurrentFinanceNetwork} from './evidence-finance-network-final.mjs';
 import {closeCurrentInboxArchive} from './evidence-inbox-archive-final.mjs';
 import {closeCurrentPaymentRetry} from './evidence-payment-retry-final.mjs';
+import {closeCurrentMessageRetry} from './evidence-message-retry-final.mjs';
 import {closeCurrentCalendarFocus} from './evidence-calendar-focus-final.mjs';
 import {closeCurrentCleanTabContext} from './evidence-clean-tab-context-final.mjs';
 
@@ -86,6 +87,11 @@ if(process.env.QA_FINAL_CURRENT_CLEAN_TAB_CONTEXT==='1'){
 if(process.env.QA_FINAL_CURRENT_CALENDAR_FOCUS==='1'){
   assert.equal(process.argv[2],'require','historical report cannot query current Calendar focus proof');
   addCurrent(await closeCurrentCalendarFocus({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
+}
+if(process.env.QA_FINAL_CURRENT_MESSAGE_RETRY==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current Message Retry proof');
+  addCurrent(await closeCurrentMessageRetry({candidate,branch:process.env.GITHUB_REF_NAME,
     runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
 }
 const result=checkCandidateEvidence({candidate,inventory,records,

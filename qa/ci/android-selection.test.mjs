@@ -367,7 +367,7 @@ test('Native scope probe binds one existing promoted role and measures actual re
   assert.deepEqual(rows,[{width:390,journey:'nativePromotedTeacherSwitchesAdminAndReturnsToTeaching',variant:'held-teacher-read'}]);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_SCOPE_VARIANT,/matrix\.variant.*held-teacher-read/);
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
-  assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery/);
+  assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?gradeSaveGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery/);
   assert.match(runner,/observeCompletedDelivery:scopeReadGate\?\.observeDelivery/);
   assert.match(runner,/if\(scopeReadGate\)\{\s*const outcome=scopeReadGate\.verifyCompleted\(\)/);
 });
@@ -380,7 +380,7 @@ test('Compose Inbox ends one isolated gesture lane without replacing the origina
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull-wide\).*matrix inbox-pull.*width==390.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_INBOX_VARIANT,/matrix\.variant == 'inbox-pull'/);
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
-  assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery\?\?inboxProbe\?\.beforeDelivery/);
+  assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?gradeSaveGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery\?\?inboxProbe\?\.beforeDelivery/);
   assert.match(runner,/inboxProbe\?\.verifyCompleted\(\)/);
 });
 
@@ -908,4 +908,11 @@ test('Actual OS microphone denial pilot selects only ungranted A390 device permi
   const desired=[{width:390,journey:'uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft'}];
   assert.deepEqual(androidMatrix('microphone-os-denial-390').include,desired);
   assert.deepEqual(androidMatrix('authenticated-full').include.filter(row=>row.journey===desired[0].journey),desired);
+});
+
+test('Scoped authoritativeness replay runs only the six specific red Native sources',()=>{
+  const desired=[...androidMatrix('late-auth-contact-text-both').include,...androidMatrix('individual-grade-save-retry').include,
+    ...androidMatrix('conversation-vertical-390').include,...androidMatrix('custom-invoice-review-edit-390').include];
+  assert.deepEqual(androidMatrix('native-authority-replays').include,desired);
+  assert.equal(desired.length,6);
 });

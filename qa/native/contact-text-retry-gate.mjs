@@ -5,7 +5,7 @@ const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 // Scope the test to the exact known synthetic thread; observe only method,
 // URL and upstream HTTP status. No message content, command key, or credentials.
 export function createContactTextRetryGate({thread,holdFirst,holdRetry,reactionTarget}){
-  let sends=0,rejected=false,forwarded=false,reactions=0,invalid=false;
+  let sends=0,heldAttempts=0,rejected=false,forwarded=false,reactions=0,invalid=false;
   const sendStatuses=[],reactionStatuses=[];
   let expectedReaction;
   const messagePath=()=>{
@@ -20,11 +20,13 @@ export function createContactTextRetryGate({thread,holdFirst,holdRetry,reactionT
         sends++;
         if(sends===1){
           await holdFirst();
+          heldAttempts++;
           rejected=true;
           throw Error("Isolated first text send rejected before forwarding");
         }
         if(sends===2&&rejected){
           await holdRetry();
+          heldAttempts++;
           forwarded=true;
           return;
         }
@@ -52,6 +54,10 @@ export function createContactTextRetryGate({thread,holdFirst,holdRetry,reactionT
       assert.deepEqual(sendStatuses,[201],"Expected exactly one actual text send result");
       assert.equal(reactions,1,"Expected exactly one targeted reaction");
       assert.deepEqual(reactionStatuses,[200],"Expected exactly one actual targeted reaction result");
+      assert.equal(heldAttempts,2,"Both text attempts must have been observed held");
+      return {attempts:sends,heldAttempts,preForwardRejections:Number(rejected),
+        forwardedSends:Number(forwarded),sendStatuses:[...sendStatuses],targetedReactionWrites:reactions,
+        reactionStatuses:[...reactionStatuses]};
     },
   };
 }

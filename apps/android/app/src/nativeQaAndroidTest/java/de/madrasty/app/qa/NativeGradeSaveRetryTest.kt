@@ -115,10 +115,18 @@ class NativeGradeSaveRetryTest {
             val pupil=fixture.getJSONObject("ids").getString("ahmed")
             val target=baseline.getValue(pupil)
             val number=target.getString("studentNumber")
-            val numbers=baseline.values.map{isolate(it.getString("studentNumber"))}.toSet()
-            val scoreInputs=hasSetTextAction() and numbers.map{hasContentDescription(it,substring=false)}
-                .reduce{left,right->left or right}
+            val orderedRoster=rows("$path?limit=35")
+            assertEquals(baseline.keys,orderedRoster.map{it.getString("studentId")}.toSet())
+            val position=orderedRoster.indexOfFirst{it.getString("studentId")==pupil}
+            assertTrue(position in 0..1)
             val targetScore=hasSetTextAction() and hasContentDescription(isolate(number),substring=false)
+            val feedbackField=hasSetTextAction() and hasText("Rückmeldung",substring=false)
+            fun rosterStage(name:String,opener:SemanticsMatcher){
+                android.util.Log.i("NativeGradeRetryQa",
+                    "stage=$name openers="+compose.onAllNodes(opener).fetchSemanticsNodes().size+
+                        " targetScores="+compose.onAllNodes(targetScore).fetchSemanticsNodes().size+
+                        " feedback="+compose.onAllNodes(feedbackField).fetchSemanticsNodes().size)
+            }
             fun unchanged(){
                 val actual=authority()
                 assertEquals(baseline.keys,actual.keys)
@@ -134,17 +142,28 @@ class NativeGradeSaveRetryTest {
             tap(exact(hasClickAction() and hasText(title,substring=true)),scroll=true)
             compose.waitUntil(20_000){navigation.page==WorkspacePage.Gradebook(work)}
             val opener=clickable("Einzelbewertung")
-            compose.waitUntil(20_000){
-                compose.onAllNodes(opener).fetchSemanticsNodes().size==2&&
-                    compose.onAllNodes(scoreInputs).fetchSemanticsNodes().size==2
+            var stage="roster-openers"
+            val editedScore:SemanticsNodeInteraction
+            val feedback:SemanticsNodeInteraction
+            try{
+                compose.waitUntil(20_000){compose.onAllNodes(opener).fetchSemanticsNodes().size==2}
+                stage="target-roster-score"
+                val rosterScore=exact(targetScore).fetchSemanticsNode().id
+                stage="individual-touch"
+                tap(compose.onAllNodes(opener)[position],scroll=true)
+                stage="individual-feedback"
+                feedback=exact(feedbackField)
+                stage="individual-target-score"
+                // The targeted score is the distinct newly rendered editable
+                // node for the same provider-confirmed pupil, never the bulk row.
+                val individualScore=targetScore and SemanticsMatcher("distinct inline score"){it.id!=rosterScore}
+                editedScore=exact(individualScore)
+                rosterStage("target-editor-ready",opener)
+            }catch(problem:Throwable){
+                rosterStage(stage,opener)
+                runCatching{capture("blocked-"+stage)}
+                throw problem
             }
-            val rosterScore=exact(targetScore).fetchSemanticsNode().id
-            val position=compose.onAllNodes(scoreInputs).fetchSemanticsNodes().indexOfFirst{it.id==rosterScore}
-            check(position in 0..1)
-            tap(compose.onAllNodes(opener)[position],scroll=true)
-            compose.waitUntil(20_000){compose.onAllNodes(targetScore).fetchSemanticsNodes().size==2}
-            val editedScore=compose.onAllNodes(targetScore).onLast()
-            val feedback=exact(hasSetTextAction() and hasText("Rückmeldung",substring=false))
             val staged="Synthetische Rückmeldung für Wiederholung"
             tap(editedScore,scroll=true)
             editedScore.performTextInput("7")
@@ -169,7 +188,7 @@ class NativeGradeSaveRetryTest {
             waitMark("held")
             pending()
             exact(hasText("Speichern",substring=false)).performTouchInput{click()}
-            unchanged()
+            // The outside signed Teacher already verified provider rows before the held marker.
             capture("held")
             mark("reject")
             exact(rejected).assertIsDisplayed()
@@ -182,7 +201,8 @@ class NativeGradeSaveRetryTest {
             tap(exact(save),scroll=true)
             waitMark("retry-held")
             pending()
-            unchanged()
+            // The second held marker follows a fresh independent provider read.
+            // The runner verifies the committed grade before allowing the real 200 through.
             mark("submit")
             exact(saved).performScrollTo().assertIsDisplayed()
             compose.onAllNodes(cancel).assertCountEquals(0)
