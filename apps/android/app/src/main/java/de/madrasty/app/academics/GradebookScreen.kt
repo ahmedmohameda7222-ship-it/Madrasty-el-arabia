@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -306,6 +308,8 @@ private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject
         }){Text(stringResource(R.string.gradebook_individual))}
         else{
             de.madrasty.app.ui.ActiveTask()
+            val focusManager=LocalFocusManager.current
+            val keyboard=LocalSoftwareKeyboardController.current
             ScoreField(R.string.homework_score, draft.score.raw, modifier=Modifier.heightIn(min=48.dp), studentNumber = row.getString("studentNumber")) {editor=draft.copy(score=draft.score.copy(raw=it))}
             AcademicLongField(R.string.homework_feedback,draft.raw,3000){editor=draft.copy(raw=it)}
             if(draft.score.visible)AcademicLongField(R.string.gradebook_reason,draft.score.reason,500){
@@ -316,6 +320,10 @@ private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject
             val scoreChanged=proposedScore!=draft.score.previous
             val feedbackChanged=feedback!=draft.previous
             SchoolSubmit(draft.score.valid&&(scoreChanged||feedbackChanged),success=null){
+                // Save is an explicit end to text entry. Do not leave an
+                // editor focused where it can reopen the IME over pending actions.
+                focusManager.clearFocus()
+                keyboard?.hide()
                 val body=JSONObject().put("revision",draft.score.revision)
                 if(scoreChanged)body.put("score",proposedScore?:JSONObject.NULL)
                 if(feedbackChanged)body.put("feedback",feedback?:JSONObject.NULL)

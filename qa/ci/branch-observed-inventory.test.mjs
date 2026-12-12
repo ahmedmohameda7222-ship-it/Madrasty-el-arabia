@@ -7,7 +7,7 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
   assert.deepEqual(Object.fromEntries(Object.entries(report.groups).map(([group,value])=>[group,value.total])),{
     cases:130,bindings:276,scenes:250,regions:181,visual:16,gates:6,
   });
-  assert.equal(report.groups.cases.counts['branch-closed'],15);
+  assert.equal(report.groups.cases.counts['branch-closed'],17);
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T07-01')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T03-09')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T02-02')?.status,'branch-closed');
@@ -33,12 +33,12 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T04-05')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T04-10')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T04-03')?.status,'branch-closed');
-  for(const id of ['UI-T06-06']){
-    assert.equal(report.groups.cases.rows.find(row=>row.id===id)?.status,'partial');
-    assert.equal(report.exactGaps.find(row=>row.id===id)?.status,'known-missing-verification');
+  for(const id of ['UI-T02-03','UI-T06-06']){
+    assert.equal(report.groups.cases.rows.find(row=>row.id===id)?.status,'branch-closed');
+    assert.equal(report.exactGaps.some(row=>row.id===id),false);
   }
-  assert.equal(report.groups.cases.counts.partial,43);
-  assert.equal(report.groups.cases.counts.unreconciled,70);
+  assert.equal(report.groups.cases.counts.partial,42);
+  assert.equal(report.groups.cases.counts.unreconciled,69);
   assert.equal(report.observationOnly,true);
 });
 test('unknown, repeated or mislabeled IDs cannot be silently included in observed evidence',()=>{

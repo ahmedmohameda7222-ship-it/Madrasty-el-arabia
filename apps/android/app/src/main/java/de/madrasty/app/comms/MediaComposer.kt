@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaDataSource
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -71,6 +73,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import de.madrasty.app.BuildConfig
 import de.madrasty.app.R
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
@@ -365,8 +368,21 @@ private class VoicePlayer {
     fun stop(){val old=device;device=null;prepared=false;old?.release()}
 }
 
+// Optional read-only instrumentation of actual player/device properties and
+// commands emitted by the actual Canvas. Never bypass the viewer's secure
+// window or expose user identity, paths, buffer contents, or audio samples.
+internal interface NativeVoicePlaybackObservation {
+    fun playing(atMs:Long,actualMs:Int,durationMs:Int)
+    fun canvas(atMs:Long,positionMs:Int,durationMs:Int,played:Int,bars:Int,
+               lowHeight:Float,highHeight:Float,playedAlpha:Float,mutedAlpha:Float)
+    fun stopped(atMs:Long)
+}
+
+internal val LocalNativeVoicePlaybackObservation=staticCompositionLocalOf<NativeVoicePlaybackObservation?>{null}
+
 @Composable
 private fun VoicePreview(bytes:ByteArray){
+    val observation=if(BuildConfig.DEBUG)LocalNativeVoicePlaybackObservation.current else null
     val player=remember(bytes){VoicePlayer()}
     var waveform by remember(bytes){mutableStateOf<VoiceWaveform?>(null)}
     LaunchedEffect(bytes){waveform=withContext(Dispatchers.Default){voiceWaveform(bytes)}}
@@ -378,7 +394,12 @@ private fun VoicePreview(bytes:ByteArray){
     LaunchedEffect(player,playing,seeking){
         while(playing&&!seeking){
             if(player.prepared)player.device?.let{device->
-                runCatching{device.currentPosition}.getOrNull()?.let{positionMs=it}
+                runCatching{device.currentPosition}.getOrNull()?.let{
+                    positionMs=it
+                    if(observation!=null)runCatching{
+                        if(device.isPlaying)observation.playing(SystemClock.elapsedRealtime(),it,device.duration)
+                    }
+                }
             }
             delay(100)
         }
@@ -395,11 +416,25 @@ private fun VoicePreview(bytes:ByteArray){
         val color=MaterialTheme.colorScheme.primary
         Canvas(Modifier.fillMaxWidth().height(40.dp)){
             val step=size.width/wave.bars.size
+            var lit=0
+            var low=0f
+            var high=0f
+            var litAlpha=0f
+            var unlitAlpha=0f
             wave.bars.forEachIndexed{index,level->
                 val h=maxOf(2.dp.toPx(),level*size.height*.9f)
                 val x=(index+.5f)*step
-                drawLine(if(index.toFloat()/wave.bars.size<positionMs.toFloat()/durationMs.coerceAtLeast(1))color else color.copy(alpha=.45f),Offset(x,(size.height-h)/2),Offset(x,(size.height+h)/2),strokeWidth=minOf(3.dp.toPx(),step*.65f),cap=StrokeCap.Round)
+                val played=index.toFloat()/wave.bars.size<positionMs.toFloat()/durationMs.coerceAtLeast(1)
+                val tint=if(played)color else color.copy(alpha=.45f)
+                drawLine(tint,Offset(x,(size.height-h)/2),Offset(x,(size.height+h)/2),strokeWidth=minOf(3.dp.toPx(),step*.65f),cap=StrokeCap.Round)
+                if(observation!=null){
+                    if(played){lit++;litAlpha=tint.alpha}else unlitAlpha=tint.alpha
+                    if(index in 4..15)low+=h
+                    if(index in 24..35)high+=h
+                }
             }
+            observation?.canvas(SystemClock.elapsedRealtime(),positionMs,durationMs,lit,wave.bars.size,
+                low/12f,high/12f,litAlpha,unlitAlpha)
         }
         if(durationMs>0){
             Slider(
@@ -421,8 +456,10 @@ private fun VoicePreview(bytes:ByteArray){
         Text(isolate(voiceTime(positionMs/1000.0)+" / "+voiceTime(wave.duration)),style=MaterialTheme.typography.labelSmall)
     }
     TextButton(onClick={
-        if(playing){player.stop();playing=false;seeking=false;positionMs=0}
-        else{
+        if(playing){
+            player.stop();playing=false;seeking=false;positionMs=0
+            observation?.stopped(SystemClock.elapsedRealtime())
+        }else{
             failed=false
             try{
                 val device=MediaPlayer()

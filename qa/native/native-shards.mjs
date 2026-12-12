@@ -57,6 +57,7 @@ export const optionalNativeJourneys=Object.freeze({
   releaseVersionMandatory:"uiT1205NativeMandatoryUpdateGatesActualLocalizedSignIn",
   distinctGuardianSwitch:"uiT0407_nativeDistinctGuardianSwitchDoesNotRestorePreviousPrivateScope",
   guardianBrowseAnchor:"uiT0402GuardianKinderKeepsActualAnchorAndKeyboardFocusAcrossCleanTabs",
+  knownVoicePlayback:"uiT1109NativeSignedVoiceKnownDurationTracksActualPlayback",
   microphoneOsDenial:"uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft",
   savedImportEditCommit:"uiT0606NativeImportMappingEditCommitsExactReviewedRevision",
   savedImportResume:"uiT0606NativeSavedImportResumesWithoutWrites",
@@ -146,6 +147,7 @@ export function nativeTestClass(name){
     return "de.madrasty.app.qa.NativeReleaseVersionGateTest";
   if(name===optionalNativeJourneys.distinctGuardianSwitch)return "de.madrasty.app.qa.NativeAccountSwitchIsolationTest";
   if(name===optionalNativeJourneys.guardianBrowseAnchor)return "de.madrasty.app.qa.NativeGuardianBrowseAnchorTest";
+  if(name===optionalNativeJourneys.knownVoicePlayback)return "de.madrasty.app.qa.NativeKnownVoicePlaybackTest";
   if(name===optionalNativeJourneys.microphoneOsDenial)return "de.madrasty.app.qa.NativeMicrophonePermissionDenialTest";
   if(name===optionalNativeJourneys.savedImportEditCommit)return "de.madrasty.app.qa.NativeImportMappingCommitTest";
   if(name===optionalNativeJourneys.savedImportResume)return "de.madrasty.app.qa.NativeSavedImportResumeTest";

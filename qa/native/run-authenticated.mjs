@@ -55,7 +55,7 @@ if(nativeG5){
   if(event==="push"){
     const input=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
     assert.equal(input.after,process.env.GITHUB_SHA);
-    assert.equal(input.head_commit?.message,"V3_ANDROID_G5_NUMERIC_AND_NEWS");
+    assert.ok(["V3_ANDROID_G5_NUMERIC_AND_NEWS","V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE"].includes(input.head_commit?.message));
   }
 }
 const g5Guard=nativeG5?createG5PreflightGuard():undefined;
@@ -517,6 +517,20 @@ const observeConversationVertical=conversationVertical?({method,url})=>{
     throw Error("Real Native vertical pan must remain read-only");
   }
 }:undefined;
+const knownVoicePlayback=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.knownVoicePlayback;
+let knownVoiceTarget;
+let knownVoiceReads=0,knownVoiceWrites=0;
+const knownVoiceGate=knownVoicePlayback?{
+  beforeForward({method,url}){
+    if(knownVoiceTarget&&/^\/api\/v1\/threads(?:[/?]|$)/.test(url)&&!["GET","HEAD","OPTIONS"].includes(method)){
+      knownVoiceWrites++;
+      throw Error("Native playback journey must not write to threads");
+    }
+  },
+  observeStatus({method,url,status}){
+    if(knownVoiceTarget&&method==="GET"&&status===200&&url===knownVoiceTarget.endpoint)knownVoiceReads++;
+  },
+}:undefined;
 const checkMicrophoneOsDenial=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.microphoneOsDenial;
 let osDenialThread;
 let osDenialWrites=0;
@@ -718,8 +732,8 @@ const instrument=(selector)=>new Promise((resolve,reject)=>{
   child.once("close",(code,signal)=>code===0&&!overflow?resolve(output):reject(Error("Android instrumentation transport failed: "+(code??signal))));
 });
 const listen=(proxy,port)=>new Promise((resolve,reject)=>proxy.once("error",reject).listen(port,"127.0.0.1",resolve));
-const read=(url,ca)=>new Promise((resolve,reject)=>{
-  const request=get(url,{ca,timeout:5000},response=>{
+const read=(url,ca,timeout=5000)=>new Promise((resolve,reject)=>{
+  const request=get(url,{ca,timeout,...(timeout>5000?{signal:AbortSignal.timeout(timeout)}:{})},response=>{
     let body="";
     response.setEncoding("utf8");
     response.on("data",chunk=>{body+=chunk;if(body.length>128_000)response.destroy(Error("Oversized response"));});
@@ -816,8 +830,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    beforeForward:observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery,
@@ -831,10 +845,17 @@ try{
     if(!ready)await delay(2000);
   }
   assert.ok(ready,"Native HTTPS application unavailable");
-  const config=await read(webOrigin+"/api/v1/auth/config",ca);
+  if(nativeG5)console.log("Native G5 setup: awaiting the real loopback TLS auth-config route before fixture seeding.");
+  // The G5-only initial route may compile alongside two pinned APK builds
+  // on a cold hosted runner. This is setup only, outside either trial.
+  const config=await read(webOrigin+"/api/v1/auth/config",ca,nativeG5?30_000:5000).catch(error=>{
+    if(!nativeG5)throw error;
+    throw new Error("Native G5 setup: loopback TLS auth-config read failed before fixture seeding",{cause:error});
+  });
   assert.equal(config.status,200);
   const payload=JSON.parse(config.body).data;
   assert.ok(payload.origin===authOrigin&&payload.publishableKey===status.PUBLISHABLE_KEY,"Actual auth/config does not advertise the isolated TLS provider");
+  if(nativeG5)console.log("Native G5 setup: signed provider config verified; beginning existing authorized fixture seed.");
   if(process.env.QA_NATIVE_VOICE_BROWSER){
     const browser=process.env.QA_NATIVE_VOICE_BROWSER;
     assert.ok(["chromium","webkit"].includes(browser),"Supported browser only");
@@ -916,10 +937,19 @@ try{
     }
   }else{
   if(direct){
-    const seed=run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);
+    const seed=run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],
+      knownVoicePlayback?{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca}:seedEnv);
     const outcomes=await Promise.allSettled([assemble,seed]);
     const errors=outcomes.filter(result=>result.status==="rejected").map(result=>result.reason);
     if(errors.length)throw new AggregateError(errors,"QA APK assembly or provider seed failed");
+    if(knownVoiceGate){
+      const voice=JSON.parse(readFileSync(fixturePath,"utf8")).knownVoicePlayback;
+      assert.match(voice.thread,/^[0-9a-f-]{36}$/);
+      assert.match(voice.media,/^[0-9a-f-]{36}$/);
+      assert.match(voice.pcmSha256,/^[a-f0-9]{64}$/);
+      assert.equal(voice.durationMs,8000);
+      knownVoiceTarget={endpoint:"/api/v1/threads/"+voice.thread+"/media/"+voice.media,pcmSha256:voice.pcmSha256};
+    }
     if(reportRevocation){
       reportRevokeChild=JSON.parse(readFileSync(fixturePath,"utf8")).ids?.omar;
       assert.match(reportRevokeChild??"",/^[a-f0-9-]{36}$/);
@@ -1235,7 +1265,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeGradebookNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeGradebookNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(invoiceHistoryDisclosure){
         // Bounded numeric/status evidence only: no URL, statement row, pupil or invoice.
@@ -1311,6 +1341,37 @@ try{
     assert.deepEqual(Object.keys(witness.trace).sort(),traceKeys.sort());
     mkdirSync("qa-artifacts/native-account",{recursive:true});
     writeFileSync(join("qa-artifacts/native-account",name),JSON.stringify(witness)+"\n");
+  }
+  if(knownVoiceGate){
+    assert.equal(knownVoiceWrites,0,"Actual Native voice playback must remain read-only");
+    assert.ok(knownVoiceReads>=2,"Expected distinct actual Native secure viewer and independent signed binary reads");
+    const file="native-qa-known-voice.json";
+    const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/"+file]).trim();
+    assert.ok(raw.length>0&&raw.length<=4096,"Expected bounded private Native playback witness");
+    const witness=JSON.parse(raw);
+    assert.deepEqual(Object.keys(witness).sort(),["alphaAndWaveformVerified","caseId","durationMs","fixturePcmSha256",
+      "phase","physicalDevice","resetAtMs","scope","securePixelCapture","stopAtMs","version","zeroAfterStop","zeroBefore"].sort());
+    assert.deepEqual([witness.version,witness.caseId,witness.scope,witness.durationMs,witness.fixturePcmSha256,
+      witness.zeroBefore,witness.zeroAfterStop,witness.alphaAndWaveformVerified,witness.securePixelCapture,witness.physicalDevice],
+      [1,"UI-T11-09","signed-recipient-secure-native-playback",8000,knownVoiceTarget.pcmSha256,true,true,true,false,false]);
+    assert.equal(witness.phase.length,3);
+    const stageKeys=["nativeAtMs","frameAtMs","nativeMs","canvasMs","sliderMs","lit","deviceDurationMs"].sort();
+    for(const phase of witness.phase){
+      assert.deepEqual(Object.keys(phase).sort(),stageKeys);
+      assert.ok(Object.values(phase).every(value=>Number.isSafeInteger(value)&&value>=0));
+      assert.ok(Math.abs(phase.nativeAtMs-phase.frameAtMs)<=350&&Math.abs(phase.nativeMs-phase.canvasMs)<=200&&
+        Math.abs(phase.sliderMs-phase.canvasMs)<=130&&Math.abs(phase.deviceDurationMs-8000)<=50&&
+        Math.abs(phase.lit-Math.ceil(phase.canvasMs/200))<=1);
+    }
+    const [started,sought,progressed]=witness.phase;
+    assert.ok(started.nativeMs>=750&&started.nativeMs<=2500&&sought.nativeMs>=4600&&sought.nativeMs<=6100&&
+      progressed.nativeMs>=sought.nativeMs+500&&progressed.nativeMs<=7400);
+    assert.ok(started.nativeAtMs<sought.nativeAtMs&&sought.nativeAtMs<progressed.nativeAtMs&&sought.lit>started.lit&&
+      progressed.lit>sought.lit&&progressed.nativeAtMs<=witness.stopAtMs&&witness.stopAtMs<=witness.resetAtMs);
+    mkdirSync("qa-artifacts/native-account",{recursive:true});
+    writeFileSync(join("qa-artifacts/native-account",file),JSON.stringify({candidate:process.env.GITHUB_SHA,widthDp:width,
+      successfulMediaReads:knownVoiceReads,nativeThreadWrites:knownVoiceWrites,...witness})+"\n");
+    console.log("Verified actual MediaPlayer, secure Canvas emitted progress and real Stop; secure display pixels not exported.");
   }
   console.log("Verified "+selected.length+"/"+selected.length+" selected real authenticated Android journeys");
   } catch(error) {

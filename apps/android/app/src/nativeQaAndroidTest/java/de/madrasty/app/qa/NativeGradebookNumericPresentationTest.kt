@@ -150,7 +150,37 @@ class NativeGradebookNumericPresentationTest {
                 val textLayout=mutableListOf<TextLayoutResult>()
                 display.performSemanticsAction(SemanticsActions.GetTextLayoutResult){get->assertTrue(get(textLayout))}
                 assertEquals(1,textLayout.size)
-                assertFalse(textLayout.single().hasVisualOverflow)
+                val rendered=textLayout.single()
+                val logical=rendered.layoutInput.text.text
+                assertEquals(metric,normalized(logical))
+                // Compose's MultiParagraph can report the parent width constraint
+                // as overflow for a smaller wrapping Text. Test actual ink cells
+                // against measured and ancestor-clipped production bounds instead.
+                val width=minOf(rendered.size.width.toFloat(),valueRect.width)
+                val height=minOf(rendered.size.height.toFloat(),valueRect.height)
+                val epsilon=0.01f
+                fun fits(left:Float,top:Float,right:Float,bottom:Float):Boolean=
+                    listOf(left,top,right,bottom).all{it.isFinite()}&&left>=-epsilon&&top>=-epsilon&&
+                        right>=left&&bottom>=top&&right<=width+epsilon&&bottom<=height+epsilon
+                val linesFit=rendered.lineCount>0&&(0 until rendered.lineCount).all{line->
+                    !rendered.isLineEllipsized(line)&&fits(
+                        rendered.getLineLeft(line),rendered.getLineTop(line),rendered.getLineRight(line),rendered.getLineBottom(line))
+                }
+                val visibleOffsets=logical.indices.filter{offset->
+                    !logical[offset].isWhitespace()&&Character.getType(logical[offset])!=Character.FORMAT.toInt()
+                }
+                val cellsFit=visibleOffsets.isNotEmpty()&&visibleOffsets.all{offset->
+                    val line=rendered.getLineForOffset(offset)
+                    val cell=rendered.getBoundingBox(offset)
+                    offset in rendered.getLineStart(line) until rendered.getLineEnd(line,visibleEnd=true)&&
+                        cell.width>0f&&cell.height>0f&&fits(cell.left,cell.top,cell.right,cell.bottom)
+                }
+                val diagnostic="Gradebook metric stage=$stage width=$width height=$height lines="+rendered.lineCount+
+                    " linesFit=$linesFit cellsFit=$cellsFit didOverflowWidth="+rendered.didOverflowWidth+
+                    " didOverflowHeight="+rendered.didOverflowHeight+" exceededMaxLines="+rendered.multiParagraph.didExceedMaxLines
+                android.util.Log.i("MadrastyNativeQA",diagnostic)
+                assertTrue(diagnostic,width>0f&&height>0f&&!rendered.didOverflowHeight&&
+                    !rendered.multiParagraph.didExceedMaxLines&&linesFit&&cellsFit)
                 compose.onAllNodes(action("Speichern")).assertCountEquals(0)
                 capture(stage)
             }

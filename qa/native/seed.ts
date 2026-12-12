@@ -15,6 +15,7 @@ import {schoolClock} from "../fixtures/clock";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
 import {fixtureApi} from "../support/api";
 import {fixtureEmail} from "../support/target";
+import {provisionKnownVoice} from "./known-voice-fixture";
 
 // Only synthetic credentials for the disposable test APK. Never include a
 // provider token, service key, database password or a real user's identity.
@@ -70,6 +71,13 @@ try{
   const admin=await school.bearer("admin","admin");
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT1109NativeSignedVoiceKnownDurationTracksActualPlayback"){
+    const knownVoicePlayback=await provisionKnownVoice(school);
+    await writeFile(output,JSON.stringify({emails:{teacher:emails.teacher},password:school.password,knownVoicePlayback}),
+      {flag:"wx",mode:0o600});
+    console.log("Seeded one deterministic eight-second synthetic voice through the real signed Storage and authorized reader flow.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT1213NativeGradebookDistinguishesConfirmedZeroFromUngraded"){
     const teacher=await school.bearer("teacher","teacher");
     const authorized={token:teacher,persona:"teacher" as const};
