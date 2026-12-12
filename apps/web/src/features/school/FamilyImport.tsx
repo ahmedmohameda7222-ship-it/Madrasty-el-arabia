@@ -271,7 +271,9 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
       {receipt.eligibleGuardians > 0 && <Link className="plain-button" href={`/${locale}/school/students?batchId=${receipt.id}`}>{text.eligible}</Link>}
     </section>}
     {stage>1&&<button type="button" className="plain-button" disabled={pending} onClick={()=>{rememberJob();setStage(1);setFile(undefined);setInspection(undefined);setPreview(undefined);setReceipt(undefined);setConfirmed(false);void requestApi(base,importVersionSchema.array()).then(({data})=>setHistory(data)).catch(()=>{});}}>{tr("Neuer Import","استيراد جديد")}</button>}
-    {pending && <p role="status">{translated.pending}</p>}
+    <div role="status" className="family-import-pending">{pending&&<>
+      <progress aria-label={translated.pending}/><span>{translated.pending}</span>
+    </>}</div>
     {error && <p role="alert" className="notice">{error}</p>}
   </div>;
 }

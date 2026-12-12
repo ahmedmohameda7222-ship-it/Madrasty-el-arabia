@@ -58,7 +58,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   showVoiceAction?:boolean;inputField?:ReactNode;primaryAction?:ReactNode;onSendReady?:(id:string)=>void;
 }){
   const labels=copy[locale],root=`/threads/${thread}/uploads` as const;
-  const [draft,setDraft]=useState<Draft>(),[percent,setPercent]=useState(0),[working,setWorking]=useState(false);
+  const [draft,setDraft]=useState<Draft>(),[percent,setPercent]=useState<number>(),[working,setWorking]=useState(false);
   const [mic,setMic]=useState<"idle"|"starting"|"recording"|"pausing"|"paused"|"finishing">("idle"),[elapsed,setElapsed]=useState(0);
   const [error,setError]=useState<ErrorKey>();
   const [wave,setWave]=useState<number[]>([]);
@@ -94,7 +94,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   useEffect(()=>{
     if(!consumed||current.current?.readyId!==consumed)return;
     URL.revokeObjectURL(current.current.preview);
-    current.current=undefined;token.current=undefined;setDraft(undefined);setPercent(0);setError(undefined);
+    current.current=undefined;token.current=undefined;setDraft(undefined);setPercent(undefined);setError(undefined);
   },[consumed]);
   useEffect(()=>{
     if(mic!=="recording")return;
@@ -106,7 +106,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     token.current=undefined;
     const entry:Draft={kind,file,preview:URL.createObjectURL(file),key:crypto.randomUUID(),sentBytes:false};
     updateDraft(entry);
-    setPercent(0);
+    setPercent(undefined);
     return entry;
   }
   async function pick(file?:File){
@@ -193,7 +193,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   async function submit(entry=current.current){
     if(!entry||entry!==current.current||upload.current||working||entry.readyId)return;
     const version=++generation.current,abort=new AbortController();
-    upload.current=abort;setWorking(true);onBusy(true);setError(undefined);
+    upload.current=abort;setPercent(undefined);setWorking(true);onBusy(true);setError(undefined);
     const finalize=(id:string)=>requestApi(`${root}/${id}`,mediaUploadState,{
       method:"POST",signal:abort.signal,headers:{...headers(),"Idempotency-Key":id},body:JSON.stringify({action:"finalize"}),
     });

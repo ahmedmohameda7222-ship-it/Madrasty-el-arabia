@@ -115,7 +115,7 @@ internal fun MediaComposer(
     var uploading by remember(thread){mutableStateOf(false)}
     var error by remember(thread){mutableStateOf<Int?>(null)}
     var elapsed by remember(thread){mutableIntStateOf(0)}
-    var progress by remember(thread){mutableIntStateOf(0)}
+    var progress by remember(thread){mutableStateOf<Int?>(null)}
     var menuOpen by remember(thread){mutableStateOf(initialMenuOpen)}
     LaunchedEffect(locked,capturing,recording,draft){if(locked||capturing||recording||draft!=null)menuOpen=false}
 
@@ -123,7 +123,7 @@ internal fun MediaComposer(
         onBusy(capturing||recording||permissionPending||uploading||(draft!=null&&ready==null))
     }
     LaunchedEffect(consumed){
-        if(consumed!=null&&ready==consumed){draft=null;ready=null;progress=0;error=null}
+        if(consumed!=null&&ready==consumed){draft=null;ready=null;progress=null;error=null}
     }
     DisposableEffect(resources,lifecycle){
         val observer=LifecycleEventObserver{_,event->
@@ -144,7 +144,7 @@ internal fun MediaComposer(
 
     fun submit(entry:ChatMediaDraft){
         if(draft!==entry||uploading||ready!=null||locked)return
-        uploading=true;error=null;progress=0
+        uploading=true;error=null;progress=null
         resources.sending=scope.launch{
             try{
                 val id=uploadChatMedia(model,thread,entry){percent->
@@ -264,14 +264,18 @@ internal fun MediaComposer(
             if(ready==null)TextButton(enabled=!locked&&!uploading,onClick={submit(entry)}){Text(stringResource(if(error==R.string.chat_media_upload_error)R.string.retry else R.string.chat_send))}
             TextButton(enabled=!locked,onClick={
                 resources.sending?.cancel()
-                draft=null;ready=null;progress=0;uploading=false;error=null;onReady(null)
+                draft=null;ready=null;progress=null;uploading=false;error=null;onReady(null)
                 val id=entry.uploadId
                 if(id!=null)scope.launch{runCatching{cancelChatMedia(model,thread,id)}}
             }){Text(stringResource(R.string.chat_media_discard))}
         }
     }
     if(capturing)Text(stringResource(R.string.chat_media_preparing))
-    if(uploading)LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth())
+    if(uploading) {
+        val measured=progress
+        if(measured==null)LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+        else LinearProgressIndicator(progress={measured/100f},modifier=Modifier.fillMaxWidth())
+    }
     error?.let{Text(stringResource(it))}
 }
 

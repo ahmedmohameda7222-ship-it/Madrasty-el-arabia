@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.ui.SchoolStepCaption
 import de.madrasty.app.ui.SchoolButton
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -148,7 +149,7 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
             onClick={picker.launch(arrayOf("text/csv", "text/plain", xlsx))})
         if (name.isNotEmpty()) Text(isolate(name))
         val uri = file
-        if (uri != null) Submit(name.endsWith(".csv", true) || name.endsWith(".xlsx", true), R.string.import_upload) {
+        if (uri != null) SchoolSubmit(name.endsWith(".csv", true) || name.endsWith(".xlsx", true), R.string.import_upload) {
             val encoded = withContext(Dispatchers.IO) {
                 val result = ByteArrayOutputStream()
                 val buffer = ByteArray(16_384)
@@ -196,7 +197,7 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
                 }
             }
             val canMap = fields.keys.all { it in optional || it in mapping } && mapping.values.toSet().size == mapping.size
-            Submit(canMap, R.string.import_preview) {
+            SchoolSubmit(canMap, R.string.import_preview) {
                 val input = JSONObject().put("columnMap", JSONObject(mapping)).put("revision", current.getInt("revision"))
                 listOf("worksheet", "delimiter").forEach { field ->
                     if (!current.isNull(field)) input.put(field, current.getString(field))
@@ -232,7 +233,7 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
             SchoolToggleRow(fm("Ich habe die Verknüpfungen geprüft.","راجعت الروابط والصلاحيات."),confirmed){confirmed=it}
             SchoolButton(stringResource(R.string.import_columns),onClick={stage=2;confirmed=false},
                 modifier=Modifier.fillMaxWidth())
-            Submit(confirmed && counts.getInt("conflict") + counts.getInt("revoked") == 0 &&
+            SchoolSubmit(confirmed && counts.getInt("conflict") + counts.getInt("revoked") == 0 &&
                 counts.getInt("new") + counts.getInt("existing") > 0, R.string.import_commit,
                 modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
                 receipt = model.schoolCommand(requests, "$base/$id/commit", "POST",

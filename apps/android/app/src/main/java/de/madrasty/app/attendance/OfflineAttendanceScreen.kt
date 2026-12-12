@@ -1,5 +1,12 @@
 package de.madrasty.app.attendance
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import de.madrasty.app.ui.ConfirmedAt
+import de.madrasty.app.ui.PolishGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -156,8 +163,12 @@ internal fun CachedAttendanceEditor(model:IdentityViewModel,slot:String,initial:
         changed(value)
         coroutine.launch{writes.withLock{failure=!model.saveAttendanceDraft(slot,value)}}
     }
-    Text(stringResource(R.string.offline_copy))
-    Text(stringResource(R.string.offline_confirmed)+" · "+isolate(entry.getString("confirmedAt")))
+    PolishGroup {
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.offline_copy),style=MaterialTheme.typography.titleSmall)
+            ConfirmedAt(entry.getString("confirmedAt"))
+        }
+    }
     if(failure)Text(stringResource(R.string.offline_storage_failed))
     if(entry.getString("kind")=="excuse"){
         Text(isolate(entry.getJSONObject("child").getString("displayName")),style=MaterialTheme.typography.titleLarge)
@@ -174,7 +185,9 @@ internal fun CachedAttendanceEditor(model:IdentityViewModel,slot:String,initial:
     Text(isolate(entry.getString("schoolDate")))
     val readOnly=entry.getBoolean("readonly")
     val drafts=entry.draftEdits()
-    Text(stringResource(R.string.offline_unsent,drafts.size))
+    Text(stringResource(R.string.offline_unsent,drafts.size),
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style=MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings="tnum"))
     if(readOnly)Text(stringResource(R.string.read_only))
     for(row in entry.getJSONArray("rows").tableRows()){
         val id=row.getString("id")
@@ -188,12 +201,14 @@ internal fun CachedAttendanceEditor(model:IdentityViewModel,slot:String,initial:
             if(row.getBoolean("arrival"))Text(stringResource(R.string.attendance_arrival))
         }else{
             val selected=if(id in drafts)drafts[id]?.status else status
-            for((option,label) in localMarks){
-                val value=option.takeIf(String::isNotEmpty)
-                FilterChip(selected==value,onClick={
-                    val next=if(value==status)drafts-id else drafts+(id to DraftChange(value,row.getInt("revision")))
-                    change(JSONObject(entry.toString()).put("drafts",encodeDrafts(next)).put("sync",true))
-                },label={Text(stringResource(label))})
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                for((option,label) in localMarks){
+                    val value=option.takeIf(String::isNotEmpty)
+                    FilterChip(selected==value,onClick={
+                        val next=if(value==status)drafts-id else drafts+(id to DraftChange(value,row.getInt("revision")))
+                        change(JSONObject(entry.toString()).put("drafts",encodeDrafts(next)).put("sync",true))
+                    },modifier=Modifier.heightIn(min=48.dp),label={Text(stringResource(label))})
+                }
             }
         }
     }
