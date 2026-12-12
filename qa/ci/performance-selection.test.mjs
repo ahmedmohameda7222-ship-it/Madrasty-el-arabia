@@ -28,3 +28,11 @@ test('Final requires exact baseline/candidate strict evidence, not green shadow 
   assert.match(JSON.stringify(job.steps),/QA_PERFORMANCE_HARNESS_SHA/);
   assert.match(JSON.stringify(job.steps),/run-production\.mjs/);
 });
+
+test('Guardian Finance baseline measurement reruns exactly the immutable reference and current comparison',()=>{
+  assert.deepEqual(performanceMatrix('guardian-finance-pair').include,[
+    {revision:'baseline',slice:'journey-chromium-finance-3'},
+    {revision:'candidate',slice:'journey-chromium-finance-3'},
+  ]);
+  assert.ok(performanceMatrix('full').include.some(row=>row.revision==='baseline'&&row.slice==='journey-chromium-finance-3'));
+});
