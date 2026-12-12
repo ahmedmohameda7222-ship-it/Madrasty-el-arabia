@@ -23,6 +23,7 @@ on:
       - 'qa/web/ui-native-v3-dense-roster.spec.ts'
       - 'qa/web/ui-account-profile.spec.ts'
       - 'qa/web/ui-final-parent-finance.spec.ts'
+      - 'qa/web/ui-finance-populated.spec.ts'
       - 'qa/web/ui-native-reference-capture.spec.ts'
       - 'qa/web/ui-profile-dirty-exit.spec.ts'
       - 'qa/web/ui-teacher-academic-polish.spec.ts'

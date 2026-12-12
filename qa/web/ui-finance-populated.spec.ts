@@ -5,7 +5,7 @@ import { schoolFixtures, type FixtureSchool } from "../fixtures/school";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock as clock } from "../fixtures/clock";
 import { fixtureApi } from "../support/api";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
 import {browserOptionsFor} from "../support/editor-platform";
 import { invoiceDetail, invoicePreview, invoiceBatch } from "../../packages/contracts/src/finance/invoices";
 import { receiptDetail, receiptMutation } from "../../packages/contracts/src/finance/receipts";
@@ -531,8 +531,8 @@ test("UI-T04-04 staged payment amount requires explicit discard before returning
     const invoice=records.find(row=>row.label==="C")!.invoice;
     const token=await school.bearer("finance","admin");
     await context.addCookies([
-      {name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
-      {name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
       {name:"madrasty-ui-locale",value:"de",url:localOrigin},
     ]);
     const read=async()=>invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+invoice.id,{token,persona:"admin"})).payload.data);
@@ -553,7 +553,9 @@ test("UI-T04-04 staged payment amount requires explicit discard before returning
       const back=page.getByRole("link",{name:"Zurück",exact:true});
       const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
       const enter=page.getByRole("link",{name:"Zahlung erfassen",exact:true});
-      await page.goto("/de/school/more/finance-reports?period="+scope);
+      const reports=await page.goto("/de/school/more/finance-reports?period="+scope);
+      expect(reports?.status()).toBe(200);
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("period")===scope);
       if(paymentProfile)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",paymentProfile);
       await expect(schoolNav).toBeVisible();
       await expect(nav.getByRole("link",{name:"Übersicht",exact:true})).toHaveAttribute("aria-current","page");
