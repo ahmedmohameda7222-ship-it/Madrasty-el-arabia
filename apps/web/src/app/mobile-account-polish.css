@@ -75,9 +75,10 @@
 .profile-card .profile-section-title .plain-button { inline-size:auto; min-inline-size:44px; min-block-size:44px; max-inline-size:100%; padding-inline:10px; white-space:normal; overflow-wrap:anywhere; font-size:.875rem; }
 .password-field:dir(rtl)>input { padding-left:52px; padding-right:12px; }
 
-/* The positioned eye retains immediate native press feedback without losing centering. */
-.password-field > .password-eye:not(:disabled):active { transform:translateY(-50%) scale(.97); }
-.password-field > .password-eye:focus-visible:active { transform:translateY(-50%); }
+/* Preserve centering and restrict scale feedback to motion-enabled pointer presses. */
+@media (prefers-reduced-motion: no-preference) {
+  .password-field > .password-eye:not(:disabled):not(:focus-visible):active { transform:translateY(-50%) scale(.97); }
+}
 @media (prefers-reduced-motion: reduce) { .password-field > .password-eye:active { transform:translateY(-50%); transition:none; } }
 
 .profile-section-title > .plain-button { min-inline-size:44px; }

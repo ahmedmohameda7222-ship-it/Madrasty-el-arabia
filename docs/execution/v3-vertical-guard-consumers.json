@@ -12,7 +12,7 @@
         "AK-064": "Real native Workspace Gradebook system Back R162 at 390/R168 at 320, Profile R168 at 390/R174 at 320, native Attendance R99 and native actual payment R143/R158. Confirmed no writes on discard in those scoped owners; other inherited editor and role/tab applicability not inferred."
       },
       "open": {
-        "WU-013": "R196 actual dual-role Profile passed WA/WI/WD: role exit exists while clean, is removed while dirty, actor/value persisted under cancel; after explicit discard, ordinary authorized role resumes exactly once with no Profile write. N14 separate clean same-root scroll/reselection at actual mounted platform owners not yet evidenced."
+        "WU-013": "R196 actual dual-role Profile passed WA/WI/WD: role exit exists while clean, is removed while dirty, actor/value persisted under cancel; after explicit discard, ordinary authorized role resumes exactly once with no Profile write. N14 actual mounted clean-root scroll reset is now exact on WA/WI/WD (R200) and Android 320/390 (R202/R207). Native selected tab from an authorized Browse detail is not the same as its already-passing toolbar Back; exact proof is outstanding."
       }
     },
     "UI-T04-05": {

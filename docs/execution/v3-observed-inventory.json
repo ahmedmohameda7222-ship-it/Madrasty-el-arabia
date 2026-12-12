@@ -198,7 +198,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T04-04",
-      "detail": "R196 actual dual-role guarded Profile plus R200 clean root reselection passed WA/WI/WD. Both Native compact Profile/Gradebook passed IME-first guarded Back; Native clean root and exact wider caller applicability remain. All 97 inherited IDs classified without conflating routing with runtime."
+      "detail": "R196 actual dual-role guarded Profile plus R200 clean root reselection passed WA/WI/WD. Both Native compact Profile/Gradebook passed IME-first guarded Back; The actual native Kinder clean root resets scrolling at 320/390 (R202/R207). Native selected tab reactivation from an authorized Browse detail and exact wider caller applicability remain. All 97 inherited IDs classified without conflating routing with runtime."
     },
     {
       "status": "known-missing-verification",
@@ -223,7 +223,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T08-10",
-      "detail": "R186 authentic compact Web two engines pass cap, retreat, focused, and held dedupe; R189/R192 Native actual populated Inbox pause/cancel and one valid request at 320/390; R201 Home ordinary callback cancellation/commit passed. Native actual keyboard still caused a native refresh, now isolated for product fix; applicable Home and other exclusions remain."
+      "detail": "R186 authentic compact Web two engines pass cap, retreat, focused, and held dedupe; R189/R192 Native actual populated Inbox pause/cancel and one valid request at 320/390; R201 Home ordinary callback cancellation/commit passed. Native actual keyboard refresh regression was fixed and verified at 390dp (R205); its 320dp isolated confirmation, authenticated Home and other applicable exclusions remain."
     },
     {
       "status": "existing-pass-awaiting-mapping",

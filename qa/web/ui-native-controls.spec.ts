@@ -26,6 +26,20 @@ test("shared controls acknowledge touch immediately without removing keyboard fo
   await page.screenshot({ path: "qa-artifacts/ui-after/UIX03-sign-in-ar-390-light.png", animations: "disabled" });
 
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  // Check real pointer-down movement, not just transitionDuration: an
+  // instantaneous scale change also violates reduced motion.
+  const baseline = await pressable.evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).a);
+  const reducedTarget = await pressable.boundingBox();
+  expect(reducedTarget).not.toBeNull();
+  await page.mouse.move(reducedTarget!.x + reducedTarget!.width / 2, reducedTarget!.y + reducedTarget!.height / 2);
+  await page.mouse.down();
+  try {
+    expect(await pressable.evaluate((element) => element.matches(":active"))).toBe(true);
+    const reducedPressed = await pressable.evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).a);
+    expect(reducedPressed, "reduced motion must preserve actual scale while pressed").toBeCloseTo(baseline, 3);
+    await page.mouse.move(2, 2);
+  } finally { await page.mouse.up(); }
+  await expect(page.locator('input[name="password"]')).toHaveAttribute("type", "text");
   const duration = await pressable.evaluate((element) => getComputedStyle(element).transitionDuration);
   expect(duration.split(",").every((item) => item.trim() === "0s"), "reduced motion must cancel button movement").toBe(true);
   await page.keyboard.press("Tab");
