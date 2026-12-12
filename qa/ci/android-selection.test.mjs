@@ -520,6 +520,7 @@ test('Native Profile dirty pull asserts its own no-refresh path at both Full wid
   assert.deepEqual(androidMatrix('profile-pull-dirty').include,[320,390].map(width=>({width,journey:'nativeRoleProfileGuardianGerman',variant:'profile-pull-dirty'})));
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_EDITOR_VARIANT,/matrix\.variant == 'profile-pull-dirty'/);
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/profile-pull-dirty\).*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/profile-pull-dirty-compact\).*width==320.*length==1/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/expectedReads:dirtyTaskPull\?0:1/);
 });
 
