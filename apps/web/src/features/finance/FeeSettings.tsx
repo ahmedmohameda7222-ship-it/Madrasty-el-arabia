@@ -58,6 +58,7 @@ function SettingsForm({locale,options,student}:{locale:Locale;options:Billing;st
       <h2>{locale==="ar"?"الاشتراك الشهري":"Monatsbeitrag"}</h2>
       {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
       <form className="auth-form" onSubmit={save} noValidate>
+        {(pending||attempted)&&<ActiveTask/>}
         <FinanceDateField locale={locale} label={text.effective} type="month" value={month} min={options.schoolMonth} onChange={(event)=>setMonth(event.target.value)} disabled={pending} required aria-invalid={attempted&&(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month<options.schoolMonth)}/>
         {attempted&&(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month<options.schoolMonth)&&<p role="alert">{locale==="ar"?"اختر الشهر الحالي أو شهرًا قادمًا.":"Wähle diesen oder einen zukünftigen Monat."}</p>}
         <label>{text.dueDay}<input type="number" dir="ltr" min={1} max={31} value={day} disabled={pending} onChange={(event)=>setDay(event.target.value)} required aria-invalid={attempted&&(!Number.isInteger(Number(day))||Number(day)<1||Number(day)>31)}/></label>
@@ -65,7 +66,7 @@ function SettingsForm({locale,options,student}:{locale:Locale;options:Billing;st
         <label><span className={css.amountLabel}><span>{locale==="ar"?"الاشتراك الشهري لكل طالب":"Monatsbeitrag pro Schüler"}</span><bdi>{options.currency}</bdi></span><input dir="ltr" inputMode="decimal" value={amount} disabled={pending} onChange={e=>setAmount(e.target.value)} required aria-invalid={attempted&&(!options.currency||inputAmountMinor(amount,options.currency)===null)}/></label>
         {attempted&&(!options.currency||inputAmountMinor(amount,options.currency)===null)&&<p role="alert">{locale==="ar"?"اكتب مبلغ اشتراك صحيحًا أكبر من صفر.":"Gib einen gültigen Monatsbeitrag über 0 ein."}</p>}
         <p className={css.secondary}>{locale==="ar"?"التغيير يسري من الشهر المختار، ولا يعدل الفواتير الصادرة.":"Die Änderung gilt ab dem gewählten Monat. Ausgestellte Rechnungen bleiben unverändert."}</p>
-        <button className="primary-button" type="submit" disabled={pending}>{pending?text.busy:text.save}</button>
+        <NativeButton type="submit" variant="primary" busy={pending} busyLabel={text.busy}>{text.save}</NativeButton>
       </form>
       <AcademicPageItems locale={locale} page={records}>{(items)=><ul className="group-list">{items.map((item)=><li key={item.id} className="timetable-day">
         <details><summary>{text.effective} · <bdi>{financeDate(item.effectiveFromMonth,locale,"month")}</bdi></summary>

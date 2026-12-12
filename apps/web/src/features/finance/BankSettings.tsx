@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeButton } from "../../ui/NativeControls";
 import css from "./FinanceWorkspace.module.css";
 
 import {useState,type FormEvent} from "react";
@@ -38,7 +39,7 @@ export function BankSettings({locale}:{locale:Locale}){
   return <section className={`${css.workspace} auth-form`}>
     <h1>{labels.title}</h1>
     {receipt&&<p role="status">{labels.saved} · <bdi dir="ltr">{receipt}</bdi></p>}
-    <TimetableRead locale={locale} result={settings}>{(value)=><BankEditor key={value.revision} locale={locale} settings={value}
+    <TimetableRead locale={locale} result={settings} shape="settings">{(value)=><BankEditor key={value.revision} locale={locale} settings={value}
       saved={(masked)=>{setReceipt(masked);setVersion((current)=>current+1);}}
       reload={()=>setVersion((current)=>current+1)}/>}</TimetableRead>
   </section>;
@@ -51,6 +52,7 @@ function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Setti
   const [proposal,setProposal]=useState<BankProposal>(),[proof,setProof]=useState<Proof>();
   const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [submittedLabel,setSubmittedLabel]=useState("");
   const candidate=bankProposal.safeParse({beneficiary,iban,revision:settings.revision});
   const request=(body:unknown)=>({method:"POST",headers:webHeaders(persona),body:JSON.stringify(body)});
   function closeVerification(){setProof(undefined);setPassword("");}
@@ -71,6 +73,7 @@ function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Setti
     event.preventDefault();
     if(!proposal||busy||!proof&&!password)return;
     let verified=proof;
+    setSubmittedLabel(proof?text.retry:text.apply);
     setBusy(true);setError("");
     try{
       if(!verified){
@@ -110,7 +113,7 @@ function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Setti
           <PasswordField locale={locale} id="bank-current-password" autoComplete="current-password" value={password}
             maxLength={1024} required disabled={busy} onChange={(event)=>setPassword(event.target.value)}/>
         </div>}
-        <button type="submit" className="primary-button" disabled={busy||!proof&&!password}>{busy?text.busy:proof?text.retry:text.apply}</button>
+        <NativeButton type="submit" variant="primary" busy={busy} busyLabel={text.busy} disabled={!proof&&!password}>{busy&&submittedLabel?submittedLabel:proof?text.retry:text.apply}</NativeButton>
       </form>
       <button type="button" className="plain-button" disabled={busy} onClick={()=>{setProposal(undefined);closeVerification();setError("");}}>{text.edit}</button>
     </section>:<form className="auth-form" onSubmit={(event)=>void review(event)}>
@@ -119,7 +122,7 @@ function BankEditor({locale,settings,saved,reload}:{locale:Locale;settings:Setti
         onChange={(event)=>setBeneficiary(event.target.value)}/></label>
       <label>{fields.iban}<input dir="ltr" value={iban} maxLength={80} autoCapitalize="characters" spellCheck={false} required disabled={busy}
         onChange={(event)=>setIban(event.target.value)}/></label>
-      <button type="submit" className="primary-button" disabled={busy||!candidate.success}>{busy?text.busy:text.review}</button>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={text.busy} disabled={!candidate.success}>{text.review}</NativeButton>
     </form>}
   </div>;
 }

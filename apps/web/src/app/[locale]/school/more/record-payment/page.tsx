@@ -1,3 +1,4 @@
+import { ActiveTask } from "@/ui/ScreenMode";
 import {FinanceNavigation} from "@/features/finance/FinanceNavigation";
 import { presentationParams } from "@/server/identity/ui-locale";
 import {notFound,redirect} from "next/navigation";
@@ -21,5 +22,5 @@ export default async function PaymentPage({params,searchParams}:{
   if(period)list.set("period",period);if(student)list.set("student",student);
   if(query.state==="open"||invoiceState.safeParse(query.state).success)list.set("state",query.state!);
   if(typeof query.q==="string")list.set("q",query.q.slice(0,100));
-  return <><FinanceNavigation locale={locale} section="invoices" read={read} post={post} issue={issue} bank={bank}/><RecordPayment locale={locale} invoice={invoice} advanced={query.advanced==="1"} listQuery={list.toString()} fromList={query.from==="list"}/></>;
+  return <><ActiveTask/><FinanceNavigation locale={locale} section="invoices" read={read} post={post} issue={issue} bank={bank}/><RecordPayment locale={locale} invoice={invoice} advanced={query.advanced==="1"} listQuery={list.toString()} fromList={query.from==="list"}/></>;
 }

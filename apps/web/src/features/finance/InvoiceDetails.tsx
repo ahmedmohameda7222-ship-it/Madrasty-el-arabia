@@ -1,5 +1,7 @@
 "use client";
 
+import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeButton } from "../../ui/NativeControls";
 import { AsyncRegion } from "@/ui/AsyncSurface";
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
@@ -164,6 +166,8 @@ function GuardianInvoiceDocument({locale,item}:{locale:Locale;item:InvoiceDetail
 
 function InvoiceCorrection({locale,item,root,suffix,refresh}:{locale:Locale;item:InvoiceDetail;root:string;suffix:string;refresh:()=>void}){
   const ar=locale==="ar",command=useSchoolCommand(useAccountScope().persona),router=useRouter(),lock=useRef(false);
+  const [open,setOpen]=useState(false);
+  const [busyAction,setBusyAction]=useState<"cancel"|"reissue">();
   const [reason,setReason]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[attempted,setAttempted]=useState(false);
   const correction=item.correction;
   if(!correction)return null;
@@ -172,7 +176,7 @@ function InvoiceCorrection({locale,item,root,suffix,refresh}:{locale:Locale;item
     if(lock.current)return;
     const input=invoiceCorrectionInput.safeParse(kind==="cancel"?{kind,revision:item.revision,reason}:{kind,revision:item.revision});
     if(!input.success)return;
-    lock.current=true;setBusy(true);
+    lock.current=true;setBusyAction(kind);setBusy(true);
     try{
       const changed=await command(`/finance/invoices/${item.id}/corrections`,"POST",input.data,invoiceCorrectionResult);
       if(kind==="reissue")router.push(root+"?invoice="+changed.id+suffix);
@@ -180,9 +184,10 @@ function InvoiceCorrection({locale,item,root,suffix,refresh}:{locale:Locale;item
     }catch(problem){
       if(problem instanceof ApiResponseError&&problem.status===409)setError(ar?"تغيّرت الفاتورة. حدّث الصفحة قبل إعادة المحاولة.":"Die Rechnung wurde geändert. Bitte aktualisieren.");
       else setError(timetableError(locale,problem));
-    }finally{lock.current=false;setBusy(false);}
+    }finally{lock.current=false;setBusyAction(undefined);setBusy(false);}
   }
-  return <details className={css.disclosure}>
+  return <details className={css.disclosure} onToggle={event=>setOpen(event.currentTarget.open)}>
+    {open&&(correction.canCancel||correction.canReissue)&&<ActiveTask/>}
     <summary>{ar?"تصحيح الفاتورة":"Rechnung korrigieren"}</summary>
     {correction.reason&&<p>{ar?"سبب الإلغاء":"Stornogrund"} · <bdi>{correction.reason}</bdi></p>}
     {correction.replacementId&&<Link className="plain-button" href={root+"?invoice="+correction.replacementId+suffix}>{ar?"فتح الفاتورة البديلة":"Ersatzrechnung öffnen"}</Link>}
@@ -190,11 +195,11 @@ function InvoiceCorrection({locale,item,root,suffix,refresh}:{locale:Locale;item
       <p>{ar?"سيتم إلغاء المطالبة بالمبلغ مع الاحتفاظ بالفاتورة الأصلية. لا يتم رد أي مبلغ بهذه العملية.":"Die Forderung wird storniert. Die ursprüngliche Rechnung bleibt erhalten. Es wird kein Geld erstattet."}</p>
       <label>{ar?"سبب الإلغاء":"Stornogrund"}<textarea value={reason} disabled={busy} maxLength={500} aria-invalid={attempted&&reason.trim().length<3} onChange={event=>setReason(event.target.value)}/></label>
       {attempted&&reason.trim().length<3&&<p role="alert">{ar?"اكتب سببًا من ٣ حروف على الأقل.":"Gib einen Grund mit mindestens 3 Zeichen ein."}</p>}
-      <button className="primary-button" disabled={busy}>{ar?"تأكيد إلغاء الفاتورة":"Rechnung stornieren"}</button>
+      <NativeButton type="submit" variant="destructive" disabled={busy} busy={busyAction==="cancel"} busyLabel={ar?"جارٍ الحفظ":"Wird gespeichert"}>{ar?"تأكيد إلغاء الفاتورة":"Rechnung stornieren"}</NativeButton>
     </form>}
     {correction.canReissue&&<form className="auth-form" onSubmit={event=>void submit(event,"reissue")}>
       <p>{ar?"إصدار فاتورة جديدة بنفس البنود والمبلغ والشهر، باستخدام مسؤول السداد المحدد الآن لذلك الشهر.":"Neue Rechnung mit denselben Positionen, demselben Betrag und Monat, aber mit dem aktuell für diesen Monat hinterlegten Zahler."}</p>
-      <button className="primary-button" disabled={busy}>{ar?"إصدار فاتورة بديلة":"Ersatzrechnung erstellen"}</button>
+      <NativeButton type="submit" variant="primary" disabled={busy} busy={busyAction==="reissue"} busyLabel={ar?"جارٍ الحفظ":"Wird gespeichert"}>{ar?"إصدار فاتورة بديلة":"Ersatzrechnung erstellen"}</NativeButton>
     </form>}
     {!correction.canCancel&&!correction.canReissue&&!correction.replacementId&&<p>{ar?"التصحيح غير متاح. راجع السداد أو تسويات الاشتراك أولًا.":"Korrektur nicht möglich. Prüfe zuerst Zahlungen oder Gebührenkorrekturen."}</p>}
     {error&&<p role="alert">{error}</p>}
