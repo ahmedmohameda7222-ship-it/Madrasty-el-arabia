@@ -559,6 +559,15 @@
   "class-rollover-dirty-exit-web": [
     "4b63f4190f1a5e0736a78ae3c3d259c0921d6ecfb9ba7954eb0ca39f78eb45a8"
   ],
+  "class-teacher-dirty-exit-android": [
+    "e2c0c5a43e7c99603093fcf1b5b50e6481ecdfbfd3d24392c3ecf16ee51be658"
+  ],
+  "class-teacher-dirty-exit-ios": [
+    "dbf02959d24773171af5e743e1e34177f6967bd493a2bedfe8ec085737f130f4"
+  ],
+  "class-teacher-dirty-exit-web": [
+    "e2c0c5a43e7c99603093fcf1b5b50e6481ecdfbfd3d24392c3ecf16ee51be658"
+  ],
   "home-authorized-android-pull": [
     "1006ce270062876e61d72dc38e58a4e2e814ee51aa760d90ce3f76e35be7cf81"
   ]

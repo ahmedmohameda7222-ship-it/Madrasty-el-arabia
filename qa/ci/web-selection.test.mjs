@@ -758,3 +758,13 @@ test('the actual class rollover toggle uses the exact mapping fixture independen
     assert.deepEqual(lane.specs[0].requiredPngs,['staged','kept'].map(stage=>`qa-artifacts/ui-after/class-rollover-dirty-${adapter}-${stage}.png`));
   }
 });
+
+test('actual class teacher draft guards its advanced assignment link, not unchanged inline cancel',()=>{
+  for(const [adapter,engine] of [['android','chromium'],['ios','webkit'],['web','chromium']]){
+    const lane=getWebLane('class-teacher-dirty-exit-'+adapter);
+    assert.equal(lane.engine,engine);
+    assert.equal(lane.specs.length,1);
+    assert.equal(lane.specs[0].file,'ui-class-teacher-dirty-exit.spec.ts');
+    assert.deepEqual(lane.specs[0].requiredPngs,['staged','kept'].map(stage=>`qa-artifacts/ui-after/class-teacher-dirty-${adapter}-${stage}.png`));
+  }
+});
