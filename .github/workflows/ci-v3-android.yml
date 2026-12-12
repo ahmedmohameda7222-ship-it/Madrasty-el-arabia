@@ -130,7 +130,7 @@ jobs:
               V3_CASE_COHORT_FIRST_BATCH) MODE=native-guardian-clean-browse ;;
               V3_ANDROID_STAFF_AND_ARCHIVE_RETEST) MODE=staff-and-archive-retest ;;
               V3_STAFF_CANCEL_GEOMETRY_PILOT) MODE=native-staff-cancel-geometry ;;
-              V3_ANDROID_CANONICAL_EXAM_PILOT) MODE=native-canonical-exam ;;
+              V3_ANDROID_CANONICAL_EXAM_PILOT|V3_ANDROID_CANONICAL_EXAM_320) MODE=native-canonical-exam ;;
               V3_ANDROID_HOME_PULL_AUTH_COMPACT_PILOT) MODE=home-pull-auth-compact ;;
               V3_ANDROID_EDITOR_IME_BACK_PILOT) MODE=editor-ime-back ;;
               V3_ANDROID_HELD_TEACHER_READ_PILOT) MODE=held-teacher-read ;;
@@ -269,7 +269,10 @@ jobs:
               ordinary=$(node qa/ci/android-selection.mjs matrix ordinary-inbox-archive | jq -ce 'select(([.include[].width] | sort)==[320,390])')
               authenticated=$(node qa/ci/android-selection.mjs matrix native-staff-cancel-geometry | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
             native-staff-cancel-geometry) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix native-staff-cancel-geometry | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
-            native-canonical-exam) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix native-canonical-exam | jq -ce '{include:[.include[] | select(.width==390)]} | select(.include|length==1)') ;;
+            native-canonical-exam)
+              ordinary='{"include":[]}'
+              if [[ "$PUSH_MARKER" == V3_ANDROID_CANONICAL_EXAM_320 ]]; then width=320; else width=390; fi
+              authenticated=$(node qa/ci/android-selection.mjs matrix native-canonical-exam | jq -ce --argjson width "$width" '{include:[.include[] | select(.width==$width)]} | select(.include|length==1)') ;;
             preferences-draft-pull) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix preferences-draft-pull | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
             scoped-draft-language) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix scoped-draft-language | jq -ce 'select(([.include[].width] | sort)==[320,390])') ;;
             profile-pull-dirty-compact) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix profile-pull-dirty | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
