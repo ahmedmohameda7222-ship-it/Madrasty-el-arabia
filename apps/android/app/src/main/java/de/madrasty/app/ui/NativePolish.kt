@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -170,4 +171,25 @@ internal fun PolishScopeSheet(
             }
         }
     }
+}
+
+@Composable
+internal fun PolishConfirmation(
+    prompt: String,
+    confirm: String,
+    cancel: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    enabled: Boolean = true,
+    confirmModifier: Modifier = Modifier,
+    cancelModifier: Modifier = Modifier,
+) {
+    AlertDialog(
+        onDismissRequest = { if (enabled) onDismiss() },
+        text = { Text(prompt) },
+        confirmButton = { TextButton(onClick = onConfirm, enabled = enabled,
+            modifier = confirmModifier.heightIn(min = 48.dp)) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = enabled,
+            modifier = cancelModifier.heightIn(min = 48.dp)) { Text(cancel) } },
+    )
 }

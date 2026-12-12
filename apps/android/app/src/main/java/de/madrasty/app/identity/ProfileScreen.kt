@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import de.madrasty.app.ui.PolishConfirmation
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -220,9 +220,13 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
             val prompt=stringResource(R.string.profile_discard)
             val confirmLabel=stringResource(R.string.confirm)
             val cancelLabel=stringResource(R.string.cancel)
-            AlertDialog(onDismissRequest={discard=false},text={Text(prompt)},
-                confirmButton={TextButton(modifier=Modifier.testTag("profile-discard-confirm"),onClick={if(!saving){discard=false;dirty=false;editing=false}}){Text(confirmLabel)}},
-                dismissButton={TextButton(modifier=Modifier.testTag("profile-discard-cancel"),onClick={discard=false}){Text(cancelLabel)}})
+            PolishConfirmation(prompt,confirmLabel,cancelLabel,
+                onDismiss={discard=false},
+                onConfirm={if(!saving){discard=false;dirty=false;editing=false}},
+                enabled=!saving,
+                confirmModifier=Modifier.testTag("profile-discard-confirm"),
+                cancelModifier=Modifier.testTag("profile-discard-cancel"))
+
         }
     }
 }

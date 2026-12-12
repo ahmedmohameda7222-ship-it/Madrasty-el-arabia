@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, type DialogHTMLAttributes, type Ref, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type DialogHTMLAttributes, type Ref, type RefObject } from "react";
 
 /** Native top layer keeps background controls inert and owns Tab and Escape order. */
 export function NativeOverlaySurface({ refTarget, className, ...props }:
@@ -44,4 +44,40 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, dismiss
     }}>
     {children}
   </NativeOverlaySurface>;
+}
+
+export function useAnchoredOverlay({ open, container, opener, onDismiss }: {
+  open: boolean;
+  container: RefObject<HTMLElement | null>;
+  opener: RefObject<HTMLElement | null>;
+  onDismiss: () => void;
+}) {
+  const close = useRef(onDismiss);
+  useLayoutEffect(() => { close.current = onDismiss; }, [onDismiss]);
+  useEffect(() => {
+    if (!open) return;
+    const surface = container.current;
+    const selected = surface?.querySelector<HTMLElement>('[aria-pressed="true"], [aria-selected="true"]');
+    (selected ?? surface?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+    function outside(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return;
+      if (!container.current?.contains(event.target) && !opener.current?.contains(event.target)) close.current();
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const active = document.activeElement;
+      if (active !== opener.current && !container.current?.contains(active)) return;
+      const modal = document.querySelector("dialog:modal");
+      if (modal && !modal.contains(opener.current)) return;
+      event.preventDefault();
+      close.current();
+      opener.current?.focus({ preventScroll: true });
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open, container, opener]);
 }
