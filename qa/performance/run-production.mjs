@@ -200,14 +200,14 @@ try{
     const verified=[];
     assert.ok(!selectedBrowser||["chromium","webkit"].includes(selectedBrowser),"Unknown browser");
     const profileAdapter=batch?.match(/^profile-own-(ios|android|web)$/)?.[1];
-    const financeQuick=batch==="finance-quick-shell-web";
-    const financeAdapter=financeQuick?"web":batch?.match(/^finance-task-shell-(android|web)$/)?.[1];
+    const financeQuick=batch?.match(/^finance-quick-shell-(android|ios|web)$/)?.[1];
+    const financeAdapter=financeQuick??batch?.match(/^finance-task-shell-(android|web)$/)?.[1];
     assert.ok(batch===undefined||/^[0-4]$/.test(batch)||batch==="session-current"||batch==="profile-own"||batch==="nav-parent-finance"||batch==="nav-parent-capture"||batch==="nav-parent-back-geometry"||batch==="profile-busy"||batch==="grade-busy"||batch==="grade-individual-busy"||batch==="attendance-browser-history"||batch==="grade-dirty-history"||profileAdapter||financeAdapter,"Unknown native reference phase");
     if(financeAdapter){
-      assert.equal(selectedBrowser,"chromium");
+      assert.equal(selectedBrowser,financeAdapter==="ios"?"webkit":"chromium");
       assert.ok(checkIdentity,"Exact compiled Finance shell identity required");
       const result=join(dir,"compiled-"+batch+".json");
-      await run("pnpm",["qa:web","--project=chromium","--trace=off","--retries=0",
+      await run("pnpm",["qa:web","--project="+selectedBrowser,"--trace=off","--retries=0",
         "--reporter=line,./qa/ci/web-evidence-reporter.mjs","ui-finance-populated.spec.ts",
         "--grep","UI-T04-04 staged payment amount requires explicit discard before returning to invoice$"],
         {...env,QA_WEB_RESULT_FILE:result,QA_V3_PAYMENT_PROFILE:financeAdapter,QA_V3_FINANCE_TASK_SHELL:"1",
