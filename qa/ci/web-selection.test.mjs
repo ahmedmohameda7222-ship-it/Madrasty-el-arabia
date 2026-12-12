@@ -683,3 +683,12 @@ test('eligible More revalidates the actual server menu, not a second Home or Inb
     assert.equal(target.specs[0].file,'ui-more-authorized-pull.spec.ts');
   }
 });
+
+test('Preferences language-only and clean-only pull are independent exact authenticated selections',()=>{
+  for(const adapter of ['android','ios','web']){
+    const lang=getWebLane('preferences-draft-language-'+adapter);
+    assert.equal(lang.specs[0].file,'ui-preferences-vertical.spec.ts');
+    assert.equal(lang.specs[0].grep,'UI-T04-10');
+    if(adapter!=='web')assert.equal(getWebLane('preferences-dirty-pull-'+adapter).specs[0].grep,'UI-T08-10');
+  }
+});

@@ -132,6 +132,18 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/more-authorized-pull-${adapter}.png`],
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'preferences-draft-language-'+adapter,lane(engine,[{
+      ...run('ui-preferences-vertical.spec.ts','UI-T04-10',{QA_V3_PREFS_VERTICAL_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/preferences-draft-language-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
+    'preferences-dirty-pull-'+adapter,lane(engine,[{
+      ...run('ui-preferences-vertical.spec.ts','UI-T08-10',{QA_V3_PREFS_VERTICAL_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/preferences-dirty-pull-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
   'home-authorized-android-pull':lane('chromium',[{
     ...run('ui-home-authorized-pull-android.spec.ts',undefined,{},'off'),
     requiredPngs:['qa-artifacts/ui-after/home-authorized-android-pull-held.png'],
