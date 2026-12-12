@@ -25,7 +25,7 @@ export function PresentationDocument({locale}:{locale:Locale}){
 export function LanguageSettings({locale}:{locale:Locale}){
  const {select,pending}=usePresentationLanguage();
  const label=locale==="ar"?"لغة التطبيق":"App-Sprache";
- return <section className="app-language-settings" aria-label={label}>
+ return <section className="app-language-settings" aria-label={label} aria-busy={pending}>
   <h3>{label}</h3>
   <div className="app-language-options" role="group" aria-label={label}>
    {(["ar","de"] as const).map(language=><button key={language} type="button" className="plain-button"

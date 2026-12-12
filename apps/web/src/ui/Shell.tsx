@@ -74,6 +74,8 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
 // Keep navigation positions across protected page-shell remounts in this document.
 // Never share them between account/session/persona partitions or across reloads.
 let navigationMemory: { partition:string; positions:Map<string,{top:number;focus:string|null}>; tabs:Map<Destination,string> } | undefined;
+// A presentation-language change does not create another history/scroll partition.
+const navigationPositionKey = (href:string) => href.replace(/^\/(ar|de)(?=\/|$)/, "");
 
 export function SchoolShell(props: {
   actor: AccountPartition & {expiresAt: string};
@@ -400,13 +402,14 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   useLayoutEffect(() => {
     const area = main.current;
     if (!area) return;
-    const route = search ? routePathname + "?" + search : routePathname;
+    const route = navigationPositionKey(search ? routePathname + "?" + search : routePathname);
     const previous = positions.current.get(route);
     area.scrollTop = previous?.top ?? 0;
     const restoreFocus = () => {
       if (!previous?.focus) return true;
       const target = document.getElementById(previous.focus);
-      if (!target || !area.contains(target)) return false;
+      if (!target || !area.contains(target) || !target.getClientRects().length ||
+          target.closest("[inert], [hidden], [aria-hidden=true]") || target.matches(":disabled")) return false;
       target.focus({ preventScroll: true });
       return true;
     };
@@ -479,17 +482,18 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
             const selected = active === tab;
             const reselectRoot = selected && pathname === tabRoot;
             const currentHref = search ? routePathname + "?" + search : routePathname;
+            const storedHref = tabs.current.get(tab);
             return (
-            <SchoolLink key={tab} href={reselectRoot ? currentHref : selected ? tabRoot : tabs.current.get(tab) ?? tabRoot}
+            <SchoolLink key={tab} href={reselectRoot ? currentHref : selected ? tabRoot : storedHref ? displayPath(storedHref, locale) : tabRoot}
               scroll={false} replace={selected && !reselectRoot} onNavigate={event => {
                 if (!selected) return;
                 if (reselectRoot) {
                   event.preventDefault();
                   if (main.current) main.current.scrollTop = 0;
-                  positions.current.set(currentHref, { top: 0, focus: null });
+                  positions.current.set(navigationPositionKey(currentHref), { top: 0, focus: null });
                 } else {
                   // Reselect a detail's owning tab at its authorized root, not its stored detail.
-                  positions.current.delete(tabRoot);
+                  positions.current.delete(navigationPositionKey(tabRoot));
                 }
               }}
               aria-current={(!onProfile||guardian)&&selected ? "page" : undefined}

@@ -99,7 +99,13 @@ internal fun InterfaceSettingsAction(openPreferences: (() -> Unit)? = null){
                     Text(stringResource(R.string.account_ui_language),style=MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         listOf("ar" to "العربية","de" to "Deutsch").forEach{(value,label)->
-                            FilterChip(selected=language==value,onClick={if(value!=language)change(value)},label={Text(label)})
+                            FilterChip(selected=language==value,onClick={
+                                if(value!=language){
+                                    focus.clearFocus()
+                                    keyboard?.hide()
+                                    change(value)
+                                }
+                            },label={Text(label)})
                         }
                     }
                     notifications?.invoke()
