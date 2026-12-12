@@ -1,5 +1,6 @@
 package de.madrasty.app.comms
 
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.ui.ActiveTask
@@ -279,9 +280,9 @@ private fun BroadcastFields(languageLabel:Int,language:String,content:BroadcastT
     val direction=if(language=="ar")TextDirection.ContentOrRtl else TextDirection.ContentOrLtr
     Text(stringResource(languageLabel),style=MaterialTheme.typography.titleMedium)
     OutlinedTextField(content.title,{change(content.copy(title=it.take(180)))},Modifier.fillMaxWidth(),
-        textStyle=TextStyle(textDirection=direction),label={Text(stringResource(R.string.broadcast_subject))},singleLine=true,enabled=editable)
+        textStyle=TextStyle(textDirection=direction),label={Text(stringResource(R.string.broadcast_subject))},singleLine=true,enabled=editable,shape=SchoolInputShape())
     OutlinedTextField(content.body,{change(content.copy(body=it.take(4000)))},Modifier.fillMaxWidth(),
-        textStyle=TextStyle(textDirection=direction),label={Text(stringResource(R.string.broadcast_body))},minLines=3,enabled=editable)
+        textStyle=TextStyle(textDirection=direction),label={Text(stringResource(R.string.broadcast_body))},minLines=3,enabled=editable,shape=SchoolInputShape())
 }
 
 @Composable

@@ -59,7 +59,7 @@ jobs:
           if [[ -z "$MODE" ]]; then
             case "$PUSH_MARKER" in
               V3_ANDROID_ORDINARY_320_BATCH|V3_ANDROID_ORDINARY_320_OUTLINE_RETRY|V3_ANDROID_ORDINARY_320_ATTENDANCE_RETRY) MODE=legacy-320-batch ;;
-              V3_ANDROID_LANGUAGE_COHORT|V3_ANDROID_LANGUAGE_320_WIZARD_RETRY|V3_ANDROID_LANGUAGE_320_SIGNOUT_RETRY|V3_ANDROID_LANGUAGE_390_WIZARD_RETRY|V3_ANDROID_LANGUAGE_390_ATTENDANCE_RETRY|V3_ANDROID_LANGUAGE_390_OUTLINE_RETRY) MODE=legacy-language-cohort ;;
+              V3_ANDROID_FIELD_RADIUS_RETEST|V3_ANDROID_LANGUAGE_COHORT|V3_ANDROID_LANGUAGE_320_WIZARD_RETRY|V3_ANDROID_LANGUAGE_320_SIGNOUT_RETRY|V3_ANDROID_LANGUAGE_390_WIZARD_RETRY|V3_ANDROID_LANGUAGE_390_ATTENDANCE_RETRY|V3_ANDROID_LANGUAGE_390_OUTLINE_RETRY) MODE=legacy-language-cohort ;;
               V3_ANDROID_REPORT_REVOCATION_AND_COPY_PILOT) MODE=native-report-revocation-pilot ;;
               V3_ANDROID_CLIPBOARD_320_RETEST) MODE=legacy-copy-320 ;;
               V3_ANDROID_SCOPE_PILOT) MODE=scope ;;
@@ -164,6 +164,7 @@ jobs:
             individual-grade) ordinary='{"include":[]}'; authenticated=$(node qa/ci/android-selection.mjs matrix individual-grade | jq -ce '{include:[.include[] | select(.width==320)]} | select(.include|length==1)') ;;
             legacy-language-cohort)
               case "$PUSH_MARKER" in
+                V3_ANDROID_FIELD_RADIUS_RETEST) selection=ordinary-field-radius ;;
                 V3_ANDROID_LANGUAGE_COHORT) selection=ordinary-language-recovery ;;
                 V3_ANDROID_LANGUAGE_320_WIZARD_RETRY) selection=ordinary-language-320-wizard ;;
                 V3_ANDROID_LANGUAGE_320_SIGNOUT_RETRY) selection=ordinary-language-320-signout ;;
@@ -172,7 +173,7 @@ jobs:
                 V3_ANDROID_LANGUAGE_390_OUTLINE_RETRY) selection=ordinary-language-390-outline ;;
                 *) exit 2 ;;
               esac
-              ordinary=$(node qa/ci/android-selection.mjs matrix "$selection" | jq -ce 'select(.include|length>=1 and length<=2)'); authenticated='{"include":[]}' ;;
+              ordinary=$(node qa/ci/android-selection.mjs matrix "$selection" | jq -ce 'select(.include|length>=1 and length<=3)'); authenticated='{"include":[]}' ;;
             legacy-320-batch)
               case "$PUSH_MARKER" in V3_ANDROID_ORDINARY_320_BATCH) selected=ordinary-320-cohort ;; V3_ANDROID_ORDINARY_320_OUTLINE_RETRY) selected=ordinary-320-outline ;; V3_ANDROID_ORDINARY_320_ATTENDANCE_RETRY) selected=ordinary-320-attendance ;; *) exit 2 ;; esac
               ordinary=$(node qa/ci/android-selection.mjs matrix "$selected" | jq -ce 'select(.include|length==1)'); authenticated='{"include":[]}' ;;

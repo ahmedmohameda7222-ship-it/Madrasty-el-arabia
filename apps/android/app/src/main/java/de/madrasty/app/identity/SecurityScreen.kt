@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.BuildConfig
 import de.madrasty.app.R
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.PolishDetailHeader
 
 @Composable
@@ -67,7 +68,7 @@ fun SecurityScreen(model: IdentityViewModel, action:String?=null, close: () -> U
         if (action!="password") {
             if(action!="email")Text(stringResource(R.string.email_change), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(email, { email = it }, modifier = Modifier.fillMaxWidth().heightIn(min=56.dp),
-                label = { Text(stringResource(R.string.new_email)) }, singleLine = true,enabled=!model.pending,
+                label = { Text(stringResource(R.string.new_email)) }, singleLine = true,enabled=!model.pending,shape=SchoolInputShape(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
             PasswordField(password,{password=it},R.string.password_current,!model.pending)
             Button(onClick = { model.requestEmailChange(email, password, locale); password = "" },

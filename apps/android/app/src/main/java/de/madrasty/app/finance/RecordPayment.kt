@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.ActiveTask
 import android.net.Uri
 import androidx.compose.foundation.layout.FlowRow
@@ -125,7 +126,7 @@ private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, in
     FinanceBalanceCard(stringResource(R.string.fee_balance),financeMoney(outstanding,currency))
     val focus=LocalFocusManager.current
     OutlinedTextField(amount,{amount=it.take(24)},modifier=Modifier.fillMaxWidth(),
-        label={Text(stringResource(R.string.receipt_received_amount))},singleLine=true,
+        label={Text(stringResource(R.string.receipt_received_amount))},singleLine=true,shape=SchoolInputShape(),
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal,imeAction=ImeAction.Done),
         keyboardActions=KeyboardActions(onDone={focus.clearFocus()}))
     val minor=financeMinor(amount,currency,minOf(outstanding,20_000_000_000_000L))

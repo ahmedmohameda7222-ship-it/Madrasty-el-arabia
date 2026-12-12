@@ -1,5 +1,6 @@
 package de.madrasty.app.identity
 
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
 import androidx.compose.foundation.layout.Box
@@ -416,7 +417,7 @@ private fun SignInScreen(model: IdentityViewModel) {
         Image(painterResource(R.drawable.school_seal), null, Modifier.size(56.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.sign_in), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) },
+        OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) }, shape = SchoolInputShape(),
             modifier = Modifier.fillMaxWidth().heightIn(min=56.dp), singleLine = true, enabled = !model.pending,
             textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))

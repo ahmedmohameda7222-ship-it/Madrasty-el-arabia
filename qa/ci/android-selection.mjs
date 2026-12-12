@@ -48,6 +48,12 @@ export function androidMatrix(kind){
     const [{sources,...row}]=candidates;
     return {include:[{...row,id:kind}]};
   }
+  if(kind==='ordinary-field-radius'){
+    const rows=androidMatrix('ordinary-full').include.filter(row=>
+      /^de[.]madrasty[.]app[.]school[.]NativePolishShellTest#outlinedFieldsUseThe(SharedMediumShapeForEveryPersona|MediumShapeForParentAndTeacherAndKeepTheAdminDefault)$/.test(row.journey));
+    if(rows.length!==3)throw new Error('Exactly the three approved underlying field-radius profiles are required');
+    return {include:rows};
+  }
   if(kind==='ordinary-full'||kind==='ordinary-pilot'){
     const legacy=legacyOrdinary.map(({sources,...row},index)=>({id:`legacy-${row.width}-${String(index+1).padStart(3,'0')}`,...row}));
     const pilot=legacy.filter(row=>

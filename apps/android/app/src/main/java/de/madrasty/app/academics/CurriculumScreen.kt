@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.SchoolSubmit
 import android.net.Uri
@@ -373,7 +374,7 @@ private fun AcademicLessonBody(value:JSONObject,language:String){
 }
 @Composable
 internal fun AcademicLongField(label:Int,value:String,max:Int,change:(String)->Unit){
-    OutlinedTextField(value,{change(it.take(max))},Modifier.fillMaxWidth(),label={Text(stringResource(label))},minLines=3)
+    OutlinedTextField(value,{change(it.take(max))},Modifier.fillMaxWidth(),label={Text(stringResource(label))},minLines=3,shape=SchoolInputShape())
 }
 private fun lessonLocationLabel(value:JSONObject?,language:String):String{
     val room=value?.optJSONObject("room")?:return if(language=="de")"Raum nicht bekannt" else "القاعة غير معروفة"

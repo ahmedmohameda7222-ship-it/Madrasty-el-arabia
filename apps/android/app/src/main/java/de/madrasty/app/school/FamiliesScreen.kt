@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.SkeletonShape
 import android.net.Uri
@@ -325,7 +326,7 @@ private fun RelationshipEditor(model: IdentityViewModel, record: JSONObject,
             title = { Text(stringResource(if (operation == "approve") R.string.approve_link else R.string.revoke_link)) },
             text = { Column {
                 Text(isolate(child.getString("studentName")))
-                OutlinedTextField(reason, { reason = it }, label = { Text(stringResource(R.string.link_reason)) })
+                OutlinedTextField(reason, { reason = it }, label = { Text(stringResource(R.string.link_reason)) }, shape = SchoolInputShape())
             } },
             confirmButton = { Submit(enabled = reason.trim().length in 1..400) {
                 model.schoolCommand(requests, "/school/guardian-links/${child.getString("id")}/$operation",

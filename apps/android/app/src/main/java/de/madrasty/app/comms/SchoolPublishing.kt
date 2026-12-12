@@ -1,6 +1,7 @@
 package de.madrasty.app.comms
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.PolishDateField
 import android.app.DatePickerDialog
@@ -520,9 +521,9 @@ private fun LocalizedFields(locale:String,copy:ContentFields,change:(ContentFiel
     val dir=if(locale=="ar")TextDirection.ContentOrRtl else TextDirection.ContentOrLtr
     Text(stringResource(if(locale=="ar")R.string.broadcast_arabic else R.string.broadcast_german))
     OutlinedTextField(copy.title,{change(copy.copy(title=it.take(180)))},Modifier.fillMaxWidth(),
-        textStyle=TextStyle(textDirection=dir),label={Text(stringResource(R.string.broadcast_subject))},singleLine=true)
+        textStyle=TextStyle(textDirection=dir),label={Text(stringResource(R.string.broadcast_subject))},singleLine=true,shape=SchoolInputShape())
     OutlinedTextField(copy.body,{change(copy.copy(body=it.take(4000)))},Modifier.fillMaxWidth(),
-        textStyle=TextStyle(textDirection=dir),label={Text(stringResource(R.string.broadcast_body))},minLines=3)
+        textStyle=TextStyle(textDirection=dir),label={Text(stringResource(R.string.broadcast_body))},minLines=3,shape=SchoolInputShape())
 }
 @Composable
 private fun PickDate(label:Int,value:String,fallback:LocalDate,choose:(String)->Unit){

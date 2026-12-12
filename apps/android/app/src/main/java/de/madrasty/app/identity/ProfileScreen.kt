@@ -1,5 +1,6 @@
 package de.madrasty.app.identity
 
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.SkeletonShape
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
@@ -288,10 +289,10 @@ private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,ad
     var address by remember { mutableStateOf(row.profileString(addressKey)) }
     LaunchedEffect(name,birth,phone,address){changed(name!=displayName||birth!=row.profileString("birthDate")||phone!=row.profileString("phone")||address!=row.profileString(addressKey))}
     ProfileEditLayout(modifier,cancel,fields={
-        OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+        OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=SchoolInputShape())
         ProfileDate(birth){birth=it}
-        OutlinedTextField(phone,{phone=it},label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth(),singleLine=true)
-        OutlinedTextField(address,{address=it},label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(phone,{phone=it},label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=SchoolInputShape())
+        OutlinedTextField(address,{address=it},label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth(),shape=SchoolInputShape())
     }){
         SchoolSubmit(name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             save(JSONObject().put("kind",kind).put("displayName",name.trim()).put("revision",row.getInt("revision"))
@@ -306,7 +307,7 @@ private fun ChildProfileForm(row:JSONObject,changed:(Boolean)->Unit,cancel:()->U
     var birth by remember { mutableStateOf(row.profileString("birthDate")) }
     LaunchedEffect(name,birth){changed(name!=row.getString("displayName")||birth!=row.profileString("birthDate"))}
     ProfileEditLayout(modifier,cancel,fields={
-        OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+        OutlinedTextField(name,{name=it},label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=SchoolInputShape())
         ProfileDate(birth){birth=it}
         if(!row.isNull("age"))Text(stringResource(R.string.profile_age,row.getInt("age")))
     }){

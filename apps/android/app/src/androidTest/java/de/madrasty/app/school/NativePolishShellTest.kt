@@ -39,9 +39,12 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.SideEffect
@@ -50,9 +53,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -88,6 +92,8 @@ import de.madrasty.app.identity.SchoolWorkspace
 import de.madrasty.app.identity.WorkspacePage
 import de.madrasty.app.ui.InterfaceLanguageProvider
 import de.madrasty.app.ui.SchoolWorkspaceTheme
+import de.madrasty.app.ui.SchoolSearchField
+import de.madrasty.app.ui.SchoolMultiline
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.PolishDetailHeader
@@ -559,32 +565,85 @@ class NativePolishShellTest {
         compose.runOnIdle { assertEquals(1, backCount) }
     }
 
-    // Older workflow matrices pin this exact selector. It must still invoke
-    // the approved shared-field contract rather than execute zero tests.
+    // Existing workflows pin both historical selectors. Each still runs the
+    // actual rendered input contract, at the exact same profile as before.
     @Test
     fun outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault() =
-        outlinedFieldsUseTheSharedMediumShapeForEveryPersona()
+        assertFrozenWorkspaceInputRadius()
 
     @Test
-    fun outlinedFieldsUseTheSharedMediumShapeForEveryPersona() {
-        val actual = mutableMapOf<Persona, Shape>()
-        val expected = mutableMapOf<Persona, Shape>()
+    fun outlinedFieldsUseTheSharedMediumShapeForEveryPersona() =
+        assertFrozenWorkspaceInputRadius()
+
+    private fun assertFrozenWorkspaceInputRadius() {
+        var density = 1f
+        var border = Color.Unspecified
+        var mediumCorrect = false
         compose.setContent {
             SchoolTheme(darkMode = false) {
-                val mediumShape = MaterialTheme.shapes.medium
-                for (persona in listOf(Persona.Guardian, Persona.Teacher, Persona.Admin)) {
-                    SchoolWorkspaceTheme {
-                        val fieldShape = OutlinedTextFieldDefaults.shape
-                        SideEffect {
-                            actual[persona] = fieldShape
-                            expected[persona] = mediumShape
+                SchoolWorkspaceTheme {
+                    val d = LocalDensity.current.density
+                    val b = MaterialTheme.colorScheme.outline
+                    val medium = MaterialTheme.shapes.medium
+                    SideEffect {
+                        density = d
+                        border = b
+                        mediumCorrect = medium == RoundedCornerShape(16.dp)
+                    }
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.width(216.dp)) {
+                            Box(Modifier.testTag("qa-radius-text")) { Field(R.string.school_save, "") {} }
+                            Box(Modifier.testTag("qa-radius-search")) { SchoolSearchField(R.string.school_save, "", {}) }
+                            Box(Modifier.testTag("qa-radius-multiline")) { SchoolMultiline("QA message", "", {}) }
+                            for (radius in listOf(8, 12, 16)) {
+                                Box(Modifier.testTag("qa-radius-control-$radius")) {
+                                    OutlinedTextField("", {}, Modifier.fillMaxWidth(),
+                                        label = { Text("QA reference") }, shape = RoundedCornerShape(radius.dp), singleLine = true)
+                                }
+                            }
                         }
                     }
                 }
-                Text("QA field shapes")
             }
         }
-        compose.runOnIdle { assertEquals(expected, actual) }
+        compose.runOnIdle {
+            assertTrue("The grouped-card radius must remain at 16dp", mediumCorrect)
+            assertTrue("Use the actual shared outline color", border != Color.Unspecified)
+        }
+        fun contour(tag: String): List<Pair<Int, Int>> {
+            val node = compose.onNodeWithTag(tag).assertIsDisplayed()
+            val pixels = node.captureToImage().toPixelMap()
+            fun outline(color: Color): Boolean =
+                kotlin.math.abs(color.red - border.red) < .045f &&
+                    kotlin.math.abs(color.green - border.green) < .045f &&
+                    kotlin.math.abs(color.blue - border.blue) < .045f
+            // Normalize to the top border in the actual field bitmap. Use
+            // only the two corner strips, not labels, icons, or input text.
+            val center = pixels.width / 2
+            val top = (0 until minOf((22f * density).toInt(), pixels.height)).firstOrNull { y -> outline(pixels[center, y]) }
+                ?: error("An actual unobscured input outline is required: $tag")
+            val edge = (20f * density).toInt()
+            return (top until top + (12f * density).toInt()).map { y ->
+                assertTrue("Actual input contour must fit the measured field", y < pixels.height)
+                val left = (0 until edge).firstOrNull { x -> outline(pixels[x, y]) } ?: edge
+                val right = (0 until edge).firstOrNull { x -> outline(pixels[pixels.width-1-x, y]) } ?: edge
+                left to right
+            }
+        }
+        fun distance(a: List<Pair<Int, Int>>, b: List<Pair<Int, Int>>) = a.zip(b).sumOf { (x, y) ->
+            kotlin.math.abs(x.first-y.first) + kotlin.math.abs(x.second-y.second)
+        }
+        val squarer = contour("qa-radius-control-8")
+        val frozen = contour("qa-radius-control-12")
+        val rounder = contour("qa-radius-control-16")
+        assertTrue("Raster comparator must distinguish 8, 12 and 16dp on this actual emulator",
+            distance(frozen, squarer) >= 12 && distance(frozen, rounder) >= 12)
+        for (tag in listOf("qa-radius-text", "qa-radius-search", "qa-radius-multiline")) {
+            val field = contour(tag)
+            val nominated = distance(field, frozen)
+            assertTrue("$tag must match the actual 12dp outline, not the 8dp default or 16dp card: $nominated",
+                nominated <= field.size && nominated * 2 < minOf(distance(field, squarer), distance(field, rounder)))
+        }
     }
 
     @Test

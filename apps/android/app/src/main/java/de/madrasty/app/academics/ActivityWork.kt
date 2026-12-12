@@ -3,6 +3,7 @@ package de.madrasty.app.academics
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextDirection
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.SchoolSubmit
 import androidx.activity.compose.BackHandler
@@ -184,7 +185,7 @@ internal fun ScoreField(
     val context = if (studentNumber == null) Modifier else Modifier.semantics {
         contentDescription = isolate(studentNumber)
     }
-    OutlinedTextField(content,{changed(it.take(24))},label={Text(stringResource(label))},
+    OutlinedTextField(content,{changed(it.take(24))},label={Text(stringResource(label))},shape=SchoolInputShape(),
         modifier=modifier.then(context).heightIn(min=48.dp),
         textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr,fontFeatureSettings="tnum"),
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)

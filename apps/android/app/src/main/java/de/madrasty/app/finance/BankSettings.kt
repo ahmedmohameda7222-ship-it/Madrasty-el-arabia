@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
@@ -153,7 +154,7 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
         Text(stringResource(R.string.finance_bank_new),style=MaterialTheme.typography.titleLarge)
         Field(R.string.finance_beneficiary,name,!pending){name=it.take(140);reportDraft()}
         OutlinedTextField(
-            value=iban, onValueChange={iban=it.take(80);reportDraft()}, enabled=!pending, singleLine=true,
+            value=iban, onValueChange={iban=it.take(80);reportDraft()}, enabled=!pending, singleLine=true, shape=SchoolInputShape(),
             modifier=Modifier.fillMaxWidth(), label={Text(stringResource(R.string.finance_iban))},
             textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),
         )

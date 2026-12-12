@@ -623,7 +623,9 @@ test('two failed compact ordinary checks share one emulator and allow exact sing
   for(const name of ['outline','attendance'])assert.equal(androidMatrix('ordinary-320-'+name).include[0].cohort,name);
   assert.throws(()=>androidMatrix('ordinary-320-other'));
   const source=readFileSync('apps/android/app/src/androidTest/java/de/madrasty/app/school/NativePolishShellTest.kt','utf8');
-  assert.match(source,/@Test\s+fun outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault\(\) =\s+outlinedFieldsUseTheSharedMediumShapeForEveryPersona\(\)/);
+  assert.match(source,/@Test\s+fun outlinedFieldsUseTheMediumShapeForParentAndTeacherAndKeepTheAdminDefault\(\) =\s+assertFrozenWorkspaceInputRadius\(\)/);
+  assert.match(source,/@Test\s+fun outlinedFieldsUseTheSharedMediumShapeForEveryPersona\(\) =\s+assertFrozenWorkspaceInputRadius\(\)/);
+  assert.match(source,/contour\("qa-radius-control-12"\)/);
 });
 
 
@@ -648,4 +650,12 @@ test('Native language recovery bundles only actual red 320/390 phases with exact
     assert.equal(one.cohort,name.slice(4));
   }
   assert.throws(()=>androidMatrix('ordinary-language-390-signout'),/Unapproved/);
+});
+
+test('Android frozen input repair reruns only the three actually affected emulator profiles', ()=>{
+  const rows=androidMatrix('ordinary-field-radius').include;
+  assert.deepEqual(rows.map(({id,width,target})=>[id,width,target]),[
+    ['legacy-320-027',320,'default'],['legacy-390-060',390,'google_apis'],['legacy-390-075',390,'default'],
+  ]);
+  assert.equal(new Set(rows.map(({journey})=>journey)).size,2);
 });

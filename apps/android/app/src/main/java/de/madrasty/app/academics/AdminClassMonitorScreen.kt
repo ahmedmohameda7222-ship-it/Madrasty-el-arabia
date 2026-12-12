@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -140,7 +141,7 @@ fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="stude
                                 label={Text(isolate(item.getString("startsOn")+" – "+item.getString("endsExclusive")))})
                         }
                     }
-                    OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(stringResource(R.string.monitor_search))})
+                    OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(stringResource(R.string.monitor_search))},shape=SchoolInputShape())
                     if(year!=null)AsyncSurface(classes){rooms->
                         val visible=rooms.filter{classLabel(it,language).contains(query.trim(),ignoreCase=true)}
                         if(visible.isEmpty())Text(stringResource(if(rooms.isEmpty())R.string.empty else R.string.filtered_empty))

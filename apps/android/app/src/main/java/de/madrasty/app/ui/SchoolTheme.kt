@@ -73,6 +73,10 @@ private val schoolShapes=Shapes(
     large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp),
 )
 
+/** App form outline, separate from Material's generic extra-small token and grouped-card shape. */
+@Composable
+internal fun SchoolInputShape() = MaterialTheme.shapes.small
+
 @Composable
 fun SchoolTheme(darkMode: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(

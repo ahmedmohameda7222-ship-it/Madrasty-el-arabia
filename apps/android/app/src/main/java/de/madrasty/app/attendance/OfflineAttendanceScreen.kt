@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.ConfirmedAt
 import de.madrasty.app.ui.PolishGroup
 import androidx.activity.compose.BackHandler
@@ -177,7 +178,7 @@ internal fun CachedAttendanceEditor(model:IdentityViewModel,slot:String,initial:
             Text(stringResource(R.string.excuse_draft))
             OutlinedTextField(entry.getString("reason"),{reason->
                 change(JSONObject(entry.toString()).put("reason",reason.take(500)))
-            },Modifier.fillMaxWidth(),label={Text(stringResource(R.string.excuse_reason))},minLines=3,maxLines=5)
+            },Modifier.fillMaxWidth(),label={Text(stringResource(R.string.excuse_reason))},minLines=3,maxLines=5,shape=SchoolInputShape())
         }else Text(stringResource(R.string.excuse_closed))
         return
     }

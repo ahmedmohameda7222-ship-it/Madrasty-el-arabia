@@ -1,5 +1,6 @@
 package de.madrasty.app.school
 
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.ui.SkeletonShape
@@ -160,7 +161,7 @@ private fun SettingsForm(initial: JSONObject?, command: suspend (JSONObject) -> 
     Field(R.string.school_timezone, timezone) { timezone = it }
     Field(R.string.school_currency, currency) { currency = it.uppercase(Locale.ROOT).take(3) }
     OutlinedTextField(due, { due = it.filter(Char::isDigit).take(2) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text(stringResource(R.string.school_due)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        label = { Text(stringResource(R.string.school_due)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = SchoolInputShape())
     Submit(enabled = arabic.isNotBlank() && german.isNotBlank() && timezone.isNotBlank() &&
         currency.length == 3 && (due.toIntOrNull() ?: 0) in 1..31) {
         val input = JSONObject().put("nameAr", arabic.trim()).put("nameDe", german.trim()).put("timezone", timezone.trim())
@@ -274,7 +275,7 @@ private fun validDate(value: String) = value.length == 10 && runCatching { Local
 
 @Composable
 internal fun Field(label: Int, value: String, editable: Boolean = true, edit: (String) -> Unit) {
-    OutlinedTextField(value, edit, Modifier.fillMaxWidth(), label = { Text(stringResource(label)) },
+    OutlinedTextField(value, edit, Modifier.fillMaxWidth(), label = { Text(stringResource(label)) }, shape = SchoolInputShape(),
         singleLine = true, enabled = editable)
 }
 

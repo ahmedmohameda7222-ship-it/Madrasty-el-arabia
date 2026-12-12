@@ -1,5 +1,6 @@
 package de.madrasty.app.identity
 
+import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.PolishGroup
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.heightIn
@@ -73,7 +74,7 @@ internal fun ExistingAdminAccount(model:IdentityViewModel,cancel:()->Unit,saved:
     ActiveTask()
     Column {
         Text(stringResource(R.string.staff_existing_account), style=MaterialTheme.typography.titleLarge)
-        OutlinedTextField(query,{query=it.take(120)},enabled=!pending,singleLine=true,label={Text(stringResource(R.string.admin_membership_search))},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp))
+        OutlinedTextField(query,{query=it.take(120)},enabled=!pending,singleLine=true,label={Text(stringResource(R.string.admin_membership_search))},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=SchoolInputShape())
         TextButton(enabled=!pending,onClick={
             search=query.trim();selected=null;targets=emptyList()
             coroutine.launch{action{list(null)}}

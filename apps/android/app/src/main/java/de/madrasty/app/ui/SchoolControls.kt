@@ -138,7 +138,7 @@ internal fun SchoolSearchField(label: Int, value: String, onChange: (String) -> 
     OutlinedTextField(
         value=value, onValueChange=onChange, singleLine=true,
         modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
-        label={Text(stringResource(label))},
+        label={Text(stringResource(label))}, shape=SchoolInputShape(),
         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
         keyboardActions=if(onSearch==null)KeyboardActions.Default else KeyboardActions(onSearch={onSearch()}),
         leadingIcon={Icon(painterResource(R.drawable.ic_comms_search), contentDescription=null)},
@@ -192,7 +192,7 @@ internal fun SchoolStepCaption(label: String, current: Int, total: Int) {
 @Composable
 internal fun SchoolMultiline(label: String, value: String, onValueChange: (String) -> Unit) {
     OutlinedTextField(value, onValueChange, Modifier.fillMaxWidth(), label = { Text(label) },
-        minLines = 3, maxLines = 5)
+        minLines = 3, maxLines = 5, shape = SchoolInputShape())
 }
 
 /** Keeps the actual operation and its caller's receipt handling unchanged. */
