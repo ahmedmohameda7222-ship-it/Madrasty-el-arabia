@@ -507,5 +507,6 @@ test('Native dual-role dirty Profile only reuses the established synthetic Teach
   assert.deepEqual(androidMatrix('dirty-role-profile').include,[320,390].map(width=>({width,journey:'nativePromotedTeacherSwitchesAdminAndReturnsToTeaching',variant:'dirty-role-profile'})));
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_SCOPE_VARIANT,/matrix\.variant == 'dirty-role-profile'/);
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/dirty-role-profile\).*width==390.*length==1/);
+  assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/dirty-role-profile-compact\).*width==320.*length==1/);
   assert.match(readFileSync('qa/native/run-authenticated.mjs','utf8'),/teacher-de-light-dirty-profile-role-kept/);
 });
