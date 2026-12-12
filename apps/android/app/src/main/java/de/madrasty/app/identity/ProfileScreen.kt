@@ -114,10 +114,10 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
         }
     }
     val scroll=rememberScrollState()
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
-        .then(if(editing)Modifier else Modifier.verticalScroll(scroll)).padding(20.dp),
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(16.dp)) {
         PolishDetailHeader(R.string.profile_title,back)
+        Column(Modifier.weight(1f).fillMaxWidth().then(if(editing)Modifier else Modifier.verticalScroll(scroll)),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         AsyncSurface(state){profile->
             val personal=profile.optJSONObject("guardian") ?: profile.optJSONObject("staff")
             val guardian=profile.optJSONObject("guardian")!=null
@@ -198,6 +198,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
             }
         }
         if(!editing)TextButton(onClick={reload++}){Text(stringResource(R.string.profile_reload))}
+        }
         if(discard){
             val prompt=stringResource(R.string.profile_discard)
             val confirmLabel=stringResource(R.string.confirm)

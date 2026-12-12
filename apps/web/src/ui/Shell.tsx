@@ -93,6 +93,28 @@ export function SchoolShell(props: {
 
 const NO_PERSONAS: Persona[] = [];
 
+// A return URL is navigation context only, never a capability grant.
+// Do not turn profileReturn's fallback into evidence of a tab caller.
+function notificationTabCaller(locale:Locale,raw:string|null,persona:Persona,mayManageStudents?:boolean) {
+  if(!raw)return null;
+  try{
+    const original=new URL(raw,"https://school.invalid");
+    const safe=new URL(profileReturn(locale,raw),"https://school.invalid");
+    const root=`/${locale}/school`;
+    if(original.origin!=="https://school.invalid"||original.pathname.replace(/^\/(ar|de)\//,`/${locale}/`)!==safe.pathname)return null;
+    const route=safe.pathname.slice(root.length);
+    if(safe.pathname===`${root}/more/notifications`||safe.pathname===`${root}/messages`&&safe.searchParams.has("thread"))return null;
+    if(["/more/record-payment","/more/issue-invoices","/more/bank","/students/import"].includes(route)||safe.searchParams.get("add")||safe.searchParams.get("section")==="broadcast-compose"||/\/excuse$/.test(route))return null;
+    if(safe.pathname.startsWith(root+"/")){
+      const first=route.split("/")[1];
+      if(!["home","students","attendance","children","messages","calendar","more"].includes(first??""))return null;
+      if(first==="students"&&(persona!=="admin"||!mayManageStudents)||first==="attendance"&&persona!=="teacher"||first==="children"&&persona!=="guardian")return null;
+      if(persona==="guardian"&&route==="/more")return null;
+    }else if(safe.pathname!==`/${locale}/directory`&&!safe.pathname.startsWith(`/${locale}/staff/`))return null;
+    return safe;
+  }catch{return null;}
+}
+
 function ScopedShell(props:Parameters<typeof SchoolShell>[0]) {
   const path = displayPath(usePathname(),props.locale);
   const query = useSearchParams();
@@ -107,6 +129,7 @@ function ScopedShell(props:Parameters<typeof SchoolShell>[0]) {
   const mode = path.startsWith(`/${props.locale}/account/`) ? "account"
     : route==="/messages" && childScope.safeParse(query.get("thread")).success ? "thread"
     : task ? "task"
+    : route==="/more/notifications"&&!notificationTabCaller(props.locale,query.get("returnTo"),props.actor.persona,props.mayManageStudents) ? "account"
     : /^\/(home|students|attendance|children|messages|calendar|more)$/.test(route) ? "root" : "browse";
   return <ScreenModeProvider mode={mode}><WorkspaceShell {...props}/></ScreenModeProvider>;
 }
@@ -202,6 +225,8 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const onPreferences=pathname===`/${locale}/account/preferences`;
   const onNotifications=pathname===`${root}/more/notifications`;
   const returnTo=profileReturn(locale,routeParams.get("returnTo"));
+  const noticeCaller=onNotifications?notificationTabCaller(locale,routeParams.get("returnTo"),actor.persona,mayManageStudents):null;
+  const noticeBack=onNotifications&&(actor.persona==="guardian"||!!noticeCaller);
   const settingsHref=`/${locale}/account/preferences?returnTo=${encodeURIComponent(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:"")))}`;
   const profileHref=`/${locale}/account/profile`+((onProfile||onNotifications||onPreferences)?`?returnTo=${encodeURIComponent(returnTo)}`:`?returnTo=${encodeURIComponent(profileReturn(locale,pathname+(search?"?"+search:"")))}`);
   const guardian=actor.persona==="guardian";
@@ -322,7 +347,8 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
   const showBack = pathname!==root+"/more/record-payment" && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
   const compactBack = pathname !== `/${locale}/directory` && showBack;
-  const active = resolveSchoolTab({persona:actor.persona,pathname,root,destinations,commSection,returnChild,overlayCaller:guardian&&(onProfile||onNotifications||onPreferences)?returnTo:undefined});
+  const callerSection=noticeCaller?.pathname===`/${locale}/directory`?"chat":noticeCaller?.pathname===root+"/more/updates"?"home":noticeCaller&&[root+"/more/news",root+"/more/broadcasts"].includes(noticeCaller.pathname)?"feed":undefined;
+  const active = resolveSchoolTab({persona:actor.persona,pathname:noticeCaller?.pathname??pathname,root,destinations,commSection:noticeCaller?callerSection:commSection,returnChild:noticeCaller?childScope.safeParse(noticeCaller.searchParams.get("returnChild")).data:returnChild,overlayCaller:guardian&&(onProfile||onPreferences)?returnTo:undefined});
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -411,7 +437,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       }}>{roleName(role)}</button>)}
     </dialog>
   );
-  const header = <SchoolHeader compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}><NotificationLink locale={locale} returnTo={guardian?(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:""))):undefined}/></SchoolHeader>;
+  const header = <SchoolHeader compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>{showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}</SchoolHeader>;
   return (
     <div ref={shell} className="school-shell" data-screen-mode={screenMode} data-tabs-visible={showTabs} data-theme={theme} data-persona={actor.persona} data-reference-kinder={guardian&&pathname===`${root}/children`?"true":undefined} data-reference-root={guardian&&([`${root}/home`,`${root}/children`,`${root}/calendar`,`${root}/more`,`${root}/more/reports`,`${root}/more/finance-reports`,`${root}/more/invoices`].includes(pathname)||(active==="children"&&!chatViewport)||onProfile||onNotifications||onPreferences||(pathname===`${root}/messages`&&!threadScreen))?"true":undefined} data-reference-start={guardian&&pathname===`${root}/home`?"true":undefined} data-reference-inbox={guardian&&pathname===`${root}/messages`&&!threadScreen?"true":undefined} data-contextual-back={compactBack ? "true" : undefined} data-view={threadScreen?"thread":active==="messages"?"contact":active==="calendar"?"calendar":undefined}>
       <a className="skip-link" href="#school-content">{text.skip}</a>
@@ -447,7 +473,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
         <main id="school-content" ref={main} className="school-content" tabIndex={-1} inert={!!changingTo}>
           {canPullRefresh && <PullRefreshIndicator locale={locale} offset={refreshOffset} refreshing={refreshing}/>}
           {switchError && <p role="alert">{locale === "ar" ? "تعذر تغيير الواجهة. حاول مرة أخرى." : "Die Ansicht konnte nicht gewechselt werden. Bitte erneut versuchen."}</p>}
-          {showBack && (onProfile||onPreferences||guardian&&onNotifications||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||guardian&&onNotifications)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
+          {showBack && (onProfile||onPreferences||noticeBack||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
           {scopePicker && <div className="shell-scope-row">{scopePicker}</div>}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>}

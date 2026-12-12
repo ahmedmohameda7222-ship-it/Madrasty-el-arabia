@@ -953,3 +953,8 @@ html[lang="de"] .route-loading-ar, html[lang="ar"] .route-loading-de { display: 
   .pull-refresh-indicator > span[data-spinning="true"] { animation:pull-refresh-spin .8s linear infinite; }
 }
 @keyframes pull-refresh-spin { to { transform:rotate(1turn); } }
+
+/* Account security is a task: preserve the existing profile return and school link. */
+.security-task-header { display:flex; align-items:center; gap:8px; min-block-size:64px; padding-block:8px; }
+.security-task-header h1 { flex:1; min-inline-size:0; font-size:17px; line-height:23px; margin:0; overflow-wrap:anywhere; }
+.security-task-header .security-brand { display:grid; place-items:center; flex:none; min-inline-size:44px; min-block-size:44px; }
