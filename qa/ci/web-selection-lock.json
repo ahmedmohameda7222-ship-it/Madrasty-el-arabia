@@ -700,5 +700,23 @@
   ],
   "inbox-real-focus-android-x11": [
     "d75dcc31c7d438ddaa4ab65a58f6c5535cca37c14dbb6f019dbbc0521ae88577"
+  ],
+  "family-finance-clear-ios": [
+    "5d24129019e1b6c727f1d9498680b76b054d59fcb9896f531552e32ab1b727ef"
+  ],
+  "family-finance-clear-android": [
+    "ef41cd9453f209b65854b5aa4fea82dd534b99371977a7b86ff735da432340cd"
+  ],
+  "family-finance-clear-web": [
+    "ef41cd9453f209b65854b5aa4fea82dd534b99371977a7b86ff735da432340cd"
+  ],
+  "comms-long-press-intent-ios": [
+    "668ed6749f90369503b8083d1a7ea0e32fc6f4ba505fcb786fabbafd6822ca98"
+  ],
+  "comms-long-press-intent-android": [
+    "2cc938a3453c10d9f46c64b445493d463e27d9f76d4111941c102a20580f6601"
+  ],
+  "comms-long-press-intent-web": [
+    "2cc938a3453c10d9f46c64b445493d463e27d9f76d4111941c102a20580f6601"
   ]
 }

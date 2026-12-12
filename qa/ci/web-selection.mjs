@@ -80,6 +80,15 @@ const lanes=Object.freeze({
       requiredPngs:['held','rejected','reacted'].map(stage=>`qa-artifacts/ui-after/message-held-retry-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['family-finance-clear-'+adapter,lane(engine,[{
+      ...run('ui-family-finance-search-clear.spec.ts',undefined,{QA_V3_FAMILY_FINANCE_CLEAR_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/family-finance-clear-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+    ['comms-long-press-intent-'+adapter,lane(engine,[
+      run('ui-comms-long-press-intent-profiles.spec.ts',undefined,{QA_V3_COMMS_LONG_PRESS_ADAPTER:adapter},'off'),
+    ],{trace:'off'})],
+  ])),
   'advanced-payment-chromium':advancedPayment('chromium'),
   'advanced-payment-webkit':advancedPayment('webkit'),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([profile,engine])=>[

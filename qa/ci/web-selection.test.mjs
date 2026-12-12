@@ -910,3 +910,19 @@ test('retry batch replays only the red Calendar, News and Archive slices, not ve
   assert.doesNotMatch(retry,/inbox-archive-web/);
   assert.doesNotMatch(retry,/clean-tab-context/);
 });
+
+test('Family Finance Clear and communication hold preserve separate exact behavior and retry selectors',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(select.run,/search-hold-gaps\).*length==6/);
+  assert.match(select.run,/search-hold-single\)/);
+  for(const adapter of ['android','ios','web']){
+    const [finance]=getWebLane('family-finance-clear-'+adapter).specs;
+    const [comms]=getWebLane('comms-long-press-intent-'+adapter).specs;
+    assert.deepEqual(finance.env,{QA_V3_FAMILY_FINANCE_CLEAR_ADAPTER:adapter});
+    assert.deepEqual(comms.env,{QA_V3_COMMS_LONG_PRESS_ADAPTER:adapter});
+    assert.equal(finance.expected,1);
+    assert.equal(finance.requiredPngs.length,2);
+    assert.equal(comms.expected,1);
+  }
+});
