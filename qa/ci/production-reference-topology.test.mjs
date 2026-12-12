@@ -24,6 +24,7 @@ test('Final full retains the two archived compiled reference engines and all fiv
     assert.ok(rows.every(value=>/^[a-f0-9]{64}$/.test(value)));
   }
   assert.match(job.strategy.matrix.phase,/V3_COMPILED_NAV_PARITY_PILOT' && '\[0\]'/);
+  assert.match(job.strategy.matrix.phase,/V3_COMPILED_NAV_REMAINDER_PILOT' && '\[2,3,4\]'/);
   assert.match(job.strategy.matrix.phase,/V3_COMPILED_PARENT_FINANCE_PILOT' && '\["nav-parent-finance"\]'/);
   for(const digest of Object.values(lock['parent-finance']))assert.match(digest,/^[a-f0-9]{64}$/);
   assert.match(job.strategy.matrix.include,/V3_COMPILED_NAV_PARITY_PILOT' && '\[\{"browser":"chromium","phase":1\}\]'/);
