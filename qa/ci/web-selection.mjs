@@ -66,6 +66,10 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>['original','revised'].map(stage=>`qa-artifacts/ui-after/invoice-preview-edit-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'})],
   ])),
+  'comms-ordinary-scroll-wd':lane('chromium',[{
+    ...run('ui-comms-ordinary-scroll-wi.spec.ts','UI-T11-03 desktop ordinary wheel leaves signed Inbox and message actions closed',{QA_V3_COMMS_ORDINARY_SCROLL_PROFILE:'web'},'off'),
+    requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wd-${owner}-menu.png`),
+  }],{trace:'off'}),
   'comms-ordinary-scroll-wi':lane('webkit',[{
     ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
     requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),

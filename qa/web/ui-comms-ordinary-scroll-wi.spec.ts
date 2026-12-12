@@ -8,11 +8,18 @@ import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
-test.use({...browserOptionsFor("ios"),viewport:{width:390,height:420},serviceWorkers:"block"});
+const desktop=process.env.QA_V3_COMMS_ORDINARY_SCROLL_PROFILE==="web";
+const profile=desktop?"WD":"WI";
+const fileProfile=desktop?"wd":"wi";
+const adapter=desktop?"web":"ios";
+test.use({...browserOptionsFor(adapter),viewport:desktop?{width:1280,height:300}:{width:390,height:420},serviceWorkers:"block"});
 
-test("UI-T11-03 WebKit ordinary scroll leaves Inbox and message actions closed and their visible alternatives usable",async({page,context,browserName})=>{
+test(desktop
+  ?"UI-T11-03 desktop ordinary wheel leaves signed Inbox and message actions closed"
+  :"UI-T11-03 WebKit ordinary scroll leaves Inbox and message actions closed and their visible alternatives usable",async({page,context,browserName})=>{
   test.setTimeout(150_000);
-  expect(browserName).toBe("webkit");
+  expect([undefined,"web"]).toContain(process.env.QA_V3_COMMS_ORDINARY_SCROLL_PROFILE);
+  expect(browserName).toBe(desktop?"chromium":"webkit");
   const school=schoolFixtures();
   const observations:unknown[]=[];
   let writes=0;
@@ -58,6 +65,11 @@ test("UI-T11-03 WebKit ordinary scroll leaves Inbox and message actions closed a
     async function verify(owner:"inbox"|"conversation",scroller:Locator,surfaces:Locator,delta:number){
       await expect.poll(()=>scroller.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(30);
       const baseURL=page.url();
+      if(desktop){
+        const {top,remaining}=await scroller.evaluate(el=>({top:el.scrollTop,remaining:el.scrollHeight-el.clientHeight-el.scrollTop}));
+        if(delta>0&&remaining<30)delta=-Math.abs(delta);
+        else if(delta<0&&top<30)delta=Math.abs(delta);
+      }
       const point=await surfaces.evaluateAll((list)=>{
         for(const candidate of list){
           const rect=candidate.getBoundingClientRect();
@@ -100,7 +112,7 @@ test("UI-T11-03 WebKit ordinary scroll leaves Inbox and message actions closed a
         const trace=await page.evaluate(()=>Reflect.get(window,"__qaWiG6Wheel").state) as {wheel:{trusted:boolean;deltaY:number}[];actionMounts:number};
         expect(trace.actionMounts).toBe(0);
         expect(trace.wheel.some((event:{trusted:boolean;deltaY:number})=>event.trusted&&Math.sign(event.deltaY)===Math.sign(delta))).toBe(true);
-        observations.push({owner,input:"trusted-webkit-wheel-fallback",scrollDelta:await scroller.evaluate(el=>el.scrollTop)-initial,
+        observations.push({owner,input:desktop?"trusted-desktop-wheel":"trusted-webkit-wheel-fallback",scrollDelta:await scroller.evaluate(el=>el.scrollTop)-initial,
           events:trace.wheel,actionMounts:trace.actionMounts,threadWrites:writes});
       }finally { await page.evaluate(()=>Reflect.get(window,"__qaWiG6Wheel")?.stop()); }
     }
@@ -108,12 +120,12 @@ test("UI-T11-03 WebKit ordinary scroll leaves Inbox and message actions closed a
       const baseURL=page.url();
       await trigger.scrollIntoViewIfNeeded();
       await expect(trigger).toBeVisible();
-      await trigger.tap();
+      if(desktop)await trigger.click();else await trigger.tap();
       const menu=scope.getByRole("group",{name:inbox?/^Chat-Aktionen$/:/^Nachrichtenoptionen/});
       await expect(menu).toHaveCount(1);
       for(const name of names)await expect(menu.getByRole("button",{name,exact:true})).toBeVisible();
       await mkdir("qa-artifacts/ui-after",{recursive:true});
-      await menu.screenshot({path:`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${inbox?"inbox":"conversation"}-menu.png`,animations:"disabled"});
+      await menu.screenshot({path:`qa-artifacts/ui-after/comms-ordinary-scroll-${fileProfile}-${inbox?"inbox":"conversation"}-menu.png`,animations:"disabled"});
       await page.keyboard.press("Escape");
       await expect(menu).toHaveCount(0);
       await expect(trigger).toBeFocused();
@@ -122,7 +134,7 @@ test("UI-T11-03 WebKit ordinary scroll leaves Inbox and message actions closed a
       observations.push({owner:inbox?"inbox":"conversation",input:"visible-menu-after-wheel",expectedActions:names});
     }
     await page.goto("/de/school/messages");
-    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","ios");
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
     const target=page.locator(".inbox-panel .comms-thread-row").filter({hasText:texts.at(-1)!});
     await expect(target).toBeVisible();
     await target.scrollIntoViewIfNeeded();
@@ -148,6 +160,6 @@ test("UI-T11-03 WebKit ordinary scroll leaves Inbox and message actions closed a
     await visibleMenu(message,message.locator("summary.comms-message-menu-trigger"),["Antworten","Text kopieren"],false);
     expect(await read()).toEqual(before);
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
-    await writeFile("qa-artifacts/ui-manifests/comms-ordinary-scroll-wi.json",JSON.stringify({caseId:"UI-T11-03",profile:"WI",locale:"de",touchDragClaim:false,installedIPhoneClaim:false,observations}));
+    await writeFile(`qa-artifacts/ui-manifests/comms-ordinary-scroll-${fileProfile}.json`,JSON.stringify({caseId:"UI-T11-03",profile,locale:"de",touchDragClaim:false,installedIPhoneClaim:false,observations}));
   }finally{await school.close();}
 });

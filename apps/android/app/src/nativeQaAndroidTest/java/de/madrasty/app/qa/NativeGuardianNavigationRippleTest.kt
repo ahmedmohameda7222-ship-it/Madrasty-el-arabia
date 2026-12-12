@@ -13,6 +13,8 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.test.core.app.ActivityScenario
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -36,6 +38,7 @@ import de.madrasty.app.identity.SchoolNavigation
 import de.madrasty.app.identity.SchoolWorkspace
 import de.madrasty.app.identity.WorkspacePage
 import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.LocalNavigationBarInteractionObserver
 import de.madrasty.app.ui.LocalNavigationBarLayoutObserver
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SchoolTab
@@ -203,6 +206,11 @@ class NativeGuardianNavigationRippleTest {
         val layoutObserver:(SchoolTab,Boolean,Rect)->Unit={tab,selected,bounds->
             items[tab]=ActualItem(selected,bounds)
         }
+        data class ObservedPress(val tab:SchoolTab,val interaction:PressInteraction,val timestamp:Long)
+        val pressEvents=ConcurrentLinkedQueue<ObservedPress>()
+        val interactionObserver:(SchoolTab,Interaction)->Unit={tab,event->
+            if(event is PressInteraction)pressEvents.add(ObservedPress(tab,event,SystemClock.uptimeMillis()))
+        }
         fun liveTab(tab:SchoolTab,selected:Boolean):Rect?=items[tab]
             ?.takeIf{it.selected==selected&&it.bounds.width>0f&&it.bounds.height>0f}
             ?.bounds
@@ -226,7 +234,7 @@ class NativeGuardianNavigationRippleTest {
                         Surface {
                             Box(Modifier.fillMaxSize().onGloballyPositioned{coordinates.set(it)}.pointerInput(Unit){
                                 // Test-only observer at the real outer Compose hit path.
-                                // Never consume an event or supply a fake interaction source.
+                                // Never consume an event or emit one into the Material source.
                                 awaitPointerEventScope {
                                     while(true){
                                         val event=awaitPointerEvent(PointerEventPass.Initial)
@@ -240,7 +248,10 @@ class NativeGuardianNavigationRippleTest {
                                     }
                                 }
                             }){
-                                CompositionLocalProvider(LocalNavigationBarLayoutObserver provides layoutObserver){
+                                CompositionLocalProvider(
+                                    LocalNavigationBarLayoutObserver provides layoutObserver,
+                                    LocalNavigationBarInteractionObserver provides interactionObserver,
+                                ){
                                     model.session?.let{session->SchoolWorkspace(model,session,navigation)}
                                 }
                             }
@@ -280,53 +291,53 @@ class NativeGuardianNavigationRippleTest {
             // if window coordinates or the raster baseline assertion fail.
             captureLowerDiagnostic(initial)
             val startArea=requireNotNull(liveTab(SchoolTab.Home,true))
-            val neighbourArea=requireNotNull(liveTab(SchoolTab.Messages,false))
+            val targetArea=requireNotNull(liveTab(SchoolTab.Messages,false))
             assertEquals(1,items.values.count{it.selected})
             assertTrue("Real Material bar must occupy the lower Android window",
-                startArea.top+origin.second>=initial.height*.77f&&neighbourArea.top+origin.second>=initial.height*.77f)
-            assertTrue("Selected and neighboring Material tab rasters may not overlap",startArea.right<=neighbourArea.left)
+                startArea.top+origin.second>=initial.height*.77f&&targetArea.top+origin.second>=initial.height*.77f)
+            assertTrue("Selected and neighboring Material tab rasters may not overlap",startArea.right<=targetArea.left)
             stage("measure-baseline","frameWidth" to initial.width,"frameHeight" to initial.height,
                 "originX" to origin.first,"originY" to origin.second,"tabWidth" to startArea.width.roundToInt(),
                 "tabHeight" to startArea.height.roundToInt())
             save(initial,"before")
             val startPixels=pixels(initial,startArea,origin)
-            val neighbourPixels=pixels(initial,neighbourArea,origin)
+            val targetPixels=pixels(initial,targetArea,origin)
             val tabRasterWidth=startArea.width.roundToInt()
             val pill=startPixels.indices.filter{(startPixels[it] and 0xffffff)==0xdeeee9}
             stage("material-fill","selectedPixels" to pill.size)
             assertTrue("Real Material selected fill missing before press",pill.size>160)
 
-            // Choose the observed center of the actual Material indicator,
-            // not a guessed relative y or simulated press on its semantics.
-            val fromX=startArea.left.roundToInt()+origin.first
+            // Derive the bar's indicator row from the actual selected fill,
+            // then use that row on the exact alternate authorized Material item.
             val fromY=startArea.top.roundToInt()+origin.second
-            val x=fromX+pill.map{it%tabRasterWidth}.average().roundToInt().toFloat()
+            val x=(targetArea.center.x+origin.first).roundToInt().toFloat()
             val y=fromY+pill.map{it/tabRasterWidth}.average().roundToInt().toFloat()
             val intended=Offset(x-origin.first,y-origin.second)
-            assertTrue("Raster hit must remain within the actual selected Start tab",startArea.contains(intended))
-            assertEquals(0xdeeee9,initial.getPixel(x.toInt(),y.toInt()) and 0xffffff)
+            assertTrue("Real touch must remain within the unselected Messages item",targetArea.contains(intended))
+            assertTrue("Unselected Messages must not start with the selected indicator fill",
+                targetPixels.count{(it and 0xffffff)==0xdeeee9}<pill.size/10)
             assertEquals("Android input ownership and origin changed before actual touch",origin,awaitFocusedActivityOrigin())
-            downs.clear();ups.clear()
+            downs.clear();ups.clear();pressEvents.clear()
             stage("trusted-down","pressX" to x.roundToInt(),"pressY" to y.roundToInt())
             val downTime=SystemClock.uptimeMillis()
             val downWall=milliseconds()
             var pressedAt=-1L
-            var startChange=0.0
-            var neighbourChange=0.0
+            var targetChange=0.0
+            var untouchedChange=0.0
             finger(MotionEvent.ACTION_DOWN,downTime,x,y)
             try{
                 while(milliseconds()-downWall<950L&&pressed==null){
                     val candidate=frame()
-                    startChange=difference(startPixels,pixels(candidate,startArea,origin))
-                    neighbourChange=difference(neighbourPixels,pixels(candidate,neighbourArea,origin))
-                    if(startChange>=.012){
+                    targetChange=difference(targetPixels,pixels(candidate,targetArea,origin))
+                    untouchedChange=difference(startPixels,pixels(candidate,startArea,origin))
+                    if(targetChange>=.012){
                         pressed=candidate
                         pressedAt=milliseconds()-downWall
                     }else{
-                        if(startChange>strongestPressDelta){
+                        if(targetChange>strongestPressDelta){
                             strongestPressDiagnostic?.recycle()
                             strongestPressDiagnostic=candidate
-                            strongestPressDelta=startChange
+                            strongestPressDelta=targetChange
                         }else candidate.recycle()
                         SystemClock.sleep(24)
                     }
@@ -338,14 +349,28 @@ class NativeGuardianNavigationRippleTest {
             }
             val upWall=milliseconds()
             var settledAt=-1L
+            var previousTarget:IntArray?=null
+            var previousStart:IntArray?=null
+            // The new tab is expected to select on up. Do not compare it
+            // against its old unselected pixels as a supposed settling check.
             while(milliseconds()-upWall<1_500L&&released==null){
                 val candidate=frame()
-                if(difference(startPixels,pixels(candidate,startArea,origin))<=.002&&
-                    difference(neighbourPixels,pixels(candidate,neighbourArea,origin))<=.002){
+                val currentTarget=pixels(candidate,targetArea,origin)
+                val currentStart=pixels(candidate,startArea,origin)
+                var selectedNow=false
+                instrumentation.runOnMainSync{
+                    selectedNow=navigation.page==WorkspacePage.Tabs&&navigation.tab==SchoolTab.Messages
+                }
+                if(selectedNow&&currentTarget.count{(it and 0xffffff)==0xdeeee9}>160&&
+                    currentStart.count{(it and 0xffffff)==0xdeeee9}<pill.size/10&&
+                    previousTarget?.let{difference(it,currentTarget)<=.002}==true&&
+                    previousStart?.let{difference(it,currentStart)<=.002}==true){
                     released=candidate
                     settledAt=milliseconds()-upWall
                 }else{
                     candidate.recycle()
+                    previousTarget=currentTarget
+                    previousStart=currentStart
                     SystemClock.sleep(24)
                 }
             }
@@ -362,20 +387,30 @@ class NativeGuardianNavigationRippleTest {
             val up=upSamples.singleOrNull()
             val delivered=down!=null&&up!=null&&down.pointer==up.pointer&&down.at<up.at&&
                 listOf(down,up).all{abs(it.window.x-intended.x)<=1f&&abs(it.window.y-intended.y)<=1f}
+            val observed=pressEvents.toList()
+            val targetPresses=observed.filter{it.tab==SchoolTab.Messages&&it.interaction is PressInteraction.Press}
+            val targetReleases=observed.filter{it.tab==SchoolTab.Messages&&it.interaction is PressInteraction.Release}
+            val targetPress=targetPresses.singleOrNull()
+            val targetRelease=targetReleases.singleOrNull()
+            val paired=targetPress!=null&&targetRelease!=null&&up!=null&&
+                (targetRelease.interaction as PressInteraction.Release).press===targetPress.interaction&&
+                targetPress.timestamp>=downTime&&targetPress.timestamp<up.at&&targetRelease.timestamp>=up.at
             stage("raster-outcome","pressedAtMs" to pressedAt,"settledAfterUpMs" to settledAt,
-                "selectedPer10000" to (startChange*10_000).roundToInt(),
+                "targetPer10000" to (targetChange*10_000).roundToInt(),
                 "maxBelowThresholdPer10000" to (strongestPressDelta*10_000).roundToInt(),
-                "neighbourPer10000" to (neighbourChange*10_000).roundToInt(),
-                "pressX" to x.roundToInt(),"pressY" to y.roundToInt(),"delivered" to (if(delivered)1 else 0))
-            assertTrue("Expected one real holder finger down/up on the measured Material pill",delivered)
+                "untouchedPer10000" to (untouchedChange*10_000).roundToInt(),
+                "pressX" to x.roundToInt(),"pressY" to y.roundToInt(),"delivered" to (if(delivered)1 else 0),
+                "targetPresses" to targetPresses.size,"targetReleases" to targetReleases.size,
+                "targetCancels" to observed.count{it.tab==SchoolTab.Messages&&it.interaction is PressInteraction.Cancel},
+                "otherInteractions" to observed.count{it.tab!=SchoolTab.Messages},"paired" to (if(paired)1 else 0))
+            assertTrue("Expected one real holder finger down/up on the measured alternate Material item",delivered)
+            assertTrue("Real Material source must emit one matching Press and Release on Messages",paired&&observed.size==2)
             assertNotNull("No visible raster change was sampled while actual touch remained down",pressed)
-            assertTrue("The nonpressed Material tab must not be painted by the Start ripple",neighbourChange<=.002)
-            assertNotNull("Material tab did not settle to its selected baseline after release",released)
-            assertNotNull(liveTab(SchoolTab.Home,true))
-            assertNotNull(liveTab(SchoolTab.Messages,false))
+            assertTrue("The nonpressed Material Start tab must not be painted by the Messages ripple",untouchedChange<=.002)
+            assertNotNull("Alternate Material item did not settle to its newly selected indicator after release",released)
             instrumentation.runOnMainSync{
                 assertEquals(WorkspacePage.Tabs,navigation.page)
-                assertEquals(SchoolTab.Home,navigation.tab)
+                assertEquals(SchoolTab.Messages,navigation.tab)
                 assertEquals(actor,model.session?.actor)
             }
             assertEquals(setOf(expectedChild),schoolAuthority())
