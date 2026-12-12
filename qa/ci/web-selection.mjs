@@ -53,6 +53,10 @@ const lanes=Object.freeze({
       requiredPngs:[`qa-artifacts/ui-after/profile-dirty-${adapter}-kept.png`],
     }],{trace:'off'}),
   ])),
+  'payment-dirty-desktop':lane('chromium',[{
+    ...run('ui-finance-populated.spec.ts','UI-T04-04 staged payment amount requires explicit discard before returning to invoice',{QA_V3_PAYMENT_PROFILE:'web'},'off'),
+    requiredPngs:['qa-artifacts/ui-after/payment-dirty-web-kept.png'],
+  }],{trace:'off'}),
   'guided-scope-chromium':guidedScope('chromium'),
   'guided-scope-webkit':guidedScope('webkit'),
   ...Object.fromEntries([['chromium','android'],['chromium','web'],['webkit','ios']].map(([engine,profile])=>[

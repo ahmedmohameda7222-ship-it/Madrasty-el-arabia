@@ -521,3 +521,55 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
     expect(attempts).toBe(1);
   } finally { release();await school.close(); }
 }
+
+test("UI-T04-04 staged payment amount requires explicit discard before returning to invoice",async({browser})=>{
+  test.setTimeout(100_000);
+  const school=schoolFixtures();
+  const context=await browser.newContext({...paymentBrowserOptions,baseURL:localOrigin,serviceWorkers:"block"});
+  try {
+    const records=await seedFinance(school);
+    const invoice=records.find(row=>row.label==="C")!.invoice;
+    const token=await school.bearer("finance","admin");
+    await context.addCookies([
+      {name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
+      {name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"},
+      {name:"madrasty-ui-locale",value:"de",url:localOrigin},
+    ]);
+    const read=async()=>invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+invoice.id,{token,persona:"admin"})).payload.data);
+    const before=await read();
+    const page=await context.newPage();
+    let receipts=0;
+    page.on("request",request=>{
+      if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/v1/finance/receipts")receipts++;
+    });
+    const paymentUrl="/de/school/more/record-payment?invoice="+invoice.id;
+    const back=page.getByRole("link",{name:"Zurück",exact:true});
+    const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+    const amount=page.getByRole("textbox",{name:/^Erhaltener Betrag/});
+    const isInvoice=(url:URL)=>url.pathname.endsWith("/invoices")&&url.searchParams.get("invoice")===invoice.id;
+    await page.goto(paymentUrl);
+    if(paymentProfile)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",paymentProfile);
+    await expect(amount).toBeVisible({timeout:25_000});
+    const original=await amount.inputValue();
+    await back.click();
+    await expect(page).toHaveURL(isInvoice,{timeout:20_000});
+    await page.goto(paymentUrl);
+    await expect(amount).toHaveValue(original,{timeout:25_000});
+    const staged="12,34";
+    await amount.fill(staged);
+    await back.click();
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(url=>url.pathname.endsWith("/record-payment")&&url.searchParams.get("invoice")===invoice.id);
+    await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
+    await expect(back).toBeFocused();
+    await expect(amount).toHaveValue(staged);
+    expect(await read()).toEqual(before);
+    mkdirSync("qa-artifacts/ui-after",{recursive:true});
+    await page.screenshot({path:`qa-artifacts/ui-after/payment-dirty-${paymentProfile||"default"}-kept.png`,animations:"disabled"});
+    await back.click();
+    await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+    await expect(page).toHaveURL(isInvoice,{timeout:20_000});
+    expect(await read()).toEqual(before);
+    expect(receipts).toBe(0);
+  }finally{await context.close();await school.close();}
+});
