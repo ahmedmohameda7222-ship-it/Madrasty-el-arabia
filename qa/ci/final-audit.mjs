@@ -3,6 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {checkCandidateEvidence,verifyJobResults} from './final-evidence.mjs';
 import {closeCurrentScope} from './evidence-scope-closure.mjs';
+import {closeCurrentFinance} from './evidence-finance-closure.mjs';
 
 const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -22,20 +23,30 @@ const inventory={
   obligations:['business-regression','security-authorization','performance-baseline-candidate','migration-exam-room','migration-notification','migration-admin-workflows','branch-check-cutover-review'],
 };
 assert.deepEqual(Object.values(inventory).map(value=>value.length),[130,276,250,181,16,6,7],'frozen acceptance totals changed');
-let records=read(process.env.QA_FINAL_EVIDENCE_FILE??'qa/ci/final-evidence.json'),hasVerifiedProof;
+let records=read(process.env.QA_FINAL_EVIDENCE_FILE??'qa/ci/final-evidence.json');
+const liveProofs=[];
+function addCurrent(current){
+  records=[...records.filter(record=>record.group!=='cases'||record.id!==current.record.id),current.record];
+  liveProofs.push(current.hasProof);
+}
 const webScope=process.env.QA_FINAL_SCOPE_WEB_FILE,nativeScope=process.env.QA_FINAL_SCOPE_NATIVE_FILE;
 if(webScope||nativeScope){
   assert.equal(process.argv[2],'require','historical report mode cannot import live closure');
   assert.ok(webScope&&nativeScope,'both current scope proof artifacts are required');
   const current=closeCurrentScope({candidate,runId:Number(process.env.GITHUB_RUN_ID),web:read(webScope),native:read(nativeScope)});
-  records=[...records.filter(record=>record.group!=='cases'||record.id!==current.record.id),current.record];
-  hasVerifiedProof=current.hasProof;
+  addCurrent(current);
 }
-const result=checkCandidateEvidence({candidate,inventory,records,hasVerifiedProof});
+const finance=process.env.QA_FINAL_FINANCE_FILE;
+if(finance){
+  assert.equal(process.argv[2],'require','historical report mode cannot import live Finance closure');
+  addCurrent(closeCurrentFinance({candidate,runId:Number(process.env.GITHUB_RUN_ID),finance:read(finance)}));
+}
+const result=checkCandidateEvidence({candidate,inventory,records,
+  hasVerifiedProof:item=>liveProofs.some(hasProof=>hasProof(item))});
 if(process.env.QA_FINAL_REPORT)writeFileSync(process.env.QA_FINAL_REPORT,JSON.stringify(result,null,2));
 console.log(`V3 final evidence: ${result.total-result.gaps.length}/${result.total} resolved (including approved device deferments), ${result.gaps.length} still open; ready=${result.ready}.`);
 if(process.argv[2]==='require'){
   const needs=JSON.parse(process.env.QA_FINAL_JOB_RESULTS??'{}');
-  verifyJobResults(Object.fromEntries(Object.entries(needs).map(([id,value])=>[id,value?.result])),['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired']);
+  verifyJobResults(Object.fromEntries(Object.entries(needs).map(([id,value])=>[id,value?.result])),['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired','finance-caller-evidence']);
   assert.ok(result.ready,'V3 final acceptance evidence remains open; no merge decision');
 }

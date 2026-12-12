@@ -34,7 +34,7 @@ test('CI 04 shadow report cannot impersonate the callable full final decision',a
   assert.deepEqual(workflow.permissions,{contents:'read'});
   assert.ok(Object.hasOwn(workflow.on,'workflow_dispatch'));
   for(const name of ['core','web','android'])assert.match(workflow.jobs[name].if,/workflow_dispatch/);
-  assert.deepEqual(workflow.jobs['require-final'].needs,['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired']);
+  assert.deepEqual(workflow.jobs['require-final'].needs,['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired','finance-caller-evidence']);
   assert.match(JSON.stringify(workflow.jobs['require-final'].steps),/final-audit\.mjs require/);
   assert.match(JSON.stringify(workflow.jobs.audit.steps),/final-audit\.mjs report/);
 });
@@ -44,7 +44,7 @@ test('current frozen catalog is audited without claiming acceptance',async()=>{
   const audited=execFileSync(process.execPath,['qa/ci/final-audit.mjs','report'],{encoding:'utf8'});
   assert.match(audited,/2\/866 resolved/);
   assert.match(audited,/ready=false/);
-  const scoped=JSON.stringify(Object.fromEntries(['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired'].map(id=>[id,{result:'success'}])));
+  const scoped=JSON.stringify(Object.fromEntries(['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired','finance-caller-evidence'].map(id=>[id,{result:'success'}])));
   const full=spawnSync(process.execPath,['qa/ci/final-audit.mjs','require'],{env:{...process.env,QA_FINAL_JOB_RESULTS:scoped},encoding:'utf8'});
   assert.notEqual(full.status,0);
   assert.match(full.stderr,/final acceptance evidence remains open/);
@@ -102,4 +102,20 @@ test('Final Android picker proof is tied to exact runner methods and both suppor
   const cli=readFileSync('qa/ci/verify-scope-native-evidence.mjs','utf8');
   assert.match(cli,/320,390.*nativeScopeMethods/);
   assert.match(cli,/completeCase:false/);
+});
+
+test('Final qualifies the bounded Finance scenario only when all three real runtime producers succeed',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8')).jobs;
+  const proof=jobs['finance-caller-evidence'];
+  assert.deepEqual(proof.permissions,{contents:'read',actions:'read'});
+  assert.deepEqual(proof.needs,['web','android','reference-production']);
+  for(const name of proof.needs)assert.ok(proof.if.includes('needs.'+name+".result == 'success'"));
+  assert.match(proof.if,/V3_FULL_ACCEPTANCE/);
+  assert.ok(jobs['require-final'].needs.includes('finance-caller-evidence'));
+  assert.match(JSON.stringify(jobs['require-final'].steps),/QA_FINAL_FINANCE_FILE/);
+  const cli=readFileSync('qa/ci/verify-finance-caller-evidence.mjs','utf8');
+  assert.match(cli,/completeCase:false/);
+  assert.match(cli,/GITHUB_RUN_ID/);
 });

@@ -90,20 +90,23 @@ export function readFinanceCallerArchive({bytes,...input}){
   return verifyFinanceCallerPayload({...input,readEntry:(path,limit)=>readBoundedEvidenceEntry(bytes,path,limit)});
 }
 
-export function verifyFinanceCallerArtifact({candidate,repository,branch,key,selection,run,job,artifact,log,bytes}){
-  const target=financeCallerProducers().find(row=>row.key===key);
-  assert.ok(target,'unknown Finance caller producer');
+export function financeCallerSource(target,inFinal){
   const compiled=target.transport==='compiled';
   const base=compiled?`Compiled role and navigation continuity (${target.engine}, batch ${target.batch})`:
     target.kind==='native'?`authenticated-emulator (${target.profile}, ${nativeMethod}, ${target.variant})`:
     `browser (${target.lane}, ${target.engine}, ${target.engine}, true)`;
   const nested=target.kind==='native'?'android / ':'web / ';
-  assert.ok(job.name===base||(!compiled&&job.name===nested+base),'wrong exact Finance caller producer');
-  const workflow=compiled||job.name!==base?'.github/workflows/ci-v3-final.yml':
+  const workflow=compiled||inFinal?'.github/workflows/ci-v3-final.yml':
     '.github/workflows/ci-v3-'+(target.kind==='native'?'android':'web')+'.yml';
-  const uploadStep='Run actions/upload-artifact@v4';
-  const source={workflow,job:job.name,uploadStep,artifact:target.artifact};
-  const upload=job.steps.find(step=>step.name===uploadStep);
+  return {workflow,job:inFinal&&!compiled?nested+base:base,uploadStep:'Run actions/upload-artifact@v4',artifact:target.artifact};
+}
+
+export function verifyFinanceCallerArtifact({candidate,repository,branch,key,selection,run,job,artifact,log,bytes}){
+  const target=financeCallerProducers().find(row=>row.key===key);
+  assert.ok(target,'unknown Finance caller producer');
+  const source=financeCallerSource(target,run.path==='.github/workflows/ci-v3-final.yml');
+  assert.equal(job.name,source.job,'wrong exact Finance caller producer');
+  const upload=job.steps.find(step=>step.name===source.uploadStep);
   assert.ok(upload,'no bounded Finance caller upload');
   const producerArtifactId=artifactIdFromUploadLog({log,step:upload,artifactName:source.artifact,byteCount:artifact.size_in_bytes});
   const proof=verifyActionsArtifact({candidate,repository,branch,source,run,job,artifact,bytes,producerArtifactId});

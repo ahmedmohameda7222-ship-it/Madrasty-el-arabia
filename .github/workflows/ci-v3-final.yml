@@ -394,10 +394,37 @@ jobs:
           path: ${{ runner.temp }}/v3-native-verified.json
           if-no-files-found: error
           retention-days: 7
+  finance-caller-evidence:
+    name: Verify the exact selected Finance caller evidence transport
+    needs: [web, android, reference-production]
+    if: always() && needs.web.result == 'success' && needs.android.result == 'success' && needs.reference-production.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify the same candidate Finance producer, exact selection and images
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QA_FINAL_FINANCE_OUTPUT: ${{ runner.temp }}/v3-finance-verified.json
+        run: node qa/ci/verify-finance-caller-evidence.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3-finance-caller-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-finance-verified.json
+          if-no-files-found: error
+          retention-days: 7
   require-final:
     name: Require every applicable V3 gate
     if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
-    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production, dense-roster-paired]
+    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production, dense-roster-paired, finance-caller-evidence]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -420,9 +447,14 @@ jobs:
         with:
           name: v3-g5-dense-roster-paired-${{ github.sha }}
           path: ${{ runner.temp }}/v3-current-g5-roster
+      - uses: actions/download-artifact@v4
+        with:
+          name: v3-finance-caller-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/v3-current-finance-proof
       - run: node qa/performance/verify-dense-roster-pairs.mjs "$RUNNER_TEMP/v3-current-g5-roster" 1821d9f47fffa7729badf8465ed875225d442163 "$GITHUB_SHA"
       - env:
           QA_FINAL_JOB_RESULTS: ${{ toJSON(needs) }}
           QA_FINAL_SCOPE_WEB_FILE: ${{ runner.temp }}/v3-current-web-proof/v3-web-verified.json
           QA_FINAL_SCOPE_NATIVE_FILE: ${{ runner.temp }}/v3-current-native-proof/v3-native-verified.json
+          QA_FINAL_FINANCE_FILE: ${{ runner.temp }}/v3-current-finance-proof/v3-finance-verified.json
         run: node qa/ci/final-audit.mjs require
