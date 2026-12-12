@@ -29,3 +29,6 @@ The final run can now verify five fresh Staff Cancel producers directly from Act
 
 ## T11-01 native archived-row menu
 Both ordinary Archive widths compiled successfully before failing R `4194b8a` at the exact first German menu action after the existing size/icon/gap checks. Separate Material popup windows have required hoisting application-localized labels elsewhere. Resolve these three labels in the owning row and target the actual archived row's explicit button, not first-of-two semantics order. Keep genuine Cancel/Restore, no-write checks, Arabic/German, and exact geometry. This is a scoped retest, not yet a passed outcome.
+
+## Performance gap wave
+First exact three-shard replay in `49018149327` passed pinned WebKit Finance reference 0 and candidate Guardian Chromium normal 1 and WebKit normal 2. Compared all 546 original job names/outcomes and known narrow successful reruns: remaining replay includes precisely four baseline Finance and eight candidate Guardian shards, not the recovered lanes. Workload, immutable baseline and thresholds unchanged. Keep pooled qualification for the exact final suite; independent replay is not a merged gate.

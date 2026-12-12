@@ -68,3 +68,22 @@ test('fresh-branch Finance and Guardian gap replay selects only the three uncove
   assert.ok(selected.every(row=>full.has(key(row))&&!finished.has(key(row))));
   assert.throws(()=>performanceMatrix('webkit-finance-and-guardian-gaps:arbitrary'),/Unknown performance mode/);
 });
+
+test('remaining replay is exactly the original red shard set minus recovered keys',()=>{
+  const key=({revision,slice})=>revision+':'+slice;
+  const full=new Set(performanceMatrix('full').include.map(key));
+  const recovered=new Set(['guardian-finance-pair','reference-recovery','guardian-preferences-navigation','webkit-finance-and-guardian-gaps']
+    .flatMap(mode=>performanceMatrix(mode).include.map(key)));
+  // R304 jobs 150716434088–150716434384 and 150716437038–150716437358.
+  const originalFailures=[
+    ...['chromium','webkit'].flatMap(engine=>[0,1,2,3].map(batch=>'baseline:journey-'+engine+'-finance-'+batch)),
+    'baseline:nav-webkit-normal-guardian-1',
+    ...['chromium-normal','webkit-normal','chromium-throttled']
+      .flatMap(lane=>[0,1,2,3].map(batch=>'candidate:nav-'+lane+'-guardian-'+batch)),
+  ];
+  const selected=performanceMatrix('remaining-finance-and-guardian-gaps').include;
+  assert.equal(selected.length,12);
+  assert.deepEqual(selected.map(key).sort(),originalFailures.filter(row=>!recovered.has(row)).sort());
+  assert.ok(selected.every(row=>full.has(key(row))));
+  assert.throws(()=>performanceMatrix('remaining-finance-and-guardian-gaps:arbitrary'),/Unknown performance mode/);
+});

@@ -15,11 +15,19 @@ export function performanceMatrix(mode){
     {revision:'candidate',slice:'nav-webkit-normal-guardian-2'},
     {revision:'candidate',slice:'nav-chromium-normal-guardian-1'},
   ]};
+  // The R304 red remainder after the four bounded recovery selections.
+  if(mode==='remaining-finance-and-guardian-gaps')return {include:[
+    ...['journey-chromium-finance-1','journey-webkit-finance-1','journey-webkit-finance-2','journey-webkit-finance-3']
+      .map(slice=>({revision:'baseline',slice})),
+    ...['nav-chromium-normal-guardian-2','nav-chromium-normal-guardian-3','nav-webkit-normal-guardian-1','nav-webkit-normal-guardian-3',
+      'nav-chromium-throttled-guardian-0','nav-chromium-throttled-guardian-1','nav-chromium-throttled-guardian-2','nav-chromium-throttled-guardian-3']
+      .map(slice=>({revision:'candidate',slice})),
+  ]};
   if(mode!=='full')throw new Error(`Unknown performance mode: ${JSON.stringify(mode)}`);
   return {include:['baseline','candidate'].flatMap(revision=>productionSlices()
     .filter(slice=>revision==='candidate'||!slice.startsWith('invariants-')).map(slice=>({revision,slice})))};
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
-  if(process.argv.length!==3)throw new Error('Usage: performance-selection.mjs shadow|full|guardian-finance-pair|reference-recovery|guardian-preferences-navigation|webkit-finance-and-guardian-gaps');
+  if(process.argv.length!==3)throw new Error('Usage: performance-selection.mjs shadow|full|guardian-finance-pair|reference-recovery|guardian-preferences-navigation|webkit-finance-and-guardian-gaps|remaining-finance-and-guardian-gaps');
   console.log(JSON.stringify(performanceMatrix(process.argv[2])));
 }
