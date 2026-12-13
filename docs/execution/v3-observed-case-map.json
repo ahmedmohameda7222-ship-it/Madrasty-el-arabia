@@ -44,7 +44,8 @@
     "signed-civil-date-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-civil-date-selection-closure-t10-04",
     "calendar-remove-and-label-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-calendar-remove-and-action-label-closure-t02-11",
     "verified-financial-final-holds": "docs/execution/v3-acceptance-continuation.md#verified-web-financial-final-response-holds",
-    "verified-family-finance-empty-states": "docs/execution/v3-acceptance-continuation.md#verified-family-finance-empty-states-and-native-profile-red"
+    "verified-family-finance-empty-states": "docs/execution/v3-acceptance-continuation.md#verified-family-finance-empty-states-and-native-profile-red",
+    "exact-badges-and-header-scope-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-exact-count-and-header-scope-closure-t01-08"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -77,7 +78,8 @@
     "UI-T11-09": "signed-voice-authority-playback-and-permission",
     "UI-T02-05": "actual-checkbox-row-independent-label-glyph-and-inert",
     "UI-T10-04": "signed-civil-date-five-profiles",
-    "UI-T02-11": "calendar-remove-and-label-five-profiles"
+    "UI-T02-11": "calendar-remove-and-label-five-profiles",
+    "UI-T01-08": "exact-badges-and-header-scope-five-profiles"
   },
   "partial": {
     "UI-T02-09": "legacy-evidence-reuse-2345",
@@ -86,7 +88,6 @@
     "UI-T09-08": "verified-family-finance-empty-states",
     "UI-T09-14": "verified-family-finance-empty-states",
     "UI-T01-07": "visual-existing-first-round",
-    "UI-T01-08": "visual-existing-first-round",
     "UI-T02-01": "visual-existing-first-round",
     "UI-T03-05": "visual-existing-first-round",
     "UI-T03-06": "visual-existing-first-round",
