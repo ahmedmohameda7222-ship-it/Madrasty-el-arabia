@@ -1,6 +1,6 @@
 "use client";
 import { AsyncSurface } from "@/ui/AsyncSurface";
-import { NativeAvatar,NativeSearchField } from "@/ui/NativeControls";
+import { NativeAvatar,NativeButton,NativeSearchField } from "@/ui/NativeControls";
 import { ActiveTask } from "@/ui/ScreenMode";
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
@@ -172,7 +172,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
           <label className={css.field}>{t.email}<input name="email" className={css.input} type="email" defaultValue={chosen.workEmail??""}/></label>
           <label className={css.field}>{t.phone}<input name="phone" className={css.input} type="tel" defaultValue={chosen.workPhone??""}/></label>
           <div className={css.actions}>
-            <button className={css.primary} disabled={busy}>{t.save}</button>
+            <NativeButton type="submit" variant="primary" className={css.primary} busy={busy} busyLabel={dictionary(locale).pending}>{t.save}</NativeButton>
             <button type="button" className={css.secondary} onClick={()=>setEditing(false)}>{t.cancel}</button>
           </div>
         </form>:<>
@@ -195,7 +195,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
             <p>{life[action]} · <bdi>{chosen.displayName}</bdi></p>
             {action==="delete"&&<p>{life.deleteDetail}</p>}
             <div className={css.actions}>
-              <button type="button" className={css.primary} disabled={busy} onClick={()=>void changeAccount()}>{life.confirm}</button>
+              <NativeButton type="button" variant="primary" className={css.primary} busy={busy} busyLabel={dictionary(locale).pending} onClick={()=>void changeAccount()}>{life.confirm}</NativeButton>
               <button type="button" className={css.secondary} disabled={busy} onClick={()=>setAction(undefined)}>{t.cancel}</button>
             </div>
           </section>}

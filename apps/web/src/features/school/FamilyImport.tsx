@@ -1,6 +1,6 @@
 "use client";
 
-import { NativeActionGroup, NativeChoiceRow, NativeStepCaption } from "../../ui/NativeControls";
+import { NativeActionGroup, NativeButton, NativeChoiceRow, NativeStepCaption } from "../../ui/NativeControls";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
@@ -110,17 +110,18 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
   const [receipt, setReceipt] = useState<z.infer<typeof importReceiptSchema>>();
   const [limit, setLimit] = useState(40);
   const [pending, setPending] = useState(false);
+  const [pendingAction,setPendingAction]=useState<"upload"|"map"|"commit">();
   const [error, setError] = useState("");
 
-  async function run(action: () => Promise<unknown>) {
-    setError(""); setPending(true);
+  async function run(action: () => Promise<unknown>, visualAction?:"upload"|"map"|"commit") {
+    setError(""); setPendingAction(visualAction); setPending(true);
     try { await action(); }
     catch (failure) {
       if (failure instanceof ApiResponseError) {
         const reason = (failure.fields?.file ?? failure.fields?.fileName) as keyof typeof readerErrors;
         setError(readerErrors[reason] ? text[readerErrors[reason]] : localizedError(locale, failure.messageKey));
       } else setError(translated["error.unavailable"]);
-    } finally { setPending(false); }
+    } finally { setPending(false); setPendingAction(undefined); }
   }
 
   async function inspect(id: string, option?: { worksheet?: string; delimiter?: string }, signal?:AbortSignal) {
@@ -164,7 +165,7 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
       setReceipt(undefined);
       rememberJob(result.id);
       await inspect(result.id);setStage(2);
-    });
+    },"upload");
   };
 
   const map = (event: FormEvent<HTMLFormElement>) => {
@@ -181,7 +182,7 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
       setPreview(next);setConfirmed(false);
       setInspection({ ...inspection, revision: next.revision });
       setLimit(40);setStage(3);setConfirmed(false);
-    });
+    },"map");
   };
 
   const decide = (edit: Edit) => {
@@ -215,7 +216,7 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
             accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onInput={event=>setFile(event.currentTarget.files?.[0])} onChange={event=>setFile(event.currentTarget.files?.[0])}/>
         </label>
-        <button disabled={pending || !file} className="primary-button">{text.upload}</button>
+        <NativeButton type="submit" variant="primary" disabled={pending || !file} busy={pending&&pendingAction==="upload"} busyLabel={translated.pending}>{text.upload}</NativeButton>
       </form>
     </section>}
     {stage===2&&inspection && !receipt && <section className="auth-card">
@@ -245,7 +246,7 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
             {inspection.columns.map(({ index, label }) => <option key={index} value={index}>{index} · {label}</option>)}
           </select>
         </label>)}
-        <button disabled={pending} className="plain-button">{text.map}</button>
+        <NativeButton type="submit" disabled={pending} busy={pending&&pendingAction==="map"} busyLabel={translated.pending}>{text.map}</NativeButton>
       </form>
     </section>}
     {stage===3&&preview && !receipt && <section className="auth-card">
@@ -258,9 +259,9 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
       {rows.length > limit && <button className="plain-button" onClick={() => setLimit(limit + 40)}>{text.next}</button>}
       <NativeChoiceRow className="family-import-confirm" checked={confirmed} disabled={pending} onChange={e=>setConfirmed(e.target.checked)}>{tr("Ich habe die Verknüpfungen geprüft.","راجعت روابط الطلاب وأولياء الأمور.")}</NativeChoiceRow>
       <NativeActionGroup className="family-import-review-actions"><button className="plain-button" disabled={pending} onClick={()=>setStage(2)}>{tr("Zuordnung bearbeiten","تعديل الأعمدة")}</button>
-      <button className="primary-button" disabled={!confirmed || pending || Boolean(preview.counts.conflict || preview.counts.revoked)
+      <NativeButton type="button" variant="primary" busy={pending&&pendingAction==="commit"} busyLabel={translated.pending} disabled={!confirmed || pending || Boolean(preview.counts.conflict || preview.counts.revoked)
         || preview.counts.new + preview.counts.existing === 0}
-        onClick={() => void run(async () => {setReceipt(await command(`${base}/${preview.id}/commit`, "POST", { reviewedRevision: preview.revision }, importReceiptSchema));setStage(4);})}>{text.commit}</button></NativeActionGroup>
+        onClick={() => void run(async () => {setReceipt(await command(`${base}/${preview.id}/commit`, "POST", { reviewedRevision: preview.revision }, importReceiptSchema));setStage(4);},"commit")}>{text.commit}</NativeButton></NativeActionGroup>
     </section>}
     {stage===4&&receipt && <section className="auth-card">
       <h2>{text.receipt}</h2>
@@ -271,8 +272,8 @@ export function FamilyImport({ locale, job }: { locale: Locale; job?:string }) {
       {receipt.eligibleGuardians > 0 && <Link className="plain-button" href={`/${locale}/school/students?batchId=${receipt.id}`}>{text.eligible}</Link>}
     </section>}
     {stage>1&&<button type="button" className="plain-button" disabled={pending} onClick={()=>{rememberJob();setStage(1);setFile(undefined);setInspection(undefined);setPreview(undefined);setReceipt(undefined);setConfirmed(false);void requestApi(base,importVersionSchema.array()).then(({data})=>setHistory(data)).catch(()=>{});}}>{tr("Neuer Import","استيراد جديد")}</button>}
-    <div role="status" className="family-import-pending">{pending&&<>
-      <progress aria-label={translated.pending}/><span>{translated.pending}</span>
+    <div role="status" className="family-import-pending">{pending&&!pendingAction&&<>
+      <progress aria-hidden="true"/><span>{translated.pending}</span>
     </>}</div>
     {error && <p role="alert" className="notice">{error}</p>}
   </div>;

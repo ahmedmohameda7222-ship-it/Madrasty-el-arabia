@@ -6,7 +6,7 @@
 
 - **Stage:** B — static design-to-source comparison and correction only.
 - **Base:** `825fa909490c239b0f228caf82fd19c29b9809ef`; initial HEAD has this progress document only. On resumption verify actual current branch/HEAD, uncommitted changes, last row/evidence and next owner; continue from current branch, never from an old detached SHA.
-- **Next:** expand Staff and Import owner modes, admin class monitor and timetable modes; continue academic/finance inline task region and family/profile/publication page predicates. D01 effective palette/typography remains partial.
+- **Next:** expand admin class monitor and timetable modes, remaining standalone/recovery and identity entry crosswalk; continue D01 effective palette/typography and D04–D22 page-specific predicates. Correct read-action pending copy to loading rather than saving. Staff/import remain partial.
 - **Static completion:** named page denominator not yet bound. Completed named pages: 0 certified on this new baseline. No percentage claim until actual inventory is bound. This is a new audit's evidence count, NOT a claim that existing implementation has no compliant code.
 - **Declaration binding queue:** 51 Web declarations (48 actual page.tsx files, 3 shell/layout/loading declarations), 43 Android WorkspacePage declarations, 14 root seeds. These are navigation/source crosswalks, NOT the named-page denominator. Bind actual reachable page/child/editor/overlay modes and public, auth, recovery, offline surfaces; do not count redirects/wrappers, repeated state/profile seeds or theoretical routes as pages.
 - **Prior evidence:** [merged PR #51](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/pull/51); original immutable [old recovery notes](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/a7b1478fe606916c34441cae99c4b668a3213dbd/docs/execution/v3-static-ui-progress.md) are optional lookup ONLY if relevant; do not load in full or replay their detached corrections blindly. Never inherit pass claims without current source verification. Older acceptance map and archived ledgers are not the live queue.
@@ -104,9 +104,12 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-academic-work` — Teacher teaching log — TeachingActivity.tsx:65–114; teaching mode, inline create/edit — PARTIAL (mode binding only).
 - [ ] `P-W-activity-list` — Assessed activity list — TeachingActivity.tsx:168–193; activity mode or guardian, scoped list, teacher create task — PARTIAL (mode binding only).
 - [ ] `P-W-activity-detail` — Activity detail — TeachingActivity.tsx:174–181,227–273; selected activity, guardian score or staff roster/mark editor — PARTIAL (mode binding only).
-- [ ] `P-W-staff-provision` — Staff provisioning — WR-021: StaffProvisionOnly; staffManagement without office/academic — UNREVIEWED.
-- [ ] `P-W-staff-advanced` — Advanced class assignments — WR-021: StaffAssignments advanced=1 and classId; authorized staff — UNREVIEWED.
-- [ ] `P-W-staff` — Staff workspace — WR-021: StaffWorkspace; office/academic — UNREVIEWED.
+- [ ] `P-W-staff-provision` — Staff provisioning-only — WR-021 StaffProvisionOnly.tsx:8–19; DirectStaffForm teacher only, no class/admin assignment; existing staffManagement narrow permission — PARTIAL (mode binding only).
+- [ ] `P-W-staff-advanced` — Advanced class assignments — WR-021 StaffAssignments.tsx:65–173; mode=assignments with year/class, AssignmentForm and AssignmentCard lifecycle tasks — PARTIAL (mode binding only).
+- [ ] `P-W-staff-advanced-profiles` — Advanced workspace profiles mode — StaffAssignments.tsx:120–152; directory, selected ProfileForm and direct account creation in same workspace — PARTIAL (mode binding only).
+- [ ] `P-W-staff` — Staff workspace — WR-021 StaffWorkspace.tsx:43–212; directory with selected profile panel and inline profile edit/lifecycle confirmation; office/academic — PARTIAL (mode binding only).
+- [ ] `P-W-staff-create` — Staff account creation — StaffWorkspace.tsx:117–137; DirectStaffForm teacher/admin permission-gated; existing-account vs new-admin selection — PARTIAL (mode binding only).
+- [ ] `P-W-staff-existing-admin` — Existing-account admin grant — StaffWorkspace.tsx:129–135; ExistingAdminAccount; root capability; preserve separate existing-account flow — PARTIAL (mode binding only).
 - [ ] `P-W-staff-attendance` — Staff attendance history — WR-022: AttendanceHistory classId/rowId; teacher or attendance.supervise — UNREVIEWED.
 - [ ] `P-W-bank` — Bank settings — BankSettings.tsx:55–195; edit, proposal review, password/proof retry, discard and pending states are same guarded task; no auth redesign — PARTIAL (mode binding only).
 - [ ] `P-W-broadcasts` — Broadcast hub — WR-025: BroadcastHub; non-guardian; announcement redirects thread — UNREVIEWED.
@@ -152,7 +155,7 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-stop-review-detail` — Stop financial review detail — StopReview.tsx:44–158; selected review, inline refund/resolution preview/confirm gated by rights — PARTIAL (mode binding only).
 - [ ] `P-W-timetable` — Timetable — WR-047: Timetable; all; editor modes pending — UNREVIEWED.
 - [ ] `P-W-updates` — Communication feed — WR-048: CommunicationFeed; authenticated — UNREVIEWED.
-- [ ] `P-W-import` — Family import — WR-049: FamilyImport; students.manage; wizard steps pending — UNREVIEWED.
+- [ ] `P-W-import` — Family import wizard — WR-049 FamilyImport.tsx:80–279; stage 1 file/resume, 2 mapping, 3 review/row decisions, 4 receipt; one task with four stages; existing invitations destination. D04/CR-13 pending-slot slice corrected — PARTIAL (mode binding only).
 
 #### Android (source-bound entries)
 - [ ] `P-A-home-admin` — Administrator Home — SchoolWorkspace:SchoolTabs→SchoolHomeScreen→AdminHome; admin — UNREVIEWED.
@@ -235,8 +238,12 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-A-exam-detail` — Exam detail — ExamScreen.kt:154–192; selected record, guardian result, inline schedule edit/review and marks roster (ExamMarksScreen.kt) — PARTIAL (mode binding only).
 - [ ] `P-A-timetable` — Timetable — AD-037: TimetableScreen; authorized; editor pending — UNREVIEWED.
 - [ ] `P-A-invitations` — Guardian invitations — AD-038: GuardianInvitationsScreen; students; batch modes pending — UNREVIEWED.
-- [ ] `P-A-import` — Family import — AD-039: ImportScreen; students; wizard pending — UNREVIEWED.
-- [ ] `P-A-assignments` — Staff assignments — AD-040: StaffAssignmentsScreen; school/academic/staffProvisioning — UNREVIEWED.
+- [ ] `P-A-import` — Family import wizard — AD-039 ImportScreen.kt:72–265; stages 1–4, saved-job resume, file picker, mapping, review/row decisions, receipt/invitations; one task. Existing SchoolStepCaption, SchoolToggleRow, SchoolSubmit calls identified — PARTIAL (mode binding only).
+- [ ] `P-A-assignments` — Class assignment workspace — AD-040 StaffAssignmentsScreen.kt:70–168,399–539; assigning=true, existing year/class, dated assignments and replacement/end/revoke/substitute — PARTIAL (mode binding only).
+- [ ] `P-A-staff-profiles` — Staff profiles workspace — StaffAssignmentsScreen.kt:113–167,355–398; assigning=false, selected profile/lifecycle and direct-create modes — PARTIAL (mode binding only).
+- [ ] `P-A-staff-provision` — Staff provisioning-only — StaffAssignmentsScreen.kt:72–80; !canEditStaff, DirectStaffAccountForm teacher,false — PARTIAL (mode binding only).
+- [ ] `P-A-staff-create` — Staff account creation — StaffAssignmentsScreen.kt:126–144,260–354; teacher/admin and permission-gated role choice — PARTIAL (mode binding only).
+- [ ] `P-A-staff-existing-admin` — Existing-account admin grant — StaffAssignmentsScreen.kt:133–142; ExistingAdminAccount when newStaff=existing — PARTIAL (mode binding only).
 - [ ] `P-A-student-profile` — Student record — AD-041/AK-073 `FamiliesScreen` target!=null mode=students→FamilyRecord; profile form and enrollment/finance/stop links — UNREVIEWED.
 - [ ] `P-A-guardian-profile` — Guardian record — AD-041/AK-073 `FamilyRecord` mode=guardians; profile/relationship editor/invite/confirmations — UNREVIEWED.
 - [ ] `P-A-family-group` — Family group detail — AD-041/AK-074 `FamilyGroupScreen` group!=null; inline edit/attach/create member tasks — UNREVIEWED.
@@ -368,6 +375,8 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] A-ROOT-more — verify actual permitted persona(s), root content, conditional modes and owner(s)
 
 ## Latest checkpoint
+
+- 2026-12-14: Staff and Import owner branches bound at `92a5a8594bad4ddfb9f96b67b0c527023e354b81`; provisional 99 Web + 98 Android named rows, not final denominator. Staff profile/list inline edit and lifecycle regions retained; create/existing-account flows separately bound. Import 4 sequential stages count as one wizard. D04/CR-13 STATIC_FIXED (bounded): WF-074 StaffAssignments ProfileForm/AssignmentForm save (2); WF-076 StaffWorkspace profile save and lifecycle confirm (2); WF-068 FamilyImport upload/mapping/commit (3). Original label, form/click type, handler, validation, disabled and revision guards retained. Import already has shared pending state used for history/resume/reinspection/row decisions; Ruling: identify only the three stage submit actions with presentation-only pendingAction, reserve independent slots, retain global fallback status for other operations, hide duplicate progress semantics during active stage action. No change to request lifecycle, stage progression, file parsing, review, commit, permissions or API. RED 7 missing reserved slots; GREEN 7 callsite bindings + exclusive fallback predicate. Staff predicate initially incorrectly counted existing AssignmentCard save as a new replacement; corrected verification to require delta +2 and zero old callsites, no source change for the predicate fix. Existing Android Import SchoolStepCaption/SchoolToggleRow/SchoolSubmit present (source evidence only); Android staff lifecycle dialog and remaining controls open. No compilation or runtime acceptance. Evidence at containing commit.
 
 - 2026-12-14: Finance actual owner branches bound at `fb08b51a6c11816c65ef6615b2453d31fc5efbb6`; provisional 96 Web + 94 Android named rows (no certified pages). Basic/advanced payment and family/review detail split; tariff/automatic and payer modes bound; preview/review, receipt history and inline forms remain regions of original task. D04/CR-13 STATIC_FIXED: WF-036 FinanceReports CSV export (payer and staff), WF-045 StopReview RefundForm/ResolutionForm confirm, AK-043 FinanceReports ExportStatement. Original handlers, validation, disabled and revision guards retained; use NativeButton/SchoolButton with 20+8 reserved slot and localized existing loading (export) or pending (save) status. Native export still launches original CreateDocument and retains request lifetime/actor checks, no storage/network changes. Source predicate RED 4 Web + 1 Android, GREEN 5/5. No runtime, compilation or manual CI. Evidence at containing commit. Next as above.
 

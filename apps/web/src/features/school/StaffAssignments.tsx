@@ -203,7 +203,7 @@ function ProfileForm({locale,accounts,item,saved}:{locale:Locale;accounts:StaffA
       </select></label>
       <label>{text.from}<input name="from" type="date" required defaultValue={item?.activeFrom}/></label>
       <label>{text.until}<input name="until" type="date" defaultValue={item?.activeUntil??""}/></label>
-      <button className="primary-button" disabled={operation.busy}>{text.save}</button><WorkNotice operation={operation}/>
+      <NativeButton type="submit" variant="primary" busy={operation.busy} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton><WorkNotice operation={operation}/>
     </form></>
   </section>;
 }
@@ -235,7 +235,7 @@ function AssignmentForm({classId,locale,people,saved,hasLeader}:{classId:string;
     <StaffSelect locale={locale} people={people}/>
     <label>{text.from}<input type="date" name="from" required/></label>
     <label>{text.until}<input type="date" name="until" required/></label>
-    <button className="primary-button" disabled={operation.busy}>{text.save}</button><WorkNotice operation={operation}/>
+    <NativeButton type="submit" variant="primary" busy={operation.busy} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton><WorkNotice operation={operation}/>
   </form>;
 }
 
