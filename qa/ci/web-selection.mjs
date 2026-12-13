@@ -35,6 +35,12 @@ const advancedPayment=(engine)=>lane(engine,[{
 }]);
 const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'adaptive-browse-'+adapter,lane(engine,[{
+      ...run('ui-adaptive-browse-owners.spec.ts',undefined,{QA_V3_ADAPTIVE_BROWSE_ACTIVE:'1',QA_V3_ADAPTIVE_BROWSE_ADAPTER:adapter},'off'),
+      requiredPngs:['directory','invoice'].flatMap(owner=>['de','ar'].flatMap(locale=>['600','840','1200','collapse'].map(stage=>`qa-artifacts/ui-after/adaptive-browse-${adapter}-${owner}-${locale}-${stage}.png`))),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'adaptive-thread-pane-'+adapter,lane(engine,[{
       ...run('ui-adaptive-thread-pane.spec.ts',undefined,{QA_V3_ADAPTIVE_PANE_ACTIVE:'1',QA_V3_ADAPTIVE_PANE_ADAPTER:adapter},'off'),
       requiredPngs:['de','ar'].flatMap(locale=>['wide','below','above'].map(stage=>`qa-artifacts/ui-after/adaptive-thread-pane-${adapter}-${locale}-${stage}.png`)),

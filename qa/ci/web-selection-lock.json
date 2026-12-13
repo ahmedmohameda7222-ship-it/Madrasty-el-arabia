@@ -1384,5 +1384,14 @@
   ],
   "adaptive-thread-pane-web": [
     "d3d647d7bd2c9fede01fe28fbf1038f6297638378a486b8a18a9e7eea2711f73"
+  ],
+  "adaptive-browse-ios": [
+    "6e9c8a34b7be135cdfbdd14236d24ced09e150aaafa58817baffcc5ceaa717f4"
+  ],
+  "adaptive-browse-android": [
+    "75530b4542ba336938c92f542fe69f31c35d40ddc63f48fe908f6e8782f0ddb9"
+  ],
+  "adaptive-browse-web": [
+    "75530b4542ba336938c92f542fe69f31c35d40ddc63f48fe908f6e8782f0ddb9"
   ]
 }

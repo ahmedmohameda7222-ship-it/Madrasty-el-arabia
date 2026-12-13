@@ -1132,3 +1132,22 @@ test('adaptive thread panes select three signed profiles with exact evidence loc
     assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,'UI-T03-07 signed Conversation measures adaptive panes against actual inner width']])]);
   }
 });
+
+
+test('adaptive single-pane Directory and Invoice select all three profiles and exact signed locks',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_ADAPTIVE_BROWSE_OWNERS\) MODE=adaptive-browse ;;/);
+  assert.match(step.run,/adaptive-browse\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('adaptive-browse-'));
+  assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('adaptive-browse-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);assert.equal(spec.file,'ui-adaptive-browse-owners.spec.ts');assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_ADAPTIVE_BROWSE_ACTIVE,'1');assert.equal(spec.env.QA_V3_ADAPTIVE_BROWSE_ADAPTER,adapter);
+    assert.equal(spec.requiredPngs.length,16);assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T03-07 signed Directory and Invoice keep their authorized single pane across adaptive widths"]])]);
+  }
+});
