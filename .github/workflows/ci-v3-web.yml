@@ -138,6 +138,7 @@ on:
       - 'qa/web/ui-calendar-civil-leap.spec.ts'
       - 'qa/web/ui-calendar-navigation-hit-targets.spec.ts'
       - 'qa/web/ui-adaptive-thread-pane.spec.ts'
+      - 'qa/web/ui-adaptive-staff-workspace.spec.ts'
       - 'qa/web/ui-adaptive-browse-owners.spec.ts'
       - 'qa/web/ui-composer-cap-and-reflow.spec.ts'
       - 'qa/web/ui-directory-back-owner.spec.ts'
@@ -214,6 +215,7 @@ jobs:
               V3_WEB_INBOX_RETAINED_REFRESH) MODE=inbox-retained-refresh ;;
               V3_WEB_DIRECTORY_BACK_OWNER) MODE=directory-back-owner ;;
               V3_WEB_COMPOSER_CAP_AND_REFLOW) MODE=composer-cap ;;
+              V3_WEB_ADAPTIVE_STAFF) MODE=adaptive-staff ;;
               V3_WEB_ADAPTIVE_BROWSE_OWNERS) MODE=adaptive-browse ;;
               V3_WEB_ADAPTIVE_THREAD_PANE) MODE=adaptive-thread-pane ;;
               V3_WEB_FAMILY_PAYER_TARGET_WA) MODE=family-payer-target-wa ;;
@@ -538,6 +540,7 @@ jobs:
             inbox-retained-refresh) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("inbox-retained-refresh-"))]} | select(.include|length==3)') ;;
             directory-back-owner) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("directory-back-owner-"))]} | select(.include|length==3)') ;;
             composer-cap) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("composer-cap-"))]} | select(.include|length==3)') ;;
+            adaptive-staff) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("adaptive-staff-"))]} | select(.include|length==3)') ;;
             adaptive-browse) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("adaptive-browse-"))]} | select(.include|length==3)') ;;
             adaptive-thread-pane) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("adaptive-thread-pane-"))]} | select(.include|length==3)') ;;
             family-payer-target-wa) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="sibling-action-family-android")]} | select(.include|length==1)') ;;

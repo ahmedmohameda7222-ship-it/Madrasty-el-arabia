@@ -1205,3 +1205,14 @@ test('populated Inbox retained refresh failure selects exact signed profiles',as
     assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T09-07 signed populated Inbox retains its anchor on refresh failure and recovery"]])]);
   }
 });
+
+test("Adaptive Staff uses three exact signed lanes without reopening other owner lanes",()=>{
+  const rows=listWebMatrix().filter(row=>row.lane.startsWith("adaptive-staff-"));
+  assert.deepEqual(rows.map(row=>row.lane).sort(),["adaptive-staff-android","adaptive-staff-ios","adaptive-staff-web"]);
+  for(const row of rows){
+    const lane=getWebLane(row.lane),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);assert.equal(spec.file,"ui-adaptive-staff-workspace.spec.ts");assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_ADAPTIVE_STAFF_ACTIVE,"1");assert.equal(spec.env.QA_V3_ADAPTIVE_STAFF_ADAPTER,row.lane.slice("adaptive-staff-".length));
+    assert.equal(spec.requiredPngs.length,12);assert.equal(lane.trace,"off");
+  }
+});

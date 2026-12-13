@@ -53,6 +53,12 @@ const lanes=Object.freeze({
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'adaptive-staff-'+adapter,lane(engine,[{
+      ...run('ui-adaptive-staff-workspace.spec.ts',undefined,{QA_V3_ADAPTIVE_STAFF_ACTIVE:'1',QA_V3_ADAPTIVE_STAFF_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['600','840','850','851','1200','collapse'].map(stage=>`qa-artifacts/ui-after/adaptive-staff-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'adaptive-browse-'+adapter,lane(engine,[{
       ...run('ui-adaptive-browse-owners.spec.ts',undefined,{QA_V3_ADAPTIVE_BROWSE_ACTIVE:'1',QA_V3_ADAPTIVE_BROWSE_ADAPTER:adapter},'off'),
       requiredPngs:['directory','invoice'].flatMap(owner=>['de','ar'].flatMap(locale=>['600','840','1200','collapse'].map(stage=>`qa-artifacts/ui-after/adaptive-browse-${adapter}-${owner}-${locale}-${stage}.png`))),
