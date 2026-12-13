@@ -1,6 +1,6 @@
-import {randomUUID} from "node:crypto";
-import {mkdirSync} from "node:fs";
-import {expect,test} from "@playwright/test";
+import {createHash,randomUUID} from "node:crypto";
+import {mkdirSync,writeFileSync} from "node:fs";
+import {expect,test,type Locator} from "@playwright/test";
 import {invoiceBatch,invoiceDetail,invoicePreview,payerProfile} from "../../packages/contracts/src/finance/invoices";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
@@ -13,7 +13,7 @@ const adapter=process.env.QA_V3_INVOICE_CORRECTION_DIRTY_ADAPTER??"android";
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block"});
 
 test("UI-T04-04 invoice correction reason guards contextual Back to the filtered invoice list",async({page,context,browserName})=>{
-  test.setTimeout(100_000);
+  test.setTimeout(180_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   const school=schoolFixtures();
   try{
@@ -78,10 +78,63 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
       await expect(page.getByRole("button",{name:"Offen",exact:true})).toHaveAttribute("aria-pressed","true");
       await expect(row).toBeVisible();
     }
-    async function enter(){
+    const adaptiveSamples:Record<string,unknown>[]=[], adaptiveScreenshots:{path:string;sha256:string}[]=[];
+    // T03-07: this existing owner switches between list, document and correction, not a split pane.
+    // Exercise the same signed invoice and draft; never manufacture a second pane or a new fixture.
+    async function measureAdaptive(locale:"de"|"ar",mode:"document"|"correction",summary:Locator,field:Locator,draft?:string){
+      const original=page.viewportSize()!,url=page.url(),timeOrigin=await page.evaluate(()=>performance.timeOrigin);
+      const pane=page.locator("#school-content section.auth-form").filter({has:summary});
+      const record=pane.getByText(before.invoiceNumber,{exact:true});
+      const pdf=pane.locator(`a[href="/api/v1/finance/invoices/${id}/pdf?locale=${locale}"]`);
+      const target=mode==="correction"?field:record;
+      try{
+        for(const [stage,width] of [["600",600],["840",840],["1200",1200],["collapse",600]] as const){
+          await page.setViewportSize({width,height:844});
+          await expect(pane).toHaveCount(1);
+          await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
+          await expect(shell).toHaveAttribute("data-platform",adapter);
+          await expect(record).toBeVisible();await expect(pdf).toBeVisible();
+          await expect(page.locator(`a[href^="/${locale}/school/more/invoices?invoice=${id}"]`)).toHaveCount(0);
+          await expect(page.locator(".comms-split-sidebar")).toHaveCount(0);
+          if(mode==="correction"){
+            await expect(field).toBeVisible();await expect(field).toHaveValue(draft!);
+            await expect(shell).toHaveAttribute("data-screen-mode","task");
+          }else await expect(field).toBeHidden();
+          const geometry=await pane.evaluate(el=>{
+            const main=el.closest("#school-content")!,root=el.getBoundingClientRect(),chrome=main.getBoundingClientRect();
+            return {viewport:innerWidth,available:main.clientWidth,root:[root.left,root.right],chrome:[chrome.left,chrome.right],
+              paneOverflow:el.scrollWidth-el.clientWidth,mainOverflow:main.scrollWidth-main.clientWidth,
+              documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+          });
+          const bounds=(await target.boundingBox())!;
+          const label=JSON.stringify({locale,mode,stage,geometry,bounds});
+          expect(geometry.viewport,label).toBe(width);
+          expect(geometry.documentOverflow,label).toBeLessThanOrEqual(1);
+          expect(geometry.mainOverflow,label).toBeLessThanOrEqual(1);
+          expect(geometry.paneOverflow,label).toBeLessThanOrEqual(1);
+          expect(geometry.root[0],label).toBeGreaterThanOrEqual(Math.max(0,geometry.chrome[0])-1);
+          expect(geometry.root[1],label).toBeLessThanOrEqual(Math.min(width,geometry.chrome[1])+1);
+          expect(bounds.x,label).toBeGreaterThanOrEqual(geometry.root[0]-1);
+          expect(bounds.x+bounds.width,label).toBeLessThanOrEqual(geometry.root[1]+1);
+          await expect(page).toHaveURL(url);
+          expect(await page.evaluate(()=>performance.timeOrigin)).toBe(timeOrigin);
+          adaptiveSamples.push({locale,mode,stage,...geometry,target:[bounds.x,bounds.x+bounds.width]});
+          // Compact and wide captures supplement the measured intermediate/collapse samples.
+          if(stage==="600"||stage==="1200"){
+            await target.scrollIntoViewIfNeeded();
+            const path=`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-adaptive-${locale}-${mode}-${stage}.png`;
+            const bytes=await page.screenshot({path,animations:"disabled"});
+            adaptiveScreenshots.push({path,sha256:createHash("sha256").update(bytes).digest("hex")});
+          }
+        }
+        expect(await read()).toEqual(before);
+      }finally{await page.setViewportSize(original);}
+    }
+    async function enter(measureDocument=false){
       await row.click();
       await expect(page).toHaveURL(url=>url.pathname===root&&url.searchParams.get("invoice")===id&&url.searchParams.get("view")==="all"&&url.searchParams.get("state")==="open"&&url.searchParams.get("period")===period);
       await expect(page.getByText(before.invoiceNumber,{exact:true})).toBeVisible();
+      if(measureDocument)await measureAdaptive("de","document",disclosure,reason);
       await disclosure.click();
       await expect(reason).toHaveValue("");
       await expect(shell).toHaveAttribute("data-screen-mode","task");
@@ -92,7 +145,8 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
     await back.click();
     await assertList();
     await expect(dialog).toHaveCount(0);
-    await enter();
+    mkdirSync("qa-artifacts/ui-after",{recursive:true});
+    await enter(true);
     const detailsUrl=page.url();
     const draft="Synthetischer QA-Stornogrund, nicht speichern";
     await reason.fill(draft);
@@ -104,6 +158,7 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
     });
     await capture("staged");
     try{
+      await measureAdaptive("de","correction",disclosure,reason,draft);
       await back.focus();
       await back.press("Enter");
       await expect(dialog).toBeVisible();
@@ -118,6 +173,22 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
       await assertList();
       await enter();
       await expect(reason).toHaveValue("");
+
+      const arRoot=root.replace("/de/","/ar/");
+      await page.goto(listHref.replace("/de/","/ar/"));
+      const arRow=page.locator(`a[href^="${arRoot}?invoice=${id}"]`);
+      await expect(arRow).toBeVisible();await arRow.click();
+      await expect(page).toHaveURL(url=>url.pathname===arRoot&&url.searchParams.get("invoice")===id&&url.searchParams.get("state")==="open"&&url.searchParams.get("period")===period);
+      const arDisclosure=page.locator("summary").filter({hasText:/^تصحيح الفاتورة$/});
+      const arReason=page.getByRole("textbox",{name:"سبب الإلغاء",exact:true});
+      await measureAdaptive("ar","document",arDisclosure,arReason);
+      await arDisclosure.click();
+      const arDraft="سبب تجريبي للإلغاء دون حفظ";
+      await arReason.fill(arDraft);
+      await measureAdaptive("ar","correction",arDisclosure,arReason,arDraft);
+      await arReason.fill("");
+      mkdirSync("qa-artifacts/ui-manifests",{recursive:true});
+      writeFileSync(`qa-artifacts/ui-manifests/adaptive-staff-invoice-${adapter}.json`,JSON.stringify({candidate:process.env.GITHUB_SHA??null,caseId:"UI-T03-07",owner:"WF-037",profile:adapter,fixture:"signed-issued-admin-invoice-correction",samples:adaptiveSamples,screenshots:adaptiveScreenshots,authorityUnchanged:true,mutations:mutations.length}));
     }finally{
       expect(mutations).toEqual([]);
       expect(await read()).toEqual(before);

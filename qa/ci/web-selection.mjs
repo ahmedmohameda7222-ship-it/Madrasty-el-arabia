@@ -460,7 +460,7 @@ const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'invoice-correction-dirty-exit-'+adapter,lane(engine,[{
       ...run('ui-invoice-correction-dirty-exit.spec.ts',undefined,{QA_V3_INVOICE_CORRECTION_DIRTY_ADAPTER:adapter},'off'),
-      requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-${stage}.png`),
+      requiredPngs:['staged','kept',...['de','ar'].flatMap(locale=>['document','correction'].flatMap(mode=>['600','1200'].map(width=>`adaptive-${locale}-${mode}-${width}`)))].map(stage=>`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[

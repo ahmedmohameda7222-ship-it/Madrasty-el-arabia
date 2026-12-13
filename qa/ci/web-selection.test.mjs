@@ -736,7 +736,7 @@ test('invoice correction insists on the exact staged and retained reason in each
     assert.equal(lane.engine,engine);
     assert.equal(lane.specs.length,1);
     assert.equal(lane.specs[0].file,'ui-invoice-correction-dirty-exit.spec.ts');
-    assert.deepEqual(lane.specs[0].requiredPngs,['staged','kept'].map(stage=>`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-${stage}.png`));
+    assert.deepEqual(lane.specs[0].requiredPngs,['staged','kept',...['de','ar'].flatMap(locale=>['document','correction'].flatMap(mode=>['600','1200'].map(width=>`adaptive-${locale}-${mode}-${width}`)))].map(stage=>`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-${stage}.png`));
   }
 });
 
