@@ -42,6 +42,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
+import de.madrasty.app.ui.LocalScreenMode
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -83,6 +87,7 @@ internal fun TimetableScreen(
     var editDate by remember { mutableStateOf<String?>(null) }
     var editor by remember { mutableStateOf(false) }
     val pageScroll=rememberScrollState()
+    val frameMode=LocalScreenMode.current
     var occurrenceCallerScroll by remember { mutableStateOf<Int?>(null) }
     var restoreCallerScroll by remember { mutableStateOf<Int?>(null) }
     fun traceCaller(stage:String,requested:Int?){
@@ -102,13 +107,23 @@ internal fun TimetableScreen(
     LaunchedEffect(editor,restoreCallerScroll){
         val caller=restoreCallerScroll
         if(!editor&&caller!=null){
-            // The occurrence editor has been removed. Restore its exact owner
-            // scroll after the no-editor frame, not the editor's viewport.
+            // Removing the inline editor also returns the Browse navigation
+            // bar. During that intermediate layout the scroll range is smaller
+            // and an immediate scrollTo permanently clamps the old anchor.
+            // Observe the actual restored range, rather than a fixed sleep.
+            withTimeoutOrNull(1_500) {
+                snapshotFlow {
+                    frameMode?.editing != true && pageScroll.maxValue != Int.MAX_VALUE &&
+                        pageScroll.maxValue >= caller
+                }.first { it }
+            }
             withFrameNanos{}
-            traceCaller("before-scroll",caller)
-            pageScroll.scrollTo(caller)
-            traceCaller("after-scroll",caller)
-            restoreCallerScroll=null
+            if(!editor&&restoreCallerScroll==caller){
+                traceCaller("before-scroll",caller)
+                pageScroll.scrollTo(caller.coerceAtMost(pageScroll.maxValue))
+                traceCaller("after-scroll",caller)
+                restoreCallerScroll=null
+            }
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -236,12 +251,12 @@ internal fun TimetableScreen(
                 }) { Text(stringResource(R.string.timetable_build)) }
                 if (editor) {
                     val slot = editId
-                    if (slot == null) TimetableEditor(model,language,null,null,classId,selectedYear,{ classId = it },::saved){ editor = false }
+                    if (slot == null) TimetableEditor(model,language,null,null,classId,selectedYear,{ classId = it },::saved,::closeEditor)
                     else key(slot) {
                         val detail = scheduleRead("/school/timetable/$slot?date=${editDate.orEmpty()}",refresh,model::timetableObject)
                         AsyncSurface(detail,SkeletonShape.Detail) { record ->
                             key(record.getInt("revision")) {
-                                TimetableEditor(model,language,record,editDate,classId,selectedYear,{ classId = it },::saved){ editor = false; editId = null }
+                                TimetableEditor(model,language,record,editDate,classId,selectedYear,{ classId = it },::saved,::closeEditor)
                             }
                         }
                     }

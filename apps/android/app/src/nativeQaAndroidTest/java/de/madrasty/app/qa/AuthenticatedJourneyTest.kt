@@ -3604,8 +3604,10 @@ class AuthenticatedJourneyTest {
                     for(line in 0 until laid.lineCount){
                         assertFalse(laid.isLineEllipsized(line))
                         assertTrue(textPx.left+laid.getLineLeft(line)>=buttonPx.left-.01f)
-                        assertTrue("$stage line $line: actual text right=${textPx.left+laid.getLineRight(line)}, text right=${textPx.right}, button right=${buttonPx.right}",
-                            textPx.left+laid.getLineRight(line)<=minOf(textPx.right,buttonPx.right)+.01f)
+                        val rightInk=textPx.left+laid.getLineRight(line)
+                        val rightLimit=minOf(textPx.right,buttonPx.right)
+                        if(rightInk>rightLimit+.01f) android.util.Log.e("MadrastyNativeQA","Native Payment text edge stage=$stage line=$line inkPx=$rightInk limitPx=$rightLimit measuredWidth=${laid.size.width} nodeWidth=${ink.fetchSemanticsNode().size.width} rootPosition=${ink.fetchSemanticsNode().positionInRoot.x} clipLeft=${textPx.left}")
+                        assertTrue("$stage line $line: actual text right=$rightInk, limit=$rightLimit",rightInk<=rightLimit+.01f)
                         assertTrue(textPx.top+laid.getLineTop(line)>=buttonPx.top-.01f)
                         assertTrue(textPx.top+laid.getLineBottom(line)<=minOf(textPx.bottom,buttonPx.bottom)+.01f)
                     }

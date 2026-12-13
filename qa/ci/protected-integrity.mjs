@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {lstatSync,readFileSync} from 'node:fs';
+import {approvedUiModeManifest} from './protected-manifest-exception.mjs';
 
 const baseline='1821d9f47fffa7729badf8465ed875225d442163';
 const frozen='20fb2f01394b726a79b81417cde1e5593c90570d';
@@ -19,8 +20,14 @@ const protectedFiles=registry.preserve_file_ids.map(id=>{
 const frozenFiles=git('diff-tree','--no-commit-id','--name-only','-r','-z',frozen).toString().split('\0').filter(Boolean);
 assert.equal(new Set(protectedFiles).size,56);
 assert.equal(new Set(frozenFiles).size,8);
+let manifestUiModeExceptionApplied=false;
 for(const [sha,paths] of [[baseline,protectedFiles],[frozen,frozenFiles]])for(const path of paths){
   assert.ok(lstatSync(path).isFile(),`not a regular file: ${path}`);
-  assert.ok(blob(sha,path).equals(readFileSync(path)),`protected bytes differ: ${path}`);
+  const original=blob(sha,path),actual=readFileSync(path);
+  if(sha===baseline&&path==='apps/android/app/src/main/AndroidManifest.xml'&&!original.equals(actual)){
+    // Owner explicitly approved only the MainActivity uiMode attribute.
+    assert.ok(approvedUiModeManifest(original).equals(actual),`protected bytes differ beyond approved uiMode attribute: ${path}`);
+    manifestUiModeExceptionApplied=true;
+  }else assert.ok(original.equals(actual),`protected bytes differ: ${path}`);
 }
-console.log(JSON.stringify({sha:git('rev-parse','HEAD').toString().trim(),protectedRows:protectedFiles.length,frozenFiles:frozenFiles.length}));
+console.log(JSON.stringify({sha:git('rev-parse','HEAD').toString().trim(),protectedRows:protectedFiles.length,frozenFiles:frozenFiles.length,manifestUiModeExceptionApplied}));

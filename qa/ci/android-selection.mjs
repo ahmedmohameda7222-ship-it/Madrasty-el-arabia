@@ -283,6 +283,13 @@ export function androidMatrix(kind){
   if(kind==='native-directory-search')return {include:directorySearch};
   const directoryEmptyExact=[optionalNativeJourneys.directoryTrueEmpty,optionalNativeJourneys.directoryFilteredEmpty].flatMap(journey=>[320,390].map(width=>({width,journey})));
   if(kind==='native-directory-empty-exact')return {include:directoryEmptyExact};
+  if(kind==='native-batch-ui-owners')return {include:[
+    ...directoryEmptyExact,
+    ...[320,390].map(width=>({width,journey:optionalNativeJourneys.timetableDayReturn})),
+    ...[320,390].map(width=>({width,journey:optionalNativeJourneys.dirtyProfileTheme})),
+    ...androidMatrix('native-theme-uimode-cold').include,
+    ...androidMatrix('native-busy-geometry-and-r14').include.filter(row=>row.paymentBusyLocale&&!(row.width===390&&row.paymentBusyLocale==='de'&&row.fontScale==='1.0')),
+  ]};
   const staffSearch=[320,390].map(width=>({width,journey:optionalNativeJourneys.staffSearch}));
   if(kind==='native-staff-search')return {include:staffSearch};
   const staffCreationCancel=[320,390].map(width=>({width,journey:optionalNativeJourneys.staffCreationCancel}));

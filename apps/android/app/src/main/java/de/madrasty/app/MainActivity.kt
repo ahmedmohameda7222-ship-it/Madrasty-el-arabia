@@ -50,6 +50,10 @@ class MainActivity : ComponentActivity() {
             val session = model.session
             val account = session?.actor?.accountId
             val preference = model.preference?.takeIf { it.first == account }?.second
+            // A cold restored account must not paint its authorized workspace
+            // in the system palette while the already-existing preference read
+            // is still unresolved. No additional read or persisted snapshot.
+            var preferenceReadFinished by remember(account,session?.actor?.persona){mutableStateOf(false)}
             LaunchedEffect(account,session?.actor?.persona) {
                 if (account == null || session.offlineOnly) return@LaunchedEffect
                 try {
@@ -59,8 +63,11 @@ class MainActivity : ComponentActivity() {
                     throw error
                 } catch (_: Exception) {
                     // The account screen can retry. Current-session display stays available.
+                } finally {
+                    preferenceReadFinished=true
                 }
             }
+            val presentationReady=session==null||session.offlineOnly||preference!=null||preferenceReadFinished
             val language = deviceLanguage ?: preference?.uiLocale ?: fallback
             val darkMode = when (preference?.theme) {
                 "dark" -> true
@@ -86,7 +93,7 @@ class MainActivity : ComponentActivity() {
                 SchoolTheme(darkMode = darkMode) {
                     Surface(color = MaterialTheme.colorScheme.background) {
                         ReleaseVersionGate(model) {
-                            IdentityScreen(model, callback) { callback = null }
+                            IdentityScreen(model, callback, presentationReady=presentationReady) { callback = null }
                         }
                     }
                 }

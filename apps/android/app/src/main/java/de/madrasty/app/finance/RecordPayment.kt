@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.AlertDialog
@@ -125,6 +126,7 @@ private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, in
     Text(receiptInvoiceLabel(initial))
     FinanceBalanceCard(stringResource(R.string.fee_balance),financeMoney(outstanding,currency))
     val focus=LocalFocusManager.current
+    val keyboard=LocalSoftwareKeyboardController.current
     OutlinedTextField(amount,{amount=it.take(24)},modifier=Modifier.fillMaxWidth(),
         label={Text(stringResource(R.string.receipt_received_amount))},singleLine=true,shape=SchoolInputShape(),
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal,imeAction=ImeAction.Done),
@@ -148,6 +150,10 @@ private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, in
     if(!dateValid)Text(stringResource(R.string.receipt_simple_invalid_date))
     val ready=minor!=null&&minor>0L&&refValid&&dateValid
     SchoolSubmit(ready,R.string.receipt_confirm_payment,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        // A confirmed touch must not return focus to the amount field and
+        // reopen the IME when the button becomes disabled during the write.
+        focus.clearFocus(force=true)
+        keyboard?.hide()
         val input=JSONObject().put("externalReceiptRef",ref).put("receivedDate",date).put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
             .put("allocations",JSONArray().put(JSONObject().put("invoiceId",initial.getString("id")).put("invoiceRevision",initial.getInt("revision")).put("amountMinor",minor)))
         onPending(true)

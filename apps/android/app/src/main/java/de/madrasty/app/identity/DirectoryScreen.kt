@@ -69,6 +69,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.Notice
 import de.madrasty.app.ui.isolate
 import de.madrasty.app.ui.SchoolAvatar
 import org.json.JSONArray
@@ -129,7 +130,12 @@ private fun DirectoryResults(model: IdentityViewModel, query: String, view: Stri
     }
     AsyncSurface(state,SkeletonShape.Directory) { page ->
         val people = page.data.filter { it.getJSONObject("target").getString("kind") == "person" }
-        if (people.isEmpty()) Text(stringResource(R.string.directory_empty))
+        // Both existing channels must have settled. A valid school office is
+        // a result, and an unavailable/pending office channel is not a true zero.
+        val confirmedOffices=(offices as? AsyncState.Ready)?.content
+        if(people.isEmpty()&&confirmedOffices!=null&&confirmedOffices.none{it.getJSONObject("target").getString("kind")=="office"}){
+            Notice(stringResource(if(query.isBlank()) R.string.empty else R.string.directory_empty))
+        }
         val groups = listOf("teacher" to R.string.comms_teachers, "admin" to R.string.comms_administration, "guardian" to R.string.comms_parents)
         for ((kind,label) in groups) {
             val members = people.filter { row ->

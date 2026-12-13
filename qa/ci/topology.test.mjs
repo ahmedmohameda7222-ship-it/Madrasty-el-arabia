@@ -3,6 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {parse} from 'yaml';
+import {approvedUiModeManifest} from './protected-manifest-exception.mjs';
 
 const read=(path)=>parse(readFileSync(path,'utf8'));
 
@@ -35,4 +36,18 @@ test('Core retains independent UI policy and voice worklet assertions and full-o
   for(const name of ['qa/screenshot-audit-policy.test.mjs','qa/qa-overlay-policy.test.mjs','qa/finance-mobile-ux.test.mjs','qa/final-parent/voice-worklet.test.mjs'])assert.ok(commands.includes(name),name);
   assert.equal(workflow.on.workflow_call.inputs['verify-build'].default,true);
   assert.ok(steps.find(step=>step.run==='pnpm build:web')?.if?.includes('inputs.verify-build'));
+});
+
+test('AX-001 owner exception is exactly one MainActivity uiMode attribute; every other byte remains immutable',()=>{
+  const path='apps/android/app/src/main/AndroidManifest.xml';
+  const baseline=execFileSync('git',['cat-file','blob','1821d9f47fffa7729badf8465ed875225d442163:'+path]);
+  const expected=approvedUiModeManifest(baseline),actual=readFileSync(path);
+  assert.ok(expected.equals(actual));
+  const before=baseline.toString('utf8'),after=expected.toString('utf8');
+  assert.equal(after.replace(' android:configChanges="uiMode"',''),before);
+  for(const disallowed of [after.replace('uiMode"','uiMode|orientation"'),after.replace('adjustResize','adjustPan'),after.replace('android:exported="true"','android:exported="false"'),after+'\n']){
+    assert.ok(!expected.equals(Buffer.from(disallowed,'utf8')));
+  }
+  assert.throws(()=>approvedUiModeManifest(Buffer.from('<manifest/>')));
+  assert.equal(JSON.parse(execFileSync(process.execPath,['qa/ci/protected-integrity.mjs'],{encoding:'utf8'})).manifestUiModeExceptionApplied,true);
 });

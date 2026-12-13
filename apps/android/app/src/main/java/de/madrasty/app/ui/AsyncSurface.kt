@@ -235,7 +235,7 @@ private fun DelayedRefresh(confirmedAt: String?) {
 }
 
 @Composable
-private fun Notice(message: String, actionLabel: String? = null, action: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+internal fun Notice(message: String, actionLabel: String? = null, action: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(16.dp)) {
             Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })

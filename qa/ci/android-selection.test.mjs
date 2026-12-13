@@ -1121,3 +1121,13 @@ test('isolated true-empty and populated Directory exact matrix has both widths',
   const expected=[optionalNativeJourneys.directoryTrueEmpty,optionalNativeJourneys.directoryFilteredEmpty].flatMap(journey=>[320,390].map(width=>({width,journey})));
   assert.deepEqual(androidMatrix('native-directory-empty-exact').include,expected);
 });
+
+test('batch exact owner recovery selects only the 17 previously failed or unqualified rows',()=>{
+  const rows=androidMatrix('native-batch-ui-owners').include;
+  assert.equal(rows.length,17);
+  assert.equal(new Set(rows.map(row=>JSON.stringify(row))).size,17);
+  assert.deepEqual(rows.slice(0,4),androidMatrix('native-directory-empty-exact').include);
+  assert.equal(rows.filter(row=>row.paymentBusyLocale).length,7);
+  assert.ok(!rows.some(row=>row.width===390&&row.paymentBusyLocale==='de'&&row.fontScale==='1.0'));
+  for(const journey of [optionalNativeJourneys.timetableDayReturn,optionalNativeJourneys.dirtyProfileTheme,optionalNativeJourneys.explicitProfileTheme])assert.deepEqual(rows.filter(row=>row.journey===journey).map(row=>row.width),[320,390]);
+});
