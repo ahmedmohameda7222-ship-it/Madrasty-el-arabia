@@ -855,6 +855,35 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    // The compact composer source changed after the first wide adaptive
+    // witness. Measure actual post-fix controls in the selected detail pane,
+    // including the 360dp minimum split pane, rather than reusing old geometry.
+    private fun adaptiveComposerBounds(locale:String,owner:String,pane:androidx.compose.ui.geometry.Rect,density:Float):JSONObject {
+        fun actual(matcher:SemanticsMatcher):androidx.compose.ui.geometry.Rect {
+            val node=compose.onNode(matcher)
+            compose.waitUntil(25_000){runCatching{node.isDisplayed()}.getOrDefault(false)}
+            return node.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        val field=actual(hasTestTag("chat-input"))
+        val send=actual(hasTestTag("chat-send-action"))
+        compose.onNodeWithTag("chat-send-action").assertIsEnabled()
+        compose.onAllNodesWithTag("chat-voice-action").assertCountEquals(0)
+        val attach=actual(hasContentDescription(if(locale=="de")"Anhang hinzufügen" else "إضافة مرفق"))
+        val camera=if(owner=="thread")actual(hasContentDescription(if(locale=="de")"Foto aufnehmen" else "تصوير"))else null
+        val controls=listOfNotNull(attach,camera,send)
+        val items=(controls+field).sortedBy{it.left}
+        val gaps=items.zipWithNext{a,b->(b.left-a.right)/density}
+        val record=JSONObject().put("field",boundaryRect(field)).put("controls",JSONArray(controls.map{boundaryRect(it)}))
+            .put("gapsDp",JSONArray(gaps.map{it.toDouble()}))
+        assertTrue("Adaptive composer actual controls >=48dp: $record",controls.all{it.width>=48*density-1&&it.height>=48*density-1})
+        assertTrue("Adaptive composer field 48..140dp: $record",field.height>=48*density-1&&field.height<=140*density+1)
+        assertTrue("Adaptive composer gap >=8dp: $record",gaps.all{it>=8-1/density})
+        assertTrue("Adaptive composer fully contained in active pane: $record",items.all{
+            it.left>=pane.left-1&&it.right<=pane.right+1&&it.top>=pane.top-1&&it.bottom<=pane.bottom+1
+        })
+        return record
+    }
+
     @Test fun uiT0307NativeAdaptiveThreadActualWidth(){
         val deviceWidth=context.resources.configuration.screenWidthDp
         assertEquals(840,deviceWidth)
@@ -932,6 +961,7 @@ class AuthenticatedJourneyTest {
                     val editor=node(input)
                     editor.assertTextContains(draft)
                     assertTrue("Timeline and composer must be inside detail",inside(timeline,detail)&&inside(editor.fetchSemanticsNode().boundsInRoot,detail))
+                    val composerGeometry=adaptiveComposerBounds(locale,"thread",detail,density)
                     val split=width>=704
                     val list=if(split)rect("thread-adaptive-list") else null
                     geometry="requested=$width actual="+root.width/density+" detail="+detail.width/density+" list="+(list?.width?.div(density))
@@ -971,7 +1001,7 @@ class AuthenticatedJourneyTest {
                     samples.put(JSONObject().put("locale",locale).put("stage",stage).put("requestedDp",width)
                         .put("root",boundaryRect(root)).put("detail",boundaryRect(detail))
                         .put("list",list?.let{boundaryRect(it)}?:JSONObject.NULL)
-                        .put("draftRetained",true).put("authorityUnchanged",true))
+                        .put("draftRetained",true).put("authorityUnchanged",true).put("composerGeometry",composerGeometry))
                 }
             }
             context.filesDir.resolve("native-qa-adaptive-thread.json").writeText(JSONObject()
