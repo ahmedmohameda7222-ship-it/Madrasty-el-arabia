@@ -1219,7 +1219,7 @@ test("Adaptive Staff uses three exact signed lanes without reopening other owner
     const lane=getWebLane(row.lane),[spec]=lane.specs;
     assert.equal(lane.specs.length,1);assert.equal(spec.file,"ui-adaptive-staff-workspace.spec.ts");assert.equal(spec.expected,1);
     assert.equal(spec.env.QA_V3_ADAPTIVE_STAFF_ACTIVE,"1");assert.equal(spec.env.QA_V3_ADAPTIVE_STAFF_ADAPTER,row.lane.slice("adaptive-staff-".length));
-    assert.equal(spec.requiredPngs.length,12);assert.equal(lane.trace,"off");
+    assert.equal(spec.requiredPngs.length,16);assert.equal(lane.trace,"off");
     assert.deepEqual(locks[row.lane],[digestWebSelection([['',row.project,spec.file,'UI-T03-07 actual signed Staff list/detail obeys measured adaptive pane constraints and retains selected draft']])]);
   }
 });
