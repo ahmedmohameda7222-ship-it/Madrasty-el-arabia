@@ -745,7 +745,11 @@ test('interrupted communication and summary recovery select independent profile 
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   const select=jobs.matrix.steps.find(step=>step.id==='select').run;
   assert.match(select,/V3_ANDROID_COMMS_AND_FINANCE_SUMMARY_PARTIAL\|V3_ANDROID_COMMS_AND_SCOPE_RETEST\) MODE=comms-and-finance-summary/);
-  assert.match(select,/comms-and-finance-summary\)[\s\S]{1,400}matrix ordinary-comms-hold[\s\S]{1,600}matrix finance-summary-recovery/);
+  const cohort=select.split(/\n\s*comms-and-finance-summary\)\n/)[1]?.split(';;')[0];
+  assert.ok(cohort,'Expected exact communication/finance mode body');
+  assert.match(cohort,/ordinary=\$\(node qa\/ci\/android-selection\.mjs matrix ordinary-comms-hold /);
+  assert.match(cohort,/if \[\[ "\$PUSH_MARKER" == V3_ANDROID_COMMS_AND_SCOPE_RETEST \]\]; then\s+authenticated=\$\(node qa\/ci\/android-selection\.mjs matrix held-teacher-read /);
+  assert.match(cohort,/\n\s*else\s+authenticated=\$\(node qa\/ci\/android-selection\.mjs matrix finance-summary-recovery /);
   const a=androidMatrix('ordinary-comms-hold').include,b=androidMatrix('finance-summary-recovery').include;
   assert.deepEqual(a.map(x=>x.width),[320,390]);
   assert.ok(a.every(x=>x.journey.endsWith('#nativeInboxAndMessageHoldCancelOnInterruptedIntent')));
