@@ -64,6 +64,7 @@ if(active)test("UI-T03-07 actual signed Staff list/detail obeys measured adaptiv
      await expect(entry).toHaveAttribute("aria-pressed","true");
      await expect(draft).toHaveValue(value);
      await expect(form.locator("input[name=email]")).toHaveValue(before.workEmail??"");
+     await expect(form.locator("input[name=phone]")).toHaveValue(before.workPhone??"");
      const g=await grid.evaluate(el=>{
       const list=el.querySelector(":scope > section")!,detail=el.querySelector(":scope > aside")!;
       const r=el.getBoundingClientRect(),a=list.getBoundingClientRect(),b=detail.getBoundingClientRect();
