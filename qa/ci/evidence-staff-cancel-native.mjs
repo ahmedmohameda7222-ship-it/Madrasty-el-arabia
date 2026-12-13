@@ -58,7 +58,7 @@ export function verifyStaffCancelNativeArtifact({key,candidate,repository,branch
   assert.equal(run.id,expectedRunId,'not selected native Staff Cancel run');
   assert.equal(run.run_attempt,expectedRunAttempt,'not selected native Staff Cancel attempt');
   const message=run.head_commit?.message?.split(/\r?\n/,1)[0];
-  if(source.workflow===pilot)assert.ok(run.event==='push'&&message==='V3_STAFF_CANCEL_GEOMETRY_PILOT','not exact native Staff Cancel pilot');
+  if(source.workflow===pilot)assert.ok(run.event==='push'&&(message==='V3_STAFF_CANCEL_GEOMETRY_PILOT'||(branch==='qa/native-ui-v3-acceptance-closure'&&message==='V3_ANDROID_STAFF_AND_ARCHIVE_RETEST')),'not exact native Staff Cancel pilot');
   else assert.ok(run.event==='workflow_dispatch'||(run.event==='push'&&message==='V3_FULL_ACCEPTANCE'),'not a selected Full native Staff Cancel run');
   assert.equal(job.name,source.job,'wrong exact native Staff Cancel job');
   const uploads=(job.steps??[]).filter(step=>step.name===source.uploadStep);

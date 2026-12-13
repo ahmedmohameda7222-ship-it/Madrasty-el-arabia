@@ -1,0 +1,163 @@
+import {createHash,randomUUID} from "node:crypto";
+import {mkdir,writeFile} from "node:fs/promises";
+import {expect,test,type Locator} from "@playwright/test";
+import {cashbookMonth,financeLedgerEntry} from "../../packages/contracts/src/finance/cashbook";
+import {invoiceBatch,invoiceDetail,invoicePreview} from "../../packages/contracts/src/finance/invoices";
+import {receiptMutation} from "../../packages/contracts/src/finance/receipts";
+import {setUpCalendar} from "../fixtures/calendar";
+import {schoolFixtures} from "../fixtures/school";
+import {fixtureApi} from "../support/api";
+import {browserOptionsFor} from "../support/editor-platform";
+import {localOrigin,performanceProduction} from "../support/target";
+
+const img="qa-artifacts/ui-after", manifest="qa-artifacts/ui-manifests", endpoint="/api/v1/finance/cashbook";
+const expense="QA Material – أدوات مدرسية", donation="QA Spende – تبرع تجريبي";
+const clean=(value:string)=>value.replace(/[\u061c\u200e\u200f\u2066-\u2069]/g,"").replace(/\s+/gu," ").trim();
+const ordered=(n:number[])=>[...n].sort((a,b)=>a-b);
+
+test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verified positive balance",async({browser,browserName})=>{
+ test.setTimeout(180_000);
+ expect(browserName).toBe("chromium");
+ const school=schoolFixtures(),screenshots:{path:string;sha256:string}[]=[],observations:unknown[]=[];
+ try{
+  await school.seed();
+  const admin=await school.bearer("admin","admin"),finance=await school.bearer("finance","admin");
+  const {ids}=await setUpCalendar(school,admin);
+  const auth={token:admin,persona:"admin" as const};
+  const book=async()=>cashbookMonth.parse((await fixtureApi(school,"/finance/cashbook",auth)).payload.data);
+  const before=await book();
+  expect(before).toMatchObject({currency:"EUR",openingMinor:0,balanceMinor:0,entryCount:0,canPost:true});
+  const send=async(path:string,tag:string,body:unknown,method:"POST"|"PUT"="POST")=>
+    (await fixtureApi(school,path,{token:finance,persona:"admin",method,key:school.run+".wa-cashbook-"+tag,body,status:[200,201]})).payload.data;
+  const cases=[
+   {studentId:ids.ahmed,guardian:"Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk",receivedMinor:3200},
+   {studentId:ids.omar,guardian:"سلمى عبد الرحمن محمد",receivedMinor:1200},
+  ];
+  for(const [index,row] of cases.entries()){
+   const payerPath="/finance/children/"+row.studentId+"/payer";
+   const payer=(await fixtureApi(school,payerPath,auth)).payload.data;
+   const choice=payer.choices.find((person:{displayName:string;id:string})=>person.displayName===row.guardian);
+   expect(choice?.id).toBeTruthy();
+   const active=payer.designations.filter((d:{effectiveFromMonth:string})=>d.effectiveFromMonth<=before.month)
+     .sort((a:{effectiveFromMonth:string},b:{effectiveFromMonth:string})=>b.effectiveFromMonth.localeCompare(a.effectiveFromMonth))[0];
+   if(active?.guardianId!==choice.id)await send(payerPath,"payer-"+index,{guardianId:choice.id,effectiveFromMonth:before.month,revision:payer.revision},"PUT");
+   const preview=invoicePreview.parse(await send("/finance/invoice-previews","preview-"+index,{kind:"manual",period:before.month,
+    studentIds:[row.studentId],chargeSourceId:randomUUID(),lineItems:[{titleDe:"QA Kassenbuch",titleAr:"اختبار الخزنة",amountMinor:3200}]}));
+   expect(preview.rows[0]?.outcome).toBe("ready");
+   const batch=invoiceBatch.parse(await send("/finance/invoice-batches","issue-"+index,{previewId:preview.previewId,revision:preview.revision}));
+   expect(batch.issuedIds).toHaveLength(1);
+   const id=batch.issuedIds[0]!,iPath="/finance/invoices/"+id;
+   const invoice=invoiceDetail.parse((await fixtureApi(school,iPath,auth)).payload.data);
+   expect(invoice.balanceMinor).toBe(3200);
+   receiptMutation.parse(await send("/finance/receipts","receipt-"+index,{
+    externalReceiptRef:school.run+"-WA-CASHBOOK-"+index,method:"cash",receivedDate:before.schoolDate,currency:"EUR",
+    amountMinor:row.receivedMinor,verified:true,allocations:[{invoiceId:id,invoiceRevision:invoice.revision,amountMinor:row.receivedMinor}],
+   }));
+   expect(invoiceDetail.parse((await fixtureApi(school,iPath,auth)).payload.data).balanceMinor).toBe(3200-row.receivedMinor);
+  }
+  await send("/finance/cashbook","donation",{kind:"donation",date:before.schoolDate,amountMinor:5000,description:donation});
+  await send("/finance/cashbook","expense",{kind:"expense",date:before.schoolDate,amountMinor:1000,description:expense});
+  const expected=await book();
+  expect(expected).toMatchObject({currency:"EUR",openingMinor:0,balanceMinor:8400,entryCount:4,canPost:true});
+  expect(ordered(expected.entries.map(row=>row.signedMinor))).toEqual([-1000,1200,3200,5000]);
+  const exactExpense=expected.entries.find(row=>row.description===expense);
+  expect(exactExpense).toMatchObject({kind:"expense",signedMinor:-1000});
+  const independentLedger=async()=>financeLedgerEntry.array().parse((await fixtureApi(school,
+    "/finance/ledger?limit=25&month="+before.month,auth)).payload.data);
+  const ledger=await independentLedger();
+  expect(ordered(ledger.map(row=>row.signedMinor))).toEqual([-1000,1200,3200,5000]);
+  expect(ledger.find(row=>row.id===exactExpense?.id)).toMatchObject({kind:"expense",channel:"cash",currency:"EUR",signedMinor:-1000});
+  await mkdir(img,{recursive:true});
+  for(const locale of ["de","ar"] as const){
+   const ctx=await browser.newContext({...browserOptionsFor("android"),viewport:{width:320,height:852},baseURL:localOrigin,
+     locale:locale==="de"?"de-DE":"ar-EG",serviceWorkers:"block",ignoreHTTPSErrors:performanceProduction,reducedMotion:"no-preference"});
+   const writes:string[]=[];
+   try{
+    await ctx.addCookies([{name:(performanceProduction?"__Host-":"")+"madrasty-session",value:admin,url:localOrigin,
+      httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:"madrasty-ui-locale",value:locale,url:localOrigin}]);
+    await ctx.route(u=>u.origin===localOrigin&&u.pathname.startsWith("/api/v1/"),async route=>{
+     if(!["GET","HEAD","OPTIONS"].includes(route.request().method())){
+      writes.push(route.request().method());await route.abort();return;
+     }
+     await route.continue();
+    });
+    const page=await ctx.newPage();
+    const response=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==="GET");
+    expect((await page.goto("/"+locale+"/school/more/receipts?view=cashbook"))?.status()).toBe(200);
+    expect((await response).status()).toBe(200);
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","android");
+    await expect(page.locator("html")).toHaveAttribute("dir",locale==="de"?"ltr":"rtl");
+    const shell=page.locator("#school-content"),ar=locale==="ar";
+    await expect(shell.getByRole("heading",{name:ar?"دفتر الخزنة":"Kassenbuch",exact:true})).toBeVisible();
+    const format=(minor:number)=>clean(new Intl.NumberFormat(ar?"ar-EG":"de-DE",{style:"currency",currency:"EUR"}).format(minor/100));
+    const label=shell.getByText(ar?"رصيد الخزنة الحالي":"Aktueller Kassenbestand",{exact:true});
+    const balance=label.locator(".."),expenseRow=shell.getByRole("listitem").filter({has:page.getByText(expense,{exact:true})});
+    const total=balance.locator("strong bdi"),negative=expenseRow.locator(":scope > strong bdi");
+    await expect(negative).toBeVisible();
+    const measure=async(node:Locator,expectedText:string)=>{
+      await node.scrollIntoViewIfNeeded();
+      expect(clean(await node.innerText())).toBe(expectedText);
+      const measured=await node.evaluate(el=>{
+        const text=document.createRange();text.selectNodeContents(el);
+        const value=el.parentElement!,surface=value.parentElement!;
+        const outer=value.getBoundingClientRect(),card=surface.getBoundingClientRect(),fragments=[...text.getClientRects()];
+        // Chromium emits a zero-width Range fragment for Intl's Arabic RLM.
+        // It has no painted ink and is not a clipped glyph. Keep the exact
+        // literal assertion above and test every positive-width fragment.
+        const ink=fragments.filter(rect=>rect.width>0);
+        const zeroAdvanceFragments=fragments.length-ink.length;
+        const eps=1;
+        // Arabic font metrics can extend vertically past an unclipped line
+        // box. Keep the assigned inline column, the actual card/row, the
+        // viewport, and all real overflow clips as independent constraints.
+        const area={left:Math.max(0,outer.left,card.left),right:Math.min(window.innerWidth,outer.right,card.right),
+          top:Math.max(0,card.top),bottom:Math.min(window.innerHeight,card.bottom)};
+        const clipped=(overflow:string)=>["hidden","clip","scroll","auto"].includes(overflow);
+        let clips=0;
+        for(let ancestor:HTMLElement|null=value;ancestor;ancestor=ancestor.parentElement){
+          const css=getComputedStyle(ancestor);
+          if(!clipped(css.overflowX)&&!clipped(css.overflowY))continue;
+          const rect=ancestor.getBoundingClientRect(),left=rect.left+ancestor.clientLeft,top=rect.top+ancestor.clientTop;
+          if(clipped(css.overflowX)){area.left=Math.max(area.left,left);area.right=Math.min(area.right,left+ancestor.clientWidth);}
+          if(clipped(css.overflowY)){area.top=Math.max(area.top,top);area.bottom=Math.min(area.bottom,top+ancestor.clientHeight);}
+          clips++;
+        }
+        const fits=ink.length>0&&ink.every(r=>r.height>0&&r.left>=area.left-eps&&r.right<=area.right+eps
+          &&r.top>=area.top-eps&&r.bottom<=area.bottom+eps);
+        const font=parseFloat(getComputedStyle(el).fontSize);
+        const animations=el.getAnimations({subtree:true}).filter(a=>a.playState==="running").length;
+        return {fits,font,animations,inkFragments:ink.length,zeroAdvanceFragments,clips,area,
+          ink:ink.map(r=>[r.left,r.top,r.right,r.bottom])};
+      });
+      expect(measured.fits,JSON.stringify(measured)).toBe(true);
+      expect(measured.animations).toBe(0);
+      return measured;
+    };
+    const capture=async(tag:string,element:Locator)=>{
+      const filename=img+"/cashbook-numeric-wa-"+locale+"-"+tag+".png";
+      const bytes=await element.screenshot({path:filename,animations:"disabled"});
+      screenshots.push({path:filename,sha256:createHash("sha256").update(bytes).digest("hex")});
+    };
+    const baselineFont=await page.locator("html").evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+    for(const scale of [100,200] as const){
+      if(scale===200)await page.addStyleTag({content:"html {font-size: "+(baselineFont*2)+"px !important;}"});
+      expect(await page.locator("html").evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBe(baselineFont*scale/100);
+      const actualBalance=await measure(total,format(8400));
+      await capture(scale+"-positive",balance);
+      const actualExpense=await measure(negative,"−"+format(1000));
+      await capture(scale+"-negative",expenseRow);
+      observations.push({locale,scale,balanceMinor:8400,signedExpenseMinor:-1000,currency:"EUR",actualBalance,actualExpense});
+    }
+    expect(writes).toEqual([]);
+   }finally{await ctx.close();}
+  }
+  expect(await book()).toEqual(expected);
+  expect(await independentLedger()).toEqual(ledger);
+  await mkdir(manifest,{recursive:true});
+  await writeFile(manifest+"/cashbook-numeric-wa.json",JSON.stringify({
+    caseId:"UI-T12-13",owner:"cashbook-web",candidate:process.env.GITHUB_SHA??null,adapter:"android",
+    fixture:"isolated-admin-cashbook-32-12-50-minus10",zeroWrites:true,scope:"signed-rendered-compact-cashbook",
+    observations,screenshots,
+  }));
+ }finally{await school.close();}
+});

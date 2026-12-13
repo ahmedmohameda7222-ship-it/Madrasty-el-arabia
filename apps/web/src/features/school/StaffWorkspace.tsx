@@ -164,7 +164,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
       <div className={css.cardHeader}><h2 className={css.cardTitle}>{t.details}</h2></div>
       {chosen&&<div className={css.stack}>
         <div className={css.actions}><span className={css.avatar}>{initials(chosen.displayName)}</span>
-          <div className={css.personInfo}><strong><bdi>{chosen.displayName}</bdi></strong>
+          <div className={css.personInfo}><strong className={css.detailName}><bdi>{chosen.displayName}</bdi></strong>
             <span className={css.smallLabel}>{roles(chosen)} · {status(chosen)}</span>
           </div></div>
         {editing?<form className={css.stack} onSubmit={onSave}>
@@ -176,7 +176,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
             <button type="button" className={css.secondary} onClick={()=>setEditing(false)}>{t.cancel}</button>
           </div>
         </form>:<>
-          {(chosen.workEmail||chosen.membership?.email)&&<p className={css.muted}><bdi>{chosen.workEmail??chosen.membership?.email}</bdi></p>}
+          {(chosen.workEmail||chosen.membership?.email)&&<p className={`${css.muted} ${css.workIdentifier}`}><bdi>{chosen.workEmail??chosen.membership?.email}</bdi></p>}
           {chosen.workPhone&&<p className={css.muted}><bdi>{chosen.workPhone}</bdi></p>}
           <p className={css.muted}>{t.activeFrom}: <bdi>{chosen.activeFrom}</bdi></p>
           {chosen.activeUntil&&<p className={css.muted}>{t.activeUntil}: <bdi>{chosen.activeUntil}</bdi></p>}

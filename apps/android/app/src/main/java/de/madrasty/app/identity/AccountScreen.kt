@@ -7,12 +7,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import de.madrasty.app.ui.PolishConfirmation
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -34,10 +37,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -156,18 +164,46 @@ internal fun SignOutRows(model:IdentityViewModel) {
         )
     }
     revoke?.let{all ->
-        // Resolve strings before entering the platform dialog composition.
-        val prompt=stringResource(R.string.sign_out_confirm)
-        val confirmLabel=stringResource(R.string.confirm)
-        val cancelLabel=stringResource(R.string.cancel)
-        PolishConfirmation(prompt,confirmLabel,cancelLabel,
-            onDismiss={revoke=null},
+        AccountSignOutConfirmation(
+            all=all,enabled=!model.pending,onDismiss={revoke=null},
             onConfirm={revoke=null;model.signOut(all)},
-            enabled=!model.pending,
-            confirmModifier=Modifier.testTag("settings-sign-out-confirm"),
-            cancelModifier=Modifier.testTag("settings-sign-out-cancel"))
-
+        )
     }
+}
+
+@Composable
+private fun AccountSignOutConfirmation(all:Boolean,enabled:Boolean,onDismiss:()->Unit,onConfirm:()->Unit) {
+    // Capture the active account interface locale before entering the dialog window.
+    val prompt=stringResource(if(all)R.string.sign_out_all_confirm else R.string.sign_out_confirm)
+    val action=stringResource(if(all)R.string.sign_out_all else R.string.sign_out)
+    val cancel=stringResource(R.string.cancel)
+    val safeFocus=remember{FocusRequester()}
+    AlertDialog(
+        shape=RoundedCornerShape(24.dp),
+        onDismissRequest={if(enabled)onDismiss()},
+        text={Text(prompt)},
+        confirmButton={
+            val windowFocused=LocalWindowInfo.current.isWindowFocused
+            var defaultAssigned by remember{mutableStateOf(false)}
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.End),
+                verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                TextButton(onClick=onDismiss,enabled=enabled,
+                    modifier=Modifier.focusRequester(safeFocus).focusProperties{canFocus=enabled}
+                        .testTag("settings-sign-out-cancel").heightIn(min=48.dp)) {Text(cancel)}
+                TextButton(onClick=onConfirm,enabled=enabled,
+                    modifier=Modifier.testTag("settings-sign-out-confirm").heightIn(min=48.dp),
+                    colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)) {
+                    Text(action)
+                }
+            }
+            LaunchedEffect(enabled,windowFocused){
+                if(enabled&&windowFocused&&!defaultAssigned){
+                    withFrameNanos{}
+                    defaultAssigned=safeFocus.requestFocus()
+                }
+            }
+        },
+    )
 }
 
 @Composable

@@ -18,6 +18,7 @@ import de.madrasty.app.identity.SchoolNavigation
 import de.madrasty.app.identity.SchoolWorkspace
 import de.madrasty.app.identity.WorkspacePage
 import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.isolate
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SchoolTheme
 import kotlinx.coroutines.Dispatchers
@@ -103,7 +104,10 @@ class NativeFinanceSummaryRecoveryTest {
             val currency=baseline.getString("currency")
             val total=(0 until totals.length()).map(totals::getJSONObject).single{it.getString("currency")==currency}
             assertTrue(total.getLong("outstandingMinor")>=baseline.getLong("balanceMinor"))
-            val amount=hasText(financeMoney(total.getLong("outstandingMinor"),currency),substring=false)
+            // Match the exact production balance card, which isolates an
+            // already bidi-safe formatted amount.
+            val amount=hasText(isolate(financeMoney(total.getLong("outstandingMinor"),currency)),substring=false) and
+                hasAnySibling(hasText("Offene Summe",substring=false))
             val confirmed=hasText("Zuletzt bestätigt",substring=true)
             val filter=clickable("Filter")
             val retry=clickable("Erneut versuchen")

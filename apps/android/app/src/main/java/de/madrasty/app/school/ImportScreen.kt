@@ -110,8 +110,15 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
     suspend fun resume(id:String){
         val status=model.objectAt("$base/$id/status")
         if(status.getString("state")=="committed"){receipt=model.objectAt("$base/$id/receipt");stage=4;return}
-        inspect(id);stage=2
-        if(status.getString("state")=="review"){preview=model.objectAt("$base/$id/preview");stage=3}
+        inspect(id)
+        // The history button owns its coroutine in stage 1. Don't unmount
+        // that button with an intermediate stage while its saved review
+        // request is still in flight.
+        if(status.getString("state")=="review"){
+            val restoredPreview=model.objectAt("$base/$id/preview")
+            preview=restoredPreview
+            stage=3
+        }else stage=2
     }
     LaunchedEffect(Unit){history=try{model.records(base)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}}
     LaunchedEffect(initialJob,restoreAttempt) {
@@ -230,7 +237,8 @@ fun ImportScreen(model: IdentityViewModel, invitations: (String) -> Unit, initia
                 }
             }
             if (records.size > maxRows) TextButton(onClick = { maxRows += 30 }) { Text(stringResource(R.string.import_more)) }
-            SchoolToggleRow(fm("Ich habe die Verknüpfungen geprüft.","راجعت الروابط والصلاحيات."),confirmed){confirmed=it}
+            SchoolToggleRow(fm("Ich habe die Verknüpfungen geprüft.","راجعت الروابط والصلاحيات."),confirmed,
+                glyphTag="family-import-review-consent-glyph"){confirmed=it}
             SchoolButton(stringResource(R.string.import_columns),onClick={stage=2;confirmed=false},
                 modifier=Modifier.fillMaxWidth())
             SchoolSubmit(confirmed && counts.getInt("conflict") + counts.getInt("revoked") == 0 &&

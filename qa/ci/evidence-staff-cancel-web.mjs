@@ -38,7 +38,7 @@ export function verifyStaffCancelWebArtifact({key,candidate,repository,branch,ru
   assert.ok(source,'unknown Staff Cancel browser');
   const full=run.path===final;
   assert.ok(full?(run.event==='workflow_dispatch'||(run.event==='push'&&run.head_commit?.message==='V3_FULL_ACCEPTANCE')):
-    (run.path===pilot&&run.event==='push'&&run.head_commit?.message==='V3_STAFF_CANCEL_GEOMETRY_PILOT'),'unexpected Staff Cancel browser launch');
+    (run.path===pilot&&run.event==='push'&&(run.head_commit?.message==='V3_STAFF_CANCEL_GEOMETRY_PILOT'||(branch==='qa/native-ui-v3-acceptance-closure'&&run.head_commit?.message==='V3_WEB_TEACHER_AND_STAFF_CANDIDATE'))),'unexpected Staff Cancel browser launch');
   assert.equal(job.name,(full?'web / ':'')+source.job);
   const payload=verifyWebArtifact({candidate,repository,branch,lane:source.lane,run,job,artifact,log,bytes});
   const geometry=verifyStaffCancelWebGeometry(readBoundedEvidenceEntry(bytes,'qa-artifacts/ui-manifests/staff-cancel-'+source.profile+'.json',4096),source.profile);

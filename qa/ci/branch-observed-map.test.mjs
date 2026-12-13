@@ -20,7 +20,9 @@ test('branch QA reconciliation separates actual mapped subsets and unknowns from
   assert.equal(report.rows.find(x=>x.id==='UI-T04-09').status,'branch-closed');
   assert.equal(report.rows.find(x=>x.id==='UI-T08-10').status,'branch-closed');
   assert.equal(report.rows.find(x=>x.status==='unreconciled').reference,undefined);
-  assert.equal(report.counts['owner-deferred'],2);
+  assert.equal(report.counts['owner-deferred'],0);
+  assert.equal(report.counts['externally-blocked'],2);
+  assert.equal(report.rows.find(x=>x.id==='UI-T03-08').status,'externally-blocked');
   assert.ok(!readFileSync('qa/ci/final-audit.mjs','utf8').includes('branch-observed-map'));
 });
 test('unknown, duplicate or unreviewed branch evidence is rejected',()=>{

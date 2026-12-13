@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-import {mkdir} from "node:fs/promises";
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {invoiceBatch,invoiceDetail,invoicePreview,payerProfile} from "../../packages/contracts/src/finance/invoices";
 import {receiptDetail,receiptMutation,receiptOptions,recordReceiptInput} from "../../packages/contracts/src/finance/receipts";
@@ -12,7 +12,10 @@ import {localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_PAYMENT_RETRY_ADAPTER??"android";
 const advanced=process.env.QA_V3_PAYMENT_RETRY_ADVANCED==="1";
-test.use({...browserOptionsFor(adapter),serviceWorkers:"block"});
+const geometryScale=process.env.QA_V3_PAYMENT_BUSY_GEOMETRY_SCALE;
+if(geometryScale!==undefined&&(advanced||!["100","200"].includes(geometryScale)))throw Error("Expected existing simple Payment only and exact 100/200% text scale");
+test.use({...browserOptionsFor(adapter),serviceWorkers:"block",
+  ...(geometryScale?{viewport:{width:320,height:844}}:{})});
 const endpoint="/api/v1/finance/receipts";
 const amountMinor=1234;
 function barrier(){
@@ -74,9 +77,11 @@ test(advanced
     })();
     const planned=second?[{invoice:before,amount:736,input:"7,36"},{invoice:second,amount:498,input:"4,98"}]:
       [{invoice:before,amount:amountMinor,input:"12,34"}];
+    let unchangedBeforeRetryChecks=0,heldNoSuccessChecks=0,rejectedDraftAvailable=false;
     const verifyNeverCommitted=async()=>{
       expect(await readInvoice()).toEqual(before);
       if(second)expect(await readSecond(second.id)).toEqual(second);
+      unchangedBeforeRetryChecks++;
     };
     const options=receiptOptions.parse((await fixtureApi(school,"/finance/receipt-options",auth)).payload.data);
     expect(options.cashEnabled).toBe(true);
@@ -131,6 +136,49 @@ test(advanced
     const edit=page.getByRole("button",{name:"Bearbeiten",exact:true});
     const success=advanced?page.getByRole("status").filter({hasText:"Beleg erfasst"}):
       page.getByRole("heading",{name:"Zahlung erfasst",exact:true});
+    if(geometryScale==="200")await page.addStyleTag({content:"html{font-size:200%!important}"});
+    if(geometryScale)await expect.poll(async()=>page.locator("html").evaluate(el=>parseFloat(getComputedStyle(el).fontSize)))
+      .toBe(geometryScale==="200"?32:16);
+    const geometry:unknown[]=[];
+    const statusTrace=async()=>publish.evaluate(el=>(el as unknown as {__busyTrace:string[]}).__busyTrace);
+    const geometrySample=()=>publish.evaluate(element=>{
+      if(!(element instanceof HTMLButtonElement))throw Error("Expected actual Payment button");
+      const parent=element.closest(".native-action-group"),status=element.nextElementSibling;
+      const slot=element.querySelector(":scope > .native-button-indicator"),label=element.querySelector(":scope > span:last-child");
+      if(!parent||!slot||!label||!(status instanceof HTMLElement)||status.getAttribute("role")!=="status")throw Error("Native Payment owner changed");
+      const box=element.getBoundingClientRect(),group=parent.getBoundingClientRect(),indicator=slot.getBoundingClientRect();
+      const bounds=label.getBoundingClientRect(),range=document.createRange(),clip=element.closest("#school-content")!.getBoundingClientRect();
+      range.selectNodeContents(label);
+      const b=(r:DOMRect,x:number,y:number)=>[r.left-x,r.top-y,r.width,r.height];
+      const fragments=Array.from(range.getClientRects(),r=>b(r,box.left,box.top));
+      const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+      return {box:b(box,group.left,group.top),slot:b(indicator,box.left,box.top),fragments,
+        slotGap:Math.max(bounds.left-indicator.right,indicator.left-bounds.right),
+        status:status.textContent?.trim(),statusOwners:parent.querySelectorAll(".native-button-status[role=status]").length,
+        label:label.textContent,spinner:slot.hasAttribute("data-pending"),busy:element.disabled,
+        hitOwner:hit===element||element.contains(hit),contained:box.left>=clip.left-1&&box.right<=clip.right+1&&
+          fragments.every(([x,y,w,h])=>x>=-1&&y>=-1&&x+w<=box.width+1&&y+h<=box.height+1)};
+    });
+    type Sample=Awaited<ReturnType<typeof geometrySample>>;
+    function checkGeometry(idle:Sample,other:Sample,pending:boolean){
+      const floor=adapter==="android"?48:44;
+      for(const row of [idle,other]){
+        expect(row.box[2]).toBeGreaterThanOrEqual(floor);expect(row.box[3]).toBeGreaterThanOrEqual(floor);
+        expect(row.contained&&row.hitOwner).toBe(true);
+        expect(row.statusOwners).toBe(1);expect(row.label).toBe("Zahlung bestätigen");
+        expect(row.slot[2]).toBe(20);expect(row.slot[3]).toBe(20);expect(row.slotGap).toBe(8);
+      }
+      const close=(a:number[],b:number[])=>{
+        expect(b).toHaveLength(a.length);
+        for(let i=0;i<a.length;i++)expect(Math.abs(a[i]-b[i])).toBeLessThanOrEqual(1);
+      };
+      close(idle.box,other.box);close(idle.slot,other.slot);
+      expect(idle.fragments.length).toBeGreaterThan(0);
+      expect(other.fragments).toHaveLength(idle.fragments.length);
+      idle.fragments.forEach((rect,index)=>close(rect,other.fragments[index]));
+      expect(other.spinner).toBe(pending);expect(other.busy).toBe(pending);
+      expect(other.status).toBe(pending?"Wird gespeichert…":"");
+    }
     const unavailable="Der Dienst ist vorübergehend nicht verfügbar.";
     const error=(advanced?page:form).getByRole("alert").filter({hasText:unavailable});
     const activate=async()=>{
@@ -157,6 +205,7 @@ test(advanced
       }
       await expect(publish).toBeDisabled();
       await expect(success).toHaveCount(0);
+      heldNoSuccessChecks++;
     };
     const tryPendingDuplicate=async()=>{
       await publish.scrollIntoViewIfNeeded();
@@ -193,6 +242,23 @@ test(advanced
       expect(attempts).toEqual([]);
       await exactReview();
     }
+    let baselineGeometry:Sample|undefined;
+    if(geometryScale){
+      await publish.scrollIntoViewIfNeeded();
+      await publish.evaluate(el=>{
+        const node=el.nextElementSibling;
+        if(!node||node.getAttribute("role")!=="status")throw Error("Expected actual Payment live region");
+        const values=[node.textContent?.trim()??""];
+        Object.assign(el,{__busyTrace:values});
+        const observer=new MutationObserver(()=>{
+          const text=node.textContent?.trim()??"";
+          if(text!==values.at(-1))values.push(text);
+        });
+        observer.observe(node,{subtree:true,childList:true,characterData:true});
+      });
+      baselineGeometry=await geometrySample();
+      checkGeometry(baselineGeometry,baselineGeometry,false);
+    }
     await activate();
     await expect.poll(()=>attempts.length).toBe(1);
     expect(attempts[0].key).toMatch(/^[A-Za-z0-9._~-]{1,128}$/);
@@ -201,6 +267,12 @@ test(advanced
     expect(input.allocations).toEqual(planned.map(row=>({invoiceId:row.invoice.id,invoiceRevision:row.invoice.revision,amountMinor:row.amount})));
     await pending();
     await tryPendingDuplicate();
+    if(baselineGeometry){
+      const held=await geometrySample();
+      checkGeometry(baselineGeometry,held,true);
+      expect(await statusTrace()).toEqual(["","Wird gespeichert…"]);
+      geometry.push({idle:baselineGeometry,held});
+    }
     await verifyNeverCommitted();
     expect(attempts).toHaveLength(1);
     expect(forwarded).toBe(0);
@@ -220,7 +292,15 @@ test(advanced
     await expect(success).toHaveCount(0);
     await verifyNeverCommitted();
     expect(forwarded).toBe(0);
+    if(baselineGeometry){
+      await publish.scrollIntoViewIfNeeded();
+      const after=await geometrySample();
+      checkGeometry(baselineGeometry,after,false);
+      expect(await statusTrace()).toEqual(["","Wird gespeichert…",""]);
+      geometry.push({afterRejection:after});
+    }
     await capture("rejected");
+    rejectedDraftAvailable=true;
 
     const receiptResponse=page.waitForResponse(response=>new URL(response.url()).pathname===endpoint&&response.request().method()==="POST");
     await activate();
@@ -230,6 +310,12 @@ test(advanced
     expect(attempts).toEqual([attempts[0],attempts[0]]);
     await pending();
     await tryPendingDuplicate();
+    if(baselineGeometry){
+      const retry=await geometrySample();
+      checkGeometry(baselineGeometry,retry,true);
+      expect(await statusTrace()).toEqual(["","Wird gespeichert…","","Wird gespeichert…"]);
+      geometry.push({heldRetry:retry});
+    }
     const committed=await Promise.all(planned.map(async row=>{
       const after=row.invoice.id===invoiceId?await readInvoice():await readSecond(row.invoice.id);
       expect(after).toMatchObject({id:row.invoice.id,state:"partial",balanceMinor:row.invoice.balanceMinor-row.amount,
@@ -238,8 +324,11 @@ test(advanced
     }));
     expect(attempts).toHaveLength(2);
     expect(forwarded).toBe(1);
+    const authoritativeBeforeDelivery=committed.length===planned.length&&
+      committed.every(row=>row.receiptIds.length===1&&row.receiptIds[0]===receiptId);
     deliverRetry.release();
-    expect((await receiptResponse).status()).toBe(201);
+    const deliveredStatus=(await receiptResponse).status();
+    expect(deliveredStatus).toBe(201);
     await expect(success).toBeVisible();
     if(advanced)await expect(publish).toHaveCount(0);
     else await expect(amount).toHaveCount(0);
@@ -261,6 +350,22 @@ test(advanced
     expect(attempts).toHaveLength(2);
     expect(forwarded).toBe(1);
     await capture("confirmed");
+    // Assertion trace for Final: only bounded outcomes, never request bodies,
+    // command/idempotency keys, receipt/child IDs, credentials or URLs.
+    await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    if(geometryScale)await writeFile(`qa-artifacts/ui-manifests/payment-busy-geometry-${adapter}-${geometryScale}.json`,JSON.stringify({
+      caseId:"UI-T05-01",owner:"WF-042-simple",locale:"de",profile:adapter,width:320,
+      textScale:Number(geometryScale),textScalingMethod:"document-root-font-size-no-pinch-or-hardware-claim",
+      statusSemanticsOnly:true,spokenProgressNotMeasured:true,actualProviderMutationCount:forwarded,geometry,
+    }));
+    await writeFile(`qa-artifacts/ui-manifests/payment-${advanced?"advanced-":""}held-retry-${adapter}.json`,JSON.stringify({
+      caseId:"UI-T05-02",fixture:"isolated-finance-receipt",profile:adapter,variant:advanced?"advanced":"simple",
+      attempts:attempts.length,sameCommand:attempts[0].key===attempts[1].key&&attempts[0].body===attempts[1].body,
+      forwarded,upstreamStatus:upstream.status,deliveredStatus,heldNoSuccessChecks,unchangedBeforeRetryChecks,
+      rejectedDraftAvailable,authoritativeBeforeDelivery,visibleAfterDelivery:await success.isVisible(),
+      receiptCount:new Set(committed.flatMap(row=>row.receiptIds)).size,
+      totalMinor:receipt.amountMinor,allocationMinor:receipt.allocations.map(item=>item.amountMinor).sort((a,b)=>a-b),
+    }));
   }finally{
     rejectFirst.release();
     deliverRetry.release();

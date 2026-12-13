@@ -124,7 +124,11 @@ test("native calendar Back and broadcast use the current focused Android window,
 });
 
 test("the native custom-invoice journey reads retained periods through the rendered picker",()=>{
- const journey=source.split("@Test fun nativeAdminCustomFamilyInvoiceAndSchedule(){")[1]?.split("@Test fun ")[0];
+ // Both exact JUnit entrypoints share the authenticated caller. Keep the
+ // full legacy issue+schedule test distinct from the review-only branch.
+ assert.match(source,/@Test fun nativeAdminCustomFamilyInvoiceAndSchedule\(\) = nativeAdminCustomFamilyInvoice\(reviewEditOnly=false\)/);
+ assert.match(source,/@Test fun uiT0606NativeCustomInvoiceReviewEditRestoresDraft\(\) = nativeAdminCustomFamilyInvoice\(reviewEditOnly=true\)/);
+ const journey=source.split("private fun nativeAdminCustomFamilyInvoice(reviewEditOnly:Boolean){")[1]?.split("@Test fun ")[0];
  assert.ok(journey);
  assert.match(journey,/onNodeWithTag\("finance-month-open"\)\.assertTextContains\(label\)/);
  assert.match(journey,/clickWorkflowControl\("finance-month-choice-"\+desired\.monthValue,short,scroll=true\)/);

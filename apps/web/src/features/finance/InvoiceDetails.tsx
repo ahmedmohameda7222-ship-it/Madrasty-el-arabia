@@ -62,7 +62,7 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
   const correctionExit=useRef<((anchor:HTMLAnchorElement)=>void)|null>(null);
   const details=useTimetableRead(invoice?`/finance/invoices/${invoice}`:null,invoiceDetail,revision);
   const list=useAcademicPage(invoice?null:`/finance/invoices?limit=25${valid.success?"&period="+valid.data:""}${student?"&studentId="+student:""}${staff&&family?"&familyId="+family:""}${state==="open"?"&state=open":filter.success?"&state="+filter.data:""}${query?"&q="+encodeURIComponent(query):""}`,rows,0);
-  return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
+  return <section className={`${css.workspace}${invoice?` ${css.invoiceDocumentWorkspace}`:""} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1>{!staff?(invoice?(locale==="ar"?"تفاصيل الفاتورة":"Rechnungsdetails"):(locale==="ar"?"الرسوم والمدفوعات":"Finanzen")):text.invoices}</h1>
     {!staff&&!invoice&&<ParentFinanceTabs locale={locale} section="invoices" student={student} period={valid.data}/>}
     {invoice?<>{staff&&<Link className="plain-button" href={listHref} onClick={event=>{

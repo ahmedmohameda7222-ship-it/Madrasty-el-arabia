@@ -1,4 +1,4 @@
-import {mkdir} from "node:fs/promises";
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolFixtures} from "../fixtures/school";
@@ -39,6 +39,8 @@ test("UI-T07-01 actual Calendar weekdays dialog wraps keyboard focus and isolate
     });
 
     await mkdir("qa-artifacts/ui-after",{recursive:true});
+    const locales:string[]=[];
+    let modalWrapCycles=0,modalBackgroundRejected=0,enterReturns=0,escapeReturns=0;
     for(const sample of [
       {locale:"de",dir:"ltr",title:"Schuljahr und Kalender",weekdays:"Reguläre Unterrichtstage",close:"Schließen",save:"Speichern",newYear:"Neues Schuljahr"},
       {locale:"ar",dir:"rtl",title:"السنة الدراسية والتقويم",weekdays:"تعديل أيام الدراسة",close:"إغلاق",save:"حفظ",newYear:"سنة دراسية جديدة"},
@@ -73,6 +75,7 @@ test("UI-T07-01 actual Calendar weekdays dialog wraps keyboard focus and isolate
         await expect(last).toBeFocused();
         await page.keyboard.press("Tab");
         await expect(first).toBeFocused();
+        modalWrapCycles++;
       }
       await dialog.screenshot({
         path:`qa-artifacts/ui-after/calendar-modal-focus-loop-${adapter}-${sample.locale}.png`,animations:"disabled",timeout:8000,
@@ -85,6 +88,7 @@ test("UI-T07-01 actual Calendar weekdays dialog wraps keyboard focus and isolate
         return {connected:button.isConnected,focused:button===button.ownerDocument.activeElement};
       });
       expect(background).toEqual({connected:true,focused:false});
+      modalBackgroundRejected++;
       await backgroundButton.dispose();
       await expect(first).toBeFocused();
       await expect(page.locator("dialog:modal")).toHaveCount(1);
@@ -93,8 +97,32 @@ test("UI-T07-01 actual Calendar weekdays dialog wraps keyboard focus and isolate
       await expect(page.getByRole("dialog",{name:sample.newYear,exact:true})).toHaveCount(0);
       await expect(opener).toBeFocused();
       await expect(page).toHaveURL(new URL(path,localOrigin).href);
+
+      enterReturns++;
+      // Verify the same localized control reopens the existing clean dialog,
+      // and use real Escape rather than calling its dismiss handler.
+      await page.keyboard.press("Enter");
+      await expect(page.locator("dialog:modal")).toHaveCount(1);
+      await expect(dialog).toBeVisible();
+      await expect(first).toHaveAccessibleName(sample.close);
+      await expect(first).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("dialog:modal")).toHaveCount(0);
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("dialog",{name:sample.newYear,exact:true})).toHaveCount(0);
+      await expect(opener).toBeFocused();
+      await expect(page).toHaveURL(new URL(path,localOrigin).href);
+      expect(await readYear()).toEqual(before);
+      escapeReturns++;
+      locales.push(sample.locale);
     }
     expect(await readYear()).toEqual(before);
+    expect(writes).toEqual([]);
+    await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    await writeFile(`qa-artifacts/ui-manifests/calendar-modal-focus-loop-${adapter}.json`,JSON.stringify({
+      caseId:"UI-T07-01",profile:adapter,locales,fixture:"isolated-calendar-year-admin",
+      modalWrapCycles,modalBackgroundRejected,enterReturns,escapeReturns,naturalOpenerFocus:true,sameYearRevision:true,writeCount:writes.length,
+    }));
   }finally{
     try{expect(writes,"no browser Calendar/school write during the keyboard diagnostic").toEqual([]);}
     finally{await school.close();}

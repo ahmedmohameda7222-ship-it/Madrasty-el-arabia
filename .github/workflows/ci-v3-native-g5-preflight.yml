@@ -1,0 +1,129 @@
+name: Native G5 Android diagnostic preflight
+on:
+  # Dedicated marker permits the isolated draft branch without requiring the
+  # workflow to exist on main. A normal push always skips its diagnostic job.
+  push:
+    branches: [qa/native-ui-v3-acceptance-closure]
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Exact SHA of this checked-out candidate; never a floating ref
+        required: true
+        type: string
+      raw_four_trial:
+        description: Four installed raw trials; not CR-10 qualification
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: native-g5-preflight-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  diagnostic:
+    if: github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_ANDROID_G5_NUMERIC_AND_NEWS' || github.event.head_commit.message == 'V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE' || github.event.head_commit.message == 'V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390' || github.event.head_commit.message == 'V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320' || github.event.head_commit.message == 'V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY' || github.event.head_commit.message == 'V3_WEB_G5_NATIVE_REAL_IME_SETUP' || (github.event.head_commit.message == 'V3_ANDROID_G5_RAW_FOUR_TRIALS' || github.event.head_commit.message == 'V3_ANDROID_G5_RAW_FOUR_TRIALS_320' || github.event.head_commit.message == 'V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY' || (github.event.head_commit.message == 'V3_ANDROID_G5_PRESENTED_CAPABILITY_390' || github.event.head_commit.message == 'V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS')))))
+    name: ${{ (github.event.head_commit.message == 'V3_ANDROID_G5_PRESENTED_CAPABILITY_390' || github.event.head_commit.message == 'V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS') && 'G5 Android 390dp trace capability (same candidate)' || format('G5 installed Android diagnostic ({0}dp, baseline then candidate)', matrix.width) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'push' && (github.event.head_commit.message == 'V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE' || github.event.head_commit.message == 'V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320' || github.event.head_commit.message == 'V3_ANDROID_G5_RAW_FOUR_TRIALS_320' || github.event.head_commit.message == 'V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY') && '[{"width":320,"target":"default"}]' || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390' || (github.event.head_commit.message == 'V3_ANDROID_G5_PRESENTED_CAPABILITY_390' || github.event.head_commit.message == 'V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS')) && '[{"width":390,"target":"google_apis"}]') || '[{"width":320,"target":"default"},{"width":390,"target":"google_apis"}]') }}
+    env:
+      QA_G5_NATIVE_MODE: ${{ (github.event_name == 'push' && (github.event.head_commit.message == 'V3_ANDROID_G5_PRESENTED_CAPABILITY_390' || github.event.head_commit.message == 'V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS')) && 'presented-capability' || ((github.event_name == 'workflow_dispatch' && inputs.raw_four_trial) || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_ANDROID_G5_RAW_FOUR_TRIALS' || github.event.head_commit.message == 'V3_ANDROID_G5_RAW_FOUR_TRIALS_320' || github.event.head_commit.message == 'V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY'))) && 'raw-four-trial' || 'preflight' }}
+      QA_G5_NATIVE_CANDIDATE: ${{ inputs.candidate || github.sha }}
+      QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
+      QA_NATIVE_JOURNEY: nativeDenseGradebookTrace
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require this event's exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$QA_G5_NATIVE_CANDIDATE" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$QA_G5_NATIVE_CANDIDATE" == "$GITHUB_SHA" && "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+      - uses: actions/checkout@v4
+        with:
+          ref: 1821d9f47fffa7729badf8465ed875225d442163
+          path: g5-native-baseline
+          persist-credentials: false
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Pin official Perfetto processor for A390 capability only
+        if: env.QA_G5_NATIVE_MODE == 'presented-capability'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --max-time 120 \
+            'https://commondatastorage.googleapis.com/perfetto-luci-artifacts/v53.0/linux-amd64/trace_processor_shell' \
+            --output "$RUNNER_TEMP/g5-trace-processor"
+          echo "ad41bda12a862bc6ad560d3bc99d9381c34a28bd5fec8e9a94f6fb1d1380ad60  $RUNNER_TEMP/g5-trace-processor" | sha256sum --check
+          chmod 700 "$RUNNER_TEMP/g5-trace-processor"
+          if ! command -v ffprobe >/dev/null; then
+            echo "Host ffprobe missing; installing the Ubuntu ffmpeg package for this scoped capture"
+            sudo apt-get -o Acquire::Retries=2 update
+            sudo apt-get -o Acquire::Retries=2 install --yes --no-install-recommends ffmpeg
+          fi
+          if ! ffprobe -version >/dev/null 2>&1; then
+            echo "::error::Hosted mirrored video decode requires a working Ubuntu ffprobe"
+            exit 1
+          fi
+          echo "Verified checksum-pinned Perfetto processor and host ffprobe decoder."
+          echo "QA_G5_TRACE_PROCESSOR=$RUNNER_TEMP/g5-trace-processor" >> "$GITHUB_ENV"
+      - name: Prepare the same signed local worker for both app revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' || sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+          bash qa/native/parallel-auth.sh start
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the exact selected trials on one actual emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: ${{ matrix.target }}
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size "$((QA_NATIVE_WIDTH_DP*2))x1688"
+            adb shell wm density 320
+            adb shell settings put system font_scale 1.0
+            bash qa/native/parallel-auth.sh await
+      - name: Upload diagnostic traces only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-g5-native-diagnostic-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.width }}
+          path: |
+            ${{ runner.temp }}/native-g5-preflight-evidence/b1.json
+            ${{ runner.temp }}/native-g5-preflight-evidence/c1.json
+            ${{ runner.temp }}/native-g5-preflight-evidence/b1.junit.xml
+            ${{ runner.temp }}/native-g5-preflight-evidence/c1.junit.xml
+            ${{ runner.temp }}/native-g5-preflight-evidence/diagnostic-receipt.json
+            ${{ runner.temp }}/native-g5-preflight-evidence/b2.json
+            ${{ runner.temp }}/native-g5-preflight-evidence/c2.json
+            ${{ runner.temp }}/native-g5-preflight-evidence/b2.junit.xml
+            ${{ runner.temp }}/native-g5-preflight-evidence/c2.junit.xml
+            ${{ runner.temp }}/native-g5-preflight-evidence/raw-pairs-receipt.json
+            ${{ runner.temp }}/native-g5-preflight-evidence/presented-capability-receipt.json
+          if-no-files-found: warn
+          retention-days: 7

@@ -89,7 +89,7 @@ export function FamilyFinance({locale,family,period,schoolMonth,canIssue,canPost
      value={search} onValueChange={setSearch} clear={()=>{setSearch("");setQ("");}}/></div>
     <button className="plain-button" type="submit">{ar?"بحث":"Suchen"}</button>
    </form>
-   <AcademicPageItems locale={locale} page={list}>{families=><ul className={css.recordList}>{families.map(item=><li className={css.panel} key={item.id}>
+   <AcademicPageItems locale={locale} page={list} filteredEmpty={q.length>0}>{families=><ul className={css.recordList}>{families.map(item=><li className={css.panel} key={item.id}>
     <Link href={`${root}/invoices?family=${item.id}&${suffix}`}><strong>{title(locale,item.displayName)}</strong></Link>
     <p>{item.childCount} {ar?"طلاب":"Schüler"}</p><Balances family={item} locale={locale}/>
    </li>)}</ul>}</AcademicPageItems>

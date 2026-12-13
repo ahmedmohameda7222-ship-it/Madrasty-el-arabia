@@ -3,6 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {parse} from 'yaml';
+import {approvedUiModeManifest} from './protected-manifest-exception.mjs';
 
 const read=(path)=>parse(readFileSync(path,'utf8'));
 
@@ -10,7 +11,7 @@ test('CI 01 has a non-cancelling shadow trigger and can be called for the same S
   const workflow=read('.github/workflows/ci-v3-core.yml');
   assert.deepEqual(workflow.permissions,{contents:'read'});
   assert.ok(Object.hasOwn(workflow.on,'workflow_call'));
-  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12']);
+  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12','qa/native-ui-v3-acceptance-closure']);
   assert.equal(workflow.concurrency['cancel-in-progress'],false);
   const steps=workflow.jobs.core.steps;
   assert.equal(steps.find(step=>step.uses==='actions/checkout@v4')?.with?.['persist-credentials'],false);
@@ -35,4 +36,18 @@ test('Core retains independent UI policy and voice worklet assertions and full-o
   for(const name of ['qa/screenshot-audit-policy.test.mjs','qa/qa-overlay-policy.test.mjs','qa/finance-mobile-ux.test.mjs','qa/final-parent/voice-worklet.test.mjs'])assert.ok(commands.includes(name),name);
   assert.equal(workflow.on.workflow_call.inputs['verify-build'].default,true);
   assert.ok(steps.find(step=>step.run==='pnpm build:web')?.if?.includes('inputs.verify-build'));
+});
+
+test('AX-001 owner exception is exactly one MainActivity uiMode attribute; every other byte remains immutable',()=>{
+  const path='apps/android/app/src/main/AndroidManifest.xml';
+  const baseline=execFileSync('git',['cat-file','blob','1821d9f47fffa7729badf8465ed875225d442163:'+path]);
+  const expected=approvedUiModeManifest(baseline),actual=readFileSync(path);
+  assert.ok(expected.equals(actual));
+  const before=baseline.toString('utf8'),after=expected.toString('utf8');
+  assert.equal(after.replace(' android:configChanges="uiMode"',''),before);
+  for(const disallowed of [after.replace('uiMode"','uiMode|orientation"'),after.replace('adjustResize','adjustPan'),after.replace('android:exported="true"','android:exported="false"'),after+'\n']){
+    assert.ok(!expected.equals(Buffer.from(disallowed,'utf8')));
+  }
+  assert.throws(()=>approvedUiModeManifest(Buffer.from('<manifest/>')));
+  assert.equal(JSON.parse(execFileSync(process.execPath,['qa/ci/protected-integrity.mjs'],{encoding:'utf8'})).manifestUiModeExceptionApplied,true);
 });

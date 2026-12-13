@@ -41,13 +41,16 @@ class NativeCalendarInlineFocusTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
 
-    private fun capture(locale:String){
-        compose.waitForIdle()
-        instrumentation.waitForIdleSync()
+    private fun capture(locale:String, failureFrame:Boolean=false){
+        if(!failureFrame) {
+            compose.waitForIdle()
+            instrumentation.waitForIdleSync()
+        }
         val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
-            put(MediaStore.MediaColumns.DISPLAY_NAME,"admin-$locale-calendar-weekdays-inline-focused.png")
+            put(MediaStore.MediaColumns.DISPLAY_NAME,
+                if(failureFrame)"calendar-inline-diagnostic-$locale.png" else "admin-$locale-calendar-weekdays-inline-focused.png")
             put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
             put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
             put(MediaStore.MediaColumns.IS_PENDING,1)
@@ -107,6 +110,11 @@ class NativeCalendarInlineFocusTest {
             }
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         }
+        var phase="mount"
+        var tabCount=0
+        var verifiedWeekdayCount=0
+        var localeId="de"
+        var canCaptureFailure=false
         try{
             compose.setContent{
                 // Change only the test's interface language between actual
@@ -119,11 +127,13 @@ class NativeCalendarInlineFocusTest {
                     }
                 }
             }
+            phase="sign-in"
             instrumentation.runOnMainSync{model.signIn(email,fixture.getString("password"))}
             compose.waitUntil(45_000){!model.pending}
             assertNull(model.failure)
             val actor=requireNotNull(model.session).actor
             assertEquals(Persona.Admin,actor.persona)
+            phase="baseline"
             val baseline=years().single{it.optString("state")=="active"}
             val year=baseline.getString("id")
             fun assertAuthority(){
@@ -134,7 +144,13 @@ class NativeCalendarInlineFocusTest {
             val authoritativeDays=baseline.getJSONArray("teachingWeekdays").let{array->
                 (0 until array.length()).map{array.getInt(it)}.toSet()
             }
+            val completedLocales=mutableListOf<String>()
+            val inlineWeekdayCounts=mutableListOf<Int>()
+            var unchangedDirtyBack=0
             for(lang in listOf("de","ar")){
+                localeId=lang
+                phase="$lang-select-admin"
+                tabCount=0
                 compose.runOnIdle{locale.value=lang}
                 val language=Locale.forLanguageTag(lang)
                 val localized=context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{setLocale(language)})
@@ -143,55 +159,166 @@ class NativeCalendarInlineFocusTest {
                 val opener=clickable(label(R.string.school_calendar))
                 if(nav.tab!=SchoolTab.More)click(adminTab)
                 fun caller(){
+                    phase="$lang-authorized-caller"
                     compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.More}
                     resolve(adminTab).assertIsSelected()
                     resolve(opener).performScrollTo().assertIsDisplayed()
                     compose.runOnIdle{assertEquals(actor,model.session?.actor)}
                 }
                 fun open(){
+                    phase="$lang-open-calendar"
                     click(opener,scroll=true)
                     compose.waitUntil(25_000){nav.page==WorkspacePage.Calendar}
+                    canCaptureFailure=true
                     compose.onNodeWithText(label(R.string.school_calendar),substring=false).assertExists()
                     resolve(clickable(label(R.string.back))).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
                     val period="${formatSchoolDate(baseline.getString("startsOn"),language)} – ${formatSchoolDate(baseline.getString("endsExclusive"),language)}"
+                    phase="$lang-expand-authoritative-year"
                     click(clickable(period),scroll=true)
+                    phase="$lang-visible-inline-weekdays"
                     resolve(hasText(label(R.string.school_weekdays),substring=false)).performScrollTo().assertIsDisplayed()
                     compose.onAllNodes(isDialog()).assertCountEquals(0)
                 }
                 val role=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Checkbox)
-                fun weekday(index:Int)=role and hasAnySibling(hasText(label(days[index]),substring=false))
+                fun weekday(index:Int)=role and hasText(label(days[index]),substring=false) and hasClickAction()
                 fun verifyWeekdays(){
+                    verifiedWeekdayCount=0
                     for(index in days.indices){
-                        val checkbox=resolve(weekday(index),unmerged=true)
+                        phase="$lang-authoritative-weekday-${index+1}"
+                        val checkbox=resolve(weekday(index)).assertHeightIsAtLeast(48.dp)
                         if(index+1 in authoritativeDays)checkbox.assertIsOn() else checkbox.assertIsOff()
+                        verifiedWeekdayCount++
                     }
                 }
                 caller()
                 open()
                 verifyWeekdays()
-                val monday=resolve(weekday(0),unmerged=true)
+                phase="$lang-reveal-monday"
+                val monday=resolve(weekday(0))
                 monday.performScrollTo().assertIsDisplayed()
+                phase="$lang-calendar-input-owner"
+                fun calendarInputOwner():Boolean{
+                    var owned=false
+                    instrumentation.runOnMainSync{
+                        owned=android.view.inspector.WindowInspector.getGlobalWindowViews().any{it.hasWindowFocus()&&it.isShown}
+                    }
+                    return owned
+                }
+                assertTrue("Android Calendar must own focus; system interruptions do not exercise the app",calendarInputOwner())
+                phase="$lang-keyboard-monday"
                 var tabs=0
-                while(compose.onAllNodes(weekday(0) and isFocused(),useUnmergedTree=true).fetchSemanticsNodes().isEmpty()&&tabs<36){
+                while(compose.onAllNodes(weekday(0) and isFocused()).fetchSemanticsNodes().isEmpty()&&tabs<36){
                     instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
                     compose.waitForIdle()
                     tabs++
+                    tabCount=tabs
                 }
                 monday.assertIsFocused()
+                phase="$lang-keyboard-tuesday"
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
-                resolve(weekday(1),unmerged=true).assertIsFocused().assertIsDisplayed()
+                resolve(weekday(1)).assertIsFocused().assertIsDisplayed()
+                phase="$lang-capture-weekday"
                 capture(lang)
+                phase="$lang-stage-dirty-weekday"
                 monday.performScrollTo().assertIsDisplayed().performTouchInput{click()}
                 if(1 in authoritativeDays)monday.assertIsOff() else monday.assertIsOn()
                 assertAuthority()
+                phase="$lang-system-back"
                 backFromInlineCalendar()
                 caller()
                 assertAuthority()
+                unchangedDirtyBack++
                 open()
                 verifyWeekdays()
+                phase="$lang-system-back"
                 backFromInlineCalendar()
                 caller()
+
+                // The existing touch/dirty path exercises caller identity and
+                // authorized state. This separate keyboard pass proves native
+                // focus restoration, without an app/test focus request or
+                // corrective scroll after Back.
+                fun tabTo(target:SemanticsMatcher):SemanticsNodeInteraction {
+                    var steps=0
+                    fun isTargetFocused()=compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().size==1
+                    while(!isTargetFocused()&&steps<60){
+                        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+                        compose.waitForIdle()
+                        steps++
+                        tabCount=steps
+                    }
+                    return resolve(target).assertIsDisplayed().assertIsFocused()
+                }
+                tabCount=0
+                phase="$lang-keyboard-focus-opener"
+                tabTo(opener)
+                phase="$lang-keyboard-open-calendar"
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Calendar}
+                val keyboardPeriod="${formatSchoolDate(baseline.getString("startsOn"),language)} – ${formatSchoolDate(baseline.getString("endsExclusive"),language)}"
+                phase="$lang-keyboard-focus-authorized-year"
+                tabTo(clickable(keyboardPeriod))
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+                phase="$lang-keyboard-focus-inline-weekdays"
+                resolve(hasText(label(R.string.school_weekdays),substring=false)).assertExists()
+                compose.onAllNodes(isDialog()).assertCountEquals(0)
+                verifyWeekdays()
+                phase="$lang-keyboard-focus-inline-monday"
+                tabTo(weekday(0))
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+                resolve(weekday(1)).assertIsDisplayed().assertIsFocused()
+                phase="$lang-keyboard-ime-recipient"
+                fun calendarImeVisible():Boolean{
+                    if(android.os.Build.VERSION.SDK_INT<30)return false
+                    var visible=false
+                    instrumentation.runOnMainSync{
+                        val ime=android.view.WindowInsets.Type.ime()
+                        val focusedWindows=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                            .filter{it.hasWindowFocus()&&it.rootWindowInsets!=null}
+                        assertTrue("Android Calendar must own its window, not a system dialog",focusedWindows.isNotEmpty())
+                        visible=focusedWindows.any{it.rootWindowInsets?.isVisible(ime)==true}
+                    }
+                    return visible
+                }
+                if(calendarImeVisible()){
+                    // Exercise the real OS recipient once; never force-hide the
+                    // keyboard or let a keyboard Back count as navigation.
+                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                    compose.waitUntil(7_500){!calendarImeVisible()}
+                    compose.runOnIdle{assertEquals(WorkspacePage.Calendar,nav.page)}
+                    resolve(weekday(1)).assertIsDisplayed().assertIsFocused()
+                }
+                phase="$lang-keyboard-back"
+                assertFalse("The app Back must not be sent to a still-visible IME",calendarImeVisible())
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                phase="$lang-natural-opener-after-back"
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.More}
+                resolve(adminTab).assertIsSelected()
+                resolve(opener).assertIsDisplayed().assertIsFocused()
+                compose.runOnIdle{assertEquals(actor,model.session?.actor)}
+                assertAuthority()
+                completedLocales.add(lang)
+                inlineWeekdayCounts.add(verifiedWeekdayCount)
             }
+            context.filesDir.resolve("native-qa-calendar-inline-focus-witness").writeText(JSONObject()
+                .put("caseId","UI-T07-01").put("fixture","isolated-calendar-year-admin")
+                .put("locales",org.json.JSONArray(completedLocales))
+                .put("inlineWeekdayCounts",org.json.JSONArray(inlineWeekdayCounts))
+                .put("naturalKeyboardBackReturns",completedLocales.size).put("unchangedDirtyBack",unchangedDirtyBack)
+                .put("sameAuthorizedCaller",true).put("sameYearRevision",true).toString())
+        }catch(failure:Throwable){
+            // Restrict output to test code location, exception type, and QA
+            // stage counts; never emit the exception message or semantics tree.
+            val location=failure.stackTrace.firstOrNull{
+                it.className==NativeCalendarInlineFocusTest::class.java.name ||
+                    it.className.startsWith(NativeCalendarInlineFocusTest::class.java.name+"$")
+            }?.lineNumber ?: -1
+            val failureType=failure.javaClass.simpleName.take(64).ifEmpty{"Throwable"}
+            val captureStatus=if(canCaptureFailure&&model.session!=null)
+                runCatching{capture(localeId,failureFrame=true)}.isSuccess.toString() else "not-attempted"
+            android.util.Log.e("MadrastyNativeQA",
+                "Calendar inline check failed: phase=$phase sourceLine=$location type=$failureType tabs=$tabCount weekdays=$verifiedWeekdayCount frame=$captureStatus")
+            throw failure
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}

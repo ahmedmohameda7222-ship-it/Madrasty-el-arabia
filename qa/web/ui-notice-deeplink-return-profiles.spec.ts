@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-import {writeFileSync} from "node:fs";
+import {mkdirSync,writeFileSync} from "node:fs";
 import {expect,test,type BrowserContext,type Page} from "@playwright/test";
 import {examEntry} from "../../packages/contracts/src/academics/exams";
 import {noticeDestination} from "../../packages/contracts/src/comms/notifications";
@@ -189,6 +189,16 @@ test("UI-T04-06 actual Guardian exam notice, Back/Forward, direct entry and unav
         record("unrelated-forward-no-stale-data",foreign);
       }finally{await outsider.close();}
     });
+    // Stable synthetic-only route witness after all signed history, scope
+    // and contextual Back assertions; keep debug attachments independent.
+    mkdirSync("qa-artifacts/ui-manifests",{recursive:true});
+    writeFileSync("qa-artifacts/ui-manifests/notice-deeplink-return-"+adapter+".json",JSON.stringify({
+      caseId:"UI-T04-06",fixture:fixture.run,candidate:process.env.GITHUB_SHA??null,adapter,browserName,
+      checkpoints:checkpoints.map(({stage,route,status})=>{
+        const url=new URL(String(route));
+        return {stage,route:url.pathname+url.search,...(status===undefined?{}:{status})};
+      }),
+    }));
   }finally{
     const evidence=info.outputPath("notice-deeplink-return-evidence.json");
     writeFileSync(evidence,JSON.stringify({fixture:fixture.run,sha:process.env.GITHUB_SHA??null,adapter,browserName,checkpoints},null,2));

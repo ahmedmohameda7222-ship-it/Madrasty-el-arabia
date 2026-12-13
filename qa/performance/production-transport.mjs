@@ -32,8 +32,12 @@ const stripHopHeaders=headers=>{
 // JSON command. Its observer sees digests, never body, credentials or headers.
 export async function inspectIsolatedReceiptCommand(req,observe){
   if(!observe||req.method!=="POST"||req.url!=="/api/v1/finance/receipts")return;
+  return inspectIsolatedJson(req,observe,"receipt");
+}
+
+async function inspectIsolatedJson(req,observe,kind,validate){
   const key=req.headers["idempotency-key"];
-  if(typeof key!=="string"||!/^[A-Za-z0-9._~-]{1,128}$/.test(key)||
+  if((kind!=="voice-ack"&&(typeof key!=="string"||!/^[A-Za-z0-9._~-]{1,128}$/.test(key)))||
     !/^application\/json(?:\s*;|$)/i.test(String(req.headers["content-type"]??""))){
     throw Error("Invalid isolated receipt command metadata");
   }
@@ -42,11 +46,22 @@ export async function inspectIsolatedReceiptCommand(req,observe){
   for await(const part of req){
     const bytes=Buffer.isBuffer(part)?part:Buffer.from(part);
     length+=bytes.length;
-    if(length>8192)throw Error("Oversized isolated receipt command");
+    if(length>(kind==="voice-ack"?512:8192))throw Error("Oversized isolated receipt command");
     chunks.push(bytes);
   }
   if(!length)throw Error("Empty isolated receipt command");
   const body=Buffer.concat(chunks,length);
+  if(kind==="news"){
+    const parsed=JSON.parse(body.toString("utf8"));
+    if(!parsed||Object.keys(parsed).sort().join(",")!=="action,revision"||parsed.action!=="publish"||!Number.isSafeInteger(parsed.revision))throw Error("Invalid isolated News publish command");
+  }
+  if(kind==="voice-ack"){
+    if(req.headers["x-school-persona"]!=="teacher"||
+      !/^Bearer [^\s]+$/.test(String(req.headers.authorization??"")))throw Error("Unexpected isolated native ACK actor transport");
+    validate(JSON.parse(body.toString("utf8")));
+    return body;
+  }
+  if(kind==="homework"||kind==="attendance-rows"||kind==="grade-bulk"||kind==="receipt-unapply")validate(JSON.parse(body.toString("utf8")));
   const sha=value=>createHash("sha256").update(value).digest("hex");
   observe({keySha256:sha(key),bodySha256:sha(body)});
   return body;
@@ -54,7 +69,7 @@ export async function inspectIsolatedReceiptCommand(req,observe){
 
 // The TLS terminator is only for the disposable runner. No public listen
 // address, arbitrary upstream, trust bypass, or remote request forwarding.
-export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeReceiptIdentity}){
+export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeCompletedDelivery,observeReceiptIdentity,isolatedNewsIdentity,isolatedHomeworkIdentity,isolatedAttendanceRowsIdentity,isolatedGradeBulkIdentity,isolatedReceiptUnapplyIdentity,isolatedVoiceAck}){
   const target=new URL(origin);
   if(target.protocol!=="https:"||target.hostname!=="127.0.0.1"||target.username||target.password||
     target.pathname!=="/"||target.search||target.hash||!Number.isInteger(upstreamPort)||upstreamPort<1024||upstreamPort>65535){
@@ -68,6 +83,37 @@ export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observ
     if(observeReceiptIdentity){
       try{receiptBody=await inspectIsolatedReceiptCommand(req,observeReceiptIdentity);}
       catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
+    if(isolatedNewsIdentity&&req.method==="PATCH"&&/^[/]api[/]v1[/]news[/][a-f0-9-]{36}$/.test(req.url)){
+      try{
+        if(await isolatedNewsIdentity.selectIdentity(req.url))receiptBody=await inspectIsolatedJson(req,isolatedNewsIdentity.observeIdentity,"news");
+      }catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
+    if(isolatedHomeworkIdentity&&req.method==="POST"&&req.url==="/api/v1/academics/homework"){
+      try{receiptBody=await inspectIsolatedJson(req,isolatedHomeworkIdentity.observeIdentity,"homework",isolatedHomeworkIdentity.validate);}
+      catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
+    if(isolatedAttendanceRowsIdentity?.matches(req.method,req.url)){
+      try{
+        if(req.headers["x-school-persona"]!=="teacher"||!/^Bearer [^\s]+$/.test(String(req.headers.authorization??"")))throw Error("Unexpected isolated Attendance actor transport");
+        receiptBody=await inspectIsolatedJson(req,isolatedAttendanceRowsIdentity.observeIdentity,"attendance-rows",isolatedAttendanceRowsIdentity.validate);
+      }catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
+    if(isolatedGradeBulkIdentity?.matches(req.method,req.url)){
+      try{
+        if(req.headers["x-school-persona"]!=="teacher"||!/^Bearer [^\s]+$/.test(String(req.headers.authorization??"")))throw Error("Unexpected isolated bulk actor transport");
+        receiptBody=await inspectIsolatedJson(req,isolatedGradeBulkIdentity.observeIdentity,"grade-bulk",isolatedGradeBulkIdentity.validate);
+      }catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
+    if(isolatedReceiptUnapplyIdentity?.matches(req.method,req.url)){
+      try{
+        if(req.headers["x-school-persona"]!=="admin"||!/^Bearer [^\s]+$/.test(String(req.headers.authorization??"")))throw Error("Unexpected isolated reversal actor transport");
+        receiptBody=await inspectIsolatedJson(req,isolatedReceiptUnapplyIdentity.observeIdentity,"receipt-unapply",isolatedReceiptUnapplyIdentity.validate);
+      }catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
+    if(isolatedVoiceAck&&req.method==="POST"&&req.url===isolatedVoiceAck.endpoint()){
+      try{receiptBody=await inspectIsolatedJson(req,undefined,"voice-ack",isolatedVoiceAck.validate);}
+      catch{isolatedVoiceAck.rejected?.();if(!res.destroyed){res.writeHead(400);res.end();}return;}
     }
     if(beforeForward){
       try{await beforeForward({method:req.method,url:req.url});}
@@ -84,11 +130,25 @@ export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observ
       response.on("error",()=>res.destroy());
       const event={method:req.method,url:req.url,status:response.statusCode??502};
       observeStatus?.(event);
+      let forwardingOriginal=false;
+      if(observeCompletedDelivery){
+        let completed=false;
+        const terminal=outcome=>{
+          if(completed)return;
+          completed=true;
+          observeCompletedDelivery(event,outcome);
+        };
+        // A terminal success says the proxy flushed the actual response,
+        // not that Android later rendered or accepted its bytes.
+        res.once("finish",()=>terminal(forwardingOriginal?"forwarded":"aborted"));
+        res.once("close",()=>terminal("aborted"));
+      }
       if(beforeDelivery){
         try{await beforeDelivery(event);}
         catch{if(!res.destroyed&&!res.headersSent){res.writeHead(504);res.end();}response.destroy();return;}
         if(res.destroyed||response.destroyed){observeDelivery?.(event,"aborted");return;}
       }
+      forwardingOriginal=true;
       res.writeHead(event.status,stripHopHeaders(response.headers));response.pipe(res);
       observeDelivery?.(event,"forwarded");
     });

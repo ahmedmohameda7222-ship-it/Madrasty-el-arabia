@@ -1,0 +1,84 @@
+# PR 51 partial-case batch ownership
+
+Historical routing snapshot at the pre-cleanup checkpoint, not a live queue or result promotion. All frozen cases, additional consumer bindings, applicable variants and Final requirements remain in force. Use the current case map and lean plan for live status.
+
+## appearance-theme-type-reflow
+
+| Frozen case | Owner IDs (primary) | Required outcome |
+| --- | --- | --- |
+| UI-T01-01 — Semantic light/dark palette | AK-089, CS-003, CS-002 | Approved D01 pairs, text >=4.5:1 (large >=3:1), no white icon on dark-mode mint primary; state meaning conveyed by text/icon |
+| UI-T01-03 — Essential outline and focus contrast | AK-084, CS-003, CS-006 | Outline/focus essential >=3:1; decorative separator not used as sole outline; 2px/2dp visual focus target where supported |
+| UI-T01-05 — Standard surface and group grammar | WF-066, AK-073, WF-035, AK-042, WF-023 | Standard card radius 20/16, padding 16, card gap 12, section gap 24; related rows grouped; independent publication cards retained |
+| UI-T01-06 — Row hierarchy and conditional chevron | WU-007, AK-084, WU-010, AK-086 | Chevron 16 only on navigable row; value/fact not presented as link; inset separator under text; trailing critical value readable |
+| UI-T01-07 — Stable avatar and fallback | WF-051, AK-056, WF-026, AK-035, WF-056, AK-062 | 40 standard/48 inbox/80 profile box stays stable; current initial or neutral icon; no stale previous image |
+| UI-T01-09 — Brand and icon meaning | WU-005, WU-001, AK-088, AK-001 | Existing school identity retained; consistent action meaning, localized label for icon-only action; directional arrow mirrors, media/logo do not |
+| UI-T01-10 — Typography tokens at rendered consumers | CS-003, CS-004, AK-089 | D01 role values including body 17/24 web, 16/24 Android, caption 12/16, Arabic normal/supporting >=1.5 and no clipping |
+| UI-T01-12 — Theme continuity and first paint | CS-003, CS-002, AK-089, WU-013, AK-064 | Correct active D01 palette on first stable render; explicit preference overrides OS; no avoidable opposite-theme app frame, no route/scope/draft reset or write. |
+| UI-T12-01 — 320 reflow and text scaling | WU-013, AK-088, WF-007, AK-010, WF-056 | No page-wide horizontal scroll except documented grid region, essential values readable, actions reachable, row grows; zoom not disabled |
+| UI-T12-02 — RTL direction and bidi isolation | WU-008, AK-083, WU-005, AK-088, WU-010, AK-086 | Logical start/end mirrored, actual media/logo/play unchanged, mixed IDs isolated, accessible Arabic/German names |
+| UI-T12-11 — Calendar caption and natural long-text wrapping | CS-009, CS-003, CS-006, CS-010, WF-061, WF-037, WF-076, AK-071 | Caption >=12/16 base, weekday >=12, buttons D01 token; natural wrapping/hyphenation for ordinary words, emergency breaks for genuinely unbreakable IDs only; no clipped essential text or page overflow. |
+
+## shell-scope-and-scroll
+
+| Frozen case | Owner IDs (primary) | Required outcome |
+| --- | --- | --- |
+| UI-T01-04 — Selected state semantic marker | WF-002, AK-005, WF-034, AK-042 | Selected indicator beyond tint plus correct semantic selected state, exactly one selected for single selection |
+| UI-T03-01 — Root header priority and scope row | WU-013, AK-088, AK-064 | At most two trailing actions; notifications first and account second when present; profile/settings/role remain reachable; scope row directly below title |
+| UI-T03-02 — Screen mode and tab visibility | WU-013, AK-064, WF-042, WF-018 | Matches V2.1 mode table: root/valid browse retains tabs, task/account/thread/media hides, correct caller and no duplicate title |
+| UI-T03-06 — Scroll ownership | WU-013, AK-088, WF-013, AK-019, WF-018, AK-025 | One vertical owner per pane; explicit timeline/table/overlay exception; header stable, no nested scroll trap |
+| UI-T03-07 — Adaptive pane actual width | WF-051, AK-056, WF-026, AK-035, WF-037, AK-044 | Split only when existing context supports it and list>=320/detail>=360/gap24 fit; otherwise single pane, no overflow |
+| UI-T03-10 — Account and public/security screen modes | WR-004, WF-057, WF-056, AK-065, AK-062, WU-013, AK-064 | Account standalone, public/security/task modes have no main tabs; existing actions and password-only admin workflow retained; exactly one meaningful heading/back where applicable; no private data shown signed out; keyboard-safe shared frame. |
+| UI-T04-01 — Authorized root destinations | WU-013, AK-064, AK-088 | Matches pinned baseline role/capability order; no Guardian More, unauthorized access unchanged |
+| UI-T04-07 — Session and role switch isolation | WU-013, AK-064, WU-002 | Old private content hidden immediately, stale response cannot paint, transient state cleared, no new persistent snapshots or private metadata |
+
+## action-feedback-and-editor
+
+| Frozen case | Owner IDs (primary) | Required outcome |
+| --- | --- | --- |
+| UI-T02-08 — Button hierarchy and states | CS-003, AK-084, WF-042, AK-049 | Primary min50/48, secondary min48, only one visual primary per group; destructive semantic style and existing confirmation; disabled no action |
+| UI-T02-10 — Full inventory target sweep | WU-013, AK-088, CS-003 | Every visible interactive control meets target except documented D12/dense exceptions, no overlapping hits, all exceptions listed with alternatives |
+| UI-T03-05 — Sticky action keyboard fallback | WF-042, AK-049, WF-056, AK-062 | Field/error and existing action visible above IME or normal-flow reachable; no covered focus/duplicate save |
+| UI-T04-04 — Dirty editor exit guard | WF-007, AK-010, WF-013, AK-019, WF-056 | Existing dirty/offline policy invoked before commit; cancel retains value, focus and context; no silent discard |
+| UI-T05-01 — Busy button stable geometry | WF-056, AK-062, WF-042, AK-049 | Original visible/accessibility name retained; reserve spinner20+gap8 inline slot in both states or native equivalent; icon-only same box; no jump beyond <=1 rounding, no min target rounding; label wraps identically; progress announced once, no duplicate mutation. |
+| UI-T05-05 — Snackbar placement and timing | WU-004, AK-081, WU-010, AK-086 | Simple ~3s target, action-bearing >=8s and platform accessibility adjustment, persistent critical outcome; no covering composer/CTA |
+| UI-T05-06 — Feedback deduplication and scope clear | WU-013, AK-064, WU-004, AK-081 | One noncritical notice at a time, duplicate coalesced; old scope notice cleared |
+| UI-T07-02 — Finance filter and scope selection sheet | WF-039, AK-038, WF-070, AK-082 | Web medium60%/expanded<=94% when appropriate; native detents, radius28, no lost selection, content scroll wins until top |
+| UI-T07-06 — Sheet keyboard height and focus return | WU-003, AK-084, WF-061 | Actions and focused field visible; expanded or normal-scroll fallback; opener restored or authorized heading fallback |
+| UI-T07-07 — Dialog action priority | WF-056, AK-062, WF-061, AK-071 | Explicit destructive verb, safe cancel where applicable, gap12, radius24/28, exact existing action only on confirm |
+| UI-T12-03 — Keyboard focus and accessible alternative | WF-061, AK-084, WF-026, AK-035, WU-013 | Visible/unobscured focus, logical order, no trap outside modal; gesture alternate reaches same allowed action |
+
+## financial-domain-and-numeric
+
+| Frozen case | Owner IDs (primary) | Required outcome |
+| --- | --- | --- |
+| UI-T06-02 — Money parsing and date/ID preservation | WF-042, AK-049, WF-033, AK-085 | Exactly existing minor units/date/locale serialization; IBAN/ID LTR isolation; no new trim/normalization |
+| UI-T06-09 — Read-only versus disabled and credential workflow | WF-057, AK-065, WF-029, AK-037 | Password-only admin login, existing bank permission and current-password proof preserved; no MFA/QR/authenticator restored; read-only contrast, disabled inert; no auth/business code changes. |
+| UI-T08-06 — Confirmed KPI motion and reduced motion | WF-035, WF-036, AK-043, AK-077, WF-077 | Confirmed decorative roll max500, authoritative final exact value accessible immediately; unknown not zero; unit change direct; no animated editable value |
+| UI-T12-06 — Existing numeric hierarchy and data accuracy | WF-035, WF-036, AK-043, WF-001, AK-012 | KPI36/44, secondary24/32, true zero distinct from unknown, currency/sign unchanged; existing chart data only, textual alternative |
+| UI-T12-13 — Chart and numeric presentation consumer | WF-035, WF-036, AK-043, WF-037, WF-077, WF-001 | Existing unit, sign, values and calculations unchanged; no fake chart or unknown-as-zero; chart visual contract D14 and no animation on each refresh; reduced motion immediate. No new metric or query. |
+
+## async-data-owners
+
+| Frozen case | Owner IDs (primary) | Required outcome |
+| --- | --- | --- |
+| UI-T09-07 — Refresh with existing valid data | WU-004, AK-081, WU-009, AK-077 | Authorized old data remains visible, indicator does not move anchor, failure retains permitted data with warning |
+| UI-T09-14 — Profile cold-load and stale identity | WF-056, AK-062, WU-004, AK-081 | Avatar80 header and grouped facts placeholder matches eventual profile only at real cold branch; no fake name/value or new fetch; warm data retained where authorized; never previous identity after scope change. Synchronous branch recorded N/A, not fabricated. |
+
+## motion-comms-and-review
+
+| Frozen case | Owner IDs (primary) | Required outcome |
+| --- | --- | --- |
+| UI-T08-04 — Press feedback and action interruption | WU-013, CS-003, AK-084 | Local feedback target <=100ms, eligible web scale .98 and 90/140ms targets; native ripple; new action not blocked; canceled state clears |
+| UI-T08-09 — Gesture axis lock and cancellation | WU-009, WF-026, AK-035, AK-025 | Only intended local gesture after threshold; ambiguous diagonal waits without blocking scroll, never steal native scroll; cancellation resets with zero commits. Native built-in system gestures retain defaults. |
+| UI-T08-12 — Reduced motion end-state equivalence | WU-013, CS-003, AK-089, AK-084 | Nonessential custom motion immediate, no stagger/rolling/blur change; same final state and focus; meaningful progress retained |
+| UI-T11-02 — Swipe reveal follows finger | WF-026, AK-035 | Continuous trailing reveal, correct logical direction, resistance .20 max24; open at half width or correct same-direction>=800 after>=10; opposite direction settles closed; one open row; all existing actions accessible via explicit tap/menu/long press, no action on release. |
+| UI-T11-07 — Composer and mic/send transitions | WF-018, AK-025, WF-020, AK-027 | 44/48 hit and min composer, gap8, input grows <=140 or available then scroll; mic/send180 custom crossfade; existing send behavior, visible action |
+| UI-T12-05 — Localization copy and exceptional screens | WF-058, AK-067, WF-053, AK-059, AK-069, OF-004 | No untranslated control, duplicate redundant headings or fake OS permission; preserve policy/actions and current communication language |
+| UI-T12-08 — Performance baseline comparison | WU-013, AK-064, WF-007, AK-010, WF-018, AK-025 | Report median/p95 nearest-rank and frame/missed-frame data; press feedback p95<=100ms; no new artificial wait/duplicate request or visible stalls; block reproducible latency regression>max(10% baseline p95, one frame interval) or missed frames +>2pp in both pairs; uncertainty documented; lab not field INP; real field p75<=200ms only if available. |
+| UI-T12-09 — Approved visual reference and state comparison | AK-089, CS-002, AK-088, WU-013 | Every applicable target and consumer assertion met; no self-approved golden or candidate-as-target; missing owner/reviewer proof is VISUAL_REVIEW_PENDING; no unapproved pixel target invention. |
+
+## Active evidence waves
+Historical wave log: [original section](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/590fe11e2859e90b8e4d45eeec9056c5a3ae597a/docs/execution/v3-partial-batch-ownership.md#active-evidence-waves).
+
+## Next cohorts (remaining 45 partial cases)
+Superseded scheduling. [Original cohorts and wave history](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/590fe11e2859e90b8e4d45eeec9056c5a3ae597a/docs/execution/v3-partial-batch-ownership.md#next-cohorts-remaining-45-partial-cases). Use [lean closure](v3-acceptance-start.md) instead.

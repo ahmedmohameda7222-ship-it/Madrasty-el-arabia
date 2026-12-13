@@ -58,13 +58,18 @@ internal fun CommunicationFeed(model:IdentityViewModel,persona:Persona,broadcast
         val canWrite=data?.optBoolean("schoolWide")==true||(classes!=null&&(0 until classes.length()).any{classes.getJSONObject(it).optBoolean("canWrite")})
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
             if(canWrite)Box{
+                // Resolve resources in the owning interface locale; the popup
+                // is a separate Android window with its own default resources.
+                val newNewsLabel=stringResource(R.string.publish_new_news)
+                val broadcastsLabel=stringResource(R.string.broadcast_title)
+                val managedLabel=stringResource(R.string.publish_managed)
                 IconButton(onClick={manage=true},modifier=Modifier.size(48.dp)){
                     Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_manage))
                 }
                 DropdownMenu(expanded=manage,onDismissRequest={manage=false}){
-                    DropdownMenuItem(text={Text(stringResource(R.string.publish_new_news))},onClick={manage=false;newNews()})
-                    DropdownMenuItem(text={Text(stringResource(R.string.broadcast_title))},onClick={manage=false;broadcasts()})
-                    DropdownMenuItem(text={Text(stringResource(R.string.publish_managed))},onClick={manage=false;news()})
+                    DropdownMenuItem(text={Text(newNewsLabel)},onClick={manage=false;newNews()})
+                    DropdownMenuItem(text={Text(broadcastsLabel)},onClick={manage=false;broadcasts()})
+                    DropdownMenuItem(text={Text(managedLabel)},onClick={manage=false;news()})
                 }
             }
             IconButton(onClick={refresh++},modifier=Modifier.size(48.dp)){

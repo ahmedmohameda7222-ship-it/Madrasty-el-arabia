@@ -35,6 +35,186 @@ const advancedPayment=(engine)=>lane(engine,[{
 }]);
 const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'inbox-retained-refresh-'+adapter,lane(engine,[{
+      ...run('ui-inbox-retained-refresh-failure.spec.ts',undefined,{QA_V3_INBOX_REFRESH_FAILURE_ACTIVE:'1',QA_V3_INBOX_REFRESH_FAILURE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['held-failure','failed-retained','recovered','scrolled-held','scrolled-failed','scrolled-recovered'].map(stage=>`qa-artifacts/ui-after/inbox-retained-refresh-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'directory-back-owner-'+adapter,lane(engine,[{
+      ...run('ui-directory-back-owner.spec.ts',undefined,{QA_V3_DIRECTORY_BACK_ACTIVE:'1',QA_V3_DIRECTORY_BACK_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['320','840'].flatMap(width=>['detail','list','contact'].map(stage=>`qa-artifacts/ui-after/directory-back-${adapter}-${locale}-${width}-${stage}.png`))),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'composer-cap-'+adapter,lane(engine,[{
+      ...run('ui-composer-cap-and-reflow.spec.ts',undefined,{QA_V3_COMPOSER_CAP_ACTIVE:'1',QA_V3_COMPOSER_CAP_ADAPTER:adapter},'off'),
+      requiredPngs:['thread','first-contact'].flatMap(owner=>['de','ar'].flatMap(locale=>['empty','short-narrow','cap','short-viewport'].map(stage=>`qa-artifacts/ui-after/composer-cap-${adapter}-${owner}-${locale}-${stage}.png`))),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'adaptive-staff-'+adapter,lane(engine,[{
+      ...run('ui-adaptive-staff-workspace.spec.ts',undefined,{QA_V3_ADAPTIVE_STAFF_ACTIVE:'1',QA_V3_ADAPTIVE_STAFF_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['600','inner-below-fit','inner-at-fit','840','850','851','1200','collapse'].map(stage=>`qa-artifacts/ui-after/adaptive-staff-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'adaptive-browse-'+adapter,lane(engine,[{
+      ...run('ui-adaptive-browse-owners.spec.ts',undefined,{QA_V3_ADAPTIVE_BROWSE_ACTIVE:'1',QA_V3_ADAPTIVE_BROWSE_ADAPTER:adapter},'off'),
+      requiredPngs:['directory','invoice'].flatMap(owner=>['de','ar'].flatMap(locale=>['600','840','1200','collapse'].map(stage=>`qa-artifacts/ui-after/adaptive-browse-${adapter}-${owner}-${locale}-${stage}.png`))),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'adaptive-thread-pane-'+adapter,lane(engine,[{
+      ...run('ui-adaptive-thread-pane.spec.ts',undefined,{QA_V3_ADAPTIVE_PANE_ACTIVE:'1',QA_V3_ADAPTIVE_PANE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['','-admin'].flatMap(persona=>['wide','below','above'].map(stage=>`qa-artifacts/ui-after/adaptive-thread-pane-${adapter}-${locale}${persona}-${stage}.png`))),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>
+    ['inbox','family'].map(owner=>['sibling-action-'+owner+'-'+adapter,lane(engine,[{
+      ...run('ui-sibling-action-boundary.spec.ts',owner==='inbox'?'UI-T02-09 signed Inbox row':'UI-T02-09 signed Family child row',{QA_V3_SIBLING_ACTION_ACTIVE:'1',QA_V3_SIBLING_ACTION_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>(owner==='inbox'?['targets','menu','opened']:['targets','payer','child']).map(stage=>
+        `qa-artifacts/ui-after/sibling-action-${owner}-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})]))),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'calendar-nav-target-'+adapter,lane(engine,[{
+      ...run('ui-calendar-navigation-hit-targets.spec.ts',undefined,{QA_V3_CALENDAR_NAV_TARGET_ACTIVE:'1',QA_V3_CALENDAR_NAV_TARGET_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>[320,adapter==='web'?1280:390].flatMap(width=>['arrows','close'].map(stage=>
+        `qa-artifacts/ui-after/calendar-nav-target-${adapter}-${locale}-${width}-${stage}.png`))),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['homework-disclosure-'+adapter,lane(engine,[{
+      ...run('ui-homework-disclosure-target.spec.ts',undefined,{QA_V3_HOMEWORK_DISCLOSURE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['expanded','collapsed'].map(stage=>`qa-artifacts/ui-after/homework-disclosure-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+    ['invoice-history-disclosure-'+adapter,lane(engine,[{
+      ...run('ui-invoice-history-disclosure.spec.ts',undefined,{QA_V3_INVOICE_HISTORY_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/invoice-history-disclosure-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'finance-chart-d14-'+adapter,lane(engine,[{
+      ...run('ui-finance-overview-chart-d14.spec.ts',undefined,{QA_V3_FINANCE_CHART_D14_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['current','changed-period','reduced'].map(stage=>`qa-artifacts/ui-after/finance-overview-chart-d14-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'browser-microphone-denial-'+adapter,lane(engine,[{
+      ...run('ui-browser-microphone-denial.spec.ts',undefined,{QA_V3_MIC_PERMISSION_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['denied','text-fallback'].map(stage=>`qa-artifacts/ui-after/browser-mic-denied-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['family-import-mapping-edit-'+adapter,lane(engine,[{
+      ...run('ui-family-import-mapping-edit.spec.ts',undefined,{QA_V3_IMPORT_MAPPING_EDIT_ADAPTER:adapter},'off'),
+      requiredPngs:['','-review','-receipt'].map(stage=>`qa-artifacts/ui-after/family-import-mapping-edit-${adapter}${stage}.png`),
+    }],{trace:'off'})],
+    ['final-import-commit-held-'+adapter,lane(engine,[{
+      ...run('ui-family-import-mapping-edit.spec.ts',undefined,{QA_V3_IMPORT_MAPPING_EDIT_ADAPTER:adapter,QA_V3_FINANCE_CONFIRMED_DELIVERY_HELD:'1'},'off'),
+      requiredPngs:['','-review','-held-commit','-receipt'].map(stage=>`qa-artifacts/ui-after/family-import-mapping-edit-${adapter}${stage}.png`),
+    }],{trace:'off'})],
+    ['final-invoice-issue-held-'+adapter,lane(engine,[{
+      ...run('ui-invoice-preview-edit.spec.ts',undefined,{QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER:adapter,QA_V3_FINANCE_CONFIRMED_DELIVERY_HELD:'1'},'off'),
+      requiredPngs:[...['de','ar'].flatMap(locale=>['original','revised'].map(stage=>`qa-artifacts/ui-after/invoice-preview-edit-${adapter}-${locale}-${stage}.png`)),
+        `qa-artifacts/ui-after/invoice-preview-edit-${adapter}-ar-held-issue.png`,`qa-artifacts/ui-after/invoice-preview-edit-${adapter}-ar-issued.png`],
+    }],{trace:'off'})],
+    ['invoice-preview-edit-'+adapter,lane(engine,[{
+      ...run('ui-invoice-preview-edit.spec.ts',undefined,{QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER:adapter},'off'),
+      requiredPngs:[...['de','ar'].flatMap(locale=>['original','revised'].map(stage=>`qa-artifacts/ui-after/invoice-preview-edit-${adapter}-${locale}-${stage}.png`)),
+        `qa-artifacts/ui-after/invoice-preview-edit-${adapter}-ar-issued.png`,
+      ],
+    }],{trace:'off'})],
+  ])),
+  'comms-ordinary-scroll-wd':lane('chromium',[{
+    ...run('ui-comms-ordinary-scroll-wi.spec.ts','UI-T11-03 desktop ordinary wheel leaves signed Inbox and message actions closed',{QA_V3_COMMS_ORDINARY_SCROLL_PROFILE:'web'},'off'),
+    requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wd-${owner}-menu.png`),
+  }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'web-staff-clear-'+adapter,lane(engine,[{
+      ...run('ui-staff-search-clear.spec.ts',undefined,{QA_V3_STAFF_CLEAR_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['no-match','restored'].map(stage=>`qa-artifacts/ui-after/staff-search-clear-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'calendar-remove-dialog-'+adapter,lane(engine,[{
+      ...run('ui-calendar-remove-confirmation-priority.spec.ts',undefined,{QA_V3_CALENDAR_REMOVE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['dialog','confirmed'].map(stage=>`qa-artifacts/ui-after/calendar-remove-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'after-active-role-isolation-'+adapter,lane(engine,[
+      run('ui-native-v3-role-isolation.spec.ts',undefined,{QA_V3_ROLE_ISOLATION_PROFILE:adapter,QA_V3_ROLE_ISOLATION_RELEASE_ORDER:'after-active'},'off'),
+    ],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'calendar-cramped-date-'+adapter,lane(engine,[{
+      ...run('ui-calendar-cramped-date-focus.spec.ts',undefined,{QA_V3_CALENDAR_CRAMPED_DATE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['focused-date','reachable-action'].map(stage=>`qa-artifacts/ui-after/calendar-cramped-date-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'profile-confirmation-priority-'+adapter,lane(engine,[{
+      ...run('ui-profile-confirmation-priority.spec.ts',undefined,{QA_V3_PROFILE_CONFIRMATION_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/profile-confirmation-priority-${adapter}-${locale}-dialog.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'homework-create-held-retry-'+adapter,lane(engine,[{
+      ...run('ui-homework-create-held-retry.spec.ts',undefined,{QA_V3_HOMEWORK_CREATE_RETRY_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','confirmed'].map(stage=>`qa-artifacts/ui-after/homework-create-held-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  'calendar-desktop-press-feedback':lane('chromium',[
+    run('ui-calendar-desktop-press-feedback.spec.ts',undefined,{},'off'),
+  ],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'conversation-menu-edge-'+adapter,lane(engine,[{
+      ...run('ui-conversation-menu-edge-profiles.spec.ts',undefined,{QA_V3_CONVERSATION_MENU_EDGE_ADAPTER:adapter},'off',2),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/conversation-menu-edge-${adapter}-${locale}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'gradebook-numeric-'+adapter,lane(engine,[{
+      ...run('ui-gradebook-numeric-profiles.spec.ts',undefined,{QA_V3_GRADEBOOK_NUMERIC_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['held','confirmed','draft'].map(stage=>`qa-artifacts/ui-after/gradebook-numeric-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  'comms-ordinary-scroll-wi':lane('webkit',[{
+    ...run('ui-comms-ordinary-scroll-wi.spec.ts',undefined,{},'off'),
+    requiredPngs:['inbox','conversation'].map(owner=>`qa-artifacts/ui-after/comms-ordinary-scroll-wi-${owner}-menu.png`),
+  }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'calendar-event-publish-held-retry-'+adapter,lane(engine,[{
+      ...run('ui-calendar-event-publish-held-retry.spec.ts',undefined,{QA_V3_CALENDAR_EVENT_PUBLISH_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','published'].map(stage=>`qa-artifacts/ui-after/calendar-event-publish-held-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'work-queue-numeric-'+adapter,lane(engine,[{
+      ...run('ui-work-queue-numeric.spec.ts',undefined,{QA_V3_WORK_QUEUE_NUMERIC_PROFILE:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['pending','zero','empty'].map(stage=>`qa-artifacts/ui-after/work-queue-numeric-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'class-disclosure-target-'+adapter,lane(engine,[{
+      ...run('ui-class-disclosure-target.spec.ts',undefined,{QA_V3_CLASS_DISCLOSURE_ADAPTER:adapter},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/class-disclosure-target-${adapter}.png`],
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'academic-report-numeric-'+adapter,lane(engine,[{
+      ...run('ui-academic-report-numeric.spec.ts',undefined,{QA_V3_ACADEMIC_REPORT_NUMERIC_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['held','confirmed-zero','unrecorded'].map(stage=>`qa-artifacts/ui-after/academic-report-numeric-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries(['android','web'].map(adapter=>[
+    'inbox-new-chat-palette-'+adapter,lane('chromium',[{
+      ...run('ui-inbox-new-chat-palette.spec.ts',undefined,{QA_V3_INBOX_PALETTE_ADAPTER:adapter},'off'),
+      requiredPngs:['light','dark'].flatMap(theme=>['rest','focus','pressed'].map(stage=>`qa-artifacts/ui-after/inbox-new-chat-${adapter}-${theme}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'staff-cancel-geometry-'+adapter,lane(engine,[{
       ...run('ui-staff-cancel-geometry.spec.ts',undefined,{QA_V3_STAFF_CANCEL_ADAPTER:adapter},'off'),
       requiredPngs:[`qa-artifacts/ui-after/staff-cancel-${adapter}.png`],
@@ -57,6 +237,10 @@ const lanes=Object.freeze({
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['finance-overview-chart-'+adapter,lane(engine,[{
+      ...run('ui-finance-overview-chart.spec.ts',undefined,{QA_V3_FINANCE_CHART_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['populated-reduced','previous-confirmed-zero'].map(stage=>`qa-artifacts/ui-after/finance-overview-chart-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
     ['finance-summary-retry-'+adapter,lane(engine,[{
       ...run('ui-finance-summary-network-retry.spec.ts',undefined,{QA_V3_FINANCE_RETRY_ADAPTER:adapter},'off'),
       requiredPngs:['cold','stale','recovered'].map(stage=>`qa-artifacts/ui-after/finance-summary-retry-${adapter}-${stage}.png`),
@@ -276,13 +460,25 @@ const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'invoice-correction-dirty-exit-'+adapter,lane(engine,[{
       ...run('ui-invoice-correction-dirty-exit.spec.ts',undefined,{QA_V3_INVOICE_CORRECTION_DIRTY_ADAPTER:adapter},'off'),
-      requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-${stage}.png`),
+      requiredPngs:['staged','kept',...['de','ar'].flatMap(locale=>['document','correction'].flatMap(mode=>['600','1200'].map(width=>`adaptive-${locale}-${mode}-${width}`)))].map(stage=>`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'roster-transfer-dirty-exit-'+adapter,lane(engine,[{
       ...run('ui-roster-transfer-dirty-exit.spec.ts',undefined,{QA_V3_ROSTER_TRANSFER_DIRTY_ADAPTER:adapter},'off'),
       requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/roster-transfer-dirty-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'roster-dirty-action-switch-'+adapter,lane(engine,[{
+      ...run('ui-roster-dirty-action-switch.spec.ts',undefined,{QA_V3_ROSTER_DIRTY_SWITCH_ADAPTER:adapter},'off'),
+      requiredPngs:['staged','guard','kept','withdrawal'].map(stage=>`qa-artifacts/ui-after/roster-dirty-action-switch-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'roster-withdrawal-dirty-exit-'+adapter,lane(engine,[{
+      ...run('ui-roster-withdrawal-dirty-exit.spec.ts',undefined,{QA_V3_ROSTER_WITHDRAWAL_DIRTY_ADAPTER:adapter},'off'),
+      requiredPngs:['staged','kept'].map(stage=>`qa-artifacts/ui-after/roster-withdrawal-dirty-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
@@ -306,7 +502,7 @@ const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
     ['directory-search-clear-'+adapter,lane(engine,[{
       ...run('ui-directory-search-clear-profiles.spec.ts',undefined,{QA_V3_DIRECTORY_SEARCH_CLEAR_ADAPTER:adapter},'off'),
-      requiredPngs:['no-match','restored'].map(stage=>`qa-artifacts/ui-after/directory-search-clear-${adapter}-${stage}.png`),
+      requiredPngs:['no-match','restored','true-empty-de','true-empty-ar','query-empty-ar','office-only-de','office-only-ar'].map(stage=>`qa-artifacts/ui-after/directory-search-clear-${adapter}-${stage}.png`),
     }],{trace:'off'})],
     ['calendar-localized-close-'+adapter,lane(engine,[{
       ...run('ui-calendar-localized-close-profiles.spec.ts',undefined,{QA_V3_CALENDAR_LOCALIZED_CLOSE_ADAPTER:adapter},'off'),
@@ -339,6 +535,186 @@ const lanes=Object.freeze({
     ...run('ui-calendar-preview.spec.ts','UI-T04-05 pending regular calendar update cannot dismiss its real modal',{},'off'),
     requiredPngs:['qa-artifacts/ui-after/calendar-weekdays-held-desktop.png'],
   }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['graded-bulk-save-retry-'+adapter,lane(engine,[{
+      ...run('ui-grade-bulk-save-retry.spec.ts',undefined,{QA_V3_GRADE_BULK_RETRY_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','committed-held','confirmed'].map(stage=>`qa-artifacts/ui-after/grade-bulk-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'})],
+    ['exam-choice-hit-target-'+adapter,lane(engine,[{
+      ...run('ui-exam-choice-target.spec.ts',undefined,{QA_V3_EXAM_CHOICE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','glyph-unchecked'].map(stage=>`qa-artifacts/ui-after/exam-choice-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+    ['record-payment-numeric-'+adapter,lane(engine,[{
+      ...run('ui-record-payment-numeric.spec.ts',undefined,{QA_V3_PAYMENT_NUMERIC_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/record-payment-numeric-${adapter}-${locale}-partial.png`),
+    }],{trace:'off'})],
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['admin-home-kpi-numeric-'+adapter,lane(engine,[{
+      ...run('ui-admin-home-kpi-numeric.spec.ts',undefined,{QA_V3_HOME_KPI_NUMERIC_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['no-preference','reduce'].map(motion=>`qa-artifacts/ui-after/admin-home-kpi-${adapter}-${locale}-${motion}.png`)),
+    }],{trace:'off'})],
+    ['news-withdraw-browser-confirm-'+adapter,lane(engine,[{
+      ...run('ui-news-withdraw-browser-confirm.spec.ts',undefined,{QA_V3_NEWS_WITHDRAW_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['cancelled','withdrawn'].map(stage=>`qa-artifacts/ui-after/news-withdraw-confirm-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'advanced-payment-choice-target-'+adapter,lane(engine,[{
+      ...run('ui-advanced-payment-choice-target.spec.ts',undefined,{QA_V3_ADVANCED_PAYMENT_CHOICE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','local-review','glyph-unchecked'].map(stage=>`qa-artifacts/ui-after/advanced-payment-choice-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['payment-confirmation-priority-'+adapter,lane(engine,[{
+      ...run('ui-payment-confirmation-priority.spec.ts',undefined,{QA_V3_PAYMENT_CONFIRMATION_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/payment-confirmation-priority-${adapter}-${locale}-dialog.png`),
+    }],{trace:'off'})],
+    ['news-dirty-confirmation-priority-'+adapter,lane(engine,[{
+      ...run('ui-news-dirty-confirmation-priority.spec.ts',undefined,{QA_V3_NEWS_DIRTY_CONFIRMATION_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/news-dirty-confirmation-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+  ])),
+  ...Object.fromEntries([['ios','webkit','wi'],['android','chromium','wa']].map(([adapter,engine,profile])=>[
+    'receipt-reversal-unapply-'+adapter,lane(engine,[{
+      ...run('ui-receipt-reversal-unapply.spec.ts',undefined,{QA_V3_RECEIPT_UNAPPLY_ADAPTER:adapter},'off'),
+      requiredPngs:['returned','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-unapply-${profile}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit','wi'],['web','chromium','wd']].map(([adapter,engine,profile])=>[
+    'receipt-partial-refund-held-'+adapter,lane(engine,[{
+      ...run('ui-receipt-partial-refund-held.spec.ts',undefined,{QA_V3_RECEIPT_PARTIAL_REFUND_ADAPTER:adapter},'off'),
+      requiredPngs:['closed','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-partial-refund-${profile}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'timetable-day-return-'+adapter,lane(engine,[{
+      ...run('ui-timetable-day-return.spec.ts',undefined,{QA_V3_TIMETABLE_DAY_RETURN_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['before','closed','empty'].map(stage=>`qa-artifacts/ui-after/timetable-day-return-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[100,200].map(scale=>[
+    `payment-busy-geometry-${adapter}-${scale}`,lane(engine,[{
+      ...run('ui-payment-held-retry.spec.ts',undefined,{QA_V3_PAYMENT_RETRY_ADAPTER:adapter,QA_V3_PAYMENT_BUSY_GEOMETRY_SCALE:String(scale)},'off'),
+      requiredPngs:['held','rejected','confirmed'].map(stage=>`qa-artifacts/ui-after/payment-held-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ]))),
+  ...Object.fromEntries(['android','web'].map(adapter=>[
+    'bank-copy-feedback-lifetime-'+adapter,lane('chromium',[{
+      ...run('ui-bank-copy-feedback-lifetime.spec.ts',undefined,{QA_V3_BANK_COPY_FEEDBACK_ACTIVE:'1',QA_V3_BANK_COPY_FEEDBACK_ADAPTER:adapter},'off'),
+      requiredPngs:['real-inline-retry','one-copy-ack'].map(stage=>`qa-artifacts/ui-after/bank-copy-feedback-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'staff-rendered-type-'+adapter,lane(engine,[{
+      ...run('ui-staff-rendered-typography.spec.ts',undefined,{QA_V3_STAFF_TYPOGRAPHY_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>[100,200].map(scale=>`qa-artifacts/ui-after/staff-rendered-type-${adapter}-${locale}-${scale}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit','wi'],['web','chromium','wd']].map(([adapter,engine,profile])=>[
+    'calendar-civil-leap-'+profile,lane(engine,[{
+      ...run('ui-calendar-civil-leap.spec.ts',undefined,{QA_V3_CALENDAR_CIVIL_LEAP_ACTIVE:'1',QA_V3_CALENDAR_CIVIL_LEAP_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/calendar-civil-leap-${adapter}-${locale}.png`),
+    }],{trace:'off'}),
+  ])),
+  'calendar-civil-leap-wa':lane('chromium',[{
+    ...run('ui-calendar-civil-leap.spec.ts',undefined,{QA_V3_CALENDAR_CIVIL_LEAP_ACTIVE:'1'},'off'),
+    requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/calendar-civil-leap-android-${locale}.png`),
+  }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'profile-stale-identity-'+adapter,lane(engine,[{
+      ...run('ui-profile-stale-identity.spec.ts',undefined,{QA_V3_PROFILE_STALE_ADAPTER:adapter},'off'),
+      requiredPngs:['warm-held','new-after-release'].map(stage=>`qa-artifacts/ui-after/profile-stale-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'homework-authorized-empty-'+adapter,lane(engine,[{
+      ...run('ui-homework-authorized-empty.spec.ts',undefined,{QA_V3_HOMEWORK_EMPTY_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/homework-authorized-empty-${adapter}-${locale}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'guardian-invoice-rendered-type-'+adapter,lane(engine,[{
+      ...run('ui-guardian-invoice-rendered-typography.spec.ts',undefined,{QA_V3_GUARDIAN_INVOICE_TYPOGRAPHY_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>[100,200].map(scale=>`qa-artifacts/ui-after/guardian-invoice-rendered-type-${adapter}-${locale}-${scale}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit','wi'],['android','chromium','wa'],['web','chromium','wd']].map(([adapter,engine,profile])=>[
+    'family-finance-auth-empty-'+profile,lane(engine,[{
+      ...run('ui-family-finance-empty-states.spec.ts',undefined,{QA_V3_FAMILY_FINANCE_EMPTY_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['true-zero','query-zero'].map(stage=>`qa-artifacts/ui-after/family-finance-empty-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  'cashbook-numeric-wa':lane('chromium',[{
+    ...run('ui-cashbook-numeric-wa.spec.ts',undefined,{},'off'),
+    requiredPngs:['de','ar'].flatMap(locale=>[100,200].flatMap(scale=>['positive','negative'].map(stage=>`qa-artifacts/ui-after/cashbook-numeric-wa-${locale}-${scale}-${stage}.png`))),
+  }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>['no-preference','reduce'].map(motion=>[
+    'admin-workqueue-kpi-change-'+adapter+'-'+motion,lane(engine,[{
+      ...run('ui-admin-workqueue-kpi-change.spec.ts',undefined,{QA_V3_HOME_KPI_NUMERIC_ADAPTER:adapter,QA_V3_HOME_KPI_MOTION:motion},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/admin-workqueue-kpi-change-${adapter}-de-${motion}.png`],
+    }],{trace:'off'}),
+  ]))),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'theme-continuity-first-paint-'+adapter,lane(engine,[{
+      ...run('ui-theme-continuity-first-paint.spec.ts',undefined,{QA_V3_THEME_CONTINUITY_ACTIVE:'1',QA_V3_THEME_CONTINUITY_ADAPTER:adapter,...(adapter==='ios'?{PW_TEST_SCREENSHOT_NO_FONTS_READY:'1'}:{})},'off'),
+      requiredPngs:['system-dirty','explicit-light','persisted-dark-prehydrate','persisted-dark-hydrated'].map(stage=>`qa-artifacts/ui-after/theme-continuity-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit','wi'],['android','chromium','wa'],['web','chromium','wd']].flatMap(([adapter,engine,profile])=>[
+    ['header-notice-scope-'+adapter,lane(engine,[{
+      ...run('ui-header-notification-scope-geometry.spec.ts',undefined,{QA_V3_HEADER_NOTICE_SCOPE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/header-notice-scope-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+    ['calendar-captions-scale-'+adapter,lane(engine,[{
+      ...run('ui-calendar-captions-scale.spec.ts',undefined,{QA_V3_CALENDAR_CAPTIONS_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>[100,200].flatMap(scale=>['narrow','weekdays'].map(stage=>`qa-artifacts/ui-after/calendar-captions-${adapter}-${locale}-${scale}-${stage}.png`))),
+    }],{trace:'off'})],
+    ['receipt-void-held-'+adapter,lane(engine,[{
+      ...run('ui-receipt-void-confirm-held.spec.ts',undefined,{QA_V3_RECEIPT_VOID_ADAPTER:adapter},'off'),
+      requiredPngs:['returned','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-void-${profile}-${stage}.png`),
+    }],{trace:'off'})],
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'guardian-attendance-numeric-'+adapter,lane(engine,[{
+      ...run('ui-guardian-attendance-numeric.spec.ts',undefined,{QA_V3_GUARDIAN_ATTENDANCE_NUMERIC_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['held','confirmed','filtered'].map(stage=>`qa-artifacts/ui-after/guardian-attendance-numeric-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'family-review-choice-target-'+adapter,lane(engine,[{
+      ...run('ui-family-review-consent-target.spec.ts',undefined,{QA_V3_FAMILY_REVIEW_CHOICE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','glyph-unchecked'].map(stage=>`qa-artifacts/ui-after/family-review-choice-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  'receipt-reversal-unapply-web':lane('chromium',[{
+    ...run('ui-receipt-reversal-unapply.spec.ts',undefined,{},'off'),
+    requiredPngs:['returned','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-unapply-wd-'+stage+'.png'),
+  }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['header-notice-count-exact-'+adapter,lane(engine,[{
+      ...run('ui-header-notification-unread-exact.spec.ts',undefined,{QA_V3_HEADER_NOTICE_COUNT_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>[0,100].map(count=>`qa-artifacts/ui-after/header-notice-${adapter}-${locale}-${count}.png`)),
+    }],{trace:'off'})],
+    ['staff-assignment-choice-target-'+adapter,lane(engine,[{
+      ...run('ui-staff-assignment-choice-target.spec.ts',undefined,{QA_V3_STAFF_ASSIGNMENT_CHOICE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','glyph-unchecked'].map(stage=>`qa-artifacts/ui-after/staff-assignment-choice-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+  ])),
+  'receipt-partial-refund-held-android':lane('chromium',[{
+    ...run('ui-receipt-partial-refund-held.spec.ts',undefined,{},'off'),
+    requiredPngs:['closed','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-partial-refund-wa-'+stage+'.png'),
+  }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium']].map(([adapter,engine])=>[
+    'bank-current-password-proof-'+adapter,lane(engine,[{
+      ...run('ui-bank-current-password-proof.spec.ts',undefined,{QA_V3_BANK_PASSWORD_ADAPTER:adapter},'off'),
+      requiredPngs:['review-inert','wrong-no-update','confirmed'].map(stage=>'qa-artifacts/ui-after/bank-password-'+adapter+'-'+stage+'.png'),
+    }],{trace:'off'}),
+  ])),
+  'bank-current-password-proof-web':lane('chromium',[{
+    ...run('ui-bank-current-password-proof.spec.ts',undefined,{},'off'),
+    requiredPngs:['review-inert','wrong-no-update','confirmed'].map(stage=>'qa-artifacts/ui-after/desktop-bank-password-'+stage+'.png'),
+  }],{trace:'off'}),
   'profile-busy-desktop':lane('chromium',[{
     ...run('ui-profile-dirty-exit.spec.ts','UI-T04-05 pending Profile save blocks shell Back until the real write resolves',{QA_V3_OWN_PROFILE_ADAPTER:'web'},'off'),
     requiredPngs:['qa-artifacts/ui-after/profile-save-held-desktop.png'],
@@ -362,6 +738,36 @@ const lanes=Object.freeze({
       ...run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil',{QA_V3_EDITOR_WEB_PROFILE:adapter,QA_V3_GRADE_PENDING_BACK:'1'},'off'),
       requiredPngs:[`qa-artifacts/ui-after/grade-save-held-${adapter}.png`],
     }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'grade-individual-save-retry-'+adapter,lane(engine,[{
+      ...run('ui-grade-individual-save-retry.spec.ts',undefined,{QA_V3_GRADE_INDIVIDUAL_RETRY_ADAPTER:adapter},'off'),
+      requiredPngs:['held','rejected','committed-held','confirmed'].map(stage=>`qa-artifacts/ui-after/grade-individual-retry-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['calendar-remove-opener-'+adapter,lane(engine,[{
+      ...run('ui-calendar-remove-opener-geometry.spec.ts',undefined,{QA_V3_CALENDAR_REMOVE_OPENER_ADAPTER:adapter},'off'),
+      requiredPngs:['opener','save'].flatMap(stage=>['de','ar'].flatMap(locale=>['100','200'].map(scale=>
+        `qa-artifacts/ui-after/calendar-remove-${stage}-${adapter}-${locale}-${scale}.png`))),
+    }],{trace:'off'})],
+    ['import-choice-target-'+adapter,lane(engine,[{
+      ...run('ui-family-import-choice-target.spec.ts',undefined,{QA_V3_IMPORT_CHOICE_TARGET_ADAPTER:adapter},'off'),
+      expected:2,
+      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','glyph-unchecked'].map(stage=>
+        `qa-artifacts/ui-after/import-choice-target-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})],
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['news-publish-teacher-class-'+adapter,lane(engine,[{
+      ...run('ui-news-publish-held-retry.spec.ts',undefined,{QA_V3_NEWS_PUBLISH_ADAPTER:adapter,QA_V3_NEWS_PUBLISH_SCOPE:'teacher-class'},'off'),
+      requiredPngs:['held','rejected','published'].map(stage=>`qa-artifacts/ui-after/news-publish-held-retry-teacher-class-${adapter}-${stage}.png`),
+    }],{trace:'off'})],
+    ['inbox-unread-count-exact-'+adapter,lane(engine,[{
+      ...run('ui-inbox-unread-count-exact.spec.ts',undefined,{QA_V3_UNREAD_COUNT_ADAPTER:adapter},'off'),
+      requiredPngs:['row','tab'].flatMap(owner=>['de','ar'].map(locale=>
+        `qa-artifacts/ui-after/inbox-unread-${owner}-${adapter}-${locale}-100.png`)),
+    }],{trace:'off'})],
   ])),
   'grade-individual-busy-desktop':lane('chromium',[{
     ...run('ui-teacher-academic-polish.spec.ts','Teacher can open a homework roster and save zero without grading the second pupil',{QA_V3_EDITOR_WEB_PROFILE:'web',QA_V3_GRADE_PENDING_INDIVIDUAL:'1'},'off'),
@@ -408,9 +814,10 @@ const lanes=Object.freeze({
       run('ui-native-v3-role-isolation.spec.ts',undefined,{QA_V3_ROLE_ISOLATION_PROFILE:profile}),
     ])
   ])),
-  ...Object.fromEntries(['chromium','webkit'].map(engine=>['held-scope-revoke-'+engine,lane(engine,[
-    run('ui-guided-workflows.spec.ts','student relationship Back preserves family context and guardian access changes persist across roles',{QA_V3_HELD_SCOPE_REVOKE:'1'}),
-  ])])),
+  ...Object.fromEntries(['chromium','webkit'].map(engine=>['held-scope-revoke-'+engine,lane(engine,[{
+    ...run('ui-guided-workflows.spec.ts','student relationship Back preserves family context and guardian access changes persist across roles',{QA_V3_HELD_SCOPE_REVOKE:'1'},'off'),
+    requiredPngs:['while-held','after-release'].map(stage=>'qa-artifacts/ui-after/'+(engine==='webkit'?'ios':'android')+'-revoke-forbidden-'+stage+'.png'),
+  }],{trace:'off'})])),
   'held-scope-revoke-desktop':lane('chromium',[{
     ...run('ui-guided-workflows.spec.ts','student relationship Back preserves family context and guardian access changes persist across roles',{QA_V3_HELD_SCOPE_REVOKE:'1',QA_V3_HELD_REVOKE_DESKTOP:'1'},'off'),
     requiredPngs:['qa-artifacts/ui-after/desktop-revoke-forbidden-while-held.png','qa-artifacts/ui-after/desktop-revoke-forbidden-after-release.png'],
@@ -517,6 +924,7 @@ const lanes=Object.freeze({
     }],{trace:'off'})],
   ])),
   'account-recovery':lane('chromium',[run('ui-native-v3-recovery.spec.ts',undefined,{},undefined,2)],{trace:'off',artifacts:false}),
+  'inbox-vertical-intent-android':lane('chromium',[run('ui-comms-long-press-vertical.spec.ts',undefined,{},'off')],{trace:'off'}),
   'inbox-gestures':lane('chromium',[run('ui-native-v3-gestures.spec.ts',undefined,{},undefined,2)]),
   'inventory-teacher':inventory('teacher:teacher:de'),
   'inventory-guardian':inventory('guardian-ar:guardian:de'),

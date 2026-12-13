@@ -18,10 +18,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -40,6 +43,7 @@ import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.InterfaceLanguageProvider
 import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -118,7 +122,8 @@ class CommunicationVisualTest {
     @Test fun nativeArchivedInboxRowKeepsLocalizedStatusAndExplicitRestore(){
         val locale=mutableStateOf("de")
         val archived=JSONObject().put("id","qa-archived").put("contactName","QA Archived")
-            .put("latestPreview","QA synthetic archived message").put("pinned",true).put("muted",true)
+            .put("latestPreview",("QA synthetic archived Nachricht مرحبا ".repeat(7)).trim().take(140))
+            .put("activityAt","2026-01-02T13:15:00Z").put("pinned",true).put("muted",true)
             .put("archived",true).put("unread",2)
         val active=JSONObject().put("id","qa-active").put("contactName","QA Active").put("archived",false)
         val writes=mutableListOf<Triple<String,String,Boolean>>()
@@ -139,8 +144,25 @@ class CommunicationVisualTest {
         for(labels in directions){
             compose.runOnIdle{locale.value=labels[0]}
             val title=de.madrasty.app.ui.isolate("QA Archived")
-            compose.onNode(hasClickAction() and hasText(title,substring=false))
+            val archivedRow=compose.onNode(hasClickAction() and hasText(title,substring=false))
                 .assertIsDisplayed().assertHeightIsAtLeast(80.dp)
+            compose.onNodeWithTag("thread-row-avatar-qa-archived",useUnmergedTree=true)
+                .assertIsDisplayed().assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+            fun layout(tag:String):TextLayoutResult {
+                val results=mutableListOf<TextLayoutResult>()
+                compose.onNodeWithTag(tag,useUnmergedTree=true).assertIsDisplayed()
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult){get->assertTrue(get(results))}
+                return results.single()
+            }
+            val preview=layout("thread-row-preview-qa-archived")
+            assertTrue(preview.layoutInput.maxLines==2 && preview.lineCount==2 && preview.isLineEllipsized(1))
+            assertTrue(layout("thread-row-time-qa-archived").layoutInput.style.fontSize==12.sp)
+            compose.onNodeWithText(de.madrasty.app.ui.isolate("QA Active"),useUnmergedTree=true).assertIsDisplayed()
+            val unread=if(labels[0]=="de")"Ungelesene Nachrichten 2" else "رسائل غير مقروءة 2"
+            compose.onNodeWithContentDescription(unread,useUnmergedTree=true)
+                .assertIsDisplayed().assertWidthIsAtLeast(20.dp).assertHeightIsAtLeast(20.dp)
+            compose.onAllNodesWithContentDescription(unread.substringBeforeLast(' '),substring=true,useUnmergedTree=true)
+                .assertCountEquals(1)
             val bounds=labels.subList(1,4).map{label->
                 compose.onNodeWithContentDescription(label,useUnmergedTree=true)
                     .assertIsDisplayed().assertWidthIsEqualTo(16.dp).assertHeightIsEqualTo(16.dp)
@@ -150,17 +172,33 @@ class CommunicationVisualTest {
                 assertTrue(kotlin.math.abs((b.left-a.right).value-4f)<1f)
             }
             assertTrue((bounds.last().right-bounds.first().left).value<=60f)
+            val bitmap=archivedRow.captureToImage().asAndroidBitmap()
+            val resolver=InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+            val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+                put(MediaStore.MediaColumns.DISPLAY_NAME,"native-archive-row-${labels[0]}.png")
+                put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+                put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-inbox-archive-qa")
+                put(MediaStore.MediaColumns.IS_PENDING,1)
+            }))
+            try{
+                requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+                resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+            }finally{bitmap.recycle()}
             val menuButtons=compose.onAllNodes(hasContentDescription(labels[4]) and hasClickAction())
             menuButtons.assertCountEquals(2)
-            menuButtons.onFirst().assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
-            for(action in labels.subList(5,8))compose.onNodeWithText(action,substring=false).assertIsDisplayed()
+            val archivedTrigger=hasTestTag("thread-row-actions-qa-archived") and
+                hasContentDescription(labels[4]) and hasClickAction()
+            compose.onNode(archivedTrigger).assertIsDisplayed().assertHeightIsAtLeast(48.dp).performTouchInput{click()}
+            val popupAction=hasAnyAncestor(isPopup()) and hasClickAction()
+            fun localizedAction(label:String)=compose.onNode(popupAction and hasText(label,substring=false))
+            for(action in labels.subList(5,8))localizedAction(action).assertIsDisplayed().assertIsEnabled()
             compose.runOnIdle{assertTrue(writes.isEmpty()&&opens.isEmpty())}
             if(labels[0]=="de"){
                 // Close via the normal platform action, not selection.
-                androidx.test.espresso.Espresso.pressBack()
-                compose.onNodeWithText(labels[7],substring=false).assertDoesNotExist()
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                localizedAction(labels[7]).assertDoesNotExist()
             }else{
-                compose.onNodeWithText(labels[7],substring=false).performClick()
+                localizedAction(labels[7]).performTouchInput{click()}
                 compose.runOnIdle{assertTrue(writes==listOf(Triple("qa-archived","archived",false))&&opens.isEmpty())}
             }
         }
@@ -306,7 +344,14 @@ class CommunicationVisualTest {
             .put("source", "human").put("createdAt", "2026-01-01T10:00:00Z").put("replyable", true)
             .put("attachments", JSONArray()).put("reactions", JSONArray())
         val locale = mutableStateOf("de")
-        var changes = 0
+        val filler=(1..9).map { JSONObject().put("id","qa-other-$it").put("contactName","QA Other $it") }
+        var opens=0
+        var writes=0
+        var replies=0
+        var phase="setup"
+        lateinit var hostView:android.view.View
+        lateinit var inboxState:androidx.compose.foundation.lazy.LazyListState
+        lateinit var inboxScope:kotlinx.coroutines.CoroutineScope
         var holdMillis = 0L
         var density = 0f
         var inboxOpener = ""
@@ -318,11 +363,17 @@ class CommunicationVisualTest {
                     SchoolTheme(darkMode = false) {
                         val timeout = androidx.compose.ui.platform.LocalViewConfiguration.current.longPressTimeoutMillis
                         val scale = androidx.compose.ui.platform.LocalDensity.current.density
+                        val view=LocalView.current
+                        val list=rememberLazyListState()
+                        val scope=rememberCoroutineScope()
                         val opener = stringResource(R.string.chat_actions)
                         val inbox = listOf(stringResource(R.string.chat_pin), stringResource(R.string.chat_mute), stringResource(R.string.chat_archive))
                         val bubble = listOf(stringResource(R.string.chat_reply), stringResource(R.string.chat_copy_text),
                             stringResource(R.string.chat_reactions), stringResource(R.string.chat_report_message))
                         SideEffect {
+                            hostView=view
+                            inboxState=list
+                            inboxScope=scope
                             holdMillis = timeout
                             density = scale
                             inboxOpener = opener
@@ -331,9 +382,9 @@ class CommunicationVisualTest {
                         }
                         Surface {
                             Column(Modifier.fillMaxSize().padding(12.dp)) {
-                                ThreadRows(listOf(row), rememberLazyListState(), Modifier.height(180.dp),
-                                    actions = { _, _, _ -> changes++ }) { changes++ }
-                                ChatMessageItem(model, thread, message, false, { changes++ }, {}, {}, {})
+                                ThreadRows(listOf(row)+filler, list, Modifier.height(180.dp),
+                                    actions = { _, _, _ -> writes++ }) { opens++ }
+                                ChatMessageItem(model, thread, message, false, { replies++ }, {}, {}, {})
                                 Spacer(Modifier.weight(1f).fillMaxWidth().testTag("qa-hold-outside"))
                             }
                         }
@@ -349,53 +400,136 @@ class CommunicationVisualTest {
                     if (visible) matches.onFirst().assertIsDisplayed().assertIsEnabled()
                 }
                 compose.onAllNodes(isPopup()).assertCountEquals(if (visible) 1 else 0)
-                compose.runOnIdle { assertTrue("No action is selected during gesture or dismissal", changes == 0) }
+                compose.runOnIdle {
+                    assertTrue("Interrupted input selected an action at $phase (opens=$opens writes=$writes replies=$replies)",
+                        opens==0 && writes==0 && replies==0)
+                }
             }
             fun dismiss(labels: List<String>) {
-                compose.onNodeWithTag("qa-hold-outside").assertIsDisplayed().performTouchInput { click() }
+                // Use the popup's normal system Back. The host's bottom
+                // spacer need not be outside a separate Material window.
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(5_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty()}
                 actions(labels, false)
             }
-            fun checkOwner(owner: SemanticsNodeInteraction, explicit: SemanticsNodeInteraction, labels: List<String>) {
+            fun rawTouch(down:Long,action:Int,vararg points:Pair<Int,androidx.compose.ui.geometry.Offset>){
+                val props=points.map { point -> android.view.MotionEvent.PointerProperties().apply {
+                    id=point.first; toolType=android.view.MotionEvent.TOOL_TYPE_FINGER
+                }}.toTypedArray()
+                val coords=points.map { point -> android.view.MotionEvent.PointerCoords().apply {
+                    x=point.second.x; y=point.second.y; pressure=1f; size=1f
+                }}.toTypedArray()
+                val event=android.view.MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),action,
+                    points.size,props,coords,0,0,1f,1f,0,0,android.view.InputDevice.SOURCE_TOUCHSCREEN,0)
+                try{assertTrue("Could not inject actual touch event for $phase",instrumentation.uiAutomation.injectInputEvent(event,true))}
+                finally{event.recycle()}
+            }
+            fun onScreen(node:SemanticsNodeInteraction):androidx.compose.ui.geometry.Offset {
+                val point=node.fetchSemanticsNode().boundsInWindow.center
+                return compose.runOnIdle{
+                    val screen=IntArray(2); val window=IntArray(2)
+                    hostView.getLocationOnScreen(screen); hostView.getLocationInWindow(window)
+                    point+androidx.compose.ui.geometry.Offset((screen[0]-window[0]).toFloat(),(screen[1]-window[1]).toFloat())
+                }
+            }
+            fun checkOwner(lang:String,isInbox:Boolean,owner: SemanticsNodeInteraction, explicit: SemanticsNodeInteraction, labels: List<String>) {
+                val surface=if(isInbox)"inbox" else "message"
                 owner.assertIsDisplayed()
                 explicit.assertIsDisplayed().assert(hasClickAction())
                 actions(labels, false)
                 val movement = androidx.compose.ui.geometry.Offset(12f * density, 0f)
-                for (kind in listOf("move", "second", "cancel")) {
-                    owner.performTouchInput {
-                        down(0, center)
-                        advanceEventTime(30)
-                        when (kind) {
-                            "move" -> moveTo(0, center + movement)
-                            "second" -> down(1, center - movement)
-                            "cancel" -> cancel()
+                for (kind in listOf("move", "second", "cancel", "vertical")) {
+                    phase="$lang/$surface/$kind/start"
+                    val start=onScreen(owner)
+                    var point=start
+                    var active=true
+                    var hasSecond=false
+                    val second=start-movement
+                    val before=compose.runOnIdle{inboxState.firstVisibleItemIndex to inboxState.firstVisibleItemScrollOffset}
+                    val down=android.os.SystemClock.uptimeMillis()
+                    rawTouch(down,android.view.MotionEvent.ACTION_DOWN,0 to point)
+                    try{
+                        android.os.SystemClock.sleep(30)
+                        when(kind){
+                            "move"->{ point=start+movement;rawTouch(down,android.view.MotionEvent.ACTION_MOVE,0 to point) }
+                            "second"->{
+                                rawTouch(down,android.view.MotionEvent.ACTION_POINTER_DOWN or (1 shl android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT),0 to point,1 to second)
+                                hasSecond=true
+                            }
+                            "cancel"->{ rawTouch(down,android.view.MotionEvent.ACTION_CANCEL,0 to point);active=false }
+                            else->{
+                                for(step in 1..6){
+                                    point=start-androidx.compose.ui.geometry.Offset(0f,(if(isInbox)36f else 12f)*density*step/6f)
+                                    rawTouch(down,android.view.MotionEvent.ACTION_MOVE,0 to point)
+                                    android.os.SystemClock.sleep(16)
+                                }
+                            }
+                        }
+                        val remaining=down+holdMillis+80-android.os.SystemClock.uptimeMillis()
+                        if(remaining>0)android.os.SystemClock.sleep(remaining)
+                        phase="$lang/$surface/$kind/before-release"
+                        actions(labels,false)
+                        if(isInbox&&kind=="vertical"){
+                            val after=compose.runOnIdle{inboxState.firstVisibleItemIndex to inboxState.firstVisibleItemScrollOffset}
+                            assertTrue("Real vertical motion must scroll the Inbox",after.first>before.first||after.second>before.second)
+                        }
+                        if(active){
+                            if(hasSecond){
+                                rawTouch(down,android.view.MotionEvent.ACTION_POINTER_UP or (1 shl android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT),0 to point,1 to second)
+                                hasSecond=false
+                            }
+                            rawTouch(down,android.view.MotionEvent.ACTION_UP,0 to point)
+                            active=false
+                        }
+                        phase="$lang/$surface/$kind/after-release"
+                        actions(labels,false)
+                    }finally{
+                        if(active)runCatching {
+                            if(hasSecond)rawTouch(down,android.view.MotionEvent.ACTION_CANCEL,0 to point,1 to second)
+                            else rawTouch(down,android.view.MotionEvent.ACTION_CANCEL,0 to point)
                         }
                     }
-                    android.os.SystemClock.sleep(holdMillis + 80)
-                    actions(labels, false)
-                    if (kind != "cancel") owner.performTouchInput {
-                        if (kind == "second") up(1)
-                        up(0)
+                    if(isInbox&&kind=="vertical"){
+                        compose.runOnIdle{inboxScope.launch{inboxState.scrollToItem(0)}}
+                        compose.waitUntil(5_000){inboxState.firstVisibleItemIndex==0 && inboxState.firstVisibleItemScrollOffset==0}
                     }
-                    actions(labels, false)
                 }
+                phase="$lang/$surface/valid-hold"
                 owner.performTouchInput { longClick(durationMillis = holdMillis + 80) }
                 actions(labels, true)
                 dismiss(labels)
                 explicit.performTouchInput { click() }
                 actions(labels, true)
                 dismiss(labels)
+                explicit.performClick() // Actual semantics action, not the long-press gesture.
+                actions(labels, true)
+                dismiss(labels)
+                if(isInbox){
+                    phase="$lang/$surface/single-tap"
+                    val tap=onScreen(owner)
+                    val down=android.os.SystemClock.uptimeMillis()
+                    rawTouch(down,android.view.MotionEvent.ACTION_DOWN,0 to tap)
+                    android.os.SystemClock.sleep(45)
+                    rawTouch(down,android.view.MotionEvent.ACTION_UP,0 to tap)
+                    compose.runOnIdle{
+                        assertTrue("The next independent ordinary tap must open exactly one thread at $phase",
+                            opens==1 && writes==0 && replies==0)
+                        opens=0
+                    }
+                    actions(labels,false)
+                }
             }
             for (tag in listOf("de", "ar")) {
                 compose.runOnIdle { locale.value = tag }
                 compose.waitForIdle()
                 assertTrue("Actual platform hold configuration expected", holdMillis in 200L..2000L && density > 0f)
                 val rowTitle = de.madrasty.app.ui.isolate(title)
-                checkOwner(
+                checkOwner(tag,true,
                     compose.onNode(hasText(rowTitle, substring = false) and hasClickAction()),
-                    compose.onNode(hasContentDescription(inboxOpener) and hasClickAction() and !hasText(rowTitle, substring = false)),
+                    compose.onNode(hasTestTag("thread-row-actions-qa-thread") and hasContentDescription(inboxOpener) and hasClickAction()),
                     inboxActions,
                 )
-                checkOwner(
+                checkOwner(tag,false,
                     compose.onNodeWithText(body, substring = true),
                     compose.onNodeWithTag("chat-message-timestamp-actions"),
                     messageActions,

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import de.madrasty.app.ui.GuardianSelection
+import de.madrasty.app.ui.SchoolPartition
 import de.madrasty.app.ui.LocalGuardianSelection
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -38,6 +40,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
@@ -56,6 +68,7 @@ import de.madrasty.app.academics.HomeworkScreen
 import de.madrasty.app.academics.GradebookScreen
 import de.madrasty.app.academics.TeachingActivityScreen
 import de.madrasty.app.attendance.AttendanceHistoryScreen
+import de.madrasty.app.attendance.CommittedAttendanceHistory
 import de.madrasty.app.attendance.DailySheetScreen
 import de.madrasty.app.attendance.FamilyExcuseScreen
 import de.madrasty.app.attendance.OfflineAttendanceScreen
@@ -110,6 +123,7 @@ import de.madrasty.app.school.SchoolWorkQueueScreen
 import de.madrasty.app.school.SchoolWorkTarget
 import de.madrasty.app.school.StaffAssignmentsScreen
 import de.madrasty.app.school.TimetableScreen
+import de.madrasty.app.school.CommittedTimetableWeek
 import de.madrasty.app.school.WorkQueueSelection
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
@@ -204,6 +218,8 @@ internal fun workspaceTabOwner(page: WorkspacePage, persona: Persona, caller: Sc
         else -> caller
     }
 
+internal data class KinderBrowsePosition(val child:String,val scroll:Int,val focusedAction:Int?)
+
 @Stable
 internal class SchoolNavigation {
     var communicationSection by mutableStateOf("chat")
@@ -214,22 +230,93 @@ internal class SchoolNavigation {
         private set
     private val previous = mutableListOf<WorkspacePage>()
     private val tabBrowse = mutableMapOf<SchoolTab,WorkspacePage>()
+    private var restoredGuardianAttendance: WorkspacePage.AttendanceHistory? = null
+
+    /** Called only after a successful authoritative list excludes the resumed child. */
+    fun discardDeniedAttendanceResume(route: WorkspacePage.AttendanceHistory) {
+        if (route.child == null || page != route || restoredGuardianAttendance != route) return
+        restoredGuardianAttendance = null
+        discardTabBrowse(tab)
+        discardBrowseFilters(route)
+        clearKinderBrowse()
+        if (child == route.child) child = null
+        previous.clear()
+        page = WorkspacePage.Tabs
+    }
+    // SchoolNavigation is replaced at the actor/session boundary.
+    private var kinderBrowsePosition:KinderBrowsePosition?=null
+    fun parkKinderBrowse(position:KinderBrowsePosition){kinderBrowsePosition=position}
+    fun clearKinderBrowse(){kinderBrowsePosition=null}
+    fun takeKinderBrowse(child:String):KinderBrowsePosition? =
+        kinderBrowsePosition?.takeIf{it.child==child}.also{clearKinderBrowse()}
+    // Session-local typed snapshots only: no editor, API data, or draft is saved.
+    private val financeMonths = mutableMapOf<WorkspacePage.FinanceReport,String>()
+    private val attendanceFilters = mutableMapOf<WorkspacePage.AttendanceHistory,CommittedAttendanceHistory>()
+    private val timetableWeeks = mutableMapOf<WorkspacePage.Timetable,CommittedTimetableWeek>()
+
+    fun financeMonth(route:WorkspacePage.FinanceReport)=financeMonths[route]
+    fun storeFinanceMonth(route:WorkspacePage.FinanceReport,value:String){financeMonths[route]=value}
+    fun attendanceFilter(route:WorkspacePage.AttendanceHistory)=attendanceFilters[route]
+    fun storeAttendanceFilter(route:WorkspacePage.AttendanceHistory,value:CommittedAttendanceHistory){attendanceFilters[route]=value}
+    fun timetableWeek(route:WorkspacePage.Timetable)=timetableWeeks[route]
+    fun storeTimetableWeek(route:WorkspacePage.Timetable,value:CommittedTimetableWeek){timetableWeeks[route]=value}
+
+    private fun discardBrowseFilters(route:WorkspacePage){
+        when(route){
+            is WorkspacePage.FinanceReport -> financeMonths.remove(route)
+            is WorkspacePage.AttendanceHistory -> attendanceFilters.remove(route)
+            is WorkspacePage.Timetable -> timetableWeeks.remove(route)
+            else -> Unit
+        }
+    }
+
+    private fun discardTabBrowse(tab:SchoolTab){
+        tabBrowse.remove(tab)?.let(::discardBrowseFilters)
+    }
     var tab by mutableStateOf(SchoolTab.Home)
     var child by mutableStateOf<String?>(null)
     var attendanceClass by mutableStateOf<String?>(null)
     var attendanceDate by mutableStateOf<String?>(null)
     var workDate by mutableStateOf("")
 
+    // This is a one-use UI return token, not a stored route or draft.
+    private data class CalendarKeyboardReturn(val actor:SchoolPartition,val returning:Boolean=false)
+    private var calendarKeyboardReturn by mutableStateOf<CalendarKeyboardReturn?>(null)
+    fun clearCalendarKeyboardReturn(){calendarKeyboardReturn=null}
+    fun openCalendarFromKeyboard(actor:SchoolPartition){
+        if(actor.persona!=Persona.Admin||page!=WorkspacePage.Tabs||tab!=SchoolTab.More||previous.isNotEmpty())return
+        open(WorkspacePage.Calendar)
+        calendarKeyboardReturn=CalendarKeyboardReturn(actor)
+    }
+    fun hasCalendarKeyboardReturn(actor:SchoolPartition)=
+        page==WorkspacePage.Tabs&&tab==SchoolTab.More&&calendarKeyboardReturn==CalendarKeyboardReturn(actor,returning=true)
+    fun consumeCalendarKeyboardReturn(actor:SchoolPartition):Boolean {
+        if(!hasCalendarKeyboardReturn(actor))return false
+        clearCalendarKeyboardReturn()
+        return true
+    }
+
     fun open(next: WorkspacePage) {
+        clearCalendarKeyboardReturn()
         if(page==next)return
+        restoredGuardianAttendance = null
+        if(tab==SchoolTab.Children)clearKinderBrowse()
+        discardBrowseFilters(next)
         previous.add(page)
         page = next
     }
-    fun replace(next:WorkspacePage){page=next}
+    fun replace(next:WorkspacePage){if(page!=next){clearCalendarKeyboardReturn();restoredGuardianAttendance=null;discardBrowseFilters(page);discardBrowseFilters(next);page=next}}
     fun back() {
+        val restoreCalendar=calendarKeyboardReturn?.takeIf{
+            !it.returning&&page==WorkspacePage.Calendar&&tab==SchoolTab.More&&previous.singleOrNull()==WorkspacePage.Tabs
+        }
+        restoredGuardianAttendance = null
+        discardBrowseFilters(page)
         page = previous.removeLastOrNull() ?: WorkspacePage.Tabs
+        calendarKeyboardReturn=restoreCalendar?.copy(returning=true)
     }
     fun choose(next: SchoolTab) {
+        clearCalendarKeyboardReturn()
         tab = next
         attendanceClass = null
         attendanceDate = null
@@ -240,6 +327,11 @@ internal class SchoolNavigation {
     } == true
     fun activeTab(persona: Persona): SchoolTab = (previous + page).fold(tab) { caller, next -> workspaceTabOwner(next, persona, caller) }
     fun switchRoot(next: SchoolTab) {
+        restoredGuardianAttendance = null
+        // A deliberate Children root jump never resumes a parked viewport.
+        if (next == SchoolTab.Children) clearKinderBrowse()
+        // Keep the existing behavior for other suspended tab families.
+        (previous+page).forEach(::discardBrowseFilters)
         previous.clear()
         page = WorkspacePage.Tabs
         choose(next)
@@ -247,10 +339,13 @@ internal class SchoolNavigation {
 
     /** Restore only direct, clean browse details. Task/overlay/deep-link stacks are never saved here. */
     fun selectBrowseTab(next: SchoolTab, persona: Persona, allows: (WorkspacePage) -> Boolean) {
+        clearCalendarKeyboardReturn()
         val currentTab = activeTab(persona)
         if (next == currentTab) {
             if (page != WorkspacePage.Tabs) {
-                tabBrowse.remove(next)
+                restoredGuardianAttendance = null
+                discardTabBrowse(next)
+                (previous+page).forEach(::discardBrowseFilters)
                 previous.clear()
                 tab = next
                 page = WorkspacePage.Tabs
@@ -263,15 +358,17 @@ internal class SchoolNavigation {
             else -> null
         }
         if (cleanDetail != null && previous.size == 1 && previous[0] == WorkspacePage.Tabs && allows(cleanDetail)) {
-            tabBrowse[currentTab] = cleanDetail
+            tabBrowse.put(currentTab,cleanDetail)?.takeIf{it!=cleanDetail}?.let(::discardBrowseFilters)
         } else {
-            tabBrowse.remove(currentTab)
+            discardTabBrowse(currentTab)
+            (previous+page).forEach(::discardBrowseFilters)
         }
         val remembered = tabBrowse[next]?.takeIf(allows)
-        if (remembered == null) tabBrowse.remove(next)
+        if (remembered == null) discardTabBrowse(next)
         previous.clear()
         tab = next
         if (remembered != null) previous.add(WorkspacePage.Tabs)
+        restoredGuardianAttendance = if (persona == Persona.Guardian) remembered as? WorkspacePage.AttendanceHistory else null
         page = remembered ?: WorkspacePage.Tabs
     }
     fun openWork(target: SchoolWorkTarget) {
@@ -424,12 +521,13 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         )
     }
     model.switchingPersona?.let { target ->
+        // Resolve in the effective workspace locale before entering the
+        // Android dialog window, whose resource context may use the OS locale.
+        val loadingTitle=stringResource(R.string.nav_role_switch_loading,
+            stringResource(session.actor.persona.workspaceLabel),stringResource(target.workspaceLabel))
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
-            title = {
-                Text(stringResource(R.string.nav_role_switch_loading,
-                    stringResource(session.actor.persona.workspaceLabel), stringResource(target.workspaceLabel)))
-            },
+            title = { Text(loadingTitle) },
             text = { AsyncSurface<Unit>(AsyncState.InitialLoading()) {} },
             confirmButton = {},
         )
@@ -458,6 +556,9 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
     }
     val rights=SchoolRights(session.actor.persona,capabilities,moderation,stopManager)
+    LaunchedEffect(session.actor,rights.school,model.switchingPersona){
+        if(!rights.school||model.session?.actor!=session.actor||model.switchingPersona!=null)state.clearCalendarKeyboardReturn()
+    }
     PushSessionBinding(model,session)
     val resume=model.attendanceResume
     LaunchedEffect(resume,session.actor){
@@ -517,11 +618,11 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         val closeThread = { if (state.chatDrafts.canLeave(page.id)) state.back() }
         val openThreadReference: (ReportTarget) -> Unit = { if (state.chatDrafts.canLeave(page.id)) state.openReportSource(it) }
         CompositionLocalProvider(LocalScreenMode provides mode) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()){
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().testTag("thread-adaptive-available")){
             val split=state.tab==SchoolTab.Messages&&maxWidth>=704.dp
             val listWidth=if(split)maxOf(320.dp,minOf(maxWidth*.35f,maxWidth-384.dp)) else 0.dp
             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(24.dp)){
-                if(split)Column(Modifier.width(listWidth).fillMaxHeight()){
+                if(split)Column(Modifier.width(listWidth).fillMaxHeight().testTag("thread-adaptive-list")){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                         Text(stringResource(R.string.comms_chats),style=MaterialTheme.typography.titleLarge)
                         TextButton(onClick={if (state.chatDrafts.canLeave(page.id)) state.open(WorkspacePage.Directory)}){Text("+")}
@@ -529,7 +630,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                     ThreadInbox(model,state.inbox,{if (state.chatDrafts.canLeave(page.id)) state.selectSplitThread(it)},ChatThreadCounts(model,state.inbox.countRevision).archivedThreads)
                 }
                 // A single call site preserves the current thread's state when the list pane appears or disappears.
-                Box(Modifier.weight(1f).fillMaxHeight()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,openThreadReference,closeThread)}}
+                Box(Modifier.weight(1f).fillMaxHeight().testTag("thread-adaptive-detail")){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,openThreadReference,closeThread)}}
             }
         }
         }
@@ -589,7 +690,9 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             {state.open(WorkspacePage.Invoices(id=it))},{state.open(WorkspacePage.Receipts(id=it))},
             {state.open(WorkspacePage.Receipts(state="needs_matching"))},state::back,{student,period->state.open(WorkspacePage.Invoices(student=student,period=period))},
             if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null,page.period,if(rights.persona==Persona.Guardian)({student,period->state.replace(WorkspacePage.Invoices(student=student,period=period))})else null,
-            openPreviewInvoice=if(rights.persona==Persona.Guardian)({id,student,period->state.replace(WorkspacePage.FinanceReport(student,period));state.open(WorkspacePage.Invoices(id=id))})else null)
+            openPreviewInvoice=if(rights.persona==Persona.Guardian)({id,student,period->state.replace(WorkspacePage.FinanceReport(student,period));state.open(WorkspacePage.Invoices(id=id))})else null,
+            retainedMonth=state.financeMonth(page),
+            retainMonth=if(rights.persona==Persona.Guardian)({month->state.storeFinanceMonth(page,month)})else null)
         is WorkspacePage.Stops -> StopQueue(model,page.id,page.student,rights.stopManager,
             {state.open(WorkspacePage.Stops(id=it))},state::back)
         is WorkspacePage.StopReviews -> StopReview(model,page.id,{state.open(WorkspacePage.StopReviews(it))},
@@ -617,7 +720,12 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Enrollment -> EnrollmentScreen(model,rights.school,rights.students,state::back,page.student)
         is WorkspacePage.AttendanceReview -> SupervisorAttendanceScreen(model,page.classId,page.date,close=state::back)
         is WorkspacePage.AttendanceHistory -> AttendanceHistoryScreen(model,page.child,page.classId,page.rowId,
-            {child,date->state.open(WorkspacePage.Excuse(child,date))},state::openThread,state::back)
+            {child,date->state.open(WorkspacePage.Excuse(child,date))},state::openThread,state::back,
+            retainedHistory=state.attendanceFilter(page),
+            retainHistory=if(rights.persona==Persona.Guardian)({value ->
+                if (value.child == page.child) state.storeAttendanceFilter(page,value)
+            })else null,
+            onMissingInitialChild=if(rights.persona==Persona.Guardian)({state.discardDeniedAttendanceResume(page)})else null)
         WorkspacePage.OfflineAttendance -> OfflineAttendanceScreen(model,session,state::back)
         is WorkspacePage.Excuse -> FamilyExcuseScreen(model,page.child,page.date,state::back)
         WorkspacePage.AcademicMonitor -> key(requestedPage){
@@ -639,7 +747,9 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Homework -> HomeworkScreen(model,session.actor.persona,page.child,page.work,
             {child,lesson->state.open(WorkspacePage.Curriculum(child,lesson))},{state.open(WorkspacePage.Gradebook(it))},state::openThread,state::back)
         is WorkspacePage.Gradebook -> GradebookScreen(model,page.work,{state.open(WorkspacePage.Homework(work=it))},state::back)
-        is WorkspacePage.Timetable -> TimetableScreen(model,session.actor.persona,page.child,state::back,page.date)
+        is WorkspacePage.Timetable -> TimetableScreen(model,session.actor.persona,page.child,state::back,page.date,
+            retainedWeek=state.timetableWeek(page),
+            retainWeek=if(rights.persona==Persona.Guardian)({value->state.storeTimetableWeek(page,value)})else null)
         is WorkspacePage.Assignments -> StaffAssignmentsScreen(model,page.classTarget,rights.access,rights.school||rights.academic,
             openSecurity={state.open(WorkspacePage.Security)},close=state::back)
         is WorkspacePage.Invitations -> GuardianInvitationsScreen(model,page.batch,page.id,state::back)
@@ -683,7 +793,19 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
     var homeRefresh by remember(session.actor) { mutableStateOf(0) }
     var homeRefreshing by remember(session.actor) { mutableStateOf(false) }
     var attendanceReselection by remember(session.actor) { mutableStateOf(0) }
-    SchoolShell(session.actor,state.tab,{state.selectBrowseTab(it,session.actor.persona,rights::allows)},roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+    val guardian=session.actor.persona==Persona.Guardian
+    val kinderScroll=remember(session.actor,state.tab){ScrollState(0)}
+    var readyChild by remember(session.actor,state.tab){mutableStateOf<String?>(null)}
+    var focusedAction by remember(session.actor,state.tab,state.child){mutableStateOf<Int?>(null)}
+    SchoolShell(session.actor,state.tab,{ next ->
+        val child=readyChild
+        if(guardian&&state.tab==SchoolTab.Children&&next!=SchoolTab.Children&&child!=null&&child==state.child){
+            state.parkKinderBrowse(KinderBrowsePosition(child,kinderScroll.value,focusedAction))
+        }
+        state.selectBrowseTab(next,session.actor.persona,rights::allows)
+    },roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+        childrenRootScroll=kinderScroll.takeIf{guardian},
+        onChildrenRootReselected={state.clearKinderBrowse();focusedAction=null},
         reselectChildScroll={ tab ->
             when (tab) {
                 SchoolTab.Messages -> {
@@ -744,7 +866,12 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openStop={state.open(WorkspacePage.Stops(student=it))},
                 openNews={state.open(WorkspacePage.Publication(PublicationSection.News))},
                 openEvents={state.open(WorkspacePage.Publication(PublicationSection.Events))},
-                openOffline={state.open(WorkspacePage.OfflineAttendance)})
+                openOffline={state.open(WorkspacePage.OfflineAttendance)},
+                rootScroll=kinderScroll.takeIf{guardian},
+                takeBrowsePosition=state::takeKinderBrowse,
+                onChildReady={readyChild=it;if(it==null)state.clearKinderBrowse()},
+                onKeyboardActionFocus={focusedAction=it},
+                onScopeChanged={state.clearKinderBrowse();focusedAction=null;readyChild=null})
             SchoolTab.Students -> if(rights.students){
                 FamiliesScreen(model,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
             }
@@ -774,11 +901,9 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
 
 @Composable
 private fun FamilyWorkspace(model:IdentityViewModel,page:WorkspacePage.Family,close:()->Unit,rights:SchoolRights,state:SchoolNavigation){
-    BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
-        FamiliesScreen(model,initialStudent=page.student,initialGuardian=page.guardian,initialLink=page.link,
+        FamiliesScreen(model,initialStudent=page.student,initialGuardian=page.guardian,initialLink=page.link,closeWorkspace=close,
             addGuardian=page.addGuardian,initialGroup=page.group,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
     }
 }
@@ -803,7 +928,10 @@ private fun SchoolManagement(model:IdentityViewModel,session:SchoolSession,state
             if(rights.allows(WorkspacePage.Timetable()))OpenPage(state,WorkspacePage.Timetable(),R.string.timetable_title)
             if(rights.allows(WorkspacePage.Assignments()))OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments)
             if(rights.attendance)OpenPage(state,WorkspacePage.AttendanceReview(),R.string.attendance_review)
-            if(rights.school)OpenPage(state,WorkspacePage.Calendar,R.string.school_calendar)
+            if(rights.school){
+                if(session.actor.persona==Persona.Admin)AdminCalendarOpener(model,session.actor,state)
+                else OpenPage(state,WorkspacePage.Calendar,R.string.school_calendar)
+            }
             if(rights.school||rights.students)OpenPage(state,WorkspacePage.Enrollment(),R.string.enrollments)
             if(rights.students)OpenPage(state,WorkspacePage.Invitations(),R.string.invite_title)
         }
@@ -850,6 +978,34 @@ private fun SettingsGroup(label:Int, content:@Composable () -> Unit) {
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             content()
     }
+}
+
+/** Only the keyboard-focused, authorized Admin management row owns this return. */
+@Composable
+private fun AdminCalendarOpener(model:IdentityViewModel,actor:SchoolPartition,state:SchoolNavigation){
+    val inputMode=LocalInputModeManager.current
+    val requester=remember(actor){FocusRequester()}
+    var focused by remember(actor){mutableStateOf(false)}
+    val restore=state.hasCalendarKeyboardReturn(actor)
+    LaunchedEffect(actor,restore,requester){
+        if(restore&&state.consumeCalendarKeyboardReturn(actor)&&model.session?.actor==actor&&
+            model.switchingPersona==null&&inputMode.inputMode==InputMode.Keyboard)requester.requestFocus()
+    }
+    PolishRow(
+        title=stringResource(R.string.school_calendar),
+        trailing={Icon(painterResource(R.drawable.ic_chevron_end),null,tint=MaterialTheme.colorScheme.onSurfaceVariant)},
+        modifier=Modifier.focusRequester(requester).onFocusChanged{focused=it.isFocused}.onPreviewKeyEvent{event->
+            val activates=event.key==Key.Enter||event.key==Key.NumPadEnter||event.key==Key.DirectionCenter||event.key==Key.Spacebar
+            if(!focused||!activates||inputMode.inputMode!=InputMode.Keyboard||
+                model.session?.actor!=actor||model.switchingPersona!=null)false
+            else when(event.type){
+                KeyEventType.KeyDown->true
+                KeyEventType.KeyUp->{state.openCalendarFromKeyboard(actor);true}
+                else->false
+            }
+        },
+        onClick={state.open(WorkspacePage.Calendar)},
+    )
 }
 
 @Composable

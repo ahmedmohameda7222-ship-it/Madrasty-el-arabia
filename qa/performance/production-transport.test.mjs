@@ -232,3 +232,78 @@ test('optional local delivery observation distinguishes abort from forwarding th
     assert.deepEqual(await outcome,[true,"aborted"]);
   }finally{release();if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});}
 });
+
+test("terminal observer waits for full original body and treats a gate-generated fallback as aborted",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"madrasty-terminal-delivery-"));
+  let finishBody,opening;
+  const bodyStarted=new Promise(resolve=>{opening=resolve;});
+  const backend=createServer((req,res)=>{
+    res.writeHead(200);
+    if(req.url==="/slow"){
+      res.write("original ");
+      finishBody=()=>res.end("body");
+      opening();
+    }else res.end("must not be forwarded");
+  });
+  const outcomes=[];
+  let proxy;
+  try{
+    const certs=localCertificates(dir),ca=readFileSync(certs.ca),upstreamPort=await listen(backend);
+    proxy=loopbackProxy({...certs.web,origin:"https://127.0.0.1:4301",upstreamPort,
+      beforeDelivery:async event=>{if(event.url==="/gate-fail")throw Error("synthetic gate failure");},
+      observeCompletedDelivery:(event,stage)=>outcomes.push([event.url,stage]),
+    });
+    await listen(proxy,4301);
+    const slow=get(4301,{ca,path:"/slow"});
+    await bodyStarted;
+    const fallback=await get(4301,{ca,path:"/gate-fail"});
+    assert.equal(fallback.status,504);
+    assert.deepEqual(outcomes,[["/gate-fail","aborted"]]);
+    finishBody();
+    assert.equal((await slow).body,"original body");
+    assert.deepEqual(outcomes,[["/gate-fail","aborted"],["/slow","forwarded"]]);
+  }finally{finishBody?.();if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});}
+});
+
+test("isolated Native playback ACK passes exact original signed-teacher body only once",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"madrasty-voice-ack-"));
+  const path="/api/v1/threads/00000000-0000-0000-0000-000000000001/delivery-acks";
+  const id="00000000-0000-0000-0000-000000000002";
+  const body=JSON.stringify({messageIds:[id]});
+  const forwarded=[];
+  const backend=createServer((req,res)=>{
+    const chunks=[];
+    req.on("data",chunk=>chunks.push(chunk));
+    req.on("end",()=>{
+      forwarded.push(Buffer.concat(chunks).toString());
+      res.writeHead(200);res.end("authoritative");
+    });
+  });
+  let proxy,accepted=0;
+  try{
+    const certs=localCertificates(dir);
+    proxy=loopbackProxy({...certs.web,origin:"https://127.0.0.1:4301",upstreamPort:await listen(backend),
+      isolatedVoiceAck:{
+        endpoint:()=>path,
+        validate:payload=>{
+          assert.deepEqual(payload,{messageIds:[id]});
+          assert.equal(accepted++,0);
+        },
+      },
+    });
+    await listen(proxy,4301);
+    const ca=readFileSync(certs.ca);
+    const send=(input,actor)=>new Promise((resolve,reject)=>{
+      const req=request({hostname:"127.0.0.1",port:4301,ca,path,method:"POST",
+        headers:{"content-type":"application/json","x-school-persona":actor,authorization:"Bearer synthetic"}},res=>{
+        res.resume();res.on("end",()=>resolve(res.statusCode));
+      });
+      req.on("error",reject);req.end(input);
+    });
+    assert.equal(await send(body,"guardian"),400);
+    assert.equal(await send(JSON.stringify({messageIds:[id,id]}),"teacher"),400);
+    assert.equal(await send(body,"teacher"),200);
+    assert.equal(await send(body,"teacher"),400);
+    assert.deepEqual(forwarded,[body]);
+  }finally{if(proxy)await close(proxy);await close(backend);rmSync(dir,{recursive:true,force:true});}
+});

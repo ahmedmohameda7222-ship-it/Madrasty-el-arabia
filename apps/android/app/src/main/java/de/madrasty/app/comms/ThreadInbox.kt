@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import de.madrasty.app.ui.releaseSchoolDrag
 import de.madrasty.app.ui.schoolInboxReveal
@@ -20,7 +21,10 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.DropdownMenu
 import de.madrasty.app.ui.PolishModalSheet
@@ -51,6 +55,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.LaunchedEffect
@@ -159,7 +164,6 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                 else{view=next;refreshError=false}
             }finally{refreshing=false}
         }
-        if(refreshError)Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.generic_error),Modifier.weight(1f));TextButton(onClick={manual++}){Text(stringResource(R.string.retry))}}
         if(actionError)Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
         PullToRefreshBox(
             isRefreshing=refreshing,
@@ -187,6 +191,8 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                 }
             }
         }
+        // A retained-data warning must not shift the list's existing top/scroll anchor.
+        if(refreshError)Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.generic_error),Modifier.weight(1f));TextButton(onClick={manual++}){Text(stringResource(R.string.retry))}}
     }
 }
 
@@ -223,14 +229,33 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                 )
             }
             val actionLabel=stringResource(R.string.chat_actions)
+            // A second finger invalidates this row's touch sequence all the
+            // way through final UP; otherwise combinedClickable can turn the
+            // tail into a normal navigation tap. Single touches and semantic
+            // activation never touch this per-gesture rejection state.
+            val rejectMultiTouch=Modifier.pointerInput(threadId){
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                    var rejected=false
+                    do {
+                        val event=awaitPointerEvent(PointerEventPass.Initial)
+                        if(event.changes.count{it.pressed}>1)rejected=true
+                        if(rejected)event.changes.forEach{it.consume()}
+                    }while(event.changes.any{it.pressed})
+                }
+            }
             Box(Modifier.fillMaxWidth().clipToBounds().then(swipe)){
             if(drag!=0f||menu&&swipedThread==threadId)Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.CenterEnd){
                 Box(Modifier.widthIn(min=96.dp),contentAlignment=Alignment.Center){Text("⋯",Modifier.clearAndSetSemantics{},color=MaterialTheme.colorScheme.onSecondaryContainer)}
             }
-            ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).graphicsLayer{translationX=if(menu&&swipedThread==threadId)towardStart*96.dp.toPx() else drag}.combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{swipedThread=null;actionThread=threadId}}),
+            // The translated foreground owns the gesture, but its two click
+            // targets are siblings: the primary ListItem cannot cover the menu.
+            Row(Modifier.fillMaxWidth().graphicsLayer{translationX=if(menu&&swipedThread==threadId)towardStart*96.dp.toPx() else drag}.then(rejectMultiTouch),
+                verticalAlignment=Alignment.CenterVertically){
+            ListItem(modifier=Modifier.weight(1f).heightIn(min=80.dp).combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{swipedThread=null;actionThread=threadId}}),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
-                supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),maxLines=2,overflow=TextOverflow.Ellipsis)}},
-                leadingContent={ThreadAvatar(thread)},
+                supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=2,overflow=TextOverflow.Ellipsis)}},
+                leadingContent={Box(Modifier.testTag("thread-row-avatar-$threadId")){ThreadAvatar(thread)}},
                 trailingContent={
                     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){
                         thread.string("activityAt")?.let{stamp->
@@ -238,7 +263,7 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                             val date=runCatching{java.time.Instant.parse(stamp).atZone(java.time.ZoneId.systemDefault())}.getOrNull()
                             if(date!=null){
                                 val format=if(date.toLocalDate()==java.time.LocalDate.now())java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT) else java.time.format.DateTimeFormatter.ofPattern("d MMM",locale)
-                                Text(isolate(date.format(format.withLocale(locale))),style=MaterialTheme.typography.labelMedium)
+                                Text(isolate(date.format(format.withLocale(locale))),modifier=Modifier.testTag("thread-row-time-$threadId"),style=MaterialTheme.typography.labelMedium)
                             }
                         }
                         if(thread.optBoolean("pinned")||thread.optBoolean("muted")||thread.optBoolean("archived"))Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -249,20 +274,31 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                         val unread=thread.optInt("unread")
                         if(unread>0){
                             val label=stringResource(R.string.chat_unread)+" "+unread
-                            Badge(Modifier.clearAndSetSemantics{contentDescription=label}){Text(if(unread>99)"99+" else unread.toString())}
-                        }
-                        if(actions!=null)Box{
-                            SchoolIconButton(onClick={swipedThread=null;actionThread=if(menu)null else threadId}){
-                                Text("⋯",Modifier.semantics{contentDescription=actionLabel},style=MaterialTheme.typography.titleLarge)
-                            }
-                            DropdownMenu(expanded=menu,onDismissRequest={swipedThread=null;actionThread=null},modifier=Modifier.widthIn(min=180.dp,max=320.dp)){
-                                for((field,label) in listOf("pinned" to (if(thread.optBoolean("pinned"))R.string.chat_unpin else R.string.chat_pin),"muted" to (if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute),"archived" to (if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive))){
-                                    DropdownMenuItem(modifier=Modifier.heightIn(min=48.dp),text={Text(stringResource(label))},onClick={swipedThread=null;actionThread=null;actions(thread,field,!thread.optBoolean(field))})
-                                }
+                            Badge(Modifier.sizeIn(minWidth=20.dp,minHeight=20.dp).clearAndSetSemantics{contentDescription=label}){
+                                Text(if(unread>99)"99+" else unread.toString(),Modifier.padding(horizontal=4.dp))
                             }
                         }
                     }
                 })
+                if(actions!=null)Box(Modifier.padding(end=8.dp)){
+                            // Material's popup uses a separate window. Resolve
+                            // the app's chosen locale in the owning scope.
+                            val menuActions=listOf(
+                                Triple("pinned",thread.optBoolean("pinned"),stringResource(if(thread.optBoolean("pinned"))R.string.chat_unpin else R.string.chat_pin)),
+                                Triple("muted",thread.optBoolean("muted"),stringResource(if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute)),
+                                Triple("archived",thread.optBoolean("archived"),stringResource(if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive)),
+                            )
+                            SchoolIconButton(modifier=Modifier.testTag("thread-row-actions-$threadId"),
+                                onClick={swipedThread=null;actionThread=if(menu)null else threadId}){
+                                Text("⋯",Modifier.semantics{contentDescription=actionLabel},style=MaterialTheme.typography.titleLarge)
+                            }
+                            DropdownMenu(expanded=menu,onDismissRequest={swipedThread=null;actionThread=null},modifier=Modifier.widthIn(min=180.dp,max=320.dp)){
+                                for((field,selected,label) in menuActions){
+                                    DropdownMenuItem(modifier=Modifier.heightIn(min=48.dp),text={Text(label)},onClick={swipedThread=null;actionThread=null;actions(thread,field,!selected)})
+                                }
+                            }
+                        }
+            }
             }
             HorizontalDivider(Modifier.padding(start=68.dp))
         }

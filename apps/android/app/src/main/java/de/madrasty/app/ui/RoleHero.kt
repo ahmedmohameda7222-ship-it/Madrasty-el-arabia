@@ -37,7 +37,7 @@ fun AdminRoleHero(title:String,detail:String,action:String,highlights:List<Strin
 internal fun GuardianRoleHero(title: String, detail: String, action: String, choices: List<ScopeOption>, selectedId: String,
     choose: (String) -> Unit, onAction: () -> Unit) =
     RoleHeroContent(Persona.Guardian,title,detail,action,emptyList(),false,onAction) {
-        GuardianChildPicker(choices,selectedId,title,choose)
+        GuardianHomeChildPicker(choices,selectedId,title,choose)
     }
 
 @Composable

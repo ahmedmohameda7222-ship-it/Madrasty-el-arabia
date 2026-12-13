@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicRead
@@ -39,7 +41,7 @@ internal fun ReceiptDetails(model: IdentityViewModel, id: String, invoice: (Stri
     var notice by remember { mutableStateOf<Int?>(null) }
     val read = academicRead("/finance/receipts/$id", refresh + model.attendanceNetworkRevision) { model.financeObject(it) }
     FinancePage(R.string.receipt_title, close, compact = model.session?.actor?.persona == Persona.Guardian) {
-        notice?.let { Text(stringResource(it)) }
+        notice?.let { Text(stringResource(it),Modifier.testTag("receipt-operation-result")) }
         AsyncSurface(read) { item ->
             FinancePdfButton(model,"receipts",item.getString("id"),item.getString("receiptNumber"))
             ReceiptDocument(item, invoice)

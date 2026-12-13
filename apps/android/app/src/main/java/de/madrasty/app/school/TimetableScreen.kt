@@ -41,6 +41,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
+import de.madrasty.app.ui.LocalScreenMode
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -67,20 +72,63 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+internal data class CommittedTimetableWeek(val child:String,val date:String)
+
 @Composable
-fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: String?, close: () -> Unit, initialDate:String?=null) {
+internal fun TimetableScreen(
+    model: IdentityViewModel, persona: Persona, initialChild: String?, close: () -> Unit, initialDate:String?=null,
+    retainedWeek:CommittedTimetableWeek?=null, retainWeek:((CommittedTimetableWeek)->Unit)?=null,
+) {
     val language = LocalConfiguration.current.locales[0].language
     var refresh by remember { mutableStateOf(0) }
-    var dateText by rememberSaveable(initialDate) { mutableStateOf(initialDate.orEmpty()) }
-    var date by rememberSaveable(initialDate) { mutableStateOf(initialDate.orEmpty()) }
     var classId by remember { mutableStateOf("") }
     var yearId by remember { mutableStateOf("") }
     var editId by remember { mutableStateOf<String?>(null) }
     var editDate by remember { mutableStateOf<String?>(null) }
     var editor by remember { mutableStateOf(false) }
+    val pageScroll=rememberScrollState()
+    val frameMode=LocalScreenMode.current
+    var occurrenceCallerScroll by remember { mutableStateOf<Int?>(null) }
+    var restoreCallerScroll by remember { mutableStateOf<Int?>(null) }
+    fun traceCaller(stage:String,requested:Int?){
+        if(de.madrasty.app.BuildConfig.APPLICATION_ID=="de.madrasty.app.nativeqa"){
+            android.util.Log.e("MadrastyNativeQA","Timetable anchor $stage requested=$requested "+
+                "value=${pageScroll.value} max=${pageScroll.maxValue} inProgress=${pageScroll.isScrollInProgress}")
+        }
+    }
+    fun closeEditor(){
+        traceCaller("close",occurrenceCallerScroll)
+        restoreCallerScroll=occurrenceCallerScroll
+        occurrenceCallerScroll=null
+        editor=false
+        editId=null
+        editDate=null
+    }
+    LaunchedEffect(editor,restoreCallerScroll){
+        val caller=restoreCallerScroll
+        if(!editor&&caller!=null){
+            // Removing the inline editor also returns the Browse navigation
+            // bar. During that intermediate layout the scroll range is smaller
+            // and an immediate scrollTo permanently clamps the old anchor.
+            // Observe the actual restored range, rather than a fixed sleep.
+            withTimeoutOrNull(1_500) {
+                snapshotFlow {
+                    frameMode?.editing != true && pageScroll.maxValue != Int.MAX_VALUE &&
+                        pageScroll.maxValue >= caller
+                }.first { it }
+            }
+            withFrameNanos{}
+            if(!editor&&restoreCallerScroll==caller){
+                traceCaller("before-scroll",caller)
+                pageScroll.scrollTo(caller.coerceAtMost(pageScroll.maxValue))
+                traceCaller("after-scroll",caller)
+                restoreCallerScroll=null
+            }
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     BackHandler {
-        if (editor) { editor = false; editId = null } else close()
+        if (editor) closeEditor() else close()
     }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh++ }
@@ -92,6 +140,9 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
     val choices=available?.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
     val selection=rememberAuthorizedGuardianChild(choices,initialChild,persona==Persona.Guardian)
     val child=selection.id
+    var date by rememberSaveable(initialDate,child) {
+        mutableStateOf(retainedWeek?.takeIf{it.child==child}?.date ?: initialDate.orEmpty())
+    }
     val adminYears = scheduleRead(if (persona == Persona.Admin) "/school/years" else null,refresh,model::records)
     val activeYear=(adminYears as? AsyncState.Ready)?.content?.firstOrNull { it.getString("state") == "active" }
         ?: (adminYears as? AsyncState.Ready)?.content?.firstOrNull { it.getString("state") != "closed" }
@@ -110,10 +161,11 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
 
     fun openWeek(selected: String) {
         date = selected
-        dateText = selected
+        if(child!=null)retainWeek?.invoke(CommittedTimetableWeek(child,selected))
     }
     fun saved(starts: String?) {
         if (starts != null) openWeek(starts)
+        occurrenceCallerScroll=null
         editId = null
         editDate = null
         editor = false
@@ -121,7 +173,7 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
     }
 
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(pageScroll).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         TextButton(onClick = close) { Text(stringResource(R.string.back)) }
@@ -145,7 +197,7 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
                 if (classes.isEmpty()) Text(if (language=="de") "Keine Klassen" else "لا توجد فصول")
                 classes.forEach { classroom ->
                     val id=classroom.getString("id")
-                    TextButton(onClick={classId=id;date="";dateText=""}) {
+                    TextButton(onClick={classId=id;date=""}) {
                         Text(isolate(classroom.getString("code"))+" · "+
                             isolate(classroom.getString(if(language=="de")"nameDe" else "nameAr"))+" ›")
                     }
@@ -188,18 +240,23 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
                 }
             }
             TextButton(enabled=date.isNotEmpty(),onClick={openWeek("")}){Text(stringResource(R.string.timetable_current))}
-            PolishDateField(R.string.timetable_date,dateText.ifEmpty{monday.orEmpty()}){if(timetableDate(it))openWeek(it)}
+            PolishDateField(R.string.timetable_date,date.ifEmpty{monday.orEmpty()}){if(timetableDate(it))openWeek(it)}
             if (persona == Persona.Admin) {
-                if (classId.isNotEmpty()) TextButton(onClick = { classId = ""; editor=false;editId=null }) { Text(stringResource(R.string.timetable_all_classes)) }
-                TextButton(onClick = { editId = null; editor = !editor }) { Text(stringResource(R.string.timetable_build)) }
+                if (classId.isNotEmpty()) TextButton(onClick = {
+                    occurrenceCallerScroll=null;restoreCallerScroll=null
+                    classId="";editor=false;editId=null;editDate=null
+                }) { Text(stringResource(R.string.timetable_all_classes)) }
+                TextButton(onClick = {
+                    if(editor)closeEditor() else { editId=null;editor=true }
+                }) { Text(stringResource(R.string.timetable_build)) }
                 if (editor) {
                     val slot = editId
-                    if (slot == null) TimetableEditor(model,language,null,null,classId,selectedYear,{ classId = it },::saved){ editor = false }
+                    if (slot == null) TimetableEditor(model,language,null,null,classId,selectedYear,{ classId = it },::saved,::closeEditor)
                     else key(slot) {
                         val detail = scheduleRead("/school/timetable/$slot?date=${editDate.orEmpty()}",refresh,model::timetableObject)
                         AsyncSurface(detail,SkeletonShape.Detail) { record ->
                             key(record.getInt("revision")) {
-                                TimetableEditor(model,language,record,editDate,classId,selectedYear,{ classId = it },::saved){ editor = false; editId = null }
+                                TimetableEditor(model,language,record,editDate,classId,selectedYear,{ classId = it },::saved,::closeEditor)
                             }
                         }
                     }
@@ -207,7 +264,12 @@ fun TimetableScreen(model: IdentityViewModel, persona: Persona, initialChild: St
             }
             AsyncSurface(week,SkeletonShape.Calendar) { data ->
                 WeekRows(data,language,if (persona == Persona.Admin) {
-                    { id,occurrence -> editId = id; editDate = occurrence; editor = true }
+                    { id,occurrence ->
+                        occurrenceCallerScroll=pageScroll.value
+                        traceCaller("open-existing",occurrenceCallerScroll)
+                        restoreCallerScroll=null
+                        editId=id;editDate=occurrence;editor=true
+                    }
                 } else null,guardian=persona==Persona.Guardian)
             }
         }

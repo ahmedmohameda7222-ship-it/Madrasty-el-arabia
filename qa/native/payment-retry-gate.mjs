@@ -6,9 +6,13 @@ const matches=({method,url})=>method==="POST"&&url===endpoint;
 
 // Exact Native QA-only transport: reject one held request before forwarding,
 // forward exactly one identical retry, and hold its authentic response.
-export function createPaymentRetryGate({holdBeforeReject,holdBeforeDelivery}){
+export function createPaymentRetryGate({holdBeforeReject,holdBeforeDelivery,clock=()=>performance.now()}){
   const identities=[];
   let attempts=0,rejected=false,forwarded=false,received,delivered=false,invalid=false;
+  let retryDeadline,delivery="not-attempted";
+  // Keep the entire synthetic response hold below OkHttp's normal read
+  // budget; both beforeDelivery work and emulator acknowledgement count.
+  const budgetMs=8_000;
   return {
     observeIdentity({keySha256,bodySha256}){
       assert.match(keySha256,hash);
@@ -19,7 +23,7 @@ export function createPaymentRetryGate({holdBeforeReject,holdBeforeDelivery}){
       if(!matches(event))return;
       attempts++;
       if(attempts===1){
-        await holdBeforeReject();
+        await holdBeforeReject(clock()+budgetMs);
         rejected=true;
         throw Error("Isolated payment first command rejected before forwarding");
       }
@@ -28,6 +32,7 @@ export function createPaymentRetryGate({holdBeforeReject,holdBeforeDelivery}){
         invalid=true;
         throw Error("Unexpected payment retry or changed receipt command identity");
       }
+      retryDeadline=clock()+budgetMs;
       forwarded=true;
     },
     async beforeDelivery(event){
@@ -37,11 +42,14 @@ export function createPaymentRetryGate({holdBeforeReject,holdBeforeDelivery}){
         throw Error("Expected one genuine successful Native payment retry response");
       }
       received=event;
-      await holdBeforeDelivery();
+      await holdBeforeDelivery(retryDeadline);
     },
     observeDelivery(event,outcome){
-      if(event===received&&outcome==="forwarded")delivered=true;
+      if(event!==received)return;
+      delivery=outcome;
+      if(outcome==="forwarded")delivered=true;
     },
+    diagnostic(){return {attempts,rejected,forwarded,provider201:Boolean(received),delivery};},
     verifyCompleted(){
       assert.ok(!invalid&&rejected&&forwarded&&delivered,"Incomplete exact payment rejection and authentic retry");
       assert.equal(attempts,2,"Expected two browser-independent Android user attempts");

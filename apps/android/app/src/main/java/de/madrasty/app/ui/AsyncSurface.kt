@@ -58,7 +58,7 @@ enum class SkeletonShape(val rows: Int, val rowHeight: Int) {
     Generic(3, 54), List(5, 56), Card(2, 60), Detail(5, 66),
     Home(3, 64), Queue(5, 56), Directory(5, 68), Homework(5, 64), Finance(3, 64),
     Records(5, 64), Roster(5, 64), Calendar(4, 56), Timeline(5, 54), Inbox(5, 80),
-    Media(3, 90), Settings(5, 56)
+    Media(3, 90), Settings(5, 56), Profile(4, 76)
 }
 
 private val LocalSkeletonShape = compositionLocalOf { SkeletonShape.Generic }
@@ -124,6 +124,10 @@ private fun ColdLoad(shape: SkeletonShape) {
 
 @Composable
 private fun SkeletonLayout(shape: SkeletonShape) {
+    if (shape == SkeletonShape.Profile) {
+        ProfileSkeleton(shape)
+        return
+    }
     val avatar = shape in setOf(SkeletonShape.Directory, SkeletonShape.Inbox, SkeletonShape.Roster)
     val value = shape in setOf(SkeletonShape.Inbox, SkeletonShape.Records, SkeletonShape.Queue, SkeletonShape.Roster, SkeletonShape.Homework)
     val tone = MaterialTheme.colorScheme.surfaceVariant
@@ -170,6 +174,42 @@ private fun SkeletonLayout(shape: SkeletonShape) {
     }
 }
 
+// Match the existing Profile identity row and personal facts group, without
+// pretending the pending response contains a name, role or field value.
+@Composable
+private fun ProfileSkeleton(shape: SkeletonShape) {
+    val tone = MaterialTheme.colorScheme.surfaceVariant
+    Column(
+        Modifier.fillMaxWidth().clearAndSetSemantics {},
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(80.dp).background(tone, CircleShape))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SkeletonBar(.85f, 20)
+                SkeletonBar(.55f, 20)
+            }
+        }
+        SkeletonBar(.45f, 20)
+        SkeletonBar(.35f, 24)
+        PolishGroup {
+            repeat(shape.rows) {
+                Column(
+                    Modifier.fillMaxWidth().height(shape.rowHeight.dp).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                ) {
+                    SkeletonBar(.35f, 16)
+                    SkeletonBar(.72f, 24)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SkeletonBar(width: Float, height: Int) {
     Box(Modifier.fillMaxWidth(width).height(height.dp)
@@ -195,7 +235,7 @@ private fun DelayedRefresh(confirmedAt: String?) {
 }
 
 @Composable
-private fun Notice(message: String, actionLabel: String? = null, action: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+internal fun Notice(message: String, actionLabel: String? = null, action: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(16.dp)) {
             Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })

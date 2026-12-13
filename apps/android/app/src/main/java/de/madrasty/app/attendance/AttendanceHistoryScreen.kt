@@ -77,7 +77,7 @@ private val revisionLabels=mapOf(
     "correction" to R.string.history_correction,
     "calendar_cancellation" to R.string.history_calendar_correction,
 )
-private data class HistoryFilters(val from:String="",val to:String="",val status:String="") {
+internal data class HistoryFilters(val from:String="",val to:String="",val status:String="") {
     val valid get()=(from.isEmpty()||timetableDate(from))&&(to.isEmpty()||timetableDate(to))&&
         (from.isEmpty()||to.isEmpty()||from<=to)
     fun query(classId:String?)=buildList {
@@ -139,11 +139,15 @@ fun SupervisorAttendanceScreen(model:IdentityViewModel,initialClass:String?=null
     }
 }
 
+internal data class CommittedAttendanceHistory(val child: String, val period: String, val filters: HistoryFilters)
+
 @Composable
-fun AttendanceHistoryScreen(
+internal fun AttendanceHistoryScreen(
     model:IdentityViewModel,initialChild:String?,classId:String?,initialRow:String?,
     openExcuse:(String,String)->Unit,openThread:(String)->Unit,close:()->Unit,
     initialDate:String?=null,classTitle:String?=null,
+    retainedHistory: CommittedAttendanceHistory? = null, retainHistory: ((CommittedAttendanceHistory) -> Unit)? = null,
+    onMissingInitialChild: (() -> Unit)? = null,
 ) {
     val persona=model.session?.actor?.persona
     val canReadPrivateHistory=persona==Persona.Teacher
@@ -160,8 +164,11 @@ fun AttendanceHistoryScreen(
         val entry=row
         when {
             entry!=null -> key(entry){AttendanceRecordHistory(model,entry)}
-            initialChild!=null -> HistoryChildren(model,child,{child=it}){linked->
-                key(linked){AttendanceHistoryList(model,linked,null,null,{date->openExcuse(linked,date)},openThread)}
+            initialChild!=null -> HistoryChildren(model,child,{child=it},onAllowed={ choices ->
+                if (choices.none { it.id == initialChild }) onMissingInitialChild?.invoke()
+            }){linked->
+                key(linked){AttendanceHistoryList(model,linked,null,null,{date->openExcuse(linked,date)},openThread,
+                    retainedHistory=retainedHistory?.takeIf{it.child==linked}, retainHistory=retainHistory)}
             }
             else -> AttendanceHistoryList(model,null,classId,if(canReadPrivateHistory)({id->row=id})else null,{},openThread,initialDate)
         }
@@ -169,7 +176,9 @@ fun AttendanceHistoryScreen(
 }
 
 @Composable
-private fun HistoryChildren(model:IdentityViewModel,child:String?,pick:(String)->Unit,content:@Composable (String)->Unit){
+private fun HistoryChildren(model:IdentityViewModel,child:String?,pick:(String)->Unit,
+    onAllowed:(List<ScopeOption>)->Unit,content:@Composable (String)->Unit){
+    val reportAllowed by androidx.compose.runtime.rememberUpdatedState(onAllowed)
     var retry by remember{mutableStateOf(0)}
     var values by remember(model.attendanceNetworkRevision){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading())}
     LaunchedEffect(retry,model.attendanceNetworkRevision){
@@ -177,6 +186,7 @@ private fun HistoryChildren(model:IdentityViewModel,child:String?,pick:(String)-
     }
     AsyncSurface(values){children->
         val choices=children.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+        LaunchedEffect(choices){reportAllowed(choices)}
         val selection=rememberAuthorizedGuardianChild(choices,child)
         val active=selection.id
         if(active!=null){
@@ -187,11 +197,19 @@ private fun HistoryChildren(model:IdentityViewModel,child:String?,pick:(String)-
 }
 
 @Composable
-private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:String?,openRow:((String)->Unit)?,openExcuse:(String)->Unit,openThread:(String)->Unit,initialDate:String?=null){
+private fun AttendanceHistoryList(
+    model:IdentityViewModel,child:String?,classId:String?,openRow:((String)->Unit)?,openExcuse:(String)->Unit,
+    openThread:(String)->Unit,initialDate:String?=null,retainedHistory:CommittedAttendanceHistory?=null,
+    retainHistory:((CommittedAttendanceHistory)->Unit)?=null,
+){
     val date=initialDate?.takeIf(::timetableDate).orEmpty()
-    var draft by remember(date){mutableStateOf(HistoryFilters(from=date,to=date))}
-    var active by remember(date){mutableStateOf(HistoryFilters(from=date,to=date))}
-    var period by remember(date){mutableStateOf(if(child!=null&&date.isEmpty())"current_month" else "custom")}
+    var active by remember(child,classId,date){mutableStateOf(retainedHistory?.filters ?: HistoryFilters(from=date,to=date))}
+    var draft by remember(child,classId,date){mutableStateOf(active)}
+    var period by remember(child,classId,date){mutableStateOf(retainedHistory?.period ?: if(child!=null&&date.isEmpty())"current_month" else "custom")}
+    fun commit(filters:HistoryFilters){
+        active=filters
+        if(child!=null)retainHistory?.invoke(CommittedAttendanceHistory(child,period,filters))
+    }
     val path=(if(child==null)"/attendance/history" else "/children/$child/attendance")+"?"+active.query(classId)+(if(child!=null&&(period=="current_month"||(period=="month"&&active.from.isEmpty()&&active.to.isEmpty())))"&period=current_month" else "")
     var retry by remember{mutableStateOf(0)}
     var state by remember(path,model.attendanceNetworkRevision){
@@ -205,15 +223,15 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
         Box{
             TextButton(onClick={menu=true}){Text(modes.first{it.first==period}.second+" ⌄")}
             androidx.compose.material3.DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
-                modes.forEach{(mode,label)->androidx.compose.material3.DropdownMenuItem(text={Text(label)},onClick={period=mode;draft=HistoryFilters(status=draft.status);active=draft;menu=false})}
+                modes.forEach{(mode,label)->androidx.compose.material3.DropdownMenuItem(text={Text(label)},onClick={period=mode;draft=HistoryFilters(status=draft.status);commit(draft);menu=false})}
             }
         }
         if(period=="month")PolishDateField(R.string.history_from,draft.from){value->
-            if(timetableDate(value)){val month=java.time.YearMonth.from(java.time.LocalDate.parse(value));draft=draft.copy(from=month.atDay(1).toString(),to=month.atEndOfMonth().toString());active=draft}
+            if(timetableDate(value)){val month=java.time.YearMonth.from(java.time.LocalDate.parse(value));draft=draft.copy(from=month.atDay(1).toString(),to=month.atEndOfMonth().toString());commit(draft)}
         }
         if(period=="custom"){
-            PolishDateField(R.string.history_from,draft.from){draft=draft.copy(from=it);if(draft.valid)active=draft}
-            PolishDateField(R.string.history_to,draft.to){draft=draft.copy(to=it);if(draft.valid)active=draft}
+            PolishDateField(R.string.history_from,draft.from){draft=draft.copy(from=it);if(draft.valid)commit(draft)}
+            PolishDateField(R.string.history_to,draft.to){draft=draft.copy(to=it);if(draft.valid)commit(draft)}
         }
     } else {
         Field(R.string.history_from,draft.from){draft=draft.copy(from=it.take(10))}
@@ -225,10 +243,10 @@ private fun AttendanceHistoryList(model:IdentityViewModel,child:String?,classId:
             FilterChip(draft.status==status,{draft=draft.copy(status=status)},label={Text(stringResource(label))})
         }
     }
-    if(child==null)TextButton(enabled=draft.valid,onClick={active=draft;retry++}){Text(stringResource(R.string.history_filter))}
+    if(child==null)TextButton(enabled=draft.valid,onClick={commit(draft);retry++}){Text(stringResource(R.string.history_filter))}
     val language=LocalConfiguration.current.locales[0].language
     AsyncSurface(state,SkeletonShape.Records){page->
-        if(child!=null)page.data.summary?.let{summary->FamilyAttendanceSummary(summary,active.status){status->draft=draft.copy(status=status);active=active.copy(status=status)}}
+        if(child!=null)page.data.summary?.let{summary->FamilyAttendanceSummary(summary,active.status){status->draft=draft.copy(status=status);commit(active.copy(status=status))}}
         if(page.data.preliminary.isNotEmpty()){
             Text(stringResource(R.string.history_preliminary),style=MaterialTheme.typography.titleMedium)
             page.data.preliminary.forEach{item->

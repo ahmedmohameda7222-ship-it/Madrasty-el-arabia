@@ -485,6 +485,9 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .class-settings-toggle > summary {cursor:pointer;color:var(--ink);font-weight:600;min-block-size:44px;inline-size:100%;align-content:center;}
 .class-settings-toggle > summary:focus-visible {outline:2px solid var(--focus);outline-offset:2px;}
 .school-shell[data-platform="android"] .class-settings-toggle > summary {min-block-size:48px;}
+/* An existing class uses the disclosure-row minimum, not a standalone action target. */
+.class-settings-toggle > summary[data-class-disclosure="settings"] {min-block-size:52px;}
+.school-shell[data-platform="android"] .class-settings-toggle > summary[data-class-disclosure="settings"] {min-block-size:56px;}
 .class-settings-toggle[open] > summary {margin-block-end:12px;}
 
 /* Admin start: scoped styles; the existing notebook artwork and shell are unchanged. */
@@ -532,6 +535,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 @media(min-width: 48rem) { .admin-start { gap:24px; } .admin-start-panel { padding:18px; } .admin-start-list { padding:0; } }
 
 .admin-start-hero .role-hero-summary { font-size:1.32rem; font-weight:700; line-height:1.25; margin-block:8px 10px; }
+.admin-start-hero .role-hero-summary[data-primary-kpi="true"] { font-size:2.25rem; line-height:2.75rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; padding-block:.3125rem; }
 .admin-start-hero .role-hero-highlights { list-style:none; padding:0; margin:0 0 12px; font-size:.82rem; line-height:1.45; display:grid; gap:4px; }
 .admin-start-hero .role-hero > div { min-inline-size:0; }
 .admin-start-metrics .admin-start-panel { grid-template-rows:auto auto auto; align-content:start; }
@@ -557,7 +561,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-person-row>svg { flex:0 0 24px; color:var(--primary); }
 @media(prefers-reduced-motion:no-preference){.comms-person-row,.comms-segments button{transition:background-color 140ms,transform 120ms}.comms-person-row:not(:disabled):active{background:var(--inset)}}
 
-.comms-inbox-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.comms-thread-row{text-decoration:none;color:var(--ink);min-width:0}.comms-thread-copy{min-width:0;flex:1;display:grid;gap:4px}.comms-thread-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.comms-thread-meta{display:grid;gap:6px;justify-items:end;flex-shrink:0}.comms-thread-meta .notice-count{position:static;background:var(--primary);color:var(--on-primary)}
+.comms-inbox-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.comms-thread-row{text-decoration:none;color:var(--ink);min-width:0}.comms-thread-copy{min-width:0;flex:1;display:grid;gap:4px}.comms-thread-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.comms-thread-meta{display:grid;gap:6px;justify-items:end;flex-shrink:0}.comms-thread-meta .notice-count{position:static;display:inline-grid;place-items:center;box-sizing:border-box;min-inline-size:20px;min-block-size:20px;padding-inline:4px;border-radius:999px;line-height:1;white-space:nowrap;background:var(--primary);color:var(--on-primary)}
 
 .comms-hub{display:grid;gap:12px;min-width:0}.comms-hub-tabs{display:flex;gap:4px;overflow:auto}.comms-hub-tabs a{flex:1;text-align:center;white-space:nowrap;min-height:44px;display:flex;align-items:center;justify-content:center}.comms-hub-tabs a[aria-current="page"]{background:var(--primary);color:var(--on-primary)}.comms-feed-card{padding:14px;display:grid;gap:8px;overflow-wrap:anywhere}.comms-feed-card p{white-space:pre-wrap}.comms-feed-card h3{margin:0}
 
@@ -578,6 +582,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-message[data-own=true][data-next-same=true]{border-end-end-radius:6px}
 .comms-message .comms-gesture-message[data-short-emoji=true]{font-size:28px;line-height:34px}
 .comms-message>.comms-message-quote,.comms-reply-draft{border-inline-start:3px solid var(--primary)}
+.comms-message > .comms-gesture-message:lang(ar):not([data-short-emoji=true]){line-height:1.55}
 .comms-message>.comms-message-quote{display:grid;justify-items:start;gap:2px;max-inline-size:100%;text-align:start;white-space:normal;overflow-wrap:anywhere}
 .comms-quote-preview,.comms-reply-draft>p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .comms-message[data-highlight=true]{outline: 2px solid var(--focus);outline-offset:3px}
@@ -690,6 +695,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-message-footer>.comms-message-actions{min-inline-size:0;max-inline-size:100%}
 .comms-message-footer>.comms-message-actions[open]{flex:1 1 100%}
 .comms-message-footer>.comms-message-actions>summary{inline-size:fit-content;max-inline-size:100%;min-inline-size:44px;min-block-size:44px;justify-content:flex-end;margin-inline-start:auto;list-style:none;padding-inline:0;touch-action:manipulation}
+.school-shell[data-platform="android"] .comms-message-footer>.comms-message-actions>summary{min-inline-size:48px;min-block-size:48px}
 .comms-message-footer>.comms-message-actions>summary::-webkit-details-marker{display:none}
 .comms-message-footer .comms-message-time{min-inline-size:0;text-align:end;overflow-wrap:anywhere;font-size:.75rem}
 .comms-message-footer>.comms-message-actions>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
@@ -834,6 +840,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-profile-header{flex-wrap:wrap;padding-block:8px}.family-profile-header>div{flex:1;min-inline-size:0}.family-profile-header p{margin:4px 0;font-size:.8rem;color:var(--muted)}
 .family-profile-header>.plain-button{min-block-size:44px;font-size:.8rem;padding-inline:8px}
 .family-sub-action{display:block;padding:0 12px 8px;color:var(--primary);font-size:.8rem;min-block-size:44px;align-content:center}
+.school-shell[data-platform="android"] .family-sub-action{min-block-size:48px}
 .family-profile-actions,.family-mode-row{display:flex;flex-wrap:wrap;gap:12px;min-inline-size:0}
 .family-profile-actions>.plain-button,.family-mode-row>.plain-button{flex:1 1 130px;min-inline-size:44px;min-block-size:48px;font-size:.875rem;white-space:normal;overflow-wrap:normal}
 .family-wizard .auth-form,.family-detail-card .auth-form{grid-template-columns:minmax(0,1fr);min-inline-size:0;gap:10px}
@@ -948,8 +955,9 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
   .comms-thread-screen > .comms-thread-toolbar { padding-inline-end:60px; grid-template-columns:44px 36px minmax(0,1fr) 44px; }
 }
 
-/* Directory is a contact picker; a first-message screen owns its own back action. */
-.school-content:has(.comms-directory[data-compose="true"]) > .more-back-link { display:none; }
+/* A selected contact or first-message screen owns its immediate Back.
+   Restore the shell caller only when the actual directory list returns. */
+.school-content:has(.comms-directory:is([data-compose="true"],[data-detail="true"])) > .more-back-link { display:none; }
 .comms-directory .comms-people-group .group-list { gap:0; }
 .comms-directory .comms-people-group .group-list>li { border:0; border-block-end:1px solid var(--rule); border-radius:0; background:transparent; padding:0; }
 .comms-directory .comms-person-row { min-block-size:64px; padding:10px 0; }

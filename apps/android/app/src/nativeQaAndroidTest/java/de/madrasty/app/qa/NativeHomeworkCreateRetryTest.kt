@@ -1,0 +1,231 @@
+package de.madrasty.app.qa
+
+import android.app.Application
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.test.platform.app.InstrumentationRegistry
+import de.madrasty.app.BuildConfig
+import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.SchoolNavigation
+import de.madrasty.app.identity.SchoolWorkspace
+import de.madrasty.app.identity.WorkspacePage
+import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.SchoolTab
+import de.madrasty.app.ui.SchoolTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class NativeHomeworkCreateRetryTest {
+    @get:Rule val compose=createComposeRule()
+    private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
+    private val context get()=instrumentation.targetContext
+
+    private fun appOwnsActiveWindow():Boolean {
+        var focused=false
+        instrumentation.runOnMainSync{
+            focused=android.view.inspector.WindowInspector.getGlobalWindowViews().any{it.hasWindowFocus()}
+        }
+        val root=instrumentation.uiAutomation.rootInActiveWindow
+        try{return focused&&root?.packageName?.toString()==context.packageName}finally{root?.recycle()}
+    }
+
+    private fun capture(stage:String){
+        compose.waitForIdle()
+        instrumentation.waitForIdleSync()
+        compose.waitUntil(8_000){appOwnsActiveWindow()}
+        val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        if(!appOwnsActiveWindow()){
+            bitmap.recycle()
+            error("Unexpected external window obscured Native Homework capture")
+        }
+        val resolver=context.contentResolver
+        val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+            put(MediaStore.Downloads.DISPLAY_NAME,"teacher-de-homework-create-retry-$stage.png")
+            put(MediaStore.Downloads.MIME_TYPE,"image/png")
+            put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
+            put(MediaStore.Downloads.IS_PENDING,1)
+        }))
+        try{
+            requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+            resolver.update(uri,ContentValues().apply{put(MediaStore.Downloads.IS_PENDING,0)},null,null)
+        }finally{bitmap.recycle()}
+    }
+
+    @Test fun uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate(){
+        val args=InstrumentationRegistry.getArguments()
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertEquals("de.madrasty.app.nativeqa",context.packageName)
+        assertEquals("private-file",args.getString("fixtureMode"))
+        assertEquals("homework-create-retry",args.getString("homeworkCreateRetryGate"))
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val email=fixture.getJSONObject("emails").getString("teacher")
+        check(email.matches(Regex("qa-[a-f0-9]{32}\\.teacher@madrasty\\.invalid")))
+        val binding=fixture.getJSONObject("homeworkCreateRetry")
+        val offering=binding.getString("offering").also{check(it.matches(Regex("[a-f0-9-]{36}")))}
+        val day=LocalDate.parse(binding.getString("day"))
+        val title="Synthetische Hausaufgabe zur Wiederholung"
+        val body="Isolierte Aufgabenstellung für den bestätigten Android Schreibvorgang."
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun marker(stage:String)=context.filesDir.resolve("native-qa-homework-create-"+stage)
+        fun mark(stage:String){check(marker(stage).createNewFile())}
+        fun ready(stage:String){compose.waitUntil(20_000){marker(stage).isFile}}
+        fun named(text:String)=hasText(text,substring=false)
+        fun exact(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(15_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher)
+        }
+        fun shown(match:SemanticsMatcher)=exact(match).let{if(!it.isDisplayed())it.performScrollTo();it.assertIsDisplayed()}
+        fun button(text:String)=named(text) and hasClickAction()
+        fun tap(match:SemanticsMatcher)=shown(match).assertIsEnabled().performTouchInput{click()}
+        fun field(text:String)=named(text) and hasSetTextAction()
+        fun step(name:String,block:()->Unit){
+            try{block()}catch(error:Throwable){
+                android.util.Log.e("MadrastyNativeQA","Native Homework create stage="+name+" failure="+error.javaClass.simpleName)
+                throw error
+            }
+        }
+        val display=day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.GERMAN))
+        fun selectDate(label:String){
+            tap(button(label))
+            val inPicker=hasAnyAncestor(isDialog())
+            val textMode=inPicker and hasClickAction() and
+                hasContentDescription("In den Texteingabemodus wechseln",substring=false)
+            exact(textMode).assertIsDisplayed().assertIsEnabled().performClick()
+            val entry=exact(inPicker and hasSetTextAction() and isEnabled()).assertIsDisplayed()
+            // Material shows its own locale-aware delimiters; send only the
+            // original exact day/month/year through the real keyboard editor.
+            val digits=day.format(DateTimeFormatter.ofPattern("ddMMyyyy",Locale.ROOT))
+            entry.performTextReplacement(digits)
+            val choose=inPicker and button("Auswählen")
+            compose.waitUntil(10_000){compose.onAllNodes(choose and isEnabled()).fetchSemanticsNodes().size==1}
+            exact(choose).assertIsDisplayed().assertIsEnabled().performClick()
+            compose.waitUntil(10_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
+            shown(button(label)).assertTextContains(display,substring=true)
+        }
+        val saveLabel=named("Hausaufgabe speichern")
+        val save=saveLabel and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+        val success=named("Gespeichert")
+        val genericError=named("Daten konnten nicht geladen werden")
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Box(Modifier.fillMaxSize()){
+                            model.session?.let{session->key(session.actor){SchoolWorkspace(model,session,nav)}}
+                        }
+                    }
+                }
+            }
+            compose.runOnIdle{model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Teacher,actor.persona)
+            val scope=runBlocking(Dispatchers.Main.immediate){
+                JSONObject(model.schoolRequest("/academics/offerings")).getJSONArray("data")
+            }
+            val exactCourse=(0 until scope.length()).map(scope::getJSONObject).single{it.getString("id")==offering}
+            assertTrue(exactCourse.getBoolean("canPlan"))
+            val course=hasClickAction() and hasText(exactCourse.getString("classNameDe"),substring=true) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+            fun draftHeld(){
+                shown(field("Titel der Hausaufgabe")).assertTextContains(title,substring=false)
+                shown(field("Aufgabenstellung")).assertTextContains(body,substring=false)
+                shown(button("Aufgegeben am")).assertTextContains(display,substring=true)
+                shown(button("Fällig am")).assertTextContains(display,substring=true)
+                compose.onAllNodes(success).assertCountEquals(0)
+                compose.runOnIdle{
+                    assertEquals(WorkspacePage.Homework(),nav.page)
+                    assertEquals(actor,model.session?.actor)
+                }
+            }
+            fun repeatWhileDisabled(){
+                val disabled=shown(save).assertIsNotEnabled().assert(
+                    SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Wird gespeichert"))
+                // Real hit on the actual disabled button, not a semantics click.
+                disabled.performTouchInput{click()}
+                disabled.assertIsNotEnabled()
+                compose.onAllNodes(success).assertCountEquals(0)
+            }
+            step("actual-homework-editor"){
+                tap(button("Mehr") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
+                compose.waitUntil(15_000){nav.tab==SchoolTab.More}
+                tap(button("Hausaufgaben"))
+                compose.waitUntil(15_000){nav.page==WorkspacePage.Homework()}
+                shown(course).let{ if(!it.fetchSemanticsNode().config[SemanticsProperties.Selected])it.performTouchInput{click()} }
+                shown(course).assertIsSelected()
+                tap(button("Hausaufgabe anlegen"))
+                shown(field("Titel der Hausaufgabe")).performTextReplacement(title)
+                shown(field("Aufgabenstellung")).performTextReplacement(body)
+                selectDate("Aufgegeben am")
+                selectDate("Fällig am")
+                draftHeld()
+                shown(save).assertIsEnabled()
+            }
+            step("first-held-does-not-create"){
+                tap(save and isEnabled())
+                ready("held")
+                draftHeld()
+                repeatWhileDisabled()
+                capture("held")
+                mark("reject")
+            }
+            step("rejection-retains-form"){
+                shown(genericError)
+                draftHeld()
+                shown(save).assertIsEnabled()
+                capture("rejected")
+            }
+            step("retry-then-authoritative-held-201"){
+                tap(save and isEnabled())
+                ready("retry-held")
+                draftHeld()
+                repeatWhileDisabled()
+                mark("submit")
+                ready("authoritative")
+                draftHeld()
+                repeatWhileDisabled()
+                mark("deliver")
+            }
+            step("after-delivery-real-saved-detail"){
+                shown(success)
+                shown(named(de.madrasty.app.ui.isolate(title)))
+                shown(named(de.madrasty.app.ui.isolate(body)))
+                compose.onAllNodes(field("Titel der Hausaufgabe")).assertCountEquals(0)
+                mark("finished")
+                capture("confirmed")
+            }
+        }finally{
+            if(model.session!=null){
+                compose.runOnIdle{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+}

@@ -165,7 +165,26 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             await expect(page).toHaveURL(requested.href);
           }
           await go("finance-reports");
-          await expect(page.getByText(s.persona==="admin"?(s.locale==="ar"?"رصيد الخزنة الحالي":"Aktueller Kassenbestand"):(s.locale==="ar"?"المبلغ المتبقي":"Offener Betrag"),{exact:true}).first()).toBeVisible();
+          const primaryLabels=s.persona==="admin"?
+            (s.locale==="ar"?["رصيد الخزنة الحالي","إجمالي المتبقي"]:["Aktueller Kassenbestand","Offen"]):
+            [s.locale==="ar"?"المبلغ المتبقي":"Offener Betrag"];
+          for(const label of primaryLabels){
+            const metric=page.locator("main small").and(page.getByText(label,{exact:true})).locator("..").locator(":scope > strong");
+            await expect(metric).toBeVisible();
+            await expect(metric).toHaveCSS("font-size","36px");
+            await expect(metric).toHaveCSS("font-variant-numeric","tabular-nums");
+            const layout=await metric.evaluate(el=>{
+              const range=document.createRange();range.selectNodeContents(el);
+              const box=el.getBoundingClientRect();
+              const rects=Array.from(range.getClientRects()).filter(rect=>rect.width>0);
+              return {lineHeight:Number.parseFloat(getComputedStyle(el).lineHeight),painted:rects.length>0,
+                fits:rects.every(rect=>rect.left>=box.left-1&&rect.right<=box.right+1),
+                viewport:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+            });
+            expect(layout.lineHeight).toBeCloseTo(44,1);
+            expect(layout.painted&&layout.fits).toBe(true);
+            expect(layout.viewport).toBeLessThanOrEqual(1);
+          }
           await capture(page,prefix+"overview");
           if(s.persona==="admin"&&width===320){
             const advanced=page.getByText(s.locale==="ar"?"تفاصيل الحساب":"Weitere Kennzahlen",{exact:true}).first();

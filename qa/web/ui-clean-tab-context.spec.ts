@@ -1,4 +1,4 @@
-import {mkdir} from "node:fs/promises";
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolFixtures} from "../fixtures/school";
@@ -67,6 +67,8 @@ test("UI-T04-02 actual Guardian cross-tab return keeps the authorized Kinder anc
     await expect(number).toContainText(selected.studentNumber);
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===selected.id);
     await mkdir("qa-artifacts/ui-after",{recursive:true});
+    let measured:{beforeScroll:number;afterScrollDelta:number;afterRowDelta:number;focusRestoredNaturally:boolean}|undefined;
+    let retained:{detailRouteRetained:boolean;committedFilterRetained:boolean}|undefined;
 
     await test.step("Kinder root: restore the authorized child, actual scroll anchor and natural focused ID after Start",async()=>{
       const attendance=main.locator("#child-action-attendance");
@@ -96,6 +98,9 @@ test("UI-T04-02 actual Guardian cross-tab return keeps the authorized Kinder anc
         return Math.max(Math.abs(after.top-before.top),Math.abs(after.rowTop-before.rowTop));
       },"both the shell scroll and the same row's position return without user correction").toBeLessThanOrEqual(2);
       await expect(anchor).toBeInViewport();
+      const settled=await geometry();
+      measured={beforeScroll:before.top,afterScrollDelta:Math.abs(settled.top-before.top),
+        afterRowDelta:Math.abs(settled.rowTop-before.rowTop),focusRestoredNaturally:await anchor.evaluate(node=>node===document.activeElement)};
       await page.screenshot({path:`qa-artifacts/ui-after/clean-tab-context-${adapter}-kinder.png`,animations:"disabled"});
     });
 
@@ -125,9 +130,20 @@ test("UI-T04-02 actual Guardian cross-tab return keeps the authorized Kinder anc
       await expect(period).toHaveValue("custom");
       await expect(date).toHaveValue(from);
       await expect(main.locator(".guardian-attendance-history")).toBeVisible();
+      retained={detailRouteRetained:page.url()===exact,
+        committedFilterRetained:await period.inputValue()==="custom"&&await date.inputValue()===from};
       await page.screenshot({path:`qa-artifacts/ui-after/clean-tab-context-${adapter}-attendance.png`,animations:"disabled"});
     });
-    expect(await authorized()).toEqual(children);
+    const stillAuthorized=await authorized();
+    expect(stillAuthorized).toEqual(children);
+    if(!measured||!retained)throw new Error("Missing required clean-context observations");
+    // Omit account/child IDs, complete URLs, cookies, or names.
+    await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    await writeFile(`qa-artifacts/ui-manifests/clean-tab-context-${adapter}.json`,JSON.stringify({
+      caseId:"UI-T04-02",fixture:"isolated-two-scope-guardian",profile:adapter,...measured,...retained,
+      scopeCount:stillAuthorized.length,sameAuthorizedScope:stillAuthorized.some(child=>child.id===selected.id),
+      writeCount:writes.length,
+    }));
   }finally{
     try{expect(writes,"no same-origin domain write during clean tab restoration").toEqual([]);}
     finally{await school.close();}

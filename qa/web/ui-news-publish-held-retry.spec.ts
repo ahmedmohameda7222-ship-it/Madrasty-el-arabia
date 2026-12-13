@@ -1,5 +1,5 @@
-import {randomUUID} from "node:crypto";
-import {mkdir} from "node:fs/promises";
+import {createHash,randomUUID} from "node:crypto";
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolFixtures} from "../fixtures/school";
@@ -8,6 +8,9 @@ import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_NEWS_PUBLISH_ADAPTER??"android";
+const scope=process.env.QA_V3_NEWS_PUBLISH_SCOPE??"admin-school";
+const teacherClass=scope==="teacher-class";
+
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block"});
 
 function barrier(){
@@ -16,16 +19,34 @@ function barrier(){
   return {wait,release};
 }
 
-test("UI-T05-04 actual News Publish retains the signed draft on rejection and confirms one authoritative retry",async({page,context,browserName})=>{
+test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only one identical retry for eligible families":
+  "UI-T05-04 actual News Publish retains the signed draft on rejection and confirms one authoritative retry",async({page,context,browserName})=>{
   test.setTimeout(110_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
+  expect(["admin-school","teacher-class"]).toContain(scope);
   const school=schoolFixtures(),rejectFirst=barrier(),deliverRetry=barrier();
   try{
     await school.seed();
     const admin=await school.bearer("admin","admin"),guardian=await school.bearer("guardian-de","guardian");
-    await setUpCalendar(school,admin);
+    const {apple,berry,ids}=await setUpCalendar(school,admin);
+    const persona=teacherClass?"teacher":"admin";
+    const writer={token:teacherClass?await school.bearer("teacher","teacher"):admin,persona} as const;
+    const outsider=teacherClass?await school.bearer("guardian-other","guardian"):null;
+    const intended=teacherClass?{kind:"class",classId:apple.id}:{kind:"school"};
+    if(outsider){
+      const options=(await fixtureApi(school,"/school/publishing-options",writer)).payload.data;
+      expect(options.schoolWide).toBe(false);
+      expect(options.classes.find((entry:{id:string})=>entry.id===apple.id)?.canWrite).toBe(true);
+      expect(options.classes.find((entry:{id:string})=>entry.id===berry.id)?.canWrite??false).toBe(false);
+      const children=async(token:string)=>(await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"}))
+        .payload.data.map((entry:{id:string})=>entry.id);
+      const eligible=await children(guardian),other=await children(outsider);
+      expect(eligible.some((id:string)=>[ids.ahmed,ids.omar].includes(id))).toBe(true);
+      expect(other).toContain(ids.other);
+      expect(other.some((id:string)=>[ids.ahmed,ids.omar].includes(id))).toBe(false);
+    }
     await context.addCookies([
-      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:admin,url:localOrigin,
+      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:writer.token,url:localOrigin,
         httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
       {name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,
         secure:performanceProduction,sameSite:"Lax"},
@@ -36,7 +57,7 @@ test("UI-T05-04 actual News Publish retains the signed draft on rejection and co
     };
     await page.goto("/de/school/messages?section=feed");
     await expect(shell).toHaveAttribute("data-platform",adapter);
-    await expect(shell).toHaveAttribute("data-persona","admin");
+    await expect(shell).toHaveAttribute("data-persona",persona);
     await page.getByLabel("Veröffentlichen & verwalten").click();
     await activate(page.getByRole("link",{name:"Neue Neuigkeit",exact:true}));
     const title="QA News "+randomUUID().slice(0,8),body="Synthetische Nachricht für den Veröffentlichungstest.";
@@ -45,9 +66,14 @@ test("UI-T05-04 actual News Publish retains the signed draft on rejection and co
     // remains "Zielgruppe" with every real authorized audience present.
     const audience=page.getByRole("combobox",{name:"Zielgruppe",exact:true});
     await expect(audience).toBeVisible();
-    await expect(audience.locator('option[value="school"]')).toHaveText("Ganze Schule");
-    await audience.selectOption("school");
-    await expect(audience).toHaveValue("school");
+    if(teacherClass){
+      await expect(audience.locator('option[value="school"]')).toHaveCount(0);
+      await expect(audience.locator(`option[value="${berry.id}"]`)).toHaveCount(0);
+      await expect(audience.locator(`option[value="${apple.id}"]`)).toHaveText("QA_A · Klasse A");
+    }else await expect(audience.locator('option[value="school"]')).toHaveText("Ganze Schule");
+    const audienceKey=teacherClass?apple.id:"school";
+    await audience.selectOption(audienceKey);
+    await expect(audience).toHaveValue(audienceKey);
     await page.getByLabel("Titel",{exact:true}).fill(title);
     await page.getByLabel("Text",{exact:true}).fill(body);
     await activate(page.getByRole("button",{name:"Vorschau",exact:true}));
@@ -60,15 +86,25 @@ test("UI-T05-04 actual News Publish retains the signed draft on rejection and co
     expect(draft.state).toBe("draft");
     const path="/api/v1/news/"+draft.id;
     const authoritative=async()=>(
-      await fixtureApi(school,"/news/"+draft.id,{token:admin,persona:"admin"})
+      await fixtureApi(school,"/news/"+draft.id,writer)
     ).payload.data;
-    const guardianMatches=async()=>(
-      (await fixtureApi(school,"/comms/feed?limit=25&locale=de&filter=news",{token:guardian,persona:"guardian"}))
+    const guardianMatches=async(token=guardian)=>(
+      (await fixtureApi(school,"/comms/feed?limit=25&locale=de&filter=news",{token,persona:"guardian"}))
         .payload.data as {title:string}[]
     ).filter(item=>item.title===title);
+    async function visibleTo(count:number){
+      expect(await guardianMatches()).toHaveLength(count);
+      if(!outsider)return;
+      expect(await guardianMatches(outsider)).toHaveLength(0);
+      await fixtureApi(school,"/news/"+draft.id,{token:outsider,persona:"guardian",status:404});
+      const eligibleResult=await fixtureApi(school,"/news/"+draft.id,{token:guardian,persona:"guardian",status:count?200:404});
+      if(count)expect(eligibleResult.payload.data).toMatchObject({
+        id:draft.id,audience:intended,state:"published",copy:{de:{title,body}},revision:draft.revision+1,
+      });
+    }
     const initial=await authoritative();
-    expect(initial).toMatchObject({id:draft.id,state:"draft",revision:draft.revision,copy:{de:{title,body}}});
-    expect(await guardianMatches()).toHaveLength(0);
+    expect(initial).toMatchObject({id:draft.id,state:"draft",revision:draft.revision,audience:intended,copy:{de:{title,body}}});
+    await visibleTo(0);
 
     const attempts:{body:string|null;key:string|undefined}[]=[];
     let providerStatus:number|undefined;
@@ -116,9 +152,13 @@ test("UI-T05-04 actual News Publish retains the signed draft on rejection and co
       else await page.touchscreen.tap(x+width/2,y+height/2);
     };
     await mkdir("qa-artifacts/ui-after",{recursive:true});
-    const capture=(phase:string)=>preview.screenshot({
-      path:`qa-artifacts/ui-after/news-publish-held-retry-${adapter}-${phase}.png`,animations:"disabled",timeout:8000,
-    });
+    const stem=`news-publish-held-retry-${teacherClass?"teacher-class-":""}${adapter}`;
+    const captures:{path:string;sha256:string}[]=[];
+    const capture=async(phase:string)=>{
+      const path=`qa-artifacts/ui-after/${stem}-${phase}.png`;
+      const image=await preview.screenshot({path,animations:"disabled",timeout:8000});
+      captures.push({path,sha256:createHash("sha256").update(image).digest("hex")});
+    };
     await activate(publish);
     await expect.poll(()=>attempts.length).toBe(1);
     expect(attempts[0].key).toMatch(/^[A-Za-z0-9._~-]{1,128}$/);
@@ -126,7 +166,7 @@ test("UI-T05-04 actual News Publish retains the signed draft on rejection and co
     await retain();
     await repeatWhileDisabled();
     expect(await authoritative()).toEqual(initial);
-    expect(await guardianMatches()).toHaveLength(0);
+    await visibleTo(0);
     await capture("held");
     expect(attempts).toHaveLength(1);
 
@@ -136,7 +176,7 @@ test("UI-T05-04 actual News Publish retains the signed draft on rejection and co
     await expect(publish).toBeEnabled();
     await expect(publish).not.toHaveAttribute("aria-busy","true");
     expect(await authoritative()).toEqual(initial);
-    expect(await guardianMatches()).toHaveLength(0);
+    await visibleTo(0);
     await capture("rejected");
 
     const realResponse=page.waitForResponse(response=>new URL(response.url()).pathname===path&&response.request().method()==="PATCH");
@@ -146,17 +186,24 @@ test("UI-T05-04 actual News Publish retains the signed draft on rejection and co
     await retain();
     await repeatWhileDisabled();
     const committed=await authoritative();
-    expect(committed).toMatchObject({id:draft.id,state:"published",revision:draft.revision+1,copy:{de:{title,body}}});
-    expect(await guardianMatches()).toHaveLength(1);
+    expect(committed).toMatchObject({id:draft.id,state:"published",revision:draft.revision+1,audience:intended,copy:{de:{title,body}}});
+    await visibleTo(1);
     expect(attempts).toHaveLength(2);
     deliverRetry.release();
     expect((await realResponse).status()).toBe(200);
     await expect(success).toBeVisible();
     await expect(publish).toHaveCount(0);
     expect(await authoritative()).toEqual(committed);
-    expect(await guardianMatches()).toHaveLength(1);
+    await visibleTo(1);
     expect(attempts).toHaveLength(2);
     await capture("published");
+    await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    await writeFile(`qa-artifacts/ui-manifests/${stem}.json`,JSON.stringify({
+      caseId:"UI-T05-04",fixture:"signed-isolated-publication-retry",adapter,role:scope,
+      attempts:attempts.length,sameAttemptIdentity:attempts[0].key===attempts[1].key&&attempts[0].body===attempts[1].body,
+      firstRejectedBeforeProvider:true,savedDraftRetained:true,providerStatus,authoritativeBeforeDelivery:true,
+      confirmedOnlyAfterDelivery:true,scopedRecipientChecksPassed:true,screenshots:captures,
+    }));
   }finally{
     rejectFirst.release();
     deliverRetry.release();

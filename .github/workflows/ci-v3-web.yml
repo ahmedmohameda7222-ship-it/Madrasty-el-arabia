@@ -6,15 +6,34 @@ on:
         type: string
         default: full
   push:
-    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    branches: [feat/native-ui-v3-implementation-2026-12-12, qa/native-ui-v3-acceptance-closure]
     paths:
       - '.github/workflows/ci-v3-web.yml'
       - 'qa/ci/run-web-lane.mjs'
       - 'qa/ci/run-web-case-cohort.mjs'
       - 'qa/web/ui-calendar-modal-focus-loop.spec.ts'
+      - 'qa/web/ui-calendar-event-publish-held-retry.spec.ts'
       - 'qa/web/ui-clean-tab-context.spec.ts'
+      - 'qa/web/ui-inbox-new-chat-palette.spec.ts'
       - 'qa/web/ui-news-publish-held-retry.spec.ts'
+      - 'qa/web/ui-inbox-unread-count-exact.spec.ts'
       - 'qa/web/ui-finance-summary-network-retry.spec.ts'
+      - 'qa/web/ui-finance-overview-chart.spec.ts'
+      - 'qa/web/ui-finance-overview-chart-d14.spec.ts'
+      - 'qa/web/ui-academic-report-numeric.spec.ts'
+      - 'qa/web/ui-work-queue-numeric.spec.ts'
+      - 'qa/web/ui-comms-ordinary-scroll-wi.spec.ts'
+      - 'qa/web/ui-conversation-menu-edge-profiles.spec.ts'
+      - 'qa/web/ui-browser-microphone-denial.spec.ts'
+      - 'qa/web/ui-class-disclosure-target.spec.ts'
+      - 'qa/web/ui-homework-disclosure-target.spec.ts'
+      - 'qa/web/ui-gradebook-numeric-profiles.spec.ts'
+      - 'qa/web/ui-grade-individual-save-retry.spec.ts'
+      - 'qa/web/ui-homework-create-held-retry.spec.ts'
+      - 'qa/web/ui-invoice-history-disclosure.spec.ts'
+      - 'qa/web/ui-family-import-mapping-edit.spec.ts'
+      - 'qa/support/held-final-action.ts'
+      - 'qa/web/ui-invoice-preview-edit.spec.ts'
       - 'qa/web/ui-payment-held-retry.spec.ts'
       - 'qa/web/ui-message-held-retry-reaction.spec.ts'
       - 'qa/web/ui-family-group-search-clear.spec.ts'
@@ -31,6 +50,7 @@ on:
       - 'apps/web/src/features/school/AdminClassMonitor.tsx'
       - 'apps/web/src/features/school/AdminClassMonitor.module.css'
       - 'qa/web/ui-comms-long-press-intent-profiles.spec.ts'
+      - 'qa/web/ui-comms-long-press-vertical.spec.ts'
       - 'apps/web/src/features/finance/FamilyFinance.tsx'
       - 'qa/web/ui-inbox-archive-semantics.spec.ts'
       - 'qa/web/ui-inbox-context-menu-edge-profiles.spec.ts'
@@ -39,6 +59,8 @@ on:
       - 'qa/ci/web-selection*.mjs'
       - 'qa/ci/web-selection-lock.json'
       - 'qa/ci/trusted-voice-*-lock.json'
+      - 'qa/ci/trusted-message-photo-lock.json'
+      - 'qa/web/ui-message-long-url-media.spec.ts'
       - 'qa/web/ui-native-reference-voice.spec.ts'
       - 'qa/native/run-authenticated.mjs'
       - 'qa/web/ui-native-v3-recovery.spec.ts'
@@ -67,8 +89,11 @@ on:
       - 'qa/web/ui-payer-dirty-exit.spec.ts'
       - 'qa/web/ui-invoice-correction-dirty-exit.spec.ts'
       - 'qa/web/ui-roster-transfer-dirty-exit.spec.ts'
+      - 'qa/web/ui-roster-withdrawal-dirty-exit.spec.ts'
+      - 'qa/web/ui-roster-dirty-action-switch.spec.ts'
       - 'qa/web/ui-class-rollover-dirty-exit.spec.ts'
       - 'qa/web/ui-staff-cancel-geometry.spec.ts'
+      - 'qa/web/ui-staff-search-clear.spec.ts'
       - 'qa/web/ui-class-teacher-dirty-exit.spec.ts'
       - 'qa/web/ui-inbox-search-clear-profiles.spec.ts'
       - 'qa/web/ui-directory-search-clear-profiles.spec.ts'
@@ -81,10 +106,63 @@ on:
       - 'qa/web/ui-populated-inbox-pull.spec.ts'
       - 'qa/web/ui-profile-dirty-exit.spec.ts'
       - 'qa/web/ui-profile-role-guard.spec.ts'
+      - 'qa/web/ui-profile-confirmation-priority.spec.ts'
       - 'qa/web/ui-root-tab-reselection.spec.ts'
       - 'qa/web/ui-detail-tab-reselection.spec.ts'
       - 'qa/web/ui-calendar-preview.spec.ts'
       - 'qa/web/ui-calendar-dirty-modal.spec.ts'
+      - 'qa/web/ui-calendar-desktop-press-feedback.spec.ts'
+      - 'qa/web/ui-calendar-cramped-date-focus.spec.ts'
+      - 'qa/web/ui-signed-voice-playback.spec.ts'
+      - 'qa/native/wi-voice-byte-tap.cjs'
+      - 'qa/web/ui-calendar-remove-confirmation-priority.spec.ts'
+      - 'qa/web/ui-calendar-remove-opener-geometry.spec.ts'
+      - 'qa/web/ui-bank-current-password-proof.spec.ts'
+      - 'qa/web/ui-grade-bulk-save-retry.spec.ts'
+      - 'qa/web/ui-exam-choice-target.spec.ts'
+      - 'qa/web/ui-record-payment-numeric.spec.ts'
+      - 'qa/web/ui-advanced-payment-choice-target.spec.ts'
+      - 'qa/web/ui-payment-confirmation-priority.spec.ts'
+      - 'qa/web/ui-news-dirty-confirmation-priority.spec.ts'
+      - 'qa/web/ui-family-review-consent-target.spec.ts'
+      - 'apps/web/src/features/comms/PublishingConfirmation.module.css'
+      - 'apps/web/src/app/school.css'
+      - 'apps/web/src/ui/RoleHero.tsx'
+      - 'apps/web/src/features/comms/VoiceDraftPreview.tsx'
+      - 'qa/web/ui-header-notification-unread-exact.spec.ts'
+      - 'qa/web/ui-staff-assignment-choice-target.spec.ts'
+      - 'qa/web/ui-receipt-reversal-unapply.spec.ts'
+      - 'qa/fixtures/header-notice-count.ts'
+      - 'qa/web/ui-admin-home-kpi-numeric.spec.ts'
+      - 'qa/web/ui-theme-continuity-first-paint.spec.ts'
+      - 'qa/web/ui-calendar-civil-leap.spec.ts'
+      - 'qa/web/ui-calendar-navigation-hit-targets.spec.ts'
+      - 'qa/web/ui-adaptive-thread-pane.spec.ts'
+      - 'qa/web/ui-adaptive-staff-workspace.spec.ts'
+      - 'qa/web/ui-adaptive-browse-owners.spec.ts'
+      - 'qa/web/ui-composer-cap-and-reflow.spec.ts'
+      - 'qa/web/ui-directory-back-owner.spec.ts'
+      - 'qa/web/ui-inbox-retained-refresh-failure.spec.ts'
+      - 'qa/web/ui-sibling-action-boundary.spec.ts'
+      - 'qa/web/ui-cashbook-numeric-wa.spec.ts'
+      - 'qa/web/ui-guardian-invoice-rendered-typography.spec.ts'
+      - 'qa/web/ui-homework-authorized-empty.spec.ts'
+      - 'qa/web/ui-profile-stale-identity.spec.ts'
+      - 'qa/web/ui-family-finance-empty-states.spec.ts'
+      - 'apps/web/src/features/finance/FamilyFinance.tsx'
+      - 'apps/web/src/features/academics/shared.tsx'
+      - 'apps/web/src/app/school.css'
+      - 'qa/web/ui-admin-workqueue-kpi-change.spec.ts'
+      - 'qa/web/ui-timetable-day-return.spec.ts'
+      - 'qa/web/ui-staff-rendered-typography.spec.ts'
+      - 'qa/web/ui-bank-copy-feedback-lifetime.spec.ts'
+      - 'qa/web/ui-calendar-captions-scale.spec.ts'
+      - 'qa/web/ui-receipt-void-confirm-held.spec.ts'
+      - 'qa/web/ui-header-notification-scope-geometry.spec.ts'
+      - 'qa/web/ui-guardian-attendance-numeric.spec.ts'
+      - 'qa/web/ui-news-withdraw-browser-confirm.spec.ts'
+      - 'qa/web/ui-receipt-partial-refund-held.spec.ts'
+      - 'qa/web/ui-family-import-choice-target.spec.ts'
       - 'qa/web/ui-excuse-dirty-return.spec.ts'
       - 'qa/web/ui-publishing-draft-exit.spec.ts'
       - 'apps/web/src/features/comms/SchoolPublishing.tsx'
@@ -98,11 +176,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   matrix:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_DESKTOP_RETEST' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_DESKTOP_RETEST' || startsWith(github.event.head_commit.message, 'V3_ANDROID_') || startsWith(github.event.head_commit.message, 'V3_COMPILED_') || github.event.head_commit.message == 'V3_WEB_PILOT_ROUTING_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_EVIDENCE_CHECKPOINT')) }}
+    if: ${{ inputs.mode == 'matrix-split-smoke' || !(github.event_name == 'push' && ((github.event.head_commit.message == 'V3_WEB_TRUSTED_CHAT_URL_AND_PHOTO' || github.event.head_commit.message == 'V3_ANDROID_FONT_AND_STOCK_EXACT_REDS') || github.event.head_commit.message == 'V3_WEB_WI_AUDIO_TRUSTED_INPUT_COMPARE' || github.event.head_commit.message == 'V3_CASE_WI_WIRE_AND_NATIVE_FAMILY' || github.event.head_commit.message == 'V3_CASE_NATIVE_ATTENDANCE_SAVE_AND_WI_AUDIO_LOAD' || github.event.head_commit.message == 'V3_CASE_WI_APP_AUDIO_AND_NATIVE_INVOICE' || github.event.head_commit.message == 'V3_ANDROID_G5_RAW_FOUR_TRIALS' || github.event.head_commit.message == 'V3_WEB_KNOWN_VOICE_REALM_ONLY' || github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_DESKTOP_RETEST' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_DESKTOP_RETEST' || startsWith(github.event.head_commit.message, 'V3_ANDROID_') || startsWith(github.event.head_commit.message, 'V3_COMPILED_') || github.event.head_commit.message == 'V3_WEB_PILOT_ROUTING_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_EVIDENCE_CHECKPOINT')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       lanes: ${{ steps.select.outputs.lanes }}
+      lanes_tail: ${{ steps.select.outputs.lanes_tail }}
+      has_tail: ${{ steps.select.outputs.has_tail }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -113,11 +193,228 @@ jobs:
       - id: select
         env:
           PUSH_MARKER: ${{ github.event_name == 'push' && github.event.head_commit.message || '' }}
-          MODE: ${{ inputs.mode || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SCOPE_PILOT') && 'scope' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_EMPTY_PILOT') && 'finance-empty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TEACHER_PROFILES_PILOT') && 'teacher-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GUIDED_SCOPE_PILOT') && 'guided-scope') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CONTACT_REFRESH_PILOT') && 'contact-refresh') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYMENT_BACK_PILOT') && 'payment-back') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CONTACT_GESTURES_PILOT') && 'contact-gestures') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CONTACT_SESSION_PILOT') && 'contact-session') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GUARDIAN_PREFERENCES_PILOT') && 'guardian-preferences') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ADVANCED_PAYMENT_PILOT') && 'advanced-payment') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CURRENT_SESSION_WEBKIT_PILOT') && 'current-session-webkit') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_PILOT') && 'grade-dirty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ATTENDANCE_DIRTY_PILOT') && 'attendance-dirty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SESSION_EXPIRY_PILOT') && 'session-expiry') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ATTENDANCE_PENDING_PILOT') && 'attendance-pending') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_HELD_SCOPE_REVOKE_PILOT') && 'held-scope-revoke') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ROLE_ISOLATION_PILOT') && 'role-isolation') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_EDITOR_PROFILES_PILOT') && 'editor-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYMENT_PROFILES_PILOT') && 'payment-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ATTENDANCE_ADAPTER_ONLY_PILOT') && 'attendance-adapter-only') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYMENT_ADV_PROFILE_PILOT') && 'payment-adv-profiles') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PROFILE_DIRTY_EXIT_PILOT') && 'profile-dirty-exit') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PROFILE_DIRTY_EXIT_MOBILE_PILOT') && 'profile-dirty-exit-mobile') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRTY_PAYMENT_PILOT') && 'payment-dirty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRTY_PAYMENT_GREEN_PILOT') && 'payment-dirty-green') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_BUSY_PILOT') && 'calendar-busy') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PROFILE_BUSY_PILOT') && 'profile-busy') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_BUSY_PILOT') && 'grade-busy') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRTY_PAYMENT_WEBKIT_PILOT') && 'payment-dirty-webkit') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_BUSY_COMPACT_EDITORS_PILOT') && 'busy-compact-editors') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_BUSY_COMPACT_PILOT') && 'grade-busy-compact') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_BUSY_PILOT') && 'grade-individual-busy') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ATTENDANCE_HISTORY_PILOT') && 'attendance-browser-history') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT') && 'grade-individual-compact') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ATTENDANCE_PENDING_ADAPTERS_PILOT') && 'attendance-pending-adapters') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_DAY_BUSY_PILOT') && 'calendar-day-busy') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_DAY_GREEN_PILOT') && 'calendar-day-busy-green') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT') && 'grade-dirty-history') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_LANGUAGE_PILOT') && 'calendar-pending-language') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ROLE_WORKFLOW_EQUIVALENCE_PILOT') && 'role-workflow-equivalence') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PULL_BOUNDARY_PILOT') && 'pull-boundary') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PROFILE_ROLE_GUARD_PILOT') && 'profile-dual-role') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ROOT_RESELECT_PILOT') && 'clean-root-reselect') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_COMPACT_ADMIN_PILOT') && 'finance-compact-admin') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_COMPAT_WEBKIT_PILOT') && 'compat-webkit') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FINANCE_TASK_SHELL_PILOT') && 'finance-task-shell') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PUBLIC_ZOOM_WEBKIT_PILOT') && 'public-sign-in-zoom-webkit') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_HELD_SCOPE_REVOKE_DESKTOP_PILOT') && 'held-scope-revoke-desktop') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SIGN_IN_MOTION_PILOT') && 'sign-in-motion') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DETAIL_RESELECT_PILOT') && 'clean-detail-reselect') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_DIRTY_MODAL_PILOT') && 'calendar-dirty-modal') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_EXCUSE_DRAFT_PILOT') && 'excuse-dirty-return') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_EXCUSE_DRAFT_COMPACT_PILOT') && 'excuse-dirty-return-compact') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PUBLISHING_DIRTY_PILOT') && 'publishing-dirty') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_HOME_PULL_EXCLUSIONS_PILOT') && 'home-pull-exclusions') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PUBLISHING_DIRTY_ALL_PILOT') && 'publishing-dirty-all') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_LEGACY_COMMS_PILOT') && 'legacy-communication') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TASK_PULL_EXCLUSION_PILOT') && 'task-pull-exclusion') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_LEGACY_COMMS_RECONCILE_PILOT') && 'legacy-communication-reconcile') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_POPULATED_INBOX_PULL_PILOT') && 'populated-inbox-pull') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_HOME_AUTH_PULL_PILOT') && 'home-authorized-android-pull') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TASK_PENDING_PULL_PILOT') && 'task-pending-pull') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_HOME_AND_COMMS_RETEST_PILOT') && 'home-comms-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_MORE_AUTH_PULL_PILOT') && 'more-authorized-pull') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_MORE_AUTH_PULL_ANDROID_RETEST') && 'more-authorized-pull-android') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PREFERENCES_VERTICAL_PILOT') && 'preferences-vertical') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ADMISSIONS_DRAFT_LANGUAGE_PILOT') && 'admissions-draft-language') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PREFERENCES_PULL_RETEST') && 'preferences-pull-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRTY_INDEPENDENT_OWNERS_PILOT') && 'dirty-independent-owners') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRTY_INDEPENDENT_OWNERS_RETEST') && 'dirty-independent-owners-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DRAFT_CHROME_AND_FEE_PILOT') && 'draft-chrome-and-fee') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_BANK_HISTORY_RETEST') && 'bank-history-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TARIFF_AND_BANK_MOBILE_RETEST') && 'tariff-and-bank-mobile') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYER_DIRTY_RETEST') && 'payer-dirty-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INVOICE_CORRECTION_DIRTY_PILOT') && 'invoice-correction-dirty-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ROSTER_TRANSFER_DIRTY_PILOT') && 'roster-transfer-dirty-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INVOICE_CORRECTION_DIRTY_RETEST') && 'invoice-correction-dirty-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_ROSTER_TRANSFER_DIRTY_RETEST') && 'roster-transfer-dirty-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CLASS_ROLLOVER_DIRTY_PILOT') && 'class-rollover-dirty-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CLASS_TEACHER_DIRTY_PILOT') && 'class-teacher-dirty-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INBOX_SEARCH_CLEAR_PROFILES_PILOT') && 'inbox-search-clear-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INBOX_SEARCH_CLEAR_WI_WD') && 'inbox-search-clear-wi-wd') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CLASS_ROLLOVER_DIRTY_RETEST') && 'class-rollover-dirty-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CLASS_TEACHER_DIRTY_RETEST') && 'class-teacher-dirty-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_DIRECTORY_AND_CALENDAR_SCOPED_PILOTS') && 'directory-and-calendar-scoped-pilots') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INBOX_AXIS_LOCK_PILOT') && 'inbox-axis-lock-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_NOTICE_DEEPLINK_PILOT') && 'notice-deeplink-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INBOX_REAL_FOCUS_PILOT') && 'inbox-real-focus-pilot') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_STAFF_CANCEL_GEOMETRY_PILOT') && 'staff-cancel-geometry') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_GUARDIAN_NAV_AND_MORE_PULL_RETEST') && 'more-authorized-pull-ios') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_CASE_COHORT_FIRST_BATCH') && 'calendar-navigation-cohort') || ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'V3_CASE_COHORT_RETRY ')) && 'case-cohort-retry') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_CASE_PUBLISH_RETRY_BATCH') && 'news-publish-held-retry') || ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'V3_CASE_PUBLISH_WEB_RETRY ')) && 'news-publish-held-single') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_CASE_PARTIAL_BATCH') && 'mapped-partial-slices') || ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'V3_CASE_PARTIAL_WEB_RETRY ')) && 'mapped-partial-single') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_CASE_MESSAGE_AND_NATIVE_RETEST') && 'message-held-retry') || ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'V3_CASE_MESSAGE_WEB_RETRY ')) && 'message-held-retry-single') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_INBOX_OS_FOCUS_RETEST') && 'inbox-os-focus-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_CASE_CALENDAR_NEWS_RETEST') && 'calendar-news-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_SEARCH_AND_HOLD_GAPS') && 'search-hold-gaps') || ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'V3_WEB_SEARCH_HOLD_RETRY ')) && 'search-hold-single') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_CASE_SUMMARY_AND_CALENDAR_INLINE') && 'finance-summary-retry-only') || ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'V3_WEB_MONITOR_CLEAR_RETRY ')) && 'monitor-clear-single') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_MESSAGE_ARCHIVE_FOCUS_RETEST') && 'message-archive-focus-red') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PARTIAL_FOUR_SCOPES') && 'mapped-four-gaps') || ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'V3_WEB_PARTIAL_FOUR_RETRY ')) && 'mapped-four-single') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_PAYMENT_ADVANCED_RETRY_SCOPES') && 'payment-advanced-held-gaps') || ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'V3_WEB_PAYMENT_ADVANCED_RETRY ')) && 'payment-advanced-held-single') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_WIZARD_AND_SUMMARY_RETRY') && 'wizard-and-summary-retry') || ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'V3_WEB_WIZARD_RETRY ')) && 'wizard-single') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_CALENDAR_PRESS_RETRY') && 'calendar-press-single') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_CASE_CLASS_MONITOR_AND_PROFILE_RETEST') && 'monitor-wa-retest') || ((github.event_name == 'push' && (github.event.head_commit.message == 'V3_CASE_NEW_ACCOUNT_AND_DIRTY_PROFILE_COMPACT' || github.event.head_commit.message == 'V3_WEB_ACCOUNT_SWITCH_PRIVACY_RETRY')) && 'account-switch-exact') || ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'V3_WEB_ACCOUNT_SWITCH_RETRY ')) && 'account-switch-single') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FAMILY_CLEAR_WI_WD_RETRY') && 'family-clear-wi-wd-retry') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_FAMILY_FINANCE_CLEAR_RETEST') && 'family-finance-clear-retest') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_WA_HOLD_AND_FOCUS_DIAGNOSTIC') && 'wa-hold-and-focus-diagnostic') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_WEB_TEACHER_PHONE_VISUAL_POLISH') && 'teacher-phone-visual') || 'shadow') }}
+          MODE: ${{ inputs.mode || '' }}
         shell: bash
         run: |
           set -euo pipefail
+          # Resolve exact push markers in Bash, not one oversized provider expression.
+          if [[ -z "$MODE" ]]; then
+            case "$PUSH_MARKER" in
+              V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
+              V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY) MODE=staff-authority-retest ;;
+              V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS) MODE=incomplete-receipt-adapters ;;
+              V3_CASE_NATIVE_BELL_RECEIPTS_SCOPE_AND_THEME) MODE=native-bell-receipts-scope-and-theme ;;
+              V3_WEB_HEADER_SCOPE_CALENDAR_CAPTIONS_AND_RECEIPT_VOID) MODE=header-scope-calendar-captions-and-receipt-void ;;
+              V3_WEB_FINANCIAL_FINAL_RESPONSE_HOLDS) MODE=financial-final-response-holds ;;
+              V3_CASE_FAMILY_FILTERED_AND_PROFILE_COLD) MODE=family-finance-empty-all ;;
+              V3_WEB_AR_CHAT_LEADING_AND_FINANCE_EMPTY) MODE=family-finance-empty-wa ;;
+              V3_CASE_CHILD_EMPTY_CIVIL_AND_WEB_HOLDS|V3_WEB_AUTHENTIC_PROFILE_LATE_IDENTITY) MODE=profile-stale-identity-only ;;
+              V3_CASE_NATIVE_CIVIL_AND_WEB_HOMEWORK_EMPTY) MODE=homework-signed-empty-only ;;
+              V3_CASE_INVOICE_STACK_AND_NATIVE_EXACT_REDS|V3_CASE_THEME_REAL_COLD_AND_GUARDIAN_TYPE) MODE=guardian-invoice-type-only ;;
+              V3_WEB_CASHBOOK_AND_GUARDIAN_INVOICE_TYPE) MODE=cashbook-and-guardian-invoice-type ;;
+              V3_WEB_INBOX_RETAINED_REFRESH) MODE=inbox-retained-refresh ;;
+              V3_WEB_DIRECTORY_BACK_OWNER) MODE=directory-back-owner ;;
+              V3_WEB_COMPOSER_CAP_AND_REFLOW) MODE=composer-cap ;;
+              V3_WEB_ADAPTIVE_STAFF) MODE=adaptive-staff ;;
+              V3_WEB_ADAPTIVE_BROWSE_OWNERS) MODE=adaptive-browse ;;
+              V3_WEB_ADAPTIVE_THREAD_PANE) MODE=adaptive-thread-pane ;;
+              V3_WEB_FAMILY_PAYER_TARGET_WA) MODE=family-payer-target-wa ;;
+              V3_WEB_SIBLING_BOUNDARY_AND_CALENDAR_CLOSE) MODE=sibling-boundary-and-calendar-close ;;
+              V3_WEB_CALENDAR_NAV_TARGETS) MODE=calendar-nav-targets ;;
+              V3_CASE_CALENDAR_D01_AND_CIVIL_MISSING_WEB) MODE=calendar-civil-missing-web ;;
+              V3_CASE_WEB_NUMERIC_THEME_STAFF_AND_NATIVE_BUSY) MODE=bounded-web-visual-and-numeric-retests ;;
+              V3_CASE_RECEIPT_REVIEW_AND_TIMETABLE_RETURNS) MODE=timetable-day-return-missing-web ;;
+              V3_CASE_WA_CASHBOOK_MOUNTED_KPI_NATIVE_STAFF_FIELDS) MODE=wa-cashbook-and-mounted-kpi ;;
+              V3_CASE_R14_RASTER_IMPORT_BUSY_AND_TIMETABLE) MODE=busy-geometry-and-timetable-day-return ;;
+              V3_WEB_SCOPE_THEME_AND_WORKQUEUE_CHANGE) MODE=scope-theme-and-workqueue-change ;;
+              V3_CASE_NATIVE_ACCOUNT_FEEDBACK_AND_VOICE320) MODE=bank-copy-feedback-lifetime ;;
+              V3_CASE_NATIVE_CALENDAR_CREDENTIAL_AND_STAFF_TYPE) MODE=staff-rendered-type ;;
+              V3_WEB_WI_AUDIO_PASSIVE_OBSERVER) MODE=guardian-math-and-calendar-captions ;;
+              V3_CASE_CALENDAR_CREDENTIAL_AND_ATTENDANCE_RATIO) MODE=guardian-attendance-numeric ;;
+              V3_WEB_SCOPED_DIALOGS_FAMILY_AND_WI_A_B) MODE=scoped-dialogs-and-family ;;
+              V3_CASE_DIALOG_KPI_CREDENTIAL_AND_WI_WAVE) MODE=dialog-and-kpi-retest ;;
+              V3_CASE_ADVANCED_CHOICE_HOME_AND_WI_RETEST) MODE=advanced-choice-home-retest ;;
+              V3_CASE_HEADER_STAFF_AND_FINANCE_CORRECTION) MODE=header-staff-and-finance-correction ;;
+              V3_CASE_HOME_WITHDRAW_BANK_AND_WI_BUTTON) MODE=home-kpi-and-withdraw ;;
+              V3_CASE_CHECKBOX_GRADE_AND_NUMERIC_REMAINDER) MODE=checkbox-grade-and-numeric-remainder ;;
+              V3_CASE_WI_COLD_BADGE_AND_REFUND_NATIVE) MODE=wi-badge-and-web-refund-retest ;;
+              V3_CASE_UNREAD_BADGE_AND_RECEIPT) MODE=unread-badge-and-receipt ;;
+              V3_CASE_CALENDAR_TOUCH_AND_BANK_MOBILE) MODE=calendar-touch-and-bank-mobile ;;
+              V3_WEB_CALENDAR_OPENER_AND_BANK_PROOF) MODE=calendar-opener-and-bank-proof ;;
+              V3_WEB_CLASS_NEWS_AND_UNREAD_EXACT) MODE=class-news-and-unread-exact ;;
+              V3_WEB_CALENDAR_REMOVE_AND_IMPORT_HIT_TARGETS) MODE=calendar-remove-and-import-hit-targets ;;
+              V3_WEB_INDIVIDUAL_GRADE_SAVE_RETRY) MODE=individual-grade-save-retry ;;
+              V3_WEB_ROSTER_ALT_AND_VOICE_WI_DIAGNOSTIC) MODE=roster-direct-switch-wd ;;
+              V3_CASE_ROSTER_AND_HOMEWORK_DATE_GUARDS) MODE=roster-direct-switch-guard ;;
+              V3_CASE_WITHDRAWAL_AND_CONFIRMED_SCOPE_WRITES) MODE=roster-withdrawal-dirty ;;
+              V3_CASE_IMPORT_STATUS_AND_HOMEWORK_FIXTURE) MODE=mapped-import-and-conversation-repair ;;
+              V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY) MODE=mapped-gradebook-numeric-web ;;
+              V3_CASE_VOICE_AND_CONVERSATION_EDGE) MODE=mapped-conversation-menu-edge ;;
+              V3_CASE_SIGNED_REPORT_AND_IMPORT_RECEIPT_RETRY) MODE=mapped-final-import-receipt ;;
+              V3_CASE_A390_GRADE_AND_WD_PRESS_RETEST) MODE=mapped-wd-calendar-press ;;
+              V3_CASE_NATIVE_HOMEWORK_PROFILE_WEB_INVOICE_FINISH) MODE=mapped-final-invoice-issue ;;
+              V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320) MODE=mapped-final-import-receipt ;;
+              V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390) MODE=mapped-profile-homework-retry ;;
+              V3_CASE_PROFILE_CONFIRMATION_PRIORITY_CHECK) MODE=mapped-profile-confirmation-priority ;;
+              V3_WEB_KNOWN_VOICE_AND_CRAMPED_DATE) MODE=mapped-cramped-date ;;
+              V3_WEB_AFTER_ACTIVE_SCOPE_MISSING_PROFILES) MODE=mapped-after-active-scope-missing ;;
+              V3_CASE_CALENDAR_SHAPE_AND_ANDROID_RECOVERY) MODE=mapped-calendar-remove-shape ;;
+              V3_WEB_MICROPHONE_WD_TIMELINE_ONLY) MODE=mapped-wd-microphone-timeline ;;
+              V3_CASE_CALENDAR_DIALOG_AND_NATIVE_MOTION_PROOF) MODE=mapped-calendar-dialog-role-order ;;
+              V3_WEB_STAFF_AND_CHROMIUM_MIC_RETEST) MODE=mapped-staff-chrome-mic-retry ;;
+              V3_CASE_STAFF_D14_MIC_AND_COMPACT_HISTORY) MODE=mapped-staff-d14-chrome-mic ;;
+              V3_CASE_WD_SCROLL_AND_CROSS_TAB_RIPPLE) MODE=mapped-wd-wheel ;;
+              V3_WEB_IMPORT_MAPPING_AND_WI_MIC_RERUN) MODE=mapped-import-and-wi-mic-rerun ;;
+              V3_CASE_D14_REPAIR_WEB_HISTORY_NATIVE_IMPORT) MODE=mapped-d14-detail-history ;;
+              V3_CASE_F14_F15_AND_NEWS_RETEST) MODE=mapped-f14-f15-missing ;;
+              V3_CASE_MICROPHONE_AND_GRADE_RETRY) MODE=browser-microphone-denial ;;
+              V3_CASE_D14_CHART_AND_RIPPLE) MODE=finance-chart-d14 ;;
+              V3_CASE_F15_WEB_AND_NATIVE_INBOX_EVIDENCE) MODE=f15-web-and-wi-scroll ;;
+              V3_CASE_WI_SCROLL_NATIVE_SCOPE_CORRECTIONS) MODE=comms-ordinary-scroll-wi ;;
+              V3_ANDROID_CLASS_NEWS_RETRY) MODE=comms-ordinary-scroll-wi ;;
+              V3_CASE_CLASS_CALENDAR_AND_MIC_DENIAL) MODE=calendar-event-publish-held-retry ;;
+              V3_WEB_WORK_QUEUE_NUMERIC) MODE=work-queue-numeric ;;
+              V3_CASE_AUDIT_CALENDAR_AND_NUMERIC) MODE=calendar-audit-and-numeric-mobile ;;
+              V3_CASE_CLASS_METRICS_AND_DEVICE_CLOCK) MODE=class-disclosure-and-finance-metric ;;
+              V3_WEB_ACADEMIC_REPORT_NUMERIC) MODE=academic-report-numeric ;;
+              V3_CASE_NUMERIC_AND_NATIVE_HOLDS) MODE=academic-report-numeric ;;
+              V3_CASE_TEACHER_RESELECT_AND_INBOX_PALETTE) MODE=inbox-new-chat-palette ;;
+              V3_CASE_NEW_CHAT_AND_SAVED_IMPORT) MODE=inbox-new-chat-palette ;;
+              V3_WEB_SCOPE_PILOT) MODE=scope ;;
+              V3_WEB_FINANCE_EMPTY_PILOT) MODE=finance-empty ;;
+              V3_WEB_TEACHER_PROFILES_PILOT) MODE=teacher-profiles ;;
+              V3_WEB_GUIDED_SCOPE_PILOT) MODE=guided-scope ;;
+              V3_WEB_CONTACT_REFRESH_PILOT) MODE=contact-refresh ;;
+              V3_WEB_PAYMENT_BACK_PILOT) MODE=payment-back ;;
+              V3_WEB_CONTACT_GESTURES_PILOT) MODE=contact-gestures ;;
+              V3_WEB_CONTACT_SESSION_PILOT) MODE=contact-session ;;
+              V3_WEB_GUARDIAN_PREFERENCES_PILOT) MODE=guardian-preferences ;;
+              V3_WEB_ADVANCED_PAYMENT_PILOT) MODE=advanced-payment ;;
+              V3_WEB_CURRENT_SESSION_WEBKIT_PILOT) MODE=current-session-webkit ;;
+              V3_WEB_GRADE_DIRTY_PILOT) MODE=grade-dirty ;;
+              V3_WEB_ATTENDANCE_DIRTY_PILOT) MODE=attendance-dirty ;;
+              V3_WEB_SESSION_EXPIRY_PILOT) MODE=session-expiry ;;
+              V3_WEB_ATTENDANCE_PENDING_PILOT) MODE=attendance-pending ;;
+              V3_WEB_HELD_SCOPE_REVOKE_PILOT) MODE=held-scope-revoke ;;
+              V3_WEB_ROLE_ISOLATION_PILOT) MODE=role-isolation ;;
+              V3_WEB_EDITOR_PROFILES_PILOT) MODE=editor-profiles ;;
+              V3_WEB_PAYMENT_PROFILES_PILOT) MODE=payment-profiles ;;
+              V3_WEB_ATTENDANCE_ADAPTER_ONLY_PILOT) MODE=attendance-adapter-only ;;
+              V3_WEB_PAYMENT_ADV_PROFILE_PILOT) MODE=payment-adv-profiles ;;
+              V3_WEB_PROFILE_DIRTY_EXIT_PILOT) MODE=profile-dirty-exit ;;
+              V3_WEB_PROFILE_DIRTY_EXIT_MOBILE_PILOT) MODE=profile-dirty-exit-mobile ;;
+              V3_WEB_DIRTY_PAYMENT_PILOT) MODE=payment-dirty ;;
+              V3_WEB_DIRTY_PAYMENT_GREEN_PILOT) MODE=payment-dirty-green ;;
+              V3_WEB_CALENDAR_BUSY_PILOT) MODE=calendar-busy ;;
+              V3_WEB_PROFILE_BUSY_PILOT) MODE=profile-busy ;;
+              V3_WEB_GRADE_BUSY_PILOT) MODE=grade-busy ;;
+              V3_WEB_DIRTY_PAYMENT_WEBKIT_PILOT) MODE=payment-dirty-webkit ;;
+              V3_WEB_BUSY_COMPACT_EDITORS_PILOT) MODE=busy-compact-editors ;;
+              V3_WEB_GRADE_BUSY_COMPACT_PILOT) MODE=grade-busy-compact ;;
+              V3_WEB_GRADE_INDIVIDUAL_BUSY_PILOT) MODE=grade-individual-busy ;;
+              V3_WEB_ATTENDANCE_HISTORY_PILOT) MODE=attendance-browser-history ;;
+              V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT) MODE=grade-individual-compact ;;
+              V3_WEB_ATTENDANCE_PENDING_ADAPTERS_PILOT) MODE=attendance-pending-adapters ;;
+              V3_WEB_CALENDAR_DAY_BUSY_PILOT) MODE=calendar-day-busy ;;
+              V3_WEB_CALENDAR_DAY_GREEN_PILOT) MODE=calendar-day-busy-green ;;
+              V3_WEB_GRADE_DIRTY_HISTORY_PILOT) MODE=grade-dirty-history ;;
+              V3_WEB_CALENDAR_LANGUAGE_PILOT) MODE=calendar-pending-language ;;
+              V3_WEB_ROLE_WORKFLOW_EQUIVALENCE_PILOT) MODE=role-workflow-equivalence ;;
+              V3_WEB_PULL_BOUNDARY_PILOT) MODE=pull-boundary ;;
+              V3_WEB_PROFILE_ROLE_GUARD_PILOT) MODE=profile-dual-role ;;
+              V3_WEB_ROOT_RESELECT_PILOT) MODE=clean-root-reselect ;;
+              V3_WEB_FINANCE_COMPACT_ADMIN_PILOT) MODE=finance-compact-admin ;;
+              V3_WEB_COMPAT_WEBKIT_PILOT) MODE=compat-webkit ;;
+              V3_WEB_FINANCE_TASK_SHELL_PILOT) MODE=finance-task-shell ;;
+              V3_WEB_PUBLIC_ZOOM_WEBKIT_PILOT) MODE=public-sign-in-zoom-webkit ;;
+              V3_WEB_HELD_SCOPE_REVOKE_DESKTOP_PILOT) MODE=held-scope-revoke-desktop ;;
+              V3_WEB_SIGN_IN_MOTION_PILOT) MODE=sign-in-motion ;;
+              V3_WEB_DETAIL_RESELECT_PILOT) MODE=clean-detail-reselect ;;
+              V3_WEB_CALENDAR_DIRTY_MODAL_PILOT) MODE=calendar-dirty-modal ;;
+              V3_WEB_EXCUSE_DRAFT_PILOT) MODE=excuse-dirty-return ;;
+              V3_WEB_EXCUSE_DRAFT_COMPACT_PILOT) MODE=excuse-dirty-return-compact ;;
+              V3_WEB_PUBLISHING_DIRTY_PILOT) MODE=publishing-dirty ;;
+              V3_WEB_HOME_PULL_EXCLUSIONS_PILOT) MODE=home-pull-exclusions ;;
+              V3_WEB_PUBLISHING_DIRTY_ALL_PILOT) MODE=publishing-dirty-all ;;
+              V3_WEB_LEGACY_COMMS_PILOT) MODE=legacy-communication ;;
+              V3_WEB_TASK_PULL_EXCLUSION_PILOT) MODE=task-pull-exclusion ;;
+              V3_WEB_LEGACY_COMMS_RECONCILE_PILOT) MODE=legacy-communication-reconcile ;;
+              V3_WEB_POPULATED_INBOX_PULL_PILOT) MODE=populated-inbox-pull ;;
+              V3_WEB_HOME_AUTH_PULL_PILOT) MODE=home-authorized-android-pull ;;
+              V3_WEB_TASK_PENDING_PULL_PILOT) MODE=task-pending-pull ;;
+              V3_WEB_HOME_AND_COMMS_RETEST_PILOT) MODE=home-comms-retest ;;
+              V3_WEB_MORE_AUTH_PULL_PILOT) MODE=more-authorized-pull ;;
+              V3_WEB_MORE_AUTH_PULL_ANDROID_RETEST) MODE=more-authorized-pull-android ;;
+              V3_WEB_PREFERENCES_VERTICAL_PILOT) MODE=preferences-vertical ;;
+              V3_WEB_ADMISSIONS_DRAFT_LANGUAGE_PILOT) MODE=admissions-draft-language ;;
+              V3_WEB_PREFERENCES_PULL_RETEST) MODE=preferences-pull-retest ;;
+              V3_WEB_DIRTY_INDEPENDENT_OWNERS_PILOT) MODE=dirty-independent-owners ;;
+              V3_WEB_DIRTY_INDEPENDENT_OWNERS_RETEST) MODE=dirty-independent-owners-retest ;;
+              V3_WEB_DRAFT_CHROME_AND_FEE_PILOT) MODE=draft-chrome-and-fee ;;
+              V3_WEB_BANK_HISTORY_RETEST) MODE=bank-history-retest ;;
+              V3_WEB_TARIFF_AND_BANK_MOBILE_RETEST) MODE=tariff-and-bank-mobile ;;
+              V3_WEB_PAYER_DIRTY_RETEST) MODE=payer-dirty-retest ;;
+              V3_WEB_INVOICE_CORRECTION_DIRTY_PILOT) MODE=invoice-correction-dirty-pilot ;;
+              V3_WEB_ROSTER_TRANSFER_DIRTY_PILOT) MODE=roster-transfer-dirty-pilot ;;
+              V3_WEB_INVOICE_CORRECTION_DIRTY_RETEST) MODE=invoice-correction-dirty-retest ;;
+              V3_WEB_ROSTER_TRANSFER_DIRTY_RETEST) MODE=roster-transfer-dirty-retest ;;
+              V3_WEB_CLASS_ROLLOVER_DIRTY_PILOT) MODE=class-rollover-dirty-pilot ;;
+              V3_WEB_CLASS_TEACHER_DIRTY_PILOT) MODE=class-teacher-dirty-pilot ;;
+              V3_WEB_INBOX_SEARCH_CLEAR_PROFILES_PILOT) MODE=inbox-search-clear-pilot ;;
+              V3_WEB_INBOX_SEARCH_CLEAR_WI_WD) MODE=inbox-search-clear-wi-wd ;;
+              V3_WEB_CLASS_ROLLOVER_DIRTY_RETEST) MODE=class-rollover-dirty-retest ;;
+              V3_WEB_CLASS_TEACHER_DIRTY_RETEST) MODE=class-teacher-dirty-retest ;;
+              V3_WEB_DIRECTORY_EMPTY_EXACT) MODE=directory-empty-exact ;;
+              V3_WEB_DIRECTORY_AND_CALENDAR_SCOPED_PILOTS) MODE=directory-and-calendar-scoped-pilots ;;
+              V3_WEB_INBOX_AXIS_LOCK_PILOT) MODE=inbox-axis-lock-pilot ;;
+              V3_WEB_NOTICE_DEEPLINK_PILOT) MODE=notice-deeplink-pilot ;;
+              V3_WEB_INBOX_REAL_FOCUS_PILOT) MODE=inbox-real-focus-pilot ;;
+              V3_STAFF_CANCEL_GEOMETRY_PILOT) MODE=staff-cancel-geometry ;;
+              V3_GUARDIAN_NAV_AND_MORE_PULL_RETEST) MODE=more-authorized-pull-ios ;;
+              V3_CASE_COHORT_FIRST_BATCH) MODE=calendar-navigation-cohort ;;
+              V3_CASE_COHORT_RETRY' '*) MODE=case-cohort-retry ;;
+              V3_CASE_PUBLISH_RETRY_BATCH) MODE=news-publish-held-retry ;;
+              V3_CASE_PUBLISH_WEB_RETRY' '*) MODE=news-publish-held-single ;;
+              V3_CASE_PARTIAL_BATCH) MODE=mapped-partial-slices ;;
+              V3_CASE_PARTIAL_WEB_RETRY' '*) MODE=mapped-partial-single ;;
+              V3_CASE_MESSAGE_AND_NATIVE_RETEST) MODE=message-held-retry ;;
+              V3_CASE_MESSAGE_WEB_RETRY' '*) MODE=message-held-retry-single ;;
+              V3_WEB_INBOX_OS_FOCUS_RETEST) MODE=inbox-os-focus-retest ;;
+              V3_CASE_CHART_AND_NATIVE_NAV) MODE=finance-chart-only ;;
+              V3_CASE_CHART_AND_COMMS_RETEST) MODE=finance-chart-only ;;
+              V3_WEB_CALENDAR_AND_INBOX_CLOSURES) MODE=calendar-and-inbox-closures ;;
+              V3_CASE_CALENDAR_NEWS_RETEST) MODE=calendar-news-retest ;;
+              V3_WEB_SEARCH_AND_HOLD_GAPS) MODE=search-hold-gaps ;;
+              V3_WEB_SEARCH_HOLD_RETRY' '*) MODE=search-hold-single ;;
+              V3_CASE_SUMMARY_AND_CALENDAR_INLINE) MODE=finance-summary-retry-only ;;
+              V3_WEB_MONITOR_CLEAR_RETRY' '*) MODE=monitor-clear-single ;;
+              V3_WEB_MESSAGE_ARCHIVE_FOCUS_RETEST) MODE=message-archive-focus-red ;;
+              V3_WEB_PARTIAL_FOUR_SCOPES) MODE=mapped-four-gaps ;;
+              V3_WEB_PARTIAL_FOUR_RETRY' '*) MODE=mapped-four-single ;;
+              V3_WEB_PAYMENT_ADVANCED_RETRY_SCOPES) MODE=payment-advanced-held-gaps ;;
+              V3_WEB_PAYMENT_ADVANCED_RETRY' '*) MODE=payment-advanced-held-single ;;
+              V3_WEB_WIZARD_AND_SUMMARY_RETRY) MODE=wizard-and-summary-retry ;;
+              V3_WEB_WIZARD_RETRY' '*) MODE=wizard-single ;;
+              V3_WEB_CALENDAR_PRESS_RETRY) MODE=calendar-press-single ;;
+              V3_CASE_CLASS_MONITOR_AND_PROFILE_RETEST) MODE=monitor-wa-retest ;;
+              V3_CASE_NEW_ACCOUNT_AND_DIRTY_PROFILE_COMPACT) MODE=account-switch-exact ;;
+              V3_WEB_ACCOUNT_SWITCH_PRIVACY_RETRY) MODE=account-switch-exact ;;
+              V3_WEB_ACCOUNT_SWITCH_RETRY' '*) MODE=account-switch-single ;;
+              V3_WEB_FAMILY_CLEAR_WI_WD_RETRY) MODE=family-clear-wi-wd-retry ;;
+              V3_WEB_FAMILY_FINANCE_CLEAR_RETEST) MODE=family-finance-clear-retest ;;
+              V3_WEB_WA_ACTUAL_VERTICAL_INTENT) MODE=wa-actual-vertical-intent ;;
+              V3_WEB_WA_HOLD_AND_FOCUS_DIAGNOSTIC) MODE=wa-hold-and-focus-diagnostic ;;
+              V3_WEB_TEACHER_PHONE_VISUAL_POLISH) MODE=teacher-phone-visual ;;
+              V3_WEB_TEACHER_PHONE_VISUAL_IOS_RETRY) MODE=teacher-phone-visual-ios-retry ;;
+              V3_WEB_TEACHER_AND_STAFF_CANDIDATE) MODE=teacher-and-staff-candidate ;;
+              *) MODE=shadow ;;
+            esac
+          fi
+          if [[ "$MODE" == shadow && "$PUSH_MARKER" == V3_WEB_MATRIX_SPLIT_SMOKE ]]; then
+            MODE=matrix-split-smoke
+          fi
           case "$MODE" in
+            matrix-split-smoke) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="sign-in-errors-chromium" or .lane=="sign-in-errors-webkit")]} | select(.include|length==2)') ;;
             full) lanes=$(node qa/ci/web-selection.mjs matrix); lanes=$(jq -ce '{include:[.include[] | select(.lane!="contact-gestures-chromium" and .lane!="contact-gestures-webkit" and .lane!="contact-session-chromium" and .lane!="contact-session-webkit" and .lane!="guardian-preferences-chromium" and .lane!="contact-session-webkit-current" and .lane!="contact-refresh-webkit" and .lane!="profile-busy-ios" and .lane!="grade-busy-ios" and .lane!="grade-individual-busy-ios" and .lane!="attendance-browser-history-ios" and .lane!="grade-dirty-history-ios" and .lane!="payment-task-shell-android" and .lane!="payment-task-shell-web" and (.lane|startswith("attendance-editor-replay-")|not) and (.lane|startswith("sign-in-motion-pilot-")|not) and (.lane|startswith("legacy-communication-pilot-")|not))]}' <<< "$lanes") ;;
             profile-dirty-exit-mobile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="profile-dirty-exit-ios" or .lane=="profile-dirty-exit-android")]} | select(.include|length==2)') ;;
             clean-root-reselect) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("clean-root-reselect-"))]} | select(.include|length==3)') ;;
@@ -157,6 +454,8 @@ jobs:
               case "$child" in payment-advanced-held-retry-ios|payment-advanced-held-retry-android|payment-advanced-held-retry-web) ;; *) echo 'Unknown advanced payment retry'; exit 2 ;; esac
               lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce --arg child "$child" '{include:[.include[] | select(.lane==$child)]} | select(.include|length==1)') ;;
             wizard-and-summary-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-native-press-android" or (.lane|test("^(finance-summary-retry|family-wizard-back-resume)-(android|ios|web)$")))]} | select(.include|length==7)') ;;
+            teacher-and-staff-candidate) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="teacher-phone-visual-ios" or (.lane|startswith("staff-cancel-geometry-")))]} | select(.include|length==4)') ;;
+            teacher-phone-visual-ios-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="teacher-phone-visual-ios")]} | select(.include|length==1)') ;;
             teacher-phone-visual) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("teacher-phone-visual-"))]} | select(.include|length==2)') ;;
             calendar-press-single) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-native-press-android")]} | select(.include|length==1)') ;;
             wizard-single)
@@ -175,6 +474,41 @@ jobs:
               case "$child" in family-group-clear-ios|family-group-clear-android|family-group-clear-web|attendance-save-retry-ios|attendance-save-retry-android|attendance-save-retry-web|account-security-mode-ios|account-security-mode-android|account-security-mode-web|admin-home-reduced-motion-ios|admin-home-reduced-motion-android|admin-home-reduced-motion-web) ;; *) echo 'Unknown verified partial scope retry'; exit 2 ;; esac
               lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce --arg child "$child" '{include:[.include[] | select(.lane==$child)]} | select(.include|length==1)') ;;
             family-finance-clear-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("family-finance-clear-"))]} | select(.include|length==3)') ;;
+            class-disclosure-and-finance-metric) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("class-disclosure-target-")) or .lane=="ios-finance-guardian-de-de-390" or .lane=="ios-finance-admin-de-390")]} | select(.include|length==5)') ;;
+            calendar-audit-and-numeric-mobile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="academic-report-numeric-ios" or .lane=="academic-report-numeric-android" or .lane=="calendar-modal-focus-loop-ios")]} | select(.include|length==3)') ;;
+            work-queue-numeric) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("work-queue-numeric-"))]} | select(.include|length==3)') ;;
+            calendar-event-publish-held-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("calendar-event-publish-held-retry-"))]} | select(.include|length==3)') ;;
+            mapped-f14-f15-missing) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(family-import-mapping-edit|invoice-preview-edit|homework-disclosure)-(ios|android|web)$")) or .lane=="comms-ordinary-scroll-wi")]} | select(.include|length==10)') ;;
+            mapped-wd-microphone-timeline) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="browser-microphone-denial-web")]} | select(.include|length==1)') ;;
+            browser-microphone-denial) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^browser-microphone-denial-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            mapped-final-invoice-issue) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^invoice-preview-edit-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            mapped-final-import-receipt) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^family-import-mapping-edit-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            mapped-import-and-wi-mic-rerun) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^family-import-mapping-edit-(ios|android|web)$")) or .lane=="browser-microphone-denial-ios")]} | select(.include|length==4)') ;;
+            mapped-d14-detail-history) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(finance-chart-d14|clean-detail-reselect)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
+            finance-chart-d14) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^finance-chart-d14-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            f15-web-and-wi-scroll) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(homework|invoice-history)-disclosure-(ios|android|web)$")) or .lane=="comms-ordinary-scroll-wi")]} | select(.include|length==7)') ;;
+            mapped-staff-chrome-mic-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(web-staff-clear-(ios|android|web)|browser-microphone-denial-(android|web))$"))]} | select(.include|length==5)') ;;
+            mapped-staff-d14-chrome-mic) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^web-staff-clear-(ios|android|web)$|^browser-microphone-denial-(ios|android|web)$")) or .lane=="finance-chart-d14-web")]} | select(.include|length==7)') ;;
+            mapped-cramped-date) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-cramped-date-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            mapped-profile-homework-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(profile-confirmation-priority|homework-create-held-retry)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
+            mapped-profile-confirmation-priority) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^profile-confirmation-priority-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            calendar-touch-and-bank-mobile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener-(ios|android|web)|bank-current-password-proof-(ios|android))$"))]} | select(.include|length==5)') ;;
+            calendar-opener-and-bank-proof) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener-(ios|android|web)|bank-current-password-proof-web)$"))]} | select(.include|length==4)') ;;
+            calendar-remove-and-import-hit-targets) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener|import-choice-target)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
+            mapped-calendar-remove-shape) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-remove-dialog-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            mapped-after-active-scope-missing) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="after-active-role-isolation-ios" or .lane=="after-active-role-isolation-web")]} | select(.include|length==2)') ;;
+            mapped-calendar-dialog-role-order) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^calendar-remove-dialog-(ios|android|web)$")) or .lane=="after-active-role-isolation-android")]} | select(.include|length==4)') ;;
+            mapped-import-and-conversation-repair) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(family-import-mapping-edit|conversation-menu-edge)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
+            mapped-web-routing-recovery) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-desktop-press-feedback" or (.lane|test("^(family-import-mapping-edit|conversation-menu-edge|gradebook-numeric)-(ios|android|web)$")))]} | select(.include|length==10)') ;;
+            mapped-wd-calendar-press) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-desktop-press-feedback")]} | select(.include|length==1)') ;;
+            mapped-conversation-menu-edge) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^conversation-menu-edge-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            individual-grade-save-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^grade-individual-save-retry-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            mapped-gradebook-numeric-web) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^gradebook-numeric-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            mapped-wd-wheel) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="comms-ordinary-scroll-wd")]} | select(.include|length==1)') ;;
+            comms-ordinary-scroll-wi) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="comms-ordinary-scroll-wi")]} | select(.include|length==1)') ;;
+            academic-report-numeric) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("academic-report-numeric-"))]} | select(.include|length==3)') ;;
+            inbox-new-chat-palette) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("inbox-new-chat-palette-"))]} | select(.include|length==2)') ;;
+            wa-actual-vertical-intent) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-vertical-intent-android")]} | select(.include|length==1)') ;;
             wa-hold-and-focus-diagnostic) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="comms-long-press-intent-android" or .lane=="inbox-real-focus-android-x11")]} | select(.include|length==2)') ;;
             search-hold-gaps) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(family-finance-clear|comms-long-press-intent)-(android|ios|web)$"))]} | select(.include|length==6)') ;;
             search-hold-single)
@@ -189,7 +523,48 @@ jobs:
               child=${PUSH_MARKER#V3_CASE_PARTIAL_WEB_RETRY }
               case "$child" in finance-summary-retry-ios|finance-summary-retry-android|finance-summary-retry-web|payment-held-retry-ios|payment-held-retry-android|payment-held-retry-web|inbox-archive-ios|inbox-archive-android|inbox-archive-web|inbox-menu-edge-ios|inbox-menu-edge-android|inbox-menu-edge-web) ;; *) echo 'Unknown scoped partial retry'; exit 2 ;; esac
               lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce --arg child "$child" '{include:[.include[] | select(.lane==$child)]} | select(.include|length==1)') ;;
+            finance-chart-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^finance-overview-chart-(android|ios|web)$"))]} | select(.include|length==3)') ;;
+            calendar-and-inbox-closures) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-modal-focus-loop|inbox-archive)-(android|ios|web)$"))]} | select(([.include[].lane]|sort)==["calendar-modal-focus-loop-android","calendar-modal-focus-loop-ios","calendar-modal-focus-loop-web","inbox-archive-android","inbox-archive-ios","inbox-archive-web"])') ;;
             calendar-news-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(calendar-modal-focus-loop|news-publish-held-retry)-(android|ios|web)$")) or .lane=="inbox-archive-android" or .lane=="inbox-archive-ios")]} | select(.include|length==8)') ;;
+            staff-authority-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^staff-assignment-choice-target-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            incomplete-receipt-adapters) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(receipt-reversal-unapply-(ios|android)|receipt-partial-refund-held-(ios|web))$"))]} | select(.include|length==4)') ;;
+            native-bell-receipts-scope-and-theme) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(theme-continuity-first-paint|header-notice-scope)-(ios|android|web)$")) or .lane=="payment-confirmation-priority-android")]} | select(.include|length==7)') ;;
+            header-scope-calendar-captions-and-receipt-void) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(header-notice-scope|calendar-captions-scale|receipt-void-held)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
+            financial-final-response-holds) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^final-(invoice-issue|import-commit)-held-(ios|android|web)$"))]} | select(.include|length==6)') ;;
+            family-finance-empty-all) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("family-finance-auth-empty-"))]} | select(.include|length==3)') ;;
+            family-finance-empty-wa) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="family-finance-auth-empty-wa")]} | select(.include|length==1)') ;;
+            profile-stale-identity-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("profile-stale-identity-"))]} | select(.include|length==3)') ;;
+            homework-signed-empty-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("homework-authorized-empty-"))]} | select(.include|length==3)') ;;
+            guardian-invoice-type-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("guardian-invoice-rendered-type-"))]} | select(.include|length==3)') ;;
+            cashbook-and-guardian-invoice-type) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="cashbook-numeric-wa" or (.lane|startswith("guardian-invoice-rendered-type-")))]} | select(.include|length==4)') ;;
+            inbox-retained-refresh) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("inbox-retained-refresh-"))]} | select(.include|length==3)') ;;
+            directory-back-owner) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("directory-back-owner-"))]} | select(.include|length==3)') ;;
+            composer-cap) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("composer-cap-"))]} | select(.include|length==3)') ;;
+            adaptive-staff) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("adaptive-staff-"))]} | select(.include|length==3)') ;;
+            adaptive-browse) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("adaptive-browse-"))]} | select(.include|length==3)') ;;
+            adaptive-thread-pane) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("adaptive-thread-pane-"))]} | select(.include|length==3)') ;;
+            family-payer-target-wa) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="sibling-action-family-android")]} | select(.include|length==1)') ;;
+            sibling-boundary-and-calendar-close) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(sibling-action-(inbox|family)|calendar-nav-target)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
+            calendar-nav-targets) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-nav-target-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            calendar-civil-missing-web) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-civil-leap-(wi|wd)$"))]} | select(.include|length==2)') ;;
+            bounded-web-visual-and-numeric-retests) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("admin-workqueue-kpi-change-")) or .lane=="cashbook-numeric-wa" or .lane=="theme-continuity-first-paint-ios" or .lane=="staff-rendered-type-ios" or .lane=="staff-rendered-type-web")]} | select(.include|length==10)') ;;
+            timetable-day-return-missing-web) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^timetable-day-return-(ios|web)$"))]} | select(.include|length==2)') ;;
+            wa-cashbook-and-mounted-kpi) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("admin-workqueue-kpi-change-")) or .lane=="cashbook-numeric-wa" or .lane=="calendar-civil-leap-wa" or .lane=="staff-rendered-type-ios" or .lane=="staff-rendered-type-web")]} | select(.include|length==10)') ;;
+            busy-geometry-and-timetable-day-return) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("payment-busy-geometry-")) or .lane=="timetable-day-return-android" or .lane=="theme-continuity-first-paint-ios")]} | select(.include|length==8)') ;;
+            scope-theme-and-workqueue-change) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(theme-continuity-first-paint|header-notice-scope|calendar-captions-scale|guardian-attendance-numeric)-(ios|android|web)$|^admin-workqueue-kpi-change-(ios|android|web)-(no-preference|reduce)$"))]} | select(.include|length==18)') ;;
+            bank-copy-feedback-lifetime) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(bank-copy-feedback-lifetime-(android|web)|staff-rendered-type-(ios|android|web))$"))]} | select(.include|length==5)') ;;
+            staff-rendered-type) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("staff-rendered-type-"))]} | select(.include|length==3)') ;;
+            guardian-math-and-calendar-captions) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(guardian-attendance-numeric|calendar-captions-scale)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
+            guardian-attendance-numeric) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("guardian-attendance-numeric-"))]} | select(.include|length==3)') ;;
+            scoped-dialogs-and-family) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(payment-confirmation-priority|news-dirty-confirmation-priority|family-review-choice-target)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
+            dialog-and-kpi-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(payment-confirmation-priority|news-dirty-confirmation-priority|admin-home-kpi-numeric)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
+            advanced-choice-home-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(advanced-payment-choice-target|admin-home-kpi-numeric)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
+            header-staff-and-finance-correction) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^((header-notice-count-exact|staff-assignment-choice-target|record-payment-numeric)-(ios|android|web)|receipt-reversal-unapply-web)$"))]} | select(.include|length==10)') ;;
+            home-kpi-and-withdraw) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(admin-home-kpi-numeric|news-withdraw-browser-confirm)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
+            checkbox-grade-and-numeric-remainder) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(graded-bulk-save-retry|exam-choice-hit-target|record-payment-numeric)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
+            wi-badge-and-web-refund-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(inbox-unread-count-exact-ios|receipt-partial-refund-held-android)$"))]} | select(.include|length==2)') ;;
+            unread-badge-and-receipt) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(inbox-unread-count-exact-(android|web)|inbox-menu-edge-(android|web)|receipt-partial-refund-held-android)$"))]} | select(.include|length==5)') ;;
+            class-news-and-unread-exact) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(news-publish-teacher-class|inbox-unread-count-exact)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             news-publish-held-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("news-publish-held-retry-"))]} | select(.include|length==3)') ;;
             news-publish-held-single)
               child=${PUSH_MARKER#V3_CASE_PUBLISH_WEB_RETRY }
@@ -249,6 +624,9 @@ jobs:
             invoice-correction-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="invoice-correction-dirty-exit-android")]} | select(.include|length==1)') ;;
             invoice-correction-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("invoice-correction-dirty-exit-"))]} | select(.include|length==3)') ;;
             roster-transfer-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="roster-transfer-dirty-exit-android")]} | select(.include|length==1)') ;;
+            roster-direct-switch-guard) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="roster-withdrawal-dirty-exit-web" or (.lane|test("^roster-dirty-action-switch-(ios|android|web)$")))]} | select(.include|length==4)') ;;
+            roster-direct-switch-wd) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="roster-dirty-action-switch-web")]} | select(.include|length==1)') ;;
+            roster-withdrawal-dirty) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^roster-withdrawal-dirty-exit-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             roster-transfer-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("roster-transfer-dirty-exit-"))]} | select(.include|length==3)') ;;
             class-rollover-dirty-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="class-rollover-dirty-exit-android")]} | select(.include|length==1)') ;;
             class-rollover-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("class-rollover-dirty-exit-"))]} | select(.include|length==3)') ;;
@@ -256,6 +634,7 @@ jobs:
             class-teacher-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("class-teacher-dirty-exit-"))]} | select(.include|length==3)') ;;
             inbox-search-clear-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-search-clear-android")]} | select(.include|length==1)') ;;
             inbox-search-clear-wi-wd) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-search-clear-ios" or .lane=="inbox-search-clear-web")]} | select(.include|length==2)') ;;
+            directory-empty-exact) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("directory-search-clear-"))]} | select(.include|length==3)') ;;
             directory-and-calendar-scoped-pilots) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="directory-search-clear-android" or .lane=="calendar-localized-close-android")]} | select(.include|length==2)') ;;
             inbox-axis-lock-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-axis-lock-android")]} | select(.include|length==1)') ;;
             inbox-real-focus-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-real-focus-android")]} | select(.include|length==1)') ;;
@@ -274,7 +653,22 @@ jobs:
             shadow) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="core-chromium" or .lane=="core-webkit" or .lane=="account-recovery" or .lane=="compat-firefox" or .lane=="ios-finance-guardian-de-de-320" or .lane=="guardian-scope-chromium" or .lane=="guardian-scope-webkit" or .lane=="teacher-scope-webkit")]} | select(.include|length==8)') ;;
             *) exit 2 ;;
           esac
-          echo "lanes=$lanes" >> "$GITHUB_OUTPUT"
+          # Preserve the selected lane order/values and never send a job matrix
+          # above GitHub's 256 entries. No scoped pilot may quietly become Full.
+          partition=$(jq -ce --arg mode "$MODE" '
+            .include as $rows | ($rows|length) as $count
+            | select($count>0 and $count<=512)
+            | select(($rows|map(.lane)|unique|length)==$count)
+            | select($mode=="full" or $count<=256)
+            | (if $mode=="matrix-split-smoke" then 1
+               elif $count>256 then (($count+1)/2|floor) else $count end) as $split
+            | {first:{include:$rows[0:$split]},tail:{include:$rows[$split:]}}
+            | select((.first.include|length)>0 and (.first.include|length)<=256 and (.tail.include|length)<=256)
+            | select((.first.include + .tail.include)==$rows)
+          ' <<< "$lanes")
+          echo "lanes=$(jq -c '.first' <<< "$partition")" >> "$GITHUB_OUTPUT"
+          echo "lanes_tail=$(jq -c '.tail' <<< "$partition")" >> "$GITHUB_OUTPUT"
+          echo "has_tail=$(jq -c '.tail.include|length>0' <<< "$partition")" >> "$GITHUB_OUTPUT"
   browser:
     needs: matrix
     runs-on: ubuntu-24.04
@@ -282,7 +676,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.matrix.outputs.lanes) }}
-    steps:
+    steps: &v3_browser_steps
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -338,15 +732,27 @@ jobs:
           path: ${{ runner.temp }}/v3-web-cohort/${{ matrix.lane }}/
           if-no-files-found: error
 
+  browser-tail:
+    # Preserve the leaf display name used by Final's authenticated job verifier.
+    name: browser (${{ matrix.lane }}, ${{ matrix.project }}, ${{ matrix.engine }}, ${{ matrix.artifacts }})
+    needs: matrix
+    if: needs.matrix.outputs.has_tail == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.lanes_tail) }}
+    steps: *v3_browser_steps
+
   trusted-voice:
-    name: Trusted authenticated voice (${{ matrix.browser }}${{ matrix.profile != '' && format(', {0}', matrix.profile) || '' }}${{ matrix.variant == 'discard' && ', discard' || matrix.variant == 'expiry' && ', expiry' || '' }})
-    if: inputs.mode == 'full' || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_DESKTOP_RETEST' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_DESKTOP_RETEST'))
+    name: Trusted authenticated voice (${{ matrix.browser }}${{ matrix.profile != '' && format(', {0}', matrix.profile) || '' }}${{ matrix.variant == 'discard' && ', discard' || matrix.variant == 'expiry' && ', expiry' || matrix.variant == 'playback' && ', playback' || matrix.variant == 'message-photo' && ', message photo' || '' }})
+    if: inputs.mode == 'full' || (github.event_name == 'push' && ((github.event.head_commit.message == 'V3_WEB_TRUSTED_CHAT_URL_AND_PHOTO' || (github.event.head_commit.message == 'V3_ANDROID_FONT_AND_STOCK_EXACT_REDS' || (github.event.head_commit.message == 'V3_CASE_CHILD_EMPTY_CIVIL_AND_WEB_HOLDS' || github.event.head_commit.message == 'V3_WEB_AR_CHAT_LEADING_AND_FINANCE_EMPTY'))) || (github.event.head_commit.message == 'V3_CASE_VOICE_AND_CONVERSATION_EDGE' || github.event.head_commit.message == 'V3_WEB_MATRIX_ROUTING_RECOVERY') || github.event.head_commit.message == 'V3_WEB_WI_AUDIO_TRUSTED_INPUT_COMPARE' || (github.event.head_commit.message == 'V3_CASE_WI_WIRE_AND_NATIVE_FAMILY' || github.event.head_commit.message == 'V3_CASE_WI_COLD_BADGE_AND_REFUND_NATIVE' || github.event.head_commit.message == 'V3_CASE_HOME_WITHDRAW_BANK_AND_WI_BUTTON' || github.event.head_commit.message == 'V3_WEB_WI_AUDIO_PASSIVE_OBSERVER' || github.event.head_commit.message == 'V3_WEB_SCOPED_DIALOGS_FAMILY_AND_WI_A_B' || github.event.head_commit.message == 'V3_CASE_DIALOG_KPI_CREDENTIAL_AND_WI_WAVE' || github.event.head_commit.message == 'V3_CASE_ADVANCED_CHOICE_HOME_AND_WI_RETEST') || github.event.head_commit.message == 'V3_CASE_NATIVE_ATTENDANCE_SAVE_AND_WI_AUDIO_LOAD' || github.event.head_commit.message == 'V3_CASE_WI_APP_AUDIO_AND_NATIVE_INVOICE' || github.event.head_commit.message == 'V3_WEB_ROSTER_ALT_AND_VOICE_WI_DIAGNOSTIC' || github.event.head_commit.message == 'V3_WEB_KNOWN_VOICE_AND_CRAMPED_DATE' || github.event.head_commit.message == 'V3_WEB_KNOWN_VOICE_REALM_ONLY' || github.event.head_commit.message == 'V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320' || github.event.head_commit.message == 'V3_WEB_TRUSTED_VOICE_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' || github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_DESKTOP_RETEST' || github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_DESKTOP_RETEST'))
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.mode == 'full' && '[{"browser":"chromium","profile":""},{"browser":"webkit","profile":""},{"browser":"chromium","profile":"android-web"},{"browser":"chromium","profile":"desktop-web"},{"browser":"webkit","profile":"","variant":"discard"},{"browser":"chromium","profile":"android-web","variant":"discard"},{"browser":"chromium","profile":"desktop-web","variant":"discard"},{"browser":"webkit","profile":"","variant":"expiry"},{"browser":"chromium","profile":"android-web","variant":"expiry"},{"browser":"chromium","profile":"desktop-web","variant":"expiry"}]' || (github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' && '[{"browser":"chromium","profile":"android-web"},{"browser":"chromium","profile":"desktop-web"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' && '[{"browser":"chromium","profile":"desktop-web"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' && '[{"browser":"webkit","profile":""},{"browser":"chromium","profile":"android-web"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_DESKTOP_RETEST' && '[{"browser":"chromium","profile":"desktop-web","variant":"discard"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_DESKTOP_RETEST' && '[{"browser":"chromium","profile":"desktop-web","variant":"expiry"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' && '[{"browser":"chromium","profile":"android-web","variant":"expiry"},{"browser":"chromium","profile":"desktop-web","variant":"expiry"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' && '[{"browser":"webkit","profile":"","variant":"expiry"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' && '[{"browser":"webkit","profile":"","variant":"discard"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' && '[{"browser":"webkit","profile":"","variant":"discard"},{"browser":"chromium","profile":"android-web","variant":"discard"},{"browser":"chromium","profile":"desktop-web","variant":"discard"}]') || '[{"browser":"webkit","profile":""}]') }}
+        include: ${{ fromJSON(((github.event.head_commit.message == 'V3_WEB_TRUSTED_CHAT_URL_AND_PHOTO' || (github.event.head_commit.message == 'V3_ANDROID_FONT_AND_STOCK_EXACT_REDS' || (github.event.head_commit.message == 'V3_CASE_CHILD_EMPTY_CIVIL_AND_WEB_HOLDS' || github.event.head_commit.message == 'V3_WEB_AR_CHAT_LEADING_AND_FINANCE_EMPTY'))) && '[{"browser":"webkit","profile":"","variant":"message-photo"},{"browser":"chromium","profile":"android-web","variant":"message-photo"},{"browser":"chromium","profile":"desktop-web","variant":"message-photo"}]') || inputs.mode == 'full' && '[{"browser":"chromium","profile":""},{"browser":"webkit","profile":""},{"browser":"chromium","profile":"android-web"},{"browser":"chromium","profile":"desktop-web"},{"browser":"webkit","profile":"","variant":"discard"},{"browser":"chromium","profile":"android-web","variant":"discard"},{"browser":"chromium","profile":"desktop-web","variant":"discard"},{"browser":"webkit","profile":"","variant":"expiry"},{"browser":"chromium","profile":"android-web","variant":"expiry"},{"browser":"chromium","profile":"desktop-web","variant":"expiry"},{"browser":"webkit","profile":"","variant":"playback"},{"browser":"chromium","profile":"android-web","variant":"playback"},{"browser":"chromium","profile":"desktop-web","variant":"playback"}]' || ((github.event.head_commit.message == 'V3_WEB_WI_AUDIO_TRUSTED_INPUT_COMPARE' || (github.event.head_commit.message == 'V3_CASE_WI_WIRE_AND_NATIVE_FAMILY' || github.event.head_commit.message == 'V3_CASE_WI_COLD_BADGE_AND_REFUND_NATIVE' || github.event.head_commit.message == 'V3_CASE_HOME_WITHDRAW_BANK_AND_WI_BUTTON' || github.event.head_commit.message == 'V3_WEB_WI_AUDIO_PASSIVE_OBSERVER' || github.event.head_commit.message == 'V3_WEB_SCOPED_DIALOGS_FAMILY_AND_WI_A_B' || github.event.head_commit.message == 'V3_CASE_DIALOG_KPI_CREDENTIAL_AND_WI_WAVE' || github.event.head_commit.message == 'V3_CASE_ADVANCED_CHOICE_HOME_AND_WI_RETEST') || github.event.head_commit.message == 'V3_CASE_NATIVE_ATTENDANCE_SAVE_AND_WI_AUDIO_LOAD' || github.event.head_commit.message == 'V3_CASE_WI_APP_AUDIO_AND_NATIVE_INVOICE' || github.event.head_commit.message == 'V3_WEB_ROSTER_ALT_AND_VOICE_WI_DIAGNOSTIC') && '[{"browser":"webkit","profile":"","variant":"playback"}]') || ((github.event.head_commit.message == 'V3_CASE_VOICE_AND_CONVERSATION_EDGE' || github.event.head_commit.message == 'V3_WEB_MATRIX_ROUTING_RECOVERY') && '[{"browser":"webkit","profile":"","variant":"playback"},{"browser":"chromium","profile":"android-web","variant":"playback"}]') || ((github.event.head_commit.message == 'V3_WEB_KNOWN_VOICE_AND_CRAMPED_DATE' || github.event.head_commit.message == 'V3_WEB_KNOWN_VOICE_REALM_ONLY' || github.event.head_commit.message == 'V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320') && '[{"browser":"webkit","profile":"","variant":"playback"},{"browser":"chromium","profile":"android-web","variant":"playback"},{"browser":"chromium","profile":"desktop-web","variant":"playback"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_PROFILES_PILOT' && '[{"browser":"chromium","profile":"android-web"},{"browser":"chromium","profile":"desktop-web"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DESKTOP_PILOT' && '[{"browser":"chromium","profile":"desktop-web"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_OPTIONS_COMPACT_PILOT' && '[{"browser":"webkit","profile":""},{"browser":"chromium","profile":"android-web"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_DESKTOP_RETEST' && '[{"browser":"chromium","profile":"desktop-web","variant":"discard"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_DESKTOP_RETEST' && '[{"browser":"chromium","profile":"desktop-web","variant":"expiry"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_ADAPTERS_PILOT' && '[{"browser":"chromium","profile":"android-web","variant":"expiry"},{"browser":"chromium","profile":"desktop-web","variant":"expiry"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_EXPIRY_PILOT' && '[{"browser":"webkit","profile":"","variant":"expiry"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' && '[{"browser":"webkit","profile":"","variant":"discard"}]') || (github.event.head_commit.message == 'V3_WEB_VOICE_DISCARD_PILOT' && '[{"browser":"webkit","profile":"","variant":"discard"},{"browser":"chromium","profile":"android-web","variant":"discard"},{"browser":"chromium","profile":"desktop-web","variant":"discard"}]') || '[{"browser":"webkit","profile":""}]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -378,15 +784,24 @@ jobs:
           QA_NATIVE_VOICE_BROWSER: ${{ matrix.browser }}
           QA_NATIVE_VOICE_PROFILE: ${{ matrix.profile }}
           QA_V3_CI_VOICE_EVIDENCE: '1'
-          QA_NATIVE_V3_UPLOAD_BACK: '1'
+          QA_NATIVE_V3_UPLOAD_BACK: ${{ matrix.variant != 'message-photo' && '1' || '' }}
+          QA_V3_WEB_TRUSTED_MESSAGE_PHOTO: ${{ matrix.variant == 'message-photo' && '1' || '' }}
           QA_NATIVE_V3_UPLOAD_DISCARD: ${{ matrix.variant == 'discard' && '1' || '' }}
+          QA_V3_WI_AUDIO_WIRE: ${{ (github.event.head_commit.message == 'V3_CASE_WI_WIRE_AND_NATIVE_FAMILY' || github.event.head_commit.message == 'V3_CASE_WI_COLD_BADGE_AND_REFUND_NATIVE' || github.event.head_commit.message == 'V3_CASE_HOME_WITHDRAW_BANK_AND_WI_BUTTON' || github.event.head_commit.message == 'V3_WEB_WI_AUDIO_PASSIVE_OBSERVER' || github.event.head_commit.message == 'V3_WEB_SCOPED_DIALOGS_FAMILY_AND_WI_A_B' || github.event.head_commit.message == 'V3_CASE_DIALOG_KPI_CREDENTIAL_AND_WI_WAVE') && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
+          QA_V3_WI_APP_BUTTON_CAPTURE: ${{ github.event.head_commit.message == 'V3_CASE_HOME_WITHDRAW_BANK_AND_WI_BUTTON' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
+          QA_V3_WI_RETEST_ORACLE_ONLY: ${{ github.event.head_commit.message == 'V3_CASE_ADVANCED_CHOICE_HOME_AND_WI_RETEST' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
+          QA_V3_WI_DELAY_WAVE_ONLY: ${{ github.event.head_commit.message == 'V3_CASE_DIALOG_KPI_CREDENTIAL_AND_WI_WAVE' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
+          QA_V3_WI_PASSIVE_STARTUP: ${{ (inputs.mode == 'full' || github.event.head_commit.message == 'V3_WEB_WI_AUDIO_PASSIVE_OBSERVER') && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
+          QA_V3_WI_COMPARE_STARTUP: ${{ github.event.head_commit.message == 'V3_WEB_WI_AUDIO_PASSIVE_OBSERVER' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
+          QA_V3_WI_COMPARE_WAVE_DELAY: ${{ github.event.head_commit.message == 'V3_WEB_SCOPED_DIALOGS_FAMILY_AND_WI_A_B' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
+          QA_NATIVE_V3_VOICE_PLAYBACK: ${{ matrix.variant == 'playback' && '1' || '' }}
           QA_NATIVE_V3_UPLOAD_EXPIRY: ${{ matrix.variant == 'expiry' && '1' || '' }}
           QA_SCREENSHOTS_ONLY: '1'
         run: node qa/native/run-authenticated.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v3-web-trusted-voice-${{ matrix.browser }}${{ matrix.profile != '' && format('-{0}', matrix.profile) || '' }}${{ matrix.variant == 'discard' && '-discard' || matrix.variant == 'expiry' && '-expiry' || '' }}
+          name: v3-web-trusted-voice-${{ matrix.browser }}${{ matrix.profile != '' && format('-{0}', matrix.profile) || '' }}${{ matrix.variant == 'discard' && '-discard' || matrix.variant == 'expiry' && '-expiry' || matrix.variant == 'playback' && '-playback' || matrix.variant == 'message-photo' && '-message-photo' || '' }}
           path: ${{ runner.temp }}/native-reference-voice-https
           if-no-files-found: error
           retention-days: 7

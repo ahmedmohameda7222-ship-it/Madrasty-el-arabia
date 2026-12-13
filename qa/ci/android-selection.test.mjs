@@ -1,8 +1,10 @@
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {test} from 'node:test';
-import {nativeJourneys} from '../native/native-shards.mjs';
+import {nativeJourneys,optionalNativeJourneys} from '../native/native-shards.mjs';
 import {androidMatrix,getOrdinaryJourney} from './android-selection.mjs';
 
 test('Android exact native matrix preserves all authorized methods at 320 and 390',()=>{
@@ -29,7 +31,7 @@ test('Android shadow compiles ordinary APKs once and verifies exact emulator met
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
   assert.deepEqual(workflow.permissions,{contents:'read'});
-  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12']);
+  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12','qa/native-ui-v3-acceptance-closure']);
   assert.equal(workflow.concurrency['cancel-in-progress'],false);
   const jobs=workflow.jobs;
   assert.ok(jobs['ordinary-emulator'].needs.includes('ordinary-apks'));
@@ -182,7 +184,7 @@ test('full Android preserves all authentic journeys and adds exactly both distin
   const advanced=androidMatrix('advanced-payment').include;
   assert.deepEqual(advanced.map(row=>row.width),[320,390]);
   assert.ok(advanced.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='advanced-payment'));
-  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...['partial-auth-payment-320','partial-auth-payment-390','partial-auth-inbox-320','partial-auth-inbox-390'].flatMap(id=>androidMatrix(id).include),...['late-auth-contact-text-320','late-auth-contact-text-390'].flatMap(id=>androidMatrix(id).include),...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('individual-grade-save-retry').include,...androidMatrix('finance-summary-recovery').include,...androidMatrix('release-version-state').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('calendar-inline').include,...androidMatrix('publication-retry').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include,...androidMatrix('native-bank-dirty').include,...androidMatrix('native-directory-search').include,...androidMatrix('native-staff-search').include,...androidMatrix('native-canonical-exam').include,...androidMatrix('native-staff-cancel-geometry').include,...androidMatrix('native-guardian-clean-browse').include,...androidMatrix('native-report-revocation').include]);
+  assert.deepEqual(androidMatrix('authenticated-full').include,[...androidMatrix('authenticated').include,...advanced,...['partial-auth-payment-320','partial-auth-payment-390','advanced-payment-retry-both','partial-auth-inbox-320','partial-auth-inbox-390'].flatMap(id=>androidMatrix(id).include),...androidMatrix('teacher-attendance-reselect-320').include,...['late-auth-contact-text-320','late-auth-contact-text-390'].flatMap(id=>androidMatrix(id).include),...androidMatrix('wide-voice').include,...androidMatrix('dirty-editors').include,...androidMatrix('voice-discard').include,...androidMatrix('voice-expiry').include,...androidMatrix('voice-contact-overlay').include,...androidMatrix('individual-grade').include,...androidMatrix('individual-grade-save-retry').include,...androidMatrix('finance-summary-recovery').include,...androidMatrix('finance-numeric').include,...androidMatrix('distinct-guardian-switch').include,...androidMatrix('guardian-browse-anchor').include,...androidMatrix('guardian-persistent-nav').include,...androidMatrix('guardian-material-ripple').include,...androidMatrix('class-disclosure-two').include,...androidMatrix('guardian-browse-revocation').include,...androidMatrix('release-version-state').include,...androidMatrix('dirty-payment').include,...androidMatrix('dirty-payment-review').include,...androidMatrix('system-grade-back').include,...androidMatrix('system-profile-back').include,...androidMatrix('finance-task-shell').include,...androidMatrix('finance-quick-shell').include,...androidMatrix('held-teacher-read').include,...androidMatrix('inbox-pull').include,...androidMatrix('inbox-pull-ime').include,...androidMatrix('profile-pending').include,...androidMatrix('root-reselect').include,...androidMatrix('detail-reselect').include,...androidMatrix('profile-edge').include,...androidMatrix('publication-pending').include,...androidMatrix('family-resume-two').include,...androidMatrix('calendar-inline').include,...androidMatrix('publication-retry').include,...androidMatrix('conversation-vertical-390').include,...androidMatrix('microphone-os-denial-390').include,...androidMatrix('native-disclosures-two-owners').include,...androidMatrix('custom-invoice-review-edit-390').include,...androidMatrix('home-pull-authenticated').include,...androidMatrix('dirty-role-profile').include,...androidMatrix('profile-pull-dirty').include,...androidMatrix('scoped-draft-language').include,...androidMatrix('preferences-draft-pull').include,...androidMatrix('native-bank-dirty').include,...androidMatrix('native-directory-search').include,...androidMatrix('native-staff-search').include,...androidMatrix('native-canonical-exam').include,...androidMatrix('native-staff-cancel-geometry').include,...androidMatrix('native-guardian-clean-browse').include,...androidMatrix('native-report-revocation').include,...androidMatrix('native-class-news-retry').include,...androidMatrix('native-import-edit-commit-390').include,...androidMatrix('native-owned-detail-reselect').include,...androidMatrix('native-compact-invoice-history').include,...androidMatrix('native-attendance-numeric').include,...androidMatrix('native-inbox-search-clear').include,...androidMatrix('native-monitor-class-clear').include,...androidMatrix('native-gradebook-numeric').include,...androidMatrix('native-profile-discard-priority').include,...androidMatrix('native-known-voice-playback-390').include,...androidMatrix('native-homework-create-retry-390').include,...androidMatrix('publication-owner-expansion').include,...androidMatrix('native-inbox-menu-edge').include,...androidMatrix('native-conversation-menu-edge').include,...[optionalNativeJourneys.nativeAttendanceSaveRetry,optionalNativeJourneys.gradeBulkRetry].flatMap(journey=>[320,390].map(width=>({width,journey}))),...[optionalNativeJourneys.knownVoicePlayback,optionalNativeJourneys.microphoneOsDenial].map(journey=>({width:320,journey})),...[320,390].map(width=>({width,journey:optionalNativeJourneys.importChoiceTarget})),{width:320,journey:optionalNativeJourneys.familyWizardBackEdit},...androidMatrix('native-directory-empty-exact').include,...androidMatrix('native-batch-final-financial').include.filter(row=>row.width===320),...androidMatrix('native-sibling-boundary').include,...androidMatrix('native-family-back-owner').include,...androidMatrix('native-adaptive-thread').include,...androidMatrix('native-composer-geometry').include,...androidMatrix('native-adaptive-browse').include,...androidMatrix('native-inbox-retained-refresh').include]);
   const step=jobs.matrix.steps.find(job=>job.id==='select');
   assert.match(step.run,/full\).*authenticated-full/);
   assert.match(step.run,/advanced-payment\).*matrix advanced-payment.*length==2/);
@@ -214,7 +216,7 @@ test('only the exact provider-backed wide chat variant adds an 840dp emulator ro
   assert.match(select.run,/voice-discard\).*matrix voice-discard.*length==1/);
   assert.deepEqual(androidMatrix('voice-expiry').include,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'})));
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
-  assert.match(runner,/wide-voice"\?width===840:voiceDiscard\?width===390:\[320,390\].includes\(width\)/);
+  assert.match(runner,/wide-voice"\|\|adaptiveThread\|\|adaptiveBrowse\?width===840:voiceDiscard\?width===390:\[320,390\].includes\(width\)/);
   assert.match(select.run,/voice-expiry\).*matrix voice-expiry.*width==390.*length==1/);
   assert.match(select.run,/voice-expiry-compact\).*matrix voice-expiry.*width==320.*length==1/);
 });
@@ -358,15 +360,16 @@ test('editor IME Back diagnostic retries only one Profile and the missing 320dp 
   assert.match(journey,/waitUntil\(15_000\)\{focusedImeVisible\(\)\}[\s\S]{0,130}Espresso\.pressBack\(\)[\s\S]{0,120}waitUntil\(15_000\)\{!focusedImeVisible\(\)\}/);
 });
 
-test('Native late-scope probe uses one existing isolated promoted role and the normal exact caller',async()=>{
+test('Native scope probe binds one existing promoted role and measures actual release after masking',async()=>{
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   const rows=androidMatrix('held-teacher-read').include;
   assert.deepEqual(rows,[{width:390,journey:'nativePromotedTeacherSwitchesAdminAndReturnsToTeaching',variant:'held-teacher-read'}]);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_SCOPE_VARIANT,/matrix\.variant.*held-teacher-read/);
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
-  assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery/);
-  assert.match(runner,/scopeReadGate\?\.verifyCompleted\(\)/);
+  assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?gradeSaveGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery/);
+  assert.match(runner,/observeCompletedDelivery:scopeReadGate\?\.observeDelivery/);
+  assert.match(runner,/if\(scopeReadGate\)\{\s*const outcome=scopeReadGate\.verifyCompleted\(\)/);
 });
 
 test('Compose Inbox ends one isolated gesture lane without replacing the original authenticated voice journeys',async()=>{
@@ -377,7 +380,7 @@ test('Compose Inbox ends one isolated gesture lane without replacing the origina
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull-wide\).*matrix inbox-pull.*width==390.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_INBOX_VARIANT,/matrix\.variant == 'inbox-pull'/);
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
-  assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery\?\?inboxProbe\?\.beforeDelivery/);
+  assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?gradeSaveGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery\?\?inboxProbe\?\.beforeDelivery/);
   assert.match(runner,/inboxProbe\?\.verifyCompleted\(\)/);
 });
 
@@ -696,11 +699,15 @@ test('partial Android provider cohort includes only six independent matching sco
   const rows=androidMatrix('partial-auth-batch').include;
   assert.equal(rows.length,6);
   assert.deepEqual(rows,keys.map(key=>androidMatrix('partial-auth-'+key).include[0]));
+  assert.deepEqual(androidMatrix('partial-auth-payment-both').include,rows.slice(0,2));
+  assert.deepEqual(androidMatrix('partial-auth-inbox-both').include,rows.slice(2,4));
   const full=androidMatrix('authenticated-full').include;
   for(const entry of rows)assert.equal(full.filter(row=>JSON.stringify(row)===JSON.stringify(entry)).length,1);
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
   assert.match(workflow.jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant == 'payment-retry'/);
+  const select=workflow.jobs.matrix.steps.find(step=>step.id==='select').run;
+  assert.match(select,/V3_ANDROID_PARTIAL_PAYMENT_BATCH\) selected=partial-auth-payment-both/);
 });
 
 test('late native batch keeps two red retests separate from both scoped text cases',()=>{
@@ -717,6 +724,7 @@ test('inline Calendar and existing Monitor filter remain different Native scopes
   assert.match(select,/calendar-inline\)[\s\S]{1,540}matrix ordinary-monitor-clear[\s\S]{1,600}matrix calendar-inline/);
   const a=androidMatrix('calendar-inline').include,m=androidMatrix('ordinary-monitor-clear').include;
   assert.deepEqual(a.map(r=>r.width),[320,390]);
+  assert.match(select,/V3_CASE_SUMMARY_AND_CALENDAR_INLINE\|V3_ANDROID_CALENDAR_INLINE_BOTH\) width=0/);
   assert.deepEqual(m.map(r=>r.width),[320,390]);
   assert.ok(a.every(r=>r.journey==='uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller'));
   assert.ok(m.every(r=>r.journey.endsWith('#adminClassMonitorClearsExistingLocalClassFilterAndRetainsFocus')));
@@ -736,8 +744,12 @@ test('interrupted communication and summary recovery select independent profile 
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
   const select=jobs.matrix.steps.find(step=>step.id==='select').run;
-  assert.match(select,/V3_ANDROID_COMMS_AND_FINANCE_SUMMARY_PARTIAL\) MODE=comms-and-finance-summary/);
-  assert.match(select,/comms-and-finance-summary\)[\s\S]{1,400}matrix ordinary-comms-hold[\s\S]{1,300}matrix finance-summary-recovery/);
+  assert.match(select,/V3_ANDROID_COMMS_AND_FINANCE_SUMMARY_PARTIAL\|V3_ANDROID_COMMS_AND_SCOPE_RETEST\) MODE=comms-and-finance-summary/);
+  const cohort=select.split(/\n\s*comms-and-finance-summary\)\n/)[1]?.split(';;')[0];
+  assert.ok(cohort,'Expected exact communication/finance mode body');
+  assert.match(cohort,/ordinary=\$\(node qa\/ci\/android-selection\.mjs matrix ordinary-comms-hold /);
+  assert.match(cohort,/if \[\[ "\$PUSH_MARKER" == V3_ANDROID_COMMS_AND_SCOPE_RETEST \]\]; then\s+authenticated=\$\(node qa\/ci\/android-selection\.mjs matrix held-teacher-read /);
+  assert.match(cohort,/\n\s*else\s+authenticated=\$\(node qa\/ci\/android-selection\.mjs matrix finance-summary-recovery /);
   const a=androidMatrix('ordinary-comms-hold').include,b=androidMatrix('finance-summary-recovery').include;
   assert.deepEqual(a.map(x=>x.width),[320,390]);
   assert.ok(a.every(x=>x.journey.endsWith('#nativeInboxAndMessageHoldCancelOnInterruptedIntent')));
@@ -755,4 +767,452 @@ test('native release policy runs only two public update modes at each required w
   const a=androidMatrix('release-version-state').include;
   assert.deepEqual(a,[320,390].flatMap(width=>['uiT1205NativeOptionalUpdateKeepsActualLocalizedSignIn','uiT1205NativeMandatoryUpdateGatesActualLocalizedSignIn'].map(journey=>({width,journey}))));
   assert.match(jobs['recording-checkpoint'].if,/mode == 'release-version-state'/);
+});
+
+test('Android Finance closure routes by commit subject only and refuses unknown scoped markers', async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select').run;
+  const launch=(marker,mode='')=>{
+    const dir=mkdtempSync(join(tmpdir(),'android-selection-'));
+    const output=join(dir,'outputs');
+    try {
+      const result=spawnSync('bash',['-c',select],{
+        env:{...process.env,PUSH_MARKER:marker,MODE:mode,GITHUB_OUTPUT:output},encoding:'utf8',
+      });
+      return {...result,outputs:result.status===0?readFileSync(output,'utf8'):''};
+    } finally { rmSync(dir,{recursive:true,force:true}); }
+  };
+  const result=launch('V3_ANDROID_FINANCE_RETRY_CLOSURES\n\nOne build, six distinct journeys.');
+  assert.equal(result.status,0,result.stderr);
+  const outputs=Object.fromEntries(result.outputs.trim().split('\n').map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]));
+  assert.deepEqual(JSON.parse(outputs.ordinary).include,[]);
+  assert.deepEqual(JSON.parse(outputs.authenticated).include,[
+    ...androidMatrix('finance-summary-recovery').include,...androidMatrix('partial-auth-payment-both').include,
+  ]);
+  assert.equal(launch('V3_ANDROID_WRONG_UNREGISTERED_MARKER').status,2);
+  assert.equal(launch('V3_ANDROID_WRONG_UNREGISTERED_MARKER','full').status,0);
+});
+
+test('Guardian context closure selects real 320 revoke and independent 390 account-switch evidence only',()=>{
+  const [revoked,distinct]=androidMatrix('guardian-context-closures').include;
+  assert.equal(androidMatrix('guardian-context-closures').include.length,2);
+  assert.deepEqual(revoked,androidMatrix('guardian-browse-revocation').include[0]);
+  assert.match(revoked.journey,/CannotRestoreRevokedChildAttendanceAcrossTabs/);
+  assert.deepEqual(distinct,androidMatrix('distinct-guardian-switch').include[1]);
+  const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
+  assert.match(runner,/missing,\[\],"Required Guardian evidence frames missing after bounded collection retries"/);
+});
+
+test('after isolated hosted fixes rerun only both held payments and the untested 390 Kinder anchor',()=>{
+  assert.deepEqual(androidMatrix('payment-and-anchor-retry').include,[
+    ...androidMatrix('partial-auth-payment-both').include,androidMatrix('guardian-browse-anchor').include[1],
+  ]);
+});
+
+test('ordinary Archive requires two exact localized rendered rows; sibling selections are unaffected',()=>{
+  const rows=androidMatrix('ordinary-inbox-archive').include;
+  assert.deepEqual(rows.map(({width,folder,count})=>[width,folder,count]),[
+    [320,'madrasty-inbox-archive-qa',2],[390,'madrasty-inbox-archive-qa',2],
+  ]);
+  for(const id of ['ordinary-inbox-clear','ordinary-monitor-clear','ordinary-comms-hold'])
+    assert.ok(androidMatrix(id).include.every(row=>row.count===0&&row.folder===''));
+});
+
+test('advanced held retry runs only the two multi-invoice cases without redoing simple retries',async()=>{
+  const rows=androidMatrix('advanced-payment-retry-both').include;
+  assert.deepEqual(rows.map(({width,variant})=>[width,variant]),[[320,'advanced-payment-retry'],[390,'advanced-payment-retry']]);
+  const {parse}=await import('yaml');
+  const jobs=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs;
+  assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_PAYMENT_VARIANT,/matrix\.variant == 'advanced-payment-retry'/);
+  assert.match(jobs.matrix.steps.find(s=>s.id==='select').run,/V3_ANDROID_ADVANCED_HELD_RETRY_BOTH\) selected=advanced-payment-retry-both/);
+});
+
+test('actual Android Material ripple selects only 390 and retains the actual normal OS animation scales',async()=>{
+  const [row]=androidMatrix('guardian-material-ripple').include;
+  assert.equal(androidMatrix('guardian-material-ripple').include.length,1);
+  assert.deepEqual([row.width,row.variant],[390,'guardian-material-ripple']);
+  const {parse}=await import('yaml');
+  const job=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs['authenticated-emulator'];
+  const runner=job.steps.find(s=>s.name==='Verify the exact authenticated emulator method');
+  assert.match(runner.with['disable-animations'],/matrix\.variant != 'guardian-material-ripple'/);
+  assert.match(runner.with.script,/window_animation_scale transition_animation_scale animator_duration_scale/);
+});
+
+test('shared Android compile repair selects only five previously blocked independent runtime methods',()=>{
+  const rows=androidMatrix('compile-blocked-retests').include;
+  assert.equal(rows.length,5);
+  assert.deepEqual(rows,[...androidMatrix('advanced-payment-retry-both').include,
+    androidMatrix('guardian-browse-revocation').include[1],...androidMatrix('held-teacher-read').include,
+    ...androidMatrix('guardian-material-ripple').include]);
+});
+
+test('Family resume closes separate Family and saved Import A390 runners without unrelated reruns',()=>{
+  const desired=['nativeAdminFamilyWizardBackEditRetainsClassAndReturnsToStudents','uiT0606NativeSavedImportResumesWithoutWrites'];
+  const exact=androidMatrix('family-resume-two').include;
+  assert.deepEqual(exact,desired.map(journey=>({journey,width:390})));
+  const full=androidMatrix('authenticated-full').include;
+  assert.deepEqual(full.filter(row=>row.journey===desired[0]),[{journey:desired[0],width:390},{journey:desired[0],width:320}]);
+  assert.deepEqual(full.filter(row=>row.journey===desired[1]),[{journey:desired[1],width:390}]);
+});
+
+test('Role/ripple scoped replay runs two independent A390 failures without rerunning green ordinary touch',()=>{
+  const desired=[...androidMatrix('held-teacher-read').include,...androidMatrix('guardian-material-ripple').include];
+  assert.deepEqual(androidMatrix('role-and-ripple-retest').include,desired);
+  assert.ok(desired.every(item=>item.width===390));
+});
+
+test('Calendar ownership and anchored Inbox replays remain the four exact methods',()=>{
+  assert.deepEqual(androidMatrix('calendar-and-inbox-reselect').include,
+    [...androidMatrix('calendar-inline').include,...androidMatrix('partial-auth-inbox-both').include]);
+});
+
+test('Saved Import fixture recovery does not repeat the already-passing Family wizard',()=>{
+  assert.deepEqual(androidMatrix('saved-import-resume-390').include,
+    androidMatrix('family-resume-two').include.filter(row=>row.journey==='uiT0606NativeSavedImportResumesWithoutWrites'));
+});
+
+test('Native Message exact rejection/retry is independent of historical equivalent Web proof',()=>{
+  const desired=[...androidMatrix('late-auth-contact-text-320').include,...androidMatrix('late-auth-contact-text-390').include];
+  assert.deepEqual(androidMatrix('late-auth-contact-text-both').include,desired);
+  assert.deepEqual(desired.map(item=>item.width),[320,390]);
+});
+
+test('Concrete Native gesture, Grade and Calendar write proofs run five independent exact jobs',()=>{
+  const desired=[...androidMatrix('conversation-vertical-390').include,...androidMatrix('individual-grade-save-retry').include,
+    ...androidMatrix('publication-retry').include];
+  assert.deepEqual(androidMatrix('conversation-grade-calendar-writes').include,desired);
+  assert.equal(desired.length,5);
+});
+
+test('Class geometry and Native primary metric/device-clock observations remain four independent exact methods',()=>{
+  const desired=[...androidMatrix('class-disclosure-two').include,...androidMatrix('finance-numeric').include,
+    ...androidMatrix('guardian-material-ripple').include];
+  assert.deepEqual(androidMatrix('class-metrics-and-device-clock').include,desired);
+  assert.equal(desired.length,4);
+});
+
+test('Import fixture and composer readiness replay only three red lanes',()=>{
+  const desired=[...androidMatrix('saved-import-resume-390').include,...androidMatrix('late-auth-contact-text-both').include];
+  assert.deepEqual(androidMatrix('import-and-contact-retry').include,desired);
+  assert.equal(desired.length,3);
+});
+
+test('Full-screen Inbox, actual Timeline and Invoice Edit witnesses remain four isolated lanes',()=>{
+  const desired=[...androidMatrix('partial-auth-inbox-both').include,...androidMatrix('conversation-vertical-390').include,
+    ...androidMatrix('custom-invoice-review-edit-390').include];
+  assert.deepEqual(androidMatrix('inbox-conversation-invoice').include,desired);
+  assert.equal(desired.length,4);
+});
+
+test('Five red-only Native Class, typography, Ripple and Import witnesses use disjoint scopes',()=>{
+  const desired=[...androidMatrix('class-metrics-and-device-clock').include,...androidMatrix('saved-import-resume-390').include];
+  assert.deepEqual(androidMatrix('class-metrics-ripple-import-retest').include,desired);
+  assert.equal(desired.length,5);
+});
+
+test('The A390 microphone pilot stays scoped while Full requires both proven compact widths',()=>{
+  const desire={width:390,journey:'uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft'};
+  assert.deepEqual(androidMatrix('microphone-os-denial-390').include,[desire]);
+  assert.deepEqual(androidMatrix('authenticated-full').include.filter(row=>row.journey===desire.journey),
+    [desire,{...desire,width:320}]);
+});
+
+test('Scoped authoritativeness replay runs only the six specific red Native sources',()=>{
+  const desired=[...androidMatrix('late-auth-contact-text-both').include,...androidMatrix('individual-grade-save-retry').include,
+    ...androidMatrix('conversation-vertical-390').include,...androidMatrix('custom-invoice-review-edit-390').include];
+  assert.deepEqual(androidMatrix('native-authority-replays').include,desired);
+  assert.equal(desired.length,6);
+});
+
+test('Inbox fixture, saved Import screen and visible metric geometry replay four exact Native scopes',()=>{
+  const desired=[...androidMatrix('partial-auth-inbox-both').include,...androidMatrix('saved-import-resume-390').include,
+    ...androidMatrix('finance-numeric').include];
+  assert.deepEqual(androidMatrix('native-inbox-import-metric-retest').include,desired);
+  assert.equal(desired.length,4);
+});
+
+test('Actual two distinct Native disclosures, OS denial and real Material clock use five separate profiles',()=>{
+  const desired=[...androidMatrix('native-disclosures-two-owners').include,...androidMatrix('microphone-os-denial-390').include,
+    ...androidMatrix('guardian-material-ripple').include];
+  assert.deepEqual(androidMatrix('disclosure-mic-ripple-replay').include,desired);
+  assert.equal(desired.length,5);
+});
+
+test('Held Native authority retry corrects only the five remaining scope failures after proven Timeline',()=>{
+  const desired=[...androidMatrix('late-auth-contact-text-both').include,...androidMatrix('individual-grade-save-retry').include,
+    ...androidMatrix('custom-invoice-review-edit-390').include];
+  assert.deepEqual(androidMatrix('native-held-scope-corrections').include,desired);
+  assert.equal(desired.length,5);
+});
+
+test('Native Class News retry selects only the two exact Android profiles',()=>{
+  const journey='uiT0504_nativeTeacherClassNewsPublishRejectsAndRetriesOnce';
+  assert.deepEqual(androidMatrix('native-class-news-retry').include,[{width:320,journey},{width:390,journey}]);
+  assert.deepEqual(androidMatrix('authenticated-full').include.filter(row=>row.journey===journey),[{width:320,journey},{width:390,journey}]);
+});
+
+test('Native Inbox visual evidence retries only covered A390, not healthy A320 or saved Import',()=>{
+  const journey='uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList';
+  assert.deepEqual(androidMatrix('native-inbox-clean-capture-390').include,[{width:390,journey}]);
+  const source=readFileSync('apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeInboxReselectionTest.kt','utf8');
+  assert.match(source,/compose\.waitUntil\(8_000\)\{appOwnsActiveWindow\(\)\}[\s\S]*takeScreenshot\(\)[\s\S]*if\(!appOwnsActiveWindow\(\)\)/);
+});
+
+test('actual scoped Profile and Homework push enters both selector levels and emits exactly three approved rows',async()=>{
+  const {parse}=await import('yaml');
+  const {spawnSync}=await import('node:child_process');
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(job=>job.id==='select');
+  const scopes=['V3_ANDROID_HOMEWORK_ACTUAL_CREATE_RETRY','V3_CASE_NATIVE_HOMEWORK_PROFILE_WEB_INVOICE_FINISH'];
+  for(const marker of scopes){
+    const dir=mkdtempSync(join(tmpdir(),'android-homework-route-')),file=join(dir,'output');
+    try{
+      const result=spawnSync('bash',['-c',step.run],{
+        encoding:'utf8',env:{...process.env,MODE:'',PUSH_MARKER:marker,GITHUB_OUTPUT:file},
+      });
+      assert.equal(result.status,0,result.stderr);
+      const output=Object.fromEntries(readFileSync(file,'utf8').trim().split('\n').map(line=>[line.slice(0,line.indexOf('=')),line.slice(line.indexOf('=')+1)]));
+      assert.equal(output.mode,'partial-auth-batch');
+      assert.deepEqual(JSON.parse(output.authenticated),androidMatrix('native-homework-create-and-profile-priority'));
+      assert.equal(JSON.parse(output.authenticated).include.length,3);
+    }finally{rmSync(dir,{recursive:true,force:true});}
+  }
+});
+
+test('native screenshot fixtures qualify Bitmap rather than breaking all shared APK builds',async()=>{
+  const {readdirSync}=await import('node:fs');
+  const root='apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa';
+  for(const name of readdirSync(root).filter(name=>name.endsWith('.kt'))){
+    const source=readFileSync(root+'/'+name,'utf8');
+    if(/(?<![.\w])Bitmap\.CompressFormat/.test(source)){
+      assert.match(source,/^import android\.graphics\.(?:Bitmap|\*)\b/m,name);
+    }
+  }
+});
+
+test('Conversation popup probe routes only two actual selected Android widths',async()=>{
+  const {parse}=await import('yaml');
+  const {spawnSync}=await import('node:child_process');
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(job=>job.id==='select');
+  const dir=mkdtempSync(join(tmpdir(),'android-conversation-menu-')),file=join(dir,'output');
+  try{
+    const result=spawnSync('bash',['-c',step.run],{
+      encoding:'utf8',env:{...process.env,MODE:'',PUSH_MARKER:'V3_ANDROID_CONVERSATION_MENU_EDGE',GITHUB_OUTPUT:file},
+    });
+    assert.equal(result.status,0,result.stderr);
+    const output=Object.fromEntries(readFileSync(file,'utf8').trim().split('\n').map(line=>[line.slice(0,line.indexOf('=')),line.slice(line.indexOf('=')+1)]));
+    assert.deepEqual(JSON.parse(output.authenticated).include,[320,390].map(width=>({
+      width,journey:'uiT0705NativeConversationMenuAnchorsAndStagesExactReply',
+    })));
+    assert.deepEqual(JSON.parse(output.ordinary).include,[]);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('Full schedules every exact Native publication outcome, without duplicate methods or alternate variants',()=>{
+  const representative=androidMatrix('publication-retry').include;
+  const complete=androidMatrix('authenticated-full').include;
+  const additional=androidMatrix('publication-owner-expansion').include;
+  assert.deepEqual(additional,[
+    {width:320,journey:'uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate'},
+    {width:320,journey:'uiT0504_nativeAdminSchoolwideNewsPublishRejectsAndRetriesOnce'},
+    {width:390,journey:'uiT0504_nativeAdminSchoolwideNewsPublishRejectsAndRetriesOnce'},
+  ]);
+  const expected=[...representative,...androidMatrix('native-class-news-retry').include,
+    ...androidMatrix('native-homework-create-retry-390').include,...additional];
+  assert.equal(expected.length,8);
+  for(const row of expected)assert.deepEqual(complete.filter(actual=>
+    actual.journey===row.journey&&actual.width===row.width&&actual.variant===row.variant),[row]);
+});
+
+test('narrow native Bell, Receipt, and R14 group runs exactly four signed owners at both widths',()=>{
+  const flows=['uiT0108NativeHeaderBellExposesExactNotificationUnreadCounts',
+    'uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce',
+    'uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice',
+    'uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce'];
+  const matrix=androidMatrix('native-bell-receipts-and-scope').include;
+  assert.equal(matrix.length,8);
+  for(const width of [320,390])assert.deepEqual(matrix.filter(row=>row.width===width)
+    .map(row=>row.journey).sort(),[...flows].sort());
+});
+
+test('Account confirmation, Voice and Void select only the missing concrete Native widths',()=>{
+  const results=androidMatrix('native-account-voice-and-void').include;
+  assert.deepEqual(results,[
+    {width:320,journey:'uiT0707_nativeAccountSignOutOffersExplicitSafeActions'},
+    {width:390,journey:'uiT0707_nativeAccountSignOutOffersExplicitSafeActions'},
+    {width:320,journey:'uiT1109NativeSignedVoiceKnownDurationTracksActualPlayback'},
+    {width:320,journey:'uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft'},
+    {width:320,journey:'uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce'},
+    {width:390,journey:'uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce'},
+    {width:320,journey:'uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce'},
+    {width:390,journey:'uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce'},
+  ]);
+});
+
+test('actual Home raster, disabled import and Calendar label witnesses use both original widths only',()=>{
+  const results=androidMatrix('native-r14-raster-and-import-inert').include;
+  assert.equal(results.length,8);
+  assert.deepEqual(results.filter(row=>row.variant?.startsWith('calendar-day-font-')),androidMatrix('native-calendar-day-label-font').include);
+  for(const journey of ['uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice','uiT0205NativeImportReviewTogglesFromTextAndPassiveGlyph']){
+    assert.deepEqual(results.filter(row=>row.journey===journey).map(row=>row.width),[320,390]);
+  }
+});
+
+test('actual Native Staff purpose labels select the same signed dry editor at both compact widths',()=>{
+  assert.deepEqual(androidMatrix('native-staff-field-purpose').include,[320,390].map(width=>({
+    width,journey:'uiT0609_nativeStaffEditorPublishesActualFieldPurposeAndKeepsInvalidDraft',
+  })));
+});
+
+test('actual Timetable and failed receipt review scopes do not repeat already green Native Unapply 320',()=>{
+  const results=androidMatrix('native-receipt-review-and-timetable-returns').include;
+  assert.equal(results.length,7);
+  assert.deepEqual(results.filter(row=>row.journey==='uiT0707_nativeAccountSignOutOffersExplicitSafeActions').map(row=>row.width),[320,390]);
+  assert.deepEqual(results.filter(row=>row.journey==='uiT1006NativeTimetableReturnsFromActualLessonEditor').map(row=>row.width),[320,390]);
+  assert.deepEqual(results.filter(row=>row.journey==='uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce').map(row=>row.width),[320,390]);
+  assert.deepEqual(results.filter(row=>row.journey==='uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce').map(row=>row.width),[390]);
+});
+
+test('Basic Payment geometry covers exact compact widths, both locales and real font scales without replaying Bell',()=>{
+  const results=androidMatrix('native-busy-geometry-and-r14').include;
+  assert.equal(results.length,10);
+  const scope=results.filter(row=>row.journey==='uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice');
+  assert.deepEqual(scope.map(row=>row.width),[320,390]);
+  const payments=results.filter(row=>row.variant==='payment-retry');
+  assert.equal(payments.length,8);
+  assert.deepEqual(new Set(payments.map(row=>row.paymentBusyLocale)),new Set(['de','ar']));
+  assert.deepEqual(new Set(payments.map(row=>row.fontScale)),new Set(['1.0','2.0']));
+  assert.ok(payments.every(row=>row.fontScale===row.paymentBusyScale));
+});
+
+test('Calendar glyph and Staff IME retests exclude already green credential sign-in and Bank',()=>{
+  const results=androidMatrix('native-calendar-glyph-and-staff-purpose').include;
+  assert.deepEqual(results,[...androidMatrix('native-calendar-day-label-font').include,...androidMatrix('native-staff-field-purpose').include]);
+  assert.equal(results.length,6);
+});
+
+test('compile recovery restores exactly the two unstarted Native matrices plus Calendar/Staff',()=>{
+  const results=androidMatrix('native-exact-compile-recovery-and-calendar').include;
+  assert.deepEqual(results,[...androidMatrix('native-calendar-glyph-and-staff-purpose').include,
+    ...androidMatrix('native-receipt-review-and-timetable-returns').include,...androidMatrix('native-busy-geometry-and-r14').include]);
+  assert.equal(new Set(results.map(row=>JSON.stringify(row))).size,23);
+});
+
+test('cold theme marker runs exactly one explicit sampling variant per width without warm repetitions',()=>{
+  const workflow=readFileSync('.github/workflows/ci-v3-android.yml','utf8');
+  assert.match(workflow,/V3_ANDROID_THEME_REAL_COLD_EXPLICIT\) selected=native-theme-uimode-cold/);
+  assert.match(workflow,/QA_NATIVE_EXPLICIT_THEME_COLD: .*theme-cold-explicit-320.*theme-cold-explicit-390/);
+  assert.deepEqual(androidMatrix('native-theme-uimode-cold').include,[320,390].map(width=>({
+    width,journey:optionalNativeJourneys.explicitProfileTheme,variant:"theme-cold-explicit-"+width,
+  })));
+  assert.equal(androidMatrix('native-theme-uimode-warm').include.length,4);
+  assert.equal(androidMatrix('native-admin-workqueue-kpi').include.length,4);
+  assert.match(workflow,/V3_ANDROID_ADMIN_WORKQUEUE_KPI\|V3_ANDROID_KPI_POSITIVE_RASTER_390\) MODE=late-auth-retest/);
+  assert.deepEqual(androidMatrix('native-admin-kpi-raster-390').include,
+    [{width:390,variant:'workqueue-kpi-standard',journey:optionalNativeJourneys.adminPositiveKpiRaster}]);
+  assert.equal(androidMatrix('native-admin-workqueue-kpi').include.length,4);
+});
+
+test('isolated true-empty and populated Directory exact matrix has both widths',()=>{
+  const expected=[optionalNativeJourneys.directoryTrueEmpty,optionalNativeJourneys.directoryFilteredEmpty].flatMap(journey=>[320,390].map(width=>({width,journey})));
+  assert.deepEqual(androidMatrix('native-directory-empty-exact').include,expected);
+});
+
+test('batch exact owner recovery selects only the 17 previously failed or unqualified rows',()=>{
+  const rows=androidMatrix('native-batch-ui-owners').include;
+  assert.equal(rows.length,17);
+  assert.equal(new Set(rows.map(row=>JSON.stringify(row))).size,17);
+  assert.deepEqual(rows.slice(0,4),androidMatrix('native-directory-empty-exact').include);
+  assert.equal(rows.filter(row=>row.paymentBusyLocale).length,7);
+  assert.ok(!rows.some(row=>row.width===390&&row.paymentBusyLocale==='de'&&row.fontScale==='1.0'));
+  for(const journey of [optionalNativeJourneys.timetableDayReturn,optionalNativeJourneys.dirtyProfileTheme,optionalNativeJourneys.explicitProfileTheme])assert.deepEqual(rows.filter(row=>row.journey===journey).map(row=>row.width),[320,390]);
+});
+
+test('Native held final Finance cohort covers both actual final command owners at both compact widths',()=>{
+  const rows=androidMatrix('native-batch-final-financial').include;
+  assert.deepEqual(rows,[optionalNativeJourneys.savedImportEditCommit,optionalNativeJourneys.customInvoiceReviewEdit].flatMap(journey=>[320,390].map(width=>({width,journey}))));
+  const full=androidMatrix('authenticated-full').include;
+  for(const row of rows)assert.equal(full.filter(x=>x.width===row.width&&x.journey===row.journey).length,1);
+});
+
+test('Native payment rendering retest contains exactly the seven unqualified rows without repeating green owners',()=>{
+  const rows=androidMatrix('native-batch-payment-rendering-reds').include;
+  assert.equal(rows.length,7);
+  assert.equal(new Set(rows.map(row=>JSON.stringify(row))).size,7);
+  assert.deepEqual(rows,androidMatrix('native-batch-ui-owners').include.filter(row=>row.paymentBusyLocale));
+  assert.ok(rows.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='payment-retry'));
+  assert.ok(!rows.some(row=>row.width===390&&row.paymentBusyLocale==='de'&&row.fontScale==='1.0'));
+});
+
+test('Native settled viewport retest contains exactly the six remaining red profiles',()=>{
+  const rows=androidMatrix('native-batch-payment-settled-viewport').include;
+  assert.equal(rows.length,6);
+  assert.equal(new Set(rows.map(row=>JSON.stringify(row))).size,6);
+  assert.deepEqual(rows,androidMatrix('native-batch-payment-rendering-reds').include.filter(row=>!(row.width===390&&row.paymentBusyLocale==='ar'&&row.fontScale==='1.0')));
+  assert.ok(rows.every(row=>row.width===320||row.fontScale==='2.0'));
+});
+
+test('Native sibling boundary selection retains each actual owner at both compact widths',()=>{
+  const rows=androidMatrix('native-sibling-boundary').include;
+  assert.deepEqual(rows,[optionalNativeJourneys.inboxSiblingBoundary,optionalNativeJourneys.familySiblingBoundary].flatMap(journey=>[320,390].map(width=>({width,journey}))));
+  const full=androidMatrix('authenticated-full').include;
+  for(const row of rows)assert.equal(full.filter(x=>x.width===row.width&&x.journey===row.journey).length,1);
+});
+
+test('post-split Inbox regression cohort replays only affected archive, hold and popup owners',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select').run;
+  assert.match(select,/V3_ANDROID_INBOX_POST_SPLIT_REGRESSIONS\|V3_ANDROID_COMMS_AND_FINANCE_SUMMARY_PARTIAL\|V3_ANDROID_COMMS_AND_SCOPE_RETEST\) MODE=comms-and-finance-summary ;;/);
+  const scope=select.split('elif [[ "$PUSH_MARKER" == V3_ANDROID_INBOX_POST_SPLIT_REGRESSIONS ]]; then')[1].split('else')[0];
+  assert.match(scope,/matrix ordinary-inbox-archive/);
+  assert.match(scope,/matrix native-inbox-menu-edge/);
+  assert.match(scope,/length==4/);
+  const ordinary=['ordinary-comms-hold','ordinary-inbox-archive'].flatMap(id=>androidMatrix(id).include);
+  assert.equal(ordinary.length,4);
+  assert.equal(new Set(ordinary.map(row=>row.id)).size,4);
+  assert.deepEqual(ordinary.map(row=>row.width).sort(),[320,320,390,390]);
+  assert.deepEqual(androidMatrix('native-inbox-menu-edge').include,[320,390].map(width=>({width,journey:optionalNativeJourneys.inboxMenuEdge})));
+});
+
+
+test('Native Family Back probe isolates both compact widths and retains Final selection',()=>{
+  const rows=androidMatrix('native-family-back-owner').include;
+  assert.deepEqual(rows,[320,390].map(width=>({width,journey:optionalNativeJourneys.familyBackOwner})));
+  for(const row of rows)assert.equal(androidMatrix('authenticated-full').include.filter(x=>x.width===row.width&&x.journey===row.journey).length,1);
+});
+
+
+test('Native actual-width adaptive probe is isolated and retains Final selection',()=>{
+  const row={width:840,journey:optionalNativeJourneys.adaptiveThread};
+  assert.deepEqual(androidMatrix('native-adaptive-thread').include,[row]);
+  assert.equal(androidMatrix('authenticated-full').include.filter(x=>x.width===row.width&&x.journey===row.journey).length,1);
+  assert.deepEqual(androidMatrix('native-adaptive-and-family-regressions').include,[row,...[320,390].map(width=>({width,journey:optionalNativeJourneys.familySiblingBoundary})),{width:320,journey:optionalNativeJourneys.familyWizardBackEdit}]);
+});
+
+
+test('Native composer geometry uses both compact widths and retains Final selection',()=>{
+  const rows=[320,390].map(width=>({width,journey:optionalNativeJourneys.composerGeometry}));
+  assert.deepEqual(androidMatrix('native-composer-geometry').include,rows);
+  for(const row of rows)assert.equal(androidMatrix('authenticated-full').include.filter(x=>x.width===row.width&&x.journey===row.journey).length,1);
+});
+
+
+test('Native single-pane adaptive browse selects only its exact wide emulator lane',()=>{
+  const row={width:840,journey:optionalNativeJourneys.adaptiveBrowse};
+  assert.deepEqual(androidMatrix('native-adaptive-browse').include,[row]);
+  assert.equal(androidMatrix('authenticated-full').include.filter(x=>x.width===row.width&&x.journey===row.journey).length,1);
+});
+
+test("retained Inbox refresh is isolated and retained in full authenticated selection",()=>{
+  const rows=[320,390].map(width=>({width,journey:optionalNativeJourneys.inboxRetainedRefresh}));
+  assert.deepEqual(androidMatrix("native-inbox-retained-refresh").include,rows);
+  for(const row of rows)assert.equal(androidMatrix("authenticated-full").include.filter(x=>x.width===row.width&&x.journey===row.journey).length,1);
 });

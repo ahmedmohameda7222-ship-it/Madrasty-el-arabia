@@ -1,5 +1,6 @@
 import {fixtureApi} from "../support/api";
-import {mkdirSync} from "node:fs";
+import {mkdirSync,writeFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
@@ -238,6 +239,9 @@ test("student relationship Back preserves family context and guardian access cha
   });
   let releaseOld=()=>{};
   let oldSnapshotHasChild=false,oldDeliveryAttempted=false;
+  const profile=desktop?"web":isApple?"ios":"android";
+  const evidenceScreenshots:{path:string;sha256:string}[]=[];
+  let observedFrames:{frames:number;staleFrames:number}|undefined;
   try{
     const ids=await school.seed();
     const admin=await school.bearer("admin","admin"),guardian=await school.bearer("guardian-de","guardian");
@@ -342,11 +346,17 @@ test("student relationship Back preserves family context and guardian access cha
     await expect(forbidden).toBeVisible({timeout:30_000});
     await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
     await expect(guardianPage.locator(".guardian-child-action")).toHaveCount(0);
+    const safeRevokeCapture=async(stage:string)=>{
+      const path="qa-artifacts/ui-after/"+(desktop?"desktop":profile)+"-revoke-forbidden-"+stage+".png";
+      const png=await guardianPage.screenshot({path,animations:"disabled"});
+      evidenceScreenshots.push({path,sha256:createHash("sha256").update(png).digest("hex")});
+    };
     if(heldRevoke){
-      if(desktop){
-        mkdirSync("qa-artifacts/ui-after",{recursive:true});
-        await guardianPage.screenshot({path:"qa-artifacts/ui-after/desktop-revoke-forbidden-while-held.png",animations:"disabled"});
-      }
+      const scope=guardianPage.locator(".school-shell");
+      await expect(scope).toHaveAttribute("data-platform",profile);
+      await expect(scope).toHaveAttribute("data-persona","guardian");
+      mkdirSync("qa-artifacts/ui-after",{recursive:true});
+      await safeRevokeCapture("while-held");
       // The confirmed forbidden view is painted before the old authorized
       // payload is released. Frame checks run on the same live document.
       await guardianPage.evaluate(privateLabel=>{
@@ -364,10 +374,13 @@ test("student relationship Back preserves family context and guardian access cha
       },childName);
       releaseOld();
       await expect.poll(()=>oldDeliveryAttempted,{timeout:15000}).toBe(true);
-      await expect.poll(()=>guardianPage.evaluate(()=>Reflect.get(window,"__qaRevokedFrames")())).toEqual({frames:45,staleFrames:0});
+      await expect.poll(async()=>{
+        observedFrames=await guardianPage.evaluate(()=>Reflect.get(window,"__qaRevokedFrames")());
+        return observedFrames;
+      }).toEqual({frames:45,staleFrames:0});
       await expect(forbidden).toBeVisible();
       await expect(guardianPage.locator(".guardian-child-identity")).toHaveCount(0);
-      if(desktop)await guardianPage.screenshot({path:"qa-artifacts/ui-after/desktop-revoke-forbidden-after-release.png",animations:"disabled"});
+      await safeRevokeCapture("after-release");
     }
 
     // The owner removed the redundant family overview. Neither the old family
@@ -386,6 +399,13 @@ test("student relationship Back preserves family context and guardian access cha
       await expect(forbidden).toHaveCount(0);
       await expect(guardianPage.locator(".guardian-child-identity")).toBeVisible();
       await expect(guardianPage.getByText(childName,{exact:true})).toHaveCount(0);
+      mkdirSync("qa-artifacts/ui-manifests",{recursive:true});
+      writeFileSync("qa-artifacts/ui-manifests/scope-revoke-"+profile+".json",JSON.stringify({
+        caseId:"UI-T09-11",profile,fixture:"signed-family-link-revocation",
+        authoritativeRevoked:revoked.state==="revoked",oldAuthorizedReadHeld:oldSnapshotHasChild,oldDeliveryAttempted,
+        concealedBeforeRelease:true,...observedFrames,retryConcealed:true,explicitAuthorizedSibling:true,
+        screenshots:evidenceScreenshots,
+      }));
     }
 
     await page.reload();

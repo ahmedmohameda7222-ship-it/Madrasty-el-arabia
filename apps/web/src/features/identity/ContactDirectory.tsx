@@ -9,6 +9,7 @@ import { ApiResponseError, requestApi } from "@/api/client";
 import { useSchoolCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { chatDrafts } from "@/features/comms/chat-drafts";
+import { useComposerHeight } from "@/features/comms/useComposerHeight";
 import { useTimetableRead } from "@/features/school/timetable/shared";
 import { StartConversation } from "@/features/comms/StartConversation";
 import { useAccountScope } from "@/ui/AccountScope";
@@ -58,7 +59,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
   const draftInput=useRef<HTMLTextAreaElement>(null);
   const [sendAs,setSendAs]=useState<"school"|"personal">("school");
   const adminCompose=actor.persona==="admin";
-  useEffect(()=>{const field=draftInput.current;if(!field)return;field.style.height="auto";field.style.height=`${Math.min(140,Math.max(44,field.scrollHeight))}px`;},[draft,body]);
+  useComposerHeight(draftInput,body,draft?.id);
   useEffect(()=>{
     const timer=window.setTimeout(()=>setTerm(query.trim()),250);
     return ()=>window.clearTimeout(timer);
@@ -145,7 +146,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
     finally{setGettingMore(false);}
   }
   const content=selected&&entry?<DirectoryCard entry={entry} locale={locale}/>:rows&&<section className="comms-people">
-    {rows.data.length===0&&!offices.value?.data?.length&&<p>{text.empty}</p>}
+    {rows.data.length===0&&offices.value?.data?.length===0&&!offices.value.error&&<AsyncSurface locale={locale} state={{kind:"empty",filtered:term.length>0,message:term?text.empty:undefined}}/>}
     {groups.map(key=>{
       const people=rows.data.filter(row=>group(row)===key&&row.target.kind==="person");
       if(!people.length)return null;
@@ -199,7 +200,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
       </div>
     </form>
   </section>;
-  return <section className="comms-directory">
+  return <section className="comms-directory" data-detail={selected?"true":undefined}>
     <h1>{text.title}</h1>
     {selected?<button type="button" className="plain-button" onClick={back}>{text.back}</button>:<>
       <NativeSearchField locale={locale} label={text.query} placeholder={text.query} maxLength={120} disabled={!interactive} value={query} onValueChange={setQuery}/>

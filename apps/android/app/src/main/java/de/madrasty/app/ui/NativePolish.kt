@@ -88,6 +88,7 @@ internal fun PolishRow(
     selected: Boolean? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val interaction = if (selected == null) Modifier.clickable(role = Role.Button, onClick = onClick)
@@ -99,7 +100,7 @@ internal fun PolishRow(
     val secondaryContent = if (selected == true) scheme.onSecondaryContainer else scheme.onSurfaceVariant
     ListItem(
         headlineContent = { Text(title) },
-        modifier = interaction.heightIn(min = if (subtitle == null) 56.dp else 72.dp),
+        modifier = modifier.then(interaction).heightIn(min = if (subtitle == null) 56.dp else 72.dp),
         supportingContent = subtitle?.let { { Text(it) } },
         leadingContent = leading,
         trailingContent = if (selected == null) trailing else {

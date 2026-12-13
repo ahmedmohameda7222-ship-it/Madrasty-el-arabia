@@ -2,21 +2,25 @@ package de.madrasty.app.school
 
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.SchoolSearchField
+import de.madrasty.app.ui.SchoolInputShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.api.decodeData
@@ -47,6 +52,12 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+
+@Composable
+private fun StaffContactField(label:Int,value:String,keyboard:KeyboardType,enabled:Boolean=true,edit:(String)->Unit){
+    OutlinedTextField(value,edit,Modifier.fillMaxWidth(),label={Text(stringResource(label))},
+        shape=SchoolInputShape(),singleLine=true,enabled=enabled,keyboardOptions=KeyboardOptions(keyboardType=keyboard))
+}
 
 private val actionLabels = mapOf(
     "attendance.read" to R.string.assignment_attendance_read, "attendance.mark" to R.string.assignment_attendance_mark,
@@ -278,12 +289,12 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
     Text(stringResource(R.string.staff_create_account), style = MaterialTheme.typography.titleLarge)
     Text(stringResource(if (role == "admin") R.string.staff_role_admin else R.string.staff_role_teacher))
     Field(R.string.staff_name, name, !saving) { name = it.take(200) }
-    Field(R.string.staff_email, email, !saving) { email = it.take(254) }
+    StaffContactField(R.string.staff_email,email,KeyboardType.Email,!saving) { email = it.take(254) }
     PasswordField(password, { password = it.take(128) }, R.string.password, !saving)
     Text(stringResource(R.string.password_requirements), style = MaterialTheme.typography.bodySmall)
     PasswordField(repeatedPassword, { repeatedPassword = it.take(128) }, R.string.password_repeat, !saving)
     Text(stringResource(R.string.staff_permanent_password))
-    Field(R.string.staff_phone, phone, !saving) { phone = it.take(48) }
+    StaffContactField(R.string.staff_phone,phone,KeyboardType.Phone,!saving) { phone = it.take(48) }
     Choice(locale == "ar", R.string.language_ar) { if (!saving) locale = "ar" }
     Choice(locale == "de", R.string.language_de) { if (!saving) locale = "de" }
     if (role == "teacher" && canAssignClass) {
@@ -329,7 +340,15 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
             saved()
         } finally { saving = false }
     }
-    cancel?.let { TextButton(onClick = it, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) } }
+    cancel?.let {
+        // The form already spaces siblings by 8dp. Keep the extra 4dp
+        // outside the secondary hit region so the independent actions are 12dp apart.
+        Column(Modifier.padding(top = 4.dp)) {
+            TextButton(onClick = it, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    }
 }
 
 @Composable
@@ -355,8 +374,8 @@ private fun StaffProfileForm(model: IdentityViewModel, commands: SchoolCommandAt
     } else Text(stringResource(if (role == "admin") R.string.staff_role_admin else R.string.staff_role_teacher))
     Field(R.string.staff_title_ar, ar) { ar = it.take(120) }
     Field(R.string.staff_title_de, de) { de = it.take(120) }
-    Field(R.string.staff_email, email) { email = it.take(254) }
-    Field(R.string.staff_phone, phone) { phone = it.take(48) }
+    StaffContactField(R.string.staff_email,email,KeyboardType.Email) { email = it.take(254) }
+    StaffContactField(R.string.staff_phone,phone,KeyboardType.Phone) { phone = it.take(48) }
     if (item.present("accountId").isEmpty()) AsyncSurface(candidates) { rows ->
         Text(stringResource(R.string.staff_account))
         Choice(account.isEmpty(), R.string.staff_no_account) { account = "" }

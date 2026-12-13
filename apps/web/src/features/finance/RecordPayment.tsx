@@ -56,7 +56,7 @@ export function RecordPayment({locale,invoice,advanced=false,listQuery="",fromLi
       <TimetableRead locale={locale} result={selected}>{(target)=>advanced?<PaymentForm key={target.id} locale={locale} options={value} initial={target} onPending={setPaymentPending} onDirty={setDirty}/>:<SimpleInvoicePayment key={target.id+":"+target.revision} locale={locale} options={value} initial={target} listHref={listHref} invoiceHref={invoiceHref} listQuery={listQuery} fromList={fromList} reload={selected.retry} onPending={setPaymentPending} onDirty={setDirty} onExit={exitBlocked}/>}</TimetableRead>:
       <PaymentForm locale={locale} options={value} onPending={setPaymentPending} onDirty={setDirty}/>}</TimetableRead>
     <NativeOverlay open={!!discardDestination} onDismiss={()=>setDiscardDestination(undefined)} trigger={discardOrigin}
-      className="scope-sheet" aria-label={discardLabel}>
+      className={css.paymentDiscardConfirmation} aria-label={discardLabel}>
       <h2>{discardLabel}</h2>
       <NativeActionGroup>
         <NativeButton autoFocus onClick={()=>setDiscardDestination(undefined)}>{ar?"إلغاء":"Abbrechen"}</NativeButton>

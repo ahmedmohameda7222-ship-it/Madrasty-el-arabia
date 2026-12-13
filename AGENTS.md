@@ -1,5 +1,9 @@
 # Handoff for the implementation agent
 
+## Active PR 51 — lean closure reset (2026-12-13)
+
+When on `qa/native-ui-v3-acceptance-closure` (PR #51), start with [one active plan](docs/execution/v3-acceptance-start.md). The owner has authorized closure-first execution and proven-equivalent QA cleanup. This scoped scheduling/handoff entry supersedes older PR #50/B00 wave order and planning-only text for PR #51 only. Read the live case map and exact chosen case/owners, not the historical transcripts or whole registries. Original frozen criteria, protected paths, authorized edit surface, evidence provenance, independent review, required CI and no-merge/no-deploy boundaries remain. Do not create another plan or QA framework. The historical continuation ledger is an archive index; open only the necessary original evidence anchor. Use @Superpowers and update the single compact checkpoint after each batch.
+
 ## Native UI V3 — scoped owner-directed work (2026-12-11)
 
 For `feat/native-ui-v3-2026-12-11`, the owner has approved the V3 design for planning, not implementation yet. **Do not restart F01 or implement product code until owner explicitly approves the new plan.** Read [V3 progress](docs/execution/native-ui-v2-progress.md), [plan](docs/superpowers/plans/2026-12-11-native-ui-v2.md), [strict rules](docs/execution/native-ui-v3-agent-rules.md), [workflow](docs/execution/native-ui-v3-workflow.md), and the [frozen design](docs/design/native-ui-freeze-v3.md) with its linked normative documents. The design artifacts retain original historical status wording; the progress entry records ratification. Use Classic ChatGPT with Superpowers.

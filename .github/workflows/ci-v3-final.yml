@@ -2,7 +2,7 @@ name: CI 04 - V3 Final Acceptance
 on:
   workflow_dispatch:
   push:
-    branches: [feat/native-ui-v3-implementation-2026-12-12]
+    branches: [feat/native-ui-v3-implementation-2026-12-12, qa/native-ui-v3-acceptance-closure]
     paths:
       - '.github/workflows/ci-v3-final.yml'
       - 'qa/ci/final-*'
@@ -38,20 +38,31 @@ concurrency:
   cancel-in-progress: false
 jobs:
   core:
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
     uses: ./.github/workflows/ci-v3-core.yml
   web:
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
     uses: ./.github/workflows/ci-v3-web.yml
     with:
       mode: full
+  web-matrix-split-checkpoint:
+    name: web
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure' && github.event.head_commit.message == 'V3_ANDROID_WEB_MATRIX_SPLIT_AND_GRADE'
+    uses: ./.github/workflows/ci-v3-web.yml
+    with:
+      mode: matrix-split-smoke
   android:
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
     uses: ./.github/workflows/ci-v3-android.yml
     with:
       mode: full
+  prefetch-production:
+    if: (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    uses: ./.github/workflows/ci-v3-prefetch-diagnostic.yml
+    with:
+      invoked_full: true
   migration-rehearsal:
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT'))
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE') || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT'))
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     strategy:
@@ -82,13 +93,13 @@ jobs:
             *) exit 2 ;;
           esac
   domain-regression:
-    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_ARCHIVE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WD_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WA_PAIR_PILOT' || github.event.head_commit.message == 'V3_PERFORMANCE_GUARDIAN_FINANCE_RETEST' || github.event.head_commit.message == 'V3_PERFORMANCE_REFERENCE_RECOVERY' || github.event.head_commit.message == 'V3_GUARDIAN_NAV_AND_MORE_PULL_RETEST' || github.event.head_commit.message == 'V3_ANDROID_CLIPBOARD_320_RETEST' || github.event.head_commit.message == 'V3_ANDROID_REPORT_REVOCATION_AND_COPY_PILOT' || startsWith(github.event.head_commit.message, 'V3_ANDROID_LANGUAGE_') || startsWith(github.event.head_commit.message, 'V3_ANDROID_ORDINARY_320_'))) }}
+    if: ${{ !(github.event_name == 'push' && (github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_PERFORMANCE_WK_FINANCE_AND_GUARDIAN_GAPS' || github.event.head_commit.message == 'V3_PERFORMANCE_REMAINING_FINANCE_AND_GUARDIAN_GAPS' || github.event.head_commit.message == 'V3_COMPILED_EVIDENCE_CHECKPOINT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_ARCHIVE_CHECKPOINT' || github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' || github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WD_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WA_PAIR_PILOT' || github.event.head_commit.message == 'V3_PERFORMANCE_GUARDIAN_FINANCE_RETEST' || github.event.head_commit.message == 'V3_PERFORMANCE_REFERENCE_RECOVERY' || github.event.head_commit.message == 'V3_GUARDIAN_NAV_AND_MORE_PULL_RETEST' || github.event.head_commit.message == 'V3_ANDROID_CLIPBOARD_320_RETEST' || github.event.head_commit.message == 'V3_ANDROID_REPORT_REVOCATION_AND_COPY_PILOT' || startsWith(github.event.head_commit.message, 'V3_ANDROID_LANGUAGE_') || startsWith(github.event.head_commit.message, 'V3_ANDROID_ORDINARY_320_'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["contracts","school","policy","academics","communication","finance","dispatch"]' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT') && '["school","academics","communication","finance","dispatch"]') || '["contracts","policy"]') }}
+        suite: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["contracts","school","policy","academics","communication","finance","dispatch"]' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT') && '["school","academics","communication","finance","dispatch"]') || '["contracts","policy"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -119,7 +130,7 @@ jobs:
           node-version: '24'
       - id: select
         env:
-          MODE: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && 'full' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_PERFORMANCE_GUARDIAN_FINANCE_RETEST') && 'guardian-finance-pair') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_PERFORMANCE_REFERENCE_RECOVERY') && 'reference-recovery') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_GUARDIAN_NAV_AND_MORE_PULL_RETEST') && 'guardian-preferences-navigation') || 'shadow' }}
+          MODE: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && 'full' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_PERFORMANCE_GUARDIAN_FINANCE_RETEST') && 'guardian-finance-pair') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_PERFORMANCE_REFERENCE_RECOVERY') && 'reference-recovery') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_GUARDIAN_NAV_AND_MORE_PULL_RETEST') && 'guardian-preferences-navigation') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_PERFORMANCE_WK_FINANCE_AND_GUARDIAN_GAPS') && 'webkit-finance-and-guardian-gaps') || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_PERFORMANCE_REMAINING_FINANCE_AND_GUARDIAN_GAPS') && 'remaining-finance-and-guardian-gaps') || 'shadow' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -204,7 +215,7 @@ jobs:
           retention-days: 7
   performance-completeness:
     needs: [performance-slices]
-    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -230,15 +241,15 @@ jobs:
           retention-days: 7
   reference-production:
     name: Compiled role and navigation continuity (${{ matrix.browser }}, batch ${{ matrix.phase }})
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT'))
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) || (github.event_name == 'push' && (github.event.head_commit.message == 'V3_COMPILED_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' || github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' || github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' || github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT'))
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["chromium","webkit"]' || (github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '["chromium"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' && '["chromium"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' && '["chromium"]') || (github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' && '["chromium"]') || '["webkit"]') }}
-        phase: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[0,1,2,3,4]' || (github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' && '[2,3,4]') || (github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' && '["grade-individual-busy"]') || (github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' && '["grade-dirty-history"]') || (github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' && '["attendance-browser-history"]') || (github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' && '["grade-busy"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' && '["profile-busy"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' && '["nav-parent-capture"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' && '["nav-parent-back-geometry"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' && '["nav-parent-finance"]') || (github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' && '[0]') || (github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' && '["session-current"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' && '["profile-own"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '["profile-own-android","profile-own-web"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' && '["finance-task-shell-android","finance-task-shell-web"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' && '["finance-quick-shell-web"]') || (github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' && '["g5-dense-roster"]') || '[1]') }}
-        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[{"browser":"webkit","phase":"session-current"},{"browser":"webkit","phase":"profile-busy"},{"browser":"webkit","phase":"grade-busy"},{"browser":"webkit","phase":"grade-individual-busy"},{"browser":"webkit","phase":"attendance-browser-history"},{"browser":"webkit","phase":"grade-dirty-history"},{"browser":"chromium","phase":"finance-task-shell-android"},{"browser":"chromium","phase":"finance-task-shell-web"},{"browser":"chromium","phase":"finance-quick-shell-web"},{"browser":"chromium","phase":"finance-quick-shell-android"},{"browser":"webkit","phase":"finance-quick-shell-ios"},{"browser":"chromium","phase":"profile-own"},{"browser":"webkit","phase":"profile-own"}]' || (github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' && '[{"browser":"chromium","phase":1}]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '[{"browser":"webkit","phase":"profile-own-ios"}]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' && '[{"browser":"chromium","phase":"finance-quick-shell-android"},{"browser":"webkit","phase":"finance-quick-shell-ios"}]') || '[]') }}
+        browser: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["chromium","webkit"]' || (github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' && '["chromium","webkit"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '["chromium"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' && '["chromium"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' && '["chromium"]') || (github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' && '["chromium"]') || '["webkit"]') }}
+        phase: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[0,1,2,3,4]' || (github.event.head_commit.message == 'V3_COMPILED_NAV_REMAINDER_PILOT' && '[2,3,4]') || (github.event.head_commit.message == 'V3_WEB_GRADE_INDIVIDUAL_COMPACT_PILOT' && '["grade-individual-busy"]') || (github.event.head_commit.message == 'V3_WEB_GRADE_DIRTY_HISTORY_PILOT' && '["grade-dirty-history"]') || (github.event.head_commit.message == 'V3_COMPILED_ATTENDANCE_HISTORY_PILOT' && '["attendance-browser-history"]') || (github.event.head_commit.message == 'V3_COMPILED_GRADE_BUSY_PILOT' && '["grade-busy"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_BUSY_PILOT' && '["profile-busy"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_CAPTURE_PILOT' && '["nav-parent-capture"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_BACK_GEOMETRY_PILOT' && '["nav-parent-back-geometry"]') || (github.event.head_commit.message == 'V3_COMPILED_PARENT_FINANCE_PILOT' && '["nav-parent-finance"]') || (github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' && '[0]') || (github.event.head_commit.message == 'V3_COMPILED_SESSION_WEBKIT_PILOT' && '["session-current"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_OWN_PILOT' && '["profile-own"]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '["profile-own-android","profile-own-web"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_TASK_SHELL_PILOT' && '["finance-task-shell-android","finance-task-shell-web"]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' && '["finance-quick-shell-web"]') || (github.event.head_commit.message == 'V3_COMPILED_G5_DENSE_PILOT' && '["g5-dense-roster"]') || '[1]') }}
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '[{"browser":"webkit","phase":"session-current"},{"browser":"webkit","phase":"profile-busy"},{"browser":"webkit","phase":"grade-busy"},{"browser":"webkit","phase":"grade-individual-busy"},{"browser":"webkit","phase":"attendance-browser-history"},{"browser":"webkit","phase":"grade-dirty-history"},{"browser":"chromium","phase":"finance-task-shell-android"},{"browser":"chromium","phase":"finance-task-shell-web"},{"browser":"chromium","phase":"finance-quick-shell-web"},{"browser":"chromium","phase":"finance-quick-shell-android"},{"browser":"webkit","phase":"finance-quick-shell-ios"},{"browser":"chromium","phase":"profile-own"},{"browser":"webkit","phase":"profile-own"}]' || (github.event.head_commit.message == 'V3_COMPILED_NAV_PARITY_PILOT' && '[{"browser":"chromium","phase":1}]') || (github.event.head_commit.message == 'V3_COMPILED_PROFILE_ADAPTER_PILOT' && '[{"browser":"webkit","phase":"profile-own-ios"}]') || (github.event.head_commit.message == 'V3_COMPILED_FINANCE_QUICK_SHELL_PILOT' && '[{"browser":"chromium","phase":"finance-quick-shell-android"},{"browser":"webkit","phase":"finance-quick-shell-ios"}]') || '[]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -282,7 +293,7 @@ jobs:
 
   dense-roster-paired:
     name: G5 same-runner dense roster pairs
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && (github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WD_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WA_PAIR_PILOT' || github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && (github.event.head_commit.message == 'V3_COMPILED_G5_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WD_PAIR_PILOT' || github.event.head_commit.message == 'V3_COMPILED_G5_WA_PAIR_PILOT' || github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -329,7 +340,7 @@ jobs:
 
   wi-choice-press-pair:
     name: G5 same-runner WI authorized choice tap pilot
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_COMPILED_G5_WI_CHOICE_PILOT'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_COMPILED_G5_WI_CHOICE_PILOT'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -393,7 +404,7 @@ jobs:
   scope-web-evidence:
     name: Verify the exact Web scope evidence transport
     needs: [web]
-    if: always() && ((github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') || (needs.web.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))))
+    if: always() && ((github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') || (needs.web.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -421,7 +432,7 @@ jobs:
   scope-native-evidence:
     name: Verify the exact Android scope evidence transport
     needs: [android]
-    if: always() && ((github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') || (needs.android.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))))
+    if: always() && ((github.event_name == 'push' && github.event.head_commit.message == 'V3_EVIDENCE_CHECKPOINT') || (needs.android.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -449,7 +460,7 @@ jobs:
   finance-caller-evidence:
     name: Verify the exact selected Finance caller evidence transport
     needs: [web, android, reference-production]
-    if: always() && needs.web.result == 'success' && needs.android.result == 'success' && needs.reference-production.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    if: always() && needs.web.result == 'success' && needs.android.result == 'success' && needs.reference-production.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -475,8 +486,11 @@ jobs:
           retention-days: 7
   require-final:
     name: Require every applicable V3 gate
-    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
-    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production, dense-roster-paired, finance-caller-evidence]
+    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production, dense-roster-paired, finance-caller-evidence, prefetch-production]
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -510,6 +524,26 @@ jobs:
             node qa/performance/verify-dense-roster-pairs.mjs "$RUNNER_TEMP/v3-current-g5-roster/v3-g5-dense-roster-paired-$GITHUB_SHA-$profile" 1821d9f47fffa7729badf8465ed875225d442163 "$GITHUB_SHA" "$profile"
           done
       - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QA_FINAL_CURRENT_STAFF_CANCEL: '1'
+          QA_FINAL_CURRENT_FINANCE_NETWORK: '1'
+          QA_FINAL_CURRENT_INBOX_ARCHIVE: '1'
+          QA_FINAL_CURRENT_PAYMENT_RETRY: '1'
+          QA_FINAL_CURRENT_CLEAN_TAB_CONTEXT: '1'
+          QA_FINAL_CURRENT_TAB_RESELECTION: '1'
+          QA_FINAL_CURRENT_DISCLOSURES: '1'
+          QA_FINAL_CURRENT_COMMS_INTENT: '1'
+          QA_FINAL_CURRENT_MATERIAL_NAV: '1'
+          QA_FINAL_CURRENT_WIZARD_STAGES: '1'
+          QA_FINAL_CURRENT_CHOICE_TARGETS: '1'
+          QA_FINAL_CURRENT_CALENDAR_FOCUS: '1'
+          QA_FINAL_CURRENT_MESSAGE_RETRY: '1'
+          QA_FINAL_CURRENT_PUBLICATION_RETRY: '1'
+          QA_FINAL_CURRENT_REVOCATION_RECOVERY: '1'
+          QA_FINAL_CURRENT_POPUP_ORIGINS: '1'
+          QA_FINAL_CURRENT_ACADEMIC_RETRIES: '1'
+          QA_FINAL_CURRENT_CANONICAL_LINKS: '1'
+          QA_FINAL_CURRENT_VOICE_CAPTURE_PLAYBACK: '1'
           QA_FINAL_JOB_RESULTS: ${{ toJSON(needs) }}
           QA_FINAL_SCOPE_WEB_FILE: ${{ runner.temp }}/v3-current-web-proof/v3-web-verified.json
           QA_FINAL_SCOPE_NATIVE_FILE: ${{ runner.temp }}/v3-current-native-proof/v3-native-verified.json

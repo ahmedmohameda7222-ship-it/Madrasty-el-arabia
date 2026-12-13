@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -18,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,16 +30,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
 import de.madrasty.app.academics.academicRead
 import de.madrasty.app.academics.string
+import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
 import de.madrasty.app.school.records
 import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.ConfirmedAt
 import de.madrasty.app.ui.isolate
@@ -46,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.IOException
 
 private data class ReportFilters(
     val period: String = "", val classId: String? = null, val student: String? = null,
@@ -63,22 +70,59 @@ private data class ReportFilters(
             (dateFrom.isEmpty() || dateThrough.isEmpty() || dateFrom <= dateThrough)
 }
 
+/** Retain confirmed summaries only within the same active actor and exact filter query. */
+@Composable
+private fun financeSummaryRead(model: IdentityViewModel, path: String, version: Int): AsyncState<JSONObject> {
+    val actor = model.session?.actor
+    var retry by remember(model, actor, path) { mutableIntStateOf(0) }
+    var state by remember(model, actor, path) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
+    LaunchedEffect(model, actor, path, version, retry) {
+        if (actor == null) {
+            state = AsyncState.Forbidden()
+            return@LaunchedEffect
+        }
+        val last = (state as? AsyncState.WithContent)?.content
+        val confirmedAt = last?.optString("cutoff")?.takeIf { it.isNotBlank() }
+        val again: () -> Unit = { retry++ }
+        fun failure(transient: Boolean): AsyncState<JSONObject> =
+            if (transient && last != null && confirmedAt != null) AsyncState.Stale(last, confirmedAt, again)
+            else AsyncState.Error(again)
+        state = if (last == null) AsyncState.InitialLoading() else AsyncState.Refreshing(last, confirmedAt)
+        state = try {
+            AsyncState.Ready(model.financeObject(path))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: HttpFailure) {
+            if (error.status in setOf(401, 403, 404)) AsyncState.Forbidden()
+            else failure(error.status in 500..599 || error.status in setOf(408, 429))
+        } catch (_: IOException) {
+            failure(true)
+        } catch (_: Exception) {
+            failure(false)
+        }
+    }
+    return state
+}
+
 @Composable
 internal fun FinanceReports(
     model: IdentityViewModel, initialStudent: String?, staff: Boolean,
     openInvoice: (String) -> Unit, openReceipt: (String) -> Unit, openMatching: () -> Unit, close: () -> Unit, openInvoices: (String?, String?) -> Unit,
     openBilling: (() -> Unit)? = null, initialPeriod:String?=null, switchInvoices:((String?,String?)->Unit)?=null,
     openPreviewInvoice:((String,String?,String?)->Unit)?=null,
+    retainedMonth: String? = null, retainMonth: ((String) -> Unit)? = null,
 ) {
-    var draft by remember(initialStudent,initialPeriod) { mutableStateOf(ReportFilters(student = initialStudent,period=initialPeriod.orEmpty())) }
-    var filters by remember(initialStudent,initialPeriod) { mutableStateOf(ReportFilters(student = initialStudent,period=initialPeriod.orEmpty())) }
+    var filters by remember(initialStudent,initialPeriod) {
+        mutableStateOf(ReportFilters(student=initialStudent,period=retainedMonth ?: initialPeriod.orEmpty()))
+    }
+    var draft by remember(initialStudent,initialPeriod) { mutableStateOf(filters) }
     var version by remember { mutableIntStateOf(0) }
     var showFilters by remember { mutableStateOf(false) }
-    val read = academicRead("/finance/reports/summary?${filters.query()}", version) { model.financeObject(it) }
+    val read = financeSummaryRead(model, "/finance/reports/summary?${filters.query()}", version)
     FinancePage(if (staff) R.string.finance_report_title else R.string.parent_finance, close, compact = !staff) {
         if(!staff){
             ParentFinanceTabs(true){(switchInvoices?:openInvoices)(filters.student,filters.period.ifBlank{null})}
-            FinanceMonthPicker(filters.period){value->draft=draft.copy(period=value);filters=draft;version++}
+            FinanceMonthPicker(filters.period){value->draft=draft.copy(period=value);filters=draft;if(filters.student==initialStudent)retainMonth?.invoke(value);version++}
             FinanceScopePicker(model,filters.student){student->draft=draft.copy(student=student);filters=draft;version++}
         }
         if(staff && openBilling!=null){
@@ -103,7 +147,11 @@ internal fun FinanceReports(
                 }
                 TextButton(onClick={ (switchInvoices?:openInvoices)(filters.student, filters.period.ifBlank{null}) }){Text(stringResource(R.string.finance_my_invoices))}
                 var showHistory by remember { mutableStateOf(false) }
-                TextButton(onClick = { showHistory = !showHistory }) { Text(stringResource(R.string.finance_invoice_history)) }
+                val historyState=stringResource(if(showHistory)R.string.school_section_expanded else R.string.school_section_collapsed)
+                TextButton(onClick = { showHistory = !showHistory },
+                    modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).semantics{stateDescription=historyState}) {
+                    Text(stringResource(R.string.finance_invoice_history))
+                }
                 if (showHistory) {
                     val query = filters.copy(asOf = data.getString("asOf")).query(data.getString("cutoff"))
                     if (data.getBoolean("canExport")) ExportStatement(model, data.getString("asOf"), query)
@@ -128,7 +176,7 @@ internal fun FinanceReports(
                     version++
                 }) { Text(stringResource(R.string.finance_report_all_pupils)) }
             }
-            ReportResults(model, data, filters, version, openInvoice, openReceipt, openMatching, focus = { selected ->
+            ReportResults(model, data, filters, version, openInvoice, openReceipt, openMatching, showConfirmation = read !is AsyncState.Stale, focus = { selected ->
                 filters = selected
                 draft = selected
                 version++
@@ -169,13 +217,13 @@ private fun ReportForm(draft: ReportFilters, edit: (ReportFilters) -> Unit, data
 @Composable
 private fun ReportResults(
     model: IdentityViewModel, data: JSONObject, filters: ReportFilters, version: Int, openInvoice: (String) -> Unit,
-    openReceipt: (String) -> Unit, openMatching: () -> Unit, focus: (ReportFilters) -> Unit,
+    openReceipt: (String) -> Unit, openMatching: () -> Unit, showConfirmation: Boolean, focus: (ReportFilters) -> Unit,
 ) {
     val asOf = data.getString("asOf")
     val cutoff = data.getString("cutoff")
     val query = filters.copy(asOf = asOf).query(cutoff)
     Text(stringResource(R.string.finance_report_asof) + " · " + isolate(asOf))
-    ConfirmedAt(cutoff)
+    if (showConfirmation) ConfirmedAt(cutoff)
     for (total in data.financeRows("totals")) {
         ReportTotals(total, { focus(filters.copy(status = "overdue", asOf = asOf)) }, openMatching)
     }
@@ -210,7 +258,7 @@ private fun ReportTotals(row: JSONObject, overdue: () -> Unit, matching: () -> U
     val primaryField = "outstandingMinor"
     val keyFields = setOf("collectibleMinor", "appliedMinor", primaryField, "overdueMinor")
     val primaryLabel=totalLabels.getValue(primaryField)
-    if(!row.isNull(primaryField))FinanceBalanceCard(stringResource(primaryLabel),financeMoney(row.getLong(primaryField),currency))
+    if(!row.isNull(primaryField))FinanceBalanceCard(stringResource(primaryLabel),financeMoney(row.getLong(primaryField),currency), primaryMetric = true)
     for ((field, label) in totalLabels.filterKeys { it in keyFields && it != primaryField }) {
         if (!row.isNull(field)) PolishGroup {
             Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {

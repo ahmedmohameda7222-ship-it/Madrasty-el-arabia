@@ -45,7 +45,7 @@ export function summarizeInventory({registry,catalog,plan,observations,ownerDefe
     }
     groups[name]={
       total:ids.length,
-      counts:{'branch-closed':0,partial:partials.size,unreconciled:ids.length-partials.size,'owner-deferred':0},
+      counts:{'branch-closed':0,partial:partials.size,unreconciled:ids.length-partials.size,'owner-deferred':0,'externally-blocked':0},
       rows:ids.map(id=>partials.get(id)??{id,status:'unreconciled'}),
     };
   }

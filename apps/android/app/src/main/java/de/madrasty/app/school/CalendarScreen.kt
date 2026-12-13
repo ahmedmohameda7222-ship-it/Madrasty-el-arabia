@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -194,8 +196,18 @@ private fun YearForm(year: Period?, command: suspend (JSONObject) -> Unit) {
     Text(stringResource(R.string.school_weekdays))
     weekdays.forEachIndexed { index, label ->
         val day = index + 1
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(day in days, { active -> days = if (active) days + day else days - day }, enabled = editable)
+        val selected = day in days
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = selected,
+                enabled = editable,
+                role = Role.Checkbox,
+                onValueChange = { active -> days = if (active) days + day else days - day },
+            ).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = selected, onCheckedChange = null, enabled = editable)
             Text(stringResource(label))
         }
     }

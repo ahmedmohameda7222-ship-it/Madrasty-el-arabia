@@ -8,6 +8,8 @@ const url="/api/v1/academics/homework/"+work+"/grades/"+pupil;
 const exact={method:"PATCH",url};
 const make=marks=>createGradeSaveRetryGate({
   readTarget:async()=>work+"/"+pupil,
+  expectedPupil:()=>pupil,
+  beforeResult:async()=>{marks.push("verified-provider");},
   hold:async()=>{marks.push("hold");},
   retry:async()=>{marks.push("retry");},
 });
@@ -22,7 +24,12 @@ test("only the chosen pupil's exact PATCH enters an ordered local rejection and 
   await assert.rejects(gate.beforeForward(exact),/rejected before forwarding/);
   await gate.beforeForward(exact);
   gate.observeStatus({...exact,status:200});
-  assert.deepEqual(marks,["hold","retry"]);
+  assert.throws(()=>gate.verifyCompleted(),/before actual successful/);
+  await gate.beforeDelivery({...exact,status:200});
+  gate.observeDelivery({...exact,status:200},"aborted");
+  assert.throws(()=>gate.verifyCompleted(),/before actual successful/);
+  gate.observeDelivery({...exact,status:200},"forwarded");
+  assert.deepEqual(marks,["hold","retry","verified-provider"]);
   gate.verifyCompleted();
 });
 

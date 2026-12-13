@@ -1,11 +1,26 @@
 import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {workQueuesSchema} from "../../packages/contracts/src/school/work-queues";
+import {importPreviewSchema} from "../../packages/contracts/src/school/imports";
+import {directoryEntrySchema,preferencesSchema,type DirectoryTarget} from "../../packages/contracts/src/account";
+import {directStaffAccountSchema} from "../../packages/contracts/src/identity";
+import {adminMonitorClass} from "../../packages/contracts/src/school/class-monitor";
+import {assignmentSchema,staffSchema} from "../../packages/contracts/src/school/assignments";
+import {threadCount,threadDetail,threadReceipt,threadSummary} from "../../packages/contracts/src/comms/threads";
+import {chatMessage} from "../../packages/contracts/src/comms/messages";
 import {writeFile} from "node:fs/promises";
 import {resolve,relative} from "node:path";
+import {noticeRecord} from "../../packages/contracts/src/comms/notifications";
+import {headerNoticeCountFixture} from "../fixtures/header-notice-count";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
+import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock} from "../fixtures/clock";
+import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
+import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
 import {fixtureApi} from "../support/api";
 import {fixtureEmail} from "../support/target";
+import {provisionKnownVoice} from "./known-voice-fixture";
 
 // Only synthetic credentials for the disposable test APK. Never include a
 // provider token, service key, database password or a real user's identity.
@@ -20,16 +35,646 @@ assert.ok(child&&!child.startsWith("..")&&child.endsWith("/assets/native-fixture
 async function main(){
 const school=schoolFixtures();
 try{
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0908NativeDirectoryShowsAuthorizedTrueEmpty"){
+    assert.deepEqual(await school.references(),{});
+    const empty=await school.unlinkedGuardian();
+    for(const path of ["/directory?view=mine&limit=30","/directory?view=all&limit=30","/directory?role=office&limit=10"]){
+      assert.deepEqual(directoryEntrySchema.array().parse((await fixtureApi(school,path,{token:empty.token,persona:"guardian"})).payload.data),[]);
+    }
+    await writeFile(output,JSON.stringify({emails:{"guardian-de":fixtureEmail(school.collisionRun,"guardian-de")},password:school.password,directoryScope:"empty",directoryFixture:school.collisionRun}),{flag:"wx",mode:0o600});
+    console.log("Verified real signed unlinked Guardian zero people and office before canonical provision.");
+    return;
+  }
   const ids=await school.seed();
   for(const name of ["ahmed","omar","other","revoked","admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"]){
     assert.match(ids[name]??"",/^[0-9a-f-]{36}$/);
   }
+  if(process.env.QA_NATIVE_JOURNEY==="nativeDenseGradebookTrace"){
+    const {work,token,pupilNames}=await createDenseRoster(school);
+    assert.equal(pupilNames.length,denseRosterRecords);
+    assert.match(work.id,/^[a-f0-9-]{36}$/);
+    const auth={token,persona:"teacher" as const};
+    const anchorName=pupilNames[18];
+    const path="/academics/homework/"+work.id+"/grades";
+    const names:string[]=[];
+    const seen=new Set<string>();
+    let cursor:string|undefined,anchorNumber:string|undefined;
+    for(let page=0;page<4;page++){
+      const query=new URLSearchParams({limit:"35",...(cursor?{cursor}:{})});
+      const {payload}=await fixtureApi(school,path+"?"+query,auth);
+      assert.equal(payload.data.length,35);
+      for(const row of payload.data){
+        assert.match(row.studentNumber,/^MA-\d{6,}$/);
+        assert.ok(!seen.has(row.studentNumber));
+        seen.add(row.studentNumber);
+        names.push(row.studentName);
+        if(row.studentName===anchorName){assert.equal(anchorNumber,undefined);anchorNumber=row.studentNumber;}
+      }
+      cursor=payload.meta?.nextCursor;
+      assert.equal(Boolean(cursor),page<3);
+    }
+    assert.deepEqual(names.sort(),[...pupilNames].sort());
+    assert.match(anchorNumber??"",/^MA-\d{6,}$/);
+    await writeFile(output,JSON.stringify({emails:{teacher:fixtureEmail(school.run,"teacher")},password:school.password,
+      denseGradebook:{work:work.id,pupilNames,anchorName,anchorNumber}}),{flag:"wx",mode:0o600});
+    console.log("Verified four real 35-row Gradebook fixture pages under the signed Teacher before measurement.");
+    return;
+  }
   const emails=Object.fromEntries(["admin","admin-two","supervisor","finance","teacher","teacher-other","dual-role","guardian-de","guardian-ar","guardian-other","guardian-race"].map(name=>[name,fixtureEmail(school.run,name)]));
+  if(["uiT0112NativeRealUIModeRetainsDirtyProfileFocus","uiT0112NativeRealExplicitThemeOverridesUiMode"]
+      .includes(process.env.QA_NATIVE_JOURNEY??"")){
+    const token=await school.bearer("guardian-de","guardian");
+    const auth={token,persona:"guardian" as const};
+    const path="/account/preferences";
+    // The account alias alone does not persist German. Prove a true saved
+    // DE preference independent of the app requesting the OS Arabic fallback.
+    const original=preferencesSchema.parse((await fixtureApi(school,path+"?locale=ar",auth)).payload.data);
+    assert.deepEqual(original,{uiLocale:"ar",correspondenceLocale:"ar",theme:"system",revision:0});
+    const desired={uiLocale:"de",correspondenceLocale:"de",theme:"system",revision:original.revision} as const;
+    const saved=preferencesSchema.parse((await fixtureApi(school,path,{...auth,method:"PATCH",
+      key:randomUUID(),body:desired,status:200})).payload.data);
+    assert.deepEqual(saved,{...desired,revision:original.revision+1});
+    const verified=preferencesSchema.parse((await fixtureApi(school,path+"?locale=ar",auth)).payload.data);
+    assert.deepEqual(verified,saved);
+    console.log("Seeded and verified one exact isolated Guardian German account preference in System theme before the Native theme journey.");
+  }
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
-  const {apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0908NativeDirectoryDistinguishesFilteredAndOfficeOnly"){
+    await setUpCalendar(school,admin);
+    const auth={token:await school.bearer("guardian-de","guardian"),persona:"guardian" as const};
+    const people=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?view=all&limit=30",auth)).payload.data);
+    const offices=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?role=office&limit=10",auth)).payload.data);
+    assert.ok(people.length>0&&offices.length>0);
+    await writeFile(output,JSON.stringify({emails:{"guardian-de":emails["guardian-de"]},password:school.password,directoryScope:"populated",directoryFixture:school.run}),{flag:"wx",mode:0o600});
+    console.log("Verified real signed populated Guardian Directory channels.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice"){
+    const fixture=await headerNoticeCountFixture(school,"guardian-ar");
+    await fixture.advance(1);
+    const rows=noticeRecord.array().parse((await fixtureApi(school,"/notifications?limit=10&unread=true",fixture.viewer)).payload.data);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].template,"school_publication");
+    assert.equal(rows[0].readAt,null);
+    const family=(await fixtureApi(school,"/me/children?limit=100",fixture.viewer)).payload.data as {id:string;displayName:string}[];
+    const long=family.find(child=>child.id===ids.ahmed),other=family.find(child=>child.id===ids.omar);
+    assert.equal(family.length,2);
+    assert.ok(long&&other&&Array.from(long.displayName).length>=90);
+    await writeFile(output,JSON.stringify({emails,password:school.password,headerNoticeScope:{
+      longId:long.id,otherId:other.id,noticeId:rows[0].id,
+    }}),{flag:"wx",mode:0o600});
+    console.log("Seeded one scoped signed notification for actual Native Home long scope, with no Inbox seed.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0108NativeHeaderBellExposesExactNotificationUnreadCounts"){
+    const fixture=await headerNoticeCountFixture(school);
+    await fixture.advance(100);
+    const rows=noticeRecord.array().parse((await fixtureApi(school,"/notifications?limit=100&unread=true",fixture.viewer)).payload.data);
+    const headerNoticeIds=rows.map(row=>row.id);
+    assert.equal(headerNoticeIds.length,100);
+    assert.equal(new Set(headerNoticeIds).size,100);
+    await writeFile(output,JSON.stringify({emails,password:school.password,headerNoticeIds}),{flag:"wx",mode:0o600});
+    console.log("Seeded 100 distinct scoped signed header notification projections; no unread chat or unauthorized records.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT1004NativeCalendarCivilDateKeepsLeapAndYearAcrossLocale"){
+    const auth={token:admin,persona:"admin" as const};
+    const send=(path:string,method:"POST"|"PATCH"|"PUT",body:unknown)=>
+      fixtureApi(school,path,{...auth,method,key:randomUUID(),body,status:[200,201]});
+    await send("/school/settings","PATCH",{timezone:"Europe/Berlin",nameAr:"مدرسة اختبار",nameDe:"QA-Schule",currency:"EUR",dueDay:25,revision:0});
+    const year=(await send("/school/years","POST",{startsOn:"2023-12-01",endsExclusive:"2024-04-01",
+      teachingWeekdays:[1,2,3,4,5],state:"active"})).payload.data;
+    const names={code:"QA_CIVIL",nameAr:"الفصل التجريبي",nameDe:"QA Kalenderklasse"};
+    const klass=(await send("/school/classes","POST",{yearId:year.id,...names,capacity:16})).payload.data;
+    const reason="QA signed leap-day exception";
+    const day=(await send("/school/years/"+year.id+"/days/2024-02-29","PUT",{classId:null,teaching:false,reason,revision:0})).payload.data;
+    assert.equal(day.schoolDate,"2024-02-29");assert.equal(day.teaching,false);
+    const week=(await fixtureApi(school,"/school/timetable?weekOf=2024-02-29&classId="+klass.id,auth)).payload.data;
+    assert.equal(week.weekOf,"2024-02-26");assert.equal(week.timezone,"Europe/Berlin");
+    assert.equal(week.days.find((row:{date:string})=>row.date==="2024-02-29")?.teaching,false);
+    await writeFile(output,JSON.stringify({emails,password:school.password,civilCalendar:{yearId:year.id,classId:klass.id,...names}}),
+      {flag:"wx",mode:0o600});
+    console.log("Seeded exact signed Native civil Calendar year and authorized timetable class.");
+    return;
+  }
+  const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(["uiT0806NativeAdminWorkQueueConfirmedTotalChangesOnResume","uiT0806NativeAdminPositiveTotalsHaveDecorativeRasterAndExactSemantics"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+    const auth={token:admin,persona:"admin" as const};
+    const read=async()=>workQueuesSchema.parse((await fixtureApi(school,"/school/work-queues",auth)).payload.data);
+    const original=await read();
+    assert.ok(!original.setupRequired&&original.queues.find(row=>row.key==="class_assignments"&&row.state==="ready")?.count===1);
+    const ids=await school.references();
+    const staff=(await fixtureApi(school,"/school/staff",auth)).payload.data;
+    const subjects=(await fixtureApi(school,"/school/subjects",auth)).payload.data;
+    const teacher=staff.find((row:{accountId:string})=>row.accountId===ids["teacher-other"]);
+    const subject=subjects.find((row:{code:string})=>row.code==="FIQH");
+    assert.ok(teacher?.id&&subject?.id);
+    await calendarCommand("/school/classes/"+berry.id+"/assignments","kpi-complete-b-subject",{
+      staffId:teacher.id,kind:"subject",subjectId:subject.id,from:schoolClock.startsOn,untilExclusive:schoolClock.endsExclusive,
+      capabilities:["academics.plan","academics.log","academics.grade","academics.publish"],
+    });
+    const ready=await read();
+    assert.ok(!ready.setupRequired&&ready.today===original.today&&ready.asOf===ready.today);
+    assert.ok(JSON.stringify(ready.queues)===JSON.stringify(original.queues.map(row=>row.key==="class_assignments"?{...row,count:0}:row)));
+    assert.ok(ready.queues.length>0&&ready.queues.every(row=>row.state==="ready"&&row.count===0));
+    const motion=process.env.QA_NATIVE_WORKQUEUE_KPI_MOTION;
+    assert.ok(motion==="standard"||motion==="reduce");
+    await writeFile(output,JSON.stringify({emails,password:school.password,workQueueKpi:{date:ready.today,motion}}),{flag:"wx",mode:0o600});
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0609NativeBankRequiresCurrentPasswordForExactChange"){
+    const path="/finance/bank";
+    const auth={token:admin,persona:"admin" as const};
+    const initial=(await fixtureApi(school,path,auth)).payload.data;
+    assert.equal(initial.active,null);
+    const original="QA Isolated Treasury Original",revised="QA Isolated Treasury Reviewed";
+    const proposal={beneficiary:original,iban:"DE89370400440532013000",revision:initial.revision};
+    const proof=(await fixtureApi(school,path+"/step-up",{...auth,method:"POST",status:201,
+      body:{...proposal,currentPassword:school.password}})).payload.data;
+    const saved=(await fixtureApi(school,path,{...auth,method:"PUT",key:randomUUID(),status:200,
+      body:{...proposal,stepUpProof:proof.stepUpProof}})).payload.data;
+    const verified=(await fixtureApi(school,path,auth)).payload.data;
+    assert.equal(verified.revision,initial.revision+1);
+    assert.ok(verified.active?.versionId===saved.versionId&&verified.active?.beneficiary===original);
+    const other={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    await fixtureApi(school,path,{...other,status:403});
+    await fixtureApi(school,path+"/preview",{...other,method:"POST",body:{...proposal,revision:verified.revision},status:403});
+    await writeFile(output,JSON.stringify({emails,password:school.password,
+      bankPasswordProof:{original,revised,revision:verified.revision,version:saved.versionId}}),{flag:"wx",mode:0o600});
+    console.log("Seeded one synthetic Bank revision and verified the normal denied Guardian read and preview; no real banking.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0503NativeBulkGradeSaveRejectsAndRetriesOneExactCommand"){
+    const teacher=await school.bearer("teacher","teacher");
+    const auth={token:teacher,persona:"teacher" as const};
+    const title="QA signed Native bulk grades";
+    const day=schoolClock.day;
+    const work=(await fixtureApi(school,"/academics/homework",{...auth,method:"POST",key:randomUUID(),status:201,
+      body:{offeringId:offering.offeringId,title,instructions:"Isolated Gradebook only",lessonId:null,issuedOn:day,dueOn:schoolClock.homeworkDue}})).payload.data.id;
+    assert.match(work,/^[a-f0-9-]{36}$/);
+    const rows=(await fixtureApi(school,"/academics/homework/"+work+"/grades?limit=35",auth)).payload.data;
+    assert.deepEqual(rows.map(row=>row.studentId).sort(),[ids.ahmed,ids.omar].sort());
+    assert.ok(rows.every(row=>row.score===null&&row.feedback===null&&row.visible===false&&row.canEdit===true));
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      gradeBulkRetry:{work,title,student:ids.ahmed,revision:rows.find(row=>row.studentId===ids.ahmed).revision}}),{flag:"wx",mode:0o600});
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0503_nativeAttendanceSaveRejectsToDurableDraftAndRetriesOnce"){
+    const teacher=await school.bearer("teacher","teacher");
+    const day=schoolClock.day;
+    const path="/attendance/classes/"+apple.id+"/days/"+day;
+    const {payload}=await fixtureApi(school,path+"/open",{token:teacher,persona:"teacher",method:"POST",
+      key:randomUUID(),body:{},status:[200,201]});
+    const sheet=attendanceSheetSchema.parse(payload.data);
+    assert.ok(sheet.id&&sheet.state==="open"&&sheet.canMark&&sheet.teachingDay&&sheet.schoolDate===day&&sheet.rows.length===2);
+    const target=sheet.rows.find(row=>row.studentId===ids.omar);
+    const sibling=sheet.rows.find(row=>row.studentId===ids.ahmed);
+    assert.ok(target&&sibling&&[target,sibling].every(row=>row.status===null&&!row.locked&&row.confirmedArrivalAt===null));
+    await writeFile(output,JSON.stringify({emails,password:school.password,attendanceSaveRetry:{
+      classId:apple.id,day,sheetId:sheet.id,rowId:target.id,revision:target.revision,siblingRowId:sibling.id,
+    }}),{flag:"wx",mode:0o600});
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate"){
+    const teacher=await school.bearer("teacher","teacher");
+    const allowed=(await fixtureApi(school,"/academics/offerings",{token:teacher,persona:"teacher"})).payload.data;
+    const target=allowed.find((row:{id:string})=>row.id===offering.offeringId);
+    assert.ok(target?.canPlan===true&&target.classId===apple.id);
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      homeworkCreateRetry:{offering:offering.offeringId,classId:apple.id,child:ids.ahmed,outsider:ids.other,day:schoolClock.day},
+    }),{flag:"wx",mode:0o600});
+    console.log("Prepared existing authorized Teacher Homework offering without precreating an assignment.");
+    return;
+  }
   assert.match(apple.id,/^[0-9a-f-]{36}$/);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT1109NativeSignedVoiceKnownDurationTracksActualPlayback"){
+    const knownVoicePlayback=await provisionKnownVoice(school);
+    await writeFile(output,JSON.stringify({emails:{teacher:emails.teacher},password:school.password,knownVoicePlayback}),
+      {flag:"wx",mode:0o600});
+    console.log("Seeded one deterministic eight-second synthetic voice through the real signed Storage and authorized reader flow.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT1213NativeGradebookDistinguishesConfirmedZeroFromUngraded"){
+    const teacher=await school.bearer("teacher","teacher");
+    const authorized={token:teacher,persona:"teacher" as const};
+    const title="QA bestätigte Null und unbewertete Hausaufgabe";
+    const work=homeworkEntry.parse((await fixtureApi(school,"/academics/homework",{
+      ...authorized,method:"POST",key:randomUUID(),status:201,body:{offeringId:offering.offeringId,title,
+        instructions:"Synthetische Lesefixture Punkte von 20.",lessonId:null,issuedOn:schoolClock.day,dueOn:schoolClock.homeworkDue},
+    })).payload.data);
+    const grades="/academics/homework/"+work.id+"/grades";
+    type Mark={studentId:string;score:number|null;feedback:string|null;revision:number;canEdit:boolean};
+    const rows=async()=>((await fixtureApi(school,grades,authorized)).payload.data as Mark[]);
+    const prior=await rows();
+    assert.deepEqual(prior.map(row=>row.studentId).sort(),[ids.ahmed,ids.omar].sort());
+    assert.ok(prior.every(row=>row.canEdit&&row.score===null&&row.feedback===null));
+    const exact=prior.find(row=>row.studentId===ids.ahmed)!;
+    await fixtureApi(school,grades+"/"+ids.ahmed,{...authorized,method:"PATCH",key:randomUUID(),status:200,
+      body:{revision:exact.revision,score:0}});
+    const seeded=await rows();
+    const zero=seeded.find(row=>row.studentId===ids.ahmed);
+    const missing=seeded.find(row=>row.studentId===ids.omar);
+    assert.ok(seeded.length===2&&zero?.score===0&&zero.revision===exact.revision+1&&zero.feedback===null);
+    assert.deepEqual(missing,prior.find(row=>row.studentId===ids.omar));
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,gradeNumeric:{work:work.id,title}}),{flag:"wx",mode:0o600});
+    console.log("Seeded one confirmed Native Gradebook zero and one ungraded eligible pupil before instrumentation.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows"){
+    const path="/school/monitor/classes?yearId="+year.id;
+    const rooms=adminMonitorClass.array().parse((await fixtureApi(school,path,{token:admin,persona:"admin"})).payload.data);
+    assert.deepEqual(rooms.map(row=>row.classId).sort(),[apple.id,berry.id].sort());
+    assert.deepEqual(rooms.map(row=>row.code).sort(),["QA_A","QA_B"]);
+    const denied=await school.bearer("guardian-ar","guardian");
+    await fixtureApi(school,path,{token:denied,persona:"guardian",status:403});
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      monitorClassClear:{yearId:year.id,startsOn:year.startsOn,endsExclusive:year.endsExclusive,expected:rooms},
+    }),{flag:"wx",mode:0o600});
+    console.log("Verified the exact two signed Admin Monitor classes and denied unrelated Guardian access.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow"){
+    const teacher=await school.bearer("teacher","teacher");
+    const guardian=await school.bearer("guardian-de","guardian");
+    const viewer={token:guardian,persona:"guardian" as const};
+    const titles=["QA Offenlegung Aufgabe 1","QA Offenlegung Aufgabe 2"];
+    const expected:string[]=[];
+    for(const title of titles){
+      const work=homeworkEntry.parse((await fixtureApi(school,"/academics/homework",{
+        token:teacher,persona:"teacher",method:"POST",key:randomUUID(),status:201,body:{title,
+          instructions:"Isolierte QA-Aufgabe.",offeringId:offering.offeringId,issuedOn:schoolClock.day,
+          dueOn:schoolClock.homeworkDue,lessonId:null},
+      })).payload.data);
+      expected.push(work.id);
+    }
+    const authorized=homeworkEntry.array().parse((await fixtureApi(school,`/academics/homework?limit=25&childId=${ids.ahmed}`,viewer)).payload.data);
+    assert.deepEqual(authorized.map(item=>item.id).sort(),[...expected].sort());
+    assert.equal(new Set(authorized.map(item=>item.subjectId)).size,1);
+    assert.deepEqual(authorized.map(item=>item.title).sort(),[...titles].sort());
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      homeworkDisclosure:{ids:expected}}),{flag:"wx",mode:0o600});
+    console.log("Seeded two authorized homework rows in one real Guardian subject group.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0604NativeInboxVisibleClearRestoresAuthorizedQueryAndFocus"){
+    const guardian=await school.bearer("guardian-ar","guardian");
+    const viewer={token:guardian,persona:"guardian" as const};
+    // Scoped people queries deliberately exclude account-less office contacts.
+    // Use the application's independent real office channel for that target.
+    const teachers=directoryEntrySchema.array().parse(
+      (await fixtureApi(school,"/directory?limit=30&view=all&role=teacher",viewer)).payload.data);
+    const offices=directoryEntrySchema.array().parse(
+      (await fixtureApi(school,"/directory?limit=30&role=office",viewer)).payload.data);
+    const firstTarget=teachers.find(entry=>entry.target.kind==="person")?.target;
+    const secondTarget=offices.find(entry=>entry.target.kind==="office"&&entry.target.id==="student_affairs")?.target;
+    console.log("Native Inbox search signed contacts: teachers="+teachers.length+" offices="+offices.length);
+    assert.ok(firstTarget&&secondTarget,"Need the actual distinct authorized teacher and school-office targets");
+    const path="/threads?limit=30&includeEmpty=false&archived=false&unread=false";
+    const list=async(q?:string)=>threadSummary.array().parse(
+      (await fixtureApi(school,path+(q?"&q="+encodeURIComponent(q):""),viewer)).payload.data);
+    const rows=[];
+    for(const [target,body] of [[firstTarget,"QA AsterProof message"],[secondTarget,"QA BirchProof message"]] as const){
+      const nonce=randomUUID();
+      rows.push(threadReceipt.parse((await fixtureApi(school,"/threads",{
+        ...viewer,method:"POST",key:nonce,status:[200,201],body:{target,firstMessage:{clientMessageId:nonce,body}},
+      })).payload.data).threadId);
+    }
+    const [first,second]=rows;
+    assert.notEqual(first,second);
+    assert.deepEqual((await list()).map(row=>row.id).sort(),[...rows].sort());
+    assert.deepEqual((await list("AsterProof")).map(row=>row.id),[first]);
+    assert.deepEqual((await list("BirchProof")).map(row=>row.id),[second]);
+    assert.deepEqual(await list("NoSuchQAInboxTag"),[]);
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      inboxSearchClear:{first,second}}),{flag:"wx",mode:0o600});
+    console.log("Seeded two authorized Inbox threads and verified independent positive, alternate and zero search results.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0108NativeInboxAndContactTabExposeExactUnreadCounts"){
+    const viewer={token:await school.bearer("guardian-de","guardian"),persona:"guardian" as const};
+    const sender={token:await school.bearer("teacher","teacher"),persona:"teacher" as const};
+    const directory=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?limit=100",viewer)).payload.data);
+    const contact=directory.find(item=>item.target.kind==="person"&&item.displayName==="يوسف عبد الرحمن محمود");
+    assert.ok(contact,"Authorized paired Teacher required in the Guardian directory");
+    const key=randomUUID();
+    const thread=threadReceipt.parse((await fixtureApi(school,"/threads",{
+      ...viewer,method:"POST",key,status:[200,201],body:{target:contact.target,
+        firstMessage:{clientMessageId:key,body:"QA synthetic first Inbox message"}},
+    })).payload.data).threadId;
+    const path="/threads/"+thread;
+    const viewerDetail=async()=>threadDetail.parse((await fixtureApi(school,path,viewer)).payload.data);
+    const viewerCount=async()=>threadCount.parse((await fixtureApi(school,"/threads/count",viewer)).payload.data).unread;
+    const baseline=await viewerDetail();
+    assert.equal(baseline.unread,0);
+    assert.equal(await viewerCount(),0);
+    assert.equal(baseline.readThroughSeq,baseline.lastSequence);
+    await fixtureApi(school,path,sender);
+    const checkpoints:Record<string,string>={"100":baseline.readThroughSeq};
+    const idsOfMessages=new Set<string>();
+    for(let n=1;n<=100;n++){
+      const nonce=randomUUID();
+      const msg=chatMessage.parse((await fixtureApi(school,path+"/messages",{
+        ...sender,method:"POST",key:nonce,status:201,
+        body:{clientMessageId:nonce,body:"QA synthetic unread count message "+n},
+      })).payload.data);
+      assert.equal(msg.threadId,thread);
+      assert.ok(!idsOfMessages.has(msg.id));
+      idsOfMessages.add(msg.id);
+      if(n===1||n===99||n===100)checkpoints[String(100-n)]=msg.sequence;
+    }
+    const live=await viewerDetail();
+    assert.equal(live.unread,100);
+    assert.equal(live.readThroughSeq,baseline.readThroughSeq);
+    assert.equal(live.lastSequence,checkpoints["0"]);
+    assert.equal(await viewerCount(),100);
+    await writeFile(output,JSON.stringify({emails,password:school.password,inboxUnreadExact:{
+      thread,checkpoints,lastSequence:live.lastSequence,
+    }}),{flag:"wx",mode:0o600});
+    console.log("Seeded 100 sequential authorized messages with one synthetic unread conversation and exact independent count.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList"){
+    // At 80dp minimum per real Material row, twelve conversations exceed
+    // the whole 844dp device, without reducing the app's viewport.
+    const count=12;
+    const guardian=await school.bearer("guardian-ar","guardian");
+    const viewer={token:guardian,persona:"guardian" as const};
+    const adminScope={token:admin,persona:"admin" as const};
+    const read=async(role:"teacher"|"office")=>directoryEntrySchema.array().parse(
+      (await fixtureApi(school,`/directory?limit=30&view=all&role=${role}`,viewer)).payload.data);
+    const targets=new Map<string,DirectoryTarget>();
+    const add=(target:DirectoryTarget)=>targets.set(target.kind+":"+target.id,target);
+    const teachers=await read("teacher");
+    const offices=await read("office");
+    assert.ok(teachers.some(x=>x.target.kind==="person"),"Existing scoped Guardian teacher target required");
+    for(const entry of [...teachers,...offices])add(entry.target);
+    const addedStaff:string[]=[];
+    const provisionCount=Math.max(0,count-targets.size);
+    for(let i=1;i<=provisionCount;i++){
+      const n=String(i).padStart(2,"0");
+      // Use the ordinary authenticated provisioning and roster-assignment
+      // endpoints in this disposable school. Only class communication is
+      // assigned; the extra teacher credential is never exported.
+      const staff=directStaffAccountSchema.parse((await fixtureApi(school,"/staff/provision",{
+        token:admin,persona:"admin",method:"POST",key:`${school.run}.inbox-roster-${n}`,status:201,
+        body:{role:"teacher",displayName:`QA Inbox Teacher ${n}`,email:`qa-${school.run}-inbox-roster-${n}@madrasty.invalid`,
+          password:"Qa1!"+randomUUID(),correspondenceLocale:"de",workPhone:null,capabilities:[]},
+      })).payload.data);
+      assert.equal(staff.role,"teacher");
+      const profile=staffSchema.parse((await fixtureApi(school,`/school/staff/${staff.staffId}`,adminScope)).payload.data);
+      const schoolDate=(await fixtureApi(school,"/school/publishing-options",viewer)).payload.data.schoolDate;
+      assert.match(schoolDate,/^\d{4}-\d{2}-\d{2}$/);
+      assert.equal(profile.id,staff.staffId);
+      assert.equal(profile.accountId,staff.accountId);
+      assert.equal(profile.role,"teacher");
+      assert.equal(profile.disabled,false);
+      // Newly provisioned teachers start today, not at the beginning of the
+      // already-running school year. Intersect the actual active ranges.
+      const from=profile.activeFrom>year.startsOn?profile.activeFrom:year.startsOn;
+      const untilExclusive=profile.activeUntil&&profile.activeUntil<year.endsExclusive?profile.activeUntil:year.endsExclusive;
+      assert.ok(from<=schoolDate&&schoolDate<untilExclusive,"New support teacher must be assignable today");
+      const result=await fixtureApi(school,`/school/classes/${apple.id}/assignments`,{
+        ...adminScope,method:"POST",key:`${school.run}.native-inbox-roster-${n}`,status:[201,422],
+        body:{staffId:staff.staffId,kind:"support",subjectId:null,from,untilExclusive,capabilities:["comms.class"]},
+      });
+      // Report bounded numeric stage only; status 422 never advances setup.
+      console.log("Native Inbox support seed stage: staffIndex="+i+" assignmentStatus="+result.response.status);
+      assert.equal(result.response.status,201,"Authoritative active-window support assignment must succeed");
+      const assignment=assignmentSchema.parse(result.payload.data);
+      assert.equal(assignment.staffId,staff.staffId);
+      assert.equal(assignment.classId,apple.id);
+      assert.equal(assignment.kind,"support");
+      assert.equal(assignment.from,from);
+      assert.equal(assignment.untilExclusive,untilExclusive);
+      assert.deepEqual(assignment.capabilities,["comms.class"]);
+      addedStaff.push(staff.staffId);
+    }
+    const authorizedTeachers=await read("teacher");
+    for(const staffId of addedStaff){
+      const target=authorizedTeachers.find(entry=>entry.target.kind==="person"&&entry.target.id===staffId)?.target;
+      assert.ok(target,"New support teacher must be in the actual authorized Guardian directory");
+      add(target);
+    }
+    const selected=[...targets.values()].slice(0,count);
+    assert.equal(selected.length,count);
+    const threadIds:string[]=[];
+    for(const [index,target] of selected.entries()){
+      const nonce=randomUUID();
+      const body=`QA scoped Inbox row ${String(index+1).padStart(2,"0")}`;
+      const receipt=threadReceipt.parse((await fixtureApi(school,"/threads",{
+        ...viewer,method:"POST",key:nonce,status:[200,201],
+        body:{target,firstMessage:{clientMessageId:nonce,body}},
+      })).payload.data);
+      threadIds.push(receipt.threadId);
+    }
+    assert.equal(new Set(threadIds).size,count,"Each authorized target must create a distinct conversation");
+    const realList=threadSummary.array().parse((await fixtureApi(school,"/threads?limit=30&includeEmpty=false&archived=false&unread=false",viewer)).payload.data);
+    assert.deepEqual(realList.map(row=>row.id).sort(),[...threadIds].sort());
+    assert.ok(realList.every(row=>row.latestPreview?.startsWith("QA scoped Inbox row ")&&!row.archived));
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,
+      inboxReselection:{threadIds}}),{flag:"wx",mode:0o600});
+    console.log("Seeded 12 distinct real authorized Guardian Inbox rows at full-screen fixture scope.");
+    return;
+  }
+  const editSavedImport=process.env.QA_NATIVE_JOURNEY==="uiT0606NativeImportMappingEditCommitsExactReviewedRevision";
+  if(editSavedImport||["uiT0606NativeSavedImportResumesWithoutWrites","uiT0205NativeImportReviewTogglesFromTextAndPassiveGlyph"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+    const base="/school/family-imports";
+    const fileName=editSavedImport?"qa-native-t0606-edit.csv":"qa-native-t0606-saved.csv";
+    const key=randomUUID();
+    const familyName="QA T0606 Saved Import";
+    const childName="QA Saved Import Pupil",guardianName="QA Saved Import Guardian";
+    const revisedGuardianName="QA Revised Import Guardian";
+    const csv=["familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale,payerCandidate"+(editSavedImport?",guardianNameAlternate":""),
+      [key,familyName,key+"-child",childName,key+"-guardian",guardianName,key+"@madrasty.invalid","de","yes",...(editSavedImport?[revisedGuardianName]:[])].join(",")].join("\n");
+    const auth={token:admin,persona:"admin" as const};
+    const uploaded=(await fixtureApi(school,base,{...auth,method:"POST",key:key+".upload",status:201,
+      body:{fileName,mime:"text/csv",bytesBase64:Buffer.from(csv,"utf8").toString("base64")}})).payload.data;
+    const job=base+"/"+uploaded.id;
+    assert.match(uploaded.id,/^[a-f0-9-]{36}$/);
+    const result=(await fixtureApi(school,job+"/mapping",{...auth,method:"PUT",key:key+".mapping",
+      body:{revision:uploaded.revision,delimiter:",",columnMap:{familyKey:1,familyName:2,childKey:3,childName:4,
+        guardianKey:5,guardianName:6,email:7,communicationLocale:8,payerCandidate:9}}})).payload.data;
+    const validated=importPreviewSchema.safeParse(result);
+    if(!validated.success)console.log("Native saved Import fixture stage=map-envelope schemaValid=0");
+    assert.ok(validated.success,"Expected the existing Import preview wire contract");
+    const mapped=validated.data;
+    const row=mapped.rows[0];
+    const column=row?.column??null;
+    // The full returned preview has fixture identities, never log it.
+    // Counts, contract enums and assertion booleans alone identify the stage.
+    console.log("Native saved Import fixture "+JSON.stringify({
+      stage:"mapped-review",rows:mapped.rows.length,counts:mapped.counts,
+      firstDisposition:row?.disposition??null,firstReason:row?.reason??null,
+      firstColumn:column===null||Object.hasOwn({familyKey:1,familyName:1,childKey:1,studentNumber:1,childName:1,guardianKey:1,
+        guardianName:1,email:1,communicationLocale:1,payerCandidate:1},column)?column:"other",
+      childMatches:row?.display?.childName===childName,guardianMatches:row?.display?.guardianName===guardianName,
+      hasSinglePayer:row?.display?.payerCandidate===true,
+    }));
+    assert.equal(mapped.id,uploaded.id);
+    assert.deepEqual(mapped.counts,{new:1,existing:0,duplicate:0,conflict:0,revoked:0,skipped:0});
+    assert.equal(mapped.rows.length,1);
+    assert.equal(row?.display?.childName,childName);
+    assert.equal(row?.display?.guardianName,guardianName);
+    assert.equal(row?.display?.payerCandidate,true);
+    const saved=(await fixtureApi(school,job+"/status",auth)).payload.data;
+    assert.equal(saved.state,"review");assert.equal(saved.revision,mapped.revision);
+    assert.deepEqual((await fixtureApi(school,"/school/families?query="+encodeURIComponent(familyName),auth)).payload.data,[]);
+    await writeFile(output,JSON.stringify({emails,password:school.password,savedImport:{
+      id:uploaded.id,fileName,familyName,childName,guardianName,revision:saved.revision,...(editSavedImport?{revisedGuardianName}:{}),
+    }}),{flag:"wx",mode:0o600});
+    console.log("Seeded one authorized saved Import preview; no family or invitation committed.");
+    return;
+  }
+
+  if(["uiT0209NativeFamilySiblingBoundary","uiT0302NativeFamilySingleBackOwner"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+    const admin=await school.bearer("admin","admin"),auth={token:admin,persona:"admin" as const};
+    await setUpCalendar(school,admin);
+    const familyName="QA Native Boundary Family",childName="QA Native Boundary Child";
+    const family=(await fixtureApi(school,"/school/families",{...auth,method:"POST",key:randomUUID(),status:201,body:{
+      displayName:familyName,situation:"separated",
+      guardians:[{displayName:"QA Boundary Parent",contactEmail:null,contactPhone:null,correspondenceLocale:"de"}],
+      children:[{displayName:childName,guardianLinks:[{guardianIndex:0,relationship:"mother",approved:true}]}],
+    }})).payload.data;
+    const child=family.children[0].id;
+    const payer=(await fixtureApi(school,"/finance/children/"+child+"/payer",auth)).payload.data;
+    assert.equal(payer.studentId,child);
+    assert.equal(family.children.length,1);
+    await writeFile(output,JSON.stringify({emails,password:school.password,familyBoundary:{family:family.familyId,child,childName,familyName}}),{flag:"wx",mode:0o600});
+    console.log("Verified signed synthetic Family and exact authorized payer before native sibling actions.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0307NativeAdaptiveBrowseActualWidth"){
+    await setUpCalendar(school,admin);
+    const viewer={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const directory=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?limit=100",viewer)).payload.data);
+    const teacher=directory.find(row=>row.target.kind==="person"&&row.displayName==="يوسف عبد الرحمن محمود");
+    assert.ok(teacher,"Actual assigned teacher required");
+    const contact=directoryEntrySchema.parse((await fixtureApi(school,"/directory/"+teacher.id,viewer)).payload.data);
+    assert.ok(!contact.directThreadId,"Selected first contact must be unstarted");
+    const auth={token:admin,persona:"admin" as const};
+    const command=async(path:string,body:unknown,method:"POST"|"PUT"="POST")=>(await fixtureApi(school,path,{...auth,method,key:randomUUID(),body,status:[200,201]})).payload.data;
+    const profile=(await fixtureApi(school,"/account/profile",viewer)).payload.data;
+    const children=(await fixtureApi(school,"/me/children?limit=100",viewer)).payload.data;
+    assert.ok(children.some((c:{id:string})=>c.id===ids.ahmed));
+    const student=ids.ahmed,payerPath="/finance/children/"+student+"/payer";
+    const payer=(await fixtureApi(school,payerPath,auth)).payload.data;
+    const guardian=payer.choices.find((c:{displayName:string})=>c.displayName===profile.displayName);
+    assert.ok(guardian,"Signed Guardian must be an eligible payer");
+    const active=[...payer.designations].filter((c:{effectiveFromMonth:string})=>c.effectiveFromMonth<=schoolClock.month)
+      .sort((a:{effectiveFromMonth:string},b:{effectiveFromMonth:string})=>b.effectiveFromMonth.localeCompare(a.effectiveFromMonth))[0];
+    if(active?.guardianId!==guardian.id)await command(payerPath,{guardianId:guardian.id,effectiveFromMonth:schoolClock.month,revision:payer.revision},"PUT");
+    const line={titleDe:"QA Schulweg und schulische Aktivitäten",titleAr:"رسوم الرحلة والأنشطة المدرسية",amountMinor:1234};
+    const preview=await command("/finance/invoice-previews",{kind:"manual",period:schoolClock.month,studentIds:[student],chargeSourceId:randomUUID(),lineItems:[line]});
+    assert.equal(preview.rows.length,1);assert.equal(preview.rows[0].outcome,"ready");
+    const batch=await command("/finance/invoice-batches",{previewId:preview.previewId,revision:preview.revision});
+    assert.equal(batch.issuedIds.length,1);
+    const invoice=batch.issuedIds[0],detail=(await fixtureApi(school,"/finance/invoices/"+invoice,viewer)).payload.data;
+    assert.equal(detail.id,invoice);assert.equal(detail.studentId,student);assert.equal(detail.balanceMinor,1234);assert.deepEqual(detail.lines,[line]);
+    await writeFile(output,JSON.stringify({emails,password:school.password,adaptiveBrowse:{contactId:contact.id,contactName:contact.displayName,invoice,titleDe:line.titleDe,titleAr:line.titleAr}}),{flag:"wx",mode:0o600});
+    console.log("Verified signed assigned contact and actual issued Guardian invoice for native adaptive browse.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT1107NativeComposerGeometryAndRealIme"){
+    await setUpCalendar(school,admin);
+    const viewer={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const directory=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?limit=100",viewer)).payload.data);
+    const teacher=directory.find(row=>row.target.kind==="person"&&row.displayName==="يوسف عبد الرحمن محمود");
+    const office=directory.find(row=>row.target.kind==="office");
+    assert.ok(teacher&&office,"Actual authorized teacher and school office required");
+    const contact=directoryEntrySchema.parse((await fixtureApi(school,"/directory/"+teacher.id,viewer)).payload.data);
+    assert.ok(!contact.directThreadId,"First contact must not already have a thread");
+    const thread=(await fixtureApi(school,"/threads",{...viewer,method:"POST",key:randomUUID(),body:{target:office.target},status:[200,201]})).payload.data.threadId;
+    const message="Native QA composer existing message",key=randomUUID(),path="/threads/"+thread;
+    await fixtureApi(school,path+"/messages",{...viewer,method:"POST",key,status:201,body:{clientMessageId:key,body:message}});
+    const before=(await fixtureApi(school,path,viewer)).payload.data;
+    if(before.readThroughSeq!==before.lastSequence)await fixtureApi(school,path+"/state",{...viewer,method:"PATCH",body:{readThroughSeq:String(before.lastSequence)}});
+    const ready=(await fixtureApi(school,path,viewer)).payload.data;
+    assert.equal(ready.readThroughSeq,ready.lastSequence);assert.equal(ready.canReply,true);
+    await writeFile(output,JSON.stringify({emails,password:school.password,composer:{thread,message,contactId:contact.id,contactName:contact.displayName}}),{flag:"wx",mode:0o600});
+    console.log("Verified signed existing office thread and distinct unstarted authorized first contact for native composer.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0907NativeInboxRetainedRefreshFailure"){
+    const viewer={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const directory=(await fixtureApi(school,"/directory?limit=100",viewer)).payload.data;
+    const office=directory.find((entry:{target:{kind:string}})=>entry.target.kind==="office");
+    const teacher=directory.find((entry:{displayName:string;target:{kind:string}})=>entry.displayName==="يوسف عبد الرحمن محمود"&&entry.target.kind==="person");
+    assert.ok(office&&teacher,"Two actual authorized Inbox contacts required");
+    const threads:string[]=[];
+    for(const entry of [office,teacher]){
+      const thread=(await fixtureApi(school,"/threads",{...viewer,method:"POST",key:randomUUID(),body:{target:entry.target},status:[200,201]})).payload.data.threadId;
+      const path="/threads/"+thread,key=randomUUID();
+      await fixtureApi(school,path+"/messages",{...viewer,method:"POST",key,status:201,body:{clientMessageId:key,body:"Native QA retained Inbox "+threads.length}});
+      const before=(await fixtureApi(school,path,viewer)).payload.data;
+      if(before.readThroughSeq!==before.lastSequence)await fixtureApi(school,path+"/state",{...viewer,method:"PATCH",body:{readThroughSeq:String(before.lastSequence)}});
+      const ready=(await fixtureApi(school,path,viewer)).payload.data;
+      assert.equal(ready.readThroughSeq,ready.lastSequence);
+      threads.push(thread);
+    }
+    assert.equal(new Set(threads).size,2);
+    await writeFile(output,JSON.stringify({emails,password:school.password,inboxRetained:{threads}}),{flag:"wx",mode:0o600});
+    return;
+  }
+  const micDenialFixture=process.env.QA_NATIVE_JOURNEY==="uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft";
+  if(micDenialFixture||["nativeConversationVerticalHoldNeverOpensActions","uiT0705NativeConversationMenuAnchorsAndStagesExactReply","uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge","uiT0209NativeInboxSiblingBoundary","uiT0307NativeAdaptiveThreadActualWidth"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+    const guardian=await school.bearer("guardian-ar","guardian");
+    const viewer={token:guardian,persona:"guardian" as const};
+    const directory=(await fixtureApi(school,"/directory?limit=100",viewer)).payload.data;
+    const target=directory.find((entry:{displayName:string;target:{kind:string}})=>
+      entry.displayName==="يوسف عبد الرحمن محمود"&&entry.target.kind==="person")?.target;
+    assert.ok(target,"Actual authorized class teacher required");
+    const thread=(await fixtureApi(school,"/threads",{...viewer,method:"POST",key:randomUUID(),
+      body:{target},status:[200,201]})).payload.data.threadId;
+    assert.match(thread,/^[a-f0-9-]{36}$/);
+    const path="/threads/"+thread;
+    const count=micDenialFixture||["uiT0209NativeInboxSiblingBoundary","uiT0307NativeAdaptiveThreadActualWidth"].includes(process.env.QA_NATIVE_JOURNEY??"")?2:14;
+    const prefix=micDenialFixture?"Native QA OS permission thread message ":"Native QA timeline pan message ";
+    let verticalTail="";
+    for(let index=1;index<=count;index++){
+      const key=randomUUID();
+      verticalTail=prefix+String(index).padStart(2,"0")+" with a bounded long-press target";
+      await fixtureApi(school,path+"/messages",{...viewer,method:"POST",key,status:201,
+        body:{clientMessageId:key,body:verticalTail}});
+    }
+    const before=(await fixtureApi(school,path,viewer)).payload.data;
+    assert.match(String(before.lastSequence),/^[1-9][0-9]*$/);
+    if(before.readThroughSeq!==before.lastSequence)await fixtureApi(school,path+"/state",{
+      ...viewer,method:"PATCH",body:{readThroughSeq:String(before.lastSequence)},
+    });
+    const ready=(await fixtureApi(school,path,viewer)).payload.data;
+    assert.equal(ready.readThroughSeq,ready.lastSequence);
+    assert.equal(ready.canReply,true);
+    const projected=(await fixtureApi(school,path+"/messages?limit=30&timeline=true",viewer)).payload.data;
+    assert.equal(projected.length,count);
+    assert.ok(projected.every((item:{source:string;own:boolean;replyable:boolean})=>
+      item.source==="human"&&item.own===true&&item.replyable===true),"Own fixture messages must retain real reply eligibility");
+    const chat:{thread:string;verticalTail:string;greeting:string;adminThread?:string;adminTail?:string}={thread,verticalTail,greeting:verticalTail};
+    if(process.env.QA_NATIVE_JOURNEY==="uiT0307NativeAdaptiveThreadActualWidth"){
+      const office=directory.find((entry:{target:{kind:string}})=>entry.target.kind==="office")?.target;
+      assert.ok(office,"Real permitted school office required");
+      const adminThread=(await fixtureApi(school,"/threads",{...viewer,method:"POST",key:randomUUID(),
+        body:{target:office},status:[200,201]})).payload.data.threadId;
+      assert.match(adminThread,/^[a-f0-9-]{36}$/);
+      const adminTail="Native QA authorized office adaptive message";
+      const key=randomUUID();
+      await fixtureApi(school,"/threads/"+adminThread+"/messages",{...viewer,method:"POST",key,status:201,
+        body:{clientMessageId:key,body:adminTail}});
+      const adminAuth={token:admin,persona:"admin" as const};
+      const read=async()=>(await fixtureApi(school,"/threads/"+adminThread,adminAuth)).payload.data;
+      const item=await read();
+      assert.equal(item.kind,"office");assert.equal(item.canReply,true);
+      if(item.readThroughSeq!==item.lastSequence)await fixtureApi(school,"/threads/"+adminThread+"/state",{
+        ...adminAuth,method:"PATCH",body:{readThroughSeq:String(item.lastSequence)},
+      });
+      const confirmed=await read();assert.equal(confirmed.readThroughSeq,confirmed.lastSequence);
+      chat.adminThread=adminThread;chat.adminTail=adminTail;
+    }
+    await writeFile(output,JSON.stringify({emails,password:school.password,chat}),{flag:"wx",mode:0o600});
+    console.log("Seeded "+count+" real synthetic viewer-authored messages in one authorized thread; initial read already authoritative.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeGuardianDirectorySearchClearRetainsFocus"){
     // Guardian DE has exactly one assigned synthetic teacher up to here.
     // Use the existing authorized Admin workflow to add an enabled support
@@ -49,7 +694,8 @@ try{
     assert.ok(directory.some(entry=>entry.target.kind==="person"&&entry.target.id===support.id));
   }
   // A separate day leaves the live teacher/guardian mutation journey untouched.
-  const day=schoolClock.holiday;
+  const day=process.env.QA_NATIVE_JOURNEY==="uiT1213NativeAttendanceShowsConfirmedCountsOnlyAfterAuthorizedRead"?
+    schoolClock.day:schoolClock.holiday;
   const teacher=await school.bearer("teacher","teacher"),otherTeacher=await school.bearer("teacher-other","teacher");
   const command=(name:string,token=teacher)=>({method:"POST" as const,token,persona:"teacher" as const,key:school.run+".native-monitor."+name});
   const path=`/attendance/classes/${apple.id}/days/${day}`;
@@ -137,6 +783,52 @@ try{
   const invoiceId=batch.issuedIds[0];
   const invoice=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
   assert.equal(invoice.balanceMinor,4500);assert.equal(invoice.state,"unpaid");assert.equal(invoice.receiptIds.length,0);
+  if(["uiT0610_nativeReceiptPartialRefundCancelThenConfirm","uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce","uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+    const unapply=process.env.QA_NATIVE_JOURNEY==="uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce";
+    const voidReceipt=process.env.QA_NATIVE_JOURNEY==="uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce";
+    const receipt=await financeCommand("/finance/receipts","native-refund-synthetic-cash-settlement",{
+      externalReceiptRef:school.run+"-V3-NATIVE-REFUND-FIXTURE",method:"cash",receivedDate:schoolClock.day,currency:"EUR",
+      amountMinor:4500,verified:true,allocations:[{invoiceId,invoiceRevision:invoice.revision,amountMinor:4500}],
+    });
+    const signed=await fixtureApi(school,"/finance/receipts/"+receipt.id,{token:admin,persona:"admin"});
+    const stored=signed.payload.data;
+    assert.equal(stored.scope,"staff");assert.equal(stored.canPost,true);
+    assert.equal(stored.activeMinor,4500);assert.equal(stored.allocations.length,1);
+    assert.equal(stored.allocations[0].invoiceId,invoiceId);assert.equal(stored.refunds?.length??0,0);
+    const paid=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
+    assert.equal(paid.balanceMinor,0);assert.equal(paid.allocatedMinor,4500);
+    await writeFile(output,JSON.stringify({emails,password:school.password,[voidReceipt?"receiptVoid":unapply?"receiptUnapply":"receiptPartialRefund"]:{
+      receiptId:receipt.id,invoiceId,allocationId:stored.allocations[0].id,date:schoolClock.day,
+      ...(unapply||voidReceipt?{revision:stored.revision}:{}),
+    }}),{flag:"wx",mode:0o600});
+    console.log("Seeded one scoped synthetic cash receipt before Android instrumentation.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT1213NativeSettledSummaryAndSignedCashbook"){
+    // Scope the actual ReportTotals to this one settled current-month
+    // invoice. A bank receipt settles it without increasing actual cash.
+    const receipt=await financeCommand("/finance/receipts","numeric-bank-settlement",{
+      externalReceiptRef:school.run+"-V3-NUMERIC-BANK",method:"bank",receivedDate:schoolClock.day,currency:"EUR",
+      amountMinor:4500,verified:true,allocations:[{invoiceId,invoiceRevision:invoice.revision,amountMinor:4500}],
+    });
+    const paid=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
+    assert.equal(paid.balanceMinor,0);
+    assert.deepEqual(paid.receiptIds,[receipt.id]);
+    const initialCash=(await fixtureApi(school,"/finance/cashbook",{token:admin,persona:"admin"})).payload.data;
+    assert.equal(initialCash.balanceMinor,0);
+    await financeCommand("/finance/cashbook","numeric-cash-income",{kind:"donation",date:schoolClock.day,
+      amountMinor:5000,description:"QA numeric opening donation"});
+    await financeCommand("/finance/cashbook","numeric-cash-expense",{kind:"expense",date:schoolClock.day,
+      amountMinor:1234,description:"QA numeric precision expense"});
+    const balance=(await fixtureApi(school,"/finance/cashbook",{token:admin,persona:"admin"})).payload.data;
+    assert.equal(balance.currency,"EUR");
+    assert.equal(balance.balanceMinor,3766);
+    await writeFile(output,JSON.stringify({emails,password:school.password,numericFinance:{
+      invoiceId,studentId:ids.ahmed,period:schoolClock.month,
+    }}),{flag:"wx",mode:0o600});
+    console.log("Seeded one settled scoped invoice and an authorized signed cashbook expense.");
+    return;
+  }
   const secondPreview=await financeCommand("/finance/invoice-previews","second-preview",{kind:"manual",period:schoolClock.nextMonth,studentIds:[ids.omar],chargeSourceId:crypto.randomUUID(),lineItems:invoice.lines});
   assert.equal(secondPreview.rows[0]?.outcome,"ready");
   const secondBatch=await financeCommand("/finance/invoice-batches","second-issue",{previewId:secondPreview.previewId,revision:secondPreview.revision});

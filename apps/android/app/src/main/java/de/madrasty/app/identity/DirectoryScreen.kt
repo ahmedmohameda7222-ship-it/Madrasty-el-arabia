@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -69,6 +70,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.Notice
 import de.madrasty.app.ui.isolate
 import de.madrasty.app.ui.SchoolAvatar
 import org.json.JSONArray
@@ -94,7 +96,7 @@ fun DirectoryScreen(model: IdentityViewModel, openThread: (String) -> Unit, open
     val current=draft
     if (current != null) de.madrasty.app.ui.ActiveTask()
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(current==null)Modifier.verticalScroll(listScroll) else Modifier).padding(16.dp),
+        Modifier.fillMaxSize().testTag("directory-viewport").safeDrawingPadding().imePadding().then(if(current==null)Modifier.verticalScroll(listScroll) else Modifier).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if(current!=null) {
@@ -129,7 +131,12 @@ private fun DirectoryResults(model: IdentityViewModel, query: String, view: Stri
     }
     AsyncSurface(state,SkeletonShape.Directory) { page ->
         val people = page.data.filter { it.getJSONObject("target").getString("kind") == "person" }
-        if (people.isEmpty()) Text(stringResource(R.string.directory_empty))
+        // Both existing channels must have settled. A valid school office is
+        // a result, and an unavailable/pending office channel is not a true zero.
+        val confirmedOffices=(offices as? AsyncState.Ready)?.content
+        if(people.isEmpty()&&confirmedOffices!=null&&confirmedOffices.none{it.getJSONObject("target").getString("kind")=="office"}){
+            Notice(stringResource(if(query.isBlank()) R.string.empty else R.string.directory_empty))
+        }
         val groups = listOf("teacher" to R.string.comms_teachers, "admin" to R.string.comms_administration, "guardian" to R.string.comms_parents)
         for ((kind,label) in groups) {
             val members = people.filter { row ->
@@ -241,7 +248,7 @@ internal fun ColumnScope.FirstContactMessage(model:IdentityViewModel,row:JSONObj
     }
     Spacer(Modifier.weight(1f))
     if(failed)Text(stringResource(R.string.comms_open_failed),color=MaterialTheme.colorScheme.error)
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
         IconButton(enabled=!sending,onClick={send(true)},modifier=Modifier.size(48.dp)){
             Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_first_media))
         }

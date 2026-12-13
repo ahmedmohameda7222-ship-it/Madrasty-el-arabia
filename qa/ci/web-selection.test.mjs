@@ -6,7 +6,7 @@ import {getWebLane,listWebMatrix} from './web-selection.mjs';
 test('current V3 browser lanes use exact engines and retain four finance and three role inventory slices',()=>{
   const matrix=listWebMatrix();
   assert.equal(new Set(matrix.map(row=>row.lane)).size,matrix.length);
-  assert.deepEqual(matrix.filter(row=>row.lane.startsWith('finance-')&&!row.lane.startsWith('finance-summary-retry-')).map(row=>row.lane).sort(),['finance-admin-ar','finance-admin-de','finance-guardian-ar','finance-guardian-de']);
+  assert.deepEqual(matrix.filter(row=>/^finance-(admin|guardian)-/.test(row.lane)).map(row=>row.lane).sort(),['finance-admin-ar','finance-admin-de','finance-guardian-ar','finance-guardian-de']);
   assert.deepEqual(matrix.filter(row=>row.lane.startsWith('inventory-')).map(row=>row.lane).sort(),['inventory-admin','inventory-guardian','inventory-teacher']);
   for(const row of matrix){
     const lane=getWebLane(row.lane);
@@ -39,7 +39,7 @@ test('CI 02 keeps the shadow separate and makes private lanes ineligible for art
   assert.deepEqual(workflow.permissions,{contents:'read'});
   assert.ok(Object.hasOwn(workflow.on,'workflow_call'));
   assert.equal(workflow.on.workflow_call.inputs.mode.default,'full');
-  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12']);
+  assert.deepEqual(workflow.on.push.branches,['feat/native-ui-v3-implementation-2026-12-12','qa/native-ui-v3-acceptance-closure']);
   assert.equal(workflow.concurrency['cancel-in-progress'],false);
   assert.equal(workflow.jobs.browser.needs,'matrix');
   const steps=workflow.jobs.browser.steps;
@@ -133,7 +133,8 @@ test('the same-branch scope pilot selects only the three actual scope lanes, not
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
   const step=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(step.env.MODE,/github[.]event_name == 'push'.*V3_WEB_SCOPE_PILOT/);
+  assert.match(step.env.PUSH_MARKER,/github[.]event_name == 'push'/);
+  assert.match(step.run,/V3_WEB_SCOPE_PILOT\) MODE=scope ;;/);
   assert.match(step.run,/full\) lanes=\$\(node qa\/ci\/web-selection[.]mjs matrix\)/);
   assert.match(step.run,/scope\).*guardian-scope-chromium.*guardian-scope-webkit.*teacher-scope-webkit.*length==3/);
 });
@@ -143,7 +144,7 @@ test('finance fixture replay can run only the exact affected 320px WebKit lane',
   const {parse}=await import('yaml');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
   const step=jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(step.env.MODE,/V3_WEB_FINANCE_EMPTY_PILOT/);
+  assert.match(step.run,/V3_WEB_FINANCE_EMPTY_PILOT\) MODE=finance-empty ;;/);
   assert.match(step.run,/finance-empty\).*ios-finance-guardian-de-de-320.*length==1/);
   assert.match(step.run,/full\) lanes=\$\(node qa\/ci\/web-selection[.]mjs matrix\)/);
 });
@@ -190,7 +191,7 @@ test('only the missing WebKit payment fallback runs in the branch pilot, with th
   const {readFileSync}=await import('node:fs');
   const job=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix;
   const step=job.steps.find(row=>row.id==='select');
-  assert.match(step.env.MODE,/V3_WEB_PAYMENT_BACK_PILOT/);
+  assert.match(step.run,/V3_WEB_PAYMENT_BACK_PILOT\) MODE=payment-back ;;/);
   assert.match(step.run,/payment-back\).*payment-back-webkit.*length==1/);
   const lane=getWebLane('payment-back-webkit');
   assert.equal(lane.engine,'webkit');
@@ -251,7 +252,7 @@ test('CI 02 preserves all seven legacy sign-in tests and separately pilots held-
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
   const selection=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(selection.env.MODE,/V3_WEB_SESSION_EXPIRY_PILOT/);
+  assert.match(selection.run,/V3_WEB_SESSION_EXPIRY_PILOT\) MODE=session-expiry ;;/);
   assert.match(selection.run,/session-expiry\).*session-expiry-chromium.*session-expiry-webkit.*length==2/);
   for(const engine of ['chromium','webkit']){
     assert.deepEqual(getWebLane('sign-in-errors-'+engine).specs.map(({file,expected})=>[file,expected]),[['ui-sign-in-errors.spec.ts',7]]);
@@ -285,7 +286,7 @@ test('the attendance pending-exit pilot selects only the held Open/class-role co
   const {readFileSync}=await import('node:fs');
   const {parse}=await import('yaml');
   const selector=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(selector.env.MODE,/V3_WEB_ATTENDANCE_PENDING_PILOT/);
+  assert.match(selector.run,/V3_WEB_ATTENDANCE_PENDING_PILOT\) MODE=attendance-pending ;;/);
   assert.match(selector.run,/attendance-pending\).*attendance-pending-chromium.*attendance-pending-webkit.*length==2/);
   for(const engine of ['chromium','webkit']){
     const lane=getWebLane('attendance-pending-'+engine);
@@ -468,7 +469,7 @@ test('role workflow comparison runs only the exact coalesced locked Chromium and
   const {readFileSync}=await import('node:fs');
   const jobs=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs;
   const selector=jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(selector.env.MODE,/V3_WEB_ROLE_WORKFLOW_EQUIVALENCE_PILOT/);
+  assert.match(selector.run,/V3_WEB_ROLE_WORKFLOW_EQUIVALENCE_PILOT\) MODE=role-workflow-equivalence ;;/);
   assert.match(selector.run,/role-workflow-equivalence\).*role-pages-chromium.*role-pages-webkit.*length==2/);
   for(const engine of ['chromium','webkit']){
     const lane=getWebLane('role-pages-'+engine);
@@ -506,7 +507,7 @@ test('compatibility qualification reuses the existing locked WebKit work-queue c
   const {readFileSync}=await import('node:fs');
   const {parse}=await import('yaml');
   const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(s=>s.id==='select');
-  assert.match(step.env.MODE,/V3_WEB_COMPAT_WEBKIT_PILOT.*compat-webkit/);
+  assert.match(step.run,/V3_WEB_COMPAT_WEBKIT_PILOT\) MODE=compat-webkit ;;/);
   assert.match(step.run,/compat-webkit\).*lane=="compat-webkit"\)\]\} \| select\(\.include\|length==1\)/);
   assert.equal(getWebLane('compat-webkit').config,'ui-compatibility.config.ts');
   assert.equal(getWebLane('compat-webkit').specs[0].file,'ui-work-queues-ready.spec.ts');
@@ -735,7 +736,7 @@ test('invoice correction insists on the exact staged and retained reason in each
     assert.equal(lane.engine,engine);
     assert.equal(lane.specs.length,1);
     assert.equal(lane.specs[0].file,'ui-invoice-correction-dirty-exit.spec.ts');
-    assert.deepEqual(lane.specs[0].requiredPngs,['staged','kept'].map(stage=>`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-${stage}.png`));
+    assert.deepEqual(lane.specs[0].requiredPngs,['staged','kept',...['de','ar'].flatMap(locale=>['document','correction'].flatMap(mode=>['600','1200'].map(width=>`adaptive-${locale}-${mode}-${width}`)))].map(stage=>`qa-artifacts/ui-after/invoice-correction-dirty-${adapter}-${stage}.png`));
   }
 });
 
@@ -787,7 +788,7 @@ test('actual Directory search and bilingual Calendar Close use independent exact
     assert.equal(calendar.engine,engine);
     assert.equal(directory.specs[0].file,'ui-directory-search-clear-profiles.spec.ts');
     assert.equal(calendar.specs[0].file,'ui-calendar-localized-close-profiles.spec.ts');
-    assert.equal(directory.specs[0].requiredPngs.length,2);
+    assert.deepEqual(directory.specs[0].requiredPngs,['no-match','restored','true-empty-de','true-empty-ar','query-empty-ar','office-only-de','office-only-ar'].map(stage=>`qa-artifacts/ui-after/directory-search-clear-${adapter}-${stage}.png`));
     assert.equal(calendar.specs[0].requiredPngs.length,3);
   }
 });
@@ -828,7 +829,7 @@ test('Staff creation Cancel isolates all three Web adapters and the synthetic cr
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
   const step=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(step.env.MODE,/V3_STAFF_CANCEL_GEOMETRY_PILOT/);
+  assert.match(step.run,/V3_STAFF_CANCEL_GEOMETRY_PILOT\) MODE=staff-cancel-geometry ;;/);
   assert.match(step.run,/staff-cancel-geometry\).*length==3/);
   for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
     const lane=getWebLane('staff-cancel-geometry-'+adapter);
@@ -842,7 +843,7 @@ test('first case cohort shares three profiles without running arbitrary retries 
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
   const select=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(select.env.MODE,/V3_CASE_COHORT_FIRST_BATCH/);
+  assert.match(select.run,/V3_CASE_COHORT_FIRST_BATCH\) MODE=calendar-navigation-cohort ;;/);
   assert.match(select.run,/calendar-navigation-cohort\).*length==3/);
   assert.match(select.run,/case-cohort-retry\)/);
   assert.match(select.run,/--arg child "\$child".*length==1/);
@@ -861,7 +862,7 @@ test('actual News Publish retry selects one independent fail-closed case per req
   const {parse}=await import('yaml');
   const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
   const select=workflow.jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(select.env.MODE,/V3_CASE_PUBLISH_RETRY_BATCH/);
+  assert.match(select.run,/V3_CASE_PUBLISH_RETRY_BATCH\) MODE=news-publish-held-retry ;;/);
   assert.match(select.run,/news-publish-held-retry\).*length==3/);
   assert.match(select.run,/news-publish-held-single\)/);
   assert.match(select.run,/news-publish-held-retry-ios\|news-publish-held-retry-android\|news-publish-held-retry-web/);
@@ -902,7 +903,7 @@ test('hosted native window blur is an exact separate headed retry, not a second 
 test('retry batch replays only the red Calendar, News and Archive slices, not verified cross-tab siblings',async()=>{
   const {parse}=await import('yaml');
   const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
-  assert.match(select.env.MODE,/V3_CASE_CALENDAR_NEWS_RETEST/);
+  assert.match(select.run,/V3_CASE_CALENDAR_NEWS_RETEST\) MODE=calendar-news-retest ;;/);
   const retry=select.run.split('\n').find(line=>line.includes('calendar-news-retest)'));
   assert.match(retry,/calendar-modal-focus-loop\|news-publish-held-retry/);
   assert.match(retry,/length==8/);
@@ -1004,5 +1005,221 @@ test('distinct account isolation does not replay same-account persona or current
     const [spec]=getWebLane('account-switch-isolation-'+adapter).specs;
     assert.deepEqual(spec.env,{QA_V3_ACCOUNT_SWITCH_PROFILE:adapter});
     assert.equal(getWebLane('admin-home-reduced-motion-'+adapter).specs[0].requiredPngs.length,4);
+  }
+});
+
+test('actual Admin Finance chart uses only the three isolated adapters and four bilingual captures each',async()=>{
+  const {parse}=await import('yaml');
+  const matrix=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(matrix.run,/V3_CASE_CHART_AND_NATIVE_NAV\) MODE=finance-chart-only ;;/);
+  assert.match(matrix.run,/finance-chart-only\).*finance-overview-chart-\(android\|ios\|web\).*include\|length==3/);
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const lane=getWebLane('finance-overview-chart-'+adapter);
+    assert.equal(lane.engine,engine);
+    assert.equal(lane.specs.length,1);
+    assert.equal(lane.specs[0].env.QA_V3_FINANCE_CHART_ADAPTER,adapter);
+    assert.equal(lane.specs[0].expected,1);
+    assert.equal(lane.specs[0].requiredPngs.length,4);
+  }
+});
+
+test('F15 Web runs only two independently locked owners across three profiles plus the red WI scroll',async()=>{
+  const {parse}=await import('yaml');
+  const matrix=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(matrix.run,/V3_CASE_F15_WEB_AND_NATIVE_INBOX_EVIDENCE\) MODE=f15-web-and-wi-scroll ;;/);
+  const selector=matrix.run.split('\n').find(line=>line.includes('f15-web-and-wi-scroll)'));
+  assert.ok(selector?.includes('length==7'));
+  assert.ok(selector.includes('comms-ordinary-scroll-wi'));
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const homework=getWebLane('homework-disclosure-'+adapter);
+    const history=getWebLane('invoice-history-disclosure-'+adapter);
+    assert.equal(homework.project,engine);
+    assert.equal(history.project,engine);
+    assert.equal(homework.specs[0].requiredPngs.length,4);
+    assert.equal(history.specs[0].requiredPngs.length,2);
+  }
+});
+
+test('actual microphone policy trials use isolated exact WI, WA and WD lanes',async()=>{
+  const {parse}=await import('yaml');
+  const matrix=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  assert.match(matrix.run,/V3_CASE_MICROPHONE_AND_GRADE_RETRY\) MODE=browser-microphone-denial ;;/);
+  const selector=matrix.run.split('\n').find(line=>line.includes('browser-microphone-denial)'));
+  assert.ok(selector?.includes('length==3'));
+  for(const [adapter,project] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const lane=getWebLane('browser-microphone-denial-'+adapter);
+    assert.equal(lane.project,project);
+    assert.deepEqual(lane.specs[0].env,{QA_V3_MIC_PERMISSION_ADAPTER:adapter});
+    assert.equal(lane.specs[0].requiredPngs.length,4);
+  }
+});
+
+test('Calendar navigation edge cohort is exactly three separately locked signed profiles',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_CALENDAR_NAV_TARGETS\) MODE=calendar-nav-targets ;;/);
+  assert.match(step.run,/calendar-nav-targets\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('calendar-nav-target-'));
+  assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('calendar-nav-target-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);
+    assert.equal(spec.file,'ui-calendar-navigation-hit-targets.spec.ts');
+    assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_CALENDAR_NAV_TARGET_ADAPTER,adapter);
+    assert.equal(spec.env.QA_V3_CALENDAR_NAV_TARGET_ACTIVE,'1');
+    assert.equal(spec.requiredPngs.length,8);
+    assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,'UI-T02-01 signed Calendar month arrows and Close have independent effective edge targets']])]);
+  }
+});
+
+test('sibling-action and calendar polish batch keeps six independent owner lanes plus three changed Calendar lanes',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_SIBLING_BOUNDARY_AND_CALENDAR_CLOSE\) MODE=sibling-boundary-and-calendar-close ;;/);
+  assert.match(step.run,/sibling-boundary-and-calendar-close\).*length==9/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('sibling-action-'));
+  assert.equal(ids.length,6);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const [, ,owner,adapter]=id.split('-'),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);
+    assert.equal(spec.file,'ui-sibling-action-boundary.spec.ts');
+    assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_SIBLING_ACTION_ADAPTER,adapter);
+    assert.equal(spec.env.QA_V3_SIBLING_ACTION_ACTIVE,'1');
+    assert.equal(spec.requiredPngs.length,6);
+    assert.equal(lane.trace,'off');
+    const title=owner==='inbox'?'UI-T02-09 signed Inbox row and menu edges invoke distinct actions':'UI-T02-09 signed Family child row and payer edges invoke distinct destinations';
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,title]])]);
+  }
+});
+
+test('only the exact red Android Web Family payer target lane is replayed',async()=>{
+  const {parse}=await import('yaml');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_FAMILY_PAYER_TARGET_WA\) MODE=family-payer-target-wa ;;/);
+  assert.match(step.run,/family-payer-target-wa\).*\.lane=="sibling-action-family-android".*length==1/);
+  const lane=getWebLane('sibling-action-family-android');
+  assert.equal(lane.specs.length,1);
+  assert.equal(lane.specs[0].env.QA_V3_SIBLING_ACTION_ADAPTER,'android');
+});
+
+test('adaptive thread panes select three signed profiles with exact evidence locks',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_ADAPTIVE_THREAD_PANE\) MODE=adaptive-thread-pane ;;/);
+  assert.match(step.run,/adaptive-thread-pane\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('adaptive-thread-pane-'));
+  assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('adaptive-thread-pane-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);
+    assert.equal(spec.file,'ui-adaptive-thread-pane.spec.ts');
+    assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_ADAPTIVE_PANE_ACTIVE,'1');
+    assert.equal(spec.env.QA_V3_ADAPTIVE_PANE_ADAPTER,adapter);
+    assert.equal(spec.requiredPngs.length,12);
+    assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,'UI-T03-07 signed Conversation measures adaptive panes against actual inner width']])]);
+  }
+});
+
+
+test('adaptive single-pane Directory and Invoice select all three profiles and exact signed locks',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_ADAPTIVE_BROWSE_OWNERS\) MODE=adaptive-browse ;;/);
+  assert.match(step.run,/adaptive-browse\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('adaptive-browse-'));
+  assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('adaptive-browse-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);assert.equal(spec.file,'ui-adaptive-browse-owners.spec.ts');assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_ADAPTIVE_BROWSE_ACTIVE,'1');assert.equal(spec.env.QA_V3_ADAPTIVE_BROWSE_ADAPTER,adapter);
+    assert.equal(spec.requiredPngs.length,16);assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T03-07 signed Directory and Invoice keep their authorized single pane across adaptive widths"]])]);
+  }
+});
+
+
+test('composer cap and first-contact reflow selects three exact signed profiles',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_COMPOSER_CAP_AND_REFLOW\) MODE=composer-cap ;;/);
+  assert.match(step.run,/composer-cap\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('composer-cap-'));assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('composer-cap-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);assert.equal(spec.file,'ui-composer-cap-and-reflow.spec.ts');assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_COMPOSER_CAP_ACTIVE,'1');assert.equal(spec.env.QA_V3_COMPOSER_CAP_ADAPTER,adapter);
+    assert.equal(spec.requiredPngs.length,16);assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T11-07 signed existing and first-contact composers preserve multiline drafts and accessible action geometry"]])]);
+  }
+});
+
+
+test('directory immediate Back owner selects exact signed profiles',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_DIRECTORY_BACK_OWNER\) MODE=directory-back-owner ;;/);
+  assert.match(step.run,/directory-back-owner\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('directory-back-owner-'));assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('directory-back-owner-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);assert.equal(spec.file,'ui-directory-back-owner.spec.ts');assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_DIRECTORY_BACK_ACTIVE,'1');assert.equal(spec.env.QA_V3_DIRECTORY_BACK_ADAPTER,adapter);
+    assert.equal(spec.requiredPngs.length,12);assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T03-02 signed Directory detail keeps only its immediate Back owner and returns to Contact"]])]);
+  }
+});
+
+
+test('populated Inbox retained refresh failure selects exact signed profiles',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_INBOX_RETAINED_REFRESH\) MODE=inbox-retained-refresh ;;/);
+  assert.match(step.run,/inbox-retained-refresh\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('inbox-retained-refresh-'));assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('inbox-retained-refresh-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);assert.equal(spec.file,'ui-inbox-retained-refresh-failure.spec.ts');assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_INBOX_REFRESH_FAILURE_ACTIVE,'1');assert.equal(spec.env.QA_V3_INBOX_REFRESH_FAILURE_ADAPTER,adapter);
+    assert.equal(spec.requiredPngs.length,12);assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T09-07 signed populated Inbox retains its anchor on refresh failure and recovery"]])]);
+  }
+});
+
+test("Adaptive Staff uses three exact signed lanes without reopening other owner lanes",async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_ADAPTIVE_STAFF\) MODE=adaptive-staff ;;/);
+  assert.match(step.run,/adaptive-staff\).*length==3/);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  const rows=listWebMatrix().filter(row=>row.lane.startsWith("adaptive-staff-"));
+  assert.deepEqual(rows.map(row=>row.lane).sort(),["adaptive-staff-android","adaptive-staff-ios","adaptive-staff-web"]);
+  for(const row of rows){
+    const lane=getWebLane(row.lane),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);assert.equal(spec.file,"ui-adaptive-staff-workspace.spec.ts");assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_ADAPTIVE_STAFF_ACTIVE,"1");assert.equal(spec.env.QA_V3_ADAPTIVE_STAFF_ADAPTER,row.lane.slice("adaptive-staff-".length));
+    assert.equal(spec.requiredPngs.length,16);assert.equal(lane.trace,"off");
+    assert.deepEqual(locks[row.lane],[digestWebSelection([['',row.project,spec.file,'UI-T03-07 actual signed Staff list/detail obeys measured adaptive pane constraints and retains selected draft']])]);
   }
 });

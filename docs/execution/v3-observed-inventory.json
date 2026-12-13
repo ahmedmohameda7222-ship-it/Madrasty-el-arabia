@@ -13,7 +13,14 @@
     "verified-invoice-correction": "docs/execution/v3-vertical-closure.md#mapped-invoice-correction-exit",
     "verified-roster-transfer": "docs/execution/v3-vertical-closure.md#mapped-roster-transfer-exit",
     "verified-class-teacher-exit": "docs/execution/v3-vertical-closure.md#mapped-class-teacher-advanced-link",
-    "verified-directory-and-notice": "docs/execution/v3-vertical-closure.md#mapped-directory-and-notice-observations"
+    "verified-directory-and-notice": "docs/execution/v3-vertical-closure.md#mapped-directory-and-notice-observations",
+    "verified-disclosure-targets": "docs/execution/v3-acceptance-continuation.md#observed-disclosure-closure-t02-03",
+    "verified-search-clear-owners": "docs/execution/v3-acceptance-continuation.md#observed-search-clear-and-query-closure-t06-04",
+    "verified-existing-wizard-owners": "docs/execution/v3-acceptance-continuation.md#observed-existing-wizard-closure-t06-06",
+    "verified-native-persistent-nav-owner": "docs/execution/v3-acceptance-continuation.md#observed-material-scroll-and-ripple-closure-t08-03",
+    "academic-editor-observed": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-attendance-and-gradebook-closure-t05-03",
+    "actual-root-kpi-observed": "docs/execution/v3-acceptance-continuation.md#confirmed-branch-witnesses-and-remaining-acquisition-controls",
+    "actual-native-password-credential-observed": "docs/execution/v3-acceptance-continuation.md#verified-native-password-entry-and-isolated-unqualified-g5-capture"
   },
   "groups": {
     "bindings": {
@@ -111,6 +118,43 @@
         "AK-056",
         "WR-041",
         "WF-021"
+      ],
+      "verified-disclosure-targets": [
+        "WR-034",
+        "WR-036",
+        "WF-008",
+        "WF-036",
+        "AK-011",
+        "AK-043",
+        "AK-072"
+      ],
+      "verified-search-clear-owners": [
+        "WR-042",
+        "WF-031",
+        "WF-059",
+        "WF-066",
+        "WF-067",
+        "WF-076",
+        "AK-078"
+      ],
+      "verified-existing-wizard-owners": [
+        "AK-046",
+        "AK-075",
+        "AK-076"
+      ],
+      "verified-native-persistent-nav-owner": [
+        "AK-073"
+      ],
+      "academic-editor-observed": [
+        "WR-035",
+        "WF-007"
+      ],
+      "actual-root-kpi-observed": [
+        "WF-073",
+        "WF-077"
+      ],
+      "actual-native-password-credential-observed": [
+        "AK-065"
       ]
     },
     "scenes": {
@@ -191,6 +235,42 @@
         "A-006-directory-list",
         "W-041-notification-list",
         "W-041-notice-detail"
+      ],
+      "verified-disclosure-targets": [
+        "W-034-finance-report",
+        "W-036-homework-list",
+        "A-016-finance-report",
+        "A-024-class-workspace",
+        "A-024-class-editor",
+        "A-031-homework-list"
+      ],
+      "verified-search-clear-owners": [
+        "W-021-staff-directory",
+        "W-042-class-monitor",
+        "W-042-class-detail",
+        "W-ROOT-students",
+        "A-040-staff-directory",
+        "A-ROOT-messages"
+      ],
+      "verified-existing-wizard-owners": [
+        "W-049-import-review",
+        "A-012-invoice-issue",
+        "A-039-family-import",
+        "A-039-import-review",
+        "A-041-family-wizard"
+      ],
+      "verified-native-persistent-nav-owner": [
+        "A-ROOT-children"
+      ],
+      "academic-editor-observed": [
+        "W-035-grading-inbox",
+        "W-035-grade-roster",
+        "W-035-individual-grade",
+        "A-032-grading-inbox",
+        "A-032-individual-grade"
+      ],
+      "actual-native-password-credential-observed": [
+        "A-004-security"
       ]
     },
     "regions": {
@@ -268,6 +348,39 @@
         "WF-051",
         "AK-056",
         "WF-021"
+      ],
+      "verified-disclosure-targets": [
+        "WF-008",
+        "WF-036",
+        "AK-011",
+        "AK-043",
+        "AK-072"
+      ],
+      "verified-search-clear-owners": [
+        "WF-031",
+        "WF-059",
+        "WF-066",
+        "WF-067",
+        "WF-076",
+        "AK-078"
+      ],
+      "verified-existing-wizard-owners": [
+        "AK-046",
+        "AK-075",
+        "AK-076"
+      ],
+      "verified-native-persistent-nav-owner": [
+        "AK-073"
+      ],
+      "academic-editor-observed": [
+        "WF-007"
+      ],
+      "actual-root-kpi-observed": [
+        "WF-073",
+        "WF-077"
+      ],
+      "actual-native-password-credential-observed": [
+        "AK-065"
       ]
     },
     "visual": {
@@ -305,29 +418,9 @@
       "detail": "The exact WI More row-jump regression from Full was repaired and passed hosted after the scoped fix (49004356042/150742049280/16631268038). This WebKit probe is DOM-handler only. Installed/hardware, genuine applicable touch ownership, other pending owner profiles and the exact-tip Final remain distinct."
     },
     {
-      "id": "UI-T06-06",
-      "status": "known-missing-verification",
-      "detail": "The real Native five-family-step traversal and prior Web Import map/preview/reload/receipt already ran. Exact edited earlier value after true Back and restore for applicable workflow variants, including Native import, remain separate."
-    },
-    {
-      "id": "UI-T04-02",
-      "status": "known-missing-verification",
-      "detail": "Existing actual contextual Back and child-picker proofs are mapped; clean cross-tab A–B–A with scope/filter/detail/row-anchor/focus and denied stale context is not yet demonstrated."
-    },
-    {
-      "id": "UI-T04-03",
-      "status": "known-missing-verification",
-      "detail": "Existing clean Kinder root and detail producers are mapped on all browsers and both Native widths; the separately delegated Native Inbox and approved Attendance scroll owners still have no exact scoped probe."
-    },
-    {
-      "id": "UI-T07-01",
-      "status": "known-missing-verification",
-      "detail": "Existing German Escape/Keep/Close focus and Arabic actual Close are mapped; true Tab/Shift-Tab trapping through the actual modal stack and matching Native modal focus/Back are not established."
-    },
-    {
       "status": "known-missing-verification",
       "id": "UI-T04-04",
-      "detail": "Branch evidence includes R196/R200 dual-role Profile and clean root reselection, Native compact Profile/Gradebook Back, N14 exact scoped routes, real Web Class/Bank/tariff/payer/invoice-correction/roster-transfer and R278 Native Bank at both 320/390. All 97 inherited IDs classified without conflating routing with runtime. Distinct dirty exits such as teacher assignment, rollover, withdrawal and other owner-specific activity remain."
+      "detail": "Prior signed guard evidence and independently verified direct same-row Transfer→Withdrawal all three Web adapters plus WD Close smoke at d1efb7d7/49038054388 retain draft and focus, explicit discard only, zero school writes. Other-row replacement and remaining P0-01 owner/variant evidence separate."
     },
     {
       "status": "known-missing-verification",
@@ -342,7 +435,7 @@
     {
       "status": "known-missing-verification",
       "id": "G5",
-      "detail": "R121 generic compact wheel, R280 exact WD paired, and R297 WA trusted movement paired all prove only Gradebook. WA p95 deliberate move→scroll 33.5ms in four runs, zero missed, persistent raw down-to-frame reported independently. WI trusted touch and actual native counterparts, other frozen workloads and Final remain open."
+      "detail": "Existing measured WD/WA Gradebook input slices remain. Standalone Native 49036378253 on both widths passed true signed auth, pinned baseline product build and real localized 140-pupil pagination, then stopped at pre-measurement Espresso keyboard setup. Exact steady actual-window keyboard setup e40345d is being retried on both widths; neither diagnostic can qualify the gate. WI trusted touch, all other required paired and current final workloads remain."
     },
     {
       "status": "existing-pass-awaiting-mapping",
@@ -350,14 +443,19 @@
       "detail": "Ordinary historical green performance jobs need exact sample, fixture and registry matching; reuse R05/R07 qualifying public lab slices and R121 generic 390px roster mouse pairs without awarding desktop, touch, native or other owners."
     },
     {
+      "id": "UI-T01-01",
       "status": "known-missing-verification",
-      "id": "UI-T09-11",
-      "detail": "WI/WA/WD exact held forbidden read-revocation and permitted pickers passed; Native real expiry during held media upload passed its narrower scope. Same pending-data revocation/authority path and other actual session surfaces not conflated."
+      "detail": "Actual new-chat pressed contrast red both WD themes (~1.13), scoped semantic pair repaired. WA/WD at 3d1916e both passed rest, keyboard focus, true held pointer and cancel, six verified images each. Other semantic control callers, locales and Native still not closed."
     },
     {
-      "id": "UI-T06-04",
+      "id": "UI-T12-13",
       "status": "known-missing-verification",
-      "detail": "Legacy generic browser no-match search, and R283/R288 real authorized Inbox matching/default/no-submit/visible Clear/dimensions/focus passed across WA/WI/WD. Native Directory, committed Staff queries, Native Inbox and other independent owners still need evidence. Do not equate exact Inbox completion with the whole case."
+      "detail": "Verified signed Web grouped D14 chart on all three profiles, direct Gradebook, exact 2/3 authorized Guardian Attendance and absence-strict filters on all three, and valid WI/WD Cashbook. Native actual Gradebook and settled Cashbook/Attendance counts at both compact widths. True WA Cashbook plus remaining exact Finance/Academic ownership review and same-current-final mapping; no invented Native chart."
+    },
+    {
+      "id": "UI-T07-07",
+      "status": "known-missing-verification",
+      "detail": "Actual Web Calendar/Profile/News/Payment and exact Native Profile priority passed. Independently verified Native Account current/all-device four localized Cancel-only dialog modes at both widths (3c6eeb88/49048938668), 12dp gap, safe focus, 48dp height, radius24/28, no writes. Actual all-device confirm and remaining applicable F11 owners are separate; browser-owned Gradebook dialog does not gain an app radius or focus claim."
     }
   ]
 }

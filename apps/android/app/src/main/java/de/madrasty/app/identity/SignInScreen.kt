@@ -365,7 +365,7 @@ class IdentityViewModel(application: Application) : AndroidViewModel(application
 }
 
 @Composable
-fun IdentityScreen(model: IdentityViewModel, callback: Uri?, consumed: () -> Unit) {
+fun IdentityScreen(model: IdentityViewModel, callback: Uri?, presentationReady: Boolean = true, consumed: () -> Unit) {
     val invite = callback?.takeIf(::isSchoolInvitation)
     LaunchedEffect(callback) {
         if (invite != null) return@LaunchedEffect
@@ -399,6 +399,10 @@ fun IdentityScreen(model: IdentityViewModel, callback: Uri?, consumed: () -> Uni
         SignInScreen(model)
     } else if (session.offlineOnly) {
         InterfaceLanguageWorkspace { OfflineAttendanceScreen(model,session) }
+    } else if(!presentationReady) {
+        // Keep this presentation-only boundary after the original restore,
+        // callback and offline branches; never mount an opposite-theme shell.
+        de.madrasty.app.ui.AsyncSurface<Unit>(de.madrasty.app.ui.AsyncState.InitialLoading()) {}
     } else {
         SchoolWorkspace(model,session,navigation)
     }

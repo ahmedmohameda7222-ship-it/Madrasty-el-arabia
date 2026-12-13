@@ -1,5 +1,13 @@
 package de.madrasty.app.ui
 
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -111,6 +119,8 @@ fun SchoolShell(
     homeRefreshing: Boolean = false,
     refreshHome: (() -> Unit)? = null,
     reselectChildScroll: (SchoolTab) -> Unit = {},
+    childrenRootScroll: ScrollState? = null,
+    onChildrenRootReselected: () -> Unit = {},
     content: @Composable (SchoolTab) -> Unit,
 ) {
     key(actor.accountId, actor.sessionId, actor.persona) {
@@ -135,6 +145,7 @@ fun SchoolShell(
         val pickTab: (SchoolTab) -> Unit = { next ->
             if (next != active) changeTab(next)
             else {
+                if (active == SchoolTab.Children) onChildrenRootReselected()
                 val current = shellScroll
                 if (current != null) navigationScope.launch { current.scrollTo(0) }
                 else reselectChildScroll(next)
@@ -220,7 +231,8 @@ fun SchoolShell(
         ) { insets ->
             val body: @Composable () -> Unit = {
                 states.SaveableStateProvider(active.name) {
-                    val scroll=rememberScrollState()
+                    val scroll=if(active==SchoolTab.Children&&childrenRootScroll!=null)childrenRootScroll
+                        else rememberScrollState()
                     DisposableEffect(scroll, scrollContent) {
                         if (scrollContent) shellScroll = scroll
                         onDispose { if (shellScroll === scroll) shellScroll = null }
@@ -287,9 +299,21 @@ private fun SchoolTabIcon(tab:SchoolTab,unread:Int) {
     }else SchoolIcon(tab.icon)
 }
 
+// QA may passively observe the geometry of the actual Material item. A
+// normal workspace has no observer and installs no layout callback.
+internal val LocalNavigationBarLayoutObserver =
+    staticCompositionLocalOf<((SchoolTab, Boolean, Rect) -> Unit)?> { null }
+
+// Scoped QA observation of the exact Material selectable interaction stream;
+// normal workspaces continue to let Material remember its own source.
+internal val LocalNavigationBarInteractionObserver =
+    staticCompositionLocalOf<((SchoolTab, Interaction) -> Unit)?> { null }
+
 @Composable
 internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab: (SchoolTab) -> Unit, unreadMessages: Int = 0, mayManageStudents: Boolean = true) {
     val tabs = tabsFor(persona).filter { it != SchoolTab.Students || mayManageStudents }
+    val layoutObserver=LocalNavigationBarLayoutObserver.current
+    val interactionObserver=LocalNavigationBarInteractionObserver.current
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
         tabs.forEach { tab ->
             val fullLabel = stringResource(if(persona==Persona.Admin&&tab==SchoolTab.More) R.string.nav_admin else tab.label)
@@ -297,9 +321,21 @@ internal fun SchoolNavigationBar(persona: Persona, active: SchoolTab, changeTab:
                 stringResource(R.string.nav_attendance_compact)
             } else fullLabel
             val abbreviated = visibleLabel != fullLabel
+            val selected=active==tab
+            val accessibility=if(abbreviated)Modifier.semantics{contentDescription=fullLabel}else Modifier
+            val observed=if(layoutObserver==null)accessibility else accessibility.onGloballyPositioned{coordinates->
+                if(coordinates.isAttached)layoutObserver(tab,selected,coordinates.boundsInWindow())
+            }
+            val observedSource=if(interactionObserver==null)null else remember{MutableInteractionSource()}
+            if(observedSource!=null&&interactionObserver!=null){
+                LaunchedEffect(observedSource,interactionObserver,tab){
+                    observedSource.interactions.collect{interactionObserver(tab,it)}
+                }
+            }
             NavigationBarItem(
-                selected = active == tab,
-                modifier = if (abbreviated) Modifier.semantics { contentDescription = fullLabel } else Modifier,
+                selected = selected,
+                interactionSource = observedSource,
+                modifier = observed,
                 onClick = { changeTab(tab) },
                 icon = { SchoolTabIcon(tab,unreadMessages) },
                 label = {

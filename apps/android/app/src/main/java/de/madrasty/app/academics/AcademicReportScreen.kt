@@ -87,9 +87,13 @@ private fun ReportFilters(model:IdentityViewModel,persona:Persona,language:Strin
     var dates by remember{mutableStateOf<DateSpan?>(null)}
     var pupil by remember(initial){mutableStateOf(initial)}
     val guardian=persona==Persona.Guardian
+    // Hide a report and its identity while a new authorization result is pending.
+    // Keep only the committed year choice in memory so a normal refresh does not
+    // silently change the year when the same scope is confirmed again.
+    var selectedYear by remember(pupil){mutableStateOf(initialYear.takeIf{initial==pupil})}
     val current=if(guardian)LinkedReportChild(model,pupil,version){pupil=it} else pupil
     if(guardian){
-        current?.let{child->key(child){GuardianYearReport(model,language,child,version,initialYear.takeIf{initial==child},open,refresh,rememberReport)}}
+        current?.let{child->key(child){GuardianYearReport(model,language,child,version,selectedYear,{selectedYear=it},open,refresh,rememberReport)}}
         return
     }else{
         Field(R.string.history_from,draft.from){draft=draft.copy(from=it.take(10))}
@@ -102,18 +106,18 @@ private fun ReportFilters(model:IdentityViewModel,persona:Persona,language:Strin
 }
 
 @Composable
-private fun GuardianYearReport(model:IdentityViewModel,language:String,child:String,version:Int,initialYear:String?,open:(ReportTarget)->Unit,refresh:()->Unit,rememberReport:(String,String)->Unit){
+private fun GuardianYearReport(model:IdentityViewModel,language:String,child:String,version:Int,selectedYear:String?,selectYear:(String)->Unit,open:(ReportTarget)->Unit,refresh:()->Unit,rememberReport:(String,String)->Unit){
     val years=academicRead("/academics/reports/students/$child/years",version){model.records(it)}
     AsyncSurface(years){options->
         if(options.isEmpty()){
             Text(if(language=="de")"Für dieses Kind ist kein Schuljahr eingetragen." else "لا توجد سنة دراسية مسجلة لهذا الطالب.")
         }else{
-            var chosen by remember(child){mutableStateOf(initialYear?:options.firstOrNull{it.optBoolean("current")}?.getString("id")?:options.first().getString("id"))}
+            val chosen=selectedYear?:options.firstOrNull{it.optBoolean("current")}?.getString("id")?:options.first().getString("id")
             val selection=options.firstOrNull{it.getString("id")==chosen}
             var expanded by remember{mutableStateOf(false)}
             fun title(y:JSONObject)=y.getString("startsOn").take(4)+"/"+y.getString("endsExclusive").take(4)
             PolishGroup{PolishRow(title=if(language=="de")"Schuljahr" else "السنة الدراسية",subtitle=selection?.let(::title)?:stringResource(R.string.choose),onClick={expanded=true})}
-            if(expanded)de.madrasty.app.ui.PolishScopeSheet(options.map{ScopeOption(it.getString("id"),title(it),null)},chosen,{expanded=false},{chosen=it})
+            if(expanded)de.madrasty.app.ui.PolishScopeSheet(options.map{ScopeOption(it.getString("id"),title(it),null)},chosen,{expanded=false},selectYear)
             if(selection!=null){
                 Text((if(language=="de")"Schuljahr " else "السنة الدراسية ")+title(selection),style=MaterialTheme.typography.titleLarge)
                 TextButton(onClick=refresh){Text(stringResource(R.string.report_refresh))}
@@ -126,7 +130,9 @@ private fun GuardianYearReport(model:IdentityViewModel,language:String,child:Str
 
 @Composable
 private fun LinkedReportChild(model:IdentityViewModel,selected:String?,version:Int,choose:(String)->Unit):String?{
-    val links=academicRead("/me/children?limit=100",version){model.records(it)}
+    val links=key(model.session?.actor,version){
+        academicRead("/me/children?limit=100",version){model.records(it)}
+    }
     val active=(links as? AsyncState.Ready)?.content.orEmpty()
     val id=selected?:active.firstOrNull()?.getString("id")
     AsyncSurface(links){items->

@@ -66,7 +66,8 @@
 .arrowButton { min-inline-size: 44px; inline-size: 44px; padding: 0; font-size: 1.3rem; }
 .weekHead,.calendarGrid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
 .weekHead { margin-bottom: 7px; }
-.weekHead span { text-align: center; color: var(--muted); font-size: .73rem; font-weight: 700; padding: 9px 0; }
+.weekHead span { text-align: center; color: var(--muted); font-size: max(12px,.75rem);
+  font-weight: 700; padding: 9px 0; }
 .emptyDay { display: block; min-height: 86px; }
 .day { display: flex; flex-direction: column; justify-content: space-between; align-items: stretch;
   border: 1px solid var(--control-outline); border-radius: 10px; text-align: start; background: var(--card);
@@ -122,6 +123,14 @@
   display: inline-flex; gap: 8px; align-items: center; justify-content: center; font-weight: 750; }
 .removeButton { min-block-size: 48px; min-inline-size: 44px; border: 1px solid var(--error); border-radius: 9px; background: var(--card);
   color: var(--error); display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; width: fit-content; font-weight: 750; }
+/* The independent Save / Remove pair keeps D01 at narrow text sizes,
+   instead of inheriting the surrounding Calendar's condensed text. */
+.root .dayForm > :is(.saveButton,.removeButton) {
+  font-size: 1.0625rem; line-height: calc(23 / 17); white-space: normal; max-inline-size: 100%;
+}
+:global(.school-shell[data-platform="android"]) .root .dayForm > :is(.saveButton,.removeButton) {
+  font-size: .875rem; line-height: calc(20 / 14); min-inline-size: 48px;
+}
 .softNote { display: flex; gap: 7px; align-items: flex-start; color: var(--muted); font-size: .72rem; line-height: 1.55; }
 .softNote svg { flex: none; margin-top: 2px; }
 .savedDay { border-top: 1px solid var(--rule); margin-top: 20px; padding-top: 16px; }
@@ -153,9 +162,11 @@
 .modalHeader { display: flex; justify-content: space-between; gap: 15px; margin-bottom: 20px; }
 .modalHeader h2 { font-size: 1.25rem; }
 .modalHeader p { color: var(--muted); font-size: .83rem; margin-top: 6px; line-height: 1.6; }
-.iconButton { padding: 0; min-inline-size: 44px; min-block-size: 44px; border-radius: 10px; font-size: 1.5rem; flex: none; }
+.iconButton { padding: 0; min-inline-size: 44px; min-block-size: 44px; border-radius: 10px; font-size: 1.5rem; flex: none; align-self: flex-start; }
 .modalActions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px;
   margin-top: 22px; }
+.removeConfirmation { border-radius: 24px; }
+.removeConfirmation .modalActions { gap: 12px; }
 .weekSelector { display:grid; grid-template-columns:repeat(7,minmax(44px,1fr)); gap:8px; overflow-x:auto; }
 .weekActive,.weekIdle { border: 1px solid var(--control-outline); border-radius: 9px; min-width: 0; min-height: 51px;
   display: flex; flex-direction: column; gap: 0; align-items: center; justify-content: center; background: var(--card);
@@ -199,7 +210,6 @@
   .calendarCard,.dayPanel,.upcomingPanel { padding: 13px; }
   .monthHead h2 { font-size: 1rem; }
   .weekHead,.calendarGrid { gap: 3px; }
-  .weekHead span { font-size: .68rem; }
   .emptyDay,.day { min-height: 48px; padding: 5px; border-radius: 7px; }
   .number { font-size: .7rem; }
   .todayNumber { height: 21px; min-width: 21px; border-radius: 7px; }

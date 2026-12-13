@@ -7,7 +7,20 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.Paragraph
+import androidx.compose.ui.text.resolveDefaults
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
@@ -171,6 +184,1606 @@ class AuthenticatedJourneyTest {
         requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
         resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
         bitmap.recycle()
+    }
+
+    @Test fun uiT0705NativeConversationMenuAnchorsAndStagesExactReply(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val text=chat.getString("verticalTail")
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        lateinit var appView:android.view.View
+        val density=context.resources.displayMetrics.density
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val payload=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            check(payload.getBoolean("canReply"))
+            listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{payload.getString(it)}
+        }
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(20_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher).assertIsDisplayed()
+        }
+        fun windowOrigin(view:android.view.View):Offset{
+            val s=IntArray(2)
+            val w=IntArray(2)
+            view.getLocationOnScreen(s)
+            view.getLocationInWindow(w)
+            return Offset((s[0]-w[0]).toFloat(),(s[1]-w[1]).toFloat())
+        }
+        fun screenRect(view:android.view.View):androidx.compose.ui.geometry.Rect{
+            val at=IntArray(2)
+            view.getLocationOnScreen(at)
+            return androidx.compose.ui.geometry.Rect(at[0].toFloat(),at[1].toFloat(),(at[0]+view.width).toFloat(),(at[1]+view.height).toFloat())
+        }
+        fun translated(r:androidx.compose.ui.geometry.Rect,p:Offset)=
+            androidx.compose.ui.geometry.Rect(r.left+p.x,r.top+p.y,r.right+p.x,r.bottom+p.y)
+        fun inside(r:androidx.compose.ui.geometry.Rect,window:androidx.compose.ui.geometry.Rect)=
+            r.left>=window.left-2f&&r.top>=window.top-2f&&r.right<=window.right+2f&&r.bottom<=window.bottom+2f
+        fun evidence(r:androidx.compose.ui.geometry.Rect)=JSONArray(listOf(r.left,r.top,r.right,r.bottom))
+        fun popupView():android.view.View?{
+            var result:android.view.View?=null
+            instrumentation.runOnMainSync{
+                result=android.view.inspector.WindowInspector.getGlobalWindowViews().singleOrNull{view->
+                    val type=(view.layoutParams as? android.view.WindowManager.LayoutParams)?.type
+                    view.isAttachedToWindow&&view.hasWindowFocus()&&type!=null&&
+                        type in android.view.WindowManager.LayoutParams.FIRST_SUB_WINDOW..android.view.WindowManager.LayoutParams.LAST_SUB_WINDOW&&
+                        view.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                }
+            }
+            return result
+        }
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                val view=androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.SideEffect{appView=view}
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            val fixtureRow=runBlocking(Dispatchers.Main.immediate){
+                JSONObject(model.schoolRequest("/threads/$thread/messages?limit=30&timeline=true")).getJSONArray("data").let{rows->
+                    (0 until rows.length()).map(rows::getJSONObject).single{it.optString("body")==text}
+                }
+            }
+            assertTrue(fixtureRow.getBoolean("replyable"))
+            val message=fixtureRow.getString("id")
+            phase="signed-owner"
+            node(hasClickAction() and hasText("Kontakt",substring=false)).performTouchInput{click()}
+            node(hasClickAction() and hasText(de.madrasty.app.ui.isolate(text),substring=false)).performTouchInput{click()}
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Thread(thread)}
+            val anchorMatch=hasTestTag("chat-message-timestamp-actions") and
+                hasAnyAncestor(hasTestTag("chat-bubble-"+message))
+            val anchor=node(anchorMatch).assertIsEnabled()
+            val anchorBounds=anchor.fetchSemanticsNode().boundsInWindow
+            var mainOrigin=Offset.Zero
+            lateinit var visible:androidx.compose.ui.geometry.Rect
+            instrumentation.runOnMainSync{
+                val frame=android.graphics.Rect()
+                appView.getWindowVisibleDisplayFrame(frame)
+                visible=androidx.compose.ui.geometry.Rect(frame.left.toFloat(),frame.top.toFloat(),frame.right.toFloat(),frame.bottom.toFloat())
+                mainOrigin=windowOrigin(appView)
+            }
+            val opener=translated(anchorBounds,mainOrigin)
+            assertTrue("Actual timestamp has a full 48dp hit height",opener.height>=48*density-1)
+            assertTrue("Real message anchor must be visible",inside(opener,visible))
+            val viewport=translated(node(hasTestTag("chat-timeline-viewport")).fetchSemanticsNode().boundsInWindow,mainOrigin)
+            assertTrue("Last signed bubble must actually be near its timeline edge",kotlin.math.abs(viewport.bottom-opener.bottom)<=112*density)
+            val popupMatcher=hasAnyAncestor(isPopup()) and hasClickAction()
+            val actions=listOf("Antworten","Text kopieren","Reaktionen","Nachricht melden")
+            fun open():android.view.View{
+                node(anchorMatch).performTouchInput{click()}
+                node(hasTestTag("chat-action-reply") and popupMatcher).assertIsEnabled()
+                compose.waitUntil(15_000){popupView()!=null}
+                compose.waitForIdle()
+                return requireNotNull(popupView())
+            }
+            phase="real-popup-bounds"
+            val popup=open()
+            val popupNode=node(isPopup())
+            val popupWindowBounds=popupNode.fetchSemanticsNode().boundsInWindow
+            lateinit var nativeWindow:androidx.compose.ui.geometry.Rect
+            var popupOrigin=Offset.Zero
+            instrumentation.runOnMainSync{nativeWindow=screenRect(popup);popupOrigin=windowOrigin(popup)}
+            val menu=translated(popupWindowBounds,popupOrigin)
+            assertTrue("Actual popup visible and inside its Android window",menu.width>0&&menu.height>0&&inside(menu,nativeWindow))
+            assertTrue("Actual popup not occluded by Android system insets",inside(menu,visible))
+            assertTrue("Popup overlaps the actual anchor horizontally",menu.right>opener.left&&menu.left<opener.right)
+            val gap=listOf(menu.top-opener.bottom,menu.bottom-opener.top,menu.top-opener.top,menu.bottom-opener.bottom)
+                .minOf{kotlin.math.abs(it)}
+            assertTrue("Material popup attaches to the real message edge, not unrelated window coordinates",gap<=32*density)
+            val rows=actions.map{label->
+                val item=node(popupMatcher and hasText(label,substring=false)).assertIsEnabled()
+                val bounds=translated(item.fetchSemanticsNode().boundsInWindow,popupOrigin)
+                assertTrue("Full Material action-row hit target",bounds.width>=48*density-1&&bounds.height>=48*density-1&&inside(bounds,menu))
+                bounds
+            }
+            assertTrue(rows.zipWithNext().all{(a,b)->b.top>=a.bottom-2})
+            captureProfile("guardian-de-conversation-menu-edge-open",fullWindow=true)
+            phase="system-back-and-explicit-reply"
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(15_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty()}
+            compose.runOnIdle{assertEquals(WorkspacePage.Thread(thread),nav.page);assertNull(nav.chatDrafts.read(thread))}
+            open()
+            node(hasTestTag("chat-action-reply") and popupMatcher).performTouchInput{click()}
+            compose.waitUntil(15_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty()}
+            val cancel=node(hasClickAction() and hasText("Antwort verwerfen",substring=false))
+            compose.runOnIdle{assertEquals(message,nav.chatDrafts.read(thread)?.quote?.getString("id"))}
+            captureProfile("guardian-de-conversation-menu-edge-reply",fullWindow=true)
+            cancel.performTouchInput{click()}
+            compose.waitUntil(15_000){compose.onAllNodesWithText("Antwort verwerfen",substring=false).fetchSemanticsNodes().isEmpty()}
+            compose.runOnIdle{
+                assertEquals(actor,model.session?.actor)
+                assertEquals(WorkspacePage.Thread(thread),nav.page)
+                assertNull(nav.chatDrafts.read(thread)?.quote)
+            }
+            assertEquals(before,authority())
+            context.filesDir.resolve("native-qa-conversation-menu-edge.json").writeText(JSONObject()
+                .put("caseId","UI-T07-05").put("owner","AK-025").put("widthDp",width).put("density",density.toDouble())
+                .put("viewport",evidence(visible)).put("timeline",evidence(viewport)).put("opener",evidence(opener))
+                .put("popupWindow",evidence(nativeWindow)).put("menu",evidence(menu)).put("rows",JSONArray(rows.map(::evidence)))
+                .put("gap",gap.toDouble()).put("dismissedWithSystemBack",true).put("exactReply",true).put("sameAuthority",true).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native conversation menu edge phase=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+
+    private fun boundaryRect(rect:androidx.compose.ui.geometry.Rect)=JSONArray(listOf(rect.left,rect.top,rect.right,rect.bottom))
+    private fun boundaryOverlap(a:androidx.compose.ui.geometry.Rect,b:androidx.compose.ui.geometry.Rect):Float=
+        (minOf(a.right,b.right)-maxOf(a.left,b.left)).coerceAtLeast(0f)*
+            (minOf(a.bottom,b.bottom)-maxOf(a.top,b.top)).coerceAtLeast(0f)
+    private fun actualBoundaryTap(node:SemanticsNodeInteraction,point:Offset){
+        val r=node.fetchSemanticsNode().boundsInRoot
+        assertTrue("Physical target inside visible semantic bounds",point.x>r.left&&point.x<r.right&&point.y>r.top&&point.y<r.bottom)
+        node.performTouchInput{click(Offset(point.x-r.left,point.y-r.top))}
+    }
+    private fun verifyBoundarySize(rect:androidx.compose.ui.geometry.Rect,density:Float){
+        assertTrue("Actual target meets minimum 48dp: "+rect,
+            rect.width>=48*density-1f&&rect.height>=48*density-1f)
+    }
+
+    @Test fun uiT0907NativeInboxRetainedRefreshFailure(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val data=fixture.getJSONObject("inboxRetained")
+        val ids=data.getJSONArray("threads").let{a->(0 until a.length()).map{a.getString(it)}}
+        assertEquals(2,ids.toSet().size)
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val density=context.resources.displayMetrics.density
+        fun marker(stage:String)=context.filesDir.resolve("native-qa-inbox-retained-"+stage)
+        fun mark(stage:String){assertTrue("Fresh marker "+stage,marker(stage).createNewFile())}
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(20_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher).assertIsDisplayed()
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            ids.map{thread->
+                val p=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+                listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{p.getString(it)}
+            }
+        }
+        val warning=hasText("Daten konnten nicht geladen werden",substring=false)
+        val retry=hasClickAction() and hasText("Erneut versuchen",substring=false)
+        var phase="setup"
+        fun anchors()=ids.map{id->
+            node(hasTestTag("thread-row-actions-"+id) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        }
+        fun same(a:List<androidx.compose.ui.geometry.Rect>,b:List<androidx.compose.ui.geometry.Rect>)=
+            a.zip(b).all{(x,y)->kotlin.math.abs(x.top-y.top)<=1f&&kotlin.math.abs(x.bottom-y.bottom)<=1f}
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            before.forEach{assertEquals(it[0],it[1])}
+            node(hasClickAction() and hasText("Kontakt",substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)).performTouchInput{click()}
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Messages}
+            phase="actual-pull"
+            val baseline=anchors()
+            val list=node(hasScrollAction())
+            val beforeRevision=compose.runOnIdle{
+                assertEquals(0,nav.inbox.list.firstVisibleItemIndex)
+                assertEquals(0,nav.inbox.list.firstVisibleItemScrollOffset)
+                nav.inbox.countRevision
+            }
+            val progress=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+            list.performTouchInput{
+                val start=Offset(width*.62f,20f*density)
+                assertTrue(start.y+210f*density<height)
+                down(start)
+                repeat(12){i->
+                    advanceEventTime(32L)
+                    moveTo(start+Offset(0f,(i+1)*210f*density/12f))
+                }
+            }
+            compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().size==1}
+            assertTrue(compose.onNode(progress).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current>=.99f)
+            compose.runOnIdle{assertEquals(beforeRevision,nav.inbox.countRevision)}
+            mark("armed")
+            list.performTouchInput{up()}
+            phase="held"
+            compose.waitUntil(20_000){marker("held").isFile}
+            compose.runOnIdle{assertEquals(beforeRevision+1,nav.inbox.countRevision)}
+            val held=anchors()
+            compose.onAllNodes(warning).assertCountEquals(0)
+            captureProfile("guardian-inbox-retained-held",fullWindow=true)
+            phase="failed-warning"
+            mark("release")
+            node(warning)
+            val failed=anchors()
+            captureProfile("guardian-inbox-retained-failed",fullWindow=true)
+            phase="retry"
+            val retryAction=node(retry)
+            mark("retry")
+            retryAction.performTouchInput{click()}
+            compose.waitUntil(20_000){compose.onAllNodes(warning).fetchSemanticsNodes().isEmpty()}
+            val recovered=anchors()
+            mark("done")
+            captureProfile("guardian-inbox-retained-recovered",fullWindow=true)
+            compose.runOnIdle{assertEquals(WorkspacePage.Tabs,nav.page);assertEquals(SchoolTab.Messages,nav.tab);assertEquals(actor,model.session?.actor)}
+            assertEquals(before,authority())
+            val observations=JSONObject().put("caseId","UI-T09-07").put("owner","AK-035").put("widthDp",width).put("density",density.toDouble())
+                .put("baseline",JSONArray(baseline.map(::boundaryRect))).put("held",JSONArray(held.map(::boundaryRect)))
+                .put("failed",JSONArray(failed.map(::boundaryRect))).put("recovered",JSONArray(recovered.map(::boundaryRect)))
+                .put("authorityUnchanged",true).put("anchorStayed",same(baseline,held)&&same(baseline,failed)&&same(baseline,recovered))
+            context.filesDir.resolve("native-qa-inbox-retained.json").writeText(observations.toString())
+            assertTrue("Inbox rows shifted on held/failed/recovered refresh: "+observations,same(baseline,held)&&same(baseline,failed)&&same(baseline,recovered))
+        }catch(failure:Throwable){
+            android.util.Log.e("MadrastyNativeQA","Native retained Inbox phase=$phase type=${failure.javaClass.simpleName}")
+            runCatching{captureProfile("guardian-inbox-retained-diagnostic",fullWindow=true)}
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun uiT0209NativeInboxSiblingBoundary(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val tail=chat.getString("verticalTail")
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        val density=context.resources.displayMetrics.density
+        val inset=2*density
+        var phase="setup"
+        var geometry=""
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val p=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{p.getString(it)}
+        }
+        fun node(matcher:SemanticsMatcher,unmerged:Boolean=false):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher,useUnmergedTree=unmerged).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher,useUnmergedTree=unmerged).assertIsDisplayed()
+        }
+        val preview=hasTestTag("thread-row-preview-"+thread)
+        val primaryMatcher=hasClickAction() and hasAnyDescendant(preview)
+        val actionMatcher=hasTestTag("thread-row-actions-"+thread) and hasClickAction()
+        val samples=JSONArray()
+        try{
+            compose.setContent{InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            val contact=hasClickAction() and hasText("Kontakt",substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
+            node(contact).performTouchInput{click()}
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Messages}
+            for((locale,labels) in listOf(
+                "de" to listOf("Chat-Aktionen","Chat anheften"),
+                "ar" to listOf("خيارات المحادثة","تثبيت المحادثة"),
+            )){
+                compose.runOnIdle{language.value=locale}
+                phase="targets-"+locale
+                val row=node(primaryMatcher,true).assertIsEnabled()
+                val action=node(actionMatcher and hasContentDescription(labels[0])).assertIsEnabled()
+                val a=row.fetchSemanticsNode().boundsInRoot
+                val b=action.fetchSemanticsNode().boundsInRoot
+                geometry="Sibling geometry Inbox locale=$locale width=$width primaryDp=${a.width/density}x${a.height/density} actionDp=${b.width/density}x${b.height/density} overlapDp2=${boundaryOverlap(a,b)/(density*density)}"
+                verifyBoundarySize(a,density);verifyBoundarySize(b,density)
+                assertTrue("Independent Inbox targets must not geometrically overlap",boundaryOverlap(a,b)<=1f)
+                val left=b.center.x<a.center.x
+                val actionEdge=Offset(if(left)b.right-inset else b.left+inset,b.center.y)
+                captureProfile("guardian-inbox-sibling-"+locale+"-targets",fullWindow=true)
+                phase="trailing-edge-"+locale
+                actualBoundaryTap(action,actionEdge)
+                node(hasAnyAncestor(isPopup()) and hasClickAction() and hasText(labels[1],substring=false)).assertIsEnabled()
+                compose.runOnIdle{assertEquals(WorkspacePage.Tabs,nav.page);assertEquals(SchoolTab.Messages,nav.tab);assertEquals(actor,model.session?.actor)}
+                assertEquals(before,authority())
+                captureProfile("guardian-inbox-sibling-"+locale+"-menu",fullWindow=true)
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(15_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty()}
+                phase="row-edge-"+locale
+                val fresh=node(primaryMatcher,true).assertIsEnabled()
+                val r=fresh.fetchSemanticsNode().boundsInRoot
+                val nextAction=node(actionMatcher and hasContentDescription(labels[0])).fetchSemanticsNode().boundsInRoot
+                val p=Offset((if(left)nextAction.right+inset else nextAction.left-inset).coerceIn(r.left+inset,r.right-inset),
+                    nextAction.center.y.coerceIn(r.top+inset,r.bottom-inset))
+                assertTrue(p.x<nextAction.left||p.x>nextAction.right||p.y<nextAction.top||p.y>nextAction.bottom)
+                actualBoundaryTap(fresh,p)
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Thread(thread)}
+                val message=hasText(de.madrasty.app.ui.isolate(tail),substring=false)
+                compose.waitUntil(25_000){compose.onAllNodes(message,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                compose.onNodeWithTag("chat-timeline-viewport").assertIsDisplayed()
+                compose.onAllNodes(isPopup()).assertCountEquals(0)
+                captureProfile("guardian-inbox-sibling-"+locale+"-opened",fullWindow=true)
+                assertEquals(before,authority())
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Messages}
+                node(actionMatcher)
+                samples.put(JSONObject().put("locale",locale).put("primary",boundaryRect(a)).put("action",boundaryRect(b))
+                    .put("overlapPx2",boundaryOverlap(a,b).toDouble()).put("menuStayedInCaller",true)
+                    .put("exactThreadOpened",true).put("authorityUnchanged",true))
+            }
+            context.filesDir.resolve("native-qa-sibling-boundary.json").writeText(JSONObject()
+                .put("caseId","UI-T02-09").put("owner","AK-035").put("widthDp",width).put("density",density.toDouble())
+                .put("samples",samples).toString())
+            assertTrue("Independent Inbox targets must not geometrically overlap",
+                (0 until samples.length()).all{samples.getJSONObject(it).getDouble("overlapPx2")<=1.0})
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native Inbox sibling phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+geometry)
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun uiT0209NativeFamilySiblingBoundary(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val data=fixture.getJSONObject("familyBoundary")
+        val family=data.getString("family")
+        val child=data.getString("child")
+        val childName=data.getString("childName")
+        val familyName=data.getString("familyName")
+        val route=WorkspacePage.Family(group=family)
+        val nav=SchoolNavigation().apply{tab=SchoolTab.Students;open(route)}
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        val density=context.resources.displayMetrics.density
+        val inset=2*density
+        var phase="setup"
+        var geometry=""
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        val groupPath="/school/families/$family"
+        val payerPath="/finance/children/$child/payer"
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            val n=compose.onNode(matcher)
+            if(!n.isDisplayed())n.performScrollTo()
+            return n.assertIsDisplayed()
+        }
+        val samples=JSONArray()
+        try{
+            compose.setContent{InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val before=read(groupPath)
+            val payerBefore=read(payerPath)
+            assertEquals(child,payerBefore.getString("studentId"))
+            assertEquals(1,before.getJSONArray("children").length())
+            val groupBefore=before.toString()
+            val payerInitial=payerBefore.toString()
+            val primaryMatcher=hasClickAction() and hasText(de.madrasty.app.ui.isolate(childName),substring=false)
+            for((locale,payerLabel) in listOf("de" to "Zahlungspflichtige Person","ar" to "مسؤول السداد")){
+                compose.runOnIdle{language.value=locale}
+                phase="targets-"+locale
+                val actionMatcher=hasClickAction() and hasText(payerLabel,substring=false)
+                node(hasText(de.madrasty.app.ui.isolate(familyName),substring=false))
+                // Bring the full existing payer control into the viewport
+                // before measuring its visible bounds and the adjacent child.
+                node(actionMatcher).performScrollTo()
+                val row=node(primaryMatcher).assertIsEnabled()
+                val action=node(actionMatcher).assertIsEnabled()
+                val a=row.fetchSemanticsNode().boundsInRoot
+                val b=action.fetchSemanticsNode().boundsInRoot
+                geometry="Sibling geometry Family locale=$locale width=$width primaryDp=${a.width/density}x${a.height/density} actionDp=${b.width/density}x${b.height/density} separationDp=${(b.top-a.bottom)/density} overlapDp2=${boundaryOverlap(a,b)/(density*density)}"
+                verifyBoundarySize(a,density);verifyBoundarySize(b,density)
+                assertTrue("Actual payer control is a separate following target",b.top>=a.bottom-1)
+                val overlap=boundaryOverlap(a,b)
+                assertTrue("Independent Family targets must not overlap",overlap<=1f)
+                captureProfile("admin-family-sibling-"+locale+"-targets",fullWindow=true)
+                phase="payer-edge-"+locale
+                val liveAction=node(actionMatcher).assertIsEnabled()
+                val bb=liveAction.fetchSemanticsNode().boundsInRoot
+                actualBoundaryTap(liveAction,Offset(bb.center.x,bb.top+inset))
+                compose.waitUntil(25_000){nav.page==WorkspacePage.FeeSettings(child)}
+                node(hasText(childName,substring=true)).assertIsDisplayed()
+                captureProfile("admin-family-sibling-"+locale+"-payer",fullWindow=true)
+                assertEquals(payerInitial,read(payerPath).toString())
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(25_000){nav.page==route}
+                phase="child-edge-"+locale
+                val liveRow=node(primaryMatcher).assertIsEnabled()
+                val freshAction=node(actionMatcher).assertIsEnabled()
+                val aa=liveRow.fetchSemanticsNode().boundsInRoot
+                val next=freshAction.fetchSemanticsNode().boundsInRoot
+                actualBoundaryTap(liveRow,Offset(next.center.x.coerceIn(aa.left+inset,aa.right-inset),aa.bottom-inset))
+                val field=node(hasSetTextAction() and hasText(childName,substring=false))
+                field.assertTextContains(childName)
+                compose.runOnIdle{assertEquals(route,nav.page);assertEquals(actor,model.session?.actor)}
+                captureProfile("admin-family-sibling-"+locale+"-child",fullWindow=true)
+                assertEquals(groupBefore,read(groupPath).toString())
+                assertEquals(payerInitial,read(payerPath).toString())
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                node(primaryMatcher)
+                samples.put(JSONObject().put("locale",locale).put("primary",boundaryRect(a)).put("action",boundaryRect(b))
+                    .put("overlapPx2",overlap.toDouble()).put("exactChildOpened",true).put("exactPayerOpened",true)
+                    .put("authorityUnchanged",true))
+            }
+            context.filesDir.resolve("native-qa-sibling-boundary.json").writeText(JSONObject()
+                .put("caseId","UI-T02-09").put("owner","AK-073/FamilyGroupScreen").put("widthDp",width)
+                .put("density",density.toDouble()).put("samples",samples).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native Family sibling phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+geometry)
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun uiT1107NativeComposerGeometryAndRealIme(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val fixtureChat=fixture.getJSONObject("composer")
+        val thread=fixtureChat.getString("thread")
+        val message=fixtureChat.getString("message")
+        val contactId=fixtureChat.getString("contactId")
+        val contactName=fixtureChat.getString("contactName")
+        val nav=SchoolNavigation().apply{tab=SchoolTab.Messages}
+        val language=mutableStateOf("de")
+        val density=context.resources.displayMetrics.density
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val samples=JSONArray()
+        val geometryFailures=mutableListOf<String>()
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val t=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            check(t.getBoolean("canReply"))
+            val c=JSONObject(model.schoolRequest("/directory/$contactId")).getJSONObject("data")
+            check(c.getString("id")==contactId)
+            listOf(t.getString("lastSequence"),t.getString("readThroughSeq"),t.getString("pinned"),
+                t.getString("muted"),t.getString("archived"),c.optString("directThreadId"))
+        }
+        fun visible(m:SemanticsMatcher):SemanticsNodeInteraction{
+            val target=compose.onNode(m)
+            compose.waitUntil(25_000){runCatching{target.isDisplayed()}.getOrDefault(false)}
+            return target.assertIsDisplayed()
+        }
+        fun frame():Pair<android.graphics.Rect,Offset>{
+            var result:Pair<android.graphics.Rect,Offset>?=null
+            instrumentation.runOnMainSync{
+                val view=android.view.inspector.WindowInspector.getGlobalWindowViews().first{it.hasWindowFocus()&&it.rootWindowInsets!=null}
+                val rect=android.graphics.Rect()
+                view.getWindowVisibleDisplayFrame(rect)
+                val screen=IntArray(2);val window=IntArray(2)
+                view.getLocationOnScreen(screen);view.getLocationInWindow(window)
+                result=rect to Offset((screen[0]-window[0]).toFloat(),(screen[1]-window[1]).toFloat())
+            }
+            return requireNotNull(result)
+        }
+        fun measure(owner:String,locale:String,stage:String,expectIme:Boolean,empty:Boolean,shot:Boolean=true):Float{
+            phase="$owner-$locale-$stage"
+            val editor=visible(hasTestTag("chat-input"))
+            val primary=visible(hasTestTag(if(empty)"chat-voice-action" else "chat-send-action"))
+            primary.assertIsEnabled()
+            compose.onAllNodesWithTag(if(empty)"chat-send-action" else "chat-voice-action").assertCountEquals(0)
+            val attachment=visible(hasContentDescription(if(locale=="de")"Anhang hinzufügen" else "إضافة مرفق"))
+            val camera=if(owner=="thread")visible(hasContentDescription(if(locale=="de")"Foto aufnehmen" else "تصوير"))else null
+            val (frame,origin)=frame()
+            val ime=focusedImeVisible()
+            assertEquals("Actual keyboard state $phase",expectIme,ime)
+            fun screenBounds(n:SemanticsNodeInteraction)=n.fetchSemanticsNode().boundsInWindow.translate(origin)
+            val field=screenBounds(editor)
+            val controls=listOfNotNull(screenBounds(attachment),camera?.let{screenBounds(it)},screenBounds(primary))
+            val items=(controls+field).sortedBy{it.left}
+            val gaps=items.zipWithNext{a,b->(b.left-a.right)/density}
+            val record=JSONObject().put("owner",owner).put("locale",locale).put("stage",stage).put("ime",ime)
+                .put("frame",JSONArray(listOf(frame.left,frame.top,frame.right,frame.bottom)))
+                .put("field",boundaryRect(field)).put("controls",JSONArray(controls.map{boundaryRect(it)}))
+                .put("gapsDp",JSONArray(gaps.map{it.toDouble()}))
+            fun checkGeometry(ok:Boolean,criterion:String){if(!ok)geometryFailures.add("$phase $criterion "+record.toString())}
+            checkGeometry(controls.all{it.width>=48*density-1&&it.height>=48*density-1},"target >=48dp")
+            checkGeometry(field.height>=48*density-1&&field.height<=140*density+1,"field 48..140dp")
+            checkGeometry(gaps.all{it>=8-1/density},"gap >=8dp")
+            checkGeometry(items.all{it.left>=frame.left-1&&it.right<=frame.right+1&&it.top>=frame.top-1&&it.bottom<=frame.bottom+1},"above actual IME and within visible window")
+            if(shot)captureProfile("guardian-composer-$owner-$locale-$stage",fullWindow=true)
+            samples.put(record)
+            return field.height
+        }
+        try{
+            compose.setContent{InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            for(locale in listOf("de","ar")){
+                compose.runOnIdle{language.value=locale}
+                for(owner in listOf("thread","first-contact")){
+                    phase="$owner-$locale-open"
+                    val route=if(owner=="thread")WorkspacePage.Thread(thread) else WorkspacePage.Directory
+                    compose.runOnIdle{nav.open(route)}
+                    if(owner=="thread"){
+                        visible(hasText(de.madrasty.app.ui.isolate(message),substring=false))
+                    }else{
+                        val all=hasText(if(locale=="de")"Alle Personen" else "كل الأشخاص",substring=false) and hasClickAction()
+                        visible(all).performClick()
+                        val contact=hasText(de.madrasty.app.ui.isolate(contactName),substring=false) and hasClickAction()
+                        visible(contact).performClick()
+                    }
+                    val input=visible(hasTestTag("chat-input"))
+                    input.assertTextContains("")
+                    measure(owner,locale,"empty",false,true)
+                    input.performClick()
+                    compose.waitUntil(15_000){focusedImeVisible()}
+                    val short=if(locale=="de")"Bitte morgen mitbringen" else "يرجى إحضار الدفتر غدا"
+                    input.performTextReplacement(short)
+                    input.assertTextContains(short)
+                    val shortHeight=measure(owner,locale,"short-ime",true,false)
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_ENTER)
+                    input.assertTextContains(short+"\n")
+                    val long=(1..14).joinToString("\n"){index->(if(locale=="de")"Zeile " else "سطر ")+index+" "+short}
+                    input.performTextReplacement(long)
+                    input.assertTextContains(long)
+                    val longHeight=measure(owner,locale,"long-end",true,false)
+                    assertTrue("Long multiline draft grows before scrolling",longHeight>shortHeight+1)
+                    // The actual text layout must be taller than its bounded field.
+                    val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    input.performSemanticsAction(SemanticsActions.GetTextLayoutResult){assertTrue(it(layouts))}
+                    assertTrue("Long draft produces real text layout",layouts.isNotEmpty())
+                    val layout=layouts.first()
+                    assertTrue("Real multiline layout exceeds visible capped field",layout.lineCount>=14&&layout.getLineBottom(layout.lineCount-1)>longHeight)
+                    input.performSemanticsAction(SemanticsActions.SetSelection){assertTrue(it(0,0,false))}
+                    input.assertTextContains(long)
+                    measure(owner,locale,"long-start",true,false)
+                    input.performTextReplacement("")
+                    measure(owner,locale,"cleared-ime",true,true,shot=false)
+                    dismissVisibleImeUsingSystemBack{
+                        compose.runOnIdle{assertEquals(route,nav.page)}
+                        visible(hasTestTag("chat-voice-action"))
+                    }
+                    measure(owner,locale,"cleared",false,true)
+                    compose.runOnIdle{
+                        assertEquals(route,nav.page)
+                        assertEquals(actor,model.session?.actor)
+                        nav.back()
+                    }
+                    assertEquals(before,authority())
+                }
+            }
+            context.filesDir.resolve("native-qa-composer-geometry.json").writeText(JSONObject()
+                .put("caseId","UI-T11-07").put("owner","AK-025/AK-027/AK-056").put("widthDp",width)
+                .put("density",density.toDouble()).put("samples",samples).put("authorityUnchanged",true).toString())
+            assertTrue("Composer geometry REDs: "+geometryFailures.joinToString("\n"),geometryFailures.isEmpty())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native composer phase=$phase sourceLine=$line type="+failure.javaClass.simpleName)
+            geometryFailures.take(8).forEach{android.util.Log.e("MadrastyNativeQA","Native composer geometry "+it)}
+            runCatching{captureProfile("guardian-composer-failure",fullWindow=true)}
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun uiT0307NativeAdaptiveBrowseActualWidth(){
+        val deviceWidth=context.resources.configuration.screenWidthDp
+        assertEquals(840,deviceWidth)
+        val data=fixture.getJSONObject("adaptiveBrowse")
+        val contactId=data.getString("contactId")
+        val contactName=data.getString("contactName")
+        val invoice=data.getString("invoice")
+        val nav=SchoolNavigation().apply{tab=SchoolTab.Messages}
+        val activeNav=mutableStateOf(nav)
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        val available=mutableStateOf(600)
+        val density=context.resources.displayMetrics.density
+        val samples=JSONArray()
+        val budgetFailures=mutableListOf<String>()
+        val draft="QA adaptive contact draft"
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val person=JSONObject(model.schoolRequest("/directory/$contactId")).getJSONObject("data")
+            check(person.getString("id")==contactId&&person.getString("displayName")==contactName)
+            val item=JSONObject(model.schoolRequest("/finance/invoices/$invoice")).getJSONObject("data")
+            check(item.getString("id")==invoice&&item.getLong("balanceMinor")==1234L)
+            listOf(person.optString("directThreadId"),item.getString("revision"),item.getString("state"),
+                item.getString("totalMinor"),item.getString("balanceMinor"),item.getJSONArray("lines").toString())
+        }
+        fun visible(m:SemanticsMatcher,unmerged:Boolean=false):SemanticsNodeInteraction{
+            val target=compose.onNode(m,useUnmergedTree=unmerged)
+            compose.waitUntil(25_000){runCatching{target.isDisplayed()}.getOrDefault(false)}
+            return target.assertIsDisplayed()
+        }
+        fun inside(a:androidx.compose.ui.geometry.Rect,b:androidx.compose.ui.geometry.Rect)=
+            a.left>=b.left-1f&&a.right<=b.right+1f&&a.top>=b.top-1f&&a.bottom<=b.bottom+1f
+        fun close(a:Float,b:Float)=kotlin.math.abs(a-b)<=1f
+        fun measureRoot(tag:String,width:Int):Pair<androidx.compose.ui.geometry.Rect,androidx.compose.ui.geometry.Rect>{
+            compose.runOnIdle{available.value=width}
+            compose.waitUntil(25_000){
+                val nodes=compose.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes()
+                nodes.size==1&&close(nodes.single().boundsInRoot.width,width*density)
+            }
+            val host=visible(hasTestTag("adaptive-browse-host"),true).fetchSemanticsNode().boundsInRoot
+            val root=visible(hasTestTag(tag),true).fetchSemanticsNode().boundsInRoot
+            assertTrue("Actual owner fills measured available width",close(root.width,host.width)&&inside(root,host))
+            assertFalse("Adaptive browse measured with real IME hidden",focusedImeVisible())
+            compose.onAllNodesWithTag("thread-adaptive-list",useUnmergedTree=true).assertCountEquals(0)
+            compose.onAllNodesWithTag("thread-adaptive-detail",useUnmergedTree=true).assertCountEquals(0)
+            compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange),useUnmergedTree=true).assertCountEquals(0)
+            return host to root
+        }
+        // D15 constrains the actual reading scroll column and the actual editable field,
+        // not the outer FinancePage viewport or the width of one short label.
+        fun readingBudget(root:androidx.compose.ui.geometry.Rect,stage:String):Float{
+            val scroll=visible(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasParent(hasTestTag("finance-page-viewport")),true)
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue("Actual reading scroll column remains inside the authorized pane",inside(scroll,root)&&scroll.width>0)
+            if(scroll.width>760*density+1f)budgetFailures.add("$stage reading=${scroll.width/density}dp >760dp")
+            return scroll.width/density
+        }
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                        Box(Modifier.width(available.value.dp).fillMaxHeight().testTag("adaptive-browse-host")){
+                            model.session?.let{SchoolWorkspace(model,it,activeNav.value)}
+                        }
+                    }
+                }}}
+            }
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            for(locale in listOf("de","ar")){
+                compose.runOnIdle{language.value=locale}
+                for(owner in listOf("directory","invoice")){
+                    phase="$owner-$locale-open"
+                    val route=if(owner=="directory")WorkspacePage.Directory else WorkspacePage.Invoices(id=invoice)
+                    compose.runOnIdle{available.value=600;nav.open(route)}
+                    val tag=if(owner=="directory")"directory-viewport" else "finance-page-viewport"
+                    val name=hasText(de.madrasty.app.ui.isolate(contactName),substring=false)
+                    val input=hasTestTag("chat-input")
+                    val fee=hasText(de.madrasty.app.ui.isolate(data.getString(if(locale=="de")"titleDe" else "titleAr")),substring=false)
+                    val amount=de.madrasty.app.ui.isolate(de.madrasty.app.ui.formatMoney(1234L,"EUR",java.util.Locale.forLanguageTag(locale)))
+                    if(owner=="directory"){
+                        visible(name and hasClickAction()).performClick()
+                        visible(input).performClick().performTextInput(draft)
+                        dismissVisibleImeUsingSystemBack{
+                            compose.runOnIdle{assertEquals(route,nav.page)}
+                            visible(input).assertTextContains(draft)
+                        }
+                    }else visible(fee)
+                    for((stage,width) in listOf("600" to 600,"703" to 703,"704" to 704,"840" to 840,"collapse" to 600)){
+                        phase="$owner-$locale-$stage"
+                        val (host,root)=measureRoot(tag,width)
+                        val readingWidth=if(owner=="invoice")readingBudget(root,phase) else null
+                        val composerGeometry=if(owner=="directory")adaptiveComposerBounds(locale,"first-contact",root,density) else JSONObject.NULL
+                        val content=if(owner=="directory"){
+                            val editor=visible(input)
+                            editor.assertTextContains(draft)
+                            listOf(visible(name,true).fetchSemanticsNode().boundsInRoot,editor.fetchSemanticsNode().boundsInRoot)
+                        }else{
+                            val title=visible(fee).fetchSemanticsNode().boundsInRoot
+                            val amounts=compose.onAllNodesWithText(amount,substring=false,useUnmergedTree=true).fetchSemanticsNodes()
+                            assertTrue("Exact authoritative amount on same fee row",amounts.any{r->
+                                val b=r.boundsInRoot
+                                inside(b,root)&&b.top<title.bottom&&b.bottom>title.top
+                            })
+                            listOf(title,amounts.first{r->val b=r.boundsInRoot;inside(b,root)&&b.top<title.bottom&&b.bottom>title.top}.boundsInRoot)
+                        }
+                        assertTrue("Actual selected record and action/content remain in pane",content.all{inside(it,root)&&it.width>0&&it.height>0})
+                        compose.runOnIdle{assertEquals(route,nav.page);assertEquals(actor,model.session?.actor)}
+                        assertEquals(before,authority())
+                        captureProfile("guardian-adaptive-browse-$owner-$locale-$stage",fullWindow=true)
+                        samples.put(JSONObject().put("owner",owner).put("locale",locale).put("stage",stage).put("requestedDp",width)
+                            .put("host",boundaryRect(host)).put("root",boundaryRect(root)).put("content",JSONArray(content.map{boundaryRect(it)}))
+                            .put("selectedRecordRetained",true).put("authorityUnchanged",true).put("composerGeometry",composerGeometry)
+                            .put("readingWidthDp",readingWidth?.toDouble()?:JSONObject.NULL).put("formWidthDp",JSONObject.NULL))
+                    }
+                    if(owner=="directory")visible(input).performTextReplacement("")
+                    compose.runOnIdle{nav.back()}
+                }
+            }
+            // New actor/session gets a separate navigation instance. Reuse the issued invoice,
+            // not the Guardian's navigation, draft, or retained authority.
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(30_000){!model.pending&&model.session==null}
+            val staffNav=SchoolNavigation().apply{tab=SchoolTab.More}
+            compose.runOnIdle{activeNav.value=staffNav;language.value="de"}
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val staffActor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,staffActor.persona)
+            fun staffRead()=runBlocking(Dispatchers.Main.immediate){
+                JSONObject(model.schoolRequest("/finance/invoices/$invoice")).getJSONObject("data")
+            }
+            val staffItem=staffRead()
+            assertEquals(invoice,staffItem.getString("id"))
+            assertEquals(1234L,staffItem.getLong("balanceMinor"))
+            assertTrue(staffItem.getJSONObject("correction").getBoolean("canCancel"))
+            val staffBefore=staffItem.toString()
+            fun scrollVisible(m:SemanticsMatcher):SemanticsNodeInteraction{
+                compose.waitUntil(25_000){compose.onAllNodes(m).fetchSemanticsNodes().size==1}
+                return compose.onNode(m).performScrollTo().assertIsDisplayed()
+            }
+            for(locale in listOf("de","ar")){
+                compose.runOnIdle{language.value=locale;available.value=600}
+                val route=WorkspacePage.Invoices(id=invoice)
+                compose.runOnIdle{staffNav.open(route)}
+                val number=hasText(de.madrasty.app.ui.isolate(staffItem.getString("invoiceNumber")),substring=false) and !hasClickAction()
+                val pupil=hasText(de.madrasty.app.ui.isolate(staffItem.getString("studentName")),substring=false) and !hasClickAction()
+                val correction=hasClickAction() and hasText(if(locale=="de")"Rechnung korrigieren" else "تصحيح الفاتورة",substring=false)
+                val field=hasSetTextAction() and hasText(if(locale=="de")"Begründung" else "السبب",substring=false)
+                val submit=hasClickAction() and hasText(if(locale=="de")"Rechnung stornieren" else "تأكيد إلغاء الفاتورة",substring=false)
+                val reason=if(locale=="de")"QA adaptive reason, not saved" else "سبب تجريبي دون حفظ"
+                scrollVisible(number)
+                for(owner in listOf("staff-invoice-document","staff-invoice-correction")){
+                    phase="$owner-$locale-open"
+                    if(owner=="staff-invoice-correction"){
+                        scrollVisible(correction).performClick()
+                        // A semantics text replacement can request the keyboard asynchronously.
+                        // First establish the actual focused IME, then dismiss it using the existing
+                        // system Back helper; do not sample geometry during its opening animation.
+                        scrollVisible(field).performClick()
+                        compose.waitUntil(10_000){focusedImeVisible()}
+                        scrollVisible(field).performTextReplacement(reason)
+                        dismissVisibleImeUsingSystemBack{
+                            compose.runOnIdle{assertEquals(route,staffNav.page)}
+                            scrollVisible(field).assertTextContains(reason)
+                        }
+                    }
+                    for((stage,width) in listOf("600" to 600,"703" to 703,"704" to 704,"840" to 840,"collapse" to 600)){
+                        phase="$owner-$locale-$stage"
+                        val (host,root)=measureRoot("finance-page-viewport",width)
+                        val readingWidth=readingBudget(root,phase)
+                        val content=if(owner=="staff-invoice-document"){
+                            compose.onAllNodes(field).assertCountEquals(0)
+                            scrollVisible(number)
+                            listOf(visible(number).fetchSemanticsNode().boundsInRoot,visible(pupil).fetchSemanticsNode().boundsInRoot)
+                        }else{
+                            scrollVisible(submit).assertIsEnabled()
+                            val input=scrollVisible(field).assertTextContains(reason)
+                            listOf(input.fetchSemanticsNode().boundsInRoot,visible(submit).fetchSemanticsNode().boundsInRoot)
+                        }
+                        assertTrue("Actual authorized staff record/action stays inside pane",content.all{inside(it,root)&&it.width>0&&it.height>0})
+                        val formWidth=if(owner=="staff-invoice-correction")content.first().width/density else null
+                        if(formWidth!=null&&formWidth>640+1f/density)budgetFailures.add("$phase correction=$formWidth dp >640dp")
+                        compose.runOnIdle{assertEquals(route,staffNav.page);assertEquals(staffActor,model.session?.actor)}
+                        assertEquals(staffBefore,staffRead().toString())
+                        if(stage=="600"||stage=="840")captureProfile("guardian-adaptive-browse-$owner-$locale-$stage",fullWindow=true)
+                        samples.put(JSONObject().put("owner",owner).put("persona","admin").put("locale",locale).put("stage",stage).put("requestedDp",width)
+                            .put("host",boundaryRect(host)).put("root",boundaryRect(root)).put("content",JSONArray(content.map{boundaryRect(it)}))
+                            .put("selectedRecordRetained",true).put("authorityUnchanged",true).put("composerGeometry",JSONObject.NULL)
+                            .put("readingWidthDp",readingWidth.toDouble()).put("formWidthDp",formWidth?.toDouble()?:JSONObject.NULL))
+                    }
+                }
+                scrollVisible(field).performClick()
+                compose.waitUntil(10_000){focusedImeVisible()}
+                scrollVisible(field).performTextReplacement("")
+                dismissVisibleImeUsingSystemBack{compose.runOnIdle{assertEquals(route,staffNav.page)}}
+                compose.runOnIdle{staffNav.back()}
+            }
+            phase="D15-content-width-budgets"
+            context.filesDir.resolve("native-qa-adaptive-browse.json").writeText(JSONObject()
+                .put("caseId","UI-T03-07").put("owners",JSONArray(listOf("AK-056","AK-044"))).put("widthDp",deviceWidth)
+                .put("density",density.toDouble()).put("samples",samples).toString())
+            assertTrue("Actual D15 Native Invoice width budget violations: "+budgetFailures.joinToString("; "),budgetFailures.isEmpty())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native adaptive browse phase=$phase sourceLine=$line type="+failure.javaClass.simpleName)
+            runCatching{captureProfile("guardian-adaptive-browse-failure",fullWindow=true)}
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    // The compact composer source changed after the first wide adaptive
+    // witness. Measure actual post-fix controls in the selected detail pane,
+    // including the 360dp minimum split pane, rather than reusing old geometry.
+    private fun adaptiveComposerBounds(locale:String,owner:String,pane:androidx.compose.ui.geometry.Rect,density:Float):JSONObject {
+        fun actual(matcher:SemanticsMatcher):androidx.compose.ui.geometry.Rect {
+            val node=compose.onNode(matcher)
+            compose.waitUntil(25_000){runCatching{node.isDisplayed()}.getOrDefault(false)}
+            return node.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        val field=actual(hasTestTag("chat-input"))
+        val send=actual(hasTestTag("chat-send-action"))
+        compose.onNodeWithTag("chat-send-action").assertIsEnabled()
+        compose.onAllNodesWithTag("chat-voice-action").assertCountEquals(0)
+        val attach=actual(hasContentDescription(if(locale=="de")"Anhang hinzufügen" else "إضافة مرفق"))
+        val camera=if(owner=="thread")actual(hasContentDescription(if(locale=="de")"Foto aufnehmen" else "تصوير"))else null
+        val controls=listOfNotNull(attach,camera,send)
+        val items=(controls+field).sortedBy{it.left}
+        val gaps=items.zipWithNext{a,b->(b.left-a.right)/density}
+        val record=JSONObject().put("field",boundaryRect(field)).put("controls",JSONArray(controls.map{boundaryRect(it)}))
+            .put("gapsDp",JSONArray(gaps.map{it.toDouble()}))
+        assertTrue("Adaptive composer actual controls >=48dp: $record",controls.all{it.width>=48*density-1&&it.height>=48*density-1})
+        assertTrue("Adaptive composer field 48..140dp: $record",field.height>=48*density-1&&field.height<=140*density+1)
+        assertTrue("Adaptive composer gap >=8dp: $record",gaps.all{it>=8-1/density})
+        assertTrue("Adaptive composer fully contained in active pane: $record",items.all{
+            it.left>=pane.left-1&&it.right<=pane.right+1&&it.top>=pane.top-1&&it.bottom<=pane.bottom+1
+        })
+        return record
+    }
+
+    @Test fun uiT0307NativeAdaptiveThreadActualWidth(){
+        val deviceWidth=context.resources.configuration.screenWidthDp
+        assertEquals(840,deviceWidth)
+        val chat=fixture.getJSONObject("chat")
+        val activeNav=mutableStateOf(SchoolNavigation().apply{tab=SchoolTab.Messages})
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        val available=mutableStateOf(703)
+        val density=context.resources.displayMetrics.density
+        val samples=JSONArray()
+        val draft="QA adaptive draft 704"
+        var phase="setup"
+        var geometry=""
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun authority(thread:String)=runBlocking(Dispatchers.Main.immediate){
+            val p=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            check(p.getBoolean("canReply"))
+            listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{p.getString(it)}
+        }
+        fun node(matcher:SemanticsMatcher,unmerged:Boolean=false):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher,useUnmergedTree=unmerged).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher,useUnmergedTree=unmerged).assertIsDisplayed()
+        }
+        fun rect(tag:String)=node(hasTestTag(tag),true).fetchSemanticsNode().boundsInRoot
+        fun close(a:Float,b:Float)=kotlin.math.abs(a-b)<=1f
+        fun inside(a:androidx.compose.ui.geometry.Rect,b:androidx.compose.ui.geometry.Rect)=
+            a.left>=b.left-1f&&a.right<=b.right+1f&&a.top>=b.top-1f&&a.bottom<=b.bottom+1f
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                        Box(Modifier.width(available.value.dp).fillMaxHeight()){
+                            model.session?.let{SchoolWorkspace(model,it,activeNav.value)}
+                        }
+                    }
+                }}}
+            }
+            for(persona in listOf(Persona.Guardian,Persona.Admin)){
+            val admin=persona==Persona.Admin
+            val thread=chat.getString(if(admin)"adminThread" else "thread")
+            val tail=chat.getString(if(admin)"adminTail" else "verticalTail")
+            val nav=SchoolNavigation().apply{tab=SchoolTab.Messages}
+            compose.runOnIdle{activeNav.value=nav;available.value=703;language.value="de"}
+            instrumentation.runOnMainSync{model.signIn(email(if(admin)"admin" else "guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(persona,actor.persona)
+            val before=authority(thread)
+            assertEquals(before[0],before[1])
+            val inboxRow=hasTestTag("thread-row-actions-"+thread)
+            node(inboxRow)
+            compose.runOnIdle{nav.open(WorkspacePage.Thread(thread))}
+            val tailMatcher=hasText(de.madrasty.app.ui.isolate(tail),substring=false)
+            compose.waitUntil(25_000){compose.onAllNodes(tailMatcher,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+            val input=hasTestTag("chat-input")
+            node(input).performClick().performTextInput(draft)
+            // Wait for the real IME to open before dismissing; an early hidden
+            // inset sample can otherwise race a pending keyboard show.
+            dismissVisibleImeUsingSystemBack{
+                compose.runOnIdle{assertEquals(WorkspacePage.Thread(thread),nav.page)}
+                node(input).assertTextContains(draft)
+            }
+            for(locale in listOf("de","ar")){
+                compose.runOnIdle{language.value=locale}
+                for(width in listOf(600,703,704,840,703)){
+                    phase="$persona-$locale-$width"
+                    compose.runOnIdle{available.value=width}
+                    compose.waitUntil(25_000){
+                        val nodes=compose.onAllNodesWithTag("thread-adaptive-available",useUnmergedTree=true).fetchSemanticsNodes()
+                        nodes.size==1&&close(nodes.single().boundsInRoot.width,width*density)
+                    }
+                    assertFalse("Adaptive browse is measured with the real IME hidden",focusedImeVisible())
+                    val root=rect("thread-adaptive-available")
+                    val detail=rect("thread-adaptive-detail")
+                    val timeline=rect("chat-timeline-viewport")
+                    val editor=node(input)
+                    editor.assertTextContains(draft)
+                    assertTrue("Timeline and composer must be inside detail",inside(timeline,detail)&&inside(editor.fetchSemanticsNode().boundsInRoot,detail))
+                    val composerGeometry=adaptiveComposerBounds(locale,"thread",detail,density)
+                    if(admin){
+                        val sender=node(hasText(if(locale=="de")"Gemeinsamer Chat als Schulverwaltung" else "محادثة مشتركة باسم إدارة المدرسة",substring=false)).fetchSemanticsNode().boundsInRoot
+                        assertTrue("Actual Admin sender context stays within selected thread",inside(sender,detail))
+                    }
+                    val split=width>=704
+                    val list=if(split)rect("thread-adaptive-list") else null
+                    geometry="requested=$width actual="+root.width/density+" detail="+detail.width/density+" list="+(list?.width?.div(density))
+                    assertTrue("Detail stays in available pane",inside(detail,root))
+                    if(list!=null){
+                        // Lazy list semantics can exist before the newly mounted pane is visibly laid out.
+                        val visibleRow=compose.onNode(inboxRow)
+                        try{
+                            compose.waitUntil(25_000){runCatching{visibleRow.isDisplayed()}.getOrDefault(false)}
+                        }catch(failure:Throwable){
+                            val nodes=compose.onAllNodes(inboxRow,useUnmergedTree=true).fetchSemanticsNodes()
+                            geometry+=" ime="+focusedImeVisible()+" rowCount="+nodes.size+" rowBounds="+nodes.map{boundaryRect(it.boundsInRoot)}+" listBounds="+boundaryRect(list)+" rootBounds="+boundaryRect(root)
+                            throw failure
+                        }
+                        visibleRow.assertIsDisplayed()
+                        assertTrue("Inbox action remains inside the list pane",inside(visibleRow.fetchSemanticsNode().boundsInRoot,list))
+                        assertTrue("List >=320dp and detail >=360dp",list.width>=320*density-1f&&detail.width>=360*density-1f)
+                        assertTrue("Both pane bounds within measured available width",inside(list,root))
+                        val gap=if(list.left<detail.left)detail.left-list.right else list.left-detail.right
+                        assertTrue("24dp gap with no overlap",close(gap,24*density))
+                        assertTrue("Exact width allocation",close(list.width+gap+detail.width,root.width))
+                        assertTrue("Mirrored pane placement",if(locale=="ar")list.left>detail.left else list.left<detail.left)
+                    }else{
+                        compose.onAllNodesWithTag("thread-adaptive-list",useUnmergedTree=true).assertCountEquals(0)
+                        compose.onAllNodes(inboxRow).assertCountEquals(0)
+                        assertTrue("Single pane fills measured width",close(detail.width,root.width))
+                    }
+                    compose.runOnIdle{
+                        assertEquals(WorkspacePage.Thread(thread),nav.page)
+                        assertEquals(SchoolTab.Messages,nav.tab)
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    assertEquals(before,authority(thread))
+                    // The duplicate 703 sample proves collapse after expansion.
+                    val stage=if(samples.length()%5==4)"collapse" else width.toString()
+                    captureProfile("guardian-adaptive-${if(admin)"admin-" else ""}$locale-$stage",fullWindow=true)
+                    samples.put(JSONObject().put("persona",if(admin)"admin" else "guardian").put("locale",locale).put("stage",stage).put("requestedDp",width)
+                        .put("root",boundaryRect(root)).put("detail",boundaryRect(detail))
+                        .put("list",list?.let{boundaryRect(it)}?:JSONObject.NULL)
+                        .put("draftRetained",true).put("authorityUnchanged",true).put("composerGeometry",composerGeometry))
+                }
+            }
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            context.filesDir.resolve("native-qa-adaptive-thread.json").writeText(JSONObject()
+                .put("caseId","UI-T03-07").put("owner","AK-064/AK-035").put("deviceWidthDp",deviceWidth)
+                .put("density",density.toDouble()).put("samples",samples).toString())
+        }catch(failure:Throwable){
+            runCatching{captureProfile("guardian-adaptive-failure",fullWindow=true)}
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native adaptive phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+geometry)
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun uiT0302NativeFamilySingleBackOwner(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val data=fixture.getJSONObject("familyBoundary")
+        val family=data.getString("family")
+        val child=data.getString("child")
+        val childName=data.getString("childName")
+        val familyName=data.getString("familyName")
+        val route=WorkspacePage.Family(group=family)
+        val nav=SchoolNavigation().apply{tab=SchoolTab.Students;open(route)}
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        var phase="setup"
+        var observation=""
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data").toString()}
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            val n=compose.onNode(matcher)
+            if(!n.isDisplayed())n.performScrollTo()
+            return n.assertIsDisplayed()
+        }
+        val groupMatcher=hasText(de.madrasty.app.ui.isolate(familyName),substring=false)
+        val childMatcher=hasClickAction() and hasText(de.madrasty.app.ui.isolate(childName),substring=false)
+        val childField=hasSetTextAction() and hasText(childName,substring=false)
+        val locales=listOf("de" to "Zurück","ar" to "عودة")
+        val samples=JSONArray()
+        try{
+            compose.setContent{InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val groupPath="/school/families/$family"
+            val payerPath="/finance/children/$child/payer"
+            val before=read(groupPath)
+            val payerBefore=read(payerPath)
+            // Preserve bilingual RED captures before asserting the single-owner contract.
+            val groupCounts=mutableListOf<Int>()
+            for((locale,label) in locales){
+                compose.runOnIdle{language.value=locale}
+                phase="group-"+locale
+                node(groupMatcher)
+                val count=compose.onAllNodes(hasClickAction() and hasText(label,substring=false)).fetchSemanticsNodes().size
+                groupCounts.add(count)
+                observation="Group Back controls width=$width counts=$groupCounts"
+                captureProfile("admin-family-back-"+locale+"-group",fullWindow=true)
+            }
+            assertEquals("External Family detail must expose exactly one Back owner in each locale",listOf(1,1),groupCounts)
+            for((locale,label) in locales){
+                compose.runOnIdle{language.value=locale;if(nav.page!=route)nav.open(route)}
+                node(groupMatcher)
+                val backMatcher=hasClickAction() and hasText(label,substring=false)
+                phase="child-"+locale
+                node(childMatcher).performTouchInput{click()}
+                node(childField)
+                val childCount=compose.onAllNodes(backMatcher).fetchSemanticsNodes().size
+                observation="Child Back controls width=$width locale=$locale count=$childCount"
+                assertEquals("Child detail must expose exactly one Back owner",1,childCount)
+                node(backMatcher).performTouchInput{click()}
+                node(groupMatcher)
+                node(childMatcher)
+                compose.onNode(childField).assertDoesNotExist()
+                compose.runOnIdle{assertEquals(route,nav.page)}
+                phase="caller-"+locale
+                node(backMatcher).performTouchInput{click()}
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Students}
+                compose.runOnIdle{nav.open(route)}
+                node(groupMatcher)
+                node(childMatcher).performTouchInput{click()}
+                node(childField)
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                node(groupMatcher)
+                node(childMatcher)
+                compose.onNode(childField).assertDoesNotExist()
+                compose.runOnIdle{assertEquals(route,nav.page)}
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Students}
+                assertEquals(before,read(groupPath))
+                assertEquals(payerBefore,read(payerPath))
+                compose.runOnIdle{assertEquals(actor,model.session?.actor)}
+                samples.put(JSONObject().put("locale",locale).put("groupBackCount",1).put("childBackCount",childCount)
+                    .put("touchCallerRestored",true).put("systemCallerRestored",true).put("authorityUnchanged",true))
+            }
+            context.filesDir.resolve("native-qa-family-back-owner.json").writeText(JSONObject()
+                .put("caseId","UI-T03-02").put("owner","AK-064/FamilyWorkspace").put("widthDp",width).put("samples",samples).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native Family back phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+observation)
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val text=chat.getString("verticalTail")
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        lateinit var appView:android.view.View
+        val locale=mutableStateOf("de")
+        val density=context.resources.displayMetrics.density
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val payload=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            check(payload.getBoolean("canReply"))
+            listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{payload.getString(it)}
+        }
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(20_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher).assertIsDisplayed()
+        }
+        fun windowOrigin(view:android.view.View):Offset{
+            val s=IntArray(2)
+            val w=IntArray(2)
+            view.getLocationOnScreen(s)
+            view.getLocationInWindow(w)
+            return Offset((s[0]-w[0]).toFloat(),(s[1]-w[1]).toFloat())
+        }
+        fun screenRect(view:android.view.View):androidx.compose.ui.geometry.Rect{
+            val at=IntArray(2)
+            view.getLocationOnScreen(at)
+            return androidx.compose.ui.geometry.Rect(at[0].toFloat(),at[1].toFloat(),(at[0]+view.width).toFloat(),(at[1]+view.height).toFloat())
+        }
+        fun translated(r:androidx.compose.ui.geometry.Rect,p:Offset)=
+            androidx.compose.ui.geometry.Rect(r.left+p.x,r.top+p.y,r.right+p.x,r.bottom+p.y)
+        fun inside(r:androidx.compose.ui.geometry.Rect,window:androidx.compose.ui.geometry.Rect)=
+            r.left>=window.left-2f&&r.top>=window.top-2f&&r.right<=window.right+2f&&r.bottom<=window.bottom+2f
+        fun evidence(r:androidx.compose.ui.geometry.Rect)=JSONArray(listOf(r.left,r.top,r.right,r.bottom))
+        fun popupView():android.view.View?{
+            var result:android.view.View?=null
+            instrumentation.runOnMainSync{
+                result=android.view.inspector.WindowInspector.getGlobalWindowViews().singleOrNull{view->
+                    val type=(view.layoutParams as? android.view.WindowManager.LayoutParams)?.type
+                    view.isAttachedToWindow&&view.hasWindowFocus()&&type!=null&&
+                        type in android.view.WindowManager.LayoutParams.FIRST_SUB_WINDOW..android.view.WindowManager.LayoutParams.LAST_SUB_WINDOW&&
+                        view.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
+                }
+            }
+            return result
+        }
+
+        try{
+            compose.setContent{InterfaceLanguageProvider(locale.value,{}){SchoolTheme(darkMode=false){Surface{
+                val view=androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.SideEffect{appView=view}
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            assertEquals(listOf("false","false","false"),before.drop(2))
+            phase="signed-inbox"
+            val contact=hasClickAction() and hasText("Kontakt",substring=false) and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
+            node(contact).performTouchInput{click()}
+            val label=hasTestTag("thread-row-preview-"+thread)
+            val viewportMatcher=SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(label)
+            val trigger=hasTestTag("thread-row-actions-"+thread) and hasClickAction()
+            val results=JSONArray()
+            for((lang,labels) in listOf(
+                "de" to listOf("Chat-Aktionen","Chat anheften","Chat stummschalten","Für mich archivieren"),
+                "ar" to listOf("خيارات المحادثة","تثبيت المحادثة","كتم المحادثة","أرشفة عندي"),
+            )){
+                compose.runOnIdle{locale.value=lang}
+                val anchor=node(trigger and hasContentDescription(labels.first())).assertIsEnabled()
+                val preview=compose.onNode(label,useUnmergedTree=true).assertIsDisplayed()
+                preview.assertTextContains(de.madrasty.app.ui.isolate(text),substring=false)
+                val viewportNode=compose.onNode(viewportMatcher,useUnmergedTree=true).assertIsDisplayed()
+                val anchorBounds=anchor.fetchSemanticsNode().boundsInWindow
+                val rawViewport=viewportNode.fetchSemanticsNode().boundsInWindow
+                var mainOrigin=Offset.Zero
+                lateinit var visible:androidx.compose.ui.geometry.Rect
+                instrumentation.runOnMainSync{
+                    val frame=android.graphics.Rect()
+                    appView.getWindowVisibleDisplayFrame(frame)
+                    visible=androidx.compose.ui.geometry.Rect(frame.left.toFloat(),frame.top.toFloat(),frame.right.toFloat(),frame.bottom.toFloat())
+                    mainOrigin=windowOrigin(appView)
+                }
+                val opener=translated(anchorBounds,mainOrigin)
+                val viewport=translated(rawViewport,mainOrigin)
+                assertTrue("Actual Inbox opener has a full 48dp hit target",opener.width>=48*density-1&&opener.height>=48*density-1)
+                assertTrue("Real Inbox row anchor visible and near its first list edge",
+                    inside(opener,visible)&&inside(opener,viewport)&&opener.top-viewport.top<=112*density)
+                phase="real-inbox-popup-"+lang
+                anchor.performTouchInput{click()}
+                val popupMatcher=hasAnyAncestor(isPopup()) and hasClickAction()
+                node(popupMatcher and hasText(labels[1],substring=false)).assertIsEnabled()
+                compose.waitUntil(15_000){popupView()!=null}
+                compose.waitForIdle()
+                val popup=requireNotNull(popupView())
+                val popupWindowBounds=node(isPopup()).fetchSemanticsNode().boundsInWindow
+                lateinit var nativeWindow:androidx.compose.ui.geometry.Rect
+                var popupOrigin=Offset.Zero
+                instrumentation.runOnMainSync{nativeWindow=screenRect(popup);popupOrigin=windowOrigin(popup)}
+                val menu=translated(popupWindowBounds,popupOrigin)
+                assertTrue(menu.width in (180*density-2)..(320*density+2))
+                assertTrue("Real menu stays inside the visible system frame and popup subwindow",
+                    inside(menu,nativeWindow)&&inside(menu,visible))
+                assertTrue("Popup overlaps the actual anchor horizontally",menu.right>opener.left&&menu.left<opener.right)
+                val gap=listOf(menu.top-opener.bottom,menu.bottom-opener.top,menu.top-opener.top,menu.bottom-opener.bottom)
+                    .minOf{kotlin.math.abs(it)}
+                assertTrue("Actual geometric attachment to existing Inbox origin",gap<=32*density)
+                val bounds=labels.drop(1).map{labelText->
+                    val item=node(popupMatcher and hasText(labelText,substring=false)).assertIsEnabled()
+                    val r=translated(item.fetchSemanticsNode().boundsInWindow,popupOrigin)
+                    assertTrue(r.width>=48*density-1&&r.height>=48*density-1&&inside(r,menu))
+                    r
+                }
+                compose.onAllNodes(popupMatcher).assertCountEquals(3)
+                assertTrue(bounds.zipWithNext().all{(a,b)->b.top>=a.bottom-2})
+                captureProfile("guardian-inbox-menu-edge-"+lang,fullWindow=true)
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(15_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty()}
+                node(trigger and hasContentDescription(labels.first())).assertIsEnabled()
+                compose.runOnIdle{
+                    assertEquals(WorkspacePage.Tabs,nav.page)
+                    assertEquals(SchoolTab.Messages,nav.tab)
+                    assertEquals(actor,model.session?.actor)
+                }
+                results.put(JSONObject().put("locale",lang).put("viewport",evidence(visible))
+                    .put("list",evidence(viewport)).put("opener",evidence(opener)).put("popupWindow",evidence(nativeWindow))
+                    .put("menu",evidence(menu)).put("rows",JSONArray(bounds.map(::evidence))).put("gap",gap.toDouble()))
+            }
+            assertEquals(before,authority())
+            context.filesDir.resolve("native-qa-inbox-menu-edge.json").writeText(JSONObject()
+                .put("caseId","UI-T07-05").put("owner","AK-035").put("widthDp",width).put("density",density.toDouble())
+                .put("samples",results).put("dismissedWithSystemBack",true).put("sameAuthority",true).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native Inbox menu edge phase=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun nativeConversationVerticalHoldNeverOpensActions(){
+        assertEquals(390,context.resources.configuration.screenWidthDp)
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val tail=chat.getString("verticalTail")
+        require(thread.matches(Regex("[a-f0-9-]{36}")))
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        lateinit var actualView:android.view.View
+        var holdMillis=0L
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        var phase="setup"
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val payload=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{payload.getString(it)}
+        }
+        fun noActions(){
+            compose.onAllNodes(isPopup()).assertCountEquals(0)
+            compose.onAllNodes(isDialog()).assertCountEquals(0)
+            compose.runOnIdle{
+                assertEquals(WorkspacePage.Thread(thread),nav.page)
+                assertNull(nav.chatDrafts.read(thread))
+            }
+        }
+        fun resolve(m:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(20_000){compose.onAllNodes(m).fetchSemanticsNodes().size==1}
+            return compose.onNode(m)
+        }
+        val timeline=hasTestTag("chat-timeline-scroll") and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        fun offsets():Pair<Float,Float>{
+            val stats=compose.onNode(timeline).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            return compose.runOnIdle{stats.value() to stats.maxValue()}
+        }
+        fun now()=android.os.SystemClock.uptimeMillis()
+        fun inject(down:Long,action:Int,p:Offset){
+            val event=android.view.MotionEvent.obtain(down,now(),action,p.x,p.y,0)
+            event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+            try{assertTrue("Actual Android touch injection rejected",instrumentation.uiAutomation.injectInputEvent(event,true))}
+            finally{event.recycle()}
+        }
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                val view=androidx.compose.ui.platform.LocalView.current
+                val timeout=androidx.compose.ui.platform.LocalViewConfiguration.current.longPressTimeoutMillis
+                androidx.compose.runtime.SideEffect{actualView=view;holdMillis=timeout}
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            assertTrue(holdMillis in 200L..2_000L)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            phase="open-real-contact"
+            resolve(hasClickAction() and hasText("Kontakt",substring=false)).assertIsDisplayed().performTouchInput{click()}
+            resolve(hasClickAction() and hasText(de.madrasty.app.ui.isolate(tail),substring=false))
+                .assertIsDisplayed().performTouchInput{click()}
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Thread(thread)}
+            resolve(timeline).assertIsDisplayed()
+            phase="find-actual-viewport-and-message"
+            val density=context.resources.displayMetrics.density
+            compose.waitUntil(20_000){
+                val (position,extent)=offsets()
+                extent in 80f..10_000f&&position>80f
+            }
+            noActions()
+            val viewport=compose.onNodeWithTag("chat-timeline-viewport").fetchSemanticsNode().boundsInWindow
+            val bubble=compose.onAllNodesWithText("Native QA timeline pan message",substring=true)
+                .fetchSemanticsNodes().map{it.boundsInWindow}
+                .filter{it.width>40*density&&it.height>12*density}
+                .firstOrNull{r->r.center.y>viewport.top+10*density&&r.center.y+66*density<viewport.bottom&&
+                    r.center.x>viewport.left+24*density&&r.center.x<viewport.right-24*density}
+                ?: error("No actual visible synthetic message has enough pan clearance")
+            val onScreen=IntArray(2)
+            val inWindow=IntArray(2)
+            instrumentation.runOnMainSync{actualView.getLocationOnScreen(onScreen);actualView.getLocationInWindow(inWindow)}
+            val startPoint=bubble.center+Offset((onScreen[0]-inWindow[0]).toFloat(),(onScreen[1]-inWindow[1]).toFloat())
+            captureProfile("guardian-de-timeline-pan-before",fullWindow=true)
+            val startOffset=offsets().first
+            val down=now()
+            var stillDown=false
+            var point=startPoint
+            var heldElapsed=0L
+            var movedDp=0f
+            phase="real-vertical-gesture-owner"
+            try{
+                inject(down,android.view.MotionEvent.ACTION_DOWN,point)
+                stillDown=true
+                for(step in 1..6){
+                    android.os.SystemClock.sleep(24)
+                    point=startPoint+Offset(0f,60*density*step/6f)
+                    inject(down,android.view.MotionEvent.ACTION_MOVE,point)
+                }
+                android.os.SystemClock.sleep((down+holdMillis+90-now()).coerceAtLeast(0))
+                heldElapsed=now()-down
+                movedDp=(startOffset-offsets().first)/density
+                assertTrue("Real while-held timeline scroll must exceed 15dp",movedDp>15)
+                noActions()
+                phase="real-vertical-release"
+                inject(down,android.view.MotionEvent.ACTION_UP,point)
+                stillDown=false
+            }finally{
+                if(stillDown)runCatching{inject(down,android.view.MotionEvent.ACTION_CANCEL,point)}
+            }
+            compose.waitForIdle()
+            noActions()
+            val settledDp=(startOffset-offsets().first)/density
+            assertTrue("Timeline must retain its genuine movement after finger up",settledDp>15)
+            assertEquals(before,authority())
+            compose.runOnIdle{assertEquals(actor,model.session?.actor)}
+            captureProfile("guardian-de-timeline-pan-moved",fullWindow=true)
+            context.filesDir.resolve("native-qa-conversation-pan.json").writeText(JSONObject()
+                .put("owner","native-thread-timeline").put("direction","older")
+                .put("movedDp",movedDp.toDouble()).put("settledDp",settledDp.toDouble())
+                .put("holdMillis",holdMillis).put("heldElapsedMs",heldElapsed).put("pointerCount",1)
+                .put("touchAction","android-ui-automation").put("popupCount",0).put("replyDraft",false).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native conversation vertical gesture phase=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun nativeAdminFamilyWizardBackEditRetainsClassAndReturnsToStudents(){
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        val suffix=java.util.UUID.randomUUID().toString().take(8)
+        val family="QA Family $suffix"
+        val adult="QA Parent $suffix"
+        val beforeName="QA Child Before $suffix"
+        val afterName="QA Child After $suffix"
+        var phase="setup"
+        fun records(path:String)=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest(path))}
+            .let{rows->List(rows.length(),rows::getJSONObject)}
+        fun noCreatedFamily()=assertTrue("Synthetic draft reached authoritative family list",
+            records("/school/families?limit=100&query="+android.net.Uri.encode(family)).isEmpty())
+        fun click(m:SemanticsMatcher,scroll:Boolean=true){
+            compose.waitUntil(25_000){compose.onAllNodes(m).fetchSemanticsNodes().size==1}
+            val target=compose.onNode(m)
+            if(scroll)target.performScrollTo()
+            target.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+        }
+        fun action(s:String)=hasText(s,substring=false) and hasClickAction()
+        fun text(s:String)=compose.onNodeWithText(s,substring=false)
+        fun shown(s:String)=text(s).performScrollTo().assertIsDisplayed()
+        fun stage(s:String,n:Int)=shown("$s · $n / 5")
+        fun name()=compose.onNode(hasSetTextAction() and hasText("Name",substring=false)).performScrollTo().assertIsDisplayed()
+        fun next()=click(action("Weiter"))
+        fun previous()=click(hasTestTag("family-wizard-previous") and action("Zurück"))
+        fun choice(label:String,option:String){
+            click(action(label))
+            click(action(option) and hasAnyAncestor(isPopup()),scroll=false)
+        }
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.takeIf{it.actor.persona==Persona.Admin}?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val classId=fixture.getJSONObject("attendance").getString("classId")
+            val (year,klass)=records("/school/years").filter{it.optString("state")!="closed"}.mapNotNull{y->
+                records("/school/classes?yearId=${y.getString("id")}&limit=100")
+                    .singleOrNull{it.getString("id")==classId}?.let{y to it}
+            }.single()
+            val yearLabel=year.getString("startsOn")+" – "+year.getString("endsExclusive")
+            val classLabel=de.madrasty.app.school.classLabel(klass,"de")
+            noCreatedFamily()
+            phase="open-students"
+            click(action("Schüler"),scroll=false)
+            compose.waitUntil(25_000){nav.tab==SchoolTab.Students&&nav.page==WorkspacePage.Tabs}
+            shown("Schüler und Familien")
+            click(action("+ Neue Familie"))
+            phase="forward-identity"
+            stage("Familie",1);name().performTextReplacement(family);next()
+            stage("Sorgeberechtigte",2);name().performTextReplacement(adult);next()
+            stage("Kinder",3);name().performTextReplacement(beforeName)
+            phase="forward-scope"
+            choice("Schuljahr · Ohne Zuordnung",yearLabel)
+            choice("Klasse · Ohne Klasse",classLabel);next()
+            stage("Zugriffsrechte",4)
+            choice("Verknüpfung · Nicht neu verknüpfen","Bestätigt")
+            choice("Beziehung · Nicht angegeben","Mutter");next()
+            stage("Prüfen",5);shown(de.madrasty.app.ui.isolate(beforeName))
+            text("Speichern").performScrollTo().assertIsNotEnabled()
+            phase="back-retained-grants"
+            previous();stage("Zugriffsrechte",4);shown(adult)
+            shown("Verknüpfung · Bestätigt");shown("Beziehung · Mutter")
+            phase="back-edit-child"
+            previous();stage("Kinder",3);name().assertTextContains(beforeName)
+            shown("Schuljahr · $yearLabel");shown("Klasse · $classLabel")
+            name().performTextReplacement(afterName);next()
+            phase="review-after-edit"
+            stage("Zugriffsrechte",4);shown(afterName);shown(adult)
+            shown("Verknüpfung · Bestätigt");shown("Beziehung · Mutter");next()
+            stage("Prüfen",5);shown(family);shown(de.madrasty.app.ui.isolate(afterName))
+            shown(de.madrasty.app.ui.isolate(adult)+" · Bestätigt")
+            text(de.madrasty.app.ui.isolate(beforeName)).assertDoesNotExist()
+            text("Speichern").performScrollTo().assertIsNotEnabled()
+            phase="review-actual-consent-target"
+            val consentLabel="Ich habe die Angaben und Berechtigungen geprüft."
+            val match=hasText(consentLabel,substring=false) and hasClickAction() and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Checkbox)
+            compose.waitUntil(20_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            val consent=compose.onNode(match).performScrollTo().assertIsDisplayed().assertIsOff()
+            val label=compose.onNode(hasText(consentLabel,substring=false),useUnmergedTree=true).assertIsDisplayed()
+            label.assertHasNoClickAction()
+            val density=context.resources.displayMetrics.density
+            val row=consent.fetchSemanticsNode().boundsInRoot
+            val bounds=label.fetchSemanticsNode().boundsInRoot
+            assertTrue(row.height>=48*density-1)
+            val layout=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            label.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult){assertTrue(it(layout))}
+            val measured=layout.single()
+            val letter=measured.getBoundingBox(measured.layoutInput.text.length-2).center
+            val farText=androidx.compose.ui.geometry.Offset(bounds.left-row.left+letter.x,bounds.top-row.top+letter.y)
+            val bitmap=consent.captureToImage().asAndroidBitmap()
+            val glyph=try{
+                val ink=mutableListOf<Pair<Int,Int>>()
+                val background=bitmap.getPixel(1,bitmap.height/2)
+                fun luminance(px:Int)=android.graphics.Color.red(px)*3+android.graphics.Color.green(px)*6+android.graphics.Color.blue(px)
+                val limit=minOf(bitmap.width,(bounds.left-row.left-3*density).toInt())
+                assertTrue(limit>25*density)
+                for(y in 0 until bitmap.height)for(x in 0 until limit){
+                    if(luminance(background)-luminance(bitmap.getPixel(x,y))>500)ink.add(x to y)
+                }
+                assertTrue("Real checkbox outline must be painted independently from its label",ink.isNotEmpty())
+                val first=ink.minOf{it.first};val last=ink.maxOf{it.first}
+                val top=ink.minOf{it.second};val bottom=ink.maxOf{it.second}
+                assertTrue((last-first+1)/density in 16f..24f&&(bottom-top+1)/density in 16f..24f)
+                val x=(first+last)/2;val y=(top+bottom)/2
+                assertTrue("Unchecked outline must surround an unpainted interior",luminance(background)-luminance(bitmap.getPixel(x,y))<200)
+                androidx.compose.ui.geometry.Offset(x.toFloat(),y.toFloat())
+            }finally{bitmap.recycle()}
+            assertTrue(kotlin.math.abs(farText.x-glyph.x)>=30*density)
+            consent.performTouchInput{click(farText)}
+            consent.assertIsOn()
+            text("Speichern").assertIsEnabled()
+            captureProfile("admin-de-family-wizard-consent-label-checked",fullWindow=true)
+            consent.performTouchInput{click(glyph)}
+            consent.assertIsOff()
+            text("Speichern").assertIsNotEnabled()
+            captureProfile("admin-de-family-wizard-consent-glyph-unchecked",fullWindow=true)
+            noCreatedFamily()
+            shown(de.madrasty.app.ui.isolate(afterName))
+            captureProfile("admin-de-family-wizard-review-edited",fullWindow=true)
+            phase="one-return-to-students"
+            click(hasTestTag("family-wizard-exit") and action("Zurück"))
+            compose.waitUntil(25_000){compose.onAllNodesWithText("Schüler und Familien",substring=false).fetchSemanticsNodes().size==1}
+            compose.runOnIdle{
+                assertEquals(SchoolTab.Students,nav.tab)
+                assertEquals(WorkspacePage.Tabs,nav.page)
+                assertEquals(actor,model.session?.actor)
+            }
+            text("Prüfen · 5 / 5").assertDoesNotExist()
+            shown("+ Neue Familie")
+            captureProfile("admin-de-family-wizard-returned",fullWindow=true)
+            noCreatedFamily()
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","FamilyWizardBackEdit phase=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
+        }finally{instrumentation.runOnMainSync{store.clear()}}
     }
 
     @Test fun nativeGuardianDirectorySearchClearRetainsFocus(){
@@ -370,8 +1983,7 @@ class AuthenticatedJourneyTest {
         fun fill(label:String,value:String){
             val field=hasSetTextAction() and hasText(label,substring=false)
             compose.waitUntil(20_000){compose.onAllNodes(field).fetchSemanticsNodes().size==1}
-            compose.onNode(field).performScrollTo().performTextReplacement(value)
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            compose.onNode(field).performScrollTo().assertIsDisplayed().performTextReplacement(value)
         }
         try{
             compose.setContent {
@@ -408,6 +2020,7 @@ class AuthenticatedJourneyTest {
             fill("Dienstliche E-Mail","qa-native-cancel-$suffix@madrasty.invalid")
             fill("Passwort",password)
             fill("Neues Passwort bestätigen",password)
+            awaitFocusedImeHidden()
 
             val primary=compose.onNodeWithTag("staff-create-submit")
             val cancel=compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false))
@@ -572,7 +2185,9 @@ class AuthenticatedJourneyTest {
     @Test fun nativeRoleProfileAdminGerman()=runRoleProfileVisualMatrix("admin","de")
     @Test fun nativeRoleProfileAdminArabic()=runRoleProfileVisualMatrix("admin","ar")
 
-    private fun runRoleProfileVisualMatrix(selectedPrincipal:String?,selectedLanguage:String?){
+    @Test fun uiT0707_nativeProfileDiscardHasSafePriority()=runRoleProfileVisualMatrix("guardian-de","de",dialogPriority=true)
+
+    private fun runRoleProfileVisualMatrix(selectedPrincipal:String?,selectedLanguage:String?,dialogPriority:Boolean=false){
         val editorVariant=InstrumentationRegistry.getArguments().getString("editorVariant")
         val systemProfileBack=editorVariant=="system-profile-back"
         val profilePending=editorVariant=="profile-pending"
@@ -881,6 +2496,146 @@ class AuthenticatedJourneyTest {
                 val before=read()
                 val section=if(persona==Persona.Guardian)"guardian" else "staff"
                 val previous=before.getJSONObject(section).let{if(it.isNull("phone"))"" else it.getString("phone")}
+                if(dialogPriority){
+                    val actor=requireNotNull(model.session).actor
+                    val original=before.getJSONObject(section)
+                    val density=context.resources.displayMetrics.density
+                    val dialog=compose.onNodeWithTag("profile-discard-dialog")
+                    val safe=compose.onNodeWithTag("profile-discard-cancel")
+                    val discard=compose.onNodeWithTag("profile-discard-confirm")
+                    val staged="+491700009964"
+                    assertTrue(previous!=staged)
+                    fun unchanged(){
+                        val actual=read().getJSONObject(section)
+                        assertEquals(previous,if(actual.isNull("phone"))"" else actual.getString("phone"))
+                        assertEquals(original.getInt("revision"),actual.getInt("revision"))
+                        compose.runOnIdle{
+                            assertEquals(actor,model.session?.actor)
+                            assertEquals(WorkspacePage.Profile,nav.value.page)
+                        }
+                    }
+                    data class PriorityIme(val roots:Int,val focused:Int,val owners:Int,val visible:Boolean?,val bottom:Int)
+                    fun activePriorityIme():PriorityIme{
+                        var result=PriorityIme(0,0,0,null,0)
+                        instrumentation.runOnMainSync{
+                            val shown=android.view.inspector.WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown}
+                            val focused=shown.filter{it.hasWindowFocus()}
+                            val owners=focused.mapNotNull{it.rootWindowInsets}
+                            val ime=android.view.WindowInsets.Type.ime()
+                            result=PriorityIme(shown.size,focused.size,owners.size,
+                                if(owners.size==1)owners.single().isVisible(ime) else null,
+                                owners.maxOfOrNull{it.getInsets(ime).bottom}?:0)
+                        }
+                        return result
+                    }
+                    fun expectStablePriorityIme(stage:String,expected:Boolean?=null):PriorityIme{
+                        var candidate:PriorityIme?=null
+                        var since=0L
+                        try{
+                            compose.waitUntil(10_000){
+                                val found=activePriorityIme()
+                                val now=android.os.SystemClock.elapsedRealtime()
+                                val hasState=found.focused==1&&found.owners==1&&found.visible!=null&&
+                                    (expected==null||expected==found.visible)&&
+                                    (if(found.visible==true)found.bottom>0 else found.bottom==0)
+                                if(!hasState){
+                                    candidate=null
+                                    false
+                                }else{
+                                    if(candidate!=found){candidate=found;since=now}
+                                    now-since>=180L
+                                }
+                            }
+                        }catch(problem:Throwable){
+                            android.util.Log.e("MadrastyNativeQA","Profile priority IME stage=$stage timeout state=${activePriorityIme()}")
+                            throw problem
+                        }
+                        val settled=requireNotNull(candidate)
+                        android.util.Log.e("MadrastyNativeQA","Profile priority IME stage=$stage state=$settled")
+                        return settled
+                    }
+                    for(locale in listOf("de","ar")){
+                        val ar=locale=="ar"
+                        compose.runOnIdle{language.value=locale}
+                        val edit=if(ar)"تعديل" else "Bearbeiten"
+                        val cancel=if(ar)"إلغاء" else "Abbrechen"
+                        val verb=if(ar)"تجاهل التغييرات" else "Änderungen verwerfen"
+                        val prompt=if(ar)"تجاهل التعديلات غير المحفوظة؟" else "Nicht gespeicherte Änderungen verwerfen?"
+                        val phone=compose.onNode(hasSetTextAction() and hasText(if(ar)"رقم الهاتف" else "Handynummer",substring=false))
+                        phase="profile-priority-$locale"
+                        click(edit)
+                        phone.performScrollTo().performTouchInput{click()}
+                        phone.performTextReplacement(staged)
+                        if(context.resources.configuration.screenWidthDp==390&&android.os.Build.VERSION.SDK_INT>=30){
+                            phone.assertIsFocused()
+                            if(expectStablePriorityIme("$locale-editor").visible==true){
+                                android.util.Log.e("MadrastyNativeQA","Profile priority sending one real IME Back locale=$locale")
+                                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                            }
+                            expectStablePriorityIme("$locale-hidden",expected=false)
+                        }else awaitFocusedImeHidden()
+                        phone.assertTextContains(staged)
+                        val editorCancel=hasClickAction() and hasText(cancel,substring=false)
+                        fun open(capture:Boolean=false){
+                            val opener=compose.onNode(editorCancel)
+                            if(!opener.isDisplayed())opener.performScrollTo()
+                            opener.assertIsDisplayed().performTouchInput{click()}
+                            compose.waitUntil(12_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().size==1}
+                            // Preserve the actual dialog even when the installed baseline
+                            // has the generic action label or wrong rendered geometry.
+                            if(capture)captureProfile("guardian-profile-priority-$locale",fullWindow=true)
+                            compose.onNode(hasText(prompt,substring=false) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+                            safe.assertIsDisplayed().assertIsEnabled().assertTextContains(cancel,substring=false)
+                            discard.assertIsDisplayed().assertIsEnabled().assertTextContains(verb,substring=false)
+                            val scopedSafeFocus=hasTestTag("profile-discard-cancel") and isFocused()
+                            try{
+                                compose.waitUntil(6_000){compose.onAllNodes(scopedSafeFocus).fetchSemanticsNodes().size==1}
+                            }catch(problem:Throwable){
+                                android.util.Log.e("MadrastyNativeQA","Profile priority dialog focus timeout locale=$locale")
+                                throw problem
+                            }
+                            safe.assertIsFocused()
+                            discard.assertIsNotFocused()
+                        }
+                        open(capture=true)
+                        val a=safe.fetchSemanticsNode().boundsInWindow
+                        val b=discard.fetchSemanticsNode().boundsInWindow
+                        val gap=maxOf(b.left-a.right,a.left-b.right,b.top-a.bottom,a.top-b.bottom)/density
+                        assertTrue("Independent Profile action gap must be at least 12dp: $gap",gap>=12f)
+                        assertTrue(a.height/density>=48f&&b.height/density>=48f)
+                        // Measure actual fitted corners rather than a shape token.
+                        val bitmap=dialog.captureToImage().asAndroidBitmap()
+                        try{
+                            fun px(dp:Float)=kotlin.math.round(dp*density).toInt()
+                            assertTrue(bitmap.height>px(48f)&&bitmap.width>px(140f))
+                            val allCorners=(listOf(24f,28f)).any{radius->
+                                listOf(true,false).all{top->listOf(true,false).all{left->
+                                    listOf(3f,7f).all{scan->
+                                        val y=if(top)px(scan) else bitmap.height-1-px(scan)
+                                        val fill=bitmap.getPixel(bitmap.width/2,y)
+                                        val first=(0 until px(36f)).firstOrNull{x->
+                                            (0..2).all{k->bitmap.getPixel(if(left)x+k else bitmap.width-1-x-k,y)==fill}
+                                        } ?: -1
+                                        val expected=radius-kotlin.math.sqrt(2f*radius*scan-scan*scan)
+                                        first>=0&&kotlin.math.abs(first/density-expected)<=2.0f
+                                    }
+                                }}
+                            }
+                            assertTrue("Rendered Profile discard card must use a 24dp or 28dp corner",allCorners)
+                        }finally{bitmap.recycle()}
+                        safe.performTouchInput{click()}
+                        compose.onAllNodes(isDialog()).assertCountEquals(0)
+                        phone.assertTextContains(staged)
+                        unchanged()
+                        open()
+                        discard.performTouchInput{click()}
+                        compose.onAllNodes(isDialog()).assertCountEquals(0)
+                        compose.onNode(hasClickAction() and hasText(edit,substring=false)).assertExists()
+                        phone.assertDoesNotExist()
+                        unchanged()
+                    }
+                    return
+                }
                 if(dirtyTaskPull){
                     phase="$principal dirty Profile task excludes native Home pull"
                     val actor=requireNotNull(model.session).actor
@@ -1658,7 +3413,7 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(25_000){nav.child==removed}
             }
             tap(hasClickAction() and hasText("Lernbericht",substring=false),scroll=true)
-            compose.waitUntil(25_000){(nav.page as? WorkspacePage.Report)?.child==removed}
+            compose.waitUntil(25_000){(nav.page as? WorkspacePage.Report)?.pupil==removed}
             waitForText("Bericht aktualisieren")
             val detail=nav.page
             val forbidden=compose.onNodeWithText("Dieser Inhalt ist für Ihr Konto nicht mehr verfügbar.",substring=false)
@@ -1913,6 +3668,129 @@ class AuthenticatedJourneyTest {
             }
         }finally{
             try{repository.signOut(false)}finally{drafts.close()}
+        }
+    }
+
+    @Test fun uiT0609NativeBankRequiresCurrentPasswordForExactChange(){
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertTrue(context.resources.configuration.screenWidthDp in setOf(320,390))
+        val planned=fixture.getJSONObject("bankPasswordProof")
+        val bank="/finance/bank"
+        val original=planned.getString("original")
+        val revised=planned.getString("revised")
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(bank)).getJSONObject("data")}
+        fun named(value:String)=hasText(value,substring=false)
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher)
+        }
+        fun visible(matcher:SemanticsMatcher)=node(matcher).let{if(!it.isDisplayed())it.performScrollTo();it.assertIsDisplayed()}
+        fun tap(label:String)=visible(named(label) and hasClickAction()).assertIsEnabled().performTouchInput{click()}
+        fun readonly(label:String):SemanticsNodeInteraction{
+            val value=SemanticsMatcher("exact rendered readonly synthetic Bank name"){n->
+                SemanticsProperties.Text in n.config&&n.config[SemanticsProperties.Text].any{
+                    it.text.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"")==label
+                }&&SemanticsActions.SetText !in n.config
+            }
+            return visible(value)
+        }
+        val applyMatch=named("Zahlungskonto freigeben") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+        val passwordMatch=hasSetTextAction() and named("Aktuelles Passwort") and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Password)
+        val success=hasText("Zahlungskonto aktualisiert",substring=true)
+        fun enterPassword(value:String){
+            val field=visible(passwordMatch).assertIsEnabled()
+            field.performTouchInput{click()}
+            field.performTextReplacement(value)
+            // Do not assume the IME is visible on the hosted profile. If it
+            // owns Back, dismiss only that positively observed keyboard.
+            if(focusedImeVisible())dismissVisibleImeUsingSystemBack{
+                field.assertIsFocused()
+                compose.runOnIdle{assertEquals(WorkspacePage.Bank,nav.page)}
+            }
+        }
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                    model.session?.takeIf{it.actor.persona==Persona.Admin}?.let{SchoolWorkspace(model,it,nav)}
+                }}}
+            }
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val access=decodeSchoolCapabilityAccess(runBlocking(Dispatchers.Main.immediate){model.schoolRequest("/auth/capabilities")})
+            assertTrue(access.keys.contains("bank.configure"))
+            val before=authority()
+            val old=before.getJSONObject("active")
+            assertEquals(planned.getInt("revision"),before.getInt("revision"))
+            assertTrue(old.getString("versionId")==planned.getString("version"))
+            assertTrue(old.getString("beneficiary")==original)
+            phase="actual-bank"
+            visible(hasClickAction() and named("Admin") and !hasTestTag("workspace-role-switch")).performTouchInput{click()}
+            tap("Einstellungen")
+            compose.waitUntil(25_000){nav.page==WorkspacePage.FeeSettings()}
+            tap("Zahlungskonto")
+            compose.waitUntil(25_000){nav.page==WorkspacePage.Bank}
+            val actualOld=readonly(original)
+            captureProfile("bank-de-password-old-readonly",region=actualOld)
+            val edit=visible(hasSetTextAction() and named("Name des Zahlungsempfängers"))
+            edit.performTouchInput{click()}
+            edit.performTextReplacement(revised)
+            if(focusedImeVisible())dismissVisibleImeUsingSystemBack{edit.assertIsFocused()}
+            tap("Daten prüfen")
+            phase="review-empty-inert"
+            val reviewValue=hasText("Name des Zahlungsempfängers",substring=true) and hasText(revised,substring=true)
+            visible(reviewValue)
+            readonly(original)
+            visible(passwordMatch)
+            val empty=visible(applyMatch).assertIsNotEnabled()
+            empty.performTouchInput{click()}
+            visible(applyMatch).assertIsNotEnabled()
+            compose.onAllNodes(success).assertCountEquals(0)
+            assertTrue("Empty password must not alter signed Bank authority",authority().toString()==before.toString())
+            captureProfile("bank-de-password-empty-inert",region=visible(applyMatch))
+            phase="real-wrong-password"
+            enterPassword("InvalidSyntheticBank-"+java.util.UUID.randomUUID())
+            visible(applyMatch).assertIsEnabled().performTouchInput{click()}
+            val rejection=visible(named("Das Passwort ist falsch."))
+            visible(applyMatch).assertIsNotEnabled()
+            readonly(original)
+            compose.onAllNodes(success).assertCountEquals(0)
+            assertTrue("Wrong password must not alter signed Bank authority",authority().toString()==before.toString())
+            captureProfile("bank-de-password-wrong-no-change",region=rejection.let{visible(named("Das Passwort ist falsch."))})
+            phase="real-correct-password"
+            enterPassword(password)
+            visible(applyMatch).assertIsEnabled().performTouchInput{click()}
+            visible(success)
+            val actualNew=readonly(revised)
+            compose.onAllNodes(applyMatch).assertCountEquals(0)
+            val after=authority()
+            val now=after.getJSONObject("active")
+            assertEquals(before.getInt("revision")+1,after.getInt("revision"))
+            assertTrue(now.getString("beneficiary")==revised&&now.getString("iban")==old.getString("iban"))
+            assertTrue(now.getString("versionId")!=old.getString("versionId"))
+            compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Bank,nav.page)}
+            captureProfile("bank-de-password-confirmed",region=actualNew)
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native Bank password phase=$phase sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
         }
     }
 
@@ -2412,6 +4290,24 @@ class AuthenticatedJourneyTest {
         lateinit var model:IdentityViewModel
         val data=fixture.getJSONObject("finance")
         val paymentVariant=InstrumentationRegistry.getArguments().getString("paymentVariant")
+        val busyArgs=InstrumentationRegistry.getArguments()
+        val busyLocale=busyArgs.getString("paymentBusyLocale")
+        val appLanguage=busyLocale?:"de"
+        var requestedScale:Float?=null
+        if(busyLocale!=null){
+            assertEquals("payment-retry",paymentVariant)
+            assertTrue(busyLocale in setOf("de","ar"))
+            assertTrue(context.resources.configuration.screenWidthDp in setOf(320,390))
+            val scale=requireNotNull(busyArgs.getString("paymentBusyScale")).toFloat()
+            assertTrue(scale in setOf(1f,2f))
+            requestedScale=scale
+            assertEquals(scale,android.provider.Settings.System.getFloat(context.contentResolver,
+                android.provider.Settings.System.FONT_SCALE,1f),.001f)
+        }
+        val strings=context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{
+            setLocale(java.util.Locale.forLanguageTag(appLanguage))
+        })
+        fun label(res:Int)=strings.getString(res)
         val financeQuickShell=paymentVariant=="finance-quick-shell"
         // Both actual Finance entry points must restore a user-selected,
         // next-period filter rather than happen to match the initial month.
@@ -2449,9 +4345,19 @@ class AuthenticatedJourneyTest {
             if(!action.isDisplayed())action.performScrollTo()
             action.assertIsDisplayed().assertIsEnabled().performClick()
         }
+        var mountedConfigurationScale=0f
+        var mountedDensityScale=0f
         try{
             compose.setContent {
-                InterfaceLanguageProvider("de",{}) {
+                InterfaceLanguageProvider(appLanguage,{}) {
+                    if(busyLocale!=null){
+                        val config=androidx.compose.ui.platform.LocalConfiguration.current.fontScale
+                        val densityScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+                        androidx.compose.runtime.SideEffect{
+                            mountedConfigurationScale=config
+                            mountedDensityScale=densityScale
+                        }
+                    }
                     SchoolTheme(darkMode=false) {
                         Surface {
                             val session=model.session
@@ -2469,6 +4375,12 @@ class AuthenticatedJourneyTest {
                             }
                         }
                     }
+                }
+            }
+            requestedScale?.let{expected->
+                compose.runOnIdle{
+                    assertEquals("Actual mounted payment configuration fontScale",expected,mountedConfigurationScale,.001f)
+                    assertEquals("Actual mounted payment drawing fontScale",expected,mountedDensityScale,.001f)
                 }
             }
             signIn("finance",Persona.Admin)
@@ -2593,9 +4505,12 @@ class AuthenticatedJourneyTest {
                 signOut()
                 return
             }
-            waitForText("Erhaltener Betrag")
-            val amount=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
-            if(paymentVariant=="payment-retry"){
+            val amountLabel=label(R.string.receipt_received_amount)
+            waitForText(amountLabel)
+            val amount=compose.onNode(hasSetTextAction() and hasText(amountLabel,substring=false))
+            if(paymentVariant in listOf("payment-retry","advanced-payment-retry")){
+                val advancedRetry=paymentVariant=="advanced-payment-retry"
+                val capturePrefix=if(advancedRetry)"finance-de-advanced-payment-retry" else "finance-$appLanguage-payment-retry"
                 val args=InstrumentationRegistry.getArguments()
                 assertEquals("private-file",args.getString("fixtureMode"))
                 assertEquals("payment-retry",args.getString("paymentRetryGate"))
@@ -2607,8 +4522,24 @@ class AuthenticatedJourneyTest {
                 val options=read("/finance/receipt-options")
                 assertTrue(options.getBoolean("cashEnabled"))
                 assertEquals(initial.getString("currency"),options.getString("currency"))
-                val confirm=compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false))
-                val success=compose.onNodeWithText("Beleg erfasst",substring=false)
+                val firstMinor=if(advancedRetry)736L else retryMinor
+                val secondMinor=retryMinor-firstMinor
+                val secondId=data.getString("secondInvoiceId")
+                val secondPath="/finance/invoices/$secondId"
+                val secondInitial=if(advancedRetry)read(secondPath) else null
+                val confirmLabel=if(advancedRetry)"Bestätigen" else label(R.string.receipt_confirm_payment)
+                val successLabel=if(advancedRetry)"Vollständig zugeordnet" else label(R.string.receipt_recorded)
+                val openLabel=label(R.string.receipt_open)
+                val confirm=compose.onNode(hasClickAction() and hasText(confirmLabel,substring=false))
+                val success=compose.onNodeWithText(successLabel,substring=advancedRetry)
+                val edit=compose.onNode(hasClickAction() and hasText("Bearbeitung fortsetzen",substring=false))
+                fun staged(){
+                    if(!advancedRetry){amount.assertTextContains("12,34");return}
+                    compose.onNodeWithText(de.madrasty.app.ui.isolate("7,36"),substring=false).assertExists()
+                    compose.onNodeWithText(de.madrasty.app.ui.isolate("4,98"),substring=false).assertExists()
+                    val total=de.madrasty.app.ui.isolate(de.madrasty.app.finance.financeMoney(retryMinor,initial.getString("currency")))
+                    compose.onNodeWithText(total,substring=false).assertExists()
+                }
                 fun activate(enabled:Boolean){
                     if(!confirm.isDisplayed())confirm.performScrollTo()
                     confirm.assertIsDisplayed()
@@ -2617,63 +4548,339 @@ class AuthenticatedJourneyTest {
                 }
                 fun pending(){
                     success.assertDoesNotExist()
-                    compose.onNodeWithText("Beleg öffnen",substring=false).assertDoesNotExist()
-                    amount.assertTextContains("12,34")
+                    compose.onNodeWithText(openLabel,substring=false).assertDoesNotExist()
+                    staged()
                     confirm.assertIsNotEnabled()
+                    if(advancedRetry){
+                        confirm.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Wird gespeichert"))
+                        edit.assertIsNotEnabled()
+                    }
                     compose.runOnIdle{
                         assertEquals(actor,model.session?.actor)
                         assertEquals(0,paymentExitCount.value)
                         assertNull(receiptId.value)
                     }
                 }
-                fun unchanged(){
-                    val actual=read(invoicePath)
-                    assertEquals(initial.getString("id"),actual.getString("id"))
-                    assertEquals(initial.getString("state"),actual.getString("state"))
-                    assertEquals(initial.getInt("revision"),actual.getInt("revision"))
-                    assertEquals(original,actual.getLong("balanceMinor"))
-                    assertEquals(initial.getLong("allocatedMinor"),actual.getLong("allocatedMinor"))
+                val busyTrace=JSONArray()
+                fun completelyVisible(target:SemanticsNodeInteraction,stage:String?=null):Boolean{
+                    val node=target.fetchSemanticsNode()
+                    // Compare the same node coordinates in rendered pixels. Context
+                    // resource density can disagree with the actual Compose root.
+                    val left=node.positionInRoot.x
+                    val top=node.positionInRoot.y
+                    val right=left+node.size.width
+                    val bottom=top+node.size.height
+                    val clipped=node.boundsInRoot
+                    val full=clipped.width>0f&&clipped.height>0f&&
+                        kotlin.math.abs(clipped.left-left)<=1f&&kotlin.math.abs(clipped.right-right)<=1f&&
+                        kotlin.math.abs(clipped.top-top)<=1f&&kotlin.math.abs(clipped.bottom-bottom)<=1f
+                    if(!full&&stage!=null)android.util.Log.e("MadrastyNativeQA",
+                        "Native Payment busy full-view stage=$stage actualPx=$clipped nominalPx=[$left,$top,$right,$bottom]")
+                    return full
+                }
+                fun busyInk()=compose.onNode(hasText(confirmLabel,substring=false) and
+                    SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),useUnmergedTree=true)
+                // Establish the requested idle viewport after the real IME has
+                // settled. Never scroll or repair a viewport during the held
+                // or recovered geometry measurements.
+                fun awaitBusyViewport(stage:String){
+                    fun ready()=runCatching{
+                        confirm.isDisplayed()&&completelyVisible(confirm)&&
+                            busyInk().isDisplayed()&&completelyVisible(busyInk())
+                    }.getOrDefault(false)
+                    compose.waitForIdle()
+                    if(!ready())confirm.performScrollTo()
+                    try{compose.waitUntil(8_000){ready()}}
+                    catch(problem:Throwable){
+                        runCatching{completelyVisible(confirm,stage)}
+                        runCatching{completelyVisible(busyInk(),stage)}
+                        runCatching{captureProfile("$capturePrefix-$stage-unsettled",fullWindow=true)}
+                        throw problem
+                    }
+                }
+                data class BusyGeometry(val coordinates:List<Float>,val lineEnds:List<Int>)
+                fun measureBusy(stage:String,held:Boolean):BusyGeometry{
+                    // Read the same uncorrected real button and visible labeled text.
+                    // Do not scroll, refocus or take a second enabled path in this oracle.
+                    confirm.assertIsDisplayed()
+                    assertTrue("$stage: actual payment button must be entirely visible before reading paint",completelyVisible(confirm,stage))
+                    if(held)confirm.assertIsNotEnabled() else confirm.assertIsEnabled()
+                    val loading=SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,label(R.string.pending))
+                    val expectedRole=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+                    confirm.assert(expectedRole and hasText(confirmLabel,substring=false))
+                    val pendingNodes=compose.onAllNodes(hasText(confirmLabel,substring=false) and loading).fetchSemanticsNodes()
+                    assertEquals(if(held)1 else 0,pendingNodes.size)
+                    val progress=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+                    compose.onNode(progress and hasAnyAncestor(expectedRole and hasText(confirmLabel,substring=false))).assertDoesNotExist()
+                    val ink=busyInk()
+                    ink.assertIsDisplayed()
+                    assertTrue("$stage: actual payment label must be entirely visible",completelyVisible(ink,stage))
+                    val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    ink.performSemanticsAction(SemanticsActions.GetTextLayoutResult){assertTrue(it(layouts))}
+                    val laid=layouts.single()
+                    assertEquals(confirmLabel,laid.layoutInput.text.text)
+                    assertFalse(laid.didOverflowHeight)
+                    assertEquals(confirmLabel.length,laid.getLineEnd(laid.lineCount-1,visibleEnd=true))
+                    val bounds=confirm.getUnclippedBoundsInRoot()
+                    val textBox=ink.getUnclippedBoundsInRoot()
+                    val buttonWidth=bounds.right-bounds.left
+                    val buttonHeight=bounds.bottom-bounds.top
+                    val textWidth=textBox.right-textBox.left
+                    val textHeight=textBox.bottom-textBox.top
+                    assertTrue(buttonWidth>=48.dp&&buttonHeight>=48.dp)
+                    assertTrue(textBox.left>=bounds.left&&textBox.right<=bounds.right&&textBox.top>=bounds.top&&textBox.bottom<=bounds.bottom)
+                    val textPx=ink.fetchSemanticsNode().boundsInRoot
+                    val buttonPx=confirm.fetchSemanticsNode().boundsInRoot
+                    // The already verified R14 owner demonstrates that the semantic
+                    // MultiParagraph re-layout of Text(String) can use raw max
+                    // constraints and wrong RTL alignment. Reconstruct the actual
+                    // single Paragraph from the measured node width and resolved
+                    // live style, then independently compare its ink to the
+                    // same visible composited label. No clipping is accepted.
+                    val input=laid.layoutInput
+                    val measured=ink.fetchSemanticsNode().size
+                    assertEquals(laid.size,measured)
+                    assertTrue(input.softWrap&&input.placeholders.isEmpty())
+                    assertEquals(TextOverflow.Clip,input.overflow)
+                    val paragraph=Paragraph(text=confirmLabel,style=resolveDefaults(input.style,input.layoutDirection),
+                        constraints=Constraints(maxWidth=measured.width),density=input.density,
+                        fontFamilyResolver=input.fontFamilyResolver,maxLines=input.maxLines,overflow=TextOverflow.Clip)
+                    android.util.Log.i("MadrastyNativeQA","Native Payment label geometry stage=$stage direction=${input.layoutDirection} semanticWidth=${laid.multiParagraph.width} measured=$measured paragraph=${paragraph.width}x${paragraph.height} textClip=$textPx buttonClip=$buttonPx")
+                    assertFalse(paragraph.didExceedMaxLines)
+                    assertEquals(laid.lineCount,paragraph.lineCount)
+                    assertEquals(confirmLabel.length,paragraph.getLineEnd(paragraph.lineCount-1,visibleEnd=true))
+                    for(line in 0 until paragraph.lineCount){
+                        assertFalse(paragraph.isLineEllipsized(line))
+                        assertTrue(textPx.left+paragraph.getLineLeft(line)>=maxOf(textPx.left,buttonPx.left)-.01f)
+                        assertTrue("$stage line $line: real paragraph right edge",textPx.left+paragraph.getLineRight(line)<=minOf(textPx.right,buttonPx.right)+.01f)
+                        assertTrue(textPx.top+paragraph.getLineTop(line)>=maxOf(textPx.top,buttonPx.top)-.01f)
+                        assertTrue(textPx.top+paragraph.getLineBottom(line)<=minOf(textPx.bottom,buttonPx.bottom)+.01f)
+                    }
+                    val expectedImage=ImageBitmap(measured.width,kotlin.math.ceil(paragraph.height).toInt())
+                    paragraph.paint(canvas=Canvas(expectedImage),color=androidx.compose.ui.graphics.Color.White)
+                    val expected=expectedImage.asAndroidBitmap()
+                    val raster=ink.captureToImage().asAndroidBitmap()
+                    try{
+                        assertTrue(kotlin.math.abs(raster.width-textPx.width)<=2f&&kotlin.math.abs(raster.height-textPx.height)<=2f)
+                        val colors=IntArray(raster.width*raster.height)
+                        raster.getPixels(colors,0,raster.width,0,0,raster.width,raster.height)
+                        val bg=colors.asIterable().groupingBy{it}.eachCount().maxBy{it.value}.key
+                        fun colorDistance(a:Int,b:Int)=listOf(0,8,16).sumOf{shift->kotlin.math.abs(((a shr shift) and 255)-((b shr shift) and 255))}
+                        fun captured(x:Int,y:Int):Boolean{
+                            if(x !in 0 until raster.width||y !in 0 until raster.height)return false
+                            val pixel=raster.getPixel(x,y)
+                            return android.graphics.Color.alpha(pixel)>=225&&colorDistance(pixel,bg)>=24
+                        }
+                        val byLine=(0 until paragraph.lineCount).map{line->
+                            val top=kotlin.math.floor(paragraph.getLineTop(line)).toInt().coerceIn(0,expected.height)
+                            val end=kotlin.math.ceil(paragraph.getLineBottom(line)).toInt().coerceIn(top,expected.height)
+                            buildList{
+                                for(y in top until end)for(x in 0 until expected.width)
+                                    if(android.graphics.Color.alpha(expected.getPixel(x,y))>=245)add(x to y)
+                            }
+                        }
+                        assertTrue("$stage: every actual label line has strong reference ink",byLine.all{it.size>=20})
+                        val points=byLine.flatten()
+                        val shift=(-2..2).flatMap{x->(-2..2).map{y->x to y}}.maxByOrNull{(dx,dy)->
+                            points.count{(x,y)->captured(x+dx,y+dy)}
+                        }!!
+                        for((line,area) in byLine.withIndex()){
+                            val left=area.minOf{it.first}
+                            val span=area.maxOf{it.first}-left+1
+                            val thirds=area.groupBy{(x,_)->minOf(2,(x-left)*3/span)}
+                            assertEquals(setOf(0,1,2),thirds.keys)
+                            for((part,region) in thirds){
+                                val matches=region.count{(x,y)->(-1..1).any{dx->(-1..1).any{dy->
+                                    captured(x+shift.first+dx,y+shift.second+dy)
+                                }}}
+                                assertTrue("$stage line $line third $part: actual label ink ${100*matches/region.size}%",100*matches/region.size>=97)
+                            }
+                        }
+                    }finally{expected.recycle();raster.recycle()}
+                    val density=context.resources.displayMetrics.density
+                    val spinnerSize=20f*density
+                    val gap=8f*density
+                    val x=if(appLanguage=="de")textPx.left-buttonPx.left-gap-spinnerSize else textPx.right-buttonPx.left+gap
+                    val y=(textPx.top+textPx.bottom)/2-buttonPx.top-spinnerSize/2
+                    // Positive renderer witness in the reserved leading 20dp box.
+                    // Inspect the inset of the real cropped button; idle fill varies
+                    // with Material state and must not be used as the held palette.
+                    val visibleSpinnerInk=(0 until 3).map {
+                        // Capture a non-empty window root, then sample the button's
+                        // real positioned reserve. Do not rely on vendor node crop.
+                        val root=compose.onRoot()
+                        val windowOrigin=root.fetchSemanticsNode().boundsInWindow
+                        val windowButton=confirm.fetchSemanticsNode().boundsInWindow
+                        val originX=kotlin.math.round(windowButton.left-windowOrigin.left)
+                        val originY=kotlin.math.round(windowButton.top-windowOrigin.top)
+                        val image=root.captureToImage().asAndroidBitmap()
+                        try{
+                            val left=kotlin.math.ceil(originX+x+2*density).toInt()
+                            val right=kotlin.math.floor(originX+x+spinnerSize-2*density).toInt()
+                            val top=kotlin.math.ceil(originY+y+2*density).toInt()
+                            val bottom=kotlin.math.floor(originY+y+spinnerSize-2*density).toInt()
+                            assertTrue(left>=0&&top>=0&&left<right&&top<bottom&&right<=image.width&&bottom<=image.height)
+                            val values=(top until bottom).flatMap{py->(left until right).map{px->image.getPixel(px,py)}}
+                            val bg=values.groupingBy{it}.eachCount().maxBy{it.value}.key
+                            fun delta(a:Int,b:Int)=listOf(0,8,16).sumOf{shift->kotlin.math.abs(((a shr shift) and 255)-((b shr shift) and 255))}
+                            values.count{delta(it,bg)>=24}
+                        }finally{image.recycle()}
+                    }.max()
+                    assertTrue("$stage: spinner ink $visibleSpinnerInk",if(held)visibleSpinnerInk>=6 else visibleSpinnerInk==0)
+                    val box=listOf(bounds.left.value,bounds.top.value,buttonWidth.value,buttonHeight.value,
+                        textBox.left.value,textBox.top.value,textWidth.value,textHeight.value)
+                    busyTrace.put(JSONObject().put("stage",stage).put("atMillis",android.os.SystemClock.elapsedRealtime())
+                        .put("box",JSONArray(box)).put("wrapLines",paragraph.lineCount).put("busyNodes",pendingNodes.size)
+                        .put("reserveDp",20).put("gapDp",8).put("spinnerInk",visibleSpinnerInk))
+                    return BusyGeometry(box,(0 until paragraph.lineCount).map{paragraph.getLineEnd(it)})
+                }
+                fun unchanged(path:String,before:JSONObject){
+                    val actual=read(path)
+                    assertTrue(before.getString("id")==actual.getString("id"))
+                    assertEquals(before.getString("state"),actual.getString("state"))
+                    assertEquals(before.getInt("revision"),actual.getInt("revision"))
+                    assertEquals(before.getLong("balanceMinor"),actual.getLong("balanceMinor"))
+                    assertEquals(before.getLong("allocatedMinor"),actual.getLong("allocatedMinor"))
                     assertEquals(0,actual.getJSONArray("receiptIds").length())
                 }
-                amount.performScrollTo().performTextReplacement("12,34")
-                amount.assertTextContains("12,34")
+                if(advancedRetry){
+                    val other=checkNotNull(secondInitial)
+                    assertTrue(other.getString("id")!=initial.getString("id"))
+                    assertEquals(initial.getString("currency"),other.getString("currency"))
+                    assertEquals(0,other.getJSONArray("receiptIds").length())
+                    click("Mehrere Rechnungen oder Überzahlung")
+                    waitForText("Zuordnungsbetrag")
+                    click("Weitere Rechnungen desselben Zahlers")
+                    val pick=hasClickAction() and hasText("Rechnung auswählen",substring=false)
+                    // The production payer-anchored list excludes the first
+                    // invoice. Require the exact second seeded number before
+                    // touching its single real authorized picker row.
+                    val number=hasText(other.getString("invoiceNumber"),substring=true)
+                    compose.waitUntil(20_000){compose.onAllNodes(number).fetchSemanticsNodes().isNotEmpty()}
+                    if(compose.onAllNodes(pick).fetchSemanticsNodes().size!=1){
+                        val search=compose.onNode(hasSetTextAction() and hasText("Name des Zahlers, Schülers oder Rechnungsnummer",substring=false))
+                        search.performScrollTo().performTextReplacement(other.getString("invoiceNumber"))
+                        awaitFocusedImeHidden()
+                        click("Suchen")
+                    }
+                    compose.waitUntil(20_000){
+                        compose.onAllNodes(pick).fetchSemanticsNodes().size==1&&
+                            compose.onAllNodes(number).fetchSemanticsNodes().isNotEmpty()
+                    }
+                    compose.onNode(pick).performScrollTo().assertIsEnabled().performTouchInput{click()}
+                    val allocation=hasSetTextAction() and hasText("Zuordnungsbetrag",substring=false)
+                    compose.waitUntil(20_000){compose.onAllNodes(allocation).fetchSemanticsNodes().size==2}
+                    val values=listOf("7,36","4,98")
+                    for((index,draft) in values.withIndex()){
+                        val field=compose.onAllNodes(allocation)[index].performScrollTo().assertIsDisplayed()
+                        field.performTextReplacement(draft)
+                        field.assertTextContains(draft)
+                    }
+                    awaitFocusedImeHidden()
+                    click("Externen Geldeingang bestätigt")
+                    click("Vorschau")
+                    staged()
+                    for(numberText in listOf(initial.getString("invoiceNumber"),other.getString("invoiceNumber"))){
+                        compose.onNodeWithText(numberText,substring=true).assertExists()
+                    }
+                }else{
+                    amount.performScrollTo().performTextReplacement("12,34")
+                    amount.assertTextContains("12,34")
+                }
+                // The busy oracle compares the same settled viewport, not the
+                // separately tested focused-field/IME dismissal transition.
+                // Finish editing via the real existing Done action (which clears
+                // focus) before any idle measurement or scroll into view.
+                if(busyLocale!=null&&!advancedRetry){
+                    amount.performImeAction()
+                    amount.assertIsNotFocused()
+                }
                 awaitFocusedImeHidden()
+                val busyBaseline=busyLocale?.let{
+                    awaitBusyViewport("idle")
+                    captureProfile("$capturePrefix-idle",fullWindow=true)
+                    measureBusy("idle",false)
+                }
+                fun verifyBusy(stage:String,held:Boolean,reference:BusyGeometry?=busyBaseline){
+                    reference?.let{before->
+                        val actual=measureBusy(stage,held)
+                        assertEquals(before.lineEnds,actual.lineEnds)
+                        before.coordinates.zip(actual.coordinates).forEachIndexed{index,(base,value)->
+                            val stable=kotlin.math.abs(base-value)<=1f
+                            if(!stable)android.util.Log.e("MadrastyNativeQA","Native Payment busy actual drift stage=$stage coordinate=$index baselineDp=$base actualDp=$value")
+                            assertTrue("$stage coordinate $index drift $base -> $value dp",stable)
+                        }
+                    }
+                }
                 assertTrue(marker("armed").createNewFile())
                 activate(enabled=true)
                 compose.waitUntil(25_000){marker("held").isFile}
                 pending()
+                if(busyLocale!=null)captureProfile("$capturePrefix-held",fullWindow=true)
+                verifyBusy("held",true)
                 activate(enabled=false)
                 pending()
-                unchanged()
-                captureProfile("finance-de-payment-retry-held",fullWindow=true)
+                // The exact independent host session already verified the
+                // unchanged invoice before posting the "held" marker.
+                if(busyLocale==null)captureProfile("$capturePrefix-held",fullWindow=true)
                 assertTrue(marker("reject").createNewFile())
-                val error="Daten konnten nicht geladen werden"
+                val error=label(R.string.generic_error)
                 waitForText(error)
+                verifyBusy("recovered",false)
                 compose.onNodeWithText(error,substring=false).performScrollTo().assertIsDisplayed()
-                amount.assertTextContains("12,34")
+                staged()
+                if(advancedRetry)edit.assertIsEnabled()
                 confirm.assertIsEnabled()
                 success.assertDoesNotExist()
-                unchanged()
-                captureProfile("finance-de-payment-retry-rejected",fullWindow=true)
+                unchanged(invoicePath,initial)
+                secondInitial?.let{unchanged(secondPath,it)}
+                captureProfile("$capturePrefix-rejected",fullWindow=true)
 
+                val retryBaseline=busyLocale?.let{
+                    // The preceding legacy error check may scroll. Pair the second
+                    // hold with the actual new visible viewport before its touch.
+                    awaitBusyViewport("retry-idle")
+                    measureBusy("retry-idle",false)
+                }
                 activate(enabled=true)
                 compose.waitUntil(25_000){marker("provider-ready").isFile}
                 pending()
+                verifyBusy("committed-undelivered",true,retryBaseline)
                 activate(enabled=false)
+                // Host finished the same authoritative invoice GET after
+                // upstream 201 and BEFORE posting "provider-ready". Reading
+                // through this ViewModel here would wait on the held POST's
+                // AuthRepository mutex and starve the API response.
+                assertTrue(marker("deliver").createNewFile())
+                try{
+                    if(advancedRetry)compose.waitUntil(30_000){
+                        compose.onAllNodesWithText(successLabel,substring=true).fetchSemanticsNodes().size==1
+                    } else waitForText(successLabel)
+                }catch(problem:Throwable){
+                    runCatching{captureProfile("$capturePrefix-delivery-failed",fullWindow=true)}
+                    throw problem
+                }
                 val committed=read(invoicePath)
+                assertEquals(initial.getInt("revision")+1,committed.getInt("revision"))
                 assertEquals("partial",committed.getString("state"))
-                assertEquals(original-retryMinor,committed.getLong("balanceMinor"))
-                assertEquals(retryMinor,committed.getLong("allocatedMinor"))
+                assertEquals(original-firstMinor,committed.getLong("balanceMinor"))
+                assertEquals(initial.getLong("allocatedMinor")+firstMinor,committed.getLong("allocatedMinor"))
                 val confirmedReceipts=committed.getJSONArray("receiptIds")
                 assertEquals(1,confirmedReceipts.length())
                 val storedId=confirmedReceipts.getString(0)
-                assertTrue(marker("deliver").createNewFile())
-                waitForText("Beleg erfasst")
+                secondInitial?.let{before->
+                    val settled=read(secondPath)
+                    assertEquals(before.getInt("revision")+1,settled.getInt("revision"))
+                    assertEquals("partial",settled.getString("state"))
+                    assertEquals(before.getLong("balanceMinor")-secondMinor,settled.getLong("balanceMinor"))
+                    assertEquals(before.getLong("allocatedMinor")+secondMinor,settled.getLong("allocatedMinor"))
+                    assertTrue(settled.getJSONArray("receiptIds").length()==1&&settled.getJSONArray("receiptIds").getString(0)==storedId)
+                }
                 success.performScrollTo().assertIsDisplayed()
                 compose.onNodeWithText(error,substring=false).assertDoesNotExist()
                 confirm.assertDoesNotExist()
-                captureProfile("finance-de-payment-retry-confirmed",fullWindow=true)
-                click("Beleg öffnen")
+                captureProfile("$capturePrefix-confirmed",fullWindow=true)
+                click(openLabel)
                 compose.waitUntil(30_000){receiptId.value==storedId}
                 val receipt=read("/finance/receipts/$storedId")
                 assertEquals("staff",receipt.getString("scope"))
@@ -2683,11 +4890,22 @@ class AuthenticatedJourneyTest {
                 assertEquals(retryMinor,receipt.getLong("amountMinor"))
                 assertEquals(retryMinor,receipt.getLong("appliedMinor"))
                 val allocations=receipt.getJSONArray("allocations")
-                assertEquals(1,allocations.length())
-                assertEquals(invoiceId,allocations.getJSONObject(0).getString("invoiceId"))
-                assertEquals(retryMinor,allocations.getJSONObject(0).getLong("amountMinor"))
-                assertEquals(original-retryMinor,allocations.getJSONObject(0).getLong("invoiceBalanceMinor"))
+                assertEquals(if(advancedRetry)2 else 1,allocations.length())
+                val allocated=(0 until allocations.length()).map(allocations::getJSONObject).associateBy{it.getString("invoiceId")}
+                assertTrue(allocated.keys==if(advancedRetry)setOf(invoiceId,secondId) else setOf(invoiceId))
+                val firstAllocation=allocated.getValue(invoiceId)
+                assertEquals(firstMinor,firstAllocation.getLong("amountMinor"))
+                assertEquals(original-firstMinor,firstAllocation.getLong("invoiceBalanceMinor"))
+                secondInitial?.let{before->
+                    val secondAllocation=allocated.getValue(secondId)
+                    assertEquals(secondMinor,secondAllocation.getLong("amountMinor"))
+                    assertEquals(before.getLong("balanceMinor")-secondMinor,secondAllocation.getLong("invoiceBalanceMinor"))
+                    assertEquals(confirmedReceipts.toString(),read(secondPath).getJSONArray("receiptIds").toString())
+                }
                 assertEquals(confirmedReceipts.toString(),read(invoicePath).getJSONArray("receiptIds").toString())
+                if(busyLocale!=null)context.filesDir.resolve("native-qa-payment-busy-geometry.json").writeText(
+                    JSONObject().put("locale",busyLocale).put("scale",context.resources.configuration.fontScale)
+                        .put("stages",busyTrace).toString())
                 assertTrue(marker("finished").createNewFile())
                 signOut()
                 return
@@ -3148,7 +5366,7 @@ class AuthenticatedJourneyTest {
         val args=InstrumentationRegistry.getArguments()
         assertEquals("private-file",args.getString("fixtureMode"))
         assertEquals("contact-text-retry",args.getString("contactTextRetryGate"))
-        val stages=listOf("armed","held","reject","retry-held","submit","reaction-target","finished")
+        val stages=listOf("armed","held","held-frame","reject","rejected-frame","retry-held","submit","reaction-target","finished")
         fun marker(stage:String)=context.filesDir.resolve("native-qa-text-retry-"+stage)
         for(stage in stages)assertFalse(marker(stage).exists())
         val chat=fixture.getJSONObject("chat")
@@ -3198,8 +5416,38 @@ class AuthenticatedJourneyTest {
             val send=compose.onNodeWithTag("chat-send-action")
             val pendingLabel=compose.onNodeWithText("Wird gesendet",substring=false)
             val failureLabel=compose.onNodeWithText("Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.",substring=false)
-            input.assertIsDisplayed().performTextReplacement(text)
-            awaitFocusedImeHidden()
+            val live=runBlocking(Dispatchers.Main.immediate){
+                JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            }
+            assertEquals(thread,live.getString("id"))
+            assertTrue("The synthetic actor must have real reply authority",live.getBoolean("canReply"))
+            val renderedGreeting=hasAnyAncestor(hasTestTag("chat-timeline-viewport")) and hasText(greeting,substring=true)
+            val editable=hasTestTag("chat-input") and hasSetTextAction() and isEnabled()
+            var inputPhase="wait-live-renderer"
+            try{
+                compose.waitUntil(25_000){
+                    compose.onAllNodes(renderedGreeting).fetchSemanticsNodes().size==1&&
+                        compose.onAllNodes(editable).fetchSemanticsNodes().size==1&&compose.onNode(editable).isDisplayed()
+                }
+                compose.onNode(renderedGreeting).assertIsDisplayed()
+                inputPhase="enter-text"
+                val emptyDraft=input.assertIsDisplayed().assertIsEnabled().fetchSemanticsNode().config[SemanticsProperties.EditableText]
+                assertTrue("Retry starts with a blank composer",emptyDraft.text.isEmpty())
+                input.performTextInput(text)
+                input.assertTextContains(text)
+                compose.runOnIdle{assertEquals(text,nav.chatDrafts.read(thread)?.body)}
+                inputPhase="focused-ime-hidden"
+                awaitFocusedImeHidden()
+            }catch(problem:Throwable){
+                val diagnostic=runCatching{
+                    val messages=compose.onAllNodes(renderedGreeting).fetchSemanticsNodes().size
+                    val editors=compose.onAllNodes(editable).fetchSemanticsNodes().size
+                    val visible=editors==1&&compose.onNode(editable).isDisplayed()
+                    "greeting="+messages+" editors="+editors+" visible="+(if(visible)1 else 0)
+                }.getOrDefault("bounded-observation-unavailable")
+                android.util.Log.e("MadrastyNativeQA","Contact text input failed phase=$inputPhase $diagnostic")
+                throw problem
+            }
             assertTrue(marker("armed").createNewFile())
             send.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
             compose.waitUntil(25_000){marker("held").isFile}
@@ -3218,8 +5466,14 @@ class AuthenticatedJourneyTest {
             }
             stillPending()
             send.performTouchInput{click()}
-            assertEquals(initial.map{it.getString("id")},list().map{it.getString("id")})
+            // The host checks real unchanged provider rows in a separate
+            // signed Guardian session before "held". A request via this
+            // IdentityViewModel would block behind its held POST mutex.
+            stillPending()
+            assertFalse(marker("reject").exists())
             captureProfile("guardian-de-contact-text-retry-held",fullWindow=true)
+            stillPending()
+            assertTrue(marker("held-frame").createNewFile())
             assertTrue(marker("reject").createNewFile())
             waitForText("Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.")
             failureLabel.assertIsDisplayed()
@@ -3232,7 +5486,12 @@ class AuthenticatedJourneyTest {
                 assertEquals(client,nav.chatDrafts.read(thread)?.retry?.id)
             }
             assertTrue(list().none{it.optString("body")==text||it.optString("clientMessageId")==client})
+            failureLabel.assertIsDisplayed()
+            pendingLabel.assertDoesNotExist()
             captureProfile("guardian-de-contact-text-retry-rejected",fullWindow=true)
+            failureLabel.assertIsDisplayed()
+            pendingLabel.assertDoesNotExist()
+            assertTrue(marker("rejected-frame").createNewFile())
 
             tap(retry)
             compose.waitUntil(25_000){marker("retry-held").isFile}
@@ -3952,7 +6211,11 @@ class AuthenticatedJourneyTest {
         }
     }
 
-    @Test fun nativeAdminCustomFamilyInvoiceAndSchedule(){
+    @Test fun nativeAdminCustomFamilyInvoiceAndSchedule() = nativeAdminCustomFamilyInvoice(reviewEditOnly=false)
+
+    @Test fun uiT0606NativeCustomInvoiceReviewEditRestoresDraft() = nativeAdminCustomFamilyInvoice(reviewEditOnly=true)
+
+    private fun nativeAdminCustomFamilyInvoice(reviewEditOnly:Boolean){
         val store=ViewModelStore()
         val language=mutableStateOf("de")
         val dark=mutableStateOf(false)
@@ -4033,6 +6296,7 @@ class AuthenticatedJourneyTest {
                 clickWorkflowControl("finance-month-choice-"+desired.monthValue,short,scroll=true)
                 assertBillingMonth(to)
             }
+            if(!reviewEditOnly){
             chooseBillingMonth(month,nextMonth)
             fill(searchLabel,familyName)
             click("Suchen")
@@ -4060,6 +6324,15 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(searchLabel,substring=false)).fetchSemanticsNodes().size==1}
             field(searchLabel).assertTextContains(familyName,substring=true)
             clickWorkflowControl("finance-family-$family",familyName,scroll=true)
+            }else{
+                // This clean caller has not selected a year/month yet.
+                chooseBillingMonth(month,month)
+                fill(searchLabel,familyName)
+                click("Suchen")
+                clickWorkflowControl("finance-family-$family",familyName,scroll=true)
+                compose.waitUntil(30_000){(nav.value.page as? WorkspacePage.Invoices)?.family==family}
+                assertEquals(month,(nav.value.page as WorkspacePage.Invoices).period)
+            }
             val issue=hasClickAction() and hasText("Rechnungen ausstellen",substring=false) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(issue).fetchSemanticsNodes().size==2}
             clickWorkflowControl("finance-family-issue-$child","Rechnungen ausstellen",scroll=true)
@@ -4067,12 +6340,153 @@ class AuthenticatedJourneyTest {
             val issueRoute=nav.value.page as WorkspacePage.IssueInvoices
             assertEquals(child,issueRoute.student);assertEquals(month,issueRoute.period);assertTrue(issueRoute.custom)
             waitForText("Individuelle Monatsgebühr")
-            fill("Fälligkeitsdatum (YYYY-MM-DD)","$month-25")
-            fill("Position auf Arabisch","رسوم شهرية خاصة")
-            fill("Position auf Deutsch","Native individuelle Monatsgebühr")
+            val dueLabel="Fälligkeitsdatum (YYYY-MM-DD)"
+            val billingMonthFieldLabel="Abrechnungsmonat (YYYY-MM)"
+            val lineAr="رسوم شهرية خاصة"
+            val lineDe="Native individuelle Monatsgebühr"
+            val pupilInvoiceRead="/finance/invoices?limit=25&studentId=$child&period=$month"
+            val familyRead="/finance/families/$family?period=$month"
+            val initialFamily=if(reviewEditOnly)read(familyRead).toString() else null
+            if(reviewEditOnly)assertTrue(rows(pupilInvoiceRead).isEmpty())
+            fill(dueLabel,"$month-25")
+            fill("Position auf Arabisch",lineAr)
+            fill("Position auf Deutsch",lineDe)
             fill("Betrag","45.00")
-            click("Vorschau")
-            waitForText("Bereit zur Ausstellung")
+            if(reviewEditOnly){
+                var previewBoundary="fields"
+                try{
+                    field(dueLabel).assertTextContains("$month-25")
+                    field("Position auf Arabisch").assertTextContains(lineAr)
+                    field("Position auf Deutsch").assertTextContains(lineDe)
+                    field("Betrag").assertTextContains("45.00")
+                    compose.onNodeWithText("Ausgewählt: 1",substring=false).assertExists()
+                    assertEquals(issueRoute,nav.value.page)
+                    awaitFocusedImeHidden()
+                    previewBoundary="visible"
+                    val preview=hasClickAction() and hasText("Vorschau",substring=false) and isEnabled()
+                    val button=compose.onNode(preview)
+                    if(!button.isDisplayed())button.performScrollTo()
+                    var previous:Pair<Int,androidx.compose.ui.geometry.Rect>?=null
+                    var stable=0
+                    compose.waitUntil(5_000){
+                        val node=compose.onAllNodes(preview).fetchSemanticsNodes().singleOrNull()
+                        val bounds=node?.boundsInWindow
+                        val now=if(node!=null&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&
+                            button.isDisplayed()&&!focusedImeVisible())node.id to bounds else null
+                        stable=if(now!=null&&now==previous)stable+1 else 0
+                        previous=now
+                        stable>=2
+                    }
+                    previewBoundary="touch"
+                    button.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                    previewBoundary="ready"
+                    waitForText("Bereit zur Ausstellung")
+                }catch(problem:Throwable){
+                    android.util.Log.e("MadrastyNativeQA","Native revised invoice first preview boundary: $previewBoundary")
+                    runCatching{captureProfile("finance-custom-review-edit-first-preview-diagnostic",fullWindow=true)}
+                    throw problem
+                }
+            }else{
+                click("Vorschau")
+                waitForText("Bereit zur Ausstellung")
+            }
+            if(reviewEditOnly){
+                fun visible(match:SemanticsMatcher):SemanticsNodeInteraction{
+                    compose.waitUntil(30_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+                    val node=compose.onNode(match)
+                    if(!node.isDisplayed())node.performScrollTo()
+                    return node.assertIsDisplayed()
+                }
+                fun assertNoIssue(){
+                    assertTrue("A preview must never issue an invoice",rows(pupilInvoiceRead).isEmpty())
+                    assertEquals("Family invoice scope changed before confirmation",initialFamily,read(familyRead).toString())
+                }
+                fun assertReview(minor:String,stage:String){
+                    assertEquals(issueRoute,nav.value.page)
+                    visible(hasText("Vorschau",substring=true) and hasText(month,substring=true))
+                    visible(hasText(childName,substring=true))
+                    visible(hasText(dueLabel,substring=true) and hasText("$month-25",substring=true))
+                    visible(hasText(lineDe,substring=true))
+                    visible(hasText("Gesamt",substring=true) and hasText(minor,substring=true))
+                    visible(hasText("Bereit zur Ausstellung")).let{captureProfile("finance-custom-review-edit-"+stage,region=it)}
+                    assertNoIssue()
+                    visible(hasClickAction() and hasText("Ausstellung bestätigen")).assertIsEnabled()
+                }
+                assertReview("45.00 EUR","first-ready")
+                visible(hasClickAction() and hasText("Bearbeitung fortsetzen")).assertIsEnabled().performTouchInput{click()}
+                visible(hasSetTextAction() and hasText(billingMonthFieldLabel)).assertTextContains(month)
+                visible(hasSetTextAction() and hasText(dueLabel)).assertTextContains("$month-25")
+                visible(hasText("Ausgewählt: 1"))
+                visible(hasText(childName,substring=true) and isSelected())
+                visible(hasSetTextAction() and hasText("Position auf Arabisch")).assertTextContains(lineAr)
+                visible(hasSetTextAction() and hasText("Position auf Deutsch")).assertTextContains(lineDe)
+                visible(hasSetTextAction() and hasText("Betrag")).assertTextContains("45.00")
+                compose.onAllNodesWithText("Ausstellung bestätigen").assertCountEquals(0)
+                assertNoIssue()
+                fill("Betrag","46.23")
+                visible(hasClickAction() and hasText("Vorschau")).assertIsEnabled().performTouchInput{click()}
+                waitForText("Bereit zur Ausstellung")
+                assertReview("46.23 EUR","fresh-ready")
+                compose.onAllNodes(hasText("Gesamt",substring=true) and hasText("45.00 EUR",substring=true)).assertCountEquals(0)
+                // The exact scoped empty provider baseline has passed; arm
+                // only the upcoming visible confirmation, never the previews.
+                val approval=context.filesDir.resolve("native-qa-invoice-revised-confirmation-armed")
+                assertTrue(approval.createNewFile())
+                val save=visible(hasClickAction() and hasText("Ausstellung bestätigen",substring=false))
+                save.assertIsEnabled().performTouchInput{click()}
+                val ready=context.filesDir.resolve("native-qa-final-finance-ready")
+                val release=context.filesDir.resolve("native-qa-final-finance-release")
+                compose.waitUntil(20_000){ready.isFile}
+                try{
+                    save.assertIsDisplayed().assertIsNotEnabled()
+                    compose.onNodeWithText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0").assertDoesNotExist()
+                    save.performTouchInput{click()}
+                    save.assertIsNotEnabled()
+                    compose.onNodeWithText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0").assertDoesNotExist()
+                    captureProfile("finance-custom-review-edit-held",region=save)
+                }finally{
+                    assertTrue(release.createNewFile())
+                }
+                val receipt=visible(hasText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0",substring=false))
+                assertEquals(issueRoute,nav.value.page)
+                val scoped=rows(pupilInvoiceRead).single()
+                val issuedId=scoped.getString("id")
+                val confirmed=read("/finance/invoices/$issuedId")
+                assertEquals(child,confirmed.getString("studentId"))
+                assertEquals(month,confirmed.getString("period"))
+                assertEquals("$month-25",confirmed.getString("dueDate"))
+                assertEquals("monthly",confirmed.getString("kind"))
+                assertEquals("custom_monthly",confirmed.getString("pricingSource"))
+                assertEquals("EUR",confirmed.getString("currency"))
+                assertEquals(4623L,confirmed.getLong("totalMinor"))
+                assertEquals(4623L,confirmed.getLong("balanceMinor"))
+                assertEquals(0L,confirmed.getLong("allocatedMinor"))
+                assertEquals("unpaid",confirmed.getString("state"))
+                assertEquals(0,confirmed.getJSONArray("receiptIds").length())
+                val lines=confirmed.getJSONArray("lines")
+                assertEquals(1,lines.length())
+                val line=lines.getJSONObject(0)
+                assertEquals(4623L,line.getLong("amountMinor"))
+                assertEquals(lineAr,line.getString("titleAr"))
+                assertEquals(lineDe,line.getString("titleDe"))
+                val currentFamily=read(familyRead)
+                assertEquals(JSONObject(checkNotNull(initialFamily)).getJSONArray("children").toString(),
+                    currentFamily.getJSONArray("children").toString())
+                val total=currentFamily.getJSONArray("totals").getJSONObject(0)
+                assertEquals(4623L,total.getLong("issuedMinor"))
+                assertEquals(4623L,total.getLong("balanceMinor"))
+                assertEquals(0L,total.getLong("allocatedMinor"))
+                captureProfile("finance-custom-review-edit-issued",region=receipt)
+                click("Zurück")
+                compose.waitUntil(30_000){
+                    (nav.value.page as? WorkspacePage.Invoices)?.let{it.id==null&&it.family==family&&it.period==month}==true
+                }
+                val familyControl=visible(hasTestTag("finance-family-issue-$child") and hasClickAction())
+                captureProfile("finance-custom-review-edit-returned",region=familyControl)
+                assertEquals(issuedId,rows(pupilInvoiceRead).single().getString("id"))
+                assertTrue(context.filesDir.resolve("native-qa-invoice-revised-confirmation-verified").createNewFile())
+                return
+            }
             captureWorkflowMatrix("admin-family-custom-review",language,dark,"Bereit zur Ausstellung","جاهزة للإصدار",scroll=true)
             click("Ausstellung bestätigen")
             waitForText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0")
@@ -4362,9 +6776,11 @@ class AuthenticatedJourneyTest {
                 assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
                 waitForText("Meine Einsätze")
                 val oldSurface=compose.onNodeWithText("Meine Einsätze",substring=false)
-                captureProfile("teacher-home-before-old-read")
+                oldSurface.assertIsDisplayed()
+                captureProfile("teacher-home-before-old-read",fullWindow=true)
                 val armed=context.filesDir.resolve("native-qa-scope-armed")
                 val ready=context.filesDir.resolve("native-qa-scope-ready")
+                val masked=context.filesDir.resolve("native-qa-scope-masked")
                 val release=context.filesDir.resolve("native-qa-scope-release")
                 val released=context.filesDir.resolve("native-qa-scope-released")
                 click("Mehr")
@@ -4375,19 +6791,78 @@ class AuthenticatedJourneyTest {
                 // teaching endpoint returns 200, before its body delivery.
                 compose.waitUntil(25_000){ready.isFile}
                 assertFalse(release.exists())
-                openAccountMenu()
-                clickWorkflowControl("workspace-role-switch","Ansicht wechseln",popup=true)
+                // The repository serializes the real role POST behind the
+                // old authorized GET. Observe the app's transition first;
+                // do not spend the remaining hold budget polling a label.
+                fun pendingTransition()=
+                    model.pending&&model.switchingPersona==Persona.Admin&&model.session?.actor==teacherActor
+                fun activeAdmin()=model.session?.actor?.persona==Persona.Admin&&!model.pending
+                val oldHeading=hasText("Meine Einsätze",substring=false)
+                fun localizedTitle(lang:String):String{
+                    val configuration=android.content.res.Configuration(context.resources.configuration)
+                    configuration.setLocale(java.util.Locale.forLanguageTag(lang))
+                    val localized=context.createConfigurationContext(configuration)
+                    return localized.getString(R.string.nav_role_switch_loading,
+                        localized.getString(R.string.nav_teacher_role),localized.getString(R.string.nav_admin))
+                }
+                val dialogTitle=hasText(localizedTitle("de"),substring=false)
+                fun titleCount()=compose.onAllNodes(dialogTitle,useUnmergedTree=true).fetchSemanticsNodes().size
+                fun dialogCount()=compose.onAllNodes(isDialog(),useUnmergedTree=true).fetchSemanticsNodes().size
+                fun assertMasked(){
+                    // Clearing semantics removes accessible descendants from
+                    // the merged tree; the debug unmerged tree may retain
+                    // children behind a clearing node and is not a leak oracle.
+                    compose.onNode(oldHeading).assertDoesNotExist()
+                    compose.onNodeWithTag("workspace-account-menu").assertDoesNotExist()
+                    assertFalse("The held response was released before the real mask",release.exists()||released.exists())
+                    compose.runOnIdle{assertTrue("Actual Teacher→Admin transition must still be pending",pendingTransition())}
+                }
+                try{
+                    openAccountMenu()
+                    clickWorkflowControl("workspace-role-switch","Ansicht wechseln",popup=true)
+                    compose.waitUntil(1_500){pendingTransition()||activeAdmin()}
+                    assertFalse("Admin was already active before the held response could be deliberately released",activeAdmin())
+                    assertTrue("Role action did not enter the real pending Teacher→Admin state",pendingTransition())
+                    // Save the real renderer sample before any title polling
+                    // so a separate dialog matcher error cannot lose the image.
+                    captureProfile("teacher-to-admin-pending-old-read",fullWindow=true)
+                    assertMasked()
+                    // A platform dialog uses a separate Compose owner and
+                    // need not expose the heading as a descendant in the
+                    // merged tree. Still require real localized heading,
+                    // visible to the user, and one real dialog semantics root.
+                    compose.waitUntil(1_500){activeAdmin()||titleCount()==1&&dialogCount()==1}
+                    assertMasked()
+                    compose.onNode(dialogTitle,useUnmergedTree=true).assertIsDisplayed()
+                    assertEquals("Expected one real pending-role dialog root",1,dialogCount())
+                    assertMasked()
+                }catch(problem:Throwable){
+                    runCatching{captureProfile("teacher-to-admin-pending-diagnostic",fullWindow=true)}
+                    val detail=runCatching{
+                        val arTitle=hasText(localizedTitle("ar"),substring=false)
+                        "pending="+model.pending+",target="+model.switchingPersona+
+                            ",persona="+model.session?.actor?.persona+",titleDE="+titleCount()+
+                            ",titleAR="+compose.onAllNodes(arTitle,useUnmergedTree=true).fetchSemanticsNodes().size+
+                            ",dialogs="+dialogCount()+",oldHeading="+
+                            compose.onAllNodes(oldHeading,useUnmergedTree=true).fetchSemanticsNodes().size+
+                            ",released="+released.exists()
+                    }.getOrDefault("renderer diagnostic unavailable")
+                    android.util.Log.e("MadrastyNativeQA","Held Teacher transition: "+detail)
+                    throw AssertionError("Held Teacher transition: "+detail,problem)
+                }
+                assertTrue(masked.createNewFile())
+                assertTrue(release.createNewFile())
+                compose.waitUntil(20_000){released.isFile&&released.length()>0}
+                assertTrue(released.readText().trim() in setOf("forwarded","aborted"))
                 compose.waitUntil(30_000){!model.pending&&model.session?.actor?.persona==Persona.Admin}
                 val adminActor=checkNotNull(model.session).actor
                 assertEquals(teacherActor.accountId,adminActor.accountId)
                 assertEquals(teacherActor.sessionId,adminActor.sessionId)
                 oldSurface.assertDoesNotExist()
-                assertTrue(release.createNewFile())
-                compose.waitUntil(20_000){released.isFile}
                 val adminRoot=hasClickAction() and hasText("Admin",substring=false) and isEnabled() and !hasTestTag("workspace-role-switch")
                 compose.waitUntil(20_000){compose.onAllNodes(adminRoot).fetchSemanticsNodes().size==1}
                 oldSurface.assertDoesNotExist()
-                captureProfile("admin-home-after-old-read-release")
+                captureProfile("admin-home-after-old-read-release",fullWindow=true)
                 compose.onNode(adminRoot).assertIsDisplayed().performClick()
                 waitForText("Rechnungen")
                 oldSurface.assertDoesNotExist()

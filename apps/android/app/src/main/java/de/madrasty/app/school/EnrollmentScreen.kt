@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.api.decodeData
@@ -95,9 +96,12 @@ fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, manageEnr
                 if (manageClasses && editable) TextButton(onClick = { introducing = true; selectedClass = "" }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.new_class))
                 }
-                if(manageClasses&&editable&&current!=null)TextButton(onClick={editingClass=!editingClass},
-                    modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
-                    Text(if(editingClass)stringResource(R.string.close) else if(locale=="de")"Klassendaten bearbeiten" else "تعديل بيانات الفصل")
+                if(manageClasses&&editable&&current!=null){
+                    val disclosureState=stringResource(if(editingClass)R.string.school_section_expanded else R.string.school_section_collapsed)
+                    TextButton(onClick={editingClass=!editingClass},
+                        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).semantics{stateDescription=disclosureState}){
+                        Text(if(editingClass)stringResource(R.string.close) else if(locale=="de")"Klassendaten bearbeiten" else "تعديل بيانات الفصل")
+                    }
                 }
                 if (manageClasses && editable && (introducing || editingClass)) key(selectedClass) {
                     ActiveTask()
