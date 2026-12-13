@@ -1138,3 +1138,12 @@ test('Native held final Finance cohort covers both actual final command owners a
   const full=androidMatrix('authenticated-full').include;
   for(const row of rows)assert.equal(full.filter(x=>x.width===row.width&&x.journey===row.journey).length,1);
 });
+
+test('Native payment rendering retest contains exactly the seven unqualified rows without repeating green owners',()=>{
+  const rows=androidMatrix('native-batch-payment-rendering-reds').include;
+  assert.equal(rows.length,7);
+  assert.equal(new Set(rows.map(row=>JSON.stringify(row))).size,7);
+  assert.deepEqual(rows,androidMatrix('native-batch-ui-owners').include.filter(row=>row.paymentBusyLocale));
+  assert.ok(rows.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='payment-retry'));
+  assert.ok(!rows.some(row=>row.width===390&&row.paymentBusyLocale==='de'&&row.fontScale==='1.0'));
+});

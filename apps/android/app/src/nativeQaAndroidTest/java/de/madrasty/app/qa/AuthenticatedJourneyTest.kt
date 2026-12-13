@@ -7,6 +7,12 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.Paragraph
+import androidx.compose.ui.text.resolveDefaults
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.MutableState
@@ -3568,6 +3574,26 @@ class AuthenticatedJourneyTest {
                         "Native Payment busy full-view stage=$stage actualPx=$clipped nominalPx=[$left,$top,$right,$bottom]")
                     return full
                 }
+                fun busyInk()=compose.onNode(hasText(confirmLabel,substring=false) and
+                    SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),useUnmergedTree=true)
+                // Establish the requested idle viewport after the real IME has
+                // settled. Never scroll or repair a viewport during the held
+                // or recovered geometry measurements.
+                fun awaitBusyViewport(stage:String){
+                    fun ready()=runCatching{
+                        confirm.isDisplayed()&&completelyVisible(confirm)&&
+                            busyInk().isDisplayed()&&completelyVisible(busyInk())
+                    }.getOrDefault(false)
+                    compose.waitForIdle()
+                    if(!ready())confirm.performScrollTo()
+                    try{compose.waitUntil(8_000){ready()}}
+                    catch(problem:Throwable){
+                        runCatching{completelyVisible(confirm,stage)}
+                        runCatching{completelyVisible(busyInk(),stage)}
+                        runCatching{captureProfile("$capturePrefix-$stage-unsettled",fullWindow=true)}
+                        throw problem
+                    }
+                }
                 data class BusyGeometry(val coordinates:List<Float>,val lineEnds:List<Int>)
                 fun measureBusy(stage:String,held:Boolean):BusyGeometry{
                     // Read the same uncorrected real button and visible labeled text.
@@ -3582,8 +3608,9 @@ class AuthenticatedJourneyTest {
                     assertEquals(if(held)1 else 0,pendingNodes.size)
                     val progress=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
                     compose.onNode(progress and hasAnyAncestor(expectedRole and hasText(confirmLabel,substring=false))).assertDoesNotExist()
-                    val ink=compose.onNode(hasText(confirmLabel,substring=false) and
-                        SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),useUnmergedTree=true)
+                    val ink=busyInk()
+                    ink.assertIsDisplayed()
+                    assertTrue("$stage: actual payment label must be entirely visible",completelyVisible(ink,stage))
                     val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
                     ink.performSemanticsAction(SemanticsActions.GetTextLayoutResult){assertTrue(it(layouts))}
                     val laid=layouts.single()
@@ -3600,17 +3627,72 @@ class AuthenticatedJourneyTest {
                     assertTrue(textBox.left>=bounds.left&&textBox.right<=bounds.right&&textBox.top>=bounds.top&&textBox.bottom<=bounds.bottom)
                     val textPx=ink.fetchSemanticsNode().boundsInRoot
                     val buttonPx=confirm.fetchSemanticsNode().boundsInRoot
-                    // Compare measurable text edges to actual clipped pixels, not just nominal layout.
-                    for(line in 0 until laid.lineCount){
-                        assertFalse(laid.isLineEllipsized(line))
-                        assertTrue(textPx.left+laid.getLineLeft(line)>=buttonPx.left-.01f)
-                        val rightInk=textPx.left+laid.getLineRight(line)
-                        val rightLimit=minOf(textPx.right,buttonPx.right)
-                        if(rightInk>rightLimit+.01f) android.util.Log.e("MadrastyNativeQA","Native Payment text edge stage=$stage line=$line inkPx=$rightInk limitPx=$rightLimit measuredWidth=${laid.size.width} nodeWidth=${ink.fetchSemanticsNode().size.width} rootPosition=${ink.fetchSemanticsNode().positionInRoot.x} clipLeft=${textPx.left}")
-                        assertTrue("$stage line $line: actual text right=$rightInk, limit=$rightLimit",rightInk<=rightLimit+.01f)
-                        assertTrue(textPx.top+laid.getLineTop(line)>=buttonPx.top-.01f)
-                        assertTrue(textPx.top+laid.getLineBottom(line)<=minOf(textPx.bottom,buttonPx.bottom)+.01f)
+                    // The already verified R14 owner demonstrates that the semantic
+                    // MultiParagraph re-layout of Text(String) can use raw max
+                    // constraints and wrong RTL alignment. Reconstruct the actual
+                    // single Paragraph from the measured node width and resolved
+                    // live style, then independently compare its ink to the
+                    // same visible composited label. No clipping is accepted.
+                    val input=laid.layoutInput
+                    val measured=ink.fetchSemanticsNode().size
+                    assertEquals(laid.size,measured)
+                    assertTrue(input.softWrap&&input.placeholders.isEmpty())
+                    assertEquals(TextOverflow.Clip,input.overflow)
+                    val paragraph=Paragraph(text=confirmLabel,style=resolveDefaults(input.style,input.layoutDirection),
+                        constraints=Constraints(maxWidth=measured.width),density=input.density,
+                        fontFamilyResolver=input.fontFamilyResolver,maxLines=input.maxLines,overflow=TextOverflow.Clip)
+                    android.util.Log.i("MadrastyNativeQA","Native Payment label geometry stage=$stage direction=${input.layoutDirection} semanticWidth=${laid.multiParagraph.width} measured=$measured paragraph=${paragraph.width}x${paragraph.height} textClip=$textPx buttonClip=$buttonPx")
+                    assertFalse(paragraph.didExceedMaxLines)
+                    assertEquals(laid.lineCount,paragraph.lineCount)
+                    assertEquals(confirmLabel.length,paragraph.getLineEnd(paragraph.lineCount-1,visibleEnd=true))
+                    for(line in 0 until paragraph.lineCount){
+                        assertFalse(paragraph.isLineEllipsized(line))
+                        assertTrue(textPx.left+paragraph.getLineLeft(line)>=maxOf(textPx.left,buttonPx.left)-.01f)
+                        assertTrue("$stage line $line: real paragraph right edge",textPx.left+paragraph.getLineRight(line)<=minOf(textPx.right,buttonPx.right)+.01f)
+                        assertTrue(textPx.top+paragraph.getLineTop(line)>=maxOf(textPx.top,buttonPx.top)-.01f)
+                        assertTrue(textPx.top+paragraph.getLineBottom(line)<=minOf(textPx.bottom,buttonPx.bottom)+.01f)
                     }
+                    val expectedImage=ImageBitmap(measured.width,kotlin.math.ceil(paragraph.height).toInt())
+                    paragraph.paint(canvas=Canvas(expectedImage),color=androidx.compose.ui.graphics.Color.White)
+                    val expected=expectedImage.asAndroidBitmap()
+                    val raster=ink.captureToImage().asAndroidBitmap()
+                    try{
+                        assertTrue(kotlin.math.abs(raster.width-textPx.width)<=2f&&kotlin.math.abs(raster.height-textPx.height)<=2f)
+                        val colors=IntArray(raster.width*raster.height)
+                        raster.getPixels(colors,0,raster.width,0,0,raster.width,raster.height)
+                        val bg=colors.asIterable().groupingBy{it}.eachCount().maxBy{it.value}.key
+                        fun colorDistance(a:Int,b:Int)=listOf(0,8,16).sumOf{shift->kotlin.math.abs(((a shr shift) and 255)-((b shr shift) and 255))}
+                        fun captured(x:Int,y:Int):Boolean{
+                            if(x !in 0 until raster.width||y !in 0 until raster.height)return false
+                            val pixel=raster.getPixel(x,y)
+                            return android.graphics.Color.alpha(pixel)>=225&&colorDistance(pixel,bg)>=24
+                        }
+                        val byLine=(0 until paragraph.lineCount).map{line->
+                            val top=kotlin.math.floor(paragraph.getLineTop(line)).toInt().coerceIn(0,expected.height)
+                            val end=kotlin.math.ceil(paragraph.getLineBottom(line)).toInt().coerceIn(top,expected.height)
+                            buildList{
+                                for(y in top until end)for(x in 0 until expected.width)
+                                    if(android.graphics.Color.alpha(expected.getPixel(x,y))>=245)add(x to y)
+                            }
+                        }
+                        assertTrue("$stage: every actual label line has strong reference ink",byLine.all{it.size>=20})
+                        val points=byLine.flatten()
+                        val shift=(-2..2).flatMap{x->(-2..2).map{y->x to y}}.maxByOrNull{(dx,dy)->
+                            points.count{(x,y)->captured(x+dx,y+dy)}
+                        }!!
+                        for((line,area) in byLine.withIndex()){
+                            val left=area.minOf{it.first}
+                            val span=area.maxOf{it.first}-left+1
+                            val thirds=area.groupBy{(x,_)->minOf(2,(x-left)*3/span)}
+                            assertEquals(setOf(0,1,2),thirds.keys)
+                            for((part,region) in thirds){
+                                val matches=region.count{(x,y)->(-1..1).any{dx->(-1..1).any{dy->
+                                    captured(x+shift.first+dx,y+shift.second+dy)
+                                }}}
+                                assertTrue("$stage line $line third $part: actual label ink ${100*matches/region.size}%",100*matches/region.size>=97)
+                            }
+                        }
+                    }finally{expected.recycle();raster.recycle()}
                     val density=context.resources.displayMetrics.density
                     val spinnerSize=20f*density
                     val gap=8f*density
@@ -3644,9 +3726,9 @@ class AuthenticatedJourneyTest {
                     val box=listOf(bounds.left.value,bounds.top.value,buttonWidth.value,buttonHeight.value,
                         textBox.left.value,textBox.top.value,textWidth.value,textHeight.value)
                     busyTrace.put(JSONObject().put("stage",stage).put("atMillis",android.os.SystemClock.elapsedRealtime())
-                        .put("box",JSONArray(box)).put("wrapLines",laid.lineCount).put("busyNodes",pendingNodes.size)
+                        .put("box",JSONArray(box)).put("wrapLines",paragraph.lineCount).put("busyNodes",pendingNodes.size)
                         .put("reserveDp",20).put("gapDp",8).put("spinnerInk",visibleSpinnerInk))
-                    return BusyGeometry(box,(0 until laid.lineCount).map{laid.getLineEnd(it)})
+                    return BusyGeometry(box,(0 until paragraph.lineCount).map{paragraph.getLineEnd(it)})
                 }
                 fun unchanged(path:String,before:JSONObject){
                     val actual=read(path)
@@ -3703,7 +3785,7 @@ class AuthenticatedJourneyTest {
                 }
                 awaitFocusedImeHidden()
                 val busyBaseline=busyLocale?.let{
-                    if(!completelyVisible(confirm))confirm.performScrollTo()
+                    awaitBusyViewport("idle")
                     captureProfile("$capturePrefix-idle",fullWindow=true)
                     measureBusy("idle",false)
                 }
@@ -3745,7 +3827,7 @@ class AuthenticatedJourneyTest {
                 val retryBaseline=busyLocale?.let{
                     // The preceding legacy error check may scroll. Pair the second
                     // hold with the actual new visible viewport before its touch.
-                    if(!confirm.isDisplayed())confirm.performScrollTo()
+                    awaitBusyViewport("retry-idle")
                     measureBusy("retry-idle",false)
                 }
                 activate(enabled=true)
