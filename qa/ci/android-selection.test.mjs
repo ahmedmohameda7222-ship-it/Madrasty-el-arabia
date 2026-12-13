@@ -1104,7 +1104,7 @@ test('compile recovery restores exactly the two unstarted Native matrices plus C
 
 test('cold theme marker runs exactly one explicit sampling variant per width without warm repetitions',()=>{
   const workflow=readFileSync('.github/workflows/ci-v3-android.yml','utf8');
-  assert.match(workflow,/V3_CASE_THEME_REAL_COLD_AND_GUARDIAN_TYPE\) selected=native-theme-uimode-cold/);
+  assert.match(workflow,/V3_ANDROID_THEME_REAL_COLD_EXPLICIT\) selected=native-theme-uimode-cold/);
   assert.match(workflow,/QA_NATIVE_EXPLICIT_THEME_COLD: .*theme-cold-explicit-320.*theme-cold-explicit-390/);
   assert.deepEqual(androidMatrix('native-theme-uimode-cold').include,[320,390].map(width=>({
     width,journey:optionalNativeJourneys.explicitProfileTheme,variant:"theme-cold-explicit-"+width,

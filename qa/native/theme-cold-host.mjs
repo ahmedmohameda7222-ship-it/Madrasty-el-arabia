@@ -158,6 +158,8 @@ export async function coldThemeSample({width,fixture,candidate,revision,read,beg
     assert.ok(firstObserved,"No authored workspace found in bounded samples");
     const snapshot=onEnd();watch=false;
     assert.equal(snapshot.writes,0);assert.ok(snapshot.successfulPreferenceReads>=1);
+    assert.deepEqual([snapshot.issuedAuthTickets,snapshot.deliveredAuthTickets],[1,1],
+      "Expected exactly one completed security ticket issuance in genuine signed process restore");
     assert.deepEqual(await read(),authority);
     assert.ok(!screenError,"Foreground sample acquisition unexpectedly stopped");
     const maxCaptureGapMs=exactAlive.reduce((max,row,i)=>i?Math.max(max,row.beforeMs-exactAlive[i-1].beforeMs):max,0);
@@ -172,7 +174,7 @@ export async function coldThemeSample({width,fixture,candidate,revision,read,beg
       candidate,fixture,widthDp:width,revision,launchMs,maxCaptureGapMs,caseId:"UI-T01-12",
       previousProcessGone:true,newColdProcess:true,foregroundScopePositive:true,
       persistedDarkWithActualSystemLight:true,successfulSignedPreferenceReads:snapshot.successfulPreferenceReads,
-      domainWrites:snapshot.writes,samples:exactAlive,firstObservedWorkspace:firstObserved,captures,
+      domainWrites:snapshot.writes,securityTicketIssuances:snapshot.deliveredAuthTickets,samples:exactAlive,firstObservedWorkspace:firstObserved,captures,
       claim:"bounded Android virtual display screenshots, not exhaustive first frame or physical presentation",
       arbitraryFrameCoverage:false,caseClosed:false,
     }));

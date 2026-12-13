@@ -7,7 +7,7 @@ permissions:
 
 jobs:
   stock-perfetto:
-    if: github.event.head_commit.message == 'V3_ANDROID_FONT_AND_STOCK_EXACT_REDS'
+    if: github.event.head_commit.message == 'V3_ANDROID_THEME_REAL_COLD_EXPLICIT'
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     steps:

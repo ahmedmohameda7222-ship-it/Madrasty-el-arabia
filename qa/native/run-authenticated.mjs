@@ -99,11 +99,20 @@ if(coldTheme){
   assert.equal(event.after,process.env.GITHUB_SHA);
   assert.equal(event.head_commit?.message,"V3_ANDROID_THEME_REAL_COLD_EXPLICIT");
 }
-let coldThemeActive=false,coldThemeWrites=0,coldThemeReads=0;
+let coldThemeActive=false,coldThemeWrites=0,coldThemeReads=0,coldThemeAuthTickets=0,coldThemeAuthTicketsDelivered=0;
 const observeThemeCold=coldTheme?({method,url,status},outcome)=>{
   if(coldThemeActive&&outcome==="forwarded"&&method==="GET"&&status===200&&url.split("?")[0]==="/api/v1/account/preferences")coldThemeReads++;
+  if(coldThemeActive&&outcome==="forwarded"&&method==="POST"&&status===200&&url==="/api/v1/auth/revocation-ticket")coldThemeAuthTicketsDelivered++;
 }:undefined;
 const forbidColdThemeWrites=coldTheme?({method,url})=>{
+  // AuthRepository.restore() calls adopt(), which must issue a new ticket
+  // for the restored signed session. Issuance is security bookkeeping; it
+  // is not a request to revoke/logout or mutate account preferences/profile.
+  if(coldThemeActive&&method==="POST"&&url==="/api/v1/auth/revocation-ticket"){
+    coldThemeAuthTickets++;
+    if(coldThemeAuthTickets===1)return;
+    throw Error("Unexpected repeated Native authentication ticket during cold launch");
+  }
   if(coldThemeActive&&url.startsWith("/api/v1/")&&!["GET","HEAD","OPTIONS"].includes(method)){
     coldThemeWrites++;throw Error("Read-only cold theme launch attempted a Native domain write");
   }
@@ -2046,7 +2055,8 @@ try{
     assert.ok(Number.isSafeInteger(setup.darkRevision)&&setup.darkRevision>0);
     const read=await independentThemeRead({ca,run:checked.QA_RUN_ID,password:checked.QA_SEED_PASSWORD,publishableKey:status.PUBLISHABLE_KEY});
     await coldThemeSample({width,fixture:checked.QA_RUN_ID,candidate:process.env.GITHUB_SHA,revision:setup.darkRevision,read,
-      begin(){coldThemeActive=true;},onEnd(){coldThemeActive=false;return {writes:coldThemeWrites,successfulPreferenceReads:coldThemeReads};},
+      begin(){coldThemeActive=true;},onEnd(){coldThemeActive=false;return {writes:coldThemeWrites,successfulPreferenceReads:coldThemeReads,
+        issuedAuthTickets:coldThemeAuthTickets,deliveredAuthTickets:coldThemeAuthTicketsDelivered};},
       output:"qa-artifacts/native-account"});
   }
   console.log("Verified "+selected.length+"/"+selected.length+" selected real authenticated Android journeys");

@@ -9,7 +9,8 @@ export function classifyStockError(output){
   // Android Perfetto source, perfetto_cmd.cc: bounded enums only. This
   // function never exposes stderr/stdout, filenames, or shell data.
   const text=String(output??"").slice(0,32*1024);
-  if(/\b(?:TraceConfig is empty|trace config is invalid|error parsing (?:trace )?config)\b/i.test(text))return "config";
+  if(/\bTraceConfig is empty\b/i.test(text))return "config-empty";
+  if(/\b(?:trace config is invalid|error parsing (?:trace )?config)\b/i.test(text))return "config-invalid";
   if(/\bFailed to open [^\r\n]+\bIf you get permission denied\b/i.test(text))return "trace-output-open";
   if(/\bcannot open [^\r\n]+(?:permission denied|no such file)\b/i.test(text))return "shell-input-open";
   if(/\bCould not connect to the traced socket\b/i.test(text))return "daemon-socket";
@@ -19,12 +20,29 @@ export function classifyStockError(output){
   return text.trim()?"other-redacted":"no-console-diagnostic";
 }
 const hash=data=>createHash("sha256").update(data).digest("hex");
-function runAdb(args,timeout,maxBuffer=32*1024){
-  const c=spawnSync("adb",args,{encoding:"utf8",stdio:["ignore","pipe","pipe"],timeout,maxBuffer});
+function runAdb(args,timeout,maxBuffer=32*1024,input){
+  const c=spawnSync("adb",args,{encoding:"utf8",stdio:[input===undefined?"ignore":"pipe","pipe","pipe"],input,timeout,maxBuffer});
   const kind=c.error?.code==="ETIMEDOUT"?"host-timeout":c.error?.code==="ENOBUFS"?"output-bound":
     c.error?"transport":c.signal?"host-signal":c.status===0?"exit-ok":
     Number.isSafeInteger(c.status)?"nonzero-exit-"+c.status:"transport";
   return {kind,stdout:c.stdout??"",stderr:c.stderr??""};
+}
+
+const minimalText=Buffer.from('buffers { size_kb: 16384 fill_policy: RING_BUFFER }\nduration_ms: 7000\ndata_sources { config { name: "android.surfaceflinger.frametimeline" } }\n');
+export function minimalBinary(){
+  // Official TraceConfig proto field numbers: buffers=1, data_sources=2,
+  // duration_ms=3; BufferConfig size_kb=1, fill_policy=4 (RING_BUFFER=1);
+  // DataSource.config=1; DataSourceConfig.name=1.
+  const varint=n=>{
+    const out=[];
+    do{out.push((n&127)|(n>127?128:0));n>>>=7;}while(n);
+    return Buffer.from(out);
+  };
+  const numeric=(tag,value)=>Buffer.concat([varint(tag*8),varint(value)]);
+  const wrapped=(tag,value)=>Buffer.concat([varint(tag*8+2),varint(value.length),value]);
+  const name=Buffer.from("android.surfaceflinger.frametimeline");
+  return Buffer.concat([wrapped(1,Buffer.concat([numeric(1,16384),numeric(4,1)])),
+    wrapped(2,wrapped(1,wrapped(1,name))),numeric(3,7000)]);
 }
 
 function smoke(){
@@ -59,36 +77,51 @@ function smoke(){
     receipt.sourceAdvertised=producers.kind==="exit-ok"&&/\bandroid\.surfaceflinger\.frametimeline\b/.test(producers.stdout);
     receipt.sourceQueryKind=producers.kind;
     if(!receipt.sourceAdvertised)return 1;
-    const run=(type,bytes)=>{
+    const run=(type,bytes,{binary=false,stdin=false}={})=>{
       const local=join(scratch,type+".pbtxt");
       const outcome={type,configDigest:hash(bytes),stage:"private-config-staging"};
       receipt.probes.push(outcome);
       writeFileSync(local,bytes,{mode:0o600});
       const pushed=runAdb(["push",local,remoteConfig],12_000);
-      if(pushed.kind!=="exit-ok"){outcome.command=pushed.kind;return false;}
+      if(pushed.kind!=="exit-ok"){outcome.command=pushed.kind;return outcome;}
+      outcome.stage="verify-device-readable";
+      const device=value("shell","sha256sum",remoteConfig).split(/\s+/)[0];
+      const size=value("shell","wc -c < "+remoteConfig);
+      outcome.deviceBytesMatch=device===hash(bytes)&&/^\d+$/.test(size)&&Number(size)===bytes.length;
+      if(!outcome.deviceBytesMatch)return outcome;
       outcome.stage="stock-run";
-      // Match the exact failed A390 command/config path class. Open the
-      // config as stdin from adb shell; keep the trace on this emulator.
-      const traced=runAdb(["shell","perfetto --txt -c - -o "+remoteTrace+" < "+remoteConfig],14_000);
+      const command="perfetto"+(binary?"":" --txt")+" -c - -o "+remoteTrace;
+      const traced=stdin?runAdb(["shell","-T",command],14_000,32*1024,bytes):
+        runAdb(["shell",command+" < "+remoteConfig],14_000);
       outcome.command=traced.kind;
       if(traced.kind!=="exit-ok"){
         outcome.diagnosis=classifyStockError(traced.stderr+"\n"+traced.stdout);
-        return false;
+        return outcome;
       }
       outcome.stage="nonempty-trace-container";
-      const size=value("shell","wc -c < "+remoteTrace);
-      outcome.nonemptyTrace=/^\d{1,8}$/.test(size)&&Number(size)>256&&Number(size)<20*1024*1024;
-      return outcome.nonemptyTrace;
+      const traceSize=value("shell","wc -c < "+remoteTrace);
+      outcome.nonemptyTrace=/^\d{1,8}$/.test(traceSize)&&Number(traceSize)>256&&Number(traceSize)<20*1024*1024;
+      return outcome;
     };
-    receipt.stage="exact-config";
-    const exact=readFileSync("qa/native/gradebook-perfetto.pbtxt");
-    assert.ok(exact.length>20&&exact.length<4096);
-    if(run("exact-gradebook-trace-config-no-app",exact)){receipt.stage="stock-command-available";return 0;}
-    receipt.stage="frametimeline-only-control";
-    if(runAdb(["shell","rm","-f",remoteConfig,remoteTrace],5000).kind!=="exit-ok")return 1;
-    // One stock-only control isolates the combined ftrace/config path; it
-    // cannot satisfy the signed workload or a compositor attribution.
-    run("frametimeline-only-no-app",Buffer.from('buffers { size_kb: 16384 fill_policy: RING_BUFFER }\nduration_ms: 7000\ndata_sources { config { name: "android.surfaceflinger.frametimeline" } }\n'));
+    receipt.stage="stock-text-transport-control";
+    const text=run("frametimeline-text-remote-redirect",minimalText);
+    if(text.nonemptyTrace){receipt.stage="stock-text-command-available";return 0;}
+    const reset=()=>runAdb(["shell","rm","-f",remoteConfig,remoteTrace],5000).kind==="exit-ok";
+    // A readable byte-identical file reported empty by Perfetto justifies
+    // trying documented host stdin (no PTY), with identical bytes and flags.
+    if(!text.deviceBytesMatch)return 1;
+    let known=text;
+    if(text.diagnosis==="config-empty"&&reset()){
+      receipt.stage="stock-text-host-stdin-control";
+      known=run("frametimeline-text-host-stdin",minimalText,{stdin:true});
+      if(known.nonemptyTrace){receipt.stage="stock-host-stdin-available";return 0;}
+    }
+    // Binary is relevant only when the text parser rejected nonempty
+    // expected input. Keep the failed transport's command and all fields.
+    if(!known.deviceBytesMatch||known.diagnosis!=="config-invalid"||!reset())return 1;
+    receipt.stage="stock-binary-equivalent-control";
+    const wire=run("frametimeline-binary-equivalent",minimalBinary(),{binary:true,stdin:known!==text});
+    if(wire.nonemptyTrace){receipt.stage="stock-binary-only-available";return 0;}
     return 1;
   }catch{
     // Do not leak assert inputs or exception details onto the runner.
