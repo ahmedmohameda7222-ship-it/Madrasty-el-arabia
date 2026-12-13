@@ -6,7 +6,7 @@
 
 - **Stage:** B — static design-to-source comparison and correction only.
 - **Base:** `825fa909490c239b0f228caf82fd19c29b9809ef`; initial HEAD has this progress document only. On resumption verify actual current branch/HEAD, uncommitted changes, last row/evidence and next owner; continue from current branch, never from an old detached SHA.
-- **Next:** expand admin class monitor and timetable modes, remaining standalone/recovery and identity entry crosswalk; continue D01 effective palette/typography and D04–D22 page-specific predicates. Staff/import remain partial.
+- **Next:** bind remaining standalone/recovery and identity entry crosswalk; continue D01 effective palette/typography and D04–D22 page-specific predicates. Staff/import remain partial.
 - **Static completion:** named page denominator not yet bound. Completed named pages: 0 certified on this new baseline. No percentage claim until actual inventory is bound. This is a new audit's evidence count, NOT a claim that existing implementation has no compliant code.
 - **Declaration binding queue:** 51 Web declarations (48 actual page.tsx files, 3 shell/layout/loading declarations), 43 Android WorkspacePage declarations, 14 root seeds. These are navigation/source crosswalks, NOT the named-page denominator. Bind actual reachable page/child/editor/overlay modes and public, auth, recovery, offline surfaces; do not count redirects/wrappers, repeated state/profile seeds or theoretical routes as pages.
 - **Prior evidence:** [merged PR #51](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/pull/51); original immutable [old recovery notes](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/a7b1478fe606916c34441cae99c4b668a3213dbd/docs/execution/v3-static-ui-progress.md) are optional lookup ONLY if relevant; do not load in full or replay their detached corrections blindly. Never inherit pass claims without current source verification. Older acceptance map and archived ledgers are not the live queue.
@@ -144,7 +144,9 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-news-create` — News creation editor — `SchoolPublishing.tsx:122,151–152,172`; canWrite/new — PARTIAL (mode binding only).
 - [ ] `P-W-news-edit` — News editing — `SchoolPublishing.tsx:154–158`; selected and record.canEdit — PARTIAL (mode binding only).
 - [ ] `P-W-notifications` — Notification center — WR-041: NotificationCenter; authenticated; selected notice mode pending — UNREVIEWED.
-- [ ] `P-W-oversight` — Class monitor — WR-042: AdminClassMonitor; admin attendance+academics — UNREVIEWED.
+- [ ] `P-W-oversight` — Class monitor — class list — AdminClassMonitor.tsx:263–316; no classId; year/search/date filter states; WR-042 admin attendance+academics gate — PARTIAL (mode binding only).
+- [ ] `P-W-oversight-class` — Class monitor — class dashboard — AdminClassMonitor.tsx:107–205,319–324; classId selected; seven section tabs are regions — PARTIAL (mode binding only).
+- [ ] `P-W-oversight-student` — Class monitor — student profile — AdminClassMonitor.tsx:207–262,317–319; studentId selected; read-only attendance/exams/homework/activity/evaluation panels — PARTIAL (mode binding only).
 - [ ] `P-W-receipts` — Payment history/reconciliation — Reconciliation.tsx; list without selected receipt, authorized filters/record payment link — PARTIAL (mode binding only).
 - [ ] `P-W-cashbook` — Cashbook — WR-043: Cashbook view=cashbook; finance read/post — UNREVIEWED.
 - [ ] `P-W-receipt-detail` — Receipt document — ReceiptDetails.tsx:19–65,78–214; staff/guardian document, staff inline correction/refund/history by canPost — PARTIAL (mode binding only).
@@ -153,7 +155,12 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-report` — Academic report — AcademicReport.tsx:47–90; teacher period/pupil search and report, guardian year selection; source links and filter states belong to same report — PARTIAL (mode binding only).
 - [ ] `P-W-stop-reviews` — Stop financial review queue — StopReview.tsx:21–43; no review ID, staff filter/list — PARTIAL (mode binding only).
 - [ ] `P-W-stop-review-detail` — Stop financial review detail — StopReview.tsx:44–158; selected review, inline refund/resolution preview/confirm gated by rights — PARTIAL (mode binding only).
-- [ ] `P-W-timetable` — Timetable — WR-047: Timetable; all; editor modes pending — UNREVIEWED.
+- [ ] `P-W-timetable` — Timetable — admin class picker — Timetable.tsx:129–151; admin without classId; WR-047 school.manage or academics.supervise — PARTIAL (mode binding only).
+- [ ] `P-W-timetable-admin-week` — Timetable — admin class week — Timetable.tsx:157–192; classId selected; week/date filters are states — PARTIAL (mode binding only).
+- [ ] `P-W-timetable-teacher` — Timetable — teacher week — Timetable.tsx:36–76,157–192; no admin editor or child picker — PARTIAL (mode binding only).
+- [ ] `P-W-timetable-guardian` — Timetable — guardian child week — Timetable.tsx:59–75,153–192; authorized child scope/date sheet — PARTIAL (mode binding only).
+- [ ] `P-W-timetable-build` — Timetable — admin build editor — Timetable.tsx:180–188; TimetableEditor.tsx:34–250; no initial slot, queue/review/save regions — PARTIAL (mode binding only).
+- [ ] `P-W-timetable-edit` — Timetable — admin occurrence editor — Timetable.tsx:180–188; TimetableEditor.tsx:34–250; initial slot/date, single/future scope and cancel confirmation; rooms editor is inline region — PARTIAL (mode binding only).
 - [ ] `P-W-updates` — Communication feed — WR-048: CommunicationFeed; authenticated — UNREVIEWED.
 - [ ] `P-W-import` — Family import wizard — WR-049 FamilyImport.tsx:80–279; stage 1 file/resume, 2 mapping, 3 review/row decisions, 4 receipt; one task with four stages; existing invitations destination. D04/CR-13 pending-slot slice corrected — PARTIAL (mode binding only).
 
@@ -219,7 +226,9 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-A-child-attendance` — Child attendance history — AD-026: AttendanceHistoryScreen child!=null; guardian — UNREVIEWED.
 - [ ] `P-A-offline-attendance` — Offline attendance — AD-027: OfflineAttendanceScreen + IdentityScreen offlineOnly; single screen, online/offline entry variants — UNREVIEWED.
 - [ ] `P-A-excuse` — Child excuse — AD-028: FamilyExcuseScreen; guardian — UNREVIEWED.
-- [ ] `P-A-oversight` — Class monitor — AD-029: AdminClassMonitorScreen; monitor; legacy admin academics mapped here — UNREVIEWED.
+- [ ] `P-A-oversight` — Class monitor — class list — AdminClassMonitorScreen.kt:94–185; no classroom; year/search; SchoolWorkspace.kt:441,467,603 legacy admin dispatch — PARTIAL (mode binding only).
+- [ ] `P-A-oversight-class` — Class monitor — class dashboard — AdminClassMonitorScreen.kt:136–152; classroom selected; section tabs are regions — PARTIAL (mode binding only).
+- [ ] `P-A-oversight-student` — Class monitor — student profile — AdminClassMonitorScreen.kt:128–135; student selected; pupil section tabs are regions — PARTIAL (mode binding only).
 - [ ] `P-A-curriculum` — Teacher curriculum catalog and lesson list — CurriculumScreen.kt:94–231; subject/offering scope, create lesson task (canPlan); admin-only legacy subject edit not counted without a reachable entry — PARTIAL (mode binding only).
 - [ ] `P-A-curriculum-guardian` — Guardian subject overview — CurriculumScreen.kt:113–158; child/enrollment scope — PARTIAL (mode binding only).
 - [ ] `P-A-curriculum-history` — Guardian subject lesson history — selected offering; existing back action and list — PARTIAL (mode binding only).
@@ -236,7 +245,12 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-A-evaluation-detail` — Evaluation detail — EvaluationScreen.kt:236–322; selected record, inline draft/edit/publish/correct/history regions gated by rights — PARTIAL (mode binding only).
 - [ ] `P-A-exams` — Exam list — ExamScreen.kt:82–151; teacher/guardian, groups and create task (canPlan) — PARTIAL (mode binding only).
 - [ ] `P-A-exam-detail` — Exam detail — ExamScreen.kt:154–192; selected record, guardian result, inline schedule edit/review and marks roster (ExamMarksScreen.kt) — PARTIAL (mode binding only).
-- [ ] `P-A-timetable` — Timetable — AD-037: TimetableScreen; authorized; editor pending — UNREVIEWED.
+- [ ] `P-A-timetable` — Timetable — admin class picker — TimetableScreen.kt:175–205; no classId; SchoolWorkspace.kt:475,750 gate/dispatch — PARTIAL (mode binding only).
+- [ ] `P-A-timetable-admin-week` — Timetable — admin class week — TimetableScreen.kt:207–278; selected class, date/week filters — PARTIAL (mode binding only).
+- [ ] `P-A-timetable-teacher` — Timetable — teacher week — TimetableScreen.kt:138–175,207–278; no admin editor or child picker — PARTIAL (mode binding only).
+- [ ] `P-A-timetable-guardian` — Timetable — guardian child week — TimetableScreen.kt:138–185,207–278; authorized child scope — PARTIAL (mode binding only).
+- [ ] `P-A-timetable-build` — Timetable — admin build editor — TimetableScreen.kt:247–255; TimetableEditor.kt:39–267; no slot, queue/review/save regions — PARTIAL (mode binding only).
+- [ ] `P-A-timetable-edit` — Timetable — admin occurrence editor — TimetableScreen.kt:255–270; TimetableEditor.kt:39–267; slot and date, scope/cancel regions; RoomsEditor inline at 268–297 — PARTIAL (mode binding only).
 - [ ] `P-A-invitations` — Guardian invitations — AD-038: GuardianInvitationsScreen; students; batch modes pending — UNREVIEWED.
 - [ ] `P-A-import` — Family import wizard — AD-039 ImportScreen.kt:72–265; stages 1–4, saved-job resume, file picker, mapping, review/row decisions, receipt/invitations; one task. Existing SchoolStepCaption, SchoolToggleRow, SchoolSubmit calls identified — PARTIAL (mode binding only).
 - [ ] `P-A-assignments` — Class assignment workspace — AD-040 StaffAssignmentsScreen.kt:70–168,399–539; assigning=true, existing year/class, dated assignments and replacement/end/revoke/substitute — PARTIAL (mode binding only).
@@ -375,6 +389,8 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] A-ROOT-more — verify actual permitted persona(s), root content, conditional modes and owner(s)
 
 ## Latest checkpoint
+
+- 2026-12-14: class monitor and timetable source branches bound at `1a8456d0c72c005edb2d4d2fae39dbf569f71fcc`: three monitor views per platform (class list, dashboard, pupil profile); six timetable modes per platform (admin picker/week/build/occurrence edit, teacher week, guardian week). Section tabs, scopes, queue/review/cancel/date and inline rooms editing remain regions. Admin oversight and timetable route capability gates read on Web and native workspace; legacy academic admin redirects not counted again. Provisional 106 Web + 105 Android unique named rows; zero certified. D04/CR-13/D19 STATIC_FIXED: Web TimetableEditor preview requests POST /school/timetable/preview for validation only, not a save; switched preview NativeButton busy status from common.pending to common.loading (RED 1/GREEN 1); save/cancel status and request/operation lock unchanged. Android SchoolSubmit has a reserved slot but uses default pending copy; remains open. No compile/render/runtime acceptance. Evidence at containing commit.
 
 - 2026-12-14: D04/CR-13/D19 read-action status correction at `a28aef535a10a91d09177b92cb03e8f24c2747a5`. Six pagination callsites in academic `shared.tsx`, `Curriculum.tsx` (2), `TeachingActivity.tsx`, `Families.tsx`, `FamilyGroups.tsx` incorrectly announced saving; switched only those existing NativeButton busyLabel values to dictionary.loading (existing Arabic/German loading strings). JS predicate on NativeButton lines containing the actual more handler: RED 6 pending, GREEN 0 pending / 6 loading; exactly six lines changed; saving actions untouched. No new strings, handlers, workflow or runtime claim. Inventory unchanged: 99 Web + 98 Android provisional, zero certified. Evidence at containing commit.
 

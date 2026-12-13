@@ -229,7 +229,7 @@ export function TimetableEditor({locale,initial,occurrenceDate,initialClass,init
         </div>}
       </li>)}</ul>
       <NativeActionGroup className={css.editorActions}>
-        <NativeButton disabled={busy} busy={busyKind==="preview"} busyLabel={common.pending} onClick={()=>void operation(preview)}>{text.preview}</NativeButton>
+        <NativeButton disabled={busy} busy={busyKind==="preview"} busyLabel={common.loading} onClick={()=>void operation(preview)}>{text.preview}</NativeButton>
         {reviewed?.canSave&&<NativeButton variant="primary" disabled={busy} busy={busyKind==="save"} busyLabel={common.pending} onClick={()=>void operation(save)}>{text.save}</NativeButton>}
       </NativeActionGroup>
       {reviewed?.canSave&&<p role="status" className={css.success}>{text.available}</p>}
