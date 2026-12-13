@@ -517,6 +517,18 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/news-dirty-confirmation-${adapter}-${locale}.png`),
     }],{trace:'off'})],
   ])),
+  ...Object.fromEntries([['ios','webkit','wi'],['android','chromium','wa']].map(([adapter,engine,profile])=>[
+    'receipt-reversal-unapply-'+adapter,lane(engine,[{
+      ...run('ui-receipt-reversal-unapply.spec.ts',undefined,{QA_V3_RECEIPT_UNAPPLY_ADAPTER:adapter},'off'),
+      requiredPngs:['returned','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-unapply-${profile}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit','wi'],['web','chromium','wd']].map(([adapter,engine,profile])=>[
+    'receipt-partial-refund-held-'+adapter,lane(engine,[{
+      ...run('ui-receipt-partial-refund-held.spec.ts',undefined,{QA_V3_RECEIPT_PARTIAL_REFUND_ADAPTER:adapter},'off'),
+      requiredPngs:['closed','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-partial-refund-${profile}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
   'receipt-reversal-unapply-web':lane('chromium',[{
     ...run('ui-receipt-reversal-unapply.spec.ts',undefined,{},'off'),
     requiredPngs:['returned','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-unapply-wd-'+stage+'.png'),

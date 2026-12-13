@@ -307,6 +307,8 @@ export function androidMatrix(kind){
   if(kind==='native-calendar-day-label-font')return {include:[320,390].flatMap(width=>[100,200].map(scale=>({
     width,journey:optionalNativeJourneys.calendarDayActionLabel,variant:'calendar-day-font-'+scale,
   })))};
+  if(kind==='native-header-and-unapply-retest')return {include:[320,390].flatMap(width=>
+    [optionalNativeJourneys.headerNoticeExact,optionalNativeJourneys.receiptUnapply].map(journey=>({width,journey})))};
   if(kind==='native-header-and-receipt-correction')return {include:[
     ...[320,390].flatMap(width=>[optionalNativeJourneys.headerNoticeExact,optionalNativeJourneys.receiptUnapply].map(journey=>({width,journey}))),
     {width:320,journey:optionalNativeJourneys.receiptPartialRefund},

@@ -61,10 +61,10 @@ if(nativeG5){
   if(event==="push"){
     const input=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
     assert.equal(input.after,process.env.GITHUB_SHA);
-    assert.ok(["V3_ANDROID_G5_NUMERIC_AND_NEWS","V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE","V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390","V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320","V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY","V3_WEB_G5_NATIVE_REAL_IME_SETUP","V3_ANDROID_G5_RAW_FOUR_TRIALS","V3_ANDROID_G5_RAW_FOUR_TRIALS_320","V3_ANDROID_G5_PRESENTED_CAPABILITY_390","V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY"].includes(input.head_commit?.message));
+    assert.ok(["V3_ANDROID_G5_NUMERIC_AND_NEWS","V3_ANDROID_G5_COLD_GRADE_IME_AND_KNOWN_VOICE","V3_WEB_PROFILE_HOMEWORK_AND_G5_COLD_390","V3_WEB_VOICE_PHASE_IMPORT_AND_G5_LABEL_320","V3_WEB_GRADEBOOK_NUMERIC_PROFILES_AND_NATIVE_G5_RECOVERY","V3_WEB_G5_NATIVE_REAL_IME_SETUP","V3_ANDROID_G5_RAW_FOUR_TRIALS","V3_ANDROID_G5_RAW_FOUR_TRIALS_320","V3_ANDROID_G5_PRESENTED_CAPABILITY_390","V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY","V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS"].includes(input.head_commit?.message));
     assert.equal(mode==="raw-four-trial",["V3_ANDROID_G5_RAW_FOUR_TRIALS","V3_ANDROID_G5_RAW_FOUR_TRIALS_320","V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY"].includes(input.head_commit?.message));
     if(["V3_ANDROID_G5_RAW_FOUR_TRIALS_320","V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY"].includes(input.head_commit?.message))assert.equal(process.env.QA_NATIVE_WIDTH_DP,"320");
-    assert.equal(mode==="presented-capability",input.head_commit?.message==="V3_ANDROID_G5_PRESENTED_CAPABILITY_390");
+    assert.equal(mode==="presented-capability",["V3_ANDROID_G5_PRESENTED_CAPABILITY_390","V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS"].includes(input.head_commit?.message));
     if(mode==="presented-capability")assert.equal(process.env.QA_NATIVE_WIDTH_DP,"390");
   }
 }
@@ -158,6 +158,12 @@ const receiptRefundFile=stage=>{
   return "files/native-qa-receipt-"+(receiptUnapply?"unapply-":"refund-")+stage;
 };
 const receiptRefundMarked=stage=>qaShell("test -f "+receiptRefundFile(stage)).then(()=>true,()=>false);
+const nativeHeaderNotice=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.headerNoticeExact;
+let nativeBellWatch=false;
+const nativeBellRealReads=[];
+const observeHeaderNotice=nativeHeaderNotice?({method,url,status})=>{
+  if(nativeBellWatch&&method==="POST"&&url==="/api/v1/notifications/read-all")nativeBellRealReads.push(status);
+}:undefined;
 const nativeCredentialSecurity=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.adminCredentialSecurity;
 let credentialWatch=false;
 const credentialGrant=[],credentialSession=[];
@@ -1048,7 +1054,7 @@ try{
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
     beforeForward:forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    observeStatus:observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??receiptRefundGate?.observeCompletedDelivery,
@@ -1341,6 +1347,7 @@ try{
     if(attendanceNumericGate)await qaShell("rm -f "+attendanceNumericFiles.join(" "));
     if(bankPasswordGate)bankPasswordGate.arm();
     credentialWatch=nativeCredentialSecurity;
+    nativeBellWatch=nativeHeaderNotice;
     if(receiptRefundGate)await qaShell("rm -f "+receiptRefundStages.map(receiptRefundFile).join(" "));
     if(attendanceSaveGate)await qaShell("rm -f "+attendanceSaveStages.map(attendanceSaveFile).join(" "));
     if(numericGate)await qaShell("rm -f "+numericFiles.join(" "));
@@ -1585,6 +1592,10 @@ try{
           assert.ok(await hasNewsMark("committed-held")&&await hasNewsMark("deliver"));
           console.log("Verified signed Admin schoolwide News through provider confirmation held before UI delivery.");
         }else console.log("Verified real class News: one draft, identical explicit retry, one confirmed publication and no duplicate row.");
+      }
+      if(nativeHeaderNotice){
+        assert.deepEqual(nativeBellRealReads,[200],"Existing Android Bell Mark All must send exactly one authorized real POST");
+        console.log("Verified signed Native header bell real 100/99/1/0 and one Mark All provider confirmation.");
       }
       if(nativeCredentialSecurity){
         assert.deepEqual(credentialGrant,[200],"Expected exactly one real signed Admin password grant");

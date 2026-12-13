@@ -61,14 +61,22 @@ class NativeReceiptUnapplyTest {
         }
         fun visible(match:SemanticsMatcher):SemanticsNodeInteraction{
             val found=node(match)
-            if(!found.isDisplayed())found.performScrollTo()
+            if(!found.isDisplayed()){
+                // The same vertical Receipt owner replaces editor content
+                // with a shorter local review at the moment of this scroll.
+                // Recheck the exact mounted target against the settled layout.
+                found.performScrollTo()
+                compose.waitForIdle()
+                if(!found.isDisplayed())found.performScrollTo()
+                compose.waitUntil(4_000){found.isDisplayed()}
+            }
             return found.assertIsDisplayed()
         }
         fun text(value:String)=hasText(value,substring=false)
         fun action(value:String)=hasClickAction() and text(value)
         fun tap(value:String)=visible(action(value)).assertIsEnabled().performTouchInput{click()}
-        fun capture(stage:String,match:SemanticsMatcher){
-            val bitmap=visible(match).captureToImage().asAndroidBitmap()
+        fun capture(stage:String,target:SemanticsNodeInteraction){
+            val bitmap=target.assertIsDisplayed().captureToImage().asAndroidBitmap()
             val resolver=context.contentResolver
             val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
                 put(MediaStore.MediaColumns.DISPLAY_NAME,"admin-de-receipt-unapply-"+stage+".png")
@@ -81,6 +89,7 @@ class NativeReceiptUnapplyTest {
                 resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
             }finally{bitmap.recycle()}
         }
+        fun capture(stage:String,match:SemanticsMatcher)=capture(stage,visible(match))
         var phase="setup"
         try{
             compose.setContent{InterfaceLanguageProvider("de",{}){
@@ -117,13 +126,20 @@ class NativeReceiptUnapplyTest {
                     it.text.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"")==line
                 }
             }
-            fun realReview(){
+            fun realReview(run:String){
+                phase="$run-open-preview"
                 tap("Vorschau")
+                phase="$run-prior-balance"
                 visible(amount("Offen vorher · 0.00 EUR"))
+                phase="$run-reopened-balance"
                 visible(amount("Offen nachher · 45.00 EUR"))
+                phase="$run-remaining-allocation"
                 visible(amount("Verfügbar für Zuordnung · 45.00 EUR"))
+                phase="$run-no-payout"
                 visible(refundNotice)
+                phase="$run-exact-reason"
                 visible(text(de.madrasty.app.ui.isolate(expectedReason)))
+                phase="$run-confirm-available"
                 visible(text(confirm)).assertIsEnabled()
                 compose.onAllNodes(text(success)).assertCountEquals(0)
             }
@@ -133,16 +149,19 @@ class NativeReceiptUnapplyTest {
             visible(namedAllocation).assertIsSelected()
             visible(reason).performTextReplacement(expectedReason)
             visible(reason).assertTextContains(expectedReason)
-            phase="preview-and-edit-without-write"
-            realReview()
+            realReview("first")
+            phase="return-from-preview"
             tap(edit)
+            phase="returned-retains-reason"
             visible(reason).assertTextContains(expectedReason)
+            phase="returned-retains-allocation"
             visible(namedAllocation).assertIsSelected()
             compose.onAllNodes(text(confirm)).assertCountEquals(0)
             assertTrue(original.toString()==read(rpath).toString())
             assertTrue(initialInvoice.toString()==read(ipath).toString())
+            phase="returned-capture"
             capture("returned",reason)
-            realReview()
+            realReview("second")
             phase="real-confirm-and-held-result"
             mark("armed")
             tap(confirm)
@@ -181,7 +200,14 @@ class NativeReceiptUnapplyTest {
             compose.onAllNodes(text(success)).assertCountEquals(0)
             mark("release")
             phase="corrected-after-real-delivery"
-            capture("confirmed",text(success))
+            // The refreshed receipt renders this same localized text in
+            // two *different* owners: first the top completion notice, then
+            // the unchanged receipt document's reversed-allocation fact.
+            val outcome=compose.onAllNodes(text(success))
+            compose.waitUntil(20_000){outcome.fetchSemanticsNodes().size==2}
+            val completion=outcome.onFirst()
+            completion.performScrollTo().assertIsDisplayed()
+            capture("confirmed",completion)
             compose.onAllNodes(text(confirm)).assertCountEquals(0)
             compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Receipts(receiptId),navigation.page)}
             mark("verified")

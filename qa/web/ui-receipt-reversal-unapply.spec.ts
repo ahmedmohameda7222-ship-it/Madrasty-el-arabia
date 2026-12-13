@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
-import {expect,test} from "@playwright/test";
+import {expect,test,type Locator} from "@playwright/test";
 import {invoiceDetail,invoicePreview,invoiceBatch} from "../../packages/contracts/src/finance/invoices";
 import {receiptDetail,receiptMutation,receiptReversalInput} from "../../packages/contracts/src/finance/receipts";
 import {setUpCalendar} from "../fixtures/calendar";
@@ -10,12 +10,15 @@ import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
 
-const adapter="web";
+const adapter=process.env.QA_V3_RECEIPT_UNAPPLY_ADAPTER??"web";
+if(!["ios","android","web"].includes(adapter))throw Error("Unknown synthetic Receipt browser adapter");
+const profile=adapter==="ios"?"wi":adapter==="android"?"wa":"wd";
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block",trace:"off"});
 function barrier(){let proceed!:()=>void; const wait=new Promise<void>(resolve=>{proceed=resolve;});return {proceed,wait};}
-test("UI-T06-10 signed desktop receipt correction can return from review and commits one exact authorized unapply",async({page,context,browserName})=>{
+test(adapter==="web"?"UI-T06-10 signed desktop receipt correction can return from review and commits one exact authorized unapply":`UI-T06-10 signed ${profile} receipt correction can return from review and commits one exact authorized unapply`,async({page,context,browserName})=>{
   test.setTimeout(110_000);
-  expect(browserName).toBe("chromium");
+  expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
+  const activate=(control:Locator)=>adapter==="web"?control.click():control.tap();
   const school=schoolFixtures();
   const upstream=barrier(),delivery=barrier();
   try{
@@ -108,22 +111,23 @@ test("UI-T06-10 signed desktop receipt correction can return from review and com
       await expect(review.getByText(reason,{exact:true})).toBeVisible();
       await expect(button).toBeEnabled();
     }
-    await opener.click();
-    await start.click();
+    await activate(opener);
+    await activate(start);
     await expect(checkbox).not.toBeChecked();
-    await checkbox.check();
+    if(adapter==="web")await checkbox.check();else await checkbox.tap();
+    await expect(checkbox).toBeChecked();
     await explanation.fill(reason);
     const previewButton=form.getByRole("button",{name:"Prüfen",exact:true});
-    await previewButton.click();
+    await activate(previewButton);
     await checkReview();
     const files:{path:string;sha256:string}[]=[];
     const capture=async(tag:string)=>{
-      const filename=`qa-artifacts/ui-after/receipt-unapply-wd-${tag}.png`;
+      const filename=`qa-artifacts/ui-after/receipt-unapply-${profile}-${tag}.png`;
       await mkdir("qa-artifacts/ui-after",{recursive:true});
       const b=await page.screenshot({path:filename,animations:"disabled"});
       files.push({path:filename,sha256:createHash("sha256").update(b).digest("hex")});
     };
-    await review.getByRole("button",{name:"Bearbeiten",exact:true}).click();
+    await activate(review.getByRole("button",{name:"Bearbeiten",exact:true}));
     await expect(review).toHaveCount(0);
     await expect(checkbox).toBeChecked();
     await expect(explanation).toHaveValue(reason);
@@ -131,9 +135,9 @@ test("UI-T06-10 signed desktop receipt correction can return from review and com
     expect(await readReceipt()).toEqual(before);
     expect(await readInvoice()).toEqual(paid);
     await capture("returned");
-    await previewButton.click();
+    await activate(previewButton);
     await checkReview();
-    await button.click();
+    await activate(button);
     await expect.poll(()=>writes.length,{timeout:10_000}).toBe(1);
     await intent.wait;
     expect(requestMatches).toBe(true);
@@ -142,7 +146,7 @@ test("UI-T06-10 signed desktop receipt correction can return from review and com
     const b=(await button.boundingBox())!;
     const p={x:b.x+b.width/2,y:b.y+b.height/2};
     expect(await button.evaluate((el,p)=>el.contains(document.elementFromPoint(p.x,p.y)),p)).toBe(true);
-    await page.mouse.click(p.x,p.y);
+    if(adapter==="web")await page.mouse.click(p.x,p.y);else await page.touchscreen.tap(p.x,p.y);
     expect(writes).toEqual(["POST "+exact]);
     expect(await readReceipt()).toEqual(before);
     expect(await readInvoice()).toEqual(paid);
@@ -176,7 +180,7 @@ test("UI-T06-10 signed desktop receipt correction can return from review and com
     expect(writes).toEqual(["POST "+exact]);
     await capture("confirmed");
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
-    await writeFile("qa-artifacts/ui-manifests/receipt-unapply-wd.json",JSON.stringify({
+    await writeFile(`qa-artifacts/ui-manifests/receipt-unapply-${profile}.json`,JSON.stringify({
       candidate:process.env.GITHUB_SHA??null,caseId:"UI-T06-10",owner:"WF-040",adapter,fixture:school.run,
       returnFromReviewWrites:0,mutations:1,exactPayload:true,upstreamStatus:201,invoiceBalanceMinor:4500,
       noSuccessBeforeDelivery:true,originalReceiptRetained:true,revisionIncrement:1,

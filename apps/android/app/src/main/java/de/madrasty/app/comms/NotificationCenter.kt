@@ -182,7 +182,7 @@ internal fun NotificationCenter(
             FilterChip(!onlyUnread,onClick={onlyUnread=false},label={Text(stringResource(R.string.notices_all))})
             FilterChip(onlyUnread,onClick={onlyUnread=true},label={Text(stringResource(R.string.notices_unread))})
             Submit(true,R.string.comms_mark_all,success=null){
-                model.noticeObject("/notifications/read-all",method="POST")
+                model.noticeObject("/notifications/read-all",JSONObject(),method="POST")
                 refresh++
                 signalNoticeChanged()
             }

@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
-import {expect,test} from "@playwright/test";
+import {expect,test,type Locator} from "@playwright/test";
 import {invoiceDetail,invoicePreview,invoiceBatch} from "../../packages/contracts/src/finance/invoices";
 import {receiptDetail,receiptMutation,receiptRefundInput,receiptRefundResult} from "../../packages/contracts/src/finance/receipts";
 import {setUpCalendar} from "../fixtures/calendar";
@@ -10,12 +10,15 @@ import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
 
-const adapter="android";
+const adapter=process.env.QA_V3_RECEIPT_PARTIAL_REFUND_ADAPTER??"android";
+if(!["ios","android","web"].includes(adapter))throw Error("Unknown synthetic Receipt browser adapter");
+const profile=adapter==="ios"?"wi":adapter==="android"?"wa":"wd";
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block",trace:"off"});
 function barrier(){let proceed!:()=>void; const wait=new Promise<void>(resolve=>{proceed=resolve;});return {proceed,wait};}
-test("UI-T06-10 signed Android Web cash refund can close unsubmitted and confirms one exact partial refund",async({page,context,browserName})=>{
+test(adapter==="android"?"UI-T06-10 signed Android Web cash refund can close unsubmitted and confirms one exact partial refund":`UI-T06-10 signed ${profile} cash refund can close unsubmitted and confirms one exact partial refund`,async({page,context,browserName})=>{
   test.setTimeout(110_000);
-  expect(browserName).toBe("chromium");
+  expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
+  const activate=(control:Locator)=>adapter==="web"?control.click():control.tap();
   const school=schoolFixtures();
   const upstream=barrier(),delivery=barrier();
   try{
@@ -98,7 +101,7 @@ test("UI-T06-10 signed Android Web cash refund can close unsubmitted and confirm
     const button=form.getByRole("button",{name:"Erstattung bestätigen",exact:true});
     const success=page.getByRole("status").filter({hasText:/^Erstattung erfasst$/});
     async function stage(){
-      await opener.tap();
+      await activate(opener);
       await expect(form.getByRole("combobox",{name:"Rechnung",exact:true})).toHaveValue(allocation.id);
       await expect(form.getByLabel("Erstattungsdatum",{exact:true})).toHaveValue(schoolClock.day);
       await amount.fill("1.00");
@@ -107,20 +110,20 @@ test("UI-T06-10 signed Android Web cash refund can close unsubmitted and confirm
     }
     const files:{path:string;sha256:string}[]=[];
     const capture=async(tag:string)=>{
-      const filename=`qa-artifacts/ui-after/receipt-partial-refund-wa-${tag}.png`;
+      const filename=`qa-artifacts/ui-after/receipt-partial-refund-${profile}-${tag}.png`;
       await mkdir("qa-artifacts/ui-after",{recursive:true});
       const b=await page.screenshot({path:filename,animations:"disabled"});
       files.push({path:filename,sha256:createHash("sha256").update(b).digest("hex")});
     };
     await stage();
-    await opener.tap();
+    await activate(opener);
     await expect(form).toHaveCount(0);
     expect(writes).toEqual([]);
     expect(await readReceipt()).toEqual(before);
     expect(await readInvoice()).toEqual(paid);
     await capture("closed");
     await stage();
-    await button.tap();
+    await activate(button);
     await expect.poll(()=>writes.length,{timeout:10_000}).toBe(1);
     await intent.wait;
     expect(requestMatches).toBe(true);
@@ -129,7 +132,7 @@ test("UI-T06-10 signed Android Web cash refund can close unsubmitted and confirm
     const b=(await button.boundingBox())!;
     const p={x:b.x+b.width/2,y:b.y+b.height/2};
     expect(await button.evaluate((el,p)=>el.contains(document.elementFromPoint(p.x,p.y)),p)).toBe(true);
-    await page.touchscreen.tap(p.x,p.y);
+    if(adapter==="web")await page.mouse.click(p.x,p.y);else await page.touchscreen.tap(p.x,p.y);
     expect(writes).toEqual(["POST "+exact]);
     expect(await readReceipt()).toEqual(before);
     expect(await readInvoice()).toEqual(paid);
@@ -167,7 +170,7 @@ test("UI-T06-10 signed Android Web cash refund can close unsubmitted and confirm
     expect(writes).toEqual(["POST "+exact]);
     await capture("confirmed");
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
-    await writeFile("qa-artifacts/ui-manifests/receipt-partial-refund-wa.json",JSON.stringify({
+    await writeFile(`qa-artifacts/ui-manifests/receipt-partial-refund-${profile}.json`,JSON.stringify({
       candidate:process.env.GITHUB_SHA??null,caseId:"UI-T06-10",owner:"WF-040",adapter,fixture:school.run,
       closeWrites:0,mutations:1,exactPayload:true,upstreamStatus:201,amountMinor:100,invoiceBalanceMinor:100,
       noSuccessBeforeDelivery:true,originalReceiptRetained:true,revisionIncrement:3,
