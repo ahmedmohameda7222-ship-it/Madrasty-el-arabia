@@ -798,8 +798,10 @@ const familyBackOwner=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJour
 const familyBackOwnerFile="files/native-qa-family-back-owner.json";
 const adaptiveThread=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.adaptiveThread;
 const adaptiveThreadFile="files/native-qa-adaptive-thread.json";
+const composerGeometry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.composerGeometry;
+const composerGeometryFile="files/native-qa-composer-geometry.json";
 let siblingMutationAttempts=0;
-const observeSiblingBoundary=(siblingBoundary||familyBackOwner||adaptiveThread)?({method,url})=>{
+const observeSiblingBoundary=(siblingBoundary||familyBackOwner||adaptiveThread||composerGeometry)?({method,url})=>{
   if(!["GET","HEAD","OPTIONS"].includes(method)&&/^[/]api[/]v1[/](?:school|finance|threads)(?:[/?]|$)/.test(url)){
     siblingMutationAttempts++;
     throw Error("Native sibling-boundary observation must remain read-only");
@@ -1673,6 +1675,7 @@ try{
     if(siblingBoundary)await qaShell("rm -f "+siblingBoundaryFile);
     if(familyBackOwner)await qaShell("rm -f "+familyBackOwnerFile);
     if(adaptiveThread)await qaShell("rm -f "+adaptiveThreadFile);
+    if(composerGeometry)await qaShell("rm -f "+composerGeometryFile);
     if(importChoiceTarget)await qaShell("rm -f "+importChoiceFile);
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
     if(homeworkGate)await qaShell("rm -f "+homeworkStages.map(homeworkFile).join(" "));
@@ -1842,6 +1845,34 @@ try{
         assert.ok(profileDiscardReads>=5,"Expected signed Profile reads before and after each localized confirmation");
         assert.equal(profileDiscardWrites,0,"Profile dirty Cancel and confirmed Discard must not write");
         console.log("Verified signed bilingual Native Profile safe Cancel, explicit Discard, rendered geometry and no Profile writes.");
+      }
+      if(composerGeometry){
+        assert.equal(siblingMutationAttempts,0,"Composer draft measurement must not write");
+        const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",composerGeometryFile]);
+        assert.ok(raw.length>0&&raw.length<=32768);
+        const w=JSON.parse(raw);
+        assert.deepEqual({caseId:w.caseId,owner:w.owner,widthDp:w.widthDp,density:w.density,authorityUnchanged:w.authorityUnchanged},
+          {caseId:"UI-T11-07",owner:"AK-025/AK-027/AK-056",widthDp:width,density:2,authorityUnchanged:true});
+        const stages=["empty","short-ime","long-end","long-start","cleared-ime","cleared"];
+        assert.deepEqual(w.samples.map(s=>[s.locale,s.owner,s.stage]),["de","ar"].flatMap(locale=>["thread","first-contact"].flatMap(owner=>stages.map(stage=>[locale,owner,stage]))));
+        const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[2]>r[0]&&r[3]>r[1];
+        const span=r=>r[2]-r[0],height=r=>r[3]-r[1];
+        const inside=(a,b)=>a[0]>=b[0]-1&&a[2]<=b[2]+1&&a[1]>=b[1]-1&&a[3]<=b[3]+1;
+        for(const row of w.samples){
+          assert.equal(row.ime,!["empty","cleared"].includes(row.stage));
+          assert.ok(valid(row.frame)&&valid(row.field)&&inside(row.field,row.frame));
+          assert.ok(height(row.field)>=48*w.density-1&&height(row.field)<=140*w.density+1);
+          assert.equal(row.controls.length,row.owner==="thread"?3:2);
+          assert.ok(row.controls.every(r=>valid(r)&&inside(r,row.frame)&&span(r)>=48*w.density-1&&height(r)>=48*w.density-1));
+          const items=[...row.controls,row.field].sort((a,b)=>a[0]-b[0]);
+          const gaps=items.slice(1).map((r,i)=>(r[0]-items[i][2])/w.density);
+          assert.deepEqual(row.gapsDp,gaps);
+          assert.ok(gaps.every(g=>g>=8-1/w.density));
+        }
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/native-composer-geometry.json",JSON.stringify({...w,candidate:process.env.GITHUB_SHA,writeAttempts:siblingMutationAttempts}));
+        await qaShell("rm -f "+composerGeometryFile);
+        console.log("Verified real signed Native existing and first-contact composer geometry with actual IME, long multiline and no writes.");
       }
       if(adaptiveThread){
         assert.equal(siblingMutationAttempts,0,"Adaptive pane must not write");
@@ -2387,6 +2418,7 @@ try{
         [optionalNativeJourneys.accountSignOutPriority]: ["guardian-account-signout-",["de-single","de-all","ar-single","ar-all"]],
         [optionalNativeJourneys.familyBackOwner]: ["admin-family-back-",["de-group","ar-group"]],
         [optionalNativeJourneys.adaptiveThread]: ["guardian-adaptive-",["de-600","de-703","de-704","de-840","de-collapse","ar-600","ar-703","ar-704","ar-840","ar-collapse"]],
+        [optionalNativeJourneys.composerGeometry]: ["guardian-composer-",["thread","first-contact"].flatMap(owner=>["de","ar"].flatMap(locale=>["empty","short-ime","long-end","long-start","cleared"].map(stage=>owner+"-"+locale+"-"+stage)))],
         [optionalNativeJourneys.profileDiscardPriority]: ["guardian-profile-priority-",["de","ar"]],
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
         [optionalNativeJourneys.monitorClassClear]: ["admin-de-monitor-class-clear-",["no-match","restored"]],
@@ -2419,6 +2451,10 @@ try{
       }[selected[0]]);
       if(exactStages){
         const [prefix,stages]=exactStages;
+        if(composerGeometry&&instrumentationFailure){
+          const diagnostic="guardian-composer-failure.png";
+          try{command("adb",["pull","/sdcard/Download/madrasty-account-qa/"+diagnostic,"qa-artifacts/native-account/"+diagnostic]);}catch{/* preserve original failure */}
+        }
         if(adaptiveThread&&instrumentationFailure){
           // This exact synthetic-only failure capture is supplemental; it is
           // not a substitute for any of the ten required success frames.

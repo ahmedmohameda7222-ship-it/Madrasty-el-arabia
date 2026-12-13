@@ -573,6 +573,162 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun uiT1107NativeComposerGeometryAndRealIme(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val fixtureChat=fixture.getJSONObject("composer")
+        val thread=fixtureChat.getString("thread")
+        val message=fixtureChat.getString("message")
+        val contactId=fixtureChat.getString("contactId")
+        val contactName=fixtureChat.getString("contactName")
+        val nav=SchoolNavigation().apply{tab=SchoolTab.Messages}
+        val language=mutableStateOf("de")
+        val density=context.resources.displayMetrics.density
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val samples=JSONArray()
+        val geometryFailures=mutableListOf<String>()
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val t=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            check(t.getBoolean("canReply"))
+            val c=JSONObject(model.schoolRequest("/directory/$contactId")).getJSONObject("data")
+            check(c.getString("id")==contactId)
+            listOf(t.getString("lastSequence"),t.getString("readThroughSeq"),t.getString("pinned"),
+                t.getString("muted"),t.getString("archived"),c.optString("directThreadId"))
+        }
+        fun visible(m:SemanticsMatcher):SemanticsNodeInteraction{
+            val target=compose.onNode(m)
+            compose.waitUntil(25_000){runCatching{target.isDisplayed()}.getOrDefault(false)}
+            return target.assertIsDisplayed()
+        }
+        fun frame():Pair<android.graphics.Rect,Offset>{
+            var result:Pair<android.graphics.Rect,Offset>?=null
+            instrumentation.runOnMainSync{
+                val view=android.view.inspector.WindowInspector.getGlobalWindowViews().first{it.hasWindowFocus()&&it.rootWindowInsets!=null}
+                val rect=android.graphics.Rect()
+                view.getWindowVisibleDisplayFrame(rect)
+                val screen=IntArray(2);val window=IntArray(2)
+                view.getLocationOnScreen(screen);view.getLocationInWindow(window)
+                result=rect to Offset((screen[0]-window[0]).toFloat(),(screen[1]-window[1]).toFloat())
+            }
+            return requireNotNull(result)
+        }
+        fun measure(owner:String,locale:String,stage:String,expectIme:Boolean,empty:Boolean,shot:Boolean=true):Float{
+            phase="$owner-$locale-$stage"
+            val editor=visible(hasTestTag("chat-input"))
+            val primary=visible(hasTestTag(if(empty)"chat-voice-action" else "chat-send-action"))
+            primary.assertIsEnabled()
+            compose.onAllNodesWithTag(if(empty)"chat-send-action" else "chat-voice-action").assertCountEquals(0)
+            val attachment=visible(hasContentDescription(if(locale=="de")"Anhang hinzufügen" else "إضافة مرفق"))
+            val camera=if(owner=="thread")visible(hasContentDescription(if(locale=="de")"Foto aufnehmen" else "تصوير"))else null
+            val (frame,origin)=frame()
+            val ime=focusedImeVisible()
+            assertEquals("Actual keyboard state $phase",expectIme,ime)
+            fun screenBounds(n:SemanticsNodeInteraction)=n.fetchSemanticsNode().boundsInWindow.translate(origin)
+            val field=screenBounds(editor)
+            val controls=listOfNotNull(screenBounds(attachment),camera?.let{screenBounds(it)},screenBounds(primary))
+            val items=(controls+field).sortedBy{it.left}
+            val gaps=items.zipWithNext{a,b->(b.left-a.right)/density}
+            val record=JSONObject().put("owner",owner).put("locale",locale).put("stage",stage).put("ime",ime)
+                .put("frame",JSONArray(listOf(frame.left,frame.top,frame.right,frame.bottom)))
+                .put("field",boundaryRect(field)).put("controls",JSONArray(controls.map{boundaryRect(it)}))
+                .put("gapsDp",JSONArray(gaps.map{it.toDouble()}))
+            fun checkGeometry(ok:Boolean,criterion:String){if(!ok)geometryFailures.add("$phase $criterion "+record.toString())}
+            checkGeometry(controls.all{it.width>=48*density-1&&it.height>=48*density-1},"target >=48dp")
+            checkGeometry(field.height>=48*density-1&&field.height<=140*density+1,"field 48..140dp")
+            checkGeometry(gaps.all{it>=8-1/density},"gap >=8dp")
+            checkGeometry(items.all{it.left>=frame.left-1&&it.right<=frame.right+1&&it.top>=frame.top-1&&it.bottom<=frame.bottom+1},"above actual IME and within visible window")
+            if(shot)captureProfile("guardian-composer-$owner-$locale-$stage",fullWindow=true)
+            samples.put(record)
+            return field.height
+        }
+        try{
+            compose.setContent{InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            for(locale in listOf("de","ar")){
+                compose.runOnIdle{language.value=locale}
+                for(owner in listOf("thread","first-contact")){
+                    phase="$owner-$locale-open"
+                    val route=if(owner=="thread")WorkspacePage.Thread(thread) else WorkspacePage.Directory
+                    compose.runOnIdle{nav.open(route)}
+                    if(owner=="thread"){
+                        visible(hasText(de.madrasty.app.ui.isolate(message),substring=false))
+                    }else{
+                        val all=hasText(if(locale=="de")"Alle Personen" else "كل الأشخاص",substring=false) and hasClickAction()
+                        visible(all).performClick()
+                        val contact=hasText(de.madrasty.app.ui.isolate(contactName),substring=false) and hasClickAction()
+                        visible(contact).performClick()
+                    }
+                    val input=visible(hasTestTag("chat-input"))
+                    input.assertTextContains("")
+                    measure(owner,locale,"empty",false,true)
+                    input.performClick()
+                    compose.waitUntil(15_000){focusedImeVisible()}
+                    val short=if(locale=="de")"Bitte morgen mitbringen" else "يرجى إحضار الدفتر غدا"
+                    input.performTextReplacement(short)
+                    input.assertTextContains(short)
+                    val shortHeight=measure(owner,locale,"short-ime",true,false)
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_ENTER)
+                    input.assertTextContains(short+"\n")
+                    val long=(1..14).joinToString("\n"){index->(if(locale=="de")"Zeile " else "سطر ")+index+" "+short}
+                    input.performTextReplacement(long)
+                    input.assertTextContains(long)
+                    val longHeight=measure(owner,locale,"long-end",true,false)
+                    assertTrue("Long multiline draft grows before scrolling",longHeight>shortHeight+1)
+                    // The actual text layout must be taller than its bounded field.
+                    val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    input.performSemanticsAction(SemanticsActions.GetTextLayoutResult){assertTrue(it(layouts))}
+                    assertTrue("Long draft produces real text layout",layouts.isNotEmpty())
+                    val layout=layouts.first()
+                    assertTrue("Real multiline layout exceeds visible capped field",layout.lineCount>=14&&layout.getLineBottom(layout.lineCount-1)>longHeight)
+                    input.performSemanticsAction(SemanticsActions.SetSelection){assertTrue(it(0,0,false))}
+                    input.assertTextContains(long)
+                    measure(owner,locale,"long-start",true,false)
+                    input.performTextReplacement("")
+                    measure(owner,locale,"cleared-ime",true,true,shot=false)
+                    dismissVisibleImeUsingSystemBack{
+                        compose.runOnIdle{assertEquals(route,nav.page)}
+                        visible(hasTestTag("chat-voice-action"))
+                    }
+                    measure(owner,locale,"cleared",false,true)
+                    compose.runOnIdle{
+                        assertEquals(route,nav.page)
+                        assertEquals(actor,model.session?.actor)
+                        nav.back()
+                    }
+                    assertEquals(before,authority())
+                }
+            }
+            context.filesDir.resolve("native-qa-composer-geometry.json").writeText(JSONObject()
+                .put("caseId","UI-T11-07").put("owner","AK-025/AK-027/AK-056").put("widthDp",width)
+                .put("density",density.toDouble()).put("samples",samples).put("authorityUnchanged",true).toString())
+            assertTrue("Composer geometry REDs: "+geometryFailures.joinToString("\n"),geometryFailures.isEmpty())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native composer phase=$phase sourceLine=$line type="+failure.javaClass.simpleName)
+            geometryFailures.take(8).forEach{android.util.Log.e("MadrastyNativeQA","Native composer geometry "+it)}
+            runCatching{captureProfile("guardian-composer-failure",fullWindow=true)}
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun uiT0307NativeAdaptiveThreadActualWidth(){
         val deviceWidth=context.resources.configuration.screenWidthDp
         assertEquals(840,deviceWidth)

@@ -545,6 +545,26 @@ try{
     console.log("Verified signed synthetic Family and exact authorized payer before native sibling actions.");
     return;
   }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT1107NativeComposerGeometryAndRealIme"){
+    await setUpCalendar(school,admin);
+    const viewer={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const directory=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?limit=100",viewer)).payload.data);
+    const teacher=directory.find(row=>row.target.kind==="person"&&row.displayName==="يوسف عبد الرحمن محمود");
+    const office=directory.find(row=>row.target.kind==="office");
+    assert.ok(teacher&&office,"Actual authorized teacher and school office required");
+    const contact=directoryEntrySchema.parse((await fixtureApi(school,"/directory/"+teacher.id,viewer)).payload.data);
+    assert.ok(!contact.directThreadId,"First contact must not already have a thread");
+    const thread=(await fixtureApi(school,"/threads",{...viewer,method:"POST",key:randomUUID(),body:{target:office.target},status:[200,201]})).payload.data.threadId;
+    const message="Native QA composer existing message",key=randomUUID(),path="/threads/"+thread;
+    await fixtureApi(school,path+"/messages",{...viewer,method:"POST",key,status:201,body:{clientMessageId:key,body:message}});
+    const before=(await fixtureApi(school,path,viewer)).payload.data;
+    if(before.readThroughSeq!==before.lastSequence)await fixtureApi(school,path+"/state",{...viewer,method:"PATCH",body:{readThroughSeq:String(before.lastSequence)}});
+    const ready=(await fixtureApi(school,path,viewer)).payload.data;
+    assert.equal(ready.readThroughSeq,ready.lastSequence);assert.equal(ready.canReply,true);
+    await writeFile(output,JSON.stringify({emails,password:school.password,composer:{thread,message,contactId:contact.id,contactName:contact.displayName}}),{flag:"wx",mode:0o600});
+    console.log("Verified signed existing office thread and distinct unstarted authorized first contact for native composer.");
+    return;
+  }
   const micDenialFixture=process.env.QA_NATIVE_JOURNEY==="uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft";
   if(micDenialFixture||["nativeConversationVerticalHoldNeverOpensActions","uiT0705NativeConversationMenuAnchorsAndStagesExactReply","uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge","uiT0209NativeInboxSiblingBoundary","uiT0307NativeAdaptiveThreadActualWidth"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const guardian=await school.bearer("guardian-ar","guardian");
