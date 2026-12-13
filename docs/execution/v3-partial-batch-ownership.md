@@ -93,3 +93,5 @@ This is a routing index of the 47 remaining partial cases, not a result promotio
 - Active bounded B-subwave: V3_ANDROID_BATCH_PAYMENT_RENDERING_REDS — exactly seven still-unqualified Basic Payment width/locale/font variants; new strict real paragraph/raster and idle viewport recovery. No green sibling replay; wait for actual hosted results before closure.
 
 - 0952a22/49060222211 completed: A390 AR100 exact pass retained, six viewport/geometry REDs. V3_ANDROID_BATCH_PAYMENT_SETTLED_VIEWPORT selects just those six, invoking actual IME Done before idle snapshot and retaining every strict raster, geometry and authority requirement. No product mutation or T05-01 promotion.
+
+- Owner-directed deferral: 1329f1c/49061274361 finished 5/6 green; 7/8 Basic Payment profiles have passing runtime results overall. Stop isolated A390 DE200 Payment retests (150913800557/16653874170, idle display assertion). Keep T05-01 partial, tests and Final gate intact. Switch active priority to independent cohorts A/C and remaining B owners; do not make this one lane a prerequisite for their execution. See continuation ledger for exact scope and owner ruling.
