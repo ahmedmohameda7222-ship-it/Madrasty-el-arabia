@@ -618,11 +618,11 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         val closeThread = { if (state.chatDrafts.canLeave(page.id)) state.back() }
         val openThreadReference: (ReportTarget) -> Unit = { if (state.chatDrafts.canLeave(page.id)) state.openReportSource(it) }
         CompositionLocalProvider(LocalScreenMode provides mode) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()){
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().testTag("thread-adaptive-available")){
             val split=state.tab==SchoolTab.Messages&&maxWidth>=704.dp
             val listWidth=if(split)maxOf(320.dp,minOf(maxWidth*.35f,maxWidth-384.dp)) else 0.dp
             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(24.dp)){
-                if(split)Column(Modifier.width(listWidth).fillMaxHeight()){
+                if(split)Column(Modifier.width(listWidth).fillMaxHeight().testTag("thread-adaptive-list")){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                         Text(stringResource(R.string.comms_chats),style=MaterialTheme.typography.titleLarge)
                         TextButton(onClick={if (state.chatDrafts.canLeave(page.id)) state.open(WorkspacePage.Directory)}){Text("+")}
@@ -630,7 +630,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                     ThreadInbox(model,state.inbox,{if (state.chatDrafts.canLeave(page.id)) state.selectSplitThread(it)},ChatThreadCounts(model,state.inbox.countRevision).archivedThreads)
                 }
                 // A single call site preserves the current thread's state when the list pane appears or disappears.
-                Box(Modifier.weight(1f).fillMaxHeight()){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,openThreadReference,closeThread)}}
+                Box(Modifier.weight(1f).fillMaxHeight().testTag("thread-adaptive-detail")){key(page.id){ThreadScreen(model,page.id,state.chatDrafts,openThreadReference,closeThread)}}
             }
         }
         }

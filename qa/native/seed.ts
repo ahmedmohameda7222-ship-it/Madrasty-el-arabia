@@ -546,7 +546,7 @@ try{
     return;
   }
   const micDenialFixture=process.env.QA_NATIVE_JOURNEY==="uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft";
-  if(micDenialFixture||["nativeConversationVerticalHoldNeverOpensActions","uiT0705NativeConversationMenuAnchorsAndStagesExactReply","uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge","uiT0209NativeInboxSiblingBoundary"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+  if(micDenialFixture||["nativeConversationVerticalHoldNeverOpensActions","uiT0705NativeConversationMenuAnchorsAndStagesExactReply","uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge","uiT0209NativeInboxSiblingBoundary","uiT0307NativeAdaptiveThreadActualWidth"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const guardian=await school.bearer("guardian-ar","guardian");
     const viewer={token:guardian,persona:"guardian" as const};
     const directory=(await fixtureApi(school,"/directory?limit=100",viewer)).payload.data;
@@ -557,7 +557,7 @@ try{
       body:{target},status:[200,201]})).payload.data.threadId;
     assert.match(thread,/^[a-f0-9-]{36}$/);
     const path="/threads/"+thread;
-    const count=micDenialFixture||process.env.QA_NATIVE_JOURNEY==="uiT0209NativeInboxSiblingBoundary"?2:14;
+    const count=micDenialFixture||["uiT0209NativeInboxSiblingBoundary","uiT0307NativeAdaptiveThreadActualWidth"].includes(process.env.QA_NATIVE_JOURNEY??"")?2:14;
     const prefix=micDenialFixture?"Native QA OS permission thread message ":"Native QA timeline pan message ";
     let verticalTail="";
     for(let index=1;index<=count;index++){

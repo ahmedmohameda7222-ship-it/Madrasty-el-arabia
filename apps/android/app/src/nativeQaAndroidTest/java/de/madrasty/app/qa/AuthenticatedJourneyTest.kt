@@ -14,6 +14,12 @@ import androidx.compose.ui.text.resolveDefaults
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
@@ -557,6 +563,125 @@ class AuthenticatedJourneyTest {
         }catch(failure:Throwable){
             val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
             android.util.Log.e("MadrastyNativeQA","Native Family sibling phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+geometry)
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun uiT0307NativeAdaptiveThreadActualWidth(){
+        val deviceWidth=context.resources.configuration.screenWidthDp
+        assertEquals(840,deviceWidth)
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val tail=chat.getString("verticalTail")
+        val nav=SchoolNavigation().apply{tab=SchoolTab.Messages}
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        val available=mutableStateOf(703)
+        val density=context.resources.displayMetrics.density
+        val samples=JSONArray()
+        val draft="QA adaptive draft 704"
+        var phase="setup"
+        var geometry=""
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val p=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            check(p.getBoolean("canReply"))
+            listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{p.getString(it)}
+        }
+        fun node(matcher:SemanticsMatcher,unmerged:Boolean=false):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher,useUnmergedTree=unmerged).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher,useUnmergedTree=unmerged).assertIsDisplayed()
+        }
+        fun rect(tag:String)=node(hasTestTag(tag),true).fetchSemanticsNode().boundsInRoot
+        fun close(a:Float,b:Float)=kotlin.math.abs(a-b)<=1f
+        fun inside(a:androidx.compose.ui.geometry.Rect,b:androidx.compose.ui.geometry.Rect)=
+            a.left>=b.left-1f&&a.right<=b.right+1f&&a.top>=b.top-1f&&a.bottom<=b.bottom+1f
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                        Box(Modifier.width(available.value.dp).fillMaxHeight()){
+                            model.session?.let{SchoolWorkspace(model,it,nav)}
+                        }
+                    }
+                }}}
+            }
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            val inboxRow=hasTestTag("thread-row-actions-"+thread)
+            node(inboxRow)
+            compose.runOnIdle{nav.open(WorkspacePage.Thread(thread))}
+            val tailMatcher=hasText(de.madrasty.app.ui.isolate(tail),substring=false)
+            compose.waitUntil(25_000){compose.onAllNodes(tailMatcher,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+            val input=hasTestTag("chat-input")
+            node(input).performTextInput(draft)
+            awaitFocusedImeHidden()
+            for(locale in listOf("de","ar")){
+                compose.runOnIdle{language.value=locale}
+                for(width in listOf(600,703,704,840,703)){
+                    phase="$locale-$width"
+                    compose.runOnIdle{available.value=width}
+                    compose.waitUntil(25_000){
+                        val nodes=compose.onAllNodesWithTag("thread-adaptive-available",useUnmergedTree=true).fetchSemanticsNodes()
+                        nodes.size==1&&close(nodes.single().boundsInRoot.width,width*density)
+                    }
+                    val root=rect("thread-adaptive-available")
+                    val detail=rect("thread-adaptive-detail")
+                    val timeline=rect("chat-timeline-viewport")
+                    val editor=node(input)
+                    editor.assertTextContains(draft)
+                    assertTrue("Timeline and composer must be inside detail",inside(timeline,detail)&&inside(editor.fetchSemanticsNode().boundsInRoot,detail))
+                    val split=width>=704
+                    val list=if(split)rect("thread-adaptive-list") else null
+                    geometry="requested=$width actual="+root.width/density+" detail="+detail.width/density+" list="+(list?.width?.div(density))
+                    assertTrue("Detail stays in available pane",inside(detail,root))
+                    if(list!=null){
+                        node(inboxRow)
+                        assertTrue("List >=320dp and detail >=360dp",list.width>=320*density-1f&&detail.width>=360*density-1f)
+                        assertTrue("Both pane bounds within measured available width",inside(list,root))
+                        val gap=if(list.left<detail.left)detail.left-list.right else list.left-detail.right
+                        assertTrue("24dp gap with no overlap",close(gap,24*density))
+                        assertTrue("Exact width allocation",close(list.width+gap+detail.width,root.width))
+                        assertTrue("Mirrored pane placement",if(locale=="ar")list.left>detail.left else list.left<detail.left)
+                    }else{
+                        compose.onAllNodesWithTag("thread-adaptive-list",useUnmergedTree=true).assertCountEquals(0)
+                        compose.onAllNodes(inboxRow).assertCountEquals(0)
+                        assertTrue("Single pane fills measured width",close(detail.width,root.width))
+                    }
+                    compose.runOnIdle{
+                        assertEquals(WorkspacePage.Thread(thread),nav.page)
+                        assertEquals(SchoolTab.Messages,nav.tab)
+                        assertEquals(actor,model.session?.actor)
+                    }
+                    assertEquals(before,authority())
+                    // The duplicate 703 sample proves collapse after expansion.
+                    val stage=if(samples.length()%5==4)"collapse" else width.toString()
+                    captureProfile("guardian-adaptive-$locale-$stage",fullWindow=true)
+                    samples.put(JSONObject().put("locale",locale).put("stage",stage).put("requestedDp",width)
+                        .put("root",boundaryRect(root)).put("detail",boundaryRect(detail))
+                        .put("list",list?.let{boundaryRect(it)}?:JSONObject.NULL)
+                        .put("draftRetained",true).put("authorityUnchanged",true))
+                }
+            }
+            context.filesDir.resolve("native-qa-adaptive-thread.json").writeText(JSONObject()
+                .put("caseId","UI-T03-07").put("owner","AK-064/AK-035").put("deviceWidthDp",deviceWidth)
+                .put("density",density.toDouble()).put("samples",samples).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native adaptive phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+geometry)
             throw failure
         }finally{
             if(model.session!=null){
