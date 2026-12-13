@@ -533,6 +533,7 @@ jobs:
           QA_FINAL_CURRENT_CALENDAR_FOCUS: '1'
           QA_FINAL_CURRENT_MESSAGE_RETRY: '1'
           QA_FINAL_CURRENT_PUBLICATION_RETRY: '1'
+          QA_FINAL_CURRENT_REVOCATION_RECOVERY: '1'
           QA_FINAL_JOB_RESULTS: ${{ toJSON(needs) }}
           QA_FINAL_SCOPE_WEB_FILE: ${{ runner.temp }}/v3-current-web-proof/v3-web-verified.json
           QA_FINAL_SCOPE_NATIVE_FILE: ${{ runner.temp }}/v3-current-native-proof/v3-native-verified.json

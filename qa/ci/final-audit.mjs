@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {checkCandidateEvidence,verifyJobResults} from './final-evidence.mjs';
+import {closeCurrentRevocationRecovery} from './evidence-revocation-recovery-final.mjs';
 import {closeCurrentScope} from './evidence-scope-closure.mjs';
 import {closeCurrentFinance} from './evidence-finance-closure.mjs';
 import {closeCurrentBackFallback} from './evidence-android-back-fallback.mjs';
@@ -128,6 +129,11 @@ if(process.env.QA_FINAL_CURRENT_MESSAGE_RETRY==='1'){
 if(process.env.QA_FINAL_CURRENT_PUBLICATION_RETRY==='1'){
   assert.equal(process.argv[2],'require','historical report cannot query current Publication retry proof');
   addCurrent(await closeCurrentPublicationRetry({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
+}
+if(process.env.QA_FINAL_CURRENT_REVOCATION_RECOVERY==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current forbidden/expired proof');
+  addCurrent(await closeCurrentRevocationRecovery({candidate,branch:process.env.GITHUB_REF_NAME,
     runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
 }
 const result=checkCandidateEvidence({candidate,inventory,records,

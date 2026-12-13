@@ -9,6 +9,7 @@ import {z} from "zod";
 import {useRouter,useSearchParams} from "next/navigation";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {NativeOverlay} from "@/ui/NativeOverlays";
+import confirmationStyles from "./PublishingConfirmation.module.css";
 import {guardHistoryExit} from "@/ui/history-exit";
 import {
   eventDraft,newsDraft,publishingOptions,schoolPublishingEntry,communicationCalendarDay,schoolMonth,schoolDateSchema,calendarWorkspaceSchema,
@@ -418,7 +419,7 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
       {selected?.state==="published"&&<button type="button" className="plain-button" disabled={busy} onClick={()=>void lifecycle("withdraw")}>{text.withdraw}</button>}
       <button ref={backButton} type="button" className="plain-button" disabled={busy} onClick={requestExit}>{text.back}</button>
     </div>
-    <NativeOverlay open={!!discardAction} trigger={discardTrigger} className="scope-sheet" aria-label={text.discardQuestion} onDismiss={()=>setDiscardAction(undefined)}>
+    <NativeOverlay open={!!discardAction} trigger={discardTrigger} className={kind==="news"?confirmationStyles.discardConfirmation:"scope-sheet"} aria-label={text.discardQuestion} onDismiss={()=>setDiscardAction(undefined)}>
       <h2>{text.discardQuestion}</h2>
       <NativeActionGroup>
         <NativeButton autoFocus onClick={()=>setDiscardAction(undefined)}>{text.keepDraft}</NativeButton>

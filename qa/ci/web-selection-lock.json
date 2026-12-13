@@ -1168,5 +1168,14 @@
   ],
   "receipt-partial-refund-held-web": [
     "2169c60cf414a814071f66c10a521f6cd3b6ab6eac413d7308514ce6fc3a1ffc"
+  ],
+  "family-review-choice-target-ios": [
+    "b18932dbb407fcac4554b7fb097884bf7fa9f62d0e3021f0aa35f8e33fb0a7e3"
+  ],
+  "family-review-choice-target-android": [
+    "0463f73f83163b111130d8773766358eb21e121a37424fe4f26649745beddba6"
+  ],
+  "family-review-choice-target-web": [
+    "0463f73f83163b111130d8773766358eb21e121a37424fe4f26649745beddba6"
   ]
 }

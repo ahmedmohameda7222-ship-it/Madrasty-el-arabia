@@ -12,10 +12,10 @@ import {localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_RECEIPT_PARTIAL_REFUND_ADAPTER??"android";
 if(!["ios","android","web"].includes(adapter))throw Error("Unknown synthetic Receipt browser adapter");
-const profile=adapter==="ios"?"wi":adapter==="android"?"wa":"wd";
+const artifactProfile=adapter==="ios"?"wi":adapter==="android"?"wa":"wd";
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block",trace:"off"});
 function barrier(){let proceed!:()=>void; const wait=new Promise<void>(resolve=>{proceed=resolve;});return {proceed,wait};}
-test(adapter==="android"?"UI-T06-10 signed Android Web cash refund can close unsubmitted and confirms one exact partial refund":`UI-T06-10 signed ${profile} cash refund can close unsubmitted and confirms one exact partial refund`,async({page,context,browserName})=>{
+test(adapter==="android"?"UI-T06-10 signed Android Web cash refund can close unsubmitted and confirms one exact partial refund":`UI-T06-10 signed ${artifactProfile} cash refund can close unsubmitted and confirms one exact partial refund`,async({page,context,browserName})=>{
   test.setTimeout(110_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   const activate=(control:Locator)=>adapter==="web"?control.click():control.tap();
@@ -110,7 +110,7 @@ test(adapter==="android"?"UI-T06-10 signed Android Web cash refund can close uns
     }
     const files:{path:string;sha256:string}[]=[];
     const capture=async(tag:string)=>{
-      const filename=`qa-artifacts/ui-after/receipt-partial-refund-${profile}-${tag}.png`;
+      const filename=`qa-artifacts/ui-after/receipt-partial-refund-${artifactProfile}-${tag}.png`;
       await mkdir("qa-artifacts/ui-after",{recursive:true});
       const b=await page.screenshot({path:filename,animations:"disabled"});
       files.push({path:filename,sha256:createHash("sha256").update(b).digest("hex")});
@@ -170,7 +170,7 @@ test(adapter==="android"?"UI-T06-10 signed Android Web cash refund can close uns
     expect(writes).toEqual(["POST "+exact]);
     await capture("confirmed");
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
-    await writeFile(`qa-artifacts/ui-manifests/receipt-partial-refund-${profile}.json`,JSON.stringify({
+    await writeFile(`qa-artifacts/ui-manifests/receipt-partial-refund-${artifactProfile}.json`,JSON.stringify({
       candidate:process.env.GITHUB_SHA??null,caseId:"UI-T06-10",owner:"WF-040",adapter,fixture:school.run,
       closeWrites:0,mutations:1,exactPayload:true,upstreamStatus:201,amountMinor:100,invoiceBalanceMinor:100,
       noSuccessBeforeDelivery:true,originalReceiptRetained:true,revisionIncrement:3,

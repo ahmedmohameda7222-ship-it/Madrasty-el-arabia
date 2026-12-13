@@ -529,6 +529,12 @@ const lanes=Object.freeze({
       requiredPngs:['closed','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-partial-refund-${profile}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'family-review-choice-target-'+adapter,lane(engine,[{
+      ...run('ui-family-review-consent-target.spec.ts',undefined,{QA_V3_FAMILY_REVIEW_CHOICE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','glyph-unchecked'].map(stage=>`qa-artifacts/ui-after/family-review-choice-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
   'receipt-reversal-unapply-web':lane('chromium',[{
     ...run('ui-receipt-reversal-unapply.spec.ts',undefined,{},'off'),
     requiredPngs:['returned','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-unapply-wd-'+stage+'.png'),
@@ -656,9 +662,10 @@ const lanes=Object.freeze({
       run('ui-native-v3-role-isolation.spec.ts',undefined,{QA_V3_ROLE_ISOLATION_PROFILE:profile}),
     ])
   ])),
-  ...Object.fromEntries(['chromium','webkit'].map(engine=>['held-scope-revoke-'+engine,lane(engine,[
-    run('ui-guided-workflows.spec.ts','student relationship Back preserves family context and guardian access changes persist across roles',{QA_V3_HELD_SCOPE_REVOKE:'1'}),
-  ])])),
+  ...Object.fromEntries(['chromium','webkit'].map(engine=>['held-scope-revoke-'+engine,lane(engine,[{
+    ...run('ui-guided-workflows.spec.ts','student relationship Back preserves family context and guardian access changes persist across roles',{QA_V3_HELD_SCOPE_REVOKE:'1'},'off'),
+    requiredPngs:['while-held','after-release'].map(stage=>'qa-artifacts/ui-after/'+(engine==='webkit'?'ios':'android')+'-revoke-forbidden-'+stage+'.png'),
+  }],{trace:'off'})])),
   'held-scope-revoke-desktop':lane('chromium',[{
     ...run('ui-guided-workflows.spec.ts','student relationship Back preserves family context and guardian access changes persist across roles',{QA_V3_HELD_SCOPE_REVOKE:'1',QA_V3_HELD_REVOKE_DESKTOP:'1'},'off'),
     requiredPngs:['qa-artifacts/ui-after/desktop-revoke-forbidden-while-held.png','qa-artifacts/ui-after/desktop-revoke-forbidden-after-release.png'],

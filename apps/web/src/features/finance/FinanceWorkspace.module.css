@@ -1,5 +1,29 @@
 .workspace{display:grid;gap:1rem;min-width:0;max-width:100%}
 .workspace h1{margin:0;font-size:clamp(1.4rem,3vw,1.85rem)}
+.paymentDiscardConfirmation {
+  position: fixed;
+  inset-inline: 0;
+  inset-block: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
+  margin: auto;
+  box-sizing: border-box;
+  inline-size: min(calc(100% - 32px), 480px);
+  max-inline-size: calc(100% - 32px);
+  block-size: fit-content;
+  max-block-size: calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)));
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 24px;
+  background: var(--card);
+  color: var(--ink);
+}
+.paymentDiscardConfirmation > h2 {
+  margin-block: 0 16px;
+  overflow-wrap: anywhere;
+}
+.paymentDiscardConfirmation > :global(.native-action-group) {
+  gap: 12px;
+}
 .control{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;max-width:22rem}
 .control input,.panel input,.panel select,.panel textarea{box-sizing:border-box;min-width:0;max-width:100%;width:100%;min-height:44px}
 .balance{display:grid;gap:.4rem;padding:1.3rem;border-radius:18px;border:1px solid var(--rule);background:color-mix(in srgb,var(--primary) 10%,var(--card))}

@@ -15,7 +15,7 @@ const labels={
   de:{entry:"Zahlung erfassen",back:"Zurück",amount:"Erhaltener Betrag",prompt:"Nicht gespeicherte Änderungen verwerfen?",
     cancel:"Abbrechen",discard:"Änderungen verwerfen"},
   ar:{entry:"تسجيل سداد",back:"عودة",amount:"المبلغ المستلم",prompt:"تجاهل التعديلات غير المحفوظة؟",
-    cancel:"إلغاء",discard:"تجاهل التغييرات"},
+    cancel:"إلغاء",discard:"تجاهل التعديلات"},
 } as const;
 
 test("UI-T07-07 signed Record Payment dirty confirmation defaults safely and exposes an explicit discard without recording",async({browser,browserName})=>{

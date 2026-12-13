@@ -127,7 +127,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           return bytes.subarray(0,bytesRead).toString("utf8").split("\n").flatMap(row=>{
             try{
               const v=JSON.parse(row);
-              if(!["de-original","ar-original","de-controls","ar-controls","de-fresh-mouse","ar-fresh-mouse","de-direct-node","ar-direct-node","de-fresh-clone","ar-fresh-clone","de-app-capture","ar-app-capture","de-wave-delay","ar-wave-delay"].includes(v.phase)||
+              if(!["de-original","ar-original","de-controls","ar-controls","de-fresh-mouse","ar-fresh-mouse","de-direct-node","ar-direct-node","de-fresh-clone","ar-fresh-clone","de-app-capture","ar-app-capture","de-wave-delay","ar-wave-delay","de-wave-immediate","ar-wave-immediate"].includes(v.phase)||
                 !["audio","empty","video","other","absent"].includes(v.type)||!["single","other","none"].includes(v.range)||
                 !["flushed-to-os","closed-before-finish"].includes(v.terminal)||!["chunked","identity","other","absent"].includes(v.transfer))return [];
               const numeric=(n:unknown)=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0?n:null;
@@ -208,7 +208,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
     }
     const observations=[];
     let actualTouchPlayingFailed=false;
-    async function checkLocale(locale:"de"|"ar",inputDiagnostic?:"mouse"|"touch"|"direct-node"|"fresh-clone"|"app-capture"|"wave-delay"){
+    async function checkLocale(locale:"de"|"ar",inputDiagnostic?:"mouse"|"touch"|"direct-node"|"fresh-clone"|"app-capture"|"wave-delay"|"wave-immediate"){
       const ctx=await browser.newContext({...browserOptionsFor(adapter),baseURL:localOrigin,serviceWorkers:"block"});
       let writes=0,successfulMediaReads=0,allowedAckRequests=0,successfulAcks=0,ackFailures=0;
       const unexpectedWrites:string[]=[];
@@ -310,9 +310,9 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         const audio=player.locator("audio");
         await expect(audio).toHaveCount(1);
         expect(await audio.evaluate((el,expectedPath)=>new URL((el as HTMLAudioElement).src).pathname===expectedPath,mediaPath)).toBe(true);
-        if(inputDiagnostic==="wave-delay"){
+        if(inputDiagnostic==="wave-delay"||inputDiagnostic==="wave-immediate"){
           if(!wire||successfulMediaReads!==0)throw Error("Cold WI waveform timing diagnostic needs an untouched signed document");
-          await player.evaluate((panel,path)=>{
+          await player.evaluate((panel,{path,holdMs})=>{
             const original=panel.querySelector("audio");
             if(!original||!original.paused||original.readyState!==0)throw Error("Original cold media missing");
             const realFetch=window.fetch;
@@ -331,10 +331,11 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
                 (!options.method||options.method.toUpperCase()==="GET")){
                 const parsed=new URL(target,location.href);
                 if(parsed.origin===location.origin&&parsed.pathname===path&&!parsed.search&&++observed===1){
-                  trace("wave-request-start-held");
+                  trace(holdMs?"wave-request-start-held":"wave-request-start-immediate");
+                  if(!holdMs)return Reflect.apply(realFetch,this,args) as ReturnType<typeof fetch>;
                   return new Promise<void>(resolve=>{
                     release=resolve;
-                    timer=window.setTimeout(resolve,500);
+                    timer=window.setTimeout(resolve,holdMs);
                   }).then(()=>{
                     trace("wave-request-released");
                     return Reflect.apply(realFetch,this,args) as ReturnType<typeof fetch>;
@@ -349,7 +350,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
               if(window.fetch===testFetch)window.fetch=realFetch;
               return {events,observed,duration:original.duration,time:original.currentTime,ended:original.ended};
             });
-          },mediaPath);
+          },{path:mediaPath,holdMs:inputDiagnostic==="wave-delay"?500:0});
           let observation:unknown;
           try{
             await play.tap({timeout:3000});
@@ -357,7 +358,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           }finally{
             observation=await page.evaluate(()=>Reflect.get(window,"__qaWiWaveDelay")?.());
             console.error("WI waveform hold diagnostic: "+JSON.stringify({
-              locale,observation,browser:wireRows,server:await serverWire(),
+              locale,inputDiagnostic,observation,browser:wireRows,server:await serverWire(),
             }));
           }
           return; // the original first-party failure remains authoritative
@@ -599,6 +600,14 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
       catch(originalFailure){
         if(adapter==="ios"&&actualTouchPlayingFailed){
           if(wire){
+            if(process.env.QA_V3_WI_COMPARE_WAVE_DELAY==="1"){
+              for(const [lang,modes] of [["de",["wave-immediate","wave-delay"]],["ar",["wave-delay","wave-immediate"]]] as const)
+                for(const mode of modes){
+                  try{await checkLocale(lang,mode);}
+                  catch(error){console.error("WI cold "+mode+" inconclusive: "+(error instanceof Error?error.name:"unknown"));}
+                }
+              throw originalFailure;
+            }
             // Distinct cold documents; neither direct node nor clone can
             // substitute for the original first-party trusted control above.
             const modes=process.env.QA_V3_WI_DELAY_WAVE_ONLY==="1"?["wave-delay"] as const:
