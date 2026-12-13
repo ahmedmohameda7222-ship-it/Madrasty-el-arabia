@@ -300,7 +300,7 @@
 .workspace[data-finance-audience="guardian"] .summaryGroup{gap:0;background:var(--card);border-radius:13px;overflow:hidden}
 .workspace[data-finance-audience="guardian"] .summaryGroup .balance{border:0;border-radius:0;background:var(--card);padding:18px 15px 8px;gap:7px}
 .workspace[data-finance-audience="guardian"] .summaryGroup .balance small{font-size:14px;color:var(--muted)}
-.workspace[data-finance-audience="guardian"] .summaryGroup .balance strong{font-size:2.25rem;letter-spacing:-.7px;line-height:1.2222222222}
+.workspace[data-finance-audience="guardian"] .summaryGroup .balance strong{font-size:2.25rem;letter-spacing:0;line-height:1.2222222222}
 .parentSummaryRows{margin:0;padding:0}
 .parentSummaryRows>div{position:relative;display:flex;align-items:center;justify-content:space-between;gap:11px;min-block-size:48px;padding:11px 14px;font-size:16px}
 .parentSummaryRows dt{min-inline-size:0;overflow-wrap:anywhere}
@@ -329,7 +329,7 @@
 @media(max-width:350px){.recordRow.payerInvoiceRow{padding-inline:10px;column-gap:6px}}
 
 
-@media(max-width:959px){.workspace[data-finance-audience="guardian"] h1{font-size:2.125rem;font-weight:750;line-height:1.13;letter-spacing:-1.1px}.workspace[data-finance-audience="guardian"] h2{font-size:21px;font-weight:720;letter-spacing:-.3px}}
+@media(max-width:959px){.workspace[data-finance-audience="guardian"] h1{font-size:2.125rem;font-weight:750;line-height:1.13;letter-spacing:0}.workspace[data-finance-audience="guardian"] h2{font-size:21px;font-weight:720;letter-spacing:0}}
 
 /* Approved payer invoice: one balance/PDF group, positions including totals,
    transfer rows, then identity. Real receipt/inquiry actions remain below. */
@@ -339,7 +339,7 @@
 .guardianInvoiceGroup{border:0;border-radius:13px;background:var(--card);margin:0;min-inline-size:0;overflow:hidden}
 .guardianInvoiceBalance{display:grid;gap:4px;padding:17px 15px 19px}
 .guardianInvoiceBalance small,.guardianInvoiceBalance p{font-size:14px;color:var(--muted)}
-.guardianInvoiceBalance strong{font-size:36px;font-weight:750;line-height:1.15;letter-spacing:-.7px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.guardianInvoiceBalance strong{font-size:36px;font-weight:750;line-height:1.15;letter-spacing:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .guardianPdfRow{display:flex;align-items:center;gap:11px;padding:12px 15px;min-block-size:48px;color:var(--ink);font-size:16px;text-decoration:none}
 .guardianPdfRow>svg{flex:none;color:var(--primary)}
 .guardianPdfRow>span:nth-child(2){flex:1;min-inline-size:0}

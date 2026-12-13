@@ -18,7 +18,7 @@
   flex-wrap: wrap; padding-bottom: 22px; }
 .headline { flex: 1 1 22rem; min-width: 0; }
 .eyebrow { color: var(--primary); font-weight: 800; letter-spacing: .12em; font-size: max(12px,.75rem); margin: 0 0 10px; }
-.head h1 { font-size: clamp(1.65rem,2.5vw,2.15rem); font-weight: 750; letter-spacing: -.035em; margin: 0; line-height: 1.17; }
+.head h1 { font-size: clamp(1.65rem,2.5vw,2.15rem); font-weight: 750; letter-spacing: 0; margin: 0; line-height: 1.17; }
 .headline > p { margin: 9px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.5; }
 .headActions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
 .secondary,.primary,.smallButton,.arrowButton,.iconButton,.dangerButton { background: var(--card); color: var(--ink);

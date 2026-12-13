@@ -6,7 +6,7 @@
 
 - **Stage:** B — static design-to-source comparison and correction only.
 - **Base:** `825fa909490c239b0f228caf82fd19c29b9809ef`; initial HEAD has this progress document only. On resumption verify actual current branch/HEAD, uncommitted changes, last row/evidence and next owner; continue from current branch, never from an old detached SHA.
-- **Next:** bind actual named page inventory and shared dependencies, then audit D01 shared token/typography/color/shape owners against the frozen requirements and effective declarations. Compare before editing; mark existing correct source without changing it.
+- **Next:** continue actual named-page inventory binding (root persona variants, child/editor modes and standalone recovery); D01 next: reconcile effective heading size/weight/line-height at root/list/detail consumers and Android typography slots, then palette/contrast/shape/spacing. Tracking correction below is a bounded slice, not D01 closure.
 - **Static completion:** named page denominator not yet bound. Completed named pages: 0 certified on this new baseline. No percentage claim until actual inventory is bound. This is a new audit's evidence count, NOT a claim that existing implementation has no compliant code.
 - **Declaration binding queue:** 51 Web declarations (48 actual page.tsx files, 3 shell/layout/loading declarations), 43 Android WorkspacePage declarations, 14 root seeds. These are navigation/source crosswalks, NOT the named-page denominator. Bind actual reachable page/child/editor/overlay modes and public, auth, recovery, offline surfaces; do not count redirects/wrappers, repeated state/profile seeds or theoretical routes as pages.
 - **Prior evidence:** [merged PR #51](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/pull/51); original immutable [old recovery notes](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/a7b1478fe606916c34441cae99c4b668a3213dbd/docs/execution/v3-static-ui-progress.md) are optional lookup ONLY if relevant; do not load in full or replay their detached corrections blindly. Never inherit pass claims without current source verification. Older acceptance map and archived ledgers are not the live queue.
@@ -26,7 +26,9 @@ Read AGENTS.md applicable scope and latest owner reset above. Use `docs/design/n
 
 ## Shared owner closure
 
-- [ ] D01 semantic tokens, typography, spacing, shapes, elevation, contrast source pairs
+- [ ] D01 semantic tokens, typography, spacing, shapes, elevation, contrast source pairs — PARTIAL.
+  - [x] D01.2 Web explicit negative tracking: frozen D01 forbids Arabic negative tracking; Latin default is 0 and no named title token specifies -0.02em. Original selectors were not language-gated, and module consumers render Arabic/German. Corrected 16 existing declarations in CS-002 `native-polish.css`, CS-003 `school.css`, CS-006 `FinanceWorkspace.module.css`, CS-008 `AdminTeachingOverview.module.css`, CS-009 `Calendar.module.css`, CS-010 `StaffWorkspace.module.css` to `letter-spacing: 0` (no additional selectors/overrides). Actual consumers: `Shell.tsx` reference root; `AttendanceHistory.tsx` guardian form; `ThreadInbox.tsx` contact title; `AcademicReport.tsx` report headings; `Curriculum.tsx`, `Exams.tsx`, `SchoolHome.tsx` guardian sections; `FinanceReports.tsx`, `InvoiceDetails.tsx` finance headings/amounts; `AdminTeachingOverview.tsx`, `Calendar.tsx`, `StaffWorkspace.tsx` module headings. Connector JS predicate across all 13 Web src CSS files: `/letter-spacing\\s*:\\s*-\\s*(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:px|em|rem)\\b/g` RED 16/6 files at `dd7a7e17b984785836c695969788d4f165dd4d13`, GREEN 0 after replacements; static declarations only, inline styles/Compose/positive tracking/size/scaling/actual shaping and rendering not certified.
+  - [ ] D01.2 other typography roles and effective cascade, including Compose and Arabic supporting line heights.
 - [ ] Shared shell / navigation / scope / screen frames / safe areas / responsive adaptation
 - [ ] Shared controls / form fields / action groups / feedback / disabled, focus and busy states
 - [ ] Shared overlays / menus / confirmations / sheets / gestures
@@ -38,7 +40,7 @@ Read AGENTS.md applicable scope and latest owner reset above. Use `docs/design/n
 
 ## Named-page inventory
 
-**Binding pending.** Create compact named rows as real source routes/modes are bound; use existing declaration IDs below as crosswalk, not as the denominator. One page is one independently identifiable actual screen/mode. Repeated role/state/theme/viewport coverage belongs under that page; independently different real persona pages/modes get explicit rows. No invented screens. Record why a declaration is redirect/shell-only, and count actual reachable pages once. Prefer one concise row per page and only add child evidence for unresolved or fixed predicates.
+**Binding partial; denominator still pending.** Repository tree at `dd7a7e17b984785836c695969788d4f165dd4d13` contains 48 real Web `page.tsx` declarations. `SchoolPage` (`[locale]/school/[tab]/page.tsx`:31–67) gates admin students, teacher attendance, guardian children; home/messages/calendar for all, more for admin/teacher only (guardian redirects to preferences). `SchoolWorkspace.kt`:144–186, 449–476, 641–760 binds the native workspace dispatch; admin legacy academic routes collapse into monitor sections, guardian broadcast root redirects to messages, invoice and receipt IDs select different owners. These are source-bound dispatch facts, not certified named pages. Create compact named rows as real source routes/modes are bound; use existing declaration IDs below as crosswalk, not as the denominator. One page is one independently identifiable actual screen/mode. Repeated role/state/theme/viewport coverage belongs under that page; independently different real persona pages/modes get explicit rows. No invented screens. Record why a declaration is redirect/shell-only, and count actual reachable pages once. Prefer one concise row per page and only add child evidence for unresolved or fixed predicates.
 
 Format:
 - [ ] `P-<stable ID>` — Actual page name (platform / persona / route or WorkspacePage mode) — owners; relevant D/CR/case IDs — PARTIAL/UNREVIEWED.
@@ -162,5 +164,7 @@ Format:
 - [ ] A-ROOT-more — verify actual permitted persona(s), root content, conditional modes and owner(s)
 
 ## Latest checkpoint
+
+- 2026-12-13: D01.2 negative-tracking slice; inspected pinned source, actual consumers, placement IDs and CSS import order in `[locale]/layout.tsx`. Local `git ls-remote` exit 128 (DNS github.com), so GitHub connector + executable JS source predicates only; no local build or CSS render. 56 protected paths mapped from placement rows; 8/8 frozen blobs matched at parent. Last independently read head before this atomic batch: `dd7a7e17b984785836c695969788d4f165dd4d13`; evidence for the corrections is the containing commit (self-SHA cannot be embedded). No named pages closed; denominator pending. Next as above.
 
 - 2026-12-13: PR #51 consolidated into `825fa909490c239b0f228caf82fd19c29b9809ef`, exact tree confirmed; static-only branch initialized with this compact progress file. Frozen manifest 8/8 matches; 56 protected paths present. No product file edits, no page/requirement completion promoted, no fresh build or acceptance run. Next action above.
