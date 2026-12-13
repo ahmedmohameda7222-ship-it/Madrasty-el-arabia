@@ -1294,5 +1294,14 @@
   ],
   "calendar-civil-leap-wd": [
     "68d872cf41b49966940c98043dc83b40e34beda588061698dc6c37f35dc2fae6"
+  ],
+  "guardian-invoice-rendered-type-ios": [
+    "fae1d9055d88189cf3c95b1a5f5da8bcc5aa648b5aeeb419be1766c6c67f0ee8"
+  ],
+  "guardian-invoice-rendered-type-android": [
+    "9a6c97030b8171cad2e76967cc8c2f46ab2b217c8c7270b41ca544b292599216"
+  ],
+  "guardian-invoice-rendered-type-web": [
+    "9a6c97030b8171cad2e76967cc8c2f46ab2b217c8c7270b41ca544b292599216"
   ]
 }

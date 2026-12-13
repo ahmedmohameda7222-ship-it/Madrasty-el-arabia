@@ -99,21 +99,37 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
       expect(clean(await node.innerText())).toBe(expectedText);
       const measured=await node.evaluate(el=>{
         const text=document.createRange();text.selectNodeContents(el);
-        const outer=el.parentElement!.getBoundingClientRect(),fragments=[...text.getClientRects()];
+        const value=el.parentElement!,surface=value.parentElement!;
+        const outer=value.getBoundingClientRect(),card=surface.getBoundingClientRect(),fragments=[...text.getClientRects()];
         // Chromium emits a zero-width Range fragment for Intl's Arabic RLM.
         // It has no painted ink and is not a clipped glyph. Keep the exact
         // literal assertion above and test every positive-width fragment.
         const ink=fragments.filter(rect=>rect.width>0);
         const zeroAdvanceFragments=fragments.length-ink.length;
         const eps=1;
-        const fits=ink.length>0&&ink.every(r=>r.height>0&&r.left>=Math.max(0,outer.left)-eps
-          &&r.right<=Math.min(window.innerWidth,outer.right)+eps&&r.top>=Math.max(0,outer.top)-eps
-          &&r.bottom<=Math.min(window.innerHeight,outer.bottom)+eps);
+        // Arabic font metrics can extend vertically past an unclipped line
+        // box. Keep the assigned inline column, the actual card/row, the
+        // viewport, and all real overflow clips as independent constraints.
+        const area={left:Math.max(0,outer.left,card.left),right:Math.min(window.innerWidth,outer.right,card.right),
+          top:Math.max(0,card.top),bottom:Math.min(window.innerHeight,card.bottom)};
+        const clipped=(overflow:string)=>["hidden","clip","scroll","auto"].includes(overflow);
+        let clips=0;
+        for(let ancestor:HTMLElement|null=value;ancestor;ancestor=ancestor.parentElement){
+          const css=getComputedStyle(ancestor);
+          if(!clipped(css.overflowX)&&!clipped(css.overflowY))continue;
+          const rect=ancestor.getBoundingClientRect(),left=rect.left+ancestor.clientLeft,top=rect.top+ancestor.clientTop;
+          if(clipped(css.overflowX)){area.left=Math.max(area.left,left);area.right=Math.min(area.right,left+ancestor.clientWidth);}
+          if(clipped(css.overflowY)){area.top=Math.max(area.top,top);area.bottom=Math.min(area.bottom,top+ancestor.clientHeight);}
+          clips++;
+        }
+        const fits=ink.length>0&&ink.every(r=>r.height>0&&r.left>=area.left-eps&&r.right<=area.right+eps
+          &&r.top>=area.top-eps&&r.bottom<=area.bottom+eps);
         const font=parseFloat(getComputedStyle(el).fontSize);
         const animations=el.getAnimations({subtree:true}).filter(a=>a.playState==="running").length;
-        return {fits,font,animations,inkFragments:ink.length,zeroAdvanceFragments};
+        return {fits,font,animations,inkFragments:ink.length,zeroAdvanceFragments,clips,area,
+          ink:ink.map(r=>[r.left,r.top,r.right,r.bottom])};
       });
-      expect(measured.fits).toBe(true);
+      expect(measured.fits,JSON.stringify(measured)).toBe(true);
       expect(measured.animations).toBe(0);
       return measured;
     };

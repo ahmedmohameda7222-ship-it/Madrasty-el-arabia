@@ -563,6 +563,12 @@ const lanes=Object.freeze({
     ...run('ui-calendar-civil-leap.spec.ts',undefined,{QA_V3_CALENDAR_CIVIL_LEAP_ACTIVE:'1'},'off'),
     requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/calendar-civil-leap-android-${locale}.png`),
   }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'guardian-invoice-rendered-type-'+adapter,lane(engine,[{
+      ...run('ui-guardian-invoice-rendered-typography.spec.ts',undefined,{QA_V3_GUARDIAN_INVOICE_TYPOGRAPHY_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>[100,200].map(scale=>`qa-artifacts/ui-after/guardian-invoice-rendered-type-${adapter}-${locale}-${scale}.png`)),
+    }],{trace:'off'}),
+  ])),
   'cashbook-numeric-wa':lane('chromium',[{
     ...run('ui-cashbook-numeric-wa.spec.ts',undefined,{},'off'),
     requiredPngs:['de','ar'].flatMap(locale=>[100,200].flatMap(scale=>['positive','negative'].map(stage=>`qa-artifacts/ui-after/cashbook-numeric-wa-${locale}-${scale}-${stage}.png`))),

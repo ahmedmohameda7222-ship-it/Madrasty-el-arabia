@@ -134,6 +134,7 @@ on:
       - 'qa/web/ui-theme-continuity-first-paint.spec.ts'
       - 'qa/web/ui-calendar-civil-leap.spec.ts'
       - 'qa/web/ui-cashbook-numeric-wa.spec.ts'
+      - 'qa/web/ui-guardian-invoice-rendered-typography.spec.ts'
       - 'qa/web/ui-admin-workqueue-kpi-change.spec.ts'
       - 'qa/web/ui-timetable-day-return.spec.ts'
       - 'qa/web/ui-staff-rendered-typography.spec.ts'
@@ -187,6 +188,7 @@ jobs:
               V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS) MODE=incomplete-receipt-adapters ;;
               V3_CASE_NATIVE_BELL_RECEIPTS_SCOPE_AND_THEME) MODE=native-bell-receipts-scope-and-theme ;;
               V3_WEB_HEADER_SCOPE_CALENDAR_CAPTIONS_AND_RECEIPT_VOID) MODE=header-scope-calendar-captions-and-receipt-void ;;
+              V3_WEB_CASHBOOK_AND_GUARDIAN_INVOICE_TYPE) MODE=cashbook-and-guardian-invoice-type ;;
               V3_CASE_CALENDAR_D01_AND_CIVIL_MISSING_WEB) MODE=calendar-civil-missing-web ;;
               V3_CASE_WEB_NUMERIC_THEME_STAFF_AND_NATIVE_BUSY) MODE=bounded-web-visual-and-numeric-retests ;;
               V3_CASE_RECEIPT_REVIEW_AND_TIMETABLE_RETURNS) MODE=timetable-day-return-missing-web ;;
@@ -495,6 +497,7 @@ jobs:
             incomplete-receipt-adapters) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(receipt-reversal-unapply-(ios|android)|receipt-partial-refund-held-(ios|web))$"))]} | select(.include|length==4)') ;;
             native-bell-receipts-scope-and-theme) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(theme-continuity-first-paint|header-notice-scope)-(ios|android|web)$")) or .lane=="payment-confirmation-priority-android")]} | select(.include|length==7)') ;;
             header-scope-calendar-captions-and-receipt-void) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(header-notice-scope|calendar-captions-scale|receipt-void-held)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
+            cashbook-and-guardian-invoice-type) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="cashbook-numeric-wa" or (.lane|startswith("guardian-invoice-rendered-type-")))]} | select(.include|length==4)') ;;
             calendar-civil-missing-web) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-civil-leap-(wi|wd)$"))]} | select(.include|length==2)') ;;
             bounded-web-visual-and-numeric-retests) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("admin-workqueue-kpi-change-")) or .lane=="cashbook-numeric-wa" or .lane=="theme-continuity-first-paint-ios" or .lane=="staff-rendered-type-ios" or .lane=="staff-rendered-type-web")]} | select(.include|length==10)') ;;
             timetable-day-return-missing-web) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^timetable-day-return-(ios|web)$"))]} | select(.include|length==2)') ;;
