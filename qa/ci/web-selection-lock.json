@@ -1288,5 +1288,11 @@
   ],
   "admin-workqueue-kpi-change-web-reduce": [
     "617aeabce4102b15e58bf699ea21278de5b5e0d77801bf4a5d8c6f201cf67c9e"
+  ],
+  "calendar-civil-leap-wi": [
+    "a5c646d8866b452d9479c14bf324612bdd5ef7f17138a20f5fc347db0b18f2f5"
+  ],
+  "calendar-civil-leap-wd": [
+    "68d872cf41b49966940c98043dc83b40e34beda588061698dc6c37f35dc2fae6"
   ]
 }

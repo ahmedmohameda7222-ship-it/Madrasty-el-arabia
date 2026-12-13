@@ -337,6 +337,15 @@ export function androidMatrix(kind){
   ]};
   if(kind==='native-staff-field-purpose')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.staffFieldPurpose}))};
   if(kind==='native-admin-credential-security')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.adminCredentialSecurity}))};
+  if(kind==='native-exact-compile-recovery-and-calendar')return {include:[
+    ...androidMatrix('native-calendar-glyph-and-staff-purpose').include,
+    ...androidMatrix('native-receipt-review-and-timetable-returns').include,
+    ...androidMatrix('native-busy-geometry-and-r14').include,
+  ]};
+  if(kind==='native-calendar-glyph-and-staff-purpose')return {include:[
+    ...androidMatrix('native-calendar-day-label-font').include,
+    ...androidMatrix('native-staff-field-purpose').include,
+  ]};
   if(kind==='native-calendar-day-label-font')return {include:[320,390].flatMap(width=>[100,200].map(scale=>({
     width,journey:optionalNativeJourneys.calendarDayActionLabel,variant:'calendar-day-font-'+scale,
   })))};
@@ -374,7 +383,8 @@ export function androidMatrix(kind){
   const popupOriginOwners=[optionalNativeJourneys.inboxMenuEdge,optionalNativeJourneys.conversationMenuEdge].flatMap(journey=>[320,390].map(width=>({width,journey})));
   const academicRetryOwners=[optionalNativeJourneys.nativeAttendanceSaveRetry,optionalNativeJourneys.gradeBulkRetry].flatMap(journey=>[320,390].map(width=>({width,journey})));
   const voiceFull320=[optionalNativeJourneys.knownVoicePlayback,optionalNativeJourneys.microphoneOsDenial].map(journey=>({width:320,journey}));
-  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...paymentRetry,...advancedPaymentRetry,...inboxRootReselect,...teacherAttendanceReselect,...contactTextRetry,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...individualGradeSaveRetry,...financeSummaryRecovery,...financeNumeric,...distinctGuardianSwitch,...guardianBrowseAnchor,...guardianPersistentNav,...guardianMaterialRipple,...classDisclosure,...guardianBrowseRevocation,...releaseVersionState,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...familyResume,...calendarInline,...publicationRetry,...conversationVertical,...microphoneOsDenial,...homeworkDisclosure,...invoiceHistoryDisclosure,...customInvoiceReviewEdit,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation,...newsRetry,...nativeImportEditCommit,...nativeOwnedDetail,...compactInvoiceHistory,...nativeAttendanceNumeric,...nativeInboxSearch,...nativeMonitorSearch,...nativeGradeNumeric,...nativeProfileDiscardPriority,...nativeKnownVoice,...nativeHomeworkCreateRetry,...publicationOwnerExpansion,...popupOriginOwners,...academicRetryOwners,...voiceFull320]};
+  if(kind==='authenticated-full')return {include:[...androidMatrix('authenticated').include,...advancedPayment,...paymentRetry,...advancedPaymentRetry,...inboxRootReselect,...teacherAttendanceReselect,...contactTextRetry,...wideVoice,...dirtyEditors,...voiceDiscard,...voiceExpiry,...voiceContact,...individualGrade,...individualGradeSaveRetry,...financeSummaryRecovery,...financeNumeric,...distinctGuardianSwitch,...guardianBrowseAnchor,...guardianPersistentNav,...guardianMaterialRipple,...classDisclosure,...guardianBrowseRevocation,...releaseVersionState,...dirtyPayment,...dirtyReview,...systemGradeBack,...systemProfileBack,...financeTaskShell,...financeQuickShell,...heldTeacherRead,...nativeInboxPull,...nativeInboxIme,...profilePending,...rootReselect,...detailReselect,...profileEdge,...publicationPending,...familyResume,...calendarInline,...publicationRetry,...conversationVertical,...microphoneOsDenial,...homeworkDisclosure,...invoiceHistoryDisclosure,...customInvoiceReviewEdit,...authHomePull,...dirtyRoleProfile,...dirtyTaskPull,...scopedLanguage,...preferencesPull,...bankDirty,...directorySearch,...staffSearch,...canonicalExam,...staffCreationCancel,...guardianCleanBrowse,...reportRevocation,...newsRetry,...nativeImportEditCommit,...nativeOwnedDetail,...compactInvoiceHistory,...nativeAttendanceNumeric,...nativeInboxSearch,...nativeMonitorSearch,...nativeGradeNumeric,...nativeProfileDiscardPriority,...nativeKnownVoice,...nativeHomeworkCreateRetry,...publicationOwnerExpansion,...popupOriginOwners,...academicRetryOwners,...voiceFull320,...[320,390].map(width=>({width,journey:optionalNativeJourneys.importChoiceTarget})),
+    {width:320,journey:optionalNativeJourneys.familyWizardBackEdit}]};
   throw new Error(`Unknown Android V3 matrix: ${JSON.stringify(kind)}`);
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){

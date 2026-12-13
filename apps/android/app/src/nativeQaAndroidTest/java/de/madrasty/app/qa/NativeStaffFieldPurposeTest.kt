@@ -188,10 +188,14 @@ class NativeStaffFieldPurposeTest {
 
             // Report all actual fields even when the first known wrong keyboard
             // is red; source/validation/provider checks have already happened.
-            android.util.Log.i("MadrastyNativeQA","Staff field purpose ${width}dp "+probes.joinToString(" "){
+            val measured=probes.map{it.actual}
+            val expected=probes.map{it.policy}
+            val report="Staff field purpose ${width}dp "+probes.joinToString(" "){
                 "${it.label}=${it.actual.toString(16)}(want=${it.policy.toString(16)})"
-            }+" invalidEmailAndConfirmationRetained=true")
-            assertEquals("Focused API35 EditorInfo class/variation",probes.map{it.policy},probes.map{it.actual})
+            }+" invalidEmailAndConfirmationRetained=true"
+            if(expected==measured)android.util.Log.i("MadrastyNativeQA",report)
+            else android.util.Log.e("MadrastyNativeQA",report)
+            assertEquals("Focused API35 EditorInfo class/variation",expected,measured)
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}

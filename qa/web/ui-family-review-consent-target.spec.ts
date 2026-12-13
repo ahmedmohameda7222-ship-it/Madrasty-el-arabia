@@ -99,7 +99,7 @@ test("UI-T02-05 signed Family review authorization choice toggles once from its 
    }finally{await context.close();}
   }
   await writeFile("qa-artifacts/ui-manifests/family-review-choice-"+adapter+".json",JSON.stringify({
-   candidate:process.env.GITHUB_SHA,caseId:"UI-T02-05",owner:"existing-authorized-family-review",adapter,evidence,
+   candidate:process.env.GITHUB_SHA,fixture:school.run,caseId:"UI-T02-05",owner:"existing-authorized-family-review",adapter,evidence,
   }));
  }finally{await school.close();}
 });

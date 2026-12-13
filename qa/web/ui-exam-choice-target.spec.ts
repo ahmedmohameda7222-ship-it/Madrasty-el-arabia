@@ -125,6 +125,6 @@ test("UI-T02-05 signed ExamMarks selection toggles once from the label and once 
       }finally{await ctx.close();}
     }
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
-    await writeFile("qa-artifacts/ui-manifests/exam-choice-"+adapter+".json",JSON.stringify({caseId:"UI-T02-05",owner:"WF-005",adapter,witness}));
+    await writeFile("qa-artifacts/ui-manifests/exam-choice-"+adapter+".json",JSON.stringify({candidate:process.env.GITHUB_SHA,fixture:school.run,caseId:"UI-T02-05",owner:"WF-005",adapter,witness}));
   }finally{await school.close();}
 });

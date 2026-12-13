@@ -3558,7 +3558,11 @@ class AuthenticatedJourneyTest {
                     assertEquals(confirmLabel.length,laid.getLineEnd(laid.lineCount-1,visibleEnd=true))
                     val bounds=confirm.getUnclippedBoundsInRoot()
                     val textBox=ink.getUnclippedBoundsInRoot()
-                    assertTrue(bounds.width>=48.dp&&bounds.height>=48.dp)
+                    val buttonWidth=bounds.right-bounds.left
+                    val buttonHeight=bounds.bottom-bounds.top
+                    val textWidth=textBox.right-textBox.left
+                    val textHeight=textBox.bottom-textBox.top
+                    assertTrue(buttonWidth>=48.dp&&buttonHeight>=48.dp)
                     assertTrue(textBox.left>=bounds.left&&textBox.right<=bounds.right&&textBox.top>=bounds.top&&textBox.bottom<=bounds.bottom)
                     val textPx=ink.fetchSemanticsNode().boundsInRoot
                     val buttonPx=confirm.fetchSemanticsNode().boundsInRoot
@@ -3593,8 +3597,8 @@ class AuthenticatedJourneyTest {
                         }finally{image.recycle()}
                     }.max()
                     assertTrue("$stage: spinner ink $visibleSpinnerInk",if(held)visibleSpinnerInk>=6 else visibleSpinnerInk==0)
-                    val box=listOf(bounds.left.value,bounds.top.value,bounds.width.value,bounds.height.value,
-                        textBox.left.value,textBox.top.value,textBox.width.value,textBox.height.value)
+                    val box=listOf(bounds.left.value,bounds.top.value,buttonWidth.value,buttonHeight.value,
+                        textBox.left.value,textBox.top.value,textWidth.value,textHeight.value)
                     busyTrace.put(JSONObject().put("stage",stage).put("atMillis",android.os.SystemClock.elapsedRealtime())
                         .put("box",JSONArray(box)).put("wrapLines",laid.lineCount).put("busyNodes",pendingNodes.size)
                         .put("reserveDp",20).put("gapDp",8).put("spinnerInk",visibleSpinnerInk))

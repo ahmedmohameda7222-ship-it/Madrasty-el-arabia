@@ -208,7 +208,7 @@ test("UI-T02-05 signed advanced Payment verification toggles once from label and
       if(locale==="de")page=await context.newPage();
     }
     await writeFile(manifests+"/advanced-payment-choice-"+adapter+".json",JSON.stringify({
-      caseId:"UI-T02-05",owner:"advanced-payment-verification",adapter,witnesses,
+      candidate:process.env.GITHUB_SHA,fixture:school.run,caseId:"UI-T02-05",owner:"advanced-payment-verification",adapter,witnesses,
     }));
   }finally{await school.close();}
 });

@@ -553,6 +553,12 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>[100,200].map(scale=>`qa-artifacts/ui-after/staff-rendered-type-${adapter}-${locale}-${scale}.png`)),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit','wi'],['web','chromium','wd']].map(([adapter,engine,profile])=>[
+    'calendar-civil-leap-'+profile,lane(engine,[{
+      ...run('ui-calendar-civil-leap.spec.ts',undefined,{QA_V3_CALENDAR_CIVIL_LEAP_ACTIVE:'1',QA_V3_CALENDAR_CIVIL_LEAP_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/calendar-civil-leap-${adapter}-${locale}.png`),
+    }],{trace:'off'}),
+  ])),
   'calendar-civil-leap-wa':lane('chromium',[{
     ...run('ui-calendar-civil-leap.spec.ts',undefined,{QA_V3_CALENDAR_CIVIL_LEAP_ACTIVE:'1'},'off'),
     requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/calendar-civil-leap-android-${locale}.png`),

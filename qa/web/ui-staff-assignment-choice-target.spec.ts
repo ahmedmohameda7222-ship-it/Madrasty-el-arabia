@@ -157,7 +157,7 @@ test("UI-T02-05 signed Staff Assignment capability toggles once from label and o
         exactScopedChoices:true,labelAndGlyphEachToggledOnce:true,unchangedSignedAssignment:true,writes,captures});
     }
     await writeFile(manifests+"/staff-assignment-choice-"+adapter+".json",JSON.stringify({
-      caseId:"UI-T02-05",owner:"WF-074",adapter,witness,
+      candidate:process.env.GITHUB_SHA,fixture:school.run,caseId:"UI-T02-05",owner:"WF-074",adapter,witness,
     }));
   }finally{await school.close();}
 });

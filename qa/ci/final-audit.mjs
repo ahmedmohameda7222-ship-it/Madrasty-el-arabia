@@ -23,6 +23,7 @@ import {closeCurrentTabReselection} from './evidence-tab-reselection-final.mjs';
 import {closeCurrentDisclosureTargets} from './evidence-disclosure-targets-final.mjs';
 import {closeCurrentCommsIntent} from './evidence-comms-intent-final.mjs';
 import {closeCurrentMaterialNav} from './evidence-material-nav-final.mjs';
+import {closeCurrentChoiceTargets} from './evidence-choice-targets-final.mjs';
 import {closeCurrentWizardStages} from './evidence-wizard-stages-final.mjs';
 
 import {closeCurrentVoiceCapturePlayback} from './evidence-voice-record-playback-final.mjs';
@@ -118,6 +119,11 @@ if(process.env.QA_FINAL_CURRENT_COMMS_INTENT==='1'){
 if(process.env.QA_FINAL_CURRENT_MATERIAL_NAV==='1'){
   assert.equal(process.argv[2],'require','historical report cannot query current Material navigation proof');
   addCurrent(await closeCurrentMaterialNav({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
+}
+if(process.env.QA_FINAL_CURRENT_CHOICE_TARGETS==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current signed choice targets');
+  addCurrent(await closeCurrentChoiceTargets({candidate,branch:process.env.GITHUB_REF_NAME,
     runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
 }
 if(process.env.QA_FINAL_CURRENT_WIZARD_STAGES==='1'){

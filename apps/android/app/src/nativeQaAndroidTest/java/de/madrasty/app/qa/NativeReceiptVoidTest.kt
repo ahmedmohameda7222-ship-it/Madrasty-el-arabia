@@ -59,7 +59,6 @@ class NativeReceiptVoidTest {
             compose.waitUntil(20_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
             return compose.onNode(match)
         }
-        fun visible(match:SemanticsMatcher)=show(node(match))
         fun show(found:SemanticsNodeInteraction):SemanticsNodeInteraction{
             if(!found.isDisplayed()){
                 // The same vertical Receipt owner replaces editor content
@@ -72,6 +71,7 @@ class NativeReceiptVoidTest {
             }
             return found.assertIsDisplayed()
         }
+        fun visible(match:SemanticsMatcher)=show(node(match))
         fun text(value:String)=hasText(value,substring=false)
         fun action(value:String)=hasClickAction() and text(value)
         fun tap(value:String)=visible(action(value)).assertIsEnabled().performTouchInput{click()}

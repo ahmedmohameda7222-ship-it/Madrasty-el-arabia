@@ -159,9 +159,40 @@ class NativeCalendarDayActionLabelTest{
                 phase="draft-no-write"
                 date.performScrollTo().performTextReplacement(year.getString("startsOn"))
                 reason.performScrollTo().performTextReplacement("QA day action observation")
+                reason.assertTextContains("QA day action observation")
+                phase="save-ime-neutral"
+                // The text replacement may bring up the real system keyboard.
+                // A separately captured node can show its backing pixels even
+                // while the keyboard occludes its label in a live window image.
+                // Neutralize only this input overlay, retaining the actual draft
+                // and Calendar route, before making a neutral layout claim.
+                val ime=android.view.WindowInsets.Type.ime()
+                var hiddenSince:Long?=null
+                var hideIssued=false
+                compose.waitUntil(12_000){
+                    var stable=false
+                    instrumentation.runOnMainSync{
+                        val owner=android.view.inspector.WindowInspector.getGlobalWindowViews().singleOrNull{
+                            it.hasWindowFocus()&&it.context.packageName==context.packageName&&it.rootWindowInsets!=null
+                        }
+                        val insets=owner?.rootWindowInsets
+                        val now=android.os.SystemClock.elapsedRealtime()
+                        if(insets!=null&&!insets.isVisible(ime)&&insets.getInsets(ime).bottom==0){
+                            val since=hiddenSince?:now
+                            hiddenSince=since
+                            stable=now-since>=225
+                        }else{
+                            hiddenSince=null
+                            if(owner!=null&&!hideIssued){
+                                owner.windowInsetsController?.let{it.hide(ime);hideIssued=true}
+                            }
+                        }
+                    }
+                    stable
+                }
+                reason.assertTextContains("QA day action observation")
                 val save=exact(daySave).performScrollTo().assertIsDisplayed().assertIsEnabled().assertTextContains(saveLabel,substring=false)
                 phase="save-rendered-raster"
-                reason.assertTextContains("QA day action observation")
                 // A semantics-idle full screenshot previously lagged the
                 // enabled button on A320 1x. Before exporting the full image,
                 // require the real owned Compose raster to show the actual
@@ -216,9 +247,15 @@ class NativeCalendarDayActionLabelTest{
                 val epsilon=.01f // floating-point representation only, never a pixel of clipping
                 fun fits(l:Float,t:Float,r:Float,b:Float)=listOf(l,t,r,b).all{it.isFinite()}&&
                     l>=-epsilon&&t>=-epsilon&&r>=l&&b>=t&&r<=width+epsilon&&b<=height+epsilon
+                // RTL text uses the paragraph's right edge as its nominal
+                // origin even though the WrapContent Text node is tighter.
+                // Translate coordinate origins, not widths. Keep LTR unchanged.
+                val rtlOffset=if(input.layoutDirection==LayoutDirection.Rtl)
+                    (painted.multiParagraph.width-painted.size.width).coerceAtLeast(0f) else 0f
                 val linesFit=painted.lineCount>0&&(0 until painted.lineCount).all{line->
                     !painted.isLineEllipsized(line)&&fits(
-                        painted.getLineLeft(line),painted.getLineTop(line),painted.getLineRight(line),painted.getLineBottom(line))
+                        painted.getLineLeft(line)-rtlOffset,painted.getLineTop(line),
+                        painted.getLineRight(line)-rtlOffset,painted.getLineBottom(line))
                 }
                 val offsets=input.text.text.indices.filter{offset->
                     !input.text.text[offset].isWhitespace()&&Character.getType(input.text.text[offset])!=Character.FORMAT.toInt()
@@ -227,14 +264,16 @@ class NativeCalendarDayActionLabelTest{
                 val glyphsFit=cells.any{it.width>0f}&&offsets.zip(cells).all{(offset,cell)->
                     val line=painted.getLineForOffset(offset)
                     offset in painted.getLineStart(line) until painted.getLineEnd(line,visibleEnd=true)&&
-                        cell.height>0f&&fits(cell.left,cell.top,cell.right,cell.bottom)
+                        cell.height>0f&&fits(cell.left-rtlOffset,cell.top,cell.right-rtlOffset,cell.bottom)
                 }
                 android.util.Log.e("MadrastyNativeQA","Calendar DayForm safe layout locale=$lang "+
                     "fontSp=${input.style.fontSize.value} lineSp=${input.style.lineHeight.value} fontScale=${input.density.fontScale} "+
                     "widthDp=${hit.width/density} heightDp=${hit.height/density} contained=$contained "+
                     "overflowWidth=${painted.didOverflowWidth} overflowHeight=${painted.didOverflowHeight} "+
                     "paragraphWidth=${painted.multiParagraph.width} paragraphHeight=${painted.multiParagraph.height} "+
-                    "layoutWidth=$width layoutHeight=$height linesFit=$linesFit glyphsFit=$glyphsFit "+
+                    "layoutWidth=$width layoutHeight=$height rawFirstLine=${painted.getLineLeft(0)}:${painted.getLineRight(0)} "+
+                    "rawCellRange=${cells.minOfOrNull{it.left}}:${cells.maxOfOrNull{it.right}} rtlOrigin=$rtlOffset "+
+                    "linesFit=$linesFit glyphsFit=$glyphsFit "+
                     "ellipsized=$ellipsized lines=${painted.lineCount} visibleEnd=$last expectedChars=${saveLabel.length}")
                 phase="save-localized-text"
                 assertEquals(saveLabel,input.text.text)

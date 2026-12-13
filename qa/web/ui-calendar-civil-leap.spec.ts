@@ -8,7 +8,8 @@ import {localOrigin,performanceProduction} from "../support/target";
 import {browserOptionsFor} from "../support/editor-platform";
 
 const active=process.env.QA_V3_CALENDAR_CIVIL_LEAP_ACTIVE==="1";
-const profile="android";
+const profile=process.env.QA_V3_CALENDAR_CIVIL_LEAP_ADAPTER??"android";
+if(!["ios","android","web"].includes(profile))throw Error("Expected an established Calendar civil date profile");
 const words={
  de:{title:"Schuljahr und Kalender",next:"Nächster Monat",previous:"Vorheriger Monat",today:"Heute",
    teaching:"Unterricht findet statt",free:"Unterricht fällt aus",closed:"Unterrichtsfrei",reason:"Grund / Notiz",
@@ -20,7 +21,7 @@ const words={
 test.use({...browserOptionsFor(profile),serviceWorkers:"block"});
 if(active)test("UI-T10-04 signed Calendar retains civil dates through December January and genuine leap February",async({page,context,browserName})=>{
  test.setTimeout(110_000);
- expect(browserName).toBe("chromium");
+ expect(browserName).toBe(profile==="ios"?"webkit":"chromium");
  const school=schoolFixtures();
  try{
   await school.seed();
@@ -94,7 +95,7 @@ if(active)test("UI-T10-04 signed Calendar retains civil dates through December J
       const column=await cells.evaluate(el=>Array.from(el.children).findIndex(child=>child.localName==="button"));
       expect(column).toBe(firstColumn);
     };
-    const activate=async(control:ReturnType<typeof page.getByRole>)=>control.tap();
+    const activate=async(control:ReturnType<typeof page.getByRole>)=>profile==="web"?control.click():control.tap();
     const day=async(date:string,status:string,weekday?:string)=>{
       const name=(await format(date,"full"))+" · "+status;
       const button=grid.getByRole("button",{name,exact:true});
@@ -123,7 +124,7 @@ if(active)test("UI-T10-04 signed Calendar retains civil dates through December J
     const leapLabel=await day("2024-02-29",t.closed,locale==="ar"?"الخميس":"Donnerstag");
     await expect(dayPanel.getByRole("textbox",{name:t.reason,exact:true})).toHaveValue(reason);
     const bytes=await grid.screenshot();
-    const file=imageDir+"/calendar-civil-leap-android-"+locale+".png";
+    const file=imageDir+"/calendar-civil-leap-"+profile+"-"+locale+".png";
     await writeFile(file,bytes);
     shots.push({path:file,sha256:createHash("sha256").update(bytes).digest("hex")});
     await activate(grid.getByRole("button",{name:t.next,exact:true}));
@@ -146,7 +147,7 @@ if(active)test("UI-T10-04 signed Calendar retains civil dates through December J
   }
   expect(writes).toBe(0);
   expect(daysReads).toBe(2);
-  await writeFile(manifestDir+"/calendar-civil-leap-android.json",JSON.stringify({
+  await writeFile(manifestDir+"/calendar-civil-leap-"+profile+".json",JSON.stringify({
     caseId:"UI-T10-04",owner:"WF-061",profile,fixture:"signed-isolated-school-leap-calendar",timezone,
     noBrowserClockOrTimezoneOverride:true,noBrowserWrites:true,authorityUnchanged:true,samples,screenshots:shots,
   },null,2)+"\n");

@@ -1999,6 +1999,22 @@ try{
         command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       }
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+      if(!instrumentationFailure&&(familyWizardBackEdit||importChoiceTarget)){
+        const owner=familyWizardBackEdit?"AK-075":"AK-076";
+        const prefix=familyWizardBackEdit?"admin-de-family-wizard-consent-":"admin-de-import-choice-target-";
+        const stages=familyWizardBackEdit?["label-checked","glyph-unchecked"]:["label-checked","glyph-unchecked","disabled-commit-inert"];
+        const shots=stages.map(stage=>{
+          const path="qa-artifacts/native-account/"+prefix+stage+".png";
+          return {path,sha256:createHash("sha256").update(readFileSync(path)).digest("hex")};
+        });
+        if(familyWizardBackEdit)assert.equal(familyPostAttempts,0);
+        else assert.equal(savedImportWrites,0);
+        writeFileSync("qa-artifacts/native-account/choice-target-"+owner+".json",JSON.stringify({
+          caseId:"UI-T02-05",candidate:process.env.GITHUB_SHA,fixture:checked.QA_RUN_ID,owner,widthDp:width,
+          method:selected[0],labelAndGlyphEachToggledOnce:true,writeAttempts:0,shots,
+        }));
+        console.log("Sealed exact Native choice target "+owner+" with zero applicable writes.");
+      }
       if(!instrumentationFailure&&(exactVoiceRecord||checkMicrophoneOsDenial)){
         const recording=exactVoiceRecord;
         const names=recording?["guardian-de-dark-voice-recording","guardian-de-dark-voice-paused","guardian-de-dark-voice-delivered",

@@ -203,7 +203,8 @@ class NativeTimetableDayReturnTest {
                     }
                     return layout
                 }
-                val timeWidth=time.getUnclippedBoundsInRoot().width.value
+                val timeBounds=time.getUnclippedBoundsInRoot()
+                val timeWidth=(timeBounds.right-timeBounds.left).value
                 assertTrue("Actual time column width in dp: $timeWidth",timeWidth>=76f)
                 geometry(time,"09:15 – 10:15")
                 val lines=geometry(subjectText,name).lineCount
