@@ -34,6 +34,12 @@ const advancedPayment=(engine)=>lane(engine,[{
   requiredPngs:['pending','confirmed'].map(state=>`qa-artifacts/ui-after/payment-back-advanced-${engine}-${state}.png`),
 }]);
 const lanes=Object.freeze({
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>
+    ['inbox','family'].map(owner=>['sibling-action-'+owner+'-'+adapter,lane(engine,[{
+      ...run('ui-sibling-action-boundary.spec.ts',owner==='inbox'?'UI-T02-09 signed Inbox row':'UI-T02-09 signed Family child row',{QA_V3_SIBLING_ACTION_ACTIVE:'1',QA_V3_SIBLING_ACTION_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>(owner==='inbox'?['targets','menu','opened']:['targets','payer','child']).map(stage=>
+        `qa-artifacts/ui-after/sibling-action-${owner}-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'})]))),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'calendar-nav-target-'+adapter,lane(engine,[{
       ...run('ui-calendar-navigation-hit-targets.spec.ts',undefined,{QA_V3_CALENDAR_NAV_TARGET_ACTIVE:'1',QA_V3_CALENDAR_NAV_TARGET_ADAPTER:adapter},'off'),

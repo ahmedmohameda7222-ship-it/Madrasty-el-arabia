@@ -162,7 +162,7 @@
 .modalHeader { display: flex; justify-content: space-between; gap: 15px; margin-bottom: 20px; }
 .modalHeader h2 { font-size: 1.25rem; }
 .modalHeader p { color: var(--muted); font-size: .83rem; margin-top: 6px; line-height: 1.6; }
-.iconButton { padding: 0; min-inline-size: 44px; min-block-size: 44px; border-radius: 10px; font-size: 1.5rem; flex: none; }
+.iconButton { padding: 0; min-inline-size: 44px; min-block-size: 44px; border-radius: 10px; font-size: 1.5rem; flex: none; align-self: flex-start; }
 .modalActions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px;
   margin-top: 22px; }
 .removeConfirmation { border-radius: 24px; }

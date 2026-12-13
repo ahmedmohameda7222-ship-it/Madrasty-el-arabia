@@ -140,6 +140,7 @@ if(active)test("UI-T02-01 signed Calendar month arrows and Close have independen
      await close.scrollIntoViewIfNeeded();
      const bounds=await target(close);
      check("close",bounds);
+     expect(Math.abs(bounds.height-bounds.width),"Icon-only Close must not stretch with its heading: "+JSON.stringify(bounds)).toBeLessThanOrEqual(1);
      if(edge===2)await capture(dialog,"close",width);
      const current=await target(close);
      expect(current.hits[edge],detail).toBe(true);

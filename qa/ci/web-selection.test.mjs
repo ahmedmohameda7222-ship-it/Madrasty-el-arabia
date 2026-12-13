@@ -1076,3 +1076,27 @@ test('Calendar navigation edge cohort is exactly three separately locked signed 
     assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,'UI-T02-01 signed Calendar month arrows and Close have independent effective edge targets']])]);
   }
 });
+
+test('sibling-action and calendar polish batch keeps six independent owner lanes plus three changed Calendar lanes',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_SIBLING_BOUNDARY_AND_CALENDAR_CLOSE\) MODE=sibling-boundary-and-calendar-close ;;/);
+  assert.match(step.run,/sibling-boundary-and-calendar-close\).*length==9/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('sibling-action-'));
+  assert.equal(ids.length,6);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const [, ,owner,adapter]=id.split('-'),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);
+    assert.equal(spec.file,'ui-sibling-action-boundary.spec.ts');
+    assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_SIBLING_ACTION_ADAPTER,adapter);
+    assert.equal(spec.env.QA_V3_SIBLING_ACTION_ACTIVE,'1');
+    assert.equal(spec.requiredPngs.length,6);
+    assert.equal(lane.trace,'off');
+    const title=owner==='inbox'?'UI-T02-09 signed Inbox row and menu edges invoke distinct actions':'UI-T02-09 signed Family child row and payer edges invoke distinct destinations';
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,title]])]);
+  }
+});
