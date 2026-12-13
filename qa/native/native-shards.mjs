@@ -38,6 +38,7 @@ export const optionalNativeJourneys=Object.freeze({
   guardianCleanBrowse:"nativeGuardianCleanBrowseFiltersSurviveDifferentTabRoundTrip",
   guardianReportRevocation:"nativeGuardianReportRevocationDiscardsHeldAuthorizedRead",
   canonicalExam:"nativeGuardianCanonicalExamLinkReturnsToRealCaller",
+  profileColdOwn:"uiT0914_nativeOwnProfileCapturesLiveColdAndReadyIdentity",
   homeworkEmpty:"uiT0908_nativeGuardianHomeworkShowsAuthorizedTrueZero",
   homeworkDisclosure:"uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow",
   invoiceHistoryDisclosure:"uiT0203NativeInvoiceHistoryDisclosureUsesOneRealAction",
@@ -118,6 +119,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.nativeAttendanceDetailReselect]: 2,
   [optionalNativeJourneys.teacherAttendanceReselect]: 2,
   [optionalNativeJourneys.classDisclosureTarget]: 2,
+  [optionalNativeJourneys.profileColdOwn]: 2,
   [optionalNativeJourneys.homeworkEmpty]: 2,
   [optionalNativeJourneys.homeworkDisclosure]: 4,
   [optionalNativeJourneys.invoiceHistoryDisclosure]: 2,
@@ -174,6 +176,7 @@ export const screenshotMinimums={
 export function nativeTestClass(name){
   if(name===optionalNativeJourneys.adminPositiveKpiRaster)return "de.madrasty.app.qa.NativeAdminPositiveKpiRasterTest";
   if(name===optionalNativeJourneys.adminWorkQueueKpi)return "de.madrasty.app.qa.NativeAdminWorkQueueKpiTest";
+  if(name===optionalNativeJourneys.profileColdOwn)return "de.madrasty.app.qa.NativeProfileColdLoadTest";
   if(name===optionalNativeJourneys.adminCredentialSecurity)return "de.madrasty.app.qa.NativeAdminCredentialSecurityTest";
   if(name===optionalNativeJourneys.staffFieldPurpose)return "de.madrasty.app.qa.NativeStaffFieldPurposeTest";
   if(name===optionalNativeJourneys.g5Preflight)return "de.madrasty.app.qa.NativeDenseGradebookTraceTest";

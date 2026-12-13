@@ -239,6 +239,7 @@ export function androidMatrix(kind){
   const nativeHomeworkCreateRetry=[{width:390,journey:optionalNativeJourneys.homeworkCreateRetry}];
   if(kind==='native-homework-create-retry-390')return {include:nativeHomeworkCreateRetry};
   if(kind==='native-homework-create-and-profile-priority')return {include:[...nativeHomeworkCreateRetry,...nativeProfileDiscardPriority]};
+  if(kind==='native-own-profile-cold')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.profileColdOwn}))};
   if(kind==='native-homework-authorized-empty')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.homeworkEmpty}))};
   if(kind==='native-disclosures-two-owners')return {include:[...homeworkDisclosure,...invoiceHistoryDisclosure]};
   if(kind==='disclosure-mic-ripple-replay')return {include:[...homeworkDisclosure,...invoiceHistoryDisclosure,...microphoneOsDenial,...guardianMaterialRipple]};

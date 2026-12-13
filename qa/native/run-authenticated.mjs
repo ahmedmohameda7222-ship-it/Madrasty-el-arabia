@@ -687,6 +687,48 @@ const preferencesInput=preferenceProbes?{
   beforeForward:(request)=>Promise.all(preferenceProbes.map(probe=>probe.beforeForward(request))),
   beforeDelivery:(response)=>Promise.all(preferenceProbes.map(probe=>probe.beforeDelivery(response))),
 }:null;
+const profileColdOwn=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.profileColdOwn;
+const coldFile=stage=>"files/native-qa-profile-cold-"+stage;
+const coldMarks=["armed","ready","release","delivered","observation"];
+const coldExists=stage=>qaShell("test -f "+coldFile(stage)).then(()=>true,()=>false);
+let coldProfileRequests=0,coldProfileWrites=0,coldHeld,coldReleased,coldFlushed,coldHoldMs;
+const observeColdProfileRequest=profileColdOwn?async({method,url})=>{
+  const parsed=new URL(url,webOrigin);
+  if(!["GET","HEAD","OPTIONS"].includes(method)&&
+     (parsed.pathname.startsWith("/api/v1/account/")||parsed.pathname.startsWith("/api/v1/media"))){
+    coldProfileWrites++;throw Error("Read-only own Profile must not write");
+  }
+  if(method==="GET"&&parsed.pathname==="/api/v1/account/profile"&&!parsed.search){
+    coldProfileRequests++;
+    assert.equal(coldProfileRequests,1,"Unexpected extra actual full Profile request");
+    assert.ok(await coldExists("armed"),"Full Profile requested before trusted owner opener");
+  }
+}:undefined;
+const holdColdProfile=profileColdOwn?async(event)=>{
+  if(event.method!=="GET"||event.url!=="/api/v1/account/profile")return;
+  assert.ok(!coldHeld);
+  assert.equal(event.status,200);
+  assert.equal(coldProfileRequests,1);
+  coldHeld=event;
+  const start=performance.now();
+  await qaShell("umask 077; touch "+coldFile("ready"));
+  do{
+    if(await coldExists("release")){
+      coldHoldMs=performance.now()-start;
+      assert.ok(coldHoldMs>=240&&coldHoldMs<10_000,"Profile hold did not overlap the actual cold view");
+      coldReleased=true;
+      return;
+    }
+    await delay(80);
+  }while(performance.now()-start<9_500);
+  throw Error("Profile cold view did not release before request deadline");
+}:undefined;
+const coldComplete=profileColdOwn?(event,outcome)=>{
+  if(event!==coldHeld)return;
+  assert.equal(coldFlushed,undefined);
+  coldFlushed=coldReleased&&outcome==="forwarded";
+  if(coldFlushed)void qaShell("umask 077; touch "+coldFile("delivered")).catch(()=>{});
+}:undefined;
 const scopeReadGate=heldScopeRead?createScopeReadGate({
   armed:()=>qaShell("test -f files/native-qa-scope-armed").then(()=>true,()=>false),
   hold:async()=>{
@@ -1182,14 +1224,14 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    beforeForward:observeColdProfileRequest??observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
     observeStatus:observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeHomeworkEmpty??observeInvoiceHistory??observeAppStatus??observeReportScope,
-    beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery,
+    beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery??holdColdProfile,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??(receiptUnapply?(event,outcome)=>{
       receiptRefundGate.observeCompletedDelivery(event,outcome);
       if(receiptRefundGate.matches(event.method,event.url))console.log("Native Unapply: response transport "+(outcome==="forwarded"?"flushed":"aborted")+".");
-    }:receiptRefundGate?.observeCompletedDelivery)??observeThemeCold,
+    }:receiptRefundGate?.observeCompletedDelivery)??observeThemeCold??coldComplete,
     isolatedNewsIdentity:newsGate,
     isolatedVoiceAck:knownVoiceGate,
     isolatedHomeworkIdentity:homeworkGate,
@@ -1552,6 +1594,7 @@ try{
     assert.ok(deviceHash===digest,"Native fixture integrity check failed");
     if(knownVoiceGate)await qaShell("rm -f files/native-qa-known-voice.json");
     if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired");
+    if(profileColdOwn)await qaShell("rm -f "+coldMarks.map(coldFile).join(" "));
     if(scopeReadGate)await qaShell("rm -f files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-masked files/native-qa-scope-release files/native-qa-scope-released");
     if(inboxProbe)await qaShell("rm -f files/native-qa-inbox-armed files/native-qa-inbox-observed files/native-qa-inbox-finished");
     if(homeProbe)await qaShell("rm -f files/native-qa-home-armed files/native-qa-home-ready files/native-qa-home-release files/native-qa-home-finished");
@@ -1968,7 +2011,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeStaffFieldPurposeTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeProfileColdLoadTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeStaffFieldPurposeTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(customInvoiceReviewEdit){
         console.error("Native revised invoice transport: "+JSON.stringify({
@@ -2108,6 +2151,27 @@ try{
         issuedAuthTickets:coldThemeAuthTickets,deliveredAuthTickets:coldThemeAuthTicketsDelivered};},
       output:"qa-artifacts/native-account"});
   }
+  if(profileColdOwn){
+    assert.equal(coldProfileRequests,1);
+    assert.equal(coldProfileWrites,0);
+    assert.equal(coldFlushed,true,"Original signed Profile response never completed forwarding");
+    const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",coldFile("observation")]);
+    assert.ok(raw.length<=2048);
+    const witness=JSON.parse(raw);
+    assert.equal(witness.noIdentityOrFactsBeforeRelease,true);
+    assert.equal(witness.sameAuthorizedIdentityAfterRelease,true);
+    assert.ok(witness.coldCaptureAfterOpenerMs>=witness.coldCaptureAfterUpstreamReadyMs&&witness.coldCaptureAfterUpstreamReadyMs>=240);
+    for(const bounds of [witness.header,witness.readyIdentity,witness.readyFacts]){
+      assert.ok(Array.isArray(bounds)&&bounds.length===4&&bounds.every(Number.isFinite)&&bounds[0]<bounds[2]&&bounds[1]<bounds[3]);
+    }
+    mkdirSync("qa-artifacts/native-account",{recursive:true});
+    writeFileSync("qa-artifacts/native-account/profile-cold-review.json",JSON.stringify({
+      caseId:"UI-T09-14",owner:"AK-062",candidate:process.env.GITHUB_SHA,fixture:checked.QA_RUN_ID,widthDp:width,
+      method:selected[0],exactFullReads:1,profileWrites:0,originalResponseForwarded:true,coldHoldMs,
+      visualDisposition:"requires-independent-avatar80-and-grouped-facts-review",witness,
+    }));
+    console.log("Verified one original signed Native Profile read held through cold capture and forwarded unchanged.");
+  }
   console.log("Verified "+selected.length+"/"+selected.length+" selected real authenticated Android journeys");
   } catch(error) {
     instrumentationFailure=error;
@@ -2176,6 +2240,7 @@ try{
         [optionalNativeJourneys.dirtyProfileTheme]: ["guardian-de-theme-",["system-dark-dirty","system-light-dirty","system-dark-return"]],
         [optionalNativeJourneys.explicitProfileTheme]: ["guardian-de-theme-",["explicit-light-os-light","explicit-light-os-dark","explicit-dark-os-light"]],
         [optionalNativeJourneys.headerNoticeExact]: ["guardian-header-notice-",["de-100","ar-100","de-99","ar-99","de-1","ar-1","de-0","ar-0"]],
+        [optionalNativeJourneys.profileColdOwn]: ["guardian-de-own-profile-cold-",["held","ready"]],
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
         [optionalNativeJourneys.adminCredentialSecurity]: ["admin-de-credential-security-",["empty-login","empty-security"]],
