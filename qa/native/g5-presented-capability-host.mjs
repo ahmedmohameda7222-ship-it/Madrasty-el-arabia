@@ -128,7 +128,8 @@ export async function collectPresentedCapability({trial,source,instrument}){
   if(!/--time-limit\b/.test(help)||!/--bit-rate\b/.test(help))
     throw Error("A390 presenter capability: stock screenrecord help did not advertise both recording options");
   const prefix="/data/local/tmp/mad-g5-cap-"+trial;
-  const config=prefix+".pbtxt",remoteTrace=prefix+".perfetto",remoteVideo=prefix+".mp4";
+  const config=prefix+".pbtxt",remoteVideo=prefix+".mp4";
+  const remoteTrace="/data/misc/perfetto-traces/mad-g5-cap-"+trial+".perfetto-trace";
   const scratch=mkdtempSync(join(process.env.RUNNER_TEMP,"g5-private-presented-"));
   const localTrace=join(scratch,"capture.perfetto"),localVideo=join(scratch,"capture.mp4");
   let running, traceCapture,videoCapture, stage="profiler-config-staging", safeFailure="";
@@ -157,7 +158,11 @@ export async function collectPresentedCapability({trial,source,instrument}){
       await delay(200);
     }
     stage="bounded-private-recording";
-    traceCapture=asyncCommand("adb",["shell","perfetto","--txt","-c",config,"-o",remoteTrace],32*1024,14_000);
+    // Official stock Android Perfetto transport: the adb shell opens the
+    // config as stdin, and Perfetto writes inside its designated trace dir.
+    // Avoid requiring Perfetto's SELinux domain to read /data/local/tmp.
+    // Both paths are internal literals keyed by the validated c1/c2 enum.
+    traceCapture=asyncCommand("adb",["shell","perfetto --txt -c - -o "+remoteTrace+" < "+config],32*1024,14_000);
     if(captureMirror)videoCapture=asyncCommand("adb",["shell","screenrecord","--time-limit","8","--bit-rate","2000000",remoteVideo],32*1024,15_000);
     // Private profiler begins while the app waits at the same exact boundary
     // in both runs. If resulting coverage is incomplete, fail after extraction.
