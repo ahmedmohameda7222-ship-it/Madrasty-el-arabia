@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
 import {openFinalRun,finalRepository as repository,finalWorkflow as workflow} from './case-group-final-run.mjs';
-import {latestGroupProducer,exactGroupArchive,groupStatus} from './case-group-attempts.mjs';
+import {latestGroupProducer,exactGroupArchive,completeStandardGroupProof} from './case-group-attempts.mjs';
 import {verifyActionsArtifact,artifactIdFromUploadLog} from './evidence-provenance.mjs';
 import {verifyWebArtifact,regularWebUpload} from './evidence-web-artifact.mjs';
 import {readBoundedEvidenceEntry} from './evidence-archive.mjs';
@@ -197,10 +196,6 @@ export async function closeCurrentCommsIntent(args){
     if(source.sidecar)verifyCommsSidecar(source.key,JSON.parse(entry(source.sidecar,65_536)),candidate);
     return {key:source.key,status:'verified',proof:{...verified,caseId,key:source.key,scope,observationOnly:true}};
   }));
-  const group=groupStatus({caseId,candidate,scope,requiredKeys:sources.map(s=>s.key),rows});
-  assert.ok(group.completeCase&&rows.every(row=>row.proof.runId===runId),'Communication intent proof incomplete or mixed across runs');
-  const receipt=rows.map(({key,proof})=>[key,proof.runAttempt,proof.jobId,proof.artifactId,proof.archiveDigest]).sort();
-  const ref='actions-comms-intent:'+runId+':'+createHash('sha256').update(JSON.stringify(receipt)).digest('hex');
-  return {record:{group:'cases',id:caseId,status:'verified',evidence:[{sha:candidate,ref,assertion}]},
-    hasProof:item=>item.key==='cases:'+caseId&&item.candidate===candidate&&item.ref===ref&&item.assertion===assertion};
+  return completeStandardGroupProof({caseId,candidate,scope,requiredKeys:sources.map(s=>s.key),rows,runId,
+    refPrefix:'actions-comms-intent',assertion,errorMessage:'Communication intent proof incomplete or mixed across runs'});
 }

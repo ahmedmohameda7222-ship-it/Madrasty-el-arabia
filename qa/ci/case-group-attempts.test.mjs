@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {groupStatus,latestGroupProducer,exactGroupArchive} from './case-group-attempts.mjs';
+import {groupStatus,latestGroupProducer,exactGroupArchive,completeStandardGroupProof} from './case-group-attempts.mjs';
 
 const candidate='a'.repeat(40),scope='staff-cancel';
 const attempt=(number,jobs)=>({run:{id:42,run_attempt:number,head_sha:candidate},jobs});
@@ -33,4 +33,18 @@ test('a case closes only after distinct verified exact proof for every required 
   assert.equal(f([{key:'a',status:'verified',proof:p('a',1)},{key:'b',status:'verified',proof:p('b',2)}]).completeCase,true);
   assert.throws(()=>f([{key:'a',status:'verified',proof:p('a',1)},{key:'b',status:'verified',proof:p('b',1)}]),/duplicate producer/);
   assert.throws(()=>f([{key:'a',status:'verified',proof:p('a',1)},{key:'b',status:'verified',proof:{...p('b',2),candidate:'b'.repeat(40)}}]),/candidate/);
+});
+
+test('standard receipt preserves exact identity, ordering and fail-closed case completion',()=>{
+  const rows=[{key:'a',status:'verified',proof:p('a',1)},{key:'b',status:'verified',proof:p('b',2)}];
+  const options={caseId:'UI-T02-02',candidate,scope,requiredKeys:['a','b'],rows,runId:42,refPrefix:'actions-test',assertion:'exact witnessed assertion',errorMessage:'incomplete or mixed'};
+  const ref='actions-test:42:37b80699d93b707ffa971ad23d420c1dd763b1933f6f1b3a185a9dd067ab5db1';
+  const proof=completeStandardGroupProof(options);
+  assert.deepEqual(proof.record,{group:'cases',id:'UI-T02-02',status:'verified',evidence:[{sha:candidate,ref,assertion:options.assertion}]});
+  assert.deepEqual(completeStandardGroupProof({...options,rows:[...rows].reverse()}).record,proof.record);
+  const match={key:'cases:UI-T02-02',candidate,ref,assertion:options.assertion};
+  assert.equal(proof.hasProof(match),true);
+  for(const field of Object.keys(match))assert.equal(proof.hasProof({...match,[field]:'wrong'}),false);
+  assert.throws(()=>completeStandardGroupProof({...options,rows:[rows[0],{key:'b',status:'queued'}]}),/incomplete or mixed/);
+  assert.throws(()=>completeStandardGroupProof({...options,rows:[rows[0],{...rows[1],proof:{...rows[1].proof,runId:43}}]}),/incomplete or mixed/);
 });

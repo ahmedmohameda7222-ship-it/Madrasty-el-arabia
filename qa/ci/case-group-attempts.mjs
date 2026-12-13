@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {artifactIdFromUploadLog} from './evidence-provenance.mjs';
 
 const positiveId=x=>Number.isSafeInteger(x)&&x>0;
@@ -67,4 +68,14 @@ export function groupStatus({caseId,candidate,scope,requiredKeys,rows}){
   }
   return {caseId,candidate,profileCount:requiredKeys.length,verifiedCount:jobs.size,
     completeCase:jobs.size===requiredKeys.length,finalReadinessClaim:false,rows};
+}
+
+/** Standard five-field receipt. Caller must still validate every case-specific producer and payload. */
+export function completeStandardGroupProof({caseId,candidate,scope,requiredKeys,rows,runId,refPrefix,assertion,errorMessage}){
+  const group=groupStatus({caseId,candidate,scope,requiredKeys,rows});
+  assert.ok(group.completeCase&&rows.every(row=>row.proof.runId===runId),errorMessage);
+  const receipts=rows.map(({key,proof})=>[key,proof.runAttempt,proof.jobId,proof.artifactId,proof.archiveDigest]).sort();
+  const ref=refPrefix+':'+runId+':'+createHash('sha256').update(JSON.stringify(receipts)).digest('hex');
+  return {record:{group:'cases',id:caseId,status:'verified',evidence:[{sha:candidate,ref,assertion}]},
+    hasProof:item=>item.key==='cases:'+caseId&&item.candidate===candidate&&item.ref===ref&&item.assertion===assertion};
 }

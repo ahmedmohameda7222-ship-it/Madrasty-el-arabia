@@ -4,7 +4,7 @@ import {verifyNativeXml,optionalNativeJourneys} from '../native/native-shards.mj
 import {openFinalRun,finalRepository as repository,finalWorkflow as workflow} from './case-group-final-run.mjs';
 import {artifactIdFromUploadLog,verifyActionsArtifact} from './evidence-provenance.mjs';
 import {regularWebUpload,verifyWebArtifact} from './evidence-web-artifact.mjs';
-import {exactGroupArchive,groupStatus,latestGroupProducer} from './case-group-attempts.mjs';
+import {exactGroupArchive,completeStandardGroupProof,latestGroupProducer} from './case-group-attempts.mjs';
 import {readBoundedEvidenceEntry} from './evidence-archive.mjs';
 import {verifyReferenceRaster} from './compiled-reference-image-evidence.mjs';
 
@@ -141,10 +141,6 @@ export async function closeCurrentCleanTabContext(args){
     }
     return {key:source.key,status:'verified',proof:{...verified,caseId,key:source.key,scope,observationOnly:true}};
   }));
-  const group=groupStatus({caseId,candidate,scope,requiredKeys:sources.map(source=>source.key),rows});
-  assert.ok(group.completeCase&&rows.every(row=>row.proof.runId===runId),'Clean context proof incomplete or mixed across runs');
-  const receipts=rows.map(({key,proof})=>[key,proof.runAttempt,proof.jobId,proof.artifactId,proof.archiveDigest]).sort();
-  const ref='actions-clean-tab-context:'+runId+':'+createHash('sha256').update(JSON.stringify(receipts)).digest('hex');
-  return {record:{group:'cases',id:caseId,status:'verified',evidence:[{sha:candidate,ref,assertion}]},
-    hasProof:item=>item.key==='cases:'+caseId&&item.candidate===candidate&&item.ref===ref&&item.assertion===assertion};
+  return completeStandardGroupProof({caseId,candidate,scope,requiredKeys:sources.map(source=>source.key),rows,runId,
+    refPrefix:'actions-clean-tab-context',assertion,errorMessage:'Clean context proof incomplete or mixed across runs'});
 }
