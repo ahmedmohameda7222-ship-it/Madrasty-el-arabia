@@ -50,10 +50,19 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
     const wholeScope="/de/school/children?child="+ids.ahmed;
     const owner="/de/account/profile?returnTo="+encodeURIComponent(wholeScope);
     const settings="/de/account/preferences?returnTo="+encodeURIComponent(wholeScope);
-    const clean=async(page:Page)=>{
-      expect(new URL(page.url()).searchParams.get("child")).toBe(ids.ahmed);
+    const contextualBack=(page:Page)=>page.locator('a.more-back-link[href='+JSON.stringify(wholeScope)+']:visible').first();
+    const clean=async(page:Page,hydrated=true)=>{
+      await expect(page,"Return to the exact previously authorized child").toHaveURL(new URL(wholeScope,localOrigin).href);
       await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","guardian");
-      await expect(page.getByRole("heading",{level:1}).first()).toBeVisible();
+      await expect(page.locator("#school-content h1").first()).toBeVisible();
+      if(hydrated)await expect(page.locator(".guardian-child-panel .guardian-child-identity")).toBeVisible();
+    };
+    const returnFromSettings=async(page:Page)=>{
+      await expect(page.locator("form.reference-preference-form")).toHaveAttribute("aria-busy","false");
+      const back=contextualBack(page);
+      await expect(back).toBeVisible();
+      await back.click();
+      await clean(page);
     };
     const exactAuthority=async()=>{
       expect(await claims()).toMatchObject({accountId:initialClaims.accountId,sessionId:initialClaims.sessionId,activePersona:"guardian"});
@@ -109,8 +118,7 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
     };
     await test.step("System follows the browser media condition through the same dirty actual Profile",async()=>{
       await setTheme("system");
-      await page.goto(wholeScope);
-      await clean(page);
+      await returnFromSettings(page);
       await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",profile);
       const cleanSystemDark=await bg(page,"dark");
       await page.goto(owner);
@@ -139,7 +147,9 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
       await capture(page,"system-dirty");
       await exactAuthority();
       observed.system={cleanSystemDark,dirtyColors,originalInputRetained:true,focusRetained:true,unchangedCaller:true,osMutationCount:0};
-      await page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first().click();
+      const back=contextualBack(page);
+      await expect(back).toBeVisible();
+      await back.click();
       const dialog=main.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
       await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
       await clean(page);
@@ -147,8 +157,7 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
     });
     await test.step("Explicit light overrides dark and live system changes on the authorized detail",async()=>{
       await setTheme("light");
-      await page.goto(wholeScope);
-      await clean(page);
+      await returnFromSettings(page);
       const before=writes,painted=[];
       for(const scheme of ["dark","light","dark"] as const){
         await switchOs(page,scheme);
@@ -199,7 +208,7 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
         {t:number;attr:string|null;rgb:string;htmlTheme:string|null;platform:string|null}[]}).__v3ThemeObserved);
       await first.goto(wholeScope,{waitUntil:"commit"});
       await expect.poll(()=>held).toBeGreaterThan(0);
-      await clean(first);
+      await clean(first,false);
       await expect(first.locator(".school-shell")).toHaveAttribute("data-theme","dark");
       expect(await first.evaluate(()=>matchMedia("(prefers-color-scheme: dark)").matches)).toBe(false);
       await expect.poll(async()=> (await readFrames()).length).toBeGreaterThanOrEqual(3);

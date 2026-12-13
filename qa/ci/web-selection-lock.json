@@ -1237,5 +1237,14 @@
   ],
   "bank-copy-feedback-lifetime-web": [
     "52f9028496405b6bd090d1b1c4ed1b645dea3c05ec856a97faaeb5e626ac5991"
+  ],
+  "admin-workqueue-kpi-change-ios": [
+    "a72747294bd370054e6572dd7c964770ce223b70180e55c048083a999a3af7da"
+  ],
+  "admin-workqueue-kpi-change-android": [
+    "617aeabce4102b15e58bf699ea21278de5b5e0d77801bf4a5d8c6f201cf67c9e"
+  ],
+  "admin-workqueue-kpi-change-web": [
+    "617aeabce4102b15e58bf699ea21278de5b5e0d77801bf4a5d8c6f201cf67c9e"
   ]
 }

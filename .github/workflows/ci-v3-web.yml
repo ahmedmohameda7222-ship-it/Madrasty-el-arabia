@@ -132,6 +132,7 @@ on:
       - 'qa/fixtures/header-notice-count.ts'
       - 'qa/web/ui-admin-home-kpi-numeric.spec.ts'
       - 'qa/web/ui-theme-continuity-first-paint.spec.ts'
+      - 'qa/web/ui-admin-workqueue-kpi-change.spec.ts'
       - 'qa/web/ui-staff-rendered-typography.spec.ts'
       - 'qa/web/ui-bank-copy-feedback-lifetime.spec.ts'
       - 'qa/web/ui-calendar-captions-scale.spec.ts'
@@ -183,6 +184,7 @@ jobs:
               V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS) MODE=incomplete-receipt-adapters ;;
               V3_CASE_NATIVE_BELL_RECEIPTS_SCOPE_AND_THEME) MODE=native-bell-receipts-scope-and-theme ;;
               V3_WEB_HEADER_SCOPE_CALENDAR_CAPTIONS_AND_RECEIPT_VOID) MODE=header-scope-calendar-captions-and-receipt-void ;;
+              V3_WEB_SCOPE_THEME_AND_WORKQUEUE_CHANGE) MODE=scope-theme-and-workqueue-change ;;
               V3_ANDROID_G5_PRESENTED_CAPABILITY_390) MODE=bank-copy-feedback-lifetime ;;
               V3_CASE_NATIVE_CALENDAR_CREDENTIAL_AND_STAFF_TYPE) MODE=staff-rendered-type ;;
               V3_WEB_WI_AUDIO_PASSIVE_OBSERVER) MODE=guardian-math-and-calendar-captions ;;
@@ -485,6 +487,7 @@ jobs:
             incomplete-receipt-adapters) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(receipt-reversal-unapply-(ios|android)|receipt-partial-refund-held-(ios|web))$"))]} | select(.include|length==4)') ;;
             native-bell-receipts-scope-and-theme) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(theme-continuity-first-paint|header-notice-scope)-(ios|android|web)$")) or .lane=="payment-confirmation-priority-android")]} | select(.include|length==7)') ;;
             header-scope-calendar-captions-and-receipt-void) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(header-notice-scope|calendar-captions-scale|receipt-void-held)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
+            scope-theme-and-workqueue-change) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(theme-continuity-first-paint|header-notice-scope|admin-workqueue-kpi-change|calendar-captions-scale|guardian-attendance-numeric)-(ios|android|web)$"))]} | select(.include|length==15)') ;;
             bank-copy-feedback-lifetime) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("bank-copy-feedback-lifetime-"))]} | select(.include|length==2)') ;;
             staff-rendered-type) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("staff-rendered-type-"))]} | select(.include|length==3)') ;;
             guardian-math-and-calendar-captions) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(guardian-attendance-numeric|calendar-captions-scale)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
@@ -722,7 +725,7 @@ jobs:
           QA_V3_WI_APP_BUTTON_CAPTURE: ${{ github.event.head_commit.message == 'V3_CASE_HOME_WITHDRAW_BANK_AND_WI_BUTTON' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
           QA_V3_WI_RETEST_ORACLE_ONLY: ${{ github.event.head_commit.message == 'V3_CASE_ADVANCED_CHOICE_HOME_AND_WI_RETEST' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
           QA_V3_WI_DELAY_WAVE_ONLY: ${{ github.event.head_commit.message == 'V3_CASE_DIALOG_KPI_CREDENTIAL_AND_WI_WAVE' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
-          QA_V3_WI_PASSIVE_STARTUP: ${{ github.event.head_commit.message == 'V3_WEB_WI_AUDIO_PASSIVE_OBSERVER' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
+          QA_V3_WI_PASSIVE_STARTUP: ${{ (inputs.mode == 'full' || github.event.head_commit.message == 'V3_WEB_WI_AUDIO_PASSIVE_OBSERVER') && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
           QA_V3_WI_COMPARE_STARTUP: ${{ github.event.head_commit.message == 'V3_WEB_WI_AUDIO_PASSIVE_OBSERVER' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
           QA_V3_WI_COMPARE_WAVE_DELAY: ${{ github.event.head_commit.message == 'V3_WEB_SCOPED_DIALOGS_FAMILY_AND_WI_A_B' && matrix.browser == 'webkit' && matrix.variant == 'playback' && '1' || '' }}
           QA_NATIVE_V3_VOICE_PLAYBACK: ${{ matrix.variant == 'playback' && '1' || '' }}

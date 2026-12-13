@@ -74,6 +74,9 @@ test("UI-T01-08 actual Guardian long scope and one exact header notification sha
         await expect(trigger.locator("bdi")).toHaveText(mainChild!.displayName);
         await expect(hero.locator(":scope > div > h2")).toContainText(mainChild!.displayName);
         await expect(bell).toBeVisible();
+        // Wait for the real selected font so fallback transient geometry does
+        // not masquerade as committed clipping.
+        await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
         const geometry=await trigger.evaluate((el)=>{
           const shell=el.closest(".school-shell"),header=shell?.querySelector(":scope > .school-header"),hero=el.closest(".role-hero");
           const actions=header?.querySelector(".header-actions");
@@ -104,10 +107,33 @@ test("UI-T01-08 actual Guardian long scope and one exact header notification sha
               .reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i]!,0);
           }
           const levels=[light(text),light(background)].sort((a,b)=>a-b);
+          const heroBox=box(hero),textBox=box(bodyName),glyph=getComputedStyle(bodyName);
+          const bounds=(r:DOMRect)=>[r.left,r.top,r.right,r.bottom].map(n=>Number(n.toFixed(3)));
+          const protrusion=(r:DOMRect,outer:DOMRect)=>[
+            outer.left-r.left,r.right-outer.right,outer.top-r.top,r.bottom-outer.bottom,
+          ].map(n=>Number(Math.max(0,n).toFixed(3)));
+          // Range rectangles are font line boxes, not directly ink bounds. Keep
+          // the existing strict assertion so this run determines which exact
+          // axis or scroll metric failed before changing any product behavior.
+          const outOfTrigger=ink.map(r=>protrusion(r,title));
+          const outOfHero=ink.map(r=>protrusion(r,heroBox));
+          const clipOwners=[];
+          for(let node:Element|null=bodyName;node&&clipOwners.length<6;node=node.parentElement){
+            const style=getComputedStyle(node);
+            if(style.overflowX!=="visible"||style.overflowY!=="visible"||style.clipPath!=="none")
+              clipOwners.push({kind:node.tagName,overflow:[style.overflowX,style.overflowY],clipPath:style.clipPath!=="none",bounds:bounds(box(node))});
+            if(node===shell)break;
+          }
           return {
             actions:all.length,bellFirst:all[0]===bell&&all[1]===account,scopeBelowHeader:title.top>=headerBox.bottom-1,
             scopeInHeading:within(title,box(headline)),
-            fullNameFits:ink.length>=2&&ink.every(k=>within(k,title)&&within(k,box(hero)))&&bodyName.scrollWidth<=bodyName.clientWidth+1,
+            fullNameFits:ink.length>=2&&ink.every(k=>within(k,title)&&within(k,heroBox))&&bodyName.scrollWidth<=bodyName.clientWidth+1,
+            nameFitDiagnostic:{
+              trigger:bounds(title),caption:bounds(textBox),hero:bounds(heroBox),outOfTrigger,outOfHero,clipOwners,
+              scrollWidth:bodyName.scrollWidth,clientWidth:bodyName.clientWidth,
+              scrollHeight:bodyName.scrollHeight,clientHeight:bodyName.clientHeight,
+              fontSize:glyph.fontSize,lineHeight:glyph.lineHeight,loaded:document.fonts.status,
+            },
             noOverlap:[bellBox,badgeBox,accountBox,ctaBox].every(k=>separate(title,k)),
             bellInside:within(badgeBox,bellBox)&&separate(badgeBox,accountBox),
             contrast:(text[3]===1&&background[3]===1)?(levels[1]!+.05)/(levels[0]!+.05):null,

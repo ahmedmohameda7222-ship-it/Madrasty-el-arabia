@@ -130,11 +130,16 @@ test("UI-T12-13 signed Guardian Attendance excludes real cancelled days and dist
           percent?{style:"percent",maximumFractionDigits:0}:{maximumFractionDigits:0}).format(value),{locale,value,percent});
         const expectedRatio=await format(2/3,true);
         const t=labels[locale];
+        // Localized button names include their rendered number, and German
+        // "Entschuldigt abwesend" also occurs inside "Unentschuldigt abwesend".
+        // Bind the exact visible status label, then measure its own real count.
+        const statusButton=(label:string)=>countLabel.getByRole("button")
+          .filter({has:page.getByText(label,{exact:true})});
         async function exactSummary(){
           await expect(ring.locator("strong")).toHaveText(expectedRatio);
           await expect(ring.locator("small").last()).toHaveText((await format(3))+" "+(locale==="ar"?"أيام مؤكدة":"bestätigte Tage"));
           for(const [status,value] of [["present",1],["late",1],["absent_unexcused",1],["absent_excused",0]] as const){
-            const counter=countLabel.getByRole("button").filter({hasText:t[status]});
+            const counter=statusButton(t[status]);
             await expect(counter.locator("strong")).toHaveText(await format(value));
           }
         }
@@ -143,7 +148,7 @@ test("UI-T12-13 signed Guardian Attendance excludes real cancelled days and dist
         await expect(allRows).toHaveCount(3);
         await expect(allRows.getByText(t.cancelled,{exact:true})).toHaveCount(0);
         await main.locator(".attendance-summary").screenshot({path:stem+"-confirmed.png",animations:"disabled"});
-        const filter=countLabel.getByRole("button").filter({hasText:t.absent_unexcused});
+        const filter=statusButton(t.absent_unexcused);
         const changed=page.waitForResponse(r=>{
           const u=new URL(r.url());
           return u.origin===localOrigin&&u.pathname==="/api/v1"+history&&u.searchParams.get("from")===from&&u.searchParams.get("to")===to&&

@@ -448,7 +448,9 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
       ?"انتظر حتى يكتمل حفظ تعديل التقويم قبل المغادرة."
       :"Warte, bis die Kalenderänderung gespeichert ist, bevor du die Seite verlässt."}</p>}
     <div className={styles.head}>
-      <div className={styles.headline}><div className={styles.eyebrow}>{t.eyebrow}</div>
+      <div className={styles.headline}><div className={styles.eyebrow}>{locale==="de"
+        ? <>{t.eyebrow.slice(0,5)}<wbr/>{t.eyebrow.slice(5)}</>
+        : t.eyebrow}</div>
         <h1>{t.title}</h1><p>{t.intro}</p></div>
       <div className={styles.headActions}>
         <button className={styles.secondary} type="button" onClick={() => { setModalError(""); setModal("years"); }}>
