@@ -854,6 +854,7 @@ class AuthenticatedJourneyTest {
         val available=mutableStateOf(600)
         val density=context.resources.displayMetrics.density
         val samples=JSONArray()
+        val budgetFailures=mutableListOf<String>()
         val draft="QA adaptive contact draft"
         var phase="setup"
         instrumentation.runOnMainSync{
@@ -889,6 +890,15 @@ class AuthenticatedJourneyTest {
             compose.onAllNodesWithTag("thread-adaptive-detail",useUnmergedTree=true).assertCountEquals(0)
             compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange),useUnmergedTree=true).assertCountEquals(0)
             return host to root
+        }
+        // D15 constrains the actual reading scroll column and the actual editable field,
+        // not the outer FinancePage viewport or the width of one short label.
+        fun readingBudget(root:androidx.compose.ui.geometry.Rect,stage:String):Float{
+            val scroll=visible(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasParent(hasTestTag("finance-page-viewport")),true)
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue("Actual reading scroll column remains inside the authorized pane",inside(scroll,root)&&scroll.width>0)
+            if(scroll.width>760*density+1f)budgetFailures.add("$stage reading=${scroll.width/density}dp >760dp")
+            return scroll.width/density
         }
         try{
             compose.setContent{
@@ -927,6 +937,7 @@ class AuthenticatedJourneyTest {
                     for((stage,width) in listOf("600" to 600,"703" to 703,"704" to 704,"840" to 840,"collapse" to 600)){
                         phase="$owner-$locale-$stage"
                         val (host,root)=measureRoot(tag,width)
+                        val readingWidth=if(owner=="invoice")readingBudget(root,phase) else null
                         val composerGeometry=if(owner=="directory")adaptiveComposerBounds(locale,"first-contact",root,density) else JSONObject.NULL
                         val content=if(owner=="directory"){
                             val editor=visible(input)
@@ -947,7 +958,8 @@ class AuthenticatedJourneyTest {
                         captureProfile("guardian-adaptive-browse-$owner-$locale-$stage",fullWindow=true)
                         samples.put(JSONObject().put("owner",owner).put("locale",locale).put("stage",stage).put("requestedDp",width)
                             .put("host",boundaryRect(host)).put("root",boundaryRect(root)).put("content",JSONArray(content.map{boundaryRect(it)}))
-                            .put("selectedRecordRetained",true).put("authorityUnchanged",true).put("composerGeometry",composerGeometry))
+                            .put("selectedRecordRetained",true).put("authorityUnchanged",true).put("composerGeometry",composerGeometry)
+                            .put("readingWidthDp",readingWidth?.toDouble()?:JSONObject.NULL).put("formWidthDp",JSONObject.NULL))
                     }
                     if(owner=="directory")visible(input).performTextReplacement("")
                     compose.runOnIdle{nav.back()}
@@ -1004,6 +1016,7 @@ class AuthenticatedJourneyTest {
                     for((stage,width) in listOf("600" to 600,"703" to 703,"704" to 704,"840" to 840,"collapse" to 600)){
                         phase="$owner-$locale-$stage"
                         val (host,root)=measureRoot("finance-page-viewport",width)
+                        val readingWidth=readingBudget(root,phase)
                         val content=if(owner=="staff-invoice-document"){
                             compose.onAllNodes(field).assertCountEquals(0)
                             scrollVisible(number)
@@ -1014,12 +1027,15 @@ class AuthenticatedJourneyTest {
                             listOf(input.fetchSemanticsNode().boundsInRoot,visible(submit).fetchSemanticsNode().boundsInRoot)
                         }
                         assertTrue("Actual authorized staff record/action stays inside pane",content.all{inside(it,root)&&it.width>0&&it.height>0})
+                        val formWidth=if(owner=="staff-invoice-correction")content.first().width/density else null
+                        if(formWidth!=null&&formWidth>640+1f/density)budgetFailures.add("$phase correction=$formWidth dp >640dp")
                         compose.runOnIdle{assertEquals(route,staffNav.page);assertEquals(staffActor,model.session?.actor)}
                         assertEquals(staffBefore,staffRead().toString())
                         if(stage=="600"||stage=="840")captureProfile("guardian-adaptive-browse-$owner-$locale-$stage",fullWindow=true)
                         samples.put(JSONObject().put("owner",owner).put("persona","admin").put("locale",locale).put("stage",stage).put("requestedDp",width)
                             .put("host",boundaryRect(host)).put("root",boundaryRect(root)).put("content",JSONArray(content.map{boundaryRect(it)}))
-                            .put("selectedRecordRetained",true).put("authorityUnchanged",true).put("composerGeometry",JSONObject.NULL))
+                            .put("selectedRecordRetained",true).put("authorityUnchanged",true).put("composerGeometry",JSONObject.NULL)
+                            .put("readingWidthDp",readingWidth.toDouble()).put("formWidthDp",formWidth?.toDouble()?:JSONObject.NULL))
                     }
                 }
                 scrollVisible(field).performClick()
@@ -1028,9 +1044,11 @@ class AuthenticatedJourneyTest {
                 dismissVisibleImeUsingSystemBack{compose.runOnIdle{assertEquals(route,staffNav.page)}}
                 compose.runOnIdle{staffNav.back()}
             }
+            phase="D15-content-width-budgets"
             context.filesDir.resolve("native-qa-adaptive-browse.json").writeText(JSONObject()
                 .put("caseId","UI-T03-07").put("owners",JSONArray(listOf("AK-056","AK-044"))).put("widthDp",deviceWidth)
                 .put("density",density.toDouble()).put("samples",samples).toString())
+            assertTrue("Actual D15 Native Invoice width budget violations: "+budgetFailures.joinToString("; "),budgetFailures.isEmpty())
         }catch(failure:Throwable){
             val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
             android.util.Log.e("MadrastyNativeQA","Native adaptive browse phase=$phase sourceLine=$line type="+failure.javaClass.simpleName)
