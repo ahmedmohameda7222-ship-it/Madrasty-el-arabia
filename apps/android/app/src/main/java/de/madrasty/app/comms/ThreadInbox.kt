@@ -247,7 +247,11 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
             if(drag!=0f||menu&&swipedThread==threadId)Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.secondaryContainer),contentAlignment=Alignment.CenterEnd){
                 Box(Modifier.widthIn(min=96.dp),contentAlignment=Alignment.Center){Text("⋯",Modifier.clearAndSetSemantics{},color=MaterialTheme.colorScheme.onSecondaryContainer)}
             }
-            ListItem(modifier=Modifier.fillMaxWidth().heightIn(min=80.dp).graphicsLayer{translationX=if(menu&&swipedThread==threadId)towardStart*96.dp.toPx() else drag}.then(rejectMultiTouch).combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{swipedThread=null;actionThread=threadId}}),
+            // The translated foreground owns the gesture, but its two click
+            // targets are siblings: the primary ListItem cannot cover the menu.
+            Row(Modifier.fillMaxWidth().graphicsLayer{translationX=if(menu&&swipedThread==threadId)towardStart*96.dp.toPx() else drag}.then(rejectMultiTouch),
+                verticalAlignment=Alignment.CenterVertically){
+            ListItem(modifier=Modifier.weight(1f).heightIn(min=80.dp).combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{swipedThread=null;actionThread=threadId}}),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
                 supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=2,overflow=TextOverflow.Ellipsis)}},
                 leadingContent={Box(Modifier.testTag("thread-row-avatar-$threadId")){ThreadAvatar(thread)}},
@@ -273,7 +277,9 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                                 Text(if(unread>99)"99+" else unread.toString(),Modifier.padding(horizontal=4.dp))
                             }
                         }
-                        if(actions!=null)Box{
+                    }
+                })
+                if(actions!=null)Box(Modifier.padding(end=8.dp)){
                             // Material's popup uses a separate window. Resolve
                             // the app's chosen locale in the owning scope.
                             val menuActions=listOf(
@@ -291,8 +297,7 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                                 }
                             }
                         }
-                    }
-                })
+            }
             }
             HorizontalDivider(Modifier.padding(start=68.dp))
         }

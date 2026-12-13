@@ -367,6 +367,7 @@ class AuthenticatedJourneyTest {
         val density=context.resources.displayMetrics.density
         val inset=2*density
         var phase="setup"
+        var geometry=""
         instrumentation.runOnMainSync{
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
         }
@@ -405,7 +406,7 @@ class AuthenticatedJourneyTest {
                 val action=node(actionMatcher and hasContentDescription(labels[0])).assertIsEnabled()
                 val a=row.fetchSemanticsNode().boundsInRoot
                 val b=action.fetchSemanticsNode().boundsInRoot
-                android.util.Log.i("MadrastyNativeQA","Sibling geometry Inbox locale=$locale width=$width primaryDp=${a.width/density}x${a.height/density} actionDp=${b.width/density}x${b.height/density} overlapDp2=${boundaryOverlap(a,b)/(density*density)}")
+                geometry="Sibling geometry Inbox locale=$locale width=$width primaryDp=${a.width/density}x${a.height/density} actionDp=${b.width/density}x${b.height/density} overlapDp2=${boundaryOverlap(a,b)/(density*density)}"
                 verifyBoundarySize(a,density);verifyBoundarySize(b,density)
                 assertTrue("Independent Inbox targets must not geometrically overlap",boundaryOverlap(a,b)<=1f)
                 val left=b.center.x<a.center.x
@@ -448,7 +449,7 @@ class AuthenticatedJourneyTest {
                 (0 until samples.length()).all{samples.getJSONObject(it).getDouble("overlapPx2")<=1.0})
         }catch(failure:Throwable){
             val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
-            android.util.Log.e("MadrastyNativeQA","Native Inbox sibling phase=$phase sourceLine=$line type="+failure.javaClass.simpleName)
+            android.util.Log.e("MadrastyNativeQA","Native Inbox sibling phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+geometry)
             throw failure
         }finally{
             if(model.session!=null){
@@ -475,6 +476,7 @@ class AuthenticatedJourneyTest {
         val density=context.resources.displayMetrics.density
         val inset=2*density
         var phase="setup"
+        var geometry=""
         instrumentation.runOnMainSync{
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
         }
@@ -508,11 +510,14 @@ class AuthenticatedJourneyTest {
                 phase="targets-"+locale
                 val actionMatcher=hasClickAction() and hasText(payerLabel,substring=false)
                 node(hasText(de.madrasty.app.ui.isolate(familyName),substring=false))
+                // Bring the full existing payer control into the viewport
+                // before measuring its visible bounds and the adjacent child.
+                node(actionMatcher).performScrollTo()
                 val row=node(primaryMatcher).assertIsEnabled()
                 val action=node(actionMatcher).assertIsEnabled()
                 val a=row.fetchSemanticsNode().boundsInRoot
                 val b=action.fetchSemanticsNode().boundsInRoot
-                android.util.Log.i("MadrastyNativeQA","Sibling geometry Family locale=$locale width=$width primaryDp=${a.width/density}x${a.height/density} actionDp=${b.width/density}x${b.height/density} separationDp=${(b.top-a.bottom)/density} overlapDp2=${boundaryOverlap(a,b)/(density*density)}")
+                geometry="Sibling geometry Family locale=$locale width=$width primaryDp=${a.width/density}x${a.height/density} actionDp=${b.width/density}x${b.height/density} separationDp=${(b.top-a.bottom)/density} overlapDp2=${boundaryOverlap(a,b)/(density*density)}"
                 verifyBoundarySize(a,density);verifyBoundarySize(b,density)
                 assertTrue("Actual payer control is a separate following target",b.top>=a.bottom-1)
                 val overlap=boundaryOverlap(a,b)
@@ -551,7 +556,7 @@ class AuthenticatedJourneyTest {
                 .put("density",density.toDouble()).put("samples",samples).toString())
         }catch(failure:Throwable){
             val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
-            android.util.Log.e("MadrastyNativeQA","Native Family sibling phase=$phase sourceLine=$line type="+failure.javaClass.simpleName)
+            android.util.Log.e("MadrastyNativeQA","Native Family sibling phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+geometry)
             throw failure
         }finally{
             if(model.session!=null){

@@ -50,7 +50,7 @@ internal fun FamilyGroupScreen(model:IdentityViewModel,id:String,requests:Mutabl
         children.forEach{c->
             val childId=c.getString("id")
             ListItem(modifier=Modifier.fillMaxWidth().clickable{openPerson("students",childId)},headlineContent={Text(isolate(c.getString("displayName")))},supportingContent={Text(c.getString("studentNumber"))})
-            if(openPayer!=null)TextButton(onClick={openPayer(childId)}){Text(fm("Zahlungspflichtige Person","مسؤول السداد"))}
+            if(openPayer!=null)TextButton(modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp),onClick={openPayer(childId)}){Text(fm("Zahlungspflichtige Person","مسؤول السداد"))}
         }
         TextButton(onClick={attach="student";chosen=null}){Text(fm("Vorhandenes Kind zuordnen","ربط طفل موجود"))}
         TextButton(onClick={create="student";attach=null}){Text(fm("Neues Kind hinzufügen","إضافة طفل جديد"))}

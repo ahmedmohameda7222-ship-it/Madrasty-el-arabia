@@ -110,3 +110,5 @@ This is a routing index of the 46 remaining partial cases, not a result promotio
 - Native 49066575048: all four RED (Inbox unmerged localized matcher, Family target size). Test-only diagnostic retry uses prior proven merged action matcher and reports numeric dp bounds while retaining all assertions; no Web rerun and no case promotion.
 
 - Independently validated historical T09-14 Web warm and stale-scope switch three profiles (49049655098, six captures); Native stale-scope/other registered consumers still open. V3_WEB_ADAPTIVE_THREAD_PANE adds three exact T03-07 Conversation owner lanes while Native T02-09 runs; no whole-case credit before verified evidence.
+
+- Native T02-09 verified A390 overlap RED and A320 Family size RED; product corrections limited to sibling action placement and explicit payer min target. Re-run four exact native lanes, unchanged strict assertions and numeric diagnostics. Web T03-07 three lanes independently running, no case promotion.
