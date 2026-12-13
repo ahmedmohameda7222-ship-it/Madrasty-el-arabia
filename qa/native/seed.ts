@@ -528,7 +528,7 @@ try{
     return;
   }
 
-  if(process.env.QA_NATIVE_JOURNEY==="uiT0209NativeFamilySiblingBoundary"){
+  if(["uiT0209NativeFamilySiblingBoundary","uiT0302NativeFamilySingleBackOwner"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const admin=await school.bearer("admin","admin"),auth={token:admin,persona:"admin" as const};
     await setUpCalendar(school,admin);
     const familyName="QA Native Boundary Family",childName="QA Native Boundary Child";

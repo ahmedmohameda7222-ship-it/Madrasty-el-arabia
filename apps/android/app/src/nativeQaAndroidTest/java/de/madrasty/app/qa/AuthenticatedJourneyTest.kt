@@ -567,6 +567,106 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun uiT0302NativeFamilySingleBackOwner(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val data=fixture.getJSONObject("familyBoundary")
+        val family=data.getString("family")
+        val child=data.getString("child")
+        val childName=data.getString("childName")
+        val familyName=data.getString("familyName")
+        val route=WorkspacePage.Family(group=family)
+        val nav=SchoolNavigation().apply{tab=SchoolTab.Students;open(route)}
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        var phase="setup"
+        var observation=""
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data").toString()}
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            val n=compose.onNode(matcher)
+            if(!n.isDisplayed())n.performScrollTo()
+            return n.assertIsDisplayed()
+        }
+        val groupMatcher=hasText(de.madrasty.app.ui.isolate(familyName),substring=false)
+        val childMatcher=hasClickAction() and hasText(de.madrasty.app.ui.isolate(childName),substring=false)
+        val childField=hasSetTextAction() and hasText(childName,substring=false)
+        val locales=listOf("de" to "Zurück","ar" to "عودة")
+        val samples=JSONArray()
+        try{
+            compose.setContent{InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val groupPath="/school/families/$family"
+            val payerPath="/finance/children/$child/payer"
+            val before=read(groupPath)
+            val payerBefore=read(payerPath)
+            // Preserve bilingual RED captures before asserting the single-owner contract.
+            val groupCounts=mutableListOf<Int>()
+            for((locale,label) in locales){
+                compose.runOnIdle{language.value=locale}
+                phase="group-"+locale
+                node(groupMatcher)
+                val count=compose.onAllNodes(hasClickAction() and hasText(label,substring=false)).fetchSemanticsNodes().size
+                groupCounts.add(count)
+                observation="Group Back controls width=$width counts=$groupCounts"
+                captureProfile("admin-family-back-"+locale+"-group",fullWindow=true)
+            }
+            assertEquals("External Family detail must expose exactly one Back owner in each locale",listOf(1,1),groupCounts)
+            for((locale,label) in locales){
+                compose.runOnIdle{language.value=locale;if(nav.page!=route)nav.open(route)}
+                node(groupMatcher)
+                val backMatcher=hasClickAction() and hasText(label,substring=false)
+                phase="child-"+locale
+                node(childMatcher).performClick()
+                node(childField)
+                val childCount=compose.onAllNodes(backMatcher).fetchSemanticsNodes().size
+                observation="Child Back controls width=$width locale=$locale count=$childCount"
+                assertEquals("Child detail must expose exactly one Back owner",1,childCount)
+                node(backMatcher).performClick()
+                node(groupMatcher)
+                compose.runOnIdle{assertEquals(route,nav.page)}
+                phase="caller-"+locale
+                node(backMatcher).performClick()
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Students}
+                compose.runOnIdle{nav.open(route)}
+                node(groupMatcher)
+                node(childMatcher).performClick()
+                node(childField)
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                node(groupMatcher)
+                compose.runOnIdle{assertEquals(route,nav.page)}
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Students}
+                assertEquals(before,read(groupPath))
+                assertEquals(payerBefore,read(payerPath))
+                compose.runOnIdle{assertEquals(actor,model.session?.actor)}
+                samples.put(JSONObject().put("locale",locale).put("groupBackCount",1).put("childBackCount",childCount)
+                    .put("touchCallerRestored",true).put("systemCallerRestored",true).put("authorityUnchanged",true))
+            }
+            context.filesDir.resolve("native-qa-family-back-owner.json").writeText(JSONObject()
+                .put("caseId","UI-T03-02").put("owner","AK-064/FamilyWorkspace").put("widthDp",width).put("samples",samples).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native Family back phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+observation)
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge(){
         val width=context.resources.configuration.screenWidthDp
         assertTrue(width in setOf(320,390))

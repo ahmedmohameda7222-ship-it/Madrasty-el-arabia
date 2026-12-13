@@ -794,8 +794,10 @@ const inboxSiblingBoundary=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativ
 const familySiblingBoundary=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.familySiblingBoundary;
 const siblingBoundary=inboxSiblingBoundary||familySiblingBoundary;
 const siblingBoundaryFile="files/native-qa-sibling-boundary.json";
+const familyBackOwner=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.familyBackOwner;
+const familyBackOwnerFile="files/native-qa-family-back-owner.json";
 let siblingMutationAttempts=0;
-const observeSiblingBoundary=siblingBoundary?({method,url})=>{
+const observeSiblingBoundary=(siblingBoundary||familyBackOwner)?({method,url})=>{
   if(!["GET","HEAD","OPTIONS"].includes(method)&&/^[/]api[/]v1[/](?:school|finance|threads)(?:[/?]|$)/.test(url)){
     siblingMutationAttempts++;
     throw Error("Native sibling-boundary observation must remain read-only");
@@ -1667,6 +1669,7 @@ try{
     if(conversationMenuEdge)await qaShell("rm -f "+conversationMenuEdgeFile);
     if(inboxMenuEdge)await qaShell("rm -f "+inboxMenuEdgeFile);
     if(siblingBoundary)await qaShell("rm -f "+siblingBoundaryFile);
+    if(familyBackOwner)await qaShell("rm -f "+familyBackOwnerFile);
     if(importChoiceTarget)await qaShell("rm -f "+importChoiceFile);
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
     if(homeworkGate)await qaShell("rm -f "+homeworkStages.map(homeworkFile).join(" "));
@@ -1836,6 +1839,18 @@ try{
         assert.ok(profileDiscardReads>=5,"Expected signed Profile reads before and after each localized confirmation");
         assert.equal(profileDiscardWrites,0,"Profile dirty Cancel and confirmed Discard must not write");
         console.log("Verified signed bilingual Native Profile safe Cancel, explicit Discard, rendered geometry and no Profile writes.");
+      }
+      if(familyBackOwner){
+        assert.equal(siblingMutationAttempts,0,"Family Back must not write");
+        const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",familyBackOwnerFile]);
+        assert.ok(raw.length>0&&raw.length<=4096);
+        const witness=JSON.parse(raw);
+        assert.deepEqual({caseId:witness.caseId,owner:witness.owner,widthDp:witness.widthDp},{caseId:"UI-T03-02",owner:"AK-064/FamilyWorkspace",widthDp:width});
+        assert.deepEqual(witness.samples.map(s=>s.locale),["de","ar"]);
+        for(const row of witness.samples){assert.equal(row.groupBackCount,1);assert.equal(row.childBackCount,1);assert.equal(row.touchCallerRestored,true);assert.equal(row.systemCallerRestored,true);assert.equal(row.authorityUnchanged,true);}
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/native-family-back-owner.json",JSON.stringify({...witness,candidate:process.env.GITHUB_SHA,writeAttempts:siblingMutationAttempts}));
+        await qaShell("rm -f "+familyBackOwnerFile);
       }
       if(siblingBoundary){
         assert.equal(siblingMutationAttempts,0,"Sibling-boundary observation attempted a domain write");
@@ -2336,6 +2351,7 @@ try{
           "ar-timetable-day-before","ar-timetable-day-system-back","ar-timetable-day-editor-close","ar-timetable-day-empty",
         ]],
         [optionalNativeJourneys.accountSignOutPriority]: ["guardian-account-signout-",["de-single","de-all","ar-single","ar-all"]],
+        [optionalNativeJourneys.familyBackOwner]: ["admin-family-back-",["de-group","ar-group"]],
         [optionalNativeJourneys.profileDiscardPriority]: ["guardian-profile-priority-",["de","ar"]],
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
         [optionalNativeJourneys.monitorClassClear]: ["admin-de-monitor-class-clear-",["no-match","restored"]],
