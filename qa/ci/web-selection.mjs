@@ -564,6 +564,12 @@ const lanes=Object.freeze({
     requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/calendar-civil-leap-android-${locale}.png`),
   }],{trace:'off'}),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'profile-stale-identity-'+adapter,lane(engine,[{
+      ...run('ui-profile-stale-identity.spec.ts',undefined,{QA_V3_PROFILE_STALE_ADAPTER:adapter},'off'),
+      requiredPngs:['warm-held','new-after-release'].map(stage=>`qa-artifacts/ui-after/profile-stale-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'homework-authorized-empty-'+adapter,lane(engine,[{
       ...run('ui-homework-authorized-empty.spec.ts',undefined,{QA_V3_HOMEWORK_EMPTY_ADAPTER:adapter},'off'),
       requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/homework-authorized-empty-${adapter}-${locale}.png`),

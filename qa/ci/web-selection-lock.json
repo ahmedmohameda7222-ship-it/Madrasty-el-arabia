@@ -1312,5 +1312,14 @@
   ],
   "homework-authorized-empty-web": [
     "114af53764a0aef669206cbad35aa6ab43250c4423e08ad84e70025d0fd06a1e"
+  ],
+  "profile-stale-identity-ios": [
+    "82489588ad5f9168c3baa3b48079cb9beed06064a2d33534b469b7b6a54ce2a4"
+  ],
+  "profile-stale-identity-android": [
+    "71b1326df59e3f46c17c2698cceaa40b795f31791df27b63a33024cfd7a787bc"
+  ],
+  "profile-stale-identity-web": [
+    "71b1326df59e3f46c17c2698cceaa40b795f31791df27b63a33024cfd7a787bc"
   ]
 }
