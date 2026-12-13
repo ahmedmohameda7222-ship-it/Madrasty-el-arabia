@@ -840,6 +840,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-profile-header{flex-wrap:wrap;padding-block:8px}.family-profile-header>div{flex:1;min-inline-size:0}.family-profile-header p{margin:4px 0;font-size:.8rem;color:var(--muted)}
 .family-profile-header>.plain-button{min-block-size:44px;font-size:.8rem;padding-inline:8px}
 .family-sub-action{display:block;padding:0 12px 8px;color:var(--primary);font-size:.8rem;min-block-size:44px;align-content:center}
+.school-shell[data-platform="android"] .family-sub-action{min-block-size:48px}
 .family-profile-actions,.family-mode-row{display:flex;flex-wrap:wrap;gap:12px;min-inline-size:0}
 .family-profile-actions>.plain-button,.family-mode-row>.plain-button{flex:1 1 130px;min-inline-size:44px;min-block-size:48px;font-size:.875rem;white-space:normal;overflow-wrap:normal}
 .family-wizard .auth-form,.family-detail-card .auth-form{grid-template-columns:minmax(0,1fr);min-inline-size:0;gap:10px}

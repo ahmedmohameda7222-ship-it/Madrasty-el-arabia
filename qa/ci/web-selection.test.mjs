@@ -1100,3 +1100,13 @@ test('sibling-action and calendar polish batch keeps six independent owner lanes
     assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,title]])]);
   }
 });
+
+test('only the exact red Android Web Family payer target lane is replayed',async()=>{
+  const {parse}=await import('yaml');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_FAMILY_PAYER_TARGET_WA\) MODE=family-payer-target-wa ;;/);
+  assert.match(step.run,/family-payer-target-wa\).*\.lane=="sibling-action-family-android".*length==1/);
+  const lane=getWebLane('sibling-action-family-android');
+  assert.equal(lane.specs.length,1);
+  assert.equal(lane.specs[0].env.QA_V3_SIBLING_ACTION_ADAPTER,'android');
+});
