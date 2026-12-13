@@ -1,6 +1,6 @@
 # PR 51 partial-case batch ownership
 
-This is a routing index of the 46 remaining partial cases, not a result promotion. All rows retain the complete frozen case, additional consumer bindings, applicable variants, and Final requirements. Batch 1 and Batch 2 completed; verified intake is in the continuation ledger. Each wave shares owner or actual condition, and already confirmed artifacts are reused only within their verified scope. The 49 unreconciled and 2 actual-device cases remain separate.
+This is a routing index of the 45 remaining partial cases, not a result promotion. All rows retain the complete frozen case, additional consumer bindings, applicable variants, and Final requirements. Batch 1 and Batch 2 completed; verified intake is in the continuation ledger. Each wave shares owner or actual condition, and already confirmed artifacts are reused only within their verified scope. The 49 unreconciled and 2 actual-device cases remain separate.
 
 ## appearance-theme-type-reflow
 
@@ -36,7 +36,6 @@ This is a routing index of the 46 remaining partial cases, not a result promotio
 | Frozen case | Owner IDs (primary) | Required outcome |
 | --- | --- | --- |
 | UI-T02-08 — Button hierarchy and states | CS-003, AK-084, WF-042, AK-049 | Primary min50/48, secondary min48, only one visual primary per group; destructive semantic style and existing confirmation; disabled no action |
-| UI-T02-09 — Sibling row and trailing action isolation | WF-066, AK-073, WF-026, AK-035 | No nested interactive element or ambiguous expanded touch region; exact intended handler once |
 | UI-T02-10 — Full inventory target sweep | WU-013, AK-088, CS-003 | Every visible interactive control meets target except documented D12/dense exceptions, no overlapping hits, all exceptions listed with alternatives |
 | UI-T03-05 — Sticky action keyboard fallback | WF-042, AK-049, WF-056, AK-062 | Field/error and existing action visible above IME or normal-flow reachable; no covered focus/duplicate save |
 | UI-T04-04 — Dirty editor exit guard | WF-007, AK-010, WF-013, AK-019, WF-056 | Existing dirty/offline policy invoked before commit; cancel retains value, focus and context; no silent discard |
@@ -84,9 +83,9 @@ This is a routing index of the 46 remaining partial cases, not a result promotio
 - Batch 2: 555a1b43 / 49057804586 — held actual final Import and revised Invoice issue, both compact widths. 4 exact passes; mapped shared final response holds, T06-10 closed after independent historical receipt and additional owner reconciliation.
 - T01-08 closed using 15 independently checked prior artifacts; no duplicate runtime jobs. Full Final remains separately pending.
 
-## Next cohorts (remaining 46 partial cases)
+## Next cohorts (remaining 45 partial cases)
 - A — appearance/theme/type/reflow and shell/scope/scroll (19): existing shared owners; confirm P1-01 state pairs and theme startup, plus remaining header/mode/pane and scale requirements.
-- B — action-feedback/editor and financial-domain/numeric (17): isolate the 7 payment REDs in one bounded test-only wave, then shared remaining busy/focus/target/receipt/numeric owners. Reuse 4 passing final holds.
+- B — action-feedback/editor and financial-domain/numeric (16): isolate the 7 payment REDs in one bounded test-only wave, then shared remaining busy/focus/target/receipt/numeric owners. Reuse 4 passing final holds.
 - C — async-data owners and motion/comms/review (10): remaining verified-data refresh/Profile, reduced motion/gestures/performance and independent review. Combine compatible missing witnesses with A/B whenever scope permits. No new claim from these routing counts.
 
 - Active bounded B-subwave: V3_ANDROID_BATCH_PAYMENT_RENDERING_REDS — exactly seven still-unqualified Basic Payment width/locale/font variants; new strict real paragraph/raster and idle viewport recovery. No green sibling replay; wait for actual hosted results before closure.
@@ -114,3 +113,5 @@ This is a routing index of the 46 remaining partial cases, not a result promotio
 - Native T02-09 verified A390 overlap RED and A320 Family size RED; product corrections limited to sibling action placement and explicit payer min target. Re-run four exact native lanes, unchanged strict assertions and numeric diagnostics. Web T03-07 three lanes independently running, no case promotion.
 
 - T03-07 WF-026 three exact Web lanes 49069969319 passed geometry, signed thread/draft retention and zero mutations (18 original captures independently checked). Actual visual inspection found separate T11-07 short-draft clipping at 704px German Chromium. Shared Conversation width-observer correction and strict short-draft viewport measurement now require all three affected lanes to rerun. Keep T03-07 and T11-07 partial; Native/other consumers remain distinct.
+
+- T02-09 branch-closed after six prior Web and four corrected Native owner lanes, 24 new Native captures, zero overlap/writes; 34/130 including G1 fallback. Web composer/Adaptive Pane three affected retests passed, 18 captures verified, short draft fully visible; T03-07/T11-07 remain partial. New post-split regression marker covers exact affected Native menu placement, archive and interrupted hold at both compact widths. Duplicate Family Back controls require separate caller analysis; preserve existing navigation until an exact failing behavior test. No Final claim.

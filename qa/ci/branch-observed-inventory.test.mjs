@@ -7,9 +7,9 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
   assert.deepEqual(Object.fromEntries(Object.entries(report.groups).map(([group,value])=>[group,value.total])),{
     cases:130,bindings:276,scenes:250,regions:181,visual:16,gates:6,
   });
-  // Includes 32 actual branch closures and the separately identified frozen G1 fallback.
-  assert.equal(report.groups.cases.counts['branch-closed'],33);
-  assert.equal(report.groups.cases.rows.filter(row=>row.status==='branch-closed'&&row.verificationMode!=='frozen-fallback').length,32);
+  // Includes 33 actual branch closures and the separately identified frozen G1 fallback.
+  assert.equal(report.groups.cases.counts['branch-closed'],34);
+  assert.equal(report.groups.cases.rows.filter(row=>row.status==='branch-closed'&&row.verificationMode!=='frozen-fallback').length,33);
   assert.deepEqual(report.groups.cases.rows.filter(row=>row.verificationMode==='frozen-fallback').map(row=>row.id),['UI-T04-09']);
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T10-04')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T02-11')?.status,'branch-closed');
@@ -38,14 +38,14 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T04-05')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T04-10')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T04-03')?.status,'branch-closed');
-  for(const id of ['UI-T02-01','UI-T06-10','UI-T09-08','UI-T10-06','UI-T01-08','UI-T02-03','UI-T06-06','UI-T08-03','UI-T06-04','UI-T04-06','UI-T09-11','UI-T07-05','UI-T05-03','UI-T11-09','UI-T02-05']){
+  for(const id of ['UI-T02-09','UI-T02-01','UI-T06-10','UI-T09-08','UI-T10-06','UI-T01-08','UI-T02-03','UI-T06-06','UI-T08-03','UI-T06-04','UI-T04-06','UI-T09-11','UI-T07-05','UI-T05-03','UI-T11-09','UI-T02-05']){
     assert.equal(report.groups.cases.rows.find(row=>row.id===id)?.status,'branch-closed');
     assert.equal(report.exactGaps.some(row=>row.id===id),false);
   }
   for(const id of ['UI-T01-07','UI-T03-05','UI-T03-06','UI-T03-07']){
     assert.equal(report.groups.cases.rows.find(row=>row.id===id)?.status,'partial');
   }
-  assert.equal(report.groups.cases.counts.partial,46);
+  assert.equal(report.groups.cases.counts.partial,45);
   assert.equal(report.groups.cases.counts.unreconciled,49);
   assert.equal(report.observationOnly,true);
 });

@@ -1162,3 +1162,18 @@ test('Native sibling boundary selection retains each actual owner at both compac
   const full=androidMatrix('authenticated-full').include;
   for(const row of rows)assert.equal(full.filter(x=>x.width===row.width&&x.journey===row.journey).length,1);
 });
+
+test('post-split Inbox regression cohort replays only affected archive, hold and popup owners',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-android.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select').run;
+  assert.match(select,/V3_ANDROID_INBOX_POST_SPLIT_REGRESSIONS\|V3_ANDROID_COMMS_AND_FINANCE_SUMMARY_PARTIAL\|V3_ANDROID_COMMS_AND_SCOPE_RETEST\) MODE=comms-and-finance-summary ;;/);
+  const scope=select.split('elif [[ "$PUSH_MARKER" == V3_ANDROID_INBOX_POST_SPLIT_REGRESSIONS ]]; then')[1].split('else')[0];
+  assert.match(scope,/matrix ordinary-inbox-archive/);
+  assert.match(scope,/matrix native-inbox-menu-edge/);
+  assert.match(scope,/length==4/);
+  const ordinary=['ordinary-comms-hold','ordinary-inbox-archive'].flatMap(id=>androidMatrix(id).include);
+  assert.equal(ordinary.length,4);
+  assert.equal(new Set(ordinary.map(row=>row.id)).size,4);
+  assert.deepEqual(ordinary.map(row=>row.width).sort(),[320,320,390,390]);
+  assert.deepEqual(androidMatrix('native-inbox-menu-edge').include,[320,390].map(width=>({width,journey:optionalNativeJourneys.inboxMenuEdge})));
+});
