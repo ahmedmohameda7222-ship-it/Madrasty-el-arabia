@@ -1147,3 +1147,11 @@ test('Native payment rendering retest contains exactly the seven unqualified row
   assert.ok(rows.every(row=>row.journey==='nativeFinancePaymentPersistsAndPayerReadsReceipt'&&row.variant==='payment-retry'));
   assert.ok(!rows.some(row=>row.width===390&&row.paymentBusyLocale==='de'&&row.fontScale==='1.0'));
 });
+
+test('Native settled viewport retest contains exactly the six remaining red profiles',()=>{
+  const rows=androidMatrix('native-batch-payment-settled-viewport').include;
+  assert.equal(rows.length,6);
+  assert.equal(new Set(rows.map(row=>JSON.stringify(row))).size,6);
+  assert.deepEqual(rows,androidMatrix('native-batch-payment-rendering-reds').include.filter(row=>!(row.width===390&&row.paymentBusyLocale==='ar'&&row.fontScale==='1.0')));
+  assert.ok(rows.every(row=>row.width===320||row.fontScale==='2.0'));
+});

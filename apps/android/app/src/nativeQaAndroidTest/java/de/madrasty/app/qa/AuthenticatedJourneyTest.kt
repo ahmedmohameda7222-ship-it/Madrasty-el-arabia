@@ -3783,6 +3783,14 @@ class AuthenticatedJourneyTest {
                     amount.performScrollTo().performTextReplacement("12,34")
                     amount.assertTextContains("12,34")
                 }
+                // The busy oracle compares the same settled viewport, not the
+                // separately tested focused-field/IME dismissal transition.
+                // Finish editing via the real existing Done action (which clears
+                // focus) before any idle measurement or scroll into view.
+                if(busyLocale!=null&&!advancedRetry){
+                    amount.performImeAction()
+                    amount.assertIsNotFocused()
+                }
                 awaitFocusedImeHidden()
                 val busyBaseline=busyLocale?.let{
                     awaitBusyViewport("idle")

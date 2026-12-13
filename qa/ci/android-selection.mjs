@@ -284,6 +284,7 @@ export function androidMatrix(kind){
   const directoryEmptyExact=[optionalNativeJourneys.directoryTrueEmpty,optionalNativeJourneys.directoryFilteredEmpty].flatMap(journey=>[320,390].map(width=>({width,journey})));
   if(kind==='native-directory-empty-exact')return {include:directoryEmptyExact};
   if(kind==='native-batch-final-financial')return {include:[optionalNativeJourneys.savedImportEditCommit,optionalNativeJourneys.customInvoiceReviewEdit].flatMap(journey=>[320,390].map(width=>({width,journey})))};
+  if(kind==='native-batch-payment-settled-viewport')return {include:androidMatrix('native-batch-payment-rendering-reds').include.filter(row=>!(row.width===390&&row.paymentBusyLocale==='ar'&&row.fontScale==='1.0'))};
   if(kind==='native-batch-payment-rendering-reds')return {include:androidMatrix('native-busy-geometry-and-r14').include.filter(row=>row.paymentBusyLocale&&!(row.width===390&&row.paymentBusyLocale==='de'&&row.fontScale==='1.0'))};
   if(kind==='native-batch-ui-owners')return {include:[
     ...directoryEmptyExact,
