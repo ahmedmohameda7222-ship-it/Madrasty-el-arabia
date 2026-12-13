@@ -139,6 +139,7 @@ on:
       - 'qa/web/ui-calendar-navigation-hit-targets.spec.ts'
       - 'qa/web/ui-adaptive-thread-pane.spec.ts'
       - 'qa/web/ui-adaptive-browse-owners.spec.ts'
+      - 'qa/web/ui-composer-cap-and-reflow.spec.ts'
       - 'qa/web/ui-sibling-action-boundary.spec.ts'
       - 'qa/web/ui-cashbook-numeric-wa.spec.ts'
       - 'qa/web/ui-guardian-invoice-rendered-typography.spec.ts'
@@ -208,6 +209,7 @@ jobs:
               V3_CASE_NATIVE_CIVIL_AND_WEB_HOMEWORK_EMPTY) MODE=homework-signed-empty-only ;;
               V3_CASE_INVOICE_STACK_AND_NATIVE_EXACT_REDS|V3_CASE_THEME_REAL_COLD_AND_GUARDIAN_TYPE) MODE=guardian-invoice-type-only ;;
               V3_WEB_CASHBOOK_AND_GUARDIAN_INVOICE_TYPE) MODE=cashbook-and-guardian-invoice-type ;;
+              V3_WEB_COMPOSER_CAP_AND_REFLOW) MODE=composer-cap ;;
               V3_WEB_ADAPTIVE_BROWSE_OWNERS) MODE=adaptive-browse ;;
               V3_WEB_ADAPTIVE_THREAD_PANE) MODE=adaptive-thread-pane ;;
               V3_WEB_FAMILY_PAYER_TARGET_WA) MODE=family-payer-target-wa ;;
@@ -529,6 +531,7 @@ jobs:
             homework-signed-empty-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("homework-authorized-empty-"))]} | select(.include|length==3)') ;;
             guardian-invoice-type-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("guardian-invoice-rendered-type-"))]} | select(.include|length==3)') ;;
             cashbook-and-guardian-invoice-type) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="cashbook-numeric-wa" or (.lane|startswith("guardian-invoice-rendered-type-")))]} | select(.include|length==4)') ;;
+            composer-cap) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("composer-cap-"))]} | select(.include|length==3)') ;;
             adaptive-browse) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("adaptive-browse-"))]} | select(.include|length==3)') ;;
             adaptive-thread-pane) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("adaptive-thread-pane-"))]} | select(.include|length==3)') ;;
             family-payer-target-wa) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="sibling-action-family-android")]} | select(.include|length==1)') ;;

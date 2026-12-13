@@ -1393,5 +1393,14 @@
   ],
   "adaptive-browse-web": [
     "75530b4542ba336938c92f542fe69f31c35d40ddc63f48fe908f6e8782f0ddb9"
+  ],
+  "composer-cap-ios": [
+    "7c8ae8e889ad38c154553f4d36df10c0ade9bd16e3257a32955701399e9d20dc"
+  ],
+  "composer-cap-android": [
+    "11d64ff9d5f050713f45faca84c249ea39a2048a501f3541e0ba3fa65f2b226e"
+  ],
+  "composer-cap-web": [
+    "11d64ff9d5f050713f45faca84c249ea39a2048a501f3541e0ba3fa65f2b226e"
   ]
 }

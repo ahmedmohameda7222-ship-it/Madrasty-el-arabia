@@ -35,6 +35,12 @@ const advancedPayment=(engine)=>lane(engine,[{
 }]);
 const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'composer-cap-'+adapter,lane(engine,[{
+      ...run('ui-composer-cap-and-reflow.spec.ts',undefined,{QA_V3_COMPOSER_CAP_ACTIVE:'1',QA_V3_COMPOSER_CAP_ADAPTER:adapter},'off'),
+      requiredPngs:['thread','first-contact'].flatMap(owner=>['de','ar'].flatMap(locale=>['empty','short-narrow','cap','short-viewport'].map(stage=>`qa-artifacts/ui-after/composer-cap-${adapter}-${owner}-${locale}-${stage}.png`))),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'adaptive-browse-'+adapter,lane(engine,[{
       ...run('ui-adaptive-browse-owners.spec.ts',undefined,{QA_V3_ADAPTIVE_BROWSE_ACTIVE:'1',QA_V3_ADAPTIVE_BROWSE_ADAPTER:adapter},'off'),
       requiredPngs:['directory','invoice'].flatMap(owner=>['de','ar'].flatMap(locale=>['600','840','1200','collapse'].map(stage=>`qa-artifacts/ui-after/adaptive-browse-${adapter}-${owner}-${locale}-${stage}.png`))),

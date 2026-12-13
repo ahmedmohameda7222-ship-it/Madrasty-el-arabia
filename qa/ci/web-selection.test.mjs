@@ -1151,3 +1151,21 @@ test('adaptive single-pane Directory and Invoice select all three profiles and e
     assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T03-07 signed Directory and Invoice keep their authorized single pane across adaptive widths"]])]);
   }
 });
+
+
+test('composer cap and first-contact reflow selects three exact signed profiles',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_COMPOSER_CAP_AND_REFLOW\) MODE=composer-cap ;;/);
+  assert.match(step.run,/composer-cap\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('composer-cap-'));assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('composer-cap-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);assert.equal(spec.file,'ui-composer-cap-and-reflow.spec.ts');assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_COMPOSER_CAP_ACTIVE,'1');assert.equal(spec.env.QA_V3_COMPOSER_CAP_ADAPTER,adapter);
+    assert.equal(spec.requiredPngs.length,16);assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T11-07 signed existing and first-contact composers preserve multiline drafts and accessible action geometry"]])]);
+  }
+});
