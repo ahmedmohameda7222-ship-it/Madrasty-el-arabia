@@ -6,7 +6,7 @@
 
 - **Stage:** B — static design-to-source comparison and correction only.
 - **Base:** `825fa909490c239b0f228caf82fd19c29b9809ef`; initial HEAD has this progress document only. On resumption verify actual current branch/HEAD, uncommitted changes, last row/evidence and next owner; continue from current branch, never from an old detached SHA.
-- **Next:** continue actual named-page inventory binding (root persona variants, child/editor modes and standalone recovery); D01 next: reconcile effective heading size/weight/line-height at root/list/detail consumers and Android typography slots, then palette/contrast/shape/spacing. Tracking correction below is a bounded slice, not D01 closure.
+- **Next:** expand the source-bound named entry rows below through actual feature-owner conditions, starting Web `Families.tsx` and Android `FamiliesScreen.kt`/`FamilyWizard.kt`, then publication/calendar, academics, finance, staff and import modes. D01 next: compare frozen palette roles/contrast against actual theme consumers, reconcile remaining heading size/weight/line-height and Arabic supporting text. D01 remains partial.
 - **Static completion:** named page denominator not yet bound. Completed named pages: 0 certified on this new baseline. No percentage claim until actual inventory is bound. This is a new audit's evidence count, NOT a claim that existing implementation has no compliant code.
 - **Declaration binding queue:** 51 Web declarations (48 actual page.tsx files, 3 shell/layout/loading declarations), 43 Android WorkspacePage declarations, 14 root seeds. These are navigation/source crosswalks, NOT the named-page denominator. Bind actual reachable page/child/editor/overlay modes and public, auth, recovery, offline surfaces; do not count redirects/wrappers, repeated state/profile seeds or theoretical routes as pages.
 - **Prior evidence:** [merged PR #51](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/pull/51); original immutable [old recovery notes](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/a7b1478fe606916c34441cae99c4b668a3213dbd/docs/execution/v3-static-ui-progress.md) are optional lookup ONLY if relevant; do not load in full or replay their detached corrections blindly. Never inherit pass claims without current source verification. Older acceptance map and archived ledgers are not the live queue.
@@ -29,6 +29,7 @@ Read AGENTS.md applicable scope and latest owner reset above. Use `docs/design/n
 - [ ] D01 semantic tokens, typography, spacing, shapes, elevation, contrast source pairs — PARTIAL.
   - [x] D01.2 Web explicit negative tracking: frozen D01 forbids Arabic negative tracking; Latin default is 0 and no named title token specifies -0.02em. Original selectors were not language-gated, and module consumers render Arabic/German. Corrected 16 existing declarations in CS-002 `native-polish.css`, CS-003 `school.css`, CS-006 `FinanceWorkspace.module.css`, CS-008 `AdminTeachingOverview.module.css`, CS-009 `Calendar.module.css`, CS-010 `StaffWorkspace.module.css` to `letter-spacing: 0` (no additional selectors/overrides). Actual consumers: `Shell.tsx` reference root; `AttendanceHistory.tsx` guardian form; `ThreadInbox.tsx` contact title; `AcademicReport.tsx` report headings; `Curriculum.tsx`, `Exams.tsx`, `SchoolHome.tsx` guardian sections; `FinanceReports.tsx`, `InvoiceDetails.tsx` finance headings/amounts; `AdminTeachingOverview.tsx`, `Calendar.tsx`, `StaffWorkspace.tsx` module headings. Connector JS predicate across all 13 Web src CSS files: `/letter-spacing\\s*:\\s*-\\s*(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:px|em|rem)\\b/g` RED 16/6 files at `dd7a7e17b984785836c695969788d4f165dd4d13`, GREEN 0 after replacements; static declarations only, inline styles/Compose/positive tracking/size/scaling/actual shaping and rendering not certified.
   - [ ] D01.2 other typography roles and effective cascade, including Compose and Arabic supporting line heights.
+  - [x] D01.2 explicit Compose Material slots `labelSmall` (Caption 12/16sp/400/0 tracking) and `titleSmall` (Row title 16/24sp/600/0 tracking) mapped in original `SchoolTheme.kt:schoolTypography` — STATIC_FIXED. Previously inherited unmapped Material defaults. Actual `labelSmall` consumers: ThreadInbox contact metadata, Conversation pending/timestamp, FinancePresentation status, MediaComposer playback time, SchoolPublishing/TimetableScreen weekday labels, SchoolHomeScreen action label, AttendanceHistoryScreen ring caption. `titleSmall`: Conversation broadcast title, FinancePresentation amounts, InvoiceDetails total, BroadcastComposer email delivery heading, OfflineAttendanceScreen copy heading. Frozen token JSON-derived exact-slot predicates RED 0/2, GREEN 2/2; no other slot or consumer changed. Individual semantic-role and layout applicability remain open (e.g. supporting hints, headlineSmall used as profile name, Arabic clipping).
   - [x] D01.1/D04/D20 native `SchoolButton` filled disabled roles — STATIC_FIXED. `SchoolTheme.kt` lacked frozen disabled pair; all three variants in `SchoolControls.kt:SchoolButton` inherited Material alpha defaults. Existing theme now exposes exact #E2E4E6/#62636C (light) and #303033/#A1A1AA (dark), selected using actual active scheme background (not OS-only mode); primary, tonal secondary and destructive pass these roles to native ButtonDefaults. Actual disabled consumer: `SignInScreen.kt:SignInScreen` (empty input); `BankSettings.kt` (review/current-password), `BroadcastComposer.kt` (recipient/copy readiness), `RecordPayment.kt` (preview readiness). JS source predicates RED 0/3 explicit pair bindings, GREEN 3/3; opaque label/background contrast light 4.68:1, dark 5.13:1; spinner primary/disabled surface 4.83:1/8.34:1. Existing pending guard, label, slot and click unchanged. Not a claim for direct Material buttons, icon buttons, fields, toggle glyphs or runtime semantics.
   - [x] D04/CR-13 `FinanceExtras.kt:FinancePdfButton` — STATIC_FIXED. `busy=busy` was passed without `reserveBusy`, so shared `SchoolButton` could not display reserved spinner for actual PDF export. Set `reserveBusy=true` at original callsite; predicate RED false, GREEN true; shared idle/busy slot 20dp + 8dp and existing guard retained, no export/lifecycle changes. Actual geometry/announcement later.
 - [ ] Shared shell / navigation / scope / screen frames / safe areas / responsive adaptation
@@ -47,6 +48,147 @@ Read AGENTS.md applicable scope and latest owner reset above. Use `docs/design/n
 Format:
 - [ ] `P-<stable ID>` — Actual page name (platform / persona / route or WorkspacePage mode) — owners; relevant D/CR/case IDs — PARTIAL/UNREVIEWED.
   - [x] Example format only: <exact static clause> → <source assertion and evidence SHA:path:symbol>. **Do not treat this example as work completed.**
+
+### Source-bound named entry/mode rows (not final denominator)
+
+Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors below retain exact route paths/owner names; all rows inherit shared-owner D01–D04/D15/D20 applicability until page-specific reconciliation. Actual source dispatch was read, not inferred from seeds. These are entry and distinct mode rows already bound; internal feature-owner editor/list/detail variants and standalone error/fallback remain to be expanded before final denominator. Repeated state/filter/theme/viewport is not a new page. Web legacy routes WR-010/011/012/023/031/050/051 are redirect-only, excluded; WR-009/018/019 are layout/loading regions. WR-011 was previously mislabeled page/variant; actual `SchoolResourceLanding` redirects to sign-in/destination or notFound, no application screen. Native `WorkspacePage.Tabs` is dispatch, not separate page; guardian `Broadcasts` root redirects, announcement maps to thread; admin legacy academic aliases map to monitor. Recovery links in native auth open the existing Web recovery flow; not an invented native page. Count remains pending.
+
+#### Web (source-bound entries)
+- [ ] `P-W-home-admin` — Administrator Home — WR-013: SchoolHome→AdminWork; admin — UNREVIEWED.
+- [ ] `P-W-home-teacher` — Teacher Home — WR-013: SchoolHome→TeacherHome; teacher — UNREVIEWED.
+- [ ] `P-W-home-guardian` — Guardian Home — WR-013: SchoolHome→GuardianHome; guardian — UNREVIEWED.
+- [ ] `P-W-families` — Students/families root — WR-013: Families; admin with students.manage; child modes pending — UNREVIEWED.
+- [ ] `P-W-daily-attendance` — Daily attendance — WR-013: DailyAttendance; teacher — UNREVIEWED.
+- [ ] `P-W-children` — Children root — WR-013: Children; guardian — UNREVIEWED.
+- [ ] `P-W-inbox` — Message inbox — WR-013: CommunicationHub→ThreadInbox; all; split/layout and compose states pending — UNREVIEWED.
+- [ ] `P-W-thread` — Conversation detail — WR-013: thread query→ThreadInbox; all; adaptive split state — UNREVIEWED.
+- [ ] `P-W-events-calendar` — Events/calendar root — WR-013: SchoolPublishing kind=event embedded; all; detail/editor expansion pending — UNREVIEWED.
+- [ ] `P-W-more` — More navigation — WR-013: MoreGroup; admin/teacher; guardian redirects to preferences — UNREVIEWED.
+- [ ] `P-W-directory` — Contact directory — WR-006: ContactDirectory; authenticated; compose/detail expansion pending — UNREVIEWED.
+- [ ] `P-W-preferences` — Account preferences — WR-001: AccountPreferences; all — UNREVIEWED.
+- [ ] `P-W-profile` — Own profile — WR-002: ProfileEditor; all; edit/child modes pending — UNREVIEWED.
+- [ ] `P-W-security` — Account security combined — WR-004: AccountSecurity action undefined; all — UNREVIEWED.
+- [ ] `P-W-email-change` — Change email — WR-004: AccountSecurity action=email; all — UNREVIEWED.
+- [ ] `P-W-password-change` — Change password — WR-004: AccountSecurity action=password; all — UNREVIEWED.
+- [ ] `P-W-sign-in` — Sign-in — WR-005: SignInForm; public; password-changed notice is state — UNREVIEWED.
+- [ ] `P-W-recover-request` — Recovery request — WR-003: EmailAction recover without token; public — UNREVIEWED.
+- [ ] `P-W-recover-reset` — Recovery password reset — WR-003: EmailAction recover with token; public — UNREVIEWED.
+- [ ] `P-W-activate` — Activate account — WR-003: EmailAction activate with token; public — UNREVIEWED.
+- [ ] `P-W-email-verify` — Confirm email — WR-003: EmailAction email with token; public — UNREVIEWED.
+- [ ] `P-W-invite-landing` — Invitation landing — WR-008: InvitationLanding !open; public — UNREVIEWED.
+- [ ] `P-W-invite-existing` — Accept invitation existing account — WR-008: InvitationLanding existing form; public — UNREVIEWED.
+- [ ] `P-W-invite-new` — Accept invitation new password — WR-008: InvitationLanding !existing form; public — UNREVIEWED.
+- [ ] `P-W-install` — Install app instructions — WR-007: InstallSchoolApp; public — UNREVIEWED.
+- [ ] `P-W-offline-attendance` — Offline attendance recovery — public/offline/attendance.html main#attendance-offline; standalone; JS modes pending — UNREVIEWED.
+- [ ] `P-W-offline-connection` — Offline connection recovery — public/offline/connection.html main; standalone — UNREVIEWED.
+- [ ] `P-W-child-attendance` — Child attendance history — WR-014: AttendanceHistory childId; guardian — UNREVIEWED.
+- [ ] `P-W-child-excuse` — Child excuse form — WR-015: FamilyExcuse; guardian — UNREVIEWED.
+- [ ] `P-W-tasks` — School tasks — WR-017: AdminWork tasksOnly; admin — UNREVIEWED.
+- [ ] `P-W-queue` — School work queue — WR-016: WorkQueue; admin; queue kinds pending — UNREVIEWED.
+- [ ] `P-W-academic-work` — Teaching/activity workspace — WR-020: TeachingActivity; teacher/guardian; admin redirects oversight — UNREVIEWED.
+- [ ] `P-W-staff-provision` — Staff provisioning — WR-021: StaffProvisionOnly; staffManagement without office/academic — UNREVIEWED.
+- [ ] `P-W-staff-advanced` — Advanced class assignments — WR-021: StaffAssignments advanced=1 and classId; authorized staff — UNREVIEWED.
+- [ ] `P-W-staff` — Staff workspace — WR-021: StaffWorkspace; office/academic — UNREVIEWED.
+- [ ] `P-W-staff-attendance` — Staff attendance history — WR-022: AttendanceHistory classId/rowId; teacher or attendance.supervise — UNREVIEWED.
+- [ ] `P-W-bank` — Bank settings — WR-024: BankSettings; bank capability — UNREVIEWED.
+- [ ] `P-W-broadcasts` — Broadcast hub — WR-025: BroadcastHub; non-guardian; announcement redirects thread — UNREVIEWED.
+- [ ] `P-W-school-calendar` — School year/calendar settings — WR-026: SchoolCalendar; school.manage — UNREVIEWED.
+- [ ] `P-W-classes` — Class/enrollment workspace — WR-027: ClassWorkspace; authorized school/enrollment/academic — UNREVIEWED.
+- [ ] `P-W-curriculum` — Curriculum workspace — WR-028: Curriculum; teacher/guardian; admin redirects — UNREVIEWED.
+- [ ] `P-W-stops` — Enrollment stop queue — WR-029: StopQueue; guardian or stop manager; request/detail pending — UNREVIEWED.
+- [ ] `P-W-evaluations` — Evaluations workspace — WR-030: Evaluations; teacher/guardian — UNREVIEWED.
+- [ ] `P-W-exams` — Exams workspace — WR-032: Exams; teacher/guardian — UNREVIEWED.
+- [ ] `P-W-fees` — Fee settings — WR-033: FeeSettings + bank link; billing/bank capability variants — UNREVIEWED.
+- [ ] `P-W-finance-staff` — Staff finance overview — WR-034: FinanceReports staff; admin/delegated rights — UNREVIEWED.
+- [ ] `P-W-finance-guardian` — Guardian finance overview — WR-034: FinanceReports !staff; guardian — UNREVIEWED.
+- [ ] `P-W-grading` — Gradebook — WR-035: Gradebook; teacher; work editor pending — UNREVIEWED.
+- [ ] `P-W-homework` — Homework workspace — WR-036: Homework; teacher/guardian — UNREVIEWED.
+- [ ] `P-W-family-finance` — Family invoices overview — WR-037: FamilyFinance defaultFamily; admin — UNREVIEWED.
+- [ ] `P-W-invoice-list` — Invoice list — WR-037: InvoiceDetails without invoice; authorized staff/guardian variants — UNREVIEWED.
+- [ ] `P-W-invoice-detail` — Invoice details — WR-037: InvoiceDetails invoice; authorized staff/guardian variants — UNREVIEWED.
+- [ ] `P-W-issue-invoices` — Invoice issuance — WR-038: IssueInvoices; billing; custom/review modes pending — UNREVIEWED.
+- [ ] `P-W-message-reports` — Message moderation reports — WR-039: ReportQueue; moderation — UNREVIEWED.
+- [ ] `P-W-news` — School news — WR-040: SchoolPublishing kind=news; authorized roles; editor/detail pending — UNREVIEWED.
+- [ ] `P-W-notifications` — Notification center — WR-041: NotificationCenter; authenticated; selected notice mode pending — UNREVIEWED.
+- [ ] `P-W-oversight` — Class monitor — WR-042: AdminClassMonitor; admin attendance+academics — UNREVIEWED.
+- [ ] `P-W-receipts` — Payment history/reconciliation — WR-043: Reconciliation !cash; finance read/post — UNREVIEWED.
+- [ ] `P-W-cashbook` — Cashbook — WR-043: Cashbook view=cashbook; finance read/post — UNREVIEWED.
+- [ ] `P-W-receipt-detail` — Receipt detail — WR-043: ReceiptDetails receipt; guardian/staff variants — UNREVIEWED.
+- [ ] `P-W-payment` — Record payment — WR-044: RecordPayment invoice or advanced; posting; Basic/Advanced expansion pending — UNREVIEWED.
+- [ ] `P-W-report` — Academic report — WR-045: AcademicReport; teacher/guardian — UNREVIEWED.
+- [ ] `P-W-stop-reviews` — Stop financial review — WR-046: StopReview; finance read/post; details pending — UNREVIEWED.
+- [ ] `P-W-timetable` — Timetable — WR-047: Timetable; all; editor modes pending — UNREVIEWED.
+- [ ] `P-W-updates` — Communication feed — WR-048: CommunicationFeed; authenticated — UNREVIEWED.
+- [ ] `P-W-import` — Family import — WR-049: FamilyImport; students.manage; wizard steps pending — UNREVIEWED.
+
+#### Android (source-bound entries)
+- [ ] `P-A-home-admin` — Administrator Home — SchoolWorkspace:SchoolTabs→SchoolHomeScreen→AdminHome; admin — UNREVIEWED.
+- [ ] `P-A-home-teacher` — Teacher Home — SchoolTabs→SchoolHomeScreen→TeacherHome; teacher — UNREVIEWED.
+- [ ] `P-A-home-guardian` — Guardian Home — SchoolTabs→SchoolHomeScreen→GuardianHome; guardian — UNREVIEWED.
+- [ ] `P-A-families` — Students/families root — SchoolTabs:Students→FamiliesScreen; admin with rights.students — UNREVIEWED.
+- [ ] `P-A-daily-attendance` — Daily attendance — SchoolTabs:Attendance→DailySheetScreen; teacher — UNREVIEWED.
+- [ ] `P-A-children` — Children root — SchoolTabs:Children→ChildrenScreen; guardian — UNREVIEWED.
+- [ ] `P-A-inbox` — Message inbox — SchoolTabs:Messages→ThreadInbox; all — UNREVIEWED.
+- [ ] `P-A-events-calendar` — Events/calendar root — SchoolTabs:Calendar→SchoolPublicationScreen Events embedded; all — UNREVIEWED.
+- [ ] `P-A-more` — More navigation — SchoolTabs:More→SchoolManagement; admin/teacher; not guardian tabs — UNREVIEWED.
+- [ ] `P-A-account` — Account settings — AD-002: AccountScreen; all — UNREVIEWED.
+- [ ] `P-A-profile` — Own profile — AD-003: ProfileScreen !editing && childId==null; all — UNREVIEWED.
+- [ ] `P-A-profile-edit` — Personal profile editor — AD-003: ProfileScreen editing→PersonalProfileForm; all where personal data exists — UNREVIEWED.
+- [ ] `P-A-child-profile` — Child profile — AD-003: ProfileScreen childId!=null&&!editing; guardian — UNREVIEWED.
+- [ ] `P-A-child-profile-edit` — Child profile editor — AD-003: ProfileScreen childId!=null&&editing; guardian — UNREVIEWED.
+- [ ] `P-A-security` — Account security combined — AD-004: SecurityScreen action=null; all — UNREVIEWED.
+- [ ] `P-A-email-change` — Change email — AD-005: SecurityScreen action=email; all — UNREVIEWED.
+- [ ] `P-A-password-change` — Change password — AD-005: SecurityScreen action=password; all — UNREVIEWED.
+- [ ] `P-A-directory` — Contact directory — AD-006: DirectoryScreen current==null; all — UNREVIEWED.
+- [ ] `P-A-first-message` — First contact message composer — AD-006: DirectoryScreen current!=null→FirstContactMessage; authorized — UNREVIEWED.
+- [ ] `P-A-updates` — Communication feed — AD-007: CommunicationFeed; authenticated — UNREVIEWED.
+- [ ] `P-A-thread` — Conversation detail — AD-008: ThreadScreen; all; split variant — UNREVIEWED.
+- [ ] `P-A-message-reports` — Message moderation reports — AD-009: ReportQueue; moderation — UNREVIEWED.
+- [ ] `P-A-bank` — Bank settings — AD-010: BankSettings; bank — UNREVIEWED.
+- [ ] `P-A-fees` — Fee settings — AD-011: FeeSettings; billing — UNREVIEWED.
+- [ ] `P-A-issue-invoices` — Invoice issuance — AD-012: IssueInvoices; billing; custom/review pending — UNREVIEWED.
+- [ ] `P-A-family-finance` — Family invoices overview — AD-013: FamilyFinanceScreen admin default branch; admin — UNREVIEWED.
+- [ ] `P-A-invoice-list` — Invoice list — AD-013: InvoiceDetails id=null outside family overview; authorized — UNREVIEWED.
+- [ ] `P-A-invoice-detail` — Invoice details — AD-013: InvoiceDetails id!=null; authorized — UNREVIEWED.
+- [ ] `P-A-payment` — Record payment — AD-014: RecordPayment; posting; modes pending — UNREVIEWED.
+- [ ] `P-A-receipt-detail` — Receipt detail — AD-015: ReceiptDetails id!=null; authorized — UNREVIEWED.
+- [ ] `P-A-reconciliation` — Payment history/reconciliation — AD-015: Reconciliation id=null; finance read/post — UNREVIEWED.
+- [ ] `P-A-finance-staff` — Staff finance overview — AD-016: FinanceReports; receiptViewer — UNREVIEWED.
+- [ ] `P-A-finance-guardian` — Guardian finance overview — AD-016: FinanceReports guardian callbacks; guardian — UNREVIEWED.
+- [ ] `P-A-stops` — Enrollment stop queue — AD-017: StopQueue; guardian/stop manager — UNREVIEWED.
+- [ ] `P-A-stop-reviews` — Stop financial review — AD-018: StopReview; receiptViewer — UNREVIEWED.
+- [ ] `P-A-broadcasts` — Broadcast hub — AD-019: BroadcastHub announcement=null non-guardian; non-guardian — UNREVIEWED.
+- [ ] `P-A-notifications` — Notification center — AD-020: NotificationCenter; authenticated — UNREVIEWED.
+- [ ] `P-A-unavailable` — Resource unavailable/recovery — AD-021: AsyncSurface Forbidden/Error; authorized recovery — UNREVIEWED.
+- [ ] `P-A-publication` — Publication workspace — AD-022: SchoolPublicationScreen; news/events/managed/create/detail expansion pending — UNREVIEWED.
+- [ ] `P-A-school-calendar` — School calendar settings — AD-023: CalendarScreen; school — UNREVIEWED.
+- [ ] `P-A-enrollment` — Enrollment — AD-024: EnrollmentScreen; school/students — UNREVIEWED.
+- [ ] `P-A-attendance-review` — Supervisor attendance review — AD-025: SupervisorAttendanceScreen; attendance — UNREVIEWED.
+- [ ] `P-A-staff-attendance` — Staff attendance history — AD-026: AttendanceHistoryScreen child=null; teacher/attendance — UNREVIEWED.
+- [ ] `P-A-child-attendance` — Child attendance history — AD-026: AttendanceHistoryScreen child!=null; guardian — UNREVIEWED.
+- [ ] `P-A-offline-attendance` — Offline attendance — AD-027: OfflineAttendanceScreen + IdentityScreen offlineOnly; single screen, online/offline entry variants — UNREVIEWED.
+- [ ] `P-A-excuse` — Child excuse — AD-028: FamilyExcuseScreen; guardian — UNREVIEWED.
+- [ ] `P-A-oversight` — Class monitor — AD-029: AdminClassMonitorScreen; monitor; legacy admin academics mapped here — UNREVIEWED.
+- [ ] `P-A-curriculum` — Curriculum workspace — AD-030: CurriculumScreen; teacher/guardian — UNREVIEWED.
+- [ ] `P-A-homework` — Homework workspace — AD-031: HomeworkScreen; teacher/guardian — UNREVIEWED.
+- [ ] `P-A-grading` — Gradebook — AD-032: GradebookScreen; teacher; work mode pending — UNREVIEWED.
+- [ ] `P-A-academic-work` — Teaching/activity workspace — AD-033: TeachingActivityScreen; teacher/guardian — UNREVIEWED.
+- [ ] `P-A-report` — Academic report — AD-034: AcademicReportScreen; teacher/guardian — UNREVIEWED.
+- [ ] `P-A-evaluations` — Evaluations workspace — AD-035: EvaluationScreen; teacher/guardian — UNREVIEWED.
+- [ ] `P-A-exams` — Exams workspace — AD-036: ExamScreen; teacher/guardian — UNREVIEWED.
+- [ ] `P-A-timetable` — Timetable — AD-037: TimetableScreen; authorized; editor pending — UNREVIEWED.
+- [ ] `P-A-invitations` — Guardian invitations — AD-038: GuardianInvitationsScreen; students; batch modes pending — UNREVIEWED.
+- [ ] `P-A-import` — Family import — AD-039: ImportScreen; students; wizard pending — UNREVIEWED.
+- [ ] `P-A-assignments` — Staff assignments — AD-040: StaffAssignmentsScreen; school/academic/staffProvisioning — UNREVIEWED.
+- [ ] `P-A-family` — Family workspace — AD-041: FamilyWorkspace→FamiliesScreen; students; detail/wizard pending — UNREVIEWED.
+- [ ] `P-A-tasks` — School tasks — AD-042: AdminTasksScreen; admin — UNREVIEWED.
+- [ ] `P-A-queue` — School work queue — AD-043: SchoolWorkQueueScreen; admin — UNREVIEWED.
+- [ ] `P-A-sign-in` — Sign-in — SignInScreen.kt:IdentityScreen session==null→SignInScreen; public — UNREVIEWED.
+- [ ] `P-A-password-changed` — Password changed confirmation — SignInScreen.kt:IdentityScreen session==null&&passwordChanged; public standalone — UNREVIEWED.
+- [ ] `P-A-invite-landing` — Invitation landing — InvitationScreens.kt:InvitationLanding !open; public — UNREVIEWED.
+- [ ] `P-A-invite-existing` — Accept invitation existing account — InvitationScreens.kt:InvitationLanding existing; public — UNREVIEWED.
+- [ ] `P-A-invite-new` — Accept invitation new password — InvitationScreens.kt:InvitationLanding !existing; public — UNREVIEWED.
+- [ ] `P-A-upgrade-required` — Mandatory version upgrade — ReleaseVersionGate.kt mandatory; standalone; optional notice is in-page state — UNREVIEWED.
 
 ## Declaration crosswalk — Web (51)
 
@@ -166,6 +308,8 @@ Format:
 - [ ] A-ROOT-more — verify actual permitted persona(s), root content, conditional modes and owner(s)
 
 ## Latest checkpoint
+
+- 2026-12-13: all 48 Web route declarations and Android root/workspace dispatch read at `283112ae077fec88fcb833131557daf188780445`; 66 Web and 67 Android source-bound entry/mode rows added (not final denominator, no page closed). Actual mode expansion remains open. Prior Android button/PDF batch independently re-read at that SHA; exact disabled pairs 3/3 and PDF slot predicate passed; protected/frozen guard 56/56 and 8/8. This batch maps two used Material slots in SchoolTheme (RED 0/2 -> GREEN 2/2), source-only. Evidence for edits is containing commit; no compilation, rendered or CI claims.
 
 - 2026-12-13: Android shared filled-button disabled-pair and Finance PDF pending-slot static slice. Prior exact verified branch HEAD `923ec75e925c4e620604fee8804d61f1696fe8e6`: six corrected CSS blobs read back, 16 zero-tracking replacements, protected 56/56 and frozen 8/8 at candidate tree. Current batch source evidence in containing commit; JS RED/GREEN verified before commit; no compilation/device/CI claims. Next: continue inventory, D01 effective type roles and contrast, then remaining control states. No named-page completion promoted.
 
