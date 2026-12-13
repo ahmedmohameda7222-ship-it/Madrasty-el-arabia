@@ -45,7 +45,9 @@
     "calendar-remove-and-label-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-calendar-remove-and-action-label-closure-t02-11",
     "verified-financial-final-holds": "docs/execution/v3-acceptance-continuation.md#verified-web-financial-final-response-holds",
     "verified-family-finance-empty-states": "docs/execution/v3-acceptance-continuation.md#verified-family-finance-empty-states-and-native-profile-red",
-    "exact-badges-and-header-scope-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-exact-count-and-header-scope-closure-t01-08"
+    "exact-badges-and-header-scope-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-exact-count-and-header-scope-closure-t01-08",
+    "partial-first-timetable-and-empty-owners": "docs/execution/v3-acceptance-continuation.md#partial-first-timetable-and-empty-owner-closure",
+    "partial-first-native-theme-and-holds": "docs/execution/v3-acceptance-continuation.md#partial-first-native-theme-and-financial-hold-witnesses"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -79,13 +81,14 @@
     "UI-T02-05": "actual-checkbox-row-independent-label-glyph-and-inert",
     "UI-T10-04": "signed-civil-date-five-profiles",
     "UI-T02-11": "calendar-remove-and-label-five-profiles",
-    "UI-T01-08": "exact-badges-and-header-scope-five-profiles"
+    "UI-T01-08": "exact-badges-and-header-scope-five-profiles",
+    "UI-T09-08": "partial-first-timetable-and-empty-owners",
+    "UI-T10-06": "partial-first-timetable-and-empty-owners"
   },
   "partial": {
     "UI-T02-09": "legacy-evidence-reuse-2345",
     "UI-T07-02": "legacy-evidence-reuse-2345",
     "UI-T09-07": "legacy-evidence-reuse-2345",
-    "UI-T09-08": "verified-family-finance-empty-states",
     "UI-T09-14": "verified-family-finance-empty-states",
     "UI-T01-07": "visual-existing-first-round",
     "UI-T02-01": "visual-existing-first-round",
@@ -107,10 +110,10 @@
     "UI-T04-01": "legacy-r14",
     "UI-T04-04": "legacy-r15",
     "UI-T04-07": "legacy-r14",
-    "UI-T05-01": "legacy-r14",
+    "UI-T05-01": "partial-first-native-theme-and-holds",
     "UI-T06-02": "legacy-r14",
     "UI-T06-09": "legacy-r14",
-    "UI-T06-10": "verified-financial-final-holds",
+    "UI-T06-10": "partial-first-native-theme-and-holds",
     "UI-T07-06": "legacy-r14",
     "UI-T08-04": "legacy-r14",
     "UI-T08-09": "legacy-r14",
@@ -128,10 +131,9 @@
     "UI-T07-07": "dialog-priority-calendar-remove",
     "UI-T05-05": "latest-verified-bounded-appearance-motion-and-calendar",
     "UI-T05-06": "latest-verified-bounded-appearance-motion-and-calendar",
-    "UI-T01-12": "latest-verified-bounded-appearance-motion-and-calendar",
+    "UI-T01-12": "partial-first-native-theme-and-holds",
     "UI-T08-06": "latest-verified-bounded-appearance-motion-and-calendar",
-    "UI-T12-11": "latest-verified-bounded-appearance-motion-and-calendar",
-    "UI-T10-06": "latest-verified-bounded-appearance-motion-and-calendar"
+    "UI-T12-11": "latest-verified-bounded-appearance-motion-and-calendar"
   },
   "branchFallback": {
     "UI-T04-09": {

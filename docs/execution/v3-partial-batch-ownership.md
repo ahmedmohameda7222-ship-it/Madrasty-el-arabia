@@ -1,6 +1,6 @@
 # PR 51 partial-case batch ownership
 
-This is a routing index of the 50 remaining partial cases, not a result promotion. All rows retain the complete frozen case, additional consumer bindings, applicable variants, and Final requirements. Batch 1 (17 Native rows) and Batch 2 (4 Native rows) are in flight; no success assumed. Each wave shares owner or actual condition, and already confirmed artifacts are reused only within their verified scope. The 49 unreconciled and 2 actual-device cases remain separate.
+This is a routing index of the 48 remaining partial cases, not a result promotion. All rows retain the complete frozen case, additional consumer bindings, applicable variants, and Final requirements. Batch 1 and Batch 2 completed; verified intake is in the continuation ledger. Each wave shares owner or actual condition, and already confirmed artifacts are reused only within their verified scope. The 49 unreconciled and 2 actual-device cases remain separate.
 
 ## appearance-theme-type-reflow
 
@@ -30,7 +30,6 @@ This is a routing index of the 50 remaining partial cases, not a result promotio
 | UI-T03-10 — Account and public/security screen modes | WR-004, WF-057, WF-056, AK-065, AK-062, WU-013, AK-064 | Account standalone, public/security/task modes have no main tabs; existing actions and password-only admin workflow retained; exactly one meaningful heading/back where applicable; no private data shown signed out; keyboard-safe shared frame. |
 | UI-T04-01 — Authorized root destinations | WU-013, AK-064, AK-088 | Matches pinned baseline role/capability order; no Guardian More, unauthorized access unchanged |
 | UI-T04-07 — Session and role switch isolation | WU-013, AK-064, WU-002 | Old private content hidden immediately, stale response cannot paint, transient state cleared, no new persistent snapshots or private metadata |
-| UI-T10-06 — Timetable day return and lesson display | WF-078, AK-080, WF-079, AK-079 | Selected date/week and anchor preserved, time min76 grows as needed, names readable, empty day localized; schedule unchanged |
 
 ## action-feedback-and-editor
 
@@ -66,7 +65,6 @@ This is a routing index of the 50 remaining partial cases, not a result promotio
 | Frozen case | Owner IDs (primary) | Required outcome |
 | --- | --- | --- |
 | UI-T09-07 — Refresh with existing valid data | WU-004, AK-081, WU-009, AK-077 | Authorized old data remains visible, indicator does not move anchor, failure retains permitted data with warning |
-| UI-T09-08 — Empty versus filtered empty | WF-051, AK-056, WF-008, AK-011, WF-031 | Localized true empty distinct from filtered empty; existing valid recovery only; no invented create action |
 | UI-T09-14 — Profile cold-load and stale identity | WF-056, AK-062, WU-004, AK-081 | Avatar80 header and grouped facts placeholder matches eventual profile only at real cold branch; no fake name/value or new fetch; warm data retained where authorized; never previous identity after scope change. Synchronous branch recorded N/A, not fabricated. |
 
 ## motion-comms-and-review
@@ -84,6 +82,11 @@ This is a routing index of the 50 remaining partial cases, not a result promotio
 
 ## Active evidence waves
 
-- Batch 1: 29a792ed / 49057400483 — Directory, Timetable return, dirty and cold theme, Basic Payment. Core and shared compile passed; 17 actual selected emulator lanes await results.
-- Batch 2: 555a1b43 / 49057804586 — held actual final Import and revised Invoice issue, both compact widths. Core passed; shared compile and 4 actual lanes await results.
+- Batch 1: 29a792ed / 49057400483 — Directory, Timetable return, dirty and cold theme, Basic Payment. 10 exact passes; 7 Basic Payment REDs before held submit. T09-08 and T10-06 closed after cross-platform reconciliation.
+- Batch 2: 555a1b43 / 49057804586 — held actual final Import and revised Invoice issue, both compact widths. 4 exact passes; mapped shared final response holds, T06-10 remains partial.
 - T01-08 closed using 15 independently checked prior artifacts; no duplicate runtime jobs. Full Final remains separately pending.
+
+## Next cohorts (remaining 48 partial cases)
+- A — appearance/theme/type/reflow and shell/scope/scroll (19): existing shared owners; confirm P1-01 state pairs and theme startup, plus remaining header/mode/pane and scale requirements.
+- B — action-feedback/editor and financial-domain/numeric (19): isolate the 7 payment REDs in one bounded test-only wave, then shared remaining busy/focus/target/receipt/numeric owners. Reuse 4 passing final holds.
+- C — async-data owners and motion/comms/review (10): remaining verified-data refresh/Profile, reduced motion/gestures/performance and independent review. Combine compatible missing witnesses with A/B whenever scope permits. No new claim from these routing counts.
