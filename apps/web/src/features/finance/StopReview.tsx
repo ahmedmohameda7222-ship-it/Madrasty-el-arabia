@@ -1,6 +1,6 @@
 "use client";
 import { ActiveTask } from "../../ui/ScreenMode";
-import { NativeChoiceRow, NativeScopeSelect, NativeSurface } from "../../ui/NativeControls";
+import { NativeButton, NativeChoiceRow, NativeScopeSelect, NativeSurface } from "../../ui/NativeControls";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 
 import css from "./FinanceWorkspace.module.css";
@@ -9,6 +9,7 @@ import Link from "next/link";
 import {useState,type FormEvent} from "react";
 import {stopRefund,stopRefundReceipt,stopResolution,stopReviewDetail,stopReviewState,stopReviewSummary,type StopReviewDetail,type Locale} from "@madrasty/contracts";
 import {ApiResponseError} from "@/api/client";
+import { dictionary } from "@/i18n";
 import {useSchoolCommand} from "@/api/commands";
 import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
@@ -106,7 +107,7 @@ function RefundForm({locale,item,receiptId,available,updated}:{
       <NativeChoiceRow checked={verified} onChange={(event)=>setVerified(event.target.checked)}>{text.verifyRefund}</NativeChoiceRow>
     </>}
     <div className="header-actions">
-      <button type="submit" className="primary-button" disabled={busy||!input.success}>{preview?text.confirm:text.preview}</button>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={dictionary(locale).pending} disabled={!input.success}>{preview?text.confirm:text.preview}</NativeButton>
       {preview&&<button type="button" className="plain-button" disabled={busy} onClick={()=>setPreview(false)}>{text.edit}</button>}
     </div>
   </form>;
@@ -153,7 +154,7 @@ function ResolutionForm({locale,item,updated}:{locale:Locale;item:StopReviewDeta
         onChange={(event)=>setReason(event.target.value)} required/></label>
     </>}
     <div className="header-actions">
-      <button type="submit" className="primary-button" disabled={!eligible||!input.success||busy}>{preview?text.confirmResolution:text.preview}</button>
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={dictionary(locale).pending} disabled={!eligible||!input.success}>{preview?text.confirmResolution:text.preview}</NativeButton>
       {preview&&<button type="button" className="plain-button" onClick={()=>setPreview(false)} disabled={busy}>{text.edit}</button>}
     </div>
   </form>;

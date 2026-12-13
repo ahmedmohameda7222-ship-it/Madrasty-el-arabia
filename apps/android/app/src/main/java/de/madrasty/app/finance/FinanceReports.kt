@@ -46,6 +46,8 @@ import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.ConfirmedAt
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -346,11 +348,18 @@ private fun ExportStatement(model: IdentityViewModel, asOf: String, query: Strin
             }
         }
     }
-    Button(enabled = request == null, onClick = {
-        message = null
-        request = "/finance/reports/export?$query"
-        create.launch("madrasty-finance-$asOf.csv")
-    }) { Text(stringResource(R.string.finance_report_export)) }
+    SchoolButton(
+        label = stringResource(R.string.finance_report_export),
+        variant = SchoolButtonVariant.Primary,
+        busy = request != null,
+        reserveBusy = true,
+        busyLabel = stringResource(R.string.loading),
+        onClick = {
+            message = null
+            request = "/finance/reports/export?$query"
+            create.launch("madrasty-finance-$asOf.csv")
+        },
+    )
     message?.let { Text(stringResource(it)) }
 }
 

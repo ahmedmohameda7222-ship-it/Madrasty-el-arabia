@@ -1,6 +1,8 @@
 "use client";
 
 import { AsyncRegion } from "@/ui/AsyncSurface";
+import { NativeButton } from "@/ui/NativeControls";
+import { dictionary } from "@/i18n";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {useState,type FormEvent} from "react";
@@ -150,7 +152,7 @@ function ReportBody({locale,data,filters,refresh,focus}:{
       <Link className="plain-button" href={`${root}/invoices${invoiceParams.size?"?"+invoiceParams.toString():""}`}>{locale==="ar"?"كل الفواتير":"Alle Rechnungen"}</Link>
     </section>
     {data.totals.length>0&&<details className={css.disclosure} data-parent-finance-history onToggle={event=>setHistoryOpen(event.currentTarget.open)}><summary role="button" aria-expanded={historyOpen}>{locale==="ar"?"حركات كشف الحساب":"Buchungsvorgänge"}</summary><AcademicPageItems locale={locale} page={page} emptyMessage={locale==="ar"?"لا توجد حركات مالية.":"Keine Buchungen."}>{rows=><ul className="group-list">{rows.map(item=><StatementLine key={item.kind+":"+item.id} locale={locale} item={item}/>)}</ul>}</AcademicPageItems></details>}
-    {data.canExport&&<button type="button" className="plain-button" disabled={busy} onClick={()=>void download()}>{text.export}</button>}
+    {data.canExport&&<NativeButton type="button" busy={busy} busyLabel={dictionary(locale).loading} onClick={()=>void download()}>{text.export}</NativeButton>}
     {failed&&<p role="alert">{text.exportFailed}</p>}
     <p className={css.secondary}>{locale==="ar"?"حتى":"Stand"} · <bdi>{financeDate(data.asOf,locale)}</bdi></p>
   </>;
@@ -183,7 +185,7 @@ function ReportBody({locale,data,filters,refresh,focus}:{
     {isSchool&&data.totals.length>0&&<details className={css.disclosure}><summary>{locale==="ar"?"طريقة الحساب":"Berechnung"}</summary><p>{text.matchingScope}</p></details>}
     <div className={css.sectionHeading}>
       <h2>{text.statement}</h2>
-      {data.canExport&&<button type="button" className="plain-button" disabled={busy} onClick={()=>void download()}>{text.export}</button>}
+      {data.canExport&&<NativeButton type="button" busy={busy} busyLabel={dictionary(locale).loading} onClick={()=>void download()}>{text.export}</NativeButton>}
     </div>
     {failed&&<p role="alert">{text.exportFailed}</p>}
     <AcademicPageItems locale={locale} page={page}>{(rows)=><ul className="group-list">{rows.map((item)=>

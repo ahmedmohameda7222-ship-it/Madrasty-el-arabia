@@ -6,7 +6,7 @@
 
 - **Stage:** B — static design-to-source comparison and correction only.
 - **Base:** `825fa909490c239b0f228caf82fd19c29b9809ef`; initial HEAD has this progress document only. On resumption verify actual current branch/HEAD, uncommitted changes, last row/evidence and next owner; continue from current branch, never from an old detached SHA.
-- **Next:** expand Finance, Staff and Import owner modes; continue academic inline task/roster regions and admin class monitor/timetable modes, remaining family, profile and publication page predicates. D01 effective palette/typography remains partial.
+- **Next:** expand Staff and Import owner modes, admin class monitor and timetable modes; continue academic/finance inline task region and family/profile/publication page predicates. D01 effective palette/typography remains partial.
 - **Static completion:** named page denominator not yet bound. Completed named pages: 0 certified on this new baseline. No percentage claim until actual inventory is bound. This is a new audit's evidence count, NOT a claim that existing implementation has no compliant code.
 - **Declaration binding queue:** 51 Web declarations (48 actual page.tsx files, 3 shell/layout/loading declarations), 43 Android WorkspacePage declarations, 14 root seeds. These are navigation/source crosswalks, NOT the named-page denominator. Bind actual reachable page/child/editor/overlay modes and public, auth, recovery, offline surfaces; do not count redirects/wrappers, repeated state/profile seeds or theoretical routes as pages.
 - **Prior evidence:** [merged PR #51](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/pull/51); original immutable [old recovery notes](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/a7b1478fe606916c34441cae99c4b668a3213dbd/docs/execution/v3-static-ui-progress.md) are optional lookup ONLY if relevant; do not load in full or replay their detached corrections blindly. Never inherit pass claims without current source verification. Older acceptance map and archived ledgers are not the live queue.
@@ -108,7 +108,7 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-staff-advanced` — Advanced class assignments — WR-021: StaffAssignments advanced=1 and classId; authorized staff — UNREVIEWED.
 - [ ] `P-W-staff` — Staff workspace — WR-021: StaffWorkspace; office/academic — UNREVIEWED.
 - [ ] `P-W-staff-attendance` — Staff attendance history — WR-022: AttendanceHistory classId/rowId; teacher or attendance.supervise — UNREVIEWED.
-- [ ] `P-W-bank` — Bank settings — WR-024: BankSettings; bank capability — UNREVIEWED.
+- [ ] `P-W-bank` — Bank settings — BankSettings.tsx:55–195; edit, proposal review, password/proof retry, discard and pending states are same guarded task; no auth redesign — PARTIAL (mode binding only).
 - [ ] `P-W-broadcasts` — Broadcast hub — WR-025: BroadcastHub; non-guardian; announcement redirects thread — UNREVIEWED.
 - [ ] `P-W-school-calendar` — School year/calendar settings — WR-026: SchoolCalendar; school.manage — UNREVIEWED.
 - [ ] `P-W-classes` — Class/enrollment workspace — WR-027: ClassWorkspace; authorized school/enrollment/academic — UNREVIEWED.
@@ -116,22 +116,25 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-curriculum-guardian` — Guardian subject overview — Curriculum.tsx:108–120; child/enrollment scope — PARTIAL (mode binding only).
 - [ ] `P-W-curriculum-history` — Guardian subject lesson history — selected offering; existing back action and list — PARTIAL (mode binding only).
 - [ ] `P-W-lesson-detail` — Lesson detail — Curriculum.tsx:102–106,265–305; teacher/guardian, embedded permission-gated edit and publish preview — PARTIAL (mode binding only).
-- [ ] `P-W-stops` — Enrollment stop queue — WR-029: StopQueue; guardian or stop manager; request/detail pending — UNREVIEWED.
+- [ ] `P-W-stops` — Enrollment stop queue — StopQueue.tsx:19–46; guardian request form/list and staff queue; student/status filters — PARTIAL (mode binding only).
+- [ ] `P-W-stop-detail` — Enrollment stop detail — StopQueue.tsx:25–32,47+; selected request and permission-gated decision/withdrawal — PARTIAL (mode binding only).
 - [ ] `P-W-evaluations` — Evaluation list — Evaluations.tsx:50–80; staff/guardian scoped lists; existing create draft task (canGrade) — PARTIAL (mode binding only).
 - [ ] `P-W-evaluation-detail` — Evaluation detail — Evaluations.tsx:147–220; selected record, inline draft/edit/publish/correct/history regions gated by rights — PARTIAL (mode binding only).
 - [ ] `P-W-exams` — Exam list — Exams.tsx:49–76; teacher/guardian, groups and create task (canPlan) — PARTIAL (mode binding only).
 - [ ] `P-W-exam-detail` — Exam detail — Exams.tsx:77–112; selected record, guardian result, inline schedule edit/review and marks roster (ExamMarks.tsx) — PARTIAL (mode binding only).
-- [ ] `P-W-fees` — Fee settings — WR-033: FeeSettings + bank link; billing/bank capability variants — UNREVIEWED.
-- [ ] `P-W-finance-staff` — Staff finance overview — WR-034: FinanceReports staff; admin/delegated rights — UNREVIEWED.
-- [ ] `P-W-finance-guardian` — Guardian finance overview — WR-034: FinanceReports !staff; guardian — UNREVIEWED.
+- [ ] `P-W-fees` — Fee tariff and automatic billing settings — FeeSettings.tsx:30–159; AutomaticBilling.tsx; tariffs tab and automatic settings section — PARTIAL (mode binding only).
+- [ ] `P-W-fee-payer` — Payer selection/editor — FeeSettings.tsx:30–72,121–195; payer tab and selected student form, existing capability/exit guards — PARTIAL (mode binding only).
+- [ ] `P-W-finance-staff` — Staff finance overview — FinanceReports.tsx:55–193; staff scope, summaries and statement, filters/export; existing capabilities — PARTIAL (mode binding only).
+- [ ] `P-W-finance-guardian` — Guardian finance overview — FinanceReports.tsx:55–156; payer scope, preview invoices and history disclosure, month/child filters — PARTIAL (mode binding only).
 - [ ] `P-W-grading` — Gradebook inbox — Gradebook.tsx:95–114; teacher class scope — PARTIAL (mode binding only).
 - [ ] `P-W-grading-roster` — Gradebook work roster — Gradebook.tsx:89–94,138–284; selected work, bulk/individual grade tasks, existing exit guard — PARTIAL (mode binding only).
 - [ ] `P-W-homework` — Homework list — Homework.tsx:83–120; teacher/guardian scoped groups, create task (canPlan) — PARTIAL (mode binding only).
 - [ ] `P-W-homework-detail` — Homework detail — Homework.tsx:122–152; selected work, child result/chat, teacher inline editor and gradebook link — PARTIAL (mode binding only).
-- [ ] `P-W-family-finance` — Family invoices overview — WR-037: FamilyFinance defaultFamily; admin — UNREVIEWED.
-- [ ] `P-W-invoice-list` — Invoice list — WR-037: InvoiceDetails without invoice; authorized staff/guardian variants — UNREVIEWED.
-- [ ] `P-W-invoice-detail` — Invoice details — WR-037: InvoiceDetails invoice; authorized staff/guardian variants — UNREVIEWED.
-- [ ] `P-W-issue-invoices` — Invoice issuance — WR-038: IssueInvoices; billing; custom/review modes pending — UNREVIEWED.
+- [ ] `P-W-family-finance` — Family finance list — FamilyFinance.tsx:29–95; family absent, admin month/search and all/open invoice links — PARTIAL (mode binding only).
+- [ ] `P-W-family-finance-detail` — Family finance detail — FamilyFinance.tsx:56–81; family selected, child rows with payer/issue/invoice links, pagination state — PARTIAL (mode binding only).
+- [ ] `P-W-invoice-list` — Invoice list — InvoiceDetails.tsx:30–132; staff/guardian scoped lists, no invoice ID; same page filter state — PARTIAL (mode binding only).
+- [ ] `P-W-invoice-detail` — Invoice document — InvoiceDetails.tsx:30–173; selected invoice, guardian vs staff document, inline correction panel and payment/PDF/receipt links — PARTIAL (mode binding only).
+- [ ] `P-W-issue-invoices` — Invoice issue task — IssueInvoices.tsx:32–147; monthly/custom/manual selection, preview/review and confirmed receipt, inline payer repair; single existing task — PARTIAL (mode binding only).
 - [ ] `P-W-message-reports` — Message moderation reports — WR-039: ReportQueue; moderation — UNREVIEWED.
 - [ ] `P-W-news` — School news list — WR-040 `SchoolPublishing.tsx:110–132,162–184`; feed/managed is same list filter; authorized roles — PARTIAL (mode binding only).
 - [ ] `P-W-news-detail` — News detail — `SchoolPublishing.tsx:153–161`; selected news — PARTIAL (mode binding only).
@@ -139,12 +142,14 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-news-edit` — News editing — `SchoolPublishing.tsx:154–158`; selected and record.canEdit — PARTIAL (mode binding only).
 - [ ] `P-W-notifications` — Notification center — WR-041: NotificationCenter; authenticated; selected notice mode pending — UNREVIEWED.
 - [ ] `P-W-oversight` — Class monitor — WR-042: AdminClassMonitor; admin attendance+academics — UNREVIEWED.
-- [ ] `P-W-receipts` — Payment history/reconciliation — WR-043: Reconciliation !cash; finance read/post — UNREVIEWED.
+- [ ] `P-W-receipts` — Payment history/reconciliation — Reconciliation.tsx; list without selected receipt, authorized filters/record payment link — PARTIAL (mode binding only).
 - [ ] `P-W-cashbook` — Cashbook — WR-043: Cashbook view=cashbook; finance read/post — UNREVIEWED.
-- [ ] `P-W-receipt-detail` — Receipt detail — WR-043: ReceiptDetails receipt; guardian/staff variants — UNREVIEWED.
-- [ ] `P-W-payment` — Record payment — WR-044: RecordPayment invoice or advanced; posting; Basic/Advanced expansion pending — UNREVIEWED.
+- [ ] `P-W-receipt-detail` — Receipt document — ReceiptDetails.tsx:19–65,78–214; staff/guardian document, staff inline correction/refund/history by canPost — PARTIAL (mode binding only).
+- [ ] `P-W-payment` — Basic invoice payment — RecordPayment.tsx:21–58,73–138; invoice ID and !advanced, simple existing confirm and exit guard — PARTIAL (mode binding only).
+- [ ] `P-W-payment-advanced` — Advanced record payment — RecordPayment.tsx:54–57,139+; advanced or no invoice ID, multi-allocation/overpayment preview and confirm — PARTIAL (mode binding only).
 - [ ] `P-W-report` — Academic report — AcademicReport.tsx:47–90; teacher period/pupil search and report, guardian year selection; source links and filter states belong to same report — PARTIAL (mode binding only).
-- [ ] `P-W-stop-reviews` — Stop financial review — WR-046: StopReview; finance read/post; details pending — UNREVIEWED.
+- [ ] `P-W-stop-reviews` — Stop financial review queue — StopReview.tsx:21–43; no review ID, staff filter/list — PARTIAL (mode binding only).
+- [ ] `P-W-stop-review-detail` — Stop financial review detail — StopReview.tsx:44–158; selected review, inline refund/resolution preview/confirm gated by rights — PARTIAL (mode binding only).
 - [ ] `P-W-timetable` — Timetable — WR-047: Timetable; all; editor modes pending — UNREVIEWED.
 - [ ] `P-W-updates` — Communication feed — WR-048: CommunicationFeed; authenticated — UNREVIEWED.
 - [ ] `P-W-import` — Family import — WR-049: FamilyImport; students.manage; wizard steps pending — UNREVIEWED.
@@ -175,19 +180,25 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-A-updates` — Communication feed — AD-007: CommunicationFeed; authenticated — UNREVIEWED.
 - [ ] `P-A-thread` — Conversation detail — AD-008: ThreadScreen; all; split variant — UNREVIEWED.
 - [ ] `P-A-message-reports` — Message moderation reports — AD-009: ReportQueue; moderation — UNREVIEWED.
-- [ ] `P-A-bank` — Bank settings — AD-010: BankSettings; bank — UNREVIEWED.
-- [ ] `P-A-fees` — Fee settings — AD-011: FeeSettings; billing — UNREVIEWED.
-- [ ] `P-A-issue-invoices` — Invoice issuance — AD-012: IssueInvoices; billing; custom/review pending — UNREVIEWED.
-- [ ] `P-A-family-finance` — Family invoices overview — AD-013: FamilyFinanceScreen admin default branch; admin — UNREVIEWED.
-- [ ] `P-A-invoice-list` — Invoice list — AD-013: InvoiceDetails id=null outside family overview; authorized — UNREVIEWED.
-- [ ] `P-A-invoice-detail` — Invoice details — AD-013: InvoiceDetails id!=null; authorized — UNREVIEWED.
-- [ ] `P-A-payment` — Record payment — AD-014: RecordPayment; posting; modes pending — UNREVIEWED.
-- [ ] `P-A-receipt-detail` — Receipt detail — AD-015: ReceiptDetails id!=null; authorized — UNREVIEWED.
-- [ ] `P-A-reconciliation` — Payment history/reconciliation — AD-015: Reconciliation id=null; finance read/post — UNREVIEWED.
-- [ ] `P-A-finance-staff` — Staff finance overview — AD-016: FinanceReports; receiptViewer — UNREVIEWED.
-- [ ] `P-A-finance-guardian` — Guardian finance overview — AD-016: FinanceReports guardian callbacks; guardian — UNREVIEWED.
-- [ ] `P-A-stops` — Enrollment stop queue — AD-017: StopQueue; guardian/stop manager — UNREVIEWED.
-- [ ] `P-A-stop-reviews` — Stop financial review — AD-018: StopReview; receiptViewer — UNREVIEWED.
+- [ ] `P-A-bank` — Bank settings — BankSettings.kt:99–196; edit, proposal review, password/proof retry, discard and pending states are same guarded task; no auth redesign — PARTIAL (mode binding only).
+- [ ] `P-A-fees` — Fee tariff and automatic billing settings — FeeSettings.kt:33–96; AutomaticBillingPanel; tariffs tab and automatic settings section — PARTIAL (mode binding only).
+- [ ] `P-A-fee-payer` — Payer selection/editor — FeeSettings.kt:33–65,97+; payer tab and selected student form, existing capability/exit guards — PARTIAL (mode binding only).
+- [ ] `P-A-issue-invoices` — Invoice issue task — IssueInvoices.kt:51–175; monthly/custom/manual selection, preview/review and confirmed receipt, inline payer repair; single existing task — PARTIAL (mode binding only).
+- [ ] `P-A-family-finance` — Family finance list — FamilyFinanceScreen.kt:25–97; family absent, admin month/search and all/open invoice links — PARTIAL (mode binding only).
+- [ ] `P-A-family-finance-detail` — Family finance detail — FamilyFinanceScreen.kt:54–85; family selected, child rows with payer/issue/invoice links, pagination state — PARTIAL (mode binding only).
+- [ ] `P-A-invoice-list` — Invoice list — InvoiceDetails.kt:82–136; staff/guardian scoped lists, no invoice ID; same page filter state — PARTIAL (mode binding only).
+- [ ] `P-A-invoice-detail` — Invoice document — InvoiceDetails.kt:137–247; selected invoice, guardian vs staff document, inline correction panel and payment/PDF/receipt links — PARTIAL (mode binding only).
+- [ ] `P-A-payment` — Basic invoice payment — RecordPayment.kt:47–74,95–163; invoice ID and !advanced, simple existing confirm and exit guard — PARTIAL (mode binding only).
+- [ ] `P-A-payment-advanced` — Advanced record payment — RecordPayment.kt:60–70,167–245; advanced or no invoice ID, multi-allocation/overpayment preview and confirm — PARTIAL (mode binding only).
+- [ ] `P-A-receipt-detail` — Receipt document — ReceiptDetails.kt:39–123,139–249; staff/guardian document, staff inline correction/refund/history by canPost — PARTIAL (mode binding only).
+- [ ] `P-A-reconciliation` — Payment history/reconciliation — Reconciliation.kt:24–54; list without selected receipt, authorized filters/record payment link — PARTIAL (mode binding only).
+- [ ] `P-A-cashbook` — Cashbook — Reconciliation.kt:34 CashbookPanel tab; existing cash movement/correction forms; mode binding only — PARTIAL (mode binding only).
+- [ ] `P-A-finance-staff` — Staff finance overview — FinanceReports.kt:108–285; staff scope, summaries and statement, filters/export; existing capabilities — PARTIAL (mode binding only).
+- [ ] `P-A-finance-guardian` — Guardian finance overview — FinanceReports.kt:108–158; payer scope, preview invoices and history disclosure, month/child filters — PARTIAL (mode binding only).
+- [ ] `P-A-stops` — Enrollment stop queue — StopQueue.kt:35–73; guardian request form/list and staff queue; student/status filters — PARTIAL (mode binding only).
+- [ ] `P-A-stop-detail` — Enrollment stop detail — StopQueue.kt:74–; selected request and permission-gated decision/withdrawal — PARTIAL (mode binding only).
+- [ ] `P-A-stop-reviews` — Stop financial review queue — StopReview.kt:36–74; no review ID, staff filter/list — PARTIAL (mode binding only).
+- [ ] `P-A-stop-review-detail` — Stop financial review detail — StopReview.kt:75–220; selected review, inline refund/resolution preview/confirm gated by rights — PARTIAL (mode binding only).
 - [ ] `P-A-broadcasts` — Broadcast hub — AD-019: BroadcastHub announcement=null non-guardian; non-guardian — UNREVIEWED.
 - [ ] `P-A-notifications` — Notification center — AD-020: NotificationCenter; authenticated — UNREVIEWED.
 - [ ] `P-A-unavailable` — Resource unavailable/recovery — AD-021: AsyncSurface Forbidden/Error; authorized recovery — UNREVIEWED.
@@ -357,6 +368,8 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] A-ROOT-more — verify actual permitted persona(s), root content, conditional modes and owner(s)
 
 ## Latest checkpoint
+
+- 2026-12-14: Finance actual owner branches bound at `fb08b51a6c11816c65ef6615b2453d31fc5efbb6`; provisional 96 Web + 94 Android named rows (no certified pages). Basic/advanced payment and family/review detail split; tariff/automatic and payer modes bound; preview/review, receipt history and inline forms remain regions of original task. D04/CR-13 STATIC_FIXED: WF-036 FinanceReports CSV export (payer and staff), WF-045 StopReview RefundForm/ResolutionForm confirm, AK-043 FinanceReports ExportStatement. Original handlers, validation, disabled and revision guards retained; use NativeButton/SchoolButton with 20+8 reserved slot and localized existing loading (export) or pending (save) status. Native export still launches original CreateDocument and retains request lifetime/actor checks, no storage/network changes. Source predicate RED 4 Web + 1 Android, GREEN 5/5. No runtime, compilation or manual CI. Evidence at containing commit. Next as above.
 
 - 2026-12-14: source-bound academic list/detail/roster branches at `8f9b1f8d2ba44a9367aeab5bb9f2f470c6269225`. Provisional 91 Web + 88 Android named rows; inline forms and filter states remain regions, not invented pages. Admin subject editing reachability, monitor/timetable and internal task variants remain pending. D04/CR-13 STATIC_FIXED (bounded slice): six academic async callsites lacked reserved busy indicator: WF-010 shared AcademicPageItems pagination, WF-003 Curriculum catalog/program pagination and publish confirmation, WF-005 ExamMarks batch publish, WF-009 TeachingActivity plan pagination. Existing NativeButton with localized dictionary.pending, original label/handler/type, busy guard preserved by NativeButton disabled=disabled||busy, separate revision guard retained on ExamMarks. Exact callsite predicates RED 6, GREEN 6; source-only. No API/request, validation or workflow changes. No local compilation (Git DNS still fails exit 128); no runtime or CI acceptance. No named page certified. Evidence at containing commit.
 
