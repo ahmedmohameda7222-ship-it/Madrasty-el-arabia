@@ -200,7 +200,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
       </div>
     </form>
   </section>;
-  return <section className="comms-directory">
+  return <section className="comms-directory" data-detail={selected?"true":undefined}>
     <h1>{text.title}</h1>
     {selected?<button type="button" className="plain-button" onClick={back}>{text.back}</button>:<>
       <NativeSearchField locale={locale} label={text.query} placeholder={text.query} maxLength={120} disabled={!interactive} value={query} onValueChange={setQuery}/>
