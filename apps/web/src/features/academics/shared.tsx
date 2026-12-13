@@ -8,6 +8,8 @@ import { timetableError } from "@/features/school/timetable/shared";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { Icon } from "@/ui/Icon";
+import { NativeButton } from "@/ui/NativeControls";
+import { dictionary } from "@/i18n";
 
 const denied=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
 
@@ -80,7 +82,7 @@ export function AcademicPageItems<T>({locale,page,children,emptyMessage,filtered
   if(!read?.items)return <AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>;
   return <>
     {read.items.length?children(read.items):<AsyncSurface locale={locale} state={{kind:"empty",message:emptyMessage,filtered:filteredEmpty}}/>}
-    {read.cursor&&<button className="plain-button" disabled={page.busy} onClick={()=>void page.more()}>{locale==="ar"?"عرض المزيد":"Weitere anzeigen"}</button>}
+    {read.cursor&&<NativeButton type="button" busy={page.busy} busyLabel={dictionary(locale).pending} onClick={()=>void page.more()}>{locale==="ar"?"عرض المزيد":"Weitere anzeigen"}</NativeButton>}
     {page.notice!==undefined&&<p role="alert">{timetableError(locale,page.notice)}</p>}
   </>;
 }

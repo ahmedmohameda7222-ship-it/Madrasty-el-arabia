@@ -131,7 +131,7 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
         </select>
         {persona !== "admin" && <AcademicScopeValue>{selected ? subjectName(selected, locale) : dictionary(locale).choose}</AcademicScopeValue>}
         </label>:<p>{text.noSubject}</p>}
-      {catalog.visible?.cursor&&<button className="plain-button" disabled={catalog.busy} onClick={()=>void catalog.more()}>{text.more}</button>}
+      {catalog.visible?.cursor&&<NativeButton type="button" busy={catalog.busy} busyLabel={dictionary(locale).pending} onClick={()=>void catalog.more()}>{text.more}</NativeButton>}
       {catalog.notice!==undefined&&<p role="alert">{timetableError(locale,catalog.notice)}</p>}
       {picked&&<TimetableRead locale={locale} result={current}>{(value)=><>
         <h3><bdi>{subjectName(value,locale)}</bdi> {value.archived&&<small>{text.archived}</small>}</h3>
@@ -159,7 +159,7 @@ function CurriculumCatalog({locale,child,revision,initialLesson}:{locale:Locale;
               {value.plannedDate&&<bdi dir="ltr">{value.plannedDate}</bdi>}
             </button>
           </li>)}</ul>:<p>{text.noLessons}</p>}
-          {program.visible.cursor&&<button className="plain-button" disabled={program.busy} onClick={()=>void program.more()}>{text.more}</button>}
+          {program.visible.cursor&&<NativeButton type="button" busy={program.busy} busyLabel={dictionary(locale).pending} onClick={()=>void program.more()}>{text.more}</NativeButton>}
           {program.notice!==undefined&&<p role="alert">{timetableError(locale,program.notice)}</p>}
         </>)}
       {chosen?.canPlan&&(persona!=="teacher"||!createLesson)&&<button className={persona==="teacher"?"primary-button teacher-academic-create":"plain-button"} onClick={()=>setCreateLesson(true)}>{text.newLesson}</button>}
@@ -297,7 +297,7 @@ function LessonDetails({locale,context,value,changed}:{locale:Locale;context?:Cu
       </select></label>
       <LessonBody value={value} locale={language}/>
       <div className="header-actions">
-        <button type="button" className="primary-button" disabled={busy} onClick={()=>void publish()}>{text.confirm}</button>
+        <NativeButton type="button" variant="primary" busy={busy} busyLabel={dictionary(locale).pending} onClick={()=>void publish()}>{text.confirm}</NativeButton>
         <button type="button" className="plain-button" disabled={busy} onClick={()=>setPreview(undefined)}>{text.cancel}</button>
       </div>
     </div>}

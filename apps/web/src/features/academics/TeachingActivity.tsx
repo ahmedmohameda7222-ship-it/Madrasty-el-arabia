@@ -152,7 +152,7 @@ function TeachingForm({locale,offering,item,cancel,saved}:{locale:Locale;offerin
       {lesson&&!currentPlan&&<option value={lesson}>{item?.planTitleAr||item?.planTitleDe||text.plan}</option>}
       {plans.map((plan)=><option value={plan.id} key={plan.id}>{locale==="ar"?(plan.titleAr||plan.titleDe):(plan.titleDe||plan.titleAr)}</option>)}
     </select></label>
-    {list.visible?.cursor&&<button type="button" className="plain-button" disabled={list.busy} onClick={()=>void list.more()}>{text.more}</button>}
+    {list.visible?.cursor&&<NativeButton type="button" busy={list.busy} busyLabel={dictionary(locale).pending} onClick={()=>void list.more()}>{text.more}</NativeButton>}
     {(currentPlan?.publicationId||version)&&<label>{text.plan}<select value={version} onChange={(event)=>setVersion(event.target.value)}>
       <option value="">{text.planned}</option>
       {version&&version!==currentPlan?.publicationId&&<option value={version}>{text.published}</option>}

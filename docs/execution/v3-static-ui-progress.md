@@ -6,7 +6,7 @@
 
 - **Stage:** B — static design-to-source comparison and correction only.
 - **Base:** `825fa909490c239b0f228caf82fd19c29b9809ef`; initial HEAD has this progress document only. On resumption verify actual current branch/HEAD, uncommitted changes, last row/evidence and next owner; continue from current branch, never from an old detached SHA.
-- **Next:** expand academics, finance, staff and import owner modes; continue family, Children/profile and news/events page-specific predicates. D01 next: effective platform palette overrides/standalone chrome, remaining headings and Arabic supporting text. D01 remains partial.
+- **Next:** expand Finance, Staff and Import owner modes; continue academic inline task/roster regions and admin class monitor/timetable modes, remaining family, profile and publication page predicates. D01 effective palette/typography remains partial.
 - **Static completion:** named page denominator not yet bound. Completed named pages: 0 certified on this new baseline. No percentage claim until actual inventory is bound. This is a new audit's evidence count, NOT a claim that existing implementation has no compliant code.
 - **Declaration binding queue:** 51 Web declarations (48 actual page.tsx files, 3 shell/layout/loading declarations), 43 Android WorkspacePage declarations, 14 root seeds. These are navigation/source crosswalks, NOT the named-page denominator. Bind actual reachable page/child/editor/overlay modes and public, auth, recovery, offline surfaces; do not count redirects/wrappers, repeated state/profile seeds or theoretical routes as pages.
 - **Prior evidence:** [merged PR #51](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/pull/51); original immutable [old recovery notes](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/a7b1478fe606916c34441cae99c4b668a3213dbd/docs/execution/v3-static-ui-progress.md) are optional lookup ONLY if relevant; do not load in full or replay their detached corrections blindly. Never inherit pass claims without current source verification. Older acceptance map and archived ledgers are not the live queue.
@@ -101,7 +101,9 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-child-excuse` — Child excuse form — WR-015: FamilyExcuse; guardian — UNREVIEWED.
 - [ ] `P-W-tasks` — School tasks — WR-017: AdminWork tasksOnly; admin — UNREVIEWED.
 - [ ] `P-W-queue` — School work queue — WR-016: WorkQueue; admin; queue kinds pending — UNREVIEWED.
-- [ ] `P-W-academic-work` — Teaching/activity workspace — WR-020: TeachingActivity; teacher/guardian; admin redirects oversight — UNREVIEWED.
+- [ ] `P-W-academic-work` — Teacher teaching log — TeachingActivity.tsx:65–114; teaching mode, inline create/edit — PARTIAL (mode binding only).
+- [ ] `P-W-activity-list` — Assessed activity list — TeachingActivity.tsx:168–193; activity mode or guardian, scoped list, teacher create task — PARTIAL (mode binding only).
+- [ ] `P-W-activity-detail` — Activity detail — TeachingActivity.tsx:174–181,227–273; selected activity, guardian score or staff roster/mark editor — PARTIAL (mode binding only).
 - [ ] `P-W-staff-provision` — Staff provisioning — WR-021: StaffProvisionOnly; staffManagement without office/academic — UNREVIEWED.
 - [ ] `P-W-staff-advanced` — Advanced class assignments — WR-021: StaffAssignments advanced=1 and classId; authorized staff — UNREVIEWED.
 - [ ] `P-W-staff` — Staff workspace — WR-021: StaffWorkspace; office/academic — UNREVIEWED.
@@ -110,15 +112,22 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-broadcasts` — Broadcast hub — WR-025: BroadcastHub; non-guardian; announcement redirects thread — UNREVIEWED.
 - [ ] `P-W-school-calendar` — School year/calendar settings — WR-026: SchoolCalendar; school.manage — UNREVIEWED.
 - [ ] `P-W-classes` — Class/enrollment workspace — WR-027: ClassWorkspace; authorized school/enrollment/academic — UNREVIEWED.
-- [ ] `P-W-curriculum` — Curriculum workspace — WR-028: Curriculum; teacher/guardian; admin redirects — UNREVIEWED.
+- [ ] `P-W-curriculum` — Teacher curriculum catalog and lesson list — Curriculum.tsx:121–169; subject/offering scope, create lesson task (canPlan); admin-only legacy subject edit not counted without a reachable entry — PARTIAL (mode binding only).
+- [ ] `P-W-curriculum-guardian` — Guardian subject overview — Curriculum.tsx:108–120; child/enrollment scope — PARTIAL (mode binding only).
+- [ ] `P-W-curriculum-history` — Guardian subject lesson history — selected offering; existing back action and list — PARTIAL (mode binding only).
+- [ ] `P-W-lesson-detail` — Lesson detail — Curriculum.tsx:102–106,265–305; teacher/guardian, embedded permission-gated edit and publish preview — PARTIAL (mode binding only).
 - [ ] `P-W-stops` — Enrollment stop queue — WR-029: StopQueue; guardian or stop manager; request/detail pending — UNREVIEWED.
-- [ ] `P-W-evaluations` — Evaluations workspace — WR-030: Evaluations; teacher/guardian — UNREVIEWED.
-- [ ] `P-W-exams` — Exams workspace — WR-032: Exams; teacher/guardian — UNREVIEWED.
+- [ ] `P-W-evaluations` — Evaluation list — Evaluations.tsx:50–80; staff/guardian scoped lists; existing create draft task (canGrade) — PARTIAL (mode binding only).
+- [ ] `P-W-evaluation-detail` — Evaluation detail — Evaluations.tsx:147–220; selected record, inline draft/edit/publish/correct/history regions gated by rights — PARTIAL (mode binding only).
+- [ ] `P-W-exams` — Exam list — Exams.tsx:49–76; teacher/guardian, groups and create task (canPlan) — PARTIAL (mode binding only).
+- [ ] `P-W-exam-detail` — Exam detail — Exams.tsx:77–112; selected record, guardian result, inline schedule edit/review and marks roster (ExamMarks.tsx) — PARTIAL (mode binding only).
 - [ ] `P-W-fees` — Fee settings — WR-033: FeeSettings + bank link; billing/bank capability variants — UNREVIEWED.
 - [ ] `P-W-finance-staff` — Staff finance overview — WR-034: FinanceReports staff; admin/delegated rights — UNREVIEWED.
 - [ ] `P-W-finance-guardian` — Guardian finance overview — WR-034: FinanceReports !staff; guardian — UNREVIEWED.
-- [ ] `P-W-grading` — Gradebook — WR-035: Gradebook; teacher; work editor pending — UNREVIEWED.
-- [ ] `P-W-homework` — Homework workspace — WR-036: Homework; teacher/guardian — UNREVIEWED.
+- [ ] `P-W-grading` — Gradebook inbox — Gradebook.tsx:95–114; teacher class scope — PARTIAL (mode binding only).
+- [ ] `P-W-grading-roster` — Gradebook work roster — Gradebook.tsx:89–94,138–284; selected work, bulk/individual grade tasks, existing exit guard — PARTIAL (mode binding only).
+- [ ] `P-W-homework` — Homework list — Homework.tsx:83–120; teacher/guardian scoped groups, create task (canPlan) — PARTIAL (mode binding only).
+- [ ] `P-W-homework-detail` — Homework detail — Homework.tsx:122–152; selected work, child result/chat, teacher inline editor and gradebook link — PARTIAL (mode binding only).
 - [ ] `P-W-family-finance` — Family invoices overview — WR-037: FamilyFinance defaultFamily; admin — UNREVIEWED.
 - [ ] `P-W-invoice-list` — Invoice list — WR-037: InvoiceDetails without invoice; authorized staff/guardian variants — UNREVIEWED.
 - [ ] `P-W-invoice-detail` — Invoice details — WR-037: InvoiceDetails invoice; authorized staff/guardian variants — UNREVIEWED.
@@ -134,7 +143,7 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-cashbook` — Cashbook — WR-043: Cashbook view=cashbook; finance read/post — UNREVIEWED.
 - [ ] `P-W-receipt-detail` — Receipt detail — WR-043: ReceiptDetails receipt; guardian/staff variants — UNREVIEWED.
 - [ ] `P-W-payment` — Record payment — WR-044: RecordPayment invoice or advanced; posting; Basic/Advanced expansion pending — UNREVIEWED.
-- [ ] `P-W-report` — Academic report — WR-045: AcademicReport; teacher/guardian — UNREVIEWED.
+- [ ] `P-W-report` — Academic report — AcademicReport.tsx:47–90; teacher period/pupil search and report, guardian year selection; source links and filter states belong to same report — PARTIAL (mode binding only).
 - [ ] `P-W-stop-reviews` — Stop financial review — WR-046: StopReview; finance read/post; details pending — UNREVIEWED.
 - [ ] `P-W-timetable` — Timetable — WR-047: Timetable; all; editor modes pending — UNREVIEWED.
 - [ ] `P-W-updates` — Communication feed — WR-048: CommunicationFeed; authenticated — UNREVIEWED.
@@ -197,13 +206,22 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-A-offline-attendance` — Offline attendance — AD-027: OfflineAttendanceScreen + IdentityScreen offlineOnly; single screen, online/offline entry variants — UNREVIEWED.
 - [ ] `P-A-excuse` — Child excuse — AD-028: FamilyExcuseScreen; guardian — UNREVIEWED.
 - [ ] `P-A-oversight` — Class monitor — AD-029: AdminClassMonitorScreen; monitor; legacy admin academics mapped here — UNREVIEWED.
-- [ ] `P-A-curriculum` — Curriculum workspace — AD-030: CurriculumScreen; teacher/guardian — UNREVIEWED.
-- [ ] `P-A-homework` — Homework workspace — AD-031: HomeworkScreen; teacher/guardian — UNREVIEWED.
-- [ ] `P-A-grading` — Gradebook — AD-032: GradebookScreen; teacher; work mode pending — UNREVIEWED.
-- [ ] `P-A-academic-work` — Teaching/activity workspace — AD-033: TeachingActivityScreen; teacher/guardian — UNREVIEWED.
-- [ ] `P-A-report` — Academic report — AD-034: AcademicReportScreen; teacher/guardian — UNREVIEWED.
-- [ ] `P-A-evaluations` — Evaluations workspace — AD-035: EvaluationScreen; teacher/guardian — UNREVIEWED.
-- [ ] `P-A-exams` — Exams workspace — AD-036: ExamScreen; teacher/guardian — UNREVIEWED.
+- [ ] `P-A-curriculum` — Teacher curriculum catalog and lesson list — CurriculumScreen.kt:94–231; subject/offering scope, create lesson task (canPlan); admin-only legacy subject edit not counted without a reachable entry — PARTIAL (mode binding only).
+- [ ] `P-A-curriculum-guardian` — Guardian subject overview — CurriculumScreen.kt:113–158; child/enrollment scope — PARTIAL (mode binding only).
+- [ ] `P-A-curriculum-history` — Guardian subject lesson history — selected offering; existing back action and list — PARTIAL (mode binding only).
+- [ ] `P-A-lesson-detail` — Lesson detail — CurriculumScreen.kt:104–116,312–360; teacher/guardian, embedded permission-gated edit and publish preview — PARTIAL (mode binding only).
+- [ ] `P-A-homework` — Homework list — HomeworkScreen.kt:137–204; teacher/guardian scoped groups, create task (canPlan) — PARTIAL (mode binding only).
+- [ ] `P-A-homework-detail` — Homework detail — HomeworkScreen.kt:205–239; selected work, child result/chat, teacher inline editor and gradebook link — PARTIAL (mode binding only).
+- [ ] `P-A-grading` — Gradebook inbox — GradebookScreen.kt:109–132; teacher class scope — PARTIAL (mode binding only).
+- [ ] `P-A-grading-roster` — Gradebook work roster — GradebookScreen.kt:109–129,171–355; selected work, bulk/individual grade tasks, existing exit guard — PARTIAL (mode binding only).
+- [ ] `P-A-academic-work` — Teacher teaching log — TeachingActivityScreen.kt:87–149; teaching mode, inline create/edit — PARTIAL (mode binding only).
+- [ ] `P-A-activity-list` — Assessed activity list — ActivityWork.kt:43–83; activity mode or guardian, scoped list, teacher create task — PARTIAL (mode binding only).
+- [ ] `P-A-activity-detail` — Activity detail — ActivityWork.kt:43–61,103–160; selected activity, guardian score or staff roster/mark editor — PARTIAL (mode binding only).
+- [ ] `P-A-report` — Academic report — AcademicReportScreen.kt:85–105; teacher period/pupil search and report, guardian year selection; source links and filter states belong to same report — PARTIAL (mode binding only).
+- [ ] `P-A-evaluations` — Evaluation list — EvaluationScreen.kt:80–140; staff/guardian scoped lists; existing create draft task (canGrade) — PARTIAL (mode binding only).
+- [ ] `P-A-evaluation-detail` — Evaluation detail — EvaluationScreen.kt:236–322; selected record, inline draft/edit/publish/correct/history regions gated by rights — PARTIAL (mode binding only).
+- [ ] `P-A-exams` — Exam list — ExamScreen.kt:82–151; teacher/guardian, groups and create task (canPlan) — PARTIAL (mode binding only).
+- [ ] `P-A-exam-detail` — Exam detail — ExamScreen.kt:154–192; selected record, guardian result, inline schedule edit/review and marks roster (ExamMarksScreen.kt) — PARTIAL (mode binding only).
 - [ ] `P-A-timetable` — Timetable — AD-037: TimetableScreen; authorized; editor pending — UNREVIEWED.
 - [ ] `P-A-invitations` — Guardian invitations — AD-038: GuardianInvitationsScreen; students; batch modes pending — UNREVIEWED.
 - [ ] `P-A-import` — Family import — AD-039: ImportScreen; students; wizard pending — UNREVIEWED.
@@ -339,6 +357,8 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] A-ROOT-more — verify actual permitted persona(s), root content, conditional modes and owner(s)
 
 ## Latest checkpoint
+
+- 2026-12-14: source-bound academic list/detail/roster branches at `8f9b1f8d2ba44a9367aeab5bb9f2f470c6269225`. Provisional 91 Web + 88 Android named rows; inline forms and filter states remain regions, not invented pages. Admin subject editing reachability, monitor/timetable and internal task variants remain pending. D04/CR-13 STATIC_FIXED (bounded slice): six academic async callsites lacked reserved busy indicator: WF-010 shared AcademicPageItems pagination, WF-003 Curriculum catalog/program pagination and publish confirmation, WF-005 ExamMarks batch publish, WF-009 TeachingActivity plan pagination. Existing NativeButton with localized dictionary.pending, original label/handler/type, busy guard preserved by NativeButton disabled=disabled||busy, separate revision guard retained on ExamMarks. Exact callsite predicates RED 6, GREEN 6; source-only. No API/request, validation or workflow changes. No local compilation (Git DNS still fails exit 128); no runtime or CI acceptance. No named page certified. Evidence at containing commit.
 
 - 2026-12-13: previous exact verified head `07afe287aca62d96c82dda0088bc8c22568e7327` (Compose slots re-read 2/2; 66 Web + 67 Android initial entry rows, unique IDs). Family-owner binding expands actual list/detail/wizard branches; inline task forms stay under their containing page and five sequential wizard steps are one page, not five pages. AD-041 FamilyWorkspace is a wrapper, not a duplicate page. Source-only D01 palette/contrast checks passed; 9 Web family pending callsites corrected. Final denominator still unbound, 0 named pages fully certified. Evidence at containing commit. No local compile, runtime/device or CI run.
 

@@ -66,7 +66,7 @@ export function ExamMarks({locale,exam,version,changed}:{
       <ul className="group-list">{review.rows.map((row)=><li className="group-row" key={row.studentId}>
         <bdi>{row.name}</bdi><bdi>{examPoints(locale,row.score,exam.maxScore)}</bdi>
       </li>)}</ul>
-      <button className="primary-button" type="button" disabled={busy||review.revision!==exam.revision} onClick={()=>void publish()}>{text.batchConfirm}</button>
+      <NativeButton type="button" variant="primary" busy={busy} busyLabel={dictionary(locale).pending} disabled={review.revision!==exam.revision} onClick={()=>void publish()}>{text.batchConfirm}</NativeButton>
       <button className="plain-button" type="button" disabled={busy} onClick={()=>setReview(undefined)}>{text.cancel}</button>
     </div>}
     {notice&&<p role="alert">{notice}</p>}
