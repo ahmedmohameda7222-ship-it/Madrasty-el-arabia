@@ -529,6 +529,20 @@ const lanes=Object.freeze({
       requiredPngs:['closed','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-partial-refund-${profile}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit','wi'],['android','chromium','wa'],['web','chromium','wd']].flatMap(([adapter,engine,profile])=>[
+    ['header-notice-scope-'+adapter,lane(engine,[{
+      ...run('ui-header-notification-scope-geometry.spec.ts',undefined,{QA_V3_HEADER_NOTICE_SCOPE_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/header-notice-scope-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+    ['calendar-captions-scale-'+adapter,lane(engine,[{
+      ...run('ui-calendar-captions-scale.spec.ts',undefined,{QA_V3_CALENDAR_CAPTIONS_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>[100,200].flatMap(scale=>['narrow','weekdays'].map(stage=>`qa-artifacts/ui-after/calendar-captions-${adapter}-${locale}-${scale}-${stage}.png`))),
+    }],{trace:'off'})],
+    ['receipt-void-held-'+adapter,lane(engine,[{
+      ...run('ui-receipt-void-confirm-held.spec.ts',undefined,{QA_V3_RECEIPT_VOID_ADAPTER:adapter},'off'),
+      requiredPngs:['returned','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-void-${profile}-${stage}.png`),
+    }],{trace:'off'})],
+  ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'guardian-attendance-numeric-'+adapter,lane(engine,[{
       ...run('ui-guardian-attendance-numeric.spec.ts',undefined,{QA_V3_GUARDIAN_ATTENDANCE_NUMERIC_ADAPTER:adapter},'off'),

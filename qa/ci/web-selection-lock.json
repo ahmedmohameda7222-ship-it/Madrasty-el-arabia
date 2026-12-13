@@ -1186,5 +1186,32 @@
   ],
   "guardian-attendance-numeric-web": [
     "2c2171eaecfbe534ea5eff4b0686f2174efd395f5b90d476e8f261866b055a9a"
+  ],
+  "calendar-captions-scale-android": [
+    "1fd2342d91dd203ee46bc9fa8a084a3fd46be20fde005b13dfd16aae2266fd83"
+  ],
+  "calendar-captions-scale-ios": [
+    "f7cc446523461d0f53d050b4df4bab5c96ed081eafbd336d0a3ea36ce9d1b4ea"
+  ],
+  "calendar-captions-scale-web": [
+    "1fd2342d91dd203ee46bc9fa8a084a3fd46be20fde005b13dfd16aae2266fd83"
+  ],
+  "header-notice-scope-android": [
+    "abaf2e62b2e91bae464288149f03074eddf8039b9f5a6681aba7839a2b716d1b"
+  ],
+  "header-notice-scope-ios": [
+    "c1bd0c637d112a0f838fb487c2b21d73a2fe77be34c0a887a2e46d00dbffc9e9"
+  ],
+  "header-notice-scope-web": [
+    "abaf2e62b2e91bae464288149f03074eddf8039b9f5a6681aba7839a2b716d1b"
+  ],
+  "receipt-void-held-android": [
+    "99bd28b0413fa6668e9cd40c8e02c6a18832a45d6b284c87e798a003c222c36c"
+  ],
+  "receipt-void-held-ios": [
+    "2f3cc3e815acea25cde94381f4298b89de024a1566363654fd9c0ca0d3520a84"
+  ],
+  "receipt-void-held-web": [
+    "99bd28b0413fa6668e9cd40c8e02c6a18832a45d6b284c87e798a003c222c36c"
   ]
 }
