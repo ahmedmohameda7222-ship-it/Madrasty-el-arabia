@@ -24,6 +24,9 @@
 .paymentDiscardConfirmation > :global(.native-action-group) {
   gap: 12px;
 }
+:global(.school-shell[data-platform="android"]) .paymentDiscardConfirmation > :global(.native-action-group) > button {
+  min-block-size: 48px;
+}
 .control{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;max-width:22rem}
 .control input,.panel input,.panel select,.panel textarea{box-sizing:border-box;min-width:0;max-width:100%;width:100%;min-height:44px}
 .balance{display:grid;gap:.4rem;padding:1.3rem;border-radius:18px;border:1px solid var(--rule);background:color-mix(in srgb,var(--primary) 10%,var(--card))}

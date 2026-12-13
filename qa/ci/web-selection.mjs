@@ -529,6 +529,12 @@ const lanes=Object.freeze({
       requiredPngs:['closed','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-partial-refund-${profile}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'theme-continuity-first-paint-'+adapter,lane(engine,[{
+      ...run('ui-theme-continuity-first-paint.spec.ts',undefined,{QA_V3_THEME_CONTINUITY_ACTIVE:'1',QA_V3_THEME_CONTINUITY_ADAPTER:adapter},'off'),
+      requiredPngs:['system-dirty','explicit-light','persisted-dark-prehydrate','persisted-dark-hydrated'].map(stage=>`qa-artifacts/ui-after/theme-continuity-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
   ...Object.fromEntries([['ios','webkit','wi'],['android','chromium','wa'],['web','chromium','wd']].flatMap(([adapter,engine,profile])=>[
     ['header-notice-scope-'+adapter,lane(engine,[{
       ...run('ui-header-notification-scope-geometry.spec.ts',undefined,{QA_V3_HEADER_NOTICE_SCOPE_ADAPTER:adapter},'off'),

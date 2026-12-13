@@ -73,6 +73,23 @@ try{
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice"){
+    const fixture=await headerNoticeCountFixture(school,"guardian-ar");
+    await fixture.advance(1);
+    const rows=noticeRecord.array().parse((await fixtureApi(school,"/notifications?limit=10&unread=true",fixture.viewer)).payload.data);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].template,"school_publication");
+    assert.equal(rows[0].readAt,null);
+    const family=(await fixtureApi(school,"/me/children?limit=100",fixture.viewer)).payload.data as {id:string;displayName:string}[];
+    const long=family.find(child=>child.id===ids.ahmed),other=family.find(child=>child.id===ids.omar);
+    assert.equal(family.length,2);
+    assert.ok(long&&other&&Array.from(long.displayName).length>=90);
+    await writeFile(output,JSON.stringify({emails,password:school.password,headerNoticeScope:{
+      longId:long.id,otherId:other.id,noticeId:rows[0].id,
+    }}),{flag:"wx",mode:0o600});
+    console.log("Seeded one scoped signed notification for actual Native Home long scope, with no Inbox seed.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0108NativeHeaderBellExposesExactNotificationUnreadCounts"){
     const fixture=await headerNoticeCountFixture(school);
     await fixture.advance(100);
@@ -574,8 +591,9 @@ try{
   const invoiceId=batch.issuedIds[0];
   const invoice=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
   assert.equal(invoice.balanceMinor,4500);assert.equal(invoice.state,"unpaid");assert.equal(invoice.receiptIds.length,0);
-  if(["uiT0610_nativeReceiptPartialRefundCancelThenConfirm","uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+  if(["uiT0610_nativeReceiptPartialRefundCancelThenConfirm","uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce","uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const unapply=process.env.QA_NATIVE_JOURNEY==="uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce";
+    const voidReceipt=process.env.QA_NATIVE_JOURNEY==="uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce";
     const receipt=await financeCommand("/finance/receipts","native-refund-synthetic-cash-settlement",{
       externalReceiptRef:school.run+"-V3-NATIVE-REFUND-FIXTURE",method:"cash",receivedDate:schoolClock.day,currency:"EUR",
       amountMinor:4500,verified:true,allocations:[{invoiceId,invoiceRevision:invoice.revision,amountMinor:4500}],
@@ -587,9 +605,9 @@ try{
     assert.equal(stored.allocations[0].invoiceId,invoiceId);assert.equal(stored.refunds?.length??0,0);
     const paid=(await fixtureApi(school,"/finance/invoices/"+invoiceId,{token:admin,persona:"admin"})).payload.data;
     assert.equal(paid.balanceMinor,0);assert.equal(paid.allocatedMinor,4500);
-    await writeFile(output,JSON.stringify({emails,password:school.password,[unapply?"receiptUnapply":"receiptPartialRefund"]:{
+    await writeFile(output,JSON.stringify({emails,password:school.password,[voidReceipt?"receiptVoid":unapply?"receiptUnapply":"receiptPartialRefund"]:{
       receiptId:receipt.id,invoiceId,allocationId:stored.allocations[0].id,date:schoolClock.day,
-      ...(unapply?{revision:stored.revision}:{}),
+      ...(unapply||voidReceipt?{revision:stored.revision}:{}),
     }}),{flag:"wx",mode:0o600});
     console.log("Seeded one scoped synthetic cash receipt before Android instrumentation.");
     return;

@@ -21,7 +21,7 @@ import {createReportRevokeGate} from "./report-revoke-gate.mjs";
 import {createPublicationRetryGate} from "./publication-retry-gate.mjs";
 import {createReceiptPartialRefundGate} from "./receipt-partial-refund-gate.mjs";
 import {createPaymentRetryGate} from "./payment-retry-gate.mjs";
-import {independentPaymentAuthority} from "./payment-retry-authority.mjs";
+import {boundedJson,independentPaymentAuthority} from "./payment-retry-authority.mjs";
 import {createContactTextRetryGate} from "./contact-text-retry-gate.mjs";
 import {independentContactTextAuthority} from "./contact-text-retry-authority.mjs";
 import {independentGradeAuthority} from "./grade-save-retry-authority.mjs";
@@ -151,11 +151,12 @@ const homeworkGate=homeworkCreate?createHomeworkCreateRetryGate({
     throw Error("Native Homework held stage expired: "+ready);
   },
 }):undefined;
+const receiptVoid=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.receiptVoid;
 const receiptUnapply=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.receiptUnapply;
 const receiptRefundStages=["armed","held","release","verified"];
 const receiptRefundFile=stage=>{
   assert.ok(receiptRefundStages.includes(stage));
-  return "files/native-qa-receipt-"+(receiptUnapply?"unapply-":"refund-")+stage;
+  return "files/native-qa-receipt-"+(receiptVoid?"void-":receiptUnapply?"unapply-":"refund-")+stage;
 };
 const receiptRefundMarked=stage=>qaShell("test -f "+receiptRefundFile(stage)).then(()=>true,()=>false);
 const nativeHeaderNotice=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.headerNoticeExact;
@@ -235,11 +236,14 @@ const bankPasswordGate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJou
     },
   };
 })():undefined;
-const receiptRefundGate=receiptUnapply||direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.receiptPartialRefund?
-  createReceiptPartialRefundGate({unapply:receiptUnapply,
+let receiptVoidAuthority;
+const receiptRefundGate=receiptVoid||receiptUnapply||direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.receiptPartialRefund?
+  createReceiptPartialRefundGate({unapply:receiptUnapply,voidReceipt:receiptVoid,
     async assertArmed(){assert.ok(await receiptRefundMarked("armed")&&!(await receiptRefundMarked("release")),"Synthetic refund must be explicitly confirmed before delivery");},
     async holdAccepted(){
       const deadline=performance.now()+20_000;
+      if(receiptVoid)await receiptVoidAuthority.verify();
+      assert.ok(performance.now()<deadline,"Signed receipt authority exhausted delivery deadline");
       await qaShell("umask 077; touch "+receiptRefundFile("held"));
       do{
         if(await receiptRefundMarked("release")){
@@ -935,7 +939,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(calendarDayAction?["-e","calendarFontScale",calendarDayFont]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate",receiptUnapply?"receipt-unapply":"receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(calendarDayAction?["-e","calendarFontScale",calendarDayFont]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate",receiptVoid?"receipt-void":receiptUnapply?"receipt-unapply":"receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -1063,7 +1067,7 @@ try{
     isolatedHomeworkIdentity:homeworkGate,
     isolatedAttendanceRowsIdentity:attendanceSaveGate,
     isolatedGradeBulkIdentity:gradeBulkRetry?gradeSaveGate:undefined,
-    isolatedReceiptUnapplyIdentity:receiptUnapply?receiptRefundGate:undefined,
+    isolatedReceiptUnapplyIdentity:(receiptUnapply||receiptVoid)?receiptRefundGate:undefined,
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
   await listen(webProxy,4301);
   let ready=false;
@@ -1244,7 +1248,39 @@ try{
       gradeNumericWork=JSON.parse(readFileSync(fixturePath,"utf8")).gradeNumeric?.work;
       assert.match(gradeNumericWork??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
     }
-    if(receiptRefundGate)receiptRefundGate.bind(JSON.parse(readFileSync(fixturePath,"utf8"))[receiptUnapply?"receiptUnapply":"receiptPartialRefund"]);
+    if(receiptRefundGate)receiptRefundGate.bind(JSON.parse(readFileSync(fixturePath,"utf8"))[receiptVoid?"receiptVoid":receiptUnapply?"receiptUnapply":"receiptPartialRefund"]);
+    if(receiptVoid){
+      const scope=JSON.parse(readFileSync(fixturePath,"utf8")).receiptVoid;
+      const run=checked.QA_RUN_ID;
+      assert.ok(/^qa-[a-f0-9]{32}$/.test(run)&&status.PUBLISHABLE_KEY.startsWith("sb_publishable_"));
+      const token=await boundedJson("https://127.0.0.1:55425/auth/v1/token?grant_type=password",{
+        ca,method:"POST",headers:{apikey:status.PUBLISHABLE_KEY},
+        body:{email:run+".admin@madrasty.invalid",password:checked.QA_SEED_PASSWORD},limit:12000,
+      });
+      assert.ok(typeof token?.access_token==="string"&&token.access_token.length>0);
+      const headers={authorization:"Bearer "+token.access_token,"x-school-persona":"admin"};
+      const read=async path=>(await boundedJson("https://127.0.0.1:4301/api/v1"+path,{ca,headers})).data;
+      const snapshot=()=>Promise.all([read("/finance/receipts/"+scope.receiptId),read("/finance/invoices/"+scope.invoiceId),read("/finance/cashbook")]);
+      const [old,paid,cash]=await snapshot();
+      assert.ok(old?.id===scope.receiptId&&old.scope==="staff"&&old.canPost&&old.revision===scope.revision&&
+        old.activeMinor===4500&&old.appliedMinor===4500&&paid?.id===scope.invoiceId&&paid.state==="paid"&&
+        paid.balanceMinor===0&&Number.isSafeInteger(cash?.balanceMinor),"Expected signed cash receipt authority before Android starts");
+      receiptVoidAuthority={async verify(){
+        const [receipt,invoice,book]=await snapshot();
+        const finalRevision=old.revision+1;
+        const event=receipt.history?.filter(row=>row.revision>old.revision);
+        assert.ok(receipt?.id===scope.receiptId&&receipt.scope==="staff"&&receipt.revision===finalRevision&&
+          receipt.state==="voided"&&receipt.activeMinor===0&&receipt.appliedMinor===0&&receipt.remainderMinor===0&&
+          (receipt.refunds?.length??0)===0&&event?.length===1&&event[0].kind==="void_receipt"&&
+          event[0].reason==="Synthetische Buchungskorrektur im isolierten Test"&&event[0].revision===finalRevision&&
+          receipt.allocations?.length===1&&receipt.allocations[0].id===scope.allocationId&&
+          receipt.allocations[0].invoiceId===scope.invoiceId&&typeof receipt.allocations[0].reversedAt==="string"&&
+          invoice?.id===scope.invoiceId&&invoice.studentId===paid.studentId&&invoice.period===paid.period&&
+          invoice.revision===paid.revision+1&&invoice.state==="unpaid"&&invoice.allocatedMinor===0&&
+          invoice.balanceMinor===4500&&book?.balanceMinor===cash.balanceMinor-4500,
+          "Independent signed Void authority did not match the held posting");
+      }};
+    }
     if(attendanceSaveGate){
       attendanceSaveBinding=JSON.parse(readFileSync(fixturePath,"utf8")).attendanceSaveRetry;
       attendanceSaveAuthority=await independentAttendanceSaveAuthority({
@@ -1610,7 +1646,7 @@ try{
       if(bankPasswordGate)bankPasswordGate.verify();
       if(receiptRefundGate){
         await receiptRefundGate.verifyCompleted();
-        console.log("Verified exact native signed cancel, single held/refund delivery and receipt/invoice readback.");
+        console.log(receiptVoid?"Verified exact native signed Void: retained reason, single held 201, one reversal, no refund, reopened invoice and cash delta -4500 EUR minor.":"Verified exact native signed cancel, single held/refund delivery and receipt/invoice readback.");
       }
       if(attendanceSaveGate){
         assert.ok(await attendanceSaveMarked("finished"),"Exact Native Attendance save did not finish in the UI");
@@ -1788,6 +1824,7 @@ try{
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
         [optionalNativeJourneys.monitorClassClear]: ["admin-de-monitor-class-clear-",["no-match","restored"]],
         [optionalNativeJourneys.inboxUnreadExact]: ["guardian-inbox-unread-",["de-100","ar-100","de-99","ar-99","de-1","ar-1","de-0","ar-0"]],
+        [optionalNativeJourneys.headerNoticeScopeGeometry]: ["guardian-header-notice-scope-",["de","ar"]],
         [optionalNativeJourneys.headerNoticeExact]: ["guardian-header-notice-",["de-100","ar-100","de-99","ar-99","de-1","ar-1","de-0","ar-0"]],
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
@@ -1844,8 +1881,8 @@ try{
       }
       if(receiptRefundGate&&!instrumentationFailure){
         const digests=new Set();
-        for(const stage of [receiptUnapply?"returned":"cancelled","held","confirmed"]){
-          const png=readFileSync(join("qa-artifacts/native-account",(receiptUnapply?"admin-de-receipt-unapply-":"admin-de-receipt-partial-refund-")+stage+".png"));
+        for(const stage of [receiptVoid||receiptUnapply?"returned":"cancelled","held","confirmed"]){
+          const png=readFileSync(join("qa-artifacts/native-account",(receiptVoid?"admin-de-receipt-void-":receiptUnapply?"admin-de-receipt-unapply-":"admin-de-receipt-partial-refund-")+stage+".png"));
           assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)>0&&png.readUInt32BE(16)<=width*2&&png.readUInt32BE(20)>0&&png.readUInt32BE(20)<=1688,"Expected bounded exact synthetic refund crop");
           digests.add(createHash("sha256").update(png).digest("hex"));
         }

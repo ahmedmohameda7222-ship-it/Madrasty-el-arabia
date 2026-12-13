@@ -115,6 +115,7 @@ class NativeReceiptUnapplyTest {
             val edit="Bearbeitung fortsetzen"
             val confirm="Bestätigen"
             val success="Zuordnung korrigiert"
+            val resultNotice=hasTestTag("receipt-operation-result") and text(success)
             val expectedReason="Synthetische Buchungskorrektur im isolierten Test"
             val namedAllocation=hasText(initialInvoice.getString("invoiceNumber"),substring=true) and hasClickAction() and
                 SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)
@@ -141,7 +142,7 @@ class NativeReceiptUnapplyTest {
                 visible(text(de.madrasty.app.ui.isolate(expectedReason)))
                 phase="$run-confirm-available"
                 visible(text(confirm)).assertIsEnabled()
-                compose.onAllNodes(text(success)).assertCountEquals(0)
+                compose.onAllNodes(resultNotice).assertCountEquals(0)
             }
             phase="actual-unapply-editor"
             tap(unapply)
@@ -168,7 +169,7 @@ class NativeReceiptUnapplyTest {
             compose.waitUntil(20_000){signal("held").isFile}
             val busy=visible(text(confirm)).assertIsNotEnabled()
             busy.performTouchInput{click()}
-            compose.onAllNodes(text(success)).assertCountEquals(0)
+            compose.onAllNodes(resultNotice).assertCountEquals(0)
             capture("held",text(confirm))
             val finalReceipt=read(rpath)
             val finalInvoice=read(ipath)
@@ -197,17 +198,16 @@ class NativeReceiptUnapplyTest {
             assertEquals(0,finalInvoice.getInt("allocatedMinor"))
             assertEquals("unpaid",finalInvoice.getString("state"))
             assertEquals(initialInvoice.getJSONArray("receiptIds").toString(),finalInvoice.getJSONArray("receiptIds").toString())
-            compose.onAllNodes(text(success)).assertCountEquals(0)
+            compose.onAllNodes(resultNotice).assertCountEquals(0)
             mark("release")
             phase="corrected-after-real-delivery"
-            // The refreshed receipt renders this same localized text in
-            // two *different* owners: first the top completion notice, then
-            // the unchanged receipt document's reversed-allocation fact.
-            val outcome=compose.onAllNodes(text(success))
-            compose.waitUntil(20_000){outcome.fetchSemanticsNodes().size==2}
-            val completion=outcome.onFirst()
-            completion.performScrollTo().assertIsDisplayed()
+            // Match the exact top owner, independent of how accessibility
+            // merges the separate reversed-allocation fact after refresh.
+            val completion=visible(resultNotice)
             capture("confirmed",completion)
+            phase="rendered-authoritative-matching-state"
+            visible(hasText("Abgleich erforderlich",substring=true))
+            visible(amount("Verfügbar für Zuordnung · 45.00 EUR"))
             compose.onAllNodes(text(confirm)).assertCountEquals(0)
             compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Receipts(receiptId),navigation.page)}
             mark("verified")

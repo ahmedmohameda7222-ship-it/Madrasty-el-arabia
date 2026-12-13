@@ -1213,5 +1213,14 @@
   ],
   "receipt-void-held-web": [
     "99bd28b0413fa6668e9cd40c8e02c6a18832a45d6b284c87e798a003c222c36c"
+  ],
+  "theme-continuity-first-paint-ios": [
+    "8ad73329fdcb336405d343a77e613b64f41ec54e409df9a69abafa155a85a089"
+  ],
+  "theme-continuity-first-paint-android": [
+    "caa9a63ad0fe90abd4a8065b3ed9fb495c88609cbed32332d5eb73ef886603f2"
+  ],
+  "theme-continuity-first-paint-web": [
+    "caa9a63ad0fe90abd4a8065b3ed9fb495c88609cbed32332d5eb73ef886603f2"
   ]
 }

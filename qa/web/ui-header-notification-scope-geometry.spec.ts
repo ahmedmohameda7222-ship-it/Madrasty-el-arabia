@@ -18,7 +18,7 @@ test("UI-T01-08 actual Guardian long scope and one exact header notification sha
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   const school=schoolFixtures();
   try{
-    const fixture=await headerNoticeCountFixture(school);
+    const fixture=await headerNoticeCountFixture(school,"guardian-ar");
     await fixture.advance(1);
     const ids=await school.references();
     const read=async()=> (await fixtureApi(school,"/me/children?limit=100",fixture.viewer)).payload.data as

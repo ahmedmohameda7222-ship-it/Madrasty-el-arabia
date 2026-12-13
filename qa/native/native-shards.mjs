@@ -43,6 +43,7 @@ export const optionalNativeJourneys=Object.freeze({
   teacherAttendanceReselect:"uiT0403TeacherApprovedAttendanceReselectionResetsItsOwnRosterViewport",
   monitorClassClear:"uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows",
   inboxUnreadExact:"uiT0108NativeInboxAndContactTabExposeExactUnreadCounts",
+  headerNoticeScopeGeometry:"uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice",
   headerNoticeExact:"uiT0108NativeHeaderBellExposesExactNotificationUnreadCounts",
   inboxSearchClear:"uiT0604NativeInboxVisibleClearRestoresAuthorizedQueryAndFocus",
   inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
@@ -57,6 +58,7 @@ export const optionalNativeJourneys=Object.freeze({
   nativeClassNewsRetry:"uiT0504_nativeTeacherClassNewsPublishRejectsAndRetriesOnce",
   nativeSchoolwideNewsRetry:"uiT0504_nativeAdminSchoolwideNewsPublishRejectsAndRetriesOnce",
   receiptPartialRefund:"uiT0610_nativeReceiptPartialRefundCancelThenConfirm",
+  receiptVoid:"uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce",
   receiptUnapply:"uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce",
   nativeAttendanceSaveRetry:"uiT0503_nativeAttendanceSaveRejectsToDurableDraftAndRetriesOnce",
   gradeSaveRetry:"uiT0503_nativeIndividualGradeSaveRejectsThenRetriesOnce",
@@ -94,6 +96,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.canonicalExam]: 2,
   [optionalNativeJourneys.monitorClassClear]: 2,
   [optionalNativeJourneys.inboxUnreadExact]: 8,
+  [optionalNativeJourneys.headerNoticeScopeGeometry]: 2,
   [optionalNativeJourneys.headerNoticeExact]: 8,
   [optionalNativeJourneys.inboxSearchClear]: 2,
   [optionalNativeJourneys.inboxRootReselect]: 2,
@@ -115,6 +118,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.gradeSaveRetry]: 3,
   [optionalNativeJourneys.gradeBulkRetry]: 4,
   [optionalNativeJourneys.receiptPartialRefund]: 3,
+  [optionalNativeJourneys.receiptVoid]: 3,
   [optionalNativeJourneys.receiptUnapply]: 3,
   [optionalNativeJourneys.nativeAttendanceSaveRetry]: 4,
   [optionalNativeJourneys.adminCredentialSecurity]:2,
@@ -163,6 +167,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.teacherAttendanceReselect)return "de.madrasty.app.qa.NativeTeacherAttendanceReselectionTest";
   if(name===optionalNativeJourneys.monitorClassClear)return "de.madrasty.app.qa.NativeMonitorClassSearchTest";
   if(name===optionalNativeJourneys.inboxUnreadExact)return "de.madrasty.app.qa.NativeInboxUnreadBadgeTest";
+  if(name===optionalNativeJourneys.headerNoticeScopeGeometry)return "de.madrasty.app.qa.NativeHeaderNoticeScopeGeometryTest";
   if(name===optionalNativeJourneys.headerNoticeExact)return "de.madrasty.app.qa.NativeHeaderNoticeCountTest";
   if(name===optionalNativeJourneys.inboxSearchClear)return "de.madrasty.app.qa.NativeInboxSearchClearTest";
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
@@ -170,6 +175,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
   if(name===optionalNativeJourneys.homeworkCreateRetry)return "de.madrasty.app.qa.NativeHomeworkCreateRetryTest";
   if([optionalNativeJourneys.nativeClassNewsRetry,optionalNativeJourneys.nativeSchoolwideNewsRetry].includes(name))return "de.madrasty.app.qa.NativeNewsPublicationRetryTest";
+  if(name===optionalNativeJourneys.receiptVoid)return "de.madrasty.app.qa.NativeReceiptVoidTest";
   if(name===optionalNativeJourneys.receiptUnapply)return "de.madrasty.app.qa.NativeReceiptUnapplyTest";
   if(name===optionalNativeJourneys.receiptPartialRefund)return "de.madrasty.app.qa.NativeReceiptPartialRefundTest";
   if(name===optionalNativeJourneys.nativeAttendanceSaveRetry)return "de.madrasty.app.qa.NativeAttendanceSaveRetryTest";

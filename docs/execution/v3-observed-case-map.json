@@ -36,7 +36,8 @@
     "localized-contextual-popup-origins": "docs/execution/v3-acceptance-continuation.md#observed-context-menu-origin-closure-t07-05",
     "publication-actual-owners": "docs/execution/v3-acceptance-continuation.md#observed-publication-result-and-draft-closure-t05-04",
     "legacy-evidence-reuse-2345": "docs/execution/v3-acceptance-continuation.md#reused-existing-witnesses-not-full-cases",
-    "visual-existing-first-round": "docs/execution/v3-visual-layout-evidence-reuse.md#observed-visual-layout-evidence-reuse"
+    "visual-existing-first-round": "docs/execution/v3-visual-layout-evidence-reuse.md#observed-visual-layout-evidence-reuse",
+    "academic-authoritative-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-attendance-and-gradebook-closure-t05-03"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -64,7 +65,8 @@
     "UI-T04-06": "canonical-prefetch-and-back",
     "UI-T09-11": "forbidden-and-expiry-safe-recovery",
     "UI-T07-05": "localized-contextual-popup-origins",
-    "UI-T05-04": "publication-actual-owners"
+    "UI-T05-04": "publication-actual-owners",
+    "UI-T05-03": "academic-authoritative-five-profiles"
   },
   "partial": {
     "UI-T02-09": "legacy-evidence-reuse-2345",
@@ -96,7 +98,6 @@
     "UI-T04-04": "legacy-r15",
     "UI-T04-07": "legacy-r14",
     "UI-T05-01": "legacy-r14",
-    "UI-T05-03": "legacy-r15",
     "UI-T06-02": "legacy-r14",
     "UI-T06-09": "legacy-r14",
     "UI-T06-10": "legacy-r14",

@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -107,7 +108,9 @@ internal fun NotificationAction(model:IdentityViewModel,open:()->Unit){
     }
     val label=if(count>0)stringResource(R.string.notices_count,count)else stringResource(R.string.notices_title)
     IconButton(onClick=open,modifier=Modifier.testTag("notice-bell")){
-        BadgedBox(badge={if(count>0)Badge{Text(if(count>99)"99+" else NumberFormat.getIntegerInstance().format(count))}}){
+        // The action already announces the exact unread value. The painted
+        // abbreviation is decorative, not a second or clamped AX label.
+        BadgedBox(badge={if(count>0)Badge(Modifier.clearAndSetSemantics{}){Text(if(count>99)"99+" else NumberFormat.getIntegerInstance().format(count))}}){
             Icon(painterResource(R.drawable.ic_header_bell),contentDescription=label)
         }
     }

@@ -6,7 +6,7 @@ import type {FixtureSchool} from "./school";
 import {setUpCalendar} from "./calendar";
 import {fixtureApi} from "../support/api";
 
-export async function headerNoticeCountFixture(school:FixtureSchool){
+export async function headerNoticeCountFixture(school:FixtureSchool,viewerFixture:"guardian-de"|"guardian-ar"="guardian-de"){
   const origin=new URL(school.origin);
   assert.equal(origin.hostname,"127.0.0.1");
   assert.ok(["http:","https:"].includes(origin.protocol));
@@ -17,7 +17,7 @@ export async function headerNoticeCountFixture(school:FixtureSchool){
   assert.ok(worker,"Only the existing isolated worker fixture is supported");
   await school.seed();
   const writer={token:await school.bearer("admin","admin"),persona:"admin" as const};
-  const viewer={token:await school.bearer("guardian-de","guardian"),persona:"guardian" as const};
+  const viewer={token:await school.bearer(viewerFixture,"guardian"),persona:"guardian" as const};
   const outsider={token:await school.bearer("guardian-other","guardian"),persona:"guardian" as const};
   const {apple}=await setUpCalendar(school,writer.token);
   const unread=async()=>noticeCount.parse((await fixtureApi(school,"/notifications/count",viewer)).payload.data).unread;

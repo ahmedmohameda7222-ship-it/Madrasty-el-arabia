@@ -131,6 +131,7 @@ on:
       - 'qa/web/ui-receipt-reversal-unapply.spec.ts'
       - 'qa/fixtures/header-notice-count.ts'
       - 'qa/web/ui-admin-home-kpi-numeric.spec.ts'
+      - 'qa/web/ui-theme-continuity-first-paint.spec.ts'
       - 'qa/web/ui-calendar-captions-scale.spec.ts'
       - 'qa/web/ui-receipt-void-confirm-held.spec.ts'
       - 'qa/web/ui-header-notification-scope-geometry.spec.ts'
@@ -178,6 +179,7 @@ jobs:
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
               V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY) MODE=staff-authority-retest ;;
               V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS) MODE=incomplete-receipt-adapters ;;
+              V3_CASE_NATIVE_BELL_RECEIPTS_SCOPE_AND_THEME) MODE=native-bell-receipts-scope-and-theme ;;
               V3_WEB_HEADER_SCOPE_CALENDAR_CAPTIONS_AND_RECEIPT_VOID) MODE=header-scope-calendar-captions-and-receipt-void ;;
               V3_CASE_CALENDAR_CREDENTIAL_AND_ATTENDANCE_RATIO) MODE=guardian-attendance-numeric ;;
               V3_WEB_SCOPED_DIALOGS_FAMILY_AND_WI_A_B) MODE=scoped-dialogs-and-family ;;
@@ -476,6 +478,7 @@ jobs:
             calendar-news-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(calendar-modal-focus-loop|news-publish-held-retry)-(android|ios|web)$")) or .lane=="inbox-archive-android" or .lane=="inbox-archive-ios")]} | select(.include|length==8)') ;;
             staff-authority-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^staff-assignment-choice-target-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             incomplete-receipt-adapters) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(receipt-reversal-unapply-(ios|android)|receipt-partial-refund-held-(ios|web))$"))]} | select(.include|length==4)') ;;
+            native-bell-receipts-scope-and-theme) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(theme-continuity-first-paint|header-notice-scope)-(ios|android|web)$")) or .lane=="payment-confirmation-priority-android")]} | select(.include|length==7)') ;;
             header-scope-calendar-captions-and-receipt-void) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(header-notice-scope|calendar-captions-scale|receipt-void-held)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
             guardian-attendance-numeric) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("guardian-attendance-numeric-"))]} | select(.include|length==3)') ;;
             scoped-dialogs-and-family) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(payment-confirmation-priority|news-dirty-confirmation-priority|family-review-choice-target)-(ios|android|web)$"))]} | select(.include|length==9)') ;;

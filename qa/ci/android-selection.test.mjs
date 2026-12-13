@@ -1024,3 +1024,14 @@ test('Full schedules every exact Native publication outcome, without duplicate m
   for(const row of expected)assert.deepEqual(complete.filter(actual=>
     actual.journey===row.journey&&actual.width===row.width&&actual.variant===row.variant),[row]);
 });
+
+test('narrow native Bell, Receipt, and R14 group runs exactly four signed owners at both widths',()=>{
+  const flows=['uiT0108NativeHeaderBellExposesExactNotificationUnreadCounts',
+    'uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce',
+    'uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice',
+    'uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce'];
+  const matrix=androidMatrix('native-bell-receipts-and-scope').include;
+  assert.equal(matrix.length,8);
+  for(const width of [320,390])assert.deepEqual(matrix.filter(row=>row.width===width)
+    .map(row=>row.journey).sort(),[...flows].sort());
+});
