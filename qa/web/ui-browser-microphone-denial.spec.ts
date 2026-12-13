@@ -318,7 +318,7 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
     }
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
     await writeFile("qa-artifacts/ui-manifests/browser-mic-denied-"+adapter+".json",JSON.stringify({
-      caseId:"UI-T11-09",profile:adapter,observations,
+      caseId:"UI-T11-09",candidate:process.env.GITHUB_SHA??null,fixture:school.run,profile:adapter,observations,
     }));
   }finally{
     try{await school.close();}

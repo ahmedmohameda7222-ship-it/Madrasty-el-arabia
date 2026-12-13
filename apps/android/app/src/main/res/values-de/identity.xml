@@ -9,6 +9,7 @@
     <string name="sign_out">Abmelden</string>
     <string name="sign_out_all">Von allen Geräten abmelden</string>
     <string name="sign_out_confirm">Ungesendete Entwürfe können verloren gehen. Möchten Sie sich abmelden?</string>
+    <string name="sign_out_all_confirm">Ungesendete Entwürfe können verloren gehen. Möchten Sie sich von allen Geräten abmelden?</string>
     <string name="sign_out_pending">Die lokale Abmeldung ist erfolgt. Der Server wartet auf eine Verbindung.</string>
     <string name="cancel">Abbrechen</string>
     <string name="persona_admin">Verwaltung</string>

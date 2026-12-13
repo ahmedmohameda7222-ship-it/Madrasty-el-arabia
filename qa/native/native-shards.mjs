@@ -50,6 +50,7 @@ export const optionalNativeJourneys=Object.freeze({
   inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
   accountSignOutPriority:"uiT0707_nativeAccountSignOutOffersExplicitSafeActions",
   profileDiscardPriority:"uiT0707_nativeProfileDiscardHasSafePriority",
+  timetableDayReturn:"uiT1006NativeTimetableReturnsFromActualLessonEditor",
   calendarDayActionLabel:"uiT0211_nativeCalendarDaySaveRetainsActualLabelAndTarget",
   calendarInlineFocus:"uiT0701_nativeCalendarWeekdaysUseInlineFocusAndReturnToAuthorizedCaller",
   conversationVerticalHold:"nativeConversationVerticalHoldNeverOpensActions",
@@ -86,6 +87,7 @@ export const optionalNativeJourneys=Object.freeze({
 const acceptedNativeJourney=name=>nativeJourneys.includes(name)||Object.values(optionalNativeJourneys).includes(name);
 export const screenshotMinimums={
   [optionalNativeJourneys.accountSignOutPriority]:4,
+  [optionalNativeJourneys.timetableDayReturn]:8,
   [optionalNativeJourneys.profileDiscardPriority]:2,
   "nativeRoleProfileLoginMatrix": 4,
   [optionalNativeJourneys.bankDirty]: 3,
@@ -172,6 +174,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.monitorClassClear)return "de.madrasty.app.qa.NativeMonitorClassSearchTest";
   if(name===optionalNativeJourneys.inboxUnreadExact)return "de.madrasty.app.qa.NativeInboxUnreadBadgeTest";
   if(name===optionalNativeJourneys.accountSignOutPriority)return "de.madrasty.app.qa.NativeAccountSignOutPriorityTest";
+  if(name===optionalNativeJourneys.timetableDayReturn)return "de.madrasty.app.qa.NativeTimetableDayReturnTest";
   if(name===optionalNativeJourneys.headerNoticeScopeGeometry)return "de.madrasty.app.qa.NativeHeaderNoticeScopeGeometryTest";
   if(name===optionalNativeJourneys.headerNoticeExact)return "de.madrasty.app.qa.NativeHeaderNoticeCountTest";
   if(name===optionalNativeJourneys.inboxSearchClear)return "de.madrasty.app.qa.NativeInboxSearchClearTest";

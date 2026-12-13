@@ -154,7 +154,23 @@ class NativeReceiptUnapplyTest {
             phase="return-from-preview"
             tap(edit)
             phase="returned-retains-reason"
-            visible(reason).assertTextContains(expectedReason)
+            // The keyed editor is inserted while the prior (shorter) review's
+            // scroll offset is still settling. Prove the exact draft matched,
+            // then positively reveal that same field, never an alternate node.
+            val retainedReason=node(reason).assertTextContains(expectedReason)
+            repeat(3){
+                if(!retainedReason.isDisplayed())retainedReason.performScrollTo()
+                compose.waitForIdle()
+            }
+            try{
+                compose.waitUntil(4_000){retainedReason.isDisplayed()}
+                retainedReason.assertIsDisplayed().assertTextContains(expectedReason)
+            }catch(failure:Throwable){
+                val mounted=compose.onAllNodes(reason).fetchSemanticsNodes().size
+                val frame=if(mounted==1)retainedReason.fetchSemanticsNode().boundsInWindow else null
+                android.util.Log.e("MadrastyNativeQA","Unapply return field mounted=$mounted bounds=$frame")
+                throw failure
+            }
             phase="returned-retains-allocation"
             visible(namedAllocation).assertIsSelected()
             compose.onAllNodes(text(confirm)).assertCountEquals(0)

@@ -529,10 +529,12 @@ const lanes=Object.freeze({
       requiredPngs:['closed','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-partial-refund-${profile}-${stage}.png`),
     }],{trace:'off'}),
   ])),
-  'timetable-day-return-android':lane('chromium',[{
-    ...run('ui-timetable-day-return.spec.ts',undefined,{QA_V3_TIMETABLE_DAY_RETURN_ADAPTER:'android'},'off'),
-    requiredPngs:['de','ar'].flatMap(locale=>['before','closed','empty'].map(stage=>`qa-artifacts/ui-after/timetable-day-return-android-${locale}-${stage}.png`)),
-  }],{trace:'off'}),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'timetable-day-return-'+adapter,lane(engine,[{
+      ...run('ui-timetable-day-return.spec.ts',undefined,{QA_V3_TIMETABLE_DAY_RETURN_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['before','closed','empty'].map(stage=>`qa-artifacts/ui-after/timetable-day-return-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[100,200].map(scale=>[
     `payment-busy-geometry-${adapter}-${scale}`,lane(engine,[{
       ...run('ui-payment-held-retry.spec.ts',undefined,{QA_V3_PAYMENT_RETRY_ADAPTER:adapter,QA_V3_PAYMENT_BUSY_GEOMETRY_SCALE:String(scale)},'off'),

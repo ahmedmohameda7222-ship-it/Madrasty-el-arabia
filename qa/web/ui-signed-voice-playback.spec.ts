@@ -698,7 +698,7 @@ async function signedVoice({browser,browserName}:{browser:Browser;browserName:st
       }
     }
     await writeFile(info.outputPath("signed-voice-"+adapter+".json"),JSON.stringify({
-      caseId:"UI-T11-09",adapter,scope:"signed-recipient-known-pcm-playback",durationMs:8000,frames,rate,
+      caseId:"UI-T11-09",candidate:process.env.GITHUB_SHA??null,fixture:school.run,adapter,scope:"signed-recipient-known-pcm-playback",durationMs:8000,frames,rate,
       fixturePcmSha256:hash(raw),browserName,recordingExercised:false,physicalDevice:false,observations,
     }));
   }finally{await school.close();}

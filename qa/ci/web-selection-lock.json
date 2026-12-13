@@ -1273,5 +1273,11 @@
   ],
   "calendar-civil-leap-wa": [
     "68d872cf41b49966940c98043dc83b40e34beda588061698dc6c37f35dc2fae6"
+  ],
+  "timetable-day-return-ios": [
+    "73cadd7e0f72bcfe2be0eaa4c0db16a7113fbe357c04d9a486f2598f6419bb5e"
+  ],
+  "timetable-day-return-web": [
+    "2e5c3384a9dbde4a177defb4d89cf9a2ebf8f1674be4e8cd417f33aa80018a40"
   ]
 }

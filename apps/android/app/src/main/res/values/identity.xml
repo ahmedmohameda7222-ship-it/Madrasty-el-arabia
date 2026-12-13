@@ -9,6 +9,7 @@
     <string name="sign_out">تسجيل الخروج</string>
     <string name="sign_out_all">تسجيل الخروج من كل الأجهزة</string>
     <string name="sign_out_confirm">قد تُحذف المسودات غير المرسلة. هل تريد تسجيل الخروج؟</string>
+    <string name="sign_out_all_confirm">قد تُحذف المسودات غير المرسلة. هل تريد تسجيل الخروج من كل الأجهزة؟</string>
     <string name="sign_out_pending">تم تسجيل الخروج من التطبيق. إغلاق الجلسة على الخادم في انتظار الاتصال.</string>
     <string name="cancel">إلغاء</string>
     <string name="persona_admin">الإدارة</string>

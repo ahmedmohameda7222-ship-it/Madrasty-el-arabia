@@ -165,6 +165,26 @@ const nativeBellRealReads=[];
 const observeHeaderNotice=nativeHeaderNotice?({method,url,status})=>{
   if(nativeBellWatch&&method==="POST"&&url==="/api/v1/notifications/read-all")nativeBellRealReads.push(status);
 }:undefined;
+const timetableDayReturn=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.timetableDayReturn;
+const timetableSetupPaths=[/^[/]api[/]v1[/]academics[/]subjects$/,
+  /^[/]api[/]v1[/]school[/]classes[/][a-f0-9-]{36}[/]assignments$/,
+  /^[/]api[/]v1[/]school[/]timetable[/]preview$/,
+  /^[/]api[/]v1[/]school[/]timetable$/];
+let timetableSetupAttempts=0,timetableUnexpectedWrites=0,timetableDayWatch=false;
+const timetableSetupStatuses=[];
+const beforeTimetableDay=timetableDayReturn?({method,url})=>{
+  if(!timetableDayWatch||["GET","HEAD","OPTIONS"].includes(method)||!/^[/]api[/]v1[/](?:school|academics)[/]/.test(url))return;
+  if(method!=="POST"||!timetableSetupPaths[timetableSetupAttempts]?.test(url)||timetableSetupStatuses.length!==timetableSetupAttempts){
+    timetableUnexpectedWrites++;
+    throw Error("Exact Native Timetable setup only; edit dismissal must be inert");
+  }
+  timetableSetupAttempts++;
+}:undefined;
+const observeTimetableDay=timetableDayReturn?({method,url,status})=>{
+  if(timetableDayWatch&&method==="POST"&&timetableSetupPaths[timetableSetupStatuses.length]?.test(url)){
+    timetableSetupStatuses.push(status);
+  }
+}:undefined;
 const accountSignOutPriority=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.accountSignOutPriority;
 const accountSignOutProbeFile="files/native-qa-account-signout-priority-witness.json";
 let accountSignOutPriorityWatch=false,accountSignOutPriorityWrites=0;
@@ -729,6 +749,8 @@ const observeConversationVertical=(conversationVertical||conversationMenuEdge||i
   }
 }:undefined;
 const knownVoicePlayback=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.knownVoicePlayback;
+const exactVoiceRecord=direct&&process.env.QA_NATIVE_JOURNEY==="nativeContactVoiceDeliveryAndRecipientPlayback"&&
+  guardedOperation==="voice"&&!voiceVariant&&!inboxVariant;
 let knownVoiceTarget;
 let knownVoiceReads=0,knownVoiceWrites=0,knownVoiceAckRequests=0,knownVoiceAcknowledged=0,knownVoiceAckInvalid=false;
 const knownVoiceGate=knownVoicePlayback?{
@@ -1080,8 +1102,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    beforeForward:beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??(receiptUnapply?(event,outcome)=>{
@@ -1407,6 +1429,7 @@ try{
     const digest=createHash("sha256").update(fixtureBytes).digest("hex");
     const deviceHash=command("adb",["shell","run-as","de.madrasty.app.nativeqa","sha256sum","files/native-qa-fixture.json"]).split(/\s+/)[0];
     assert.ok(deviceHash===digest,"Native fixture integrity check failed");
+    if(knownVoiceGate)await qaShell("rm -f files/native-qa-known-voice.json");
     if(pendingGate)await qaShell("rm -f files/native-qa-hold-ready files/native-qa-hold-release files/native-qa-cancel-observed files/native-qa-expiry-session files/native-qa-session-expired");
     if(scopeReadGate)await qaShell("rm -f files/native-qa-scope-armed files/native-qa-scope-ready files/native-qa-scope-masked files/native-qa-scope-release files/native-qa-scope-released");
     if(inboxProbe)await qaShell("rm -f files/native-qa-inbox-armed files/native-qa-inbox-observed files/native-qa-inbox-finished");
@@ -1426,6 +1449,7 @@ try{
     if(attendanceNumericGate)await qaShell("rm -f "+attendanceNumericFiles.join(" "));
     if(bankPasswordGate)bankPasswordGate.arm();
     if(accountSignOutPriority)await qaShell("rm -f "+accountSignOutProbeFile);
+    timetableDayWatch=timetableDayReturn;
     accountSignOutPriorityWatch=accountSignOutPriority;
     credentialWatch=nativeCredentialSecurity;
     nativeBellWatch=nativeHeaderNotice;
@@ -1683,6 +1707,16 @@ try{
         assert.deepEqual(nativeBellRealReads,[200],"Existing Android Bell Mark All must send exactly one authorized real POST");
         console.log("Verified signed Native header bell real 100/99/1/0 and one Mark All provider confirmation.");
       }
+      if(timetableDayReturn){
+        assert.equal(timetableSetupAttempts,4,"Only four existing synthetic setup commands");
+        assert.ok(timetableSetupStatuses.length===4&&timetableSetupStatuses.every(status=>[200,201].includes(status)));
+        assert.equal(timetableUnexpectedWrites,0,"Editor Close and System Back must not write");
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/timetable-day-return-proof.json",JSON.stringify({
+          candidate:process.env.GITHUB_SHA,widthDp:width,isolatedSetupStatuses:timetableSetupStatuses,
+          browserOrAppMutationsDuringObservedEditExit:0,signedAndroidTimetable:true,
+        }));
+      }
       if(accountSignOutPriority){
         assert.ok(accountSignOutProfileReads.length>=5&&accountSignOutProfileReads.every(status=>status===200),
           "Both localized Account dialogs must retain their exact signed Profile after every real cancel");
@@ -1849,9 +1883,17 @@ try{
     assert.ok(started.nativeAtMs<sought.nativeAtMs&&sought.nativeAtMs<progressed.nativeAtMs&&sought.lit>started.lit&&
       progressed.lit>sought.lit&&progressed.nativeAtMs<=witness.stopAtMs&&witness.stopAtMs<=witness.resetAtMs);
     mkdirSync("qa-artifacts/native-account",{recursive:true});
-    writeFileSync(join("qa-artifacts/native-account",file),JSON.stringify({candidate:process.env.GITHUB_SHA,widthDp:width,
-      successfulMediaReads:knownVoiceReads,nativeThreadWrites:knownVoiceWrites,idempotentDeliveryAcks:knownVoiceAcknowledged,...witness})+"\n");
+    const sealedPayload=JSON.stringify({candidate:process.env.GITHUB_SHA,widthDp:width,
+      successfulMediaReads:knownVoiceReads,nativeThreadWrites:knownVoiceWrites,idempotentDeliveryAcks:knownVoiceAcknowledged,...witness})+"\n";
+    writeFileSync(join("qa-artifacts/native-account",file),sealedPayload);
     console.log("Verified actual MediaPlayer, secure Canvas emitted progress and real Stop; secure display pixels not exported.");
+    writeFileSync(join("qa-artifacts/native-account","native-qa-known-voice-seal.json"),JSON.stringify({
+      caseId:"UI-T11-09",candidate:process.env.GITHUB_SHA,fixture:checked.QA_RUN_ID,widthDp:width,method:selected[0],
+      purpose:"actual-secure-playback-data-only",bodySha256:createHash("sha256").update(sealedPayload).digest("hex"),
+      distinctSignedMediaReadMinimum:2,exactIdempotentAckRequests:knownVoiceAckRequests,unexpectedThreadWrites:knownVoiceWrites,
+      dataOnly:true,physicalDevice:false,
+    }));
+    await qaShell("rm -f files/native-qa-known-voice.json");
   }
   console.log("Verified "+selected.length+"/"+selected.length+" selected real authenticated Android journeys");
   } catch(error) {
@@ -1885,6 +1927,7 @@ try{
       }));
     }catch(error){if(!instrumentationFailure)instrumentationFailure=new Error("Exact bounded synthetic Account dialog witness missing",{cause:error});}
   }
+  timetableDayWatch=false;
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
     const minimum=paymentRetryGate?3:preferencesPull?2:scopedLanguage?4:dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:heldScopeRead?3:dirtyPayment||systemProfileBack?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:voiceContact?3:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
@@ -1898,6 +1941,10 @@ try{
         [optionalNativeJourneys.guardianMaterialRipple]: ["guardian-de-material-nav-ripple-", ["before","pressed","released"]],
         [optionalNativeJourneys.microphoneOsDenial]: ["guardian-de-mic-denial-",["system","recovered"]],
         [optionalNativeJourneys.savedImportEditCommit]: ["admin-de-import-edit-",["review","receipt"]],
+        [optionalNativeJourneys.timetableDayReturn]: ["admin-",[
+          "de-timetable-day-before","de-timetable-day-system-back","de-timetable-day-editor-close","de-timetable-day-empty",
+          "ar-timetable-day-before","ar-timetable-day-system-back","ar-timetable-day-editor-close","ar-timetable-day-empty",
+        ]],
         [optionalNativeJourneys.accountSignOutPriority]: ["guardian-account-signout-",["de-single","de-all","ar-single","ar-all"]],
         [optionalNativeJourneys.profileDiscardPriority]: ["guardian-profile-priority-",["de","ar"]],
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
@@ -1947,6 +1994,26 @@ try{
         command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       }
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+      if(!instrumentationFailure&&(exactVoiceRecord||checkMicrophoneOsDenial)){
+        const recording=exactVoiceRecord;
+        const names=recording?["guardian-de-dark-voice-recording","guardian-de-dark-voice-paused","guardian-de-dark-voice-delivered",
+          "teacher-de-dark-voice-received","teacher-de-dark-voice-seek","teacher-de-dark-voice-played"]:
+          ["guardian-de-mic-denial-system","guardian-de-mic-denial-recovered"];
+        const shots=names.map(name=>{
+          const path="qa-artifacts/native-account/"+name+".png",bytes=readFileSync(path);
+          return {path,sha256:createHash("sha256").update(bytes).digest("hex")};
+        });
+        if(recording)pendingGate.verifyCompleted();
+        else assert.equal(osDenialWrites,0);
+        writeFileSync(join("qa-artifacts/native-account",recording?"native-voice-recording-seal.json":"native-voice-denial-seal.json"),JSON.stringify({
+          caseId:"UI-T11-09",candidate:process.env.GITHUB_SHA,fixture:checked.QA_RUN_ID,widthDp:width,method:selected[0],
+          ...(recording?{purpose:"real-recorder-review-discard-explicit-send",actualGuardedUploadReleased:true,authorizedRecipientWavRead:true,
+            otherGuardianDenied:true}:{purpose:"actual-system-permissioncontroller-deny",threadWrites:osDenialWrites,
+            staysInSameAuthorizedThread:true,localizedRecovery:true,mediaDraft:false}),shots,
+        }));
+        console.log(recording?"Sealed exact Native real recorder/review, discard and explicit authorized delivery.":
+          "Sealed exact Native system microphone denial and localized authorized recovery.");
+      }
       if(bankPasswordGate&&!instrumentationFailure){
         const digests=new Set();
         for(const stage of ["old-readonly","empty-inert","wrong-no-change","confirmed"]){

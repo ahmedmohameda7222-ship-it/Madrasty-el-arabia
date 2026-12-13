@@ -25,6 +25,8 @@ import {closeCurrentCommsIntent} from './evidence-comms-intent-final.mjs';
 import {closeCurrentMaterialNav} from './evidence-material-nav-final.mjs';
 import {closeCurrentWizardStages} from './evidence-wizard-stages-final.mjs';
 
+import {closeCurrentVoiceCapturePlayback} from './evidence-voice-record-playback-final.mjs';
+
 const read=(path)=>JSON.parse(readFileSync(path,'utf8'));
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const candidate=process.env.GITHUB_SHA??head;
@@ -158,6 +160,11 @@ if(process.env.QA_FINAL_CURRENT_CANONICAL_LINKS==='1'){
   addCurrent(await closeCurrentCanonicalLinks({candidate,branch:process.env.GITHUB_REF_NAME,
     runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),
     token:process.env.GITHUB_TOKEN,backFallback:currentBackFallback}));
+}
+if(process.env.QA_FINAL_CURRENT_VOICE_CAPTURE_PLAYBACK==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current voice capture/playback');
+  addCurrent(await closeCurrentVoiceCapturePlayback({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
 }
 const result=checkCandidateEvidence({candidate,inventory,records,
   hasVerifiedProof:item=>liveProofs.some(hasProof=>hasProof(item))});

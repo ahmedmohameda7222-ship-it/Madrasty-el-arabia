@@ -59,8 +59,8 @@ class NativeReceiptVoidTest {
             compose.waitUntil(20_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
             return compose.onNode(match)
         }
-        fun visible(match:SemanticsMatcher):SemanticsNodeInteraction{
-            val found=node(match)
+        fun visible(match:SemanticsMatcher)=show(node(match))
+        fun show(found:SemanticsNodeInteraction):SemanticsNodeInteraction{
             if(!found.isDisplayed()){
                 // The same vertical Receipt owner replaces editor content
                 // with a shorter local review at the moment of this scroll.
@@ -139,7 +139,12 @@ class NativeReceiptVoidTest {
                 phase="$run-reopened-balance"
                 visible(amount("Offen nachher · 45.00 EUR"))
                 phase="$run-remaining-allocation"
-                visible(amount("Verfügbar für Zuordnung · 0.00 EUR"))
+                // The original receipt and the local Void review legitimately
+                // both show zero remainder. ReceiptDetails renders the original
+                // ReceiptDocument first, then the review's own exact total.
+                val remainder=compose.onAllNodes(amount("Verfügbar für Zuordnung · 0.00 EUR"))
+                compose.waitUntil(20_000){remainder.fetchSemanticsNodes().size==2}
+                show(remainder.onLast())
                 phase="$run-no-payout"
                 visible(refundNotice)
                 phase="$run-exact-reason"

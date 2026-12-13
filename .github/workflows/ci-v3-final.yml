@@ -542,6 +542,7 @@ jobs:
           QA_FINAL_CURRENT_POPUP_ORIGINS: '1'
           QA_FINAL_CURRENT_ACADEMIC_RETRIES: '1'
           QA_FINAL_CURRENT_CANONICAL_LINKS: '1'
+          QA_FINAL_CURRENT_VOICE_CAPTURE_PLAYBACK: '1'
           QA_FINAL_JOB_RESULTS: ${{ toJSON(needs) }}
           QA_FINAL_SCOPE_WEB_FILE: ${{ runner.temp }}/v3-current-web-proof/v3-web-verified.json
           QA_FINAL_SCOPE_NATIVE_FILE: ${{ runner.temp }}/v3-current-native-proof/v3-native-verified.json
