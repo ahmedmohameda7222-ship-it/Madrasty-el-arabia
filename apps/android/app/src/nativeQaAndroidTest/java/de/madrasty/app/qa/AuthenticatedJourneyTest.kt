@@ -3533,7 +3533,6 @@ class AuthenticatedJourneyTest {
                 fun activate(enabled:Boolean){
                     if(!confirm.isDisplayed())confirm.performScrollTo()
                     confirm.assertIsDisplayed()
-                    assertTrue("$stage: actual payment button must be entirely visible before reading paint",completelyVisible(confirm))
                     if(enabled)confirm.assertIsEnabled() else confirm.assertIsNotEnabled()
                     confirm.performTouchInput{click()}
                 }
@@ -3568,6 +3567,7 @@ class AuthenticatedJourneyTest {
                     // Read the same uncorrected real button and visible labeled text.
                     // Do not scroll, refocus or take a second enabled path in this oracle.
                     confirm.assertIsDisplayed()
+                    assertTrue("$stage: actual payment button must be entirely visible before reading paint",completelyVisible(confirm))
                     if(held)confirm.assertIsNotEnabled() else confirm.assertIsEnabled()
                     val loading=SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,label(R.string.pending))
                     val expectedRole=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)

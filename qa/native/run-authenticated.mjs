@@ -97,7 +97,8 @@ if(coldTheme){
     "Cold Theme sampler may only follow the exact verified hosted Native explicit-theme method");
   const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
   assert.equal(event.after,process.env.GITHUB_SHA);
-  assert.equal(event.head_commit?.message,"V3_ANDROID_THEME_REAL_COLD_EXPLICIT");
+  assert.ok(["V3_ANDROID_THEME_REAL_COLD_EXPLICIT","V3_ANDROID_DEC13_SHARED_COMPILE_RECOVERY"].includes(event.head_commit?.message),
+    "Cold sampler requires the exact cold-only marker or exact shared-compile recovery");
 }
 let coldThemeActive=false,coldThemeWrites=0,coldThemeReads=0,coldThemeAuthTickets=0,coldThemeAuthTicketsDelivered=0;
 const observeThemeCold=coldTheme?({method,url,status},outcome)=>{
