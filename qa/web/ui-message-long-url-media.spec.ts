@@ -125,17 +125,32 @@ test("UI-T12-11 signed chat preserves a long literal URL and private photo aspec
             const b=node.getBoundingClientRect(),bubble=node.closest(".comms-message")!.getBoundingClientRect(),
               timeline=node.closest(".comms-timeline")!.getBoundingClientRect(),r=document.createRange();
             r.selectNodeContents(node);const rects=Array.from(r.getClientRects()).filter(rect=>rect.width>0&&rect.height>0);
+            const root=document.documentElement;
+            const envelope={
+              left:Math.min(...rects.map(rect=>rect.left)),right:Math.max(...rects.map(rect=>rect.right)),
+              top:Math.min(...rects.map(rect=>rect.top)),bottom:Math.max(...rects.map(rect=>rect.bottom)),
+            };
+            const textBox={left:b.left,right:b.right,top:b.top,bottom:b.bottom};
+            const scroller=node.closest(".comms-message-area")!;
+            const style=getComputedStyle(node);
             return {lines:new Set(rects.map(rect=>Math.round(rect.top))).size,
               configured:getComputedStyle(node.closest(".comms-message")!).maxInlineSize,
-              width:bubble.width,available:timeline.width,root:parseFloat(getComputedStyle(document.documentElement).fontSize),
+              width:bubble.width,available:timeline.width,root:parseFloat(getComputedStyle(root).fontSize),
               visible:rects.length>1&&rects.every(rect=>rect.left>=Math.max(0,b.left)-1&&rect.right<=Math.min(innerWidth,b.right)+1&&rect.top>=b.top-1&&rect.bottom<=b.bottom+1),
-              noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
+              noOverflow:root.scrollWidth<=innerWidth+1,
+              envelope,textBox,innerWidth,pageScroll:root.scrollWidth,
+              timelineScroll:scroller.scrollWidth,timelineClient:scroller.clientWidth,
+              direction:style.direction,align:style.textAlign,font:style.fontSize,lineHeight:style.lineHeight};
           });
           expect(rendered.root).toBe(scale===100?16:32);
           expect(rendered.lines).toBeGreaterThan(1);
           expect(rendered.width).toBeLessThanOrEqual(Math.min(.84*rendered.available,480)+1);
           expect(rendered.configured).toMatch(/84%.*480px|480px.*84%/);
-          expect(rendered.visible&&rendered.noOverflow).toBe(true);
+          if(!rendered.visible||!rendered.noOverflow){
+            await textBubble.screenshot({path:info.outputPath("message-long-url-diagnostic-"+adapter+"-"+locale+"-"+width+"-"+scale+".png"),animations:"disabled"});
+          }
+          expect.soft(rendered.visible,locale+" "+width+"/"+scale+" actual URL text bounds "+JSON.stringify(rendered)).toBe(true);
+          expect.soft(rendered.noOverflow,locale+" "+width+"/"+scale+" document overflow "+JSON.stringify(rendered)).toBe(true);
           expect(await message.locator("a").count()).toBe(0);
           const media=await ready(image);
           const photoWidth=await mediaBubble.evaluate(el=>({width:el.getBoundingClientRect().width,available:el.closest(".comms-timeline")!.getBoundingClientRect().width,

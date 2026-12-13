@@ -981,12 +981,26 @@ const observeCustomInvoiceStatus=customInvoiceReviewEdit?({method,url,status})=>
   if(url==="/api/v1/finance/invoice-previews")customInvoiceStatuses.push(status);
   if(url==="/api/v1/finance/invoice-batches")customInvoiceBatchStatuses.push(status);
 }:undefined;
+const homeworkEmpty=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.homeworkEmpty;
+let homeworkEmptyChild;
+const homeworkEmptyReads=[];
+const observeHomeworkEmpty=homeworkEmpty?({method,url,status})=>{
+  if(!disclosureWatch||method!=="GET")return;
+  const parsed=new URL(url,webOrigin);
+  if(parsed.pathname!=="/api/v1/academics/homework")return;
+  const params=parsed.searchParams;
+  assert.equal(params.get("childId"),homeworkEmptyChild);
+  assert.equal(params.get("limit"),"25");
+  assert.equal(params.size,2);
+  assert.ok(homeworkEmptyReads.length<12,"Unexpected repetitive Homework requests");
+  homeworkEmptyReads.push(status);
+}:undefined;
 const homeworkDisclosure=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.homeworkDisclosure;
 const invoiceHistoryDisclosure=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.invoiceHistoryDisclosure;
 let disclosureWatch=false,disclosureWrites=0,invoiceHistoryBinding;
 const statementObservations=[];
-const observeReadOnlyDisclosure=(homeworkDisclosure||invoiceHistoryDisclosure)?({method,url})=>{
-  const prefix=homeworkDisclosure?"/api/v1/academics/":"/api/v1/finance/";
+const observeReadOnlyDisclosure=(homeworkEmpty||homeworkDisclosure||invoiceHistoryDisclosure)?({method,url})=>{
+  const prefix=(homeworkDisclosure||homeworkEmpty)?"/api/v1/academics/":"/api/v1/finance/";
   if(disclosureWatch&&url.startsWith(prefix)&&!["GET","HEAD","OPTIONS"].includes(method)){
     disclosureWrites++;
     throw Error("Real disclosure cannot dispatch a domain write");
@@ -1161,7 +1175,7 @@ try{
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
     beforeForward:observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    observeStatus:observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeHomeworkEmpty??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??(receiptUnapply?(event,outcome)=>{
@@ -1571,7 +1585,11 @@ try{
       assert.match(invoiceHistoryBinding.student??"",/^[a-f0-9-]{36}$/);
       assert.match(invoiceHistoryBinding.period??"",/^\d{4}-\d{2}$/);
     }
-    disclosureWatch=homeworkDisclosure||invoiceHistoryDisclosure;
+    if(homeworkEmpty){
+      homeworkEmptyChild=JSON.parse(readFileSync(fixturePath,"utf8")).ids?.ahmed;
+      assert.match(homeworkEmptyChild??"",/^[a-f0-9-]{36}$/);
+    }
+    disclosureWatch=homeworkEmpty||homeworkDisclosure||invoiceHistoryDisclosure;
     calendarWatch=calendarInline||calendarDayAction;
     let raw,workQueueKpiTraffic;
     if(workQueueKpi){
@@ -1616,6 +1634,11 @@ try{
       }
       pendingGate?.verifyCompleted();
       microphoneOsDenialGate?.verifyCompleted();
+      if(homeworkEmpty){
+        assert.ok(homeworkEmptyReads.length>=4&&homeworkEmptyReads.every(status=>status===200),"Expected independent before/after and two real localized Homework reads");
+        assert.equal(disclosureWrites,0,"Authorized Homework true zero attempted a write");
+        console.log("Verified real localized Native Guardian Homework true zero and no academics writes.");
+      }
       if(homeworkDisclosure||invoiceHistoryDisclosure)assert.equal(disclosureWrites,0,"Scoped read-only disclosure triggered a domain write");
       if(invoiceHistoryDisclosure){
         assert.deepEqual(statementObservations,Array.from({length:3},()=>({status:200,exact:true})));
@@ -2246,6 +2269,22 @@ try{
           previewStatuses:customInvoiceStatuses,batchStatuses:customInvoiceBatchStatuses,batchAttempts:customInvoiceBatchAttempts,
           explicitApprovalBeforeBatch:customInvoiceArmedBeforeBatch,authoritativeAmountMinor:4623,
           authorizedInvoiceCount:1,currency:"EUR",callerRestored:true,screenshots,
+        }));
+      }
+      if(homeworkEmpty){
+        const shots=["de","ar"].map(locale=>{
+          const path="qa-artifacts/native-account/guardian-"+locale+"-homework-authorized-empty.png";
+          const bytes=readFileSync(path);
+          assert.ok(bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")));
+          assert.equal(bytes.readUInt32BE(16),width*2);
+          assert.equal(bytes.readUInt32BE(20),1688);
+          return {locale,path,sha256:createHash("sha256").update(bytes).digest("hex")};
+        });
+        assert.notEqual(shots[0].sha256,shots[1].sha256);
+        writeFileSync("qa-artifacts/native-account/homework-authorized-empty.json",JSON.stringify({
+          caseId:"UI-T09-08",owner:"AK-011",candidate:process.env.GITHUB_SHA,fixture:checked.QA_RUN_ID,widthDp:width,
+          method:selected[0],exactAuthorizedScope:true,providerStatuses:homeworkEmptyReads,beforeCount:0,afterCount:0,
+          localizedTrueEmpty:true,noCreate:true,writeAttempts:disclosureWrites,shots,
         }));
       }
       if(homeworkDisclosure)for(const locale of ["de","ar"])for(const stage of ["expanded","collapsed"]){

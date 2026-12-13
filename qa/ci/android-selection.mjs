@@ -239,6 +239,7 @@ export function androidMatrix(kind){
   const nativeHomeworkCreateRetry=[{width:390,journey:optionalNativeJourneys.homeworkCreateRetry}];
   if(kind==='native-homework-create-retry-390')return {include:nativeHomeworkCreateRetry};
   if(kind==='native-homework-create-and-profile-priority')return {include:[...nativeHomeworkCreateRetry,...nativeProfileDiscardPriority]};
+  if(kind==='native-homework-authorized-empty')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.homeworkEmpty}))};
   if(kind==='native-disclosures-two-owners')return {include:[...homeworkDisclosure,...invoiceHistoryDisclosure]};
   if(kind==='disclosure-mic-ripple-replay')return {include:[...homeworkDisclosure,...invoiceHistoryDisclosure,...microphoneOsDenial,...guardianMaterialRipple]};
   const customInvoiceReviewEdit=[{width:390,journey:optionalNativeJourneys.customInvoiceReviewEdit}];
@@ -342,6 +343,10 @@ export function androidMatrix(kind){
   if(kind==='native-theme-uimode-cold')return {include:[320,390].map(width=>({
     width,journey:optionalNativeJourneys.explicitProfileTheme,variant:"theme-cold-explicit-"+width,
   }))};
+  if(kind==='native-civil-day-and-homework-empty')return {include:[
+    ...androidMatrix('native-calendar-civil-date').include,
+    ...androidMatrix('native-homework-authorized-empty').include,
+  ]};
   if(kind==='native-theme-warm-and-ar-payment-reds')return {include:[
     ...androidMatrix('native-theme-uimode-warm').include,
     ...androidMatrix('native-busy-geometry-and-r14').include.filter(row=>row.width===390&&row.paymentBusyLocale==='ar'&&row.fontScale==='1.0'),

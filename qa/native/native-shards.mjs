@@ -37,6 +37,7 @@ export const optionalNativeJourneys=Object.freeze({
   guardianCleanBrowse:"nativeGuardianCleanBrowseFiltersSurviveDifferentTabRoundTrip",
   guardianReportRevocation:"nativeGuardianReportRevocationDiscardsHeldAuthorizedRead",
   canonicalExam:"nativeGuardianCanonicalExamLinkReturnsToRealCaller",
+  homeworkEmpty:"uiT0908_nativeGuardianHomeworkShowsAuthorizedTrueZero",
   homeworkDisclosure:"uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow",
   invoiceHistoryDisclosure:"uiT0203NativeInvoiceHistoryDisclosureUsesOneRealAction",
   classDisclosureTarget:"uiT0203_nativeClassSettingsWholeRowOpensForTouchAndKeyboard",
@@ -116,6 +117,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.nativeAttendanceDetailReselect]: 2,
   [optionalNativeJourneys.teacherAttendanceReselect]: 2,
   [optionalNativeJourneys.classDisclosureTarget]: 2,
+  [optionalNativeJourneys.homeworkEmpty]: 2,
   [optionalNativeJourneys.homeworkDisclosure]: 4,
   [optionalNativeJourneys.invoiceHistoryDisclosure]: 2,
   [optionalNativeJourneys.calendarDayActionLabel]:2,
@@ -174,7 +176,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.staffFieldPurpose)return "de.madrasty.app.qa.NativeStaffFieldPurposeTest";
   if(name===optionalNativeJourneys.g5Preflight)return "de.madrasty.app.qa.NativeDenseGradebookTraceTest";
   assert.ok(acceptedNativeJourney(name),"Unknown native journey");
-  if(name===optionalNativeJourneys.homeworkDisclosure)return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";
+  if([optionalNativeJourneys.homeworkDisclosure,optionalNativeJourneys.homeworkEmpty].includes(name))return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";
   if(name===optionalNativeJourneys.invoiceHistoryDisclosure)return "de.madrasty.app.qa.NativeInvoiceHistoryDisclosureTest";
   if(name===optionalNativeJourneys.classDisclosureTarget)return "de.madrasty.app.qa.NativeClassDisclosureTargetTest";
   if([optionalNativeJourneys.nativeDirectoryDetailReselect,optionalNativeJourneys.nativeAttendanceDetailReselect].includes(name))return "de.madrasty.app.qa.NativeOwnedDetailReselectionTest";

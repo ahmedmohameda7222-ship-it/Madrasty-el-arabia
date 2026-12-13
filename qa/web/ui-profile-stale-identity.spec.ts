@@ -1,5 +1,5 @@
 import {mkdir,writeFile} from "node:fs/promises";
-import {expect,test,type Locator} from "@playwright/test";
+import {expect,test,type Locator,type Request as PwRequest} from "@playwright/test";
 import {accountProfileSchema} from "../../packages/contracts/src/account-profile";
 import {schoolFixtures} from "../fixtures/school";
 import {browserOptionsFor} from "../support/editor-platform";
@@ -18,11 +18,19 @@ test(title,async({browser,browserName})=>{
   let release!:()=>void;
   const gate=new Promise<void>(r=>{release=r;});
   let oldReads=0,newReads=0,profileWrites=0,confirmedHeld=false,routeError=false;
-  let disposition:"waiting"|"canceled"|"delivered"="waiting";
+  type Attempt={req:PwRequest;confirmed:boolean;settled:"waiting"|"canceled"|"delivered"};
+  const oldAttempts:Attempt[]=[],failed=new WeakSet<PwRequest>();
+  let newCompleted=0;
   try{
     await school.seed();
     const page=await context.newPage(), main=page.locator("#school-content"), shell=page.locator(".school-shell"), header=page.locator(".school-header");
     const identity=main.locator(".profile-identity h2");
+    page.on("requestfailed",req=>failed.add(req));
+    page.on("response",response=>{
+      const req=response.request(),url=new URL(req.url());
+      if(response.status()===200&&req.method()==="GET"&&url.origin===localOrigin&&url.pathname===api&&!url.search&&
+        req.headers()["x-school-persona"]==="teacher")newCompleted++;
+    });
     const href=(path:string)=>new URL(path,localOrigin).href;
     const token=async()=>{
       const cookie=(await context.cookies(localOrigin)).find(x=>x.name===(performanceProduction?"__Host-madrasty-session":"madrasty-session"));
@@ -66,15 +74,25 @@ test(title,async({browser,browserName})=>{
       if(req.method()==="PATCH"){profileWrites++;await route.abort();return;}
       if(req.method()!=="GET")return route.continue();
       if(persona==="teacher"){newReads++;return route.continue();}
-      if(persona!=="guardian"||++oldReads!==1)return route.continue();
+      if(persona!=="guardian")return route.continue();
+      if(++oldReads>2){routeError=true;return route.abort();}
+      const attempt:Attempt={req,confirmed:false,settled:"waiting"};
+      oldAttempts.push(attempt);
       try{
         const r=await route.fetch({timeout:10_000});
         const data=accountProfileSchema.safeParse((await r.json()).data);
-        confirmedHeld=r.ok()&&data.success&&data.data.displayName===before.displayName&&!!data.data.guardian;
+        attempt.confirmed=r.ok()&&data.success&&data.data.displayName===before.displayName&&!!data.data.guardian;
+        if(!attempt.confirmed){routeError=true;attempt.settled="canceled";return route.abort();}
+        confirmedHeld=true;
         await gate;
-        try{await route.fulfill({response:r});disposition="delivered";}
-        catch(error){if(!/abort|intercept|handled/i.test(String(error)))routeError=true;disposition="canceled";}
-      }catch{routeError=true;await route.abort().catch(()=>{});}
+        try{
+          if(failed.has(req))attempt.settled="canceled";
+          else{await route.fulfill({response:r});attempt.settled="delivered";}
+        }catch(error){if(!failed.has(req)&&!/abort|intercept|handled/i.test(String(error)))routeError=true;attempt.settled="canceled";}
+      }catch(error){
+        if(!failed.has(req)&&!/abort|intercept|handled/i.test(String(error)))routeError=true;
+        attempt.settled="canceled";await route.abort().catch(()=>{});
+      }
     });
     await menu("profile");await expect.poll(()=>confirmedHeld).toBe(true);
     await expect(identity).toHaveText(oldName);
@@ -91,9 +109,11 @@ test(title,async({browser,browserName})=>{
     await expect(phone).toHaveValue(draft);await expect(phone).toBeFocused();
     expect(await node!.evaluate(el=>el.isConnected&&el===document.activeElement)).toBe(true);
     expect(await bounds()).toEqual([80,80]);await expect(identity).toHaveText(oldName);
-    expect(disposition).toBe("waiting");expect(profileWrites).toBe(0);
+    const activeHold=()=>oldAttempts.some(a=>a.confirmed&&a.settled==="waiting"&&!failed.has(a.req));
+    expect(activeHold()).toBe(true);expect(profileWrites).toBe(0);
     await capture("warm-held");
     const holdMs=Date.now()-heldAt;
+    expect(activeHold()).toBe(true);
     await press(page.locator('a.more-back-link[href="/de/school/home"]:visible').first());
     const discard=main.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true}).getByRole("button",{name:"Änderungen verwerfen",exact:true});
     await press(discard);await expect(page).toHaveURL(href(home));
@@ -109,7 +129,7 @@ test(title,async({browser,browserName})=>{
     expect(current.activePersona).toBe("teacher");expect(current.accountId).not.toBe(previous.accountId);expect(current.sessionId).not.toBe(previous.sessionId);
     if(!name||name===oldName)throw Error("Expected distinct authoritative new identity");
     await menu("profile");await expect(shell).toHaveAttribute("data-persona","teacher");await expect(identity).toHaveText(name);
-    await expect.poll(()=>newReads).toBeGreaterThan(0);
+    await expect.poll(()=>newCompleted).toBeGreaterThan(0);
     await page.evaluate(oldName=>{
       let frames=0,stale=0,settled=false;
       const sample=()=>{
@@ -119,18 +139,22 @@ test(title,async({browser,browserName})=>{
       };
       Object.assign(window,{__profileProbe:()=>({frames,stale}),__profileSettled:()=>{settled=true;}});requestAnimationFrame(sample);
     },oldName);
-    release();await expect.poll(()=>disposition).not.toBe("waiting");expect(routeError).toBe(false);
+    release();await expect.poll(()=>oldAttempts.every(a=>a.settled!=="waiting")).toBe(true);expect(routeError).toBe(false);
     await page.evaluate(()=>Reflect.get(window,"__profileSettled")());
     await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__profileProbe")())).toEqual({frames:45,stale:0});
     await expect(identity).toHaveText(name);await expect(main.getByText(oldName,{exact:true})).toHaveCount(0);
     await expect(main.locator("input[name=phone]")).toHaveCount(0);
     expect(profileWrites).toBe(0);expect(await read("teacher")).toEqual(teacher);
-    expect(oldReads).toBe(1);expect(newReads).toBe(1);
+    // The isolated dev lane can replay effects; the surviving real response
+    // must still be held. Do not equate this allowance with production reads.
+    expect(oldReads).toBeGreaterThanOrEqual(1);expect(oldReads).toBeLessThanOrEqual(2);
+    expect(newReads).toBeGreaterThanOrEqual(1);expect(newReads).toBeLessThanOrEqual(2);
     await capture("new-after-release");
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
     await writeFile("qa-artifacts/ui-manifests/profile-stale-"+scope+".json",JSON.stringify({
       caseId:"UI-T09-14",profile:scope,fixture:"signed-separate-guardian-teacher",webColdBranch:"SSR-waits-for-profile",
-      avatarNetwork:"inline-no-asset",realHeldProfileReads:oldReads,newProfileReads:newReads,oldTransport:disposition,
+      avatarNetwork:"inline-no-asset",realHeldProfileReads:oldReads,newProfileReads:newReads,newCompleted,
+      oldAttempts:oldAttempts.map(a=>({providerConfirmed:a.confirmed,transport:a.settled,browserCanceled:failed.has(a.req)})),
       stalePaintSamples:0,postReleaseSamples:45,profileWrites,warm:{holdMs,avatarPx:[80,80],draftAndFocusRetained:true},physicalDevice:false,
     }));
   }finally{release();await context.close();await school.close();}

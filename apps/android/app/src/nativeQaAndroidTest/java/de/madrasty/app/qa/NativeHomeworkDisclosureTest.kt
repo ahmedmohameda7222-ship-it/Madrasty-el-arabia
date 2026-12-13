@@ -42,13 +42,13 @@ class NativeHomeworkDisclosureTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
 
-    private fun capture(lang:String,state:String){
+    private fun capture(lang:String,state:String,emptyOwner:Boolean=false){
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
         val frame=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
-            put(MediaStore.MediaColumns.DISPLAY_NAME,"guardian-$lang-homework-subject-$state.png")
+            put(MediaStore.MediaColumns.DISPLAY_NAME,if(emptyOwner)"guardian-$lang-homework-authorized-empty.png" else "guardian-$lang-homework-subject-$state.png")
             put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
             put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
             put(MediaStore.MediaColumns.IS_PENDING,1)
@@ -57,6 +57,93 @@ class NativeHomeworkDisclosureTest {
             requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(frame.compress(Bitmap.CompressFormat.PNG,100,it))}
             resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
         }finally{frame.recycle()}
+    }
+
+    @Test fun uiT0908_nativeGuardianHomeworkShowsAuthorizedTrueZero(){
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertEquals("de.madrasty.app.nativeqa",context.packageName)
+        assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
+        assertTrue(context.resources.configuration.screenWidthDp in setOf(320,390))
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val email=fixture.getJSONObject("emails").getString("guardian-de")
+        assertTrue(email.matches(Regex("qa-[a-f0-9]{32}\\.guardian-de@madrasty\\.invalid")))
+        val child=fixture.getJSONObject("ids").getString("ahmed")
+        assertTrue(child.matches(Regex("[a-f0-9-]{36}")))
+        val store=ViewModelStore()
+        val nav=SchoolNavigation()
+        val locale=mutableStateOf("de")
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun read(path:String)=runBlocking(Dispatchers.Main.immediate){
+            JSONObject(model.schoolRequest(path)).getJSONArray("data")
+        }
+        val homeworkPath="/academics/homework?limit=25&childId=$child"
+        fun one(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher)
+        }
+        fun button(label:String)=hasClickAction() and hasText(label,substring=false)
+        var stage="mount"
+        try{
+            compose.setContent{
+                key(locale.value){
+                    InterfaceLanguageProvider(locale.value,{}){
+                        SchoolTheme(darkMode=false){Surface{model.session?.let{SchoolWorkspace(model,it,nav)}}}
+                    }
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            stage="signed-baseline"
+            val allowed=read("/me/children?limit=100")
+            assertTrue((0 until allowed.length()).any{allowed.getJSONObject(it).getString("id")==child})
+            assertEquals(0,read(homeworkPath).length())
+            for(lang in listOf("de","ar")){
+                compose.runOnIdle{locale.value=lang}
+                val resources=context.createConfigurationContext(Configuration(context.resources.configuration).apply{
+                    setLocale(Locale.forLanguageTag(lang))
+                })
+                fun label(res:Int)=resources.getString(res)
+                val childTab=button(label(R.string.nav_children)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+                stage="$lang-kinder"
+                if(nav.tab!=SchoolTab.Children)one(childTab).assertIsDisplayed().performTouchInput{click()}
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Children&&nav.child==child}
+                stage="$lang-homework"
+                one(button(label(R.string.homework_title))).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Homework(child)}
+                val expected=if(lang=="de")"Es gibt noch keine Einträge" else "لا توجد سجلات بعد"
+                val empty=one(hasText(expected,substring=false)).assertIsDisplayed().assertHasNoClickAction()
+                assertFalse(empty.fetchSemanticsNode().boundsInWindow.isEmpty)
+                compose.onAllNodes(button(label(R.string.homework_new))).assertCountEquals(0)
+                compose.runOnIdle{
+                    assertEquals(WorkspacePage.Homework(child),nav.page)
+                    assertEquals(child,nav.child)
+                    assertEquals(actor,model.session?.actor)
+                }
+                capture(lang,"empty",emptyOwner=true)
+                stage="$lang-system-back"
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Children&&nav.child==child}
+                one(childTab).assertIsSelected()
+            }
+            stage="signed-postcheck"
+            assertEquals(0,read(homeworkPath).length())
+        }catch(failure:Throwable){
+            android.util.Log.e("MadrastyNativeQA","Guardian Homework authorized true zero stage=$stage")
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
     }
 
     @Test fun uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow(){

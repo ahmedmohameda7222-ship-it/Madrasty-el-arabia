@@ -203,9 +203,15 @@ class NativeCalendarCivilDateTest {
                 tap(prev);monthReady(december)
                 tap(next);monthReady(YearMonth.of(2024,1))
                 tap(next);monthReady(YearMonth.of(2024,2))
+                phase="$lang-exact-material-leap-day"
                 val selected=LocalDate.parse(leap)
-                tap(hasContentDescription(full.format(utc(selected)),substring=true) and hasClickAction() and inDialog)
+                // Material3 Day publishes the full localized civil date in
+                // merged Text semantics on its actual clickable day surface.
+                val dayButton=text(full.format(utc(selected))) and hasClickAction() and inDialog and
+                    SemanticsMatcher.expectValue(SemanticsProperties.Role,androidx.compose.ui.semantics.Role.Button)
+                tap(dayButton)
                 capture(lang+"-february")
+                phase="$lang-confirm-selected-leap-day"
                 tap(button(label(R.string.choose)) and inDialog)
                 compose.waitUntil(20_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
                 shown(field).assertTextContains(formatSchoolDate(leap,locale),substring=false)
