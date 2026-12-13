@@ -12,12 +12,20 @@ const choice=["app_touch_markers","app_vsync_markers","app_actual_surface_timeli
 const sync=(file,args,{input,maxBuffer=2_000_000,timeout=12_000}={})=>
   execFileSync(file,args,{input,encoding:"utf8",stdio:["pipe","pipe","pipe"],timeout,maxBuffer}).trim();
 const adb=(...args)=>sync("adb",args);
-function asyncCommand(file,args,maxBuffer=2_000_000,timeout=18_000){
-  return new Promise(resolve=>execFile(file,args,{maxBuffer,timeout},
-    (error,stdout)=>resolve(error?{ok:false,
-      kind:error.code==="ERR_CHILD_PROCESS_STDIO_MAXBUFFER"?"output-bound":
+function asyncCommand(file,args,maxBuffer=2_000_000,timeout=18_000,input){
+  return new Promise(resolve=>{
+    let stdinWritten=input===undefined;
+    const child=execFile(file,args,{maxBuffer,timeout},(error,stdout)=>{
+      if(error)return resolve({ok:false,kind:error.code==="ERR_CHILD_PROCESS_STDIO_MAXBUFFER"?"output-bound":
         error.killed?"timeout-or-host-kill":error.signal?"signal":
-        Number.isSafeInteger(error.code)?"nonzero-exit-"+error.code:"transport"}:{ok:true,stdout})));
+        Number.isSafeInteger(error.code)?"nonzero-exit-"+error.code:"transport"});
+      resolve(stdinWritten?{ok:true,stdout}:{ok:false,kind:"stdin-write-failed"});
+    });
+    if(input!==undefined){
+      child.stdin.once("error",()=>{stdinWritten=false;});
+      child.stdin.end(input,()=>{stdinWritten=!child.stdin.errored;});
+    }
+  });
 }
 export function winscopeVideoClock(bytes){
   const magic=Buffer.from("#VV1NSC0PET1ME2#","ascii");
@@ -128,13 +136,14 @@ export async function collectPresentedCapability({trial,source,instrument}){
   if(!/--time-limit\b/.test(help)||!/--bit-rate\b/.test(help))
     throw Error("A390 presenter capability: stock screenrecord help did not advertise both recording options");
   const prefix="/data/local/tmp/mad-g5-cap-"+trial;
-  const config=prefix+".pbtxt",remoteVideo=prefix+".mp4";
+  const remoteVideo=prefix+".mp4";
   const remoteTrace="/data/misc/perfetto-traces/mad-g5-cap-"+trial+".perfetto-trace";
   const scratch=mkdtempSync(join(process.env.RUNNER_TEMP,"g5-private-presented-"));
   const localTrace=join(scratch,"capture.perfetto"),localVideo=join(scratch,"capture.mp4");
   let running, traceCapture,videoCapture, stage="profiler-config-staging", safeFailure="";
   try{
-    adb("push","qa/native/gradebook-perfetto.pbtxt",config);
+    const config=readFileSync("qa/native/gradebook-perfetto.pbtxt");
+    assert.ok(config.length>20&&config.length<4096);
     stage="signed-roster-ready";
     running=instrument().then(stdout=>({ok:true,stdout}),()=>({ok:false}));
     let completed;
@@ -158,11 +167,9 @@ export async function collectPresentedCapability({trial,source,instrument}){
       await delay(200);
     }
     stage="bounded-private-recording";
-    // Official stock Android Perfetto transport: the adb shell opens the
-    // config as stdin, and Perfetto writes inside its designated trace dir.
-    // Avoid requiring Perfetto's SELinux domain to read /data/local/tmp.
-    // Both paths are internal literals keyed by the validated c1/c2 enum.
-    traceCapture=asyncCommand("adb",["shell","perfetto --txt -c - -o "+remoteTrace+" < "+config],32*1024,14_000);
+    // Stock API35 smoke verified byte-identical host stdin with -T (no
+    // PTY). The same bytes via remote redirection reached Perfetto empty.
+    traceCapture=asyncCommand("adb",["shell","-T","perfetto","--txt","-c","-","-o",remoteTrace],32*1024,14_000,config);
     if(captureMirror)videoCapture=asyncCommand("adb",["shell","screenrecord","--time-limit","8","--bit-rate","2000000",remoteVideo],32*1024,15_000);
     // Private profiler begins while the app waits at the same exact boundary
     // in both runs. If resulting coverage is incomplete, fail after extraction.
@@ -216,7 +223,7 @@ export async function collectPresentedCapability({trial,source,instrument}){
     throw Error("A390 presenter capability unavailable at "+stage+" ("+trial+")"+(safeFailure?": "+safeFailure:""));
   }finally{
     await Promise.allSettled([running,traceCapture,videoCapture].filter(Boolean));
-    await asyncCommand("adb",["shell","rm","-f",config,remoteTrace,remoteVideo],1024,5000);
+    await asyncCommand("adb",["shell","rm","-f",remoteTrace,remoteVideo],1024,5000);
     await asyncCommand("adb",["shell","run-as",pkg,"rm","-f","files/native-g5-presented-ready","files/native-g5-presented-release","files/native-g5-paced-input.json"],1024,5000);
     rmSync(scratch,{force:true,recursive:true});
   }
