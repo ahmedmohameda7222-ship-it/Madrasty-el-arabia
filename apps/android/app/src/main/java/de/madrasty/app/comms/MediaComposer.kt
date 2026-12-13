@@ -230,7 +230,7 @@ internal fun MediaComposer(
         resources.camera?.delete();resources.camera=null;error=R.string.chat_media_unsupported
     }
     }
-    if(!recording)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
+    if(!recording)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
         if(draft==null&&!recording)Box{
             IconButton(enabled=!locked&&!capturing,onClick={menuOpen=true},modifier=Modifier.size(48.dp)){
                 Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_first_media))

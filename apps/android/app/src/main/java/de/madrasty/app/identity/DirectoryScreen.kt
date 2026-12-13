@@ -248,7 +248,7 @@ internal fun ColumnScope.FirstContactMessage(model:IdentityViewModel,row:JSONObj
     }
     Spacer(Modifier.weight(1f))
     if(failed)Text(stringResource(R.string.comms_open_failed),color=MaterialTheme.colorScheme.error)
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
         IconButton(enabled=!sending,onClick={send(true)},modifier=Modifier.size(48.dp)){
             Icon(painterResource(R.drawable.ic_comms_add),contentDescription=stringResource(R.string.comms_first_media))
         }
