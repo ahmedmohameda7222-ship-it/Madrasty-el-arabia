@@ -901,11 +901,9 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
 
 @Composable
 private fun FamilyWorkspace(model:IdentityViewModel,page:WorkspacePage.Family,close:()->Unit,rights:SchoolRights,state:SchoolNavigation){
-    BackHandler(onBack=close)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=close){Text(stringResource(R.string.back))}
-        FamiliesScreen(model,initialStudent=page.student,initialGuardian=page.guardian,initialLink=page.link,
+        FamiliesScreen(model,initialStudent=page.student,initialGuardian=page.guardian,initialLink=page.link,closeWorkspace=close,
             addGuardian=page.addGuardian,initialGroup=page.group,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
     }
 }

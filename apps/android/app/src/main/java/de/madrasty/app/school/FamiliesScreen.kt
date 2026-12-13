@@ -75,6 +75,7 @@ private typealias Picker = AsyncState<WirePage<List<JSONObject>>>
 fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = null,
     initialGuardian: String? = null, initialLink: String? = null, addGuardian: Boolean = false,
     openEnrollment: (String)->Unit = {},openImport:(()->Unit)?=null,openPayer:((String)->Unit)?=null,openInvoices:((String)->Unit)?=null,openStops:((String)->Unit)?=null,initialGroup:String?=null,
+    closeWorkspace:(()->Unit)?=null,
 ) {
     var mode by rememberSaveable(initialGuardian) { mutableStateOf(if(initialGuardian!=null)"guardians" else "students") }
     var target by rememberSaveable(initialGuardian,initialStudent) { mutableStateOf(initialGuardian ?: initialStudent) }
@@ -82,8 +83,20 @@ fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = null,
     var group by rememberSaveable(initialGroup) { mutableStateOf(initialGroup) }
     var forStudent by rememberSaveable { mutableStateOf<String?>(null) }
     val requests=remember{mutableMapOf<String,Pair<String,String>>()}
-    fun back(){when{wizard->wizard=false;target!=null->target=null;group!=null->group=null;mode=="guardians"->{mode="families";forStudent=null}}}
-    BackHandler(enabled=wizard||target!=null||group!=null||mode=="guardians"){back()}
+    // The external route owns the entry boundary; nested family steps
+    // retain their existing local Back behavior. Both system and visible
+    // Back use this one dispatcher instead of competing wrapper controls.
+    val atEntry=closeWorkspace!=null&&when{
+        wizard -> addGuardian
+        target!=null -> group==null&&(target==initialStudent||target==initialGuardian)
+        group!=null -> group==initialGroup||addGuardian
+        else -> mode!="guardians"||forStudent==null
+    }
+    fun back(){
+        if(atEntry){closeWorkspace?.invoke();return}
+        when{wizard->wizard=false;target!=null->target=null;group!=null->group=null;mode=="guardians"->{mode="families";forStudent=null};else->closeWorkspace?.invoke()}
+    }
+    BackHandler(enabled=closeWorkspace!=null||wizard||target!=null||group!=null||mode=="guardians"){back()}
     if(wizard){TextButton(onClick={back()},modifier=Modifier.testTag("family-wizard-exit")){Text(stringResource(R.string.back))};FamilyWizard(model,openPayer!=null,requests){wizard=false;group=it;mode="families"};return}
     if(target!=null){
         TextButton(onClick={back()}){Text(stringResource(R.string.back))}
@@ -109,7 +122,8 @@ fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = null,
         FilterChip(mode=="students",onClick={mode="students";forStudent=null},label={Text(stringResource(R.string.nav_students))})
         FilterChip(mode=="families",onClick={mode="families";forStudent=null},label={Text(stringResource(R.string.families))})
     }
-    if(mode=="guardians"){TextButton(onClick={back()}){Text(stringResource(R.string.back))};Text(fm("Sorgeberechtigte ohne Familiengruppe","أولياء الأمور بدون أسرة"))}
+    if(mode=="guardians"||closeWorkspace!=null)TextButton(onClick={back()}){Text(stringResource(R.string.back))}
+    if(mode=="guardians")Text(fm("Sorgeberechtigte ohne Familiengruppe","أولياء الأمور بدون أسرة"))
     key(mode){RecordPicker(model,mode,ungrouped=mode=="guardians"&&forStudent==null){row->if(mode=="families")group=row.getString("id") else target=row.getString("id")}}
     if(mode=="families")TextButton(onClick={mode="guardians"}){Text(fm("Sorgeberechtigte ohne Familiengruppe","أولياء الأمور بدون أسرة"))}
 }

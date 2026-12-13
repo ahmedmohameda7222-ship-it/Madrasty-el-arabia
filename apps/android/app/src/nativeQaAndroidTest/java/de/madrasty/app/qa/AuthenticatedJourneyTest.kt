@@ -626,23 +626,27 @@ class AuthenticatedJourneyTest {
                 node(groupMatcher)
                 val backMatcher=hasClickAction() and hasText(label,substring=false)
                 phase="child-"+locale
-                node(childMatcher).performClick()
+                node(childMatcher).performTouchInput{click()}
                 node(childField)
                 val childCount=compose.onAllNodes(backMatcher).fetchSemanticsNodes().size
                 observation="Child Back controls width=$width locale=$locale count=$childCount"
                 assertEquals("Child detail must expose exactly one Back owner",1,childCount)
-                node(backMatcher).performClick()
+                node(backMatcher).performTouchInput{click()}
                 node(groupMatcher)
+                node(childMatcher)
+                compose.onNode(childField).assertDoesNotExist()
                 compose.runOnIdle{assertEquals(route,nav.page)}
                 phase="caller-"+locale
-                node(backMatcher).performClick()
+                node(backMatcher).performTouchInput{click()}
                 compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Students}
                 compose.runOnIdle{nav.open(route)}
                 node(groupMatcher)
-                node(childMatcher).performClick()
+                node(childMatcher).performTouchInput{click()}
                 node(childField)
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 node(groupMatcher)
+                node(childMatcher)
+                compose.onNode(childField).assertDoesNotExist()
                 compose.runOnIdle{assertEquals(route,nav.page)}
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Students}
