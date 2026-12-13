@@ -94,6 +94,7 @@ if(active)test("UI-T03-07 signed Conversation measures adaptive panes against ac
     expect((await measure(600)).wide).toBe(false);
     await measure(840);
     expect((await measure(1200,"wide")).wide).toBe(true);
+    // Find the two adjacent outer widths straddling the measured inner boundary.
     let lo=600,hi=1200;
     while(hi-lo>1){const mid=Math.floor((lo+hi)/2);if((await measure(mid)).wide)hi=mid;else lo=mid;}
     const below=await measure(lo,"below"),above=await measure(hi,"above");
