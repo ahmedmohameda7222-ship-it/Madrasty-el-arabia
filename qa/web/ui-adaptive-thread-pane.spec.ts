@@ -83,7 +83,17 @@ if(active)test("UI-T03-07 signed Conversation measures adaptive panes against ac
      expect(new URL(page.url()).searchParams.get("thread")).toBe(threadId);
      await expect(screen.getByText(preview,{exact:true})).toBeVisible();
      await expect(composer).toHaveValue(draft);
-     samples.push({outer:width,...g});
+     // A short wrapped draft must be fully visible, not merely retained in
+     // textarea.value. Only longer content at the 140px cap may scroll.
+     const fieldGeometry=()=>composer.evaluate(el=>{
+      const field=el as HTMLTextAreaElement;
+      return {clientHeight:field.clientHeight,scrollHeight:field.scrollHeight,boxHeight:field.getBoundingClientRect().height};
+     });
+     await expect.poll(async()=>{const f=await fieldGeometry();return f.scrollHeight-f.clientHeight;}).toBeLessThanOrEqual(1);
+     const field=await fieldGeometry();
+     expect(field.boxHeight).toBeGreaterThanOrEqual(44);
+     expect(field.boxHeight).toBeLessThanOrEqual(140);
+     samples.push({outer:width,...g,composer:field});
      if(stage){
       const path=dir+"/adaptive-thread-pane-"+profile+"-"+locale+"-"+stage+".png";
       const bytes=await page.screenshot({animations:"disabled"});
