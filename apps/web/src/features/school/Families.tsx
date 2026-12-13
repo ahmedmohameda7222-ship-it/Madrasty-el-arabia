@@ -1,7 +1,7 @@
 "use client";
 
 import {ActiveTask} from "@/ui/ScreenMode";
-import {NativeAvatar,NativeSearchField} from "@/ui/NativeControls";
+import {NativeAvatar,NativeButton,NativeSearchField} from "@/ui/NativeControls";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
@@ -158,7 +158,7 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false}:{
    {mode==="students"&&showFilters&&<div className="family-filter-panel auth-form"><label>{text.state}<select value={stateFilter} onChange={e=>setFilterValue("studentState",e.target.value)}><option value="">{ar?"الكل":"Alle"}</option><option value="active">{text.active}</option><option value="inactive">{text.inactive}</option></select></label>
      <label>{ar?"الفصل":"Klasse"}<select value={classFilter} onChange={e=>setFilterValue("studentClass",e.target.value)}><option value="">{ar?"الكل":"Alle"}</option><option value="none">{ar?"بدون فصل":"Ohne Klasse"}</option>{classes.data?.map(c=><option key={c.id} value={c.id}>{c.code} · {ar?c.nameAr:c.nameDe}</option>)}</select></label>{classes.error!=null&&<button className="plain-button" type="button" onClick={classes.retry}>{ar?"إعادة تحميل الفصول":"Klassen neu laden"}</button>}</div>}
    <AsyncSurface locale={locale} state={state.error?{kind:"error",retry,message:errorText(locale,state.error)}:state.rows?state.rows.length?{kind:"ready",content:<ul className="group-list family-list">{state.rows.map(row=><li key={row.id}><button type="button" className="family-list-row" data-lines={"studentNumber" in row ? 3 : 2} onClick={()=>select(row.id)}><NativeAvatar name={row.displayName} locale={locale}/><span className="family-row-label"><strong><bdi>{row.displayName}</bdi></strong>{"studentNumber" in row?<><small><bdi>{row.studentNumber}</bdi> · {row.currentClass?(ar?row.currentClass.nameAr:row.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</small><small>{text[row.state]}</small></>:<small>{row.linkedAccount?text.attached:(ar?"لا يوجد حساب مفعّل":"Kein aktives Konto")}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}:{kind:"empty",filtered:Boolean(filter||stateFilter||classFilter),message:filter||stateFilter||classFilter?undefined:ar?"لا توجد سجلات.":"Keine Einträge vorhanden."}:{kind:"initialLoading",shape:"directory"}}/>
-   {moreError&&<p role="alert">{moreError}</p>}{state.next&&<button className="plain-button" type="button" disabled={busy} onClick={()=>void more()}>{text.moreRows}</button>}
+   {moreError&&<p role="alert">{moreError}</p>}{state.next&&<NativeButton type="button" busy={busy} busyLabel={dictionary(locale).pending} onClick={()=>void more()}>{text.moreRows}</NativeButton>}
  </div>;
 }
 
@@ -258,7 +258,7 @@ function ProfileForm({ locale, mode, record, saved }: {
         </select></label>
       </>}
       {failure && <p role="alert">{failure}</p>}
-      <button className="primary-button" disabled={pending}>{pending ? dictionary(locale).pending : text.save}</button>
+      <NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
     </form>
   );
 }
@@ -322,7 +322,7 @@ function Relationships({ locale, record, initialLink, forStudent, changed }: { l
       {!action && <label className="access-check"><input type="checkbox" checked={immediate} onChange={(event) => setImmediate(event.target.checked)} />{text.immediate}</label>}
       {(action || immediate) && <label>{text.reason}<input name="reason" required maxLength={400} /></label>}
       {error && <p role="alert">{error}</p>}
-      <button className="primary-button" disabled={pending || (!action && !selected)}>{action ? text[action.type] : immediate ? text.approve : text.submitLink}</button>
+      <NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).pending} disabled={!action && !selected}>{action ? text[action.type] : immediate ? text.approve : text.submitLink}</NativeButton>
       {action && <button type="button" className="plain-button" onClick={() => setAction(undefined)}>{dictionary(locale).close}</button>}
     </form>}
   </section>;

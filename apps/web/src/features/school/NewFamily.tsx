@@ -208,6 +208,6 @@ export function AddFamilyChildForm({locale,guardianId,saved}:{locale:Locale;guar
     <ClassPicker locale={locale} classes={school.classes} disabled={!school.yearId} value={classId} onChange={setClassId}/>
     {school.problem&&<p role="alert">{school.problem}</p>}
     {error&&<p role="alert">{error}</p>}
-    <button className="primary-button" disabled={busy}>{t.addChild}</button>
+    <NativeButton type="submit" variant="primary" busy={busy} busyLabel={dictionary(locale).pending}>{t.addChild}</NativeButton>
   </form>;
 }
