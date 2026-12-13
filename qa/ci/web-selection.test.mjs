@@ -1169,3 +1169,21 @@ test('composer cap and first-contact reflow selects three exact signed profiles'
     assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T11-07 signed existing and first-contact composers preserve multiline drafts and accessible action geometry"]])]);
   }
 });
+
+
+test('directory immediate Back owner selects exact signed profiles',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_DIRECTORY_BACK_OWNER\) MODE=directory-back-owner ;;/);
+  assert.match(step.run,/directory-back-owner\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('directory-back-owner-'));assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('directory-back-owner-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);assert.equal(spec.file,'ui-directory-back-owner.spec.ts');assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_DIRECTORY_BACK_ACTIVE,'1');assert.equal(spec.env.QA_V3_DIRECTORY_BACK_ADAPTER,adapter);
+    assert.equal(spec.requiredPngs.length,12);assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T03-02 signed Directory detail keeps only its immediate Back owner and returns to Contact"]])]);
+  }
+});

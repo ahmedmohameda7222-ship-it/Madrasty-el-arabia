@@ -1402,5 +1402,14 @@
   ],
   "composer-cap-web": [
     "11d64ff9d5f050713f45faca84c249ea39a2048a501f3541e0ba3fa65f2b226e"
+  ],
+  "directory-back-owner-ios": [
+    "1adaff814a8d391603a046d6ffaabec4af17349fcec8b584bc38cb6ec68d251c"
+  ],
+  "directory-back-owner-android": [
+    "632ef4abb557303d75a7b52a533a1137f264f21b1467a5d631461bfee730262c"
+  ],
+  "directory-back-owner-web": [
+    "632ef4abb557303d75a7b52a533a1137f264f21b1467a5d631461bfee730262c"
   ]
 }

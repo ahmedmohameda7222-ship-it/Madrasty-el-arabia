@@ -35,6 +35,12 @@ const advancedPayment=(engine)=>lane(engine,[{
 }]);
 const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'directory-back-owner-'+adapter,lane(engine,[{
+      ...run('ui-directory-back-owner.spec.ts',undefined,{QA_V3_DIRECTORY_BACK_ACTIVE:'1',QA_V3_DIRECTORY_BACK_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['320','840'].flatMap(width=>['detail','list','contact'].map(stage=>`qa-artifacts/ui-after/directory-back-${adapter}-${locale}-${width}-${stage}.png`))),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'composer-cap-'+adapter,lane(engine,[{
       ...run('ui-composer-cap-and-reflow.spec.ts',undefined,{QA_V3_COMPOSER_CAP_ACTIVE:'1',QA_V3_COMPOSER_CAP_ADAPTER:adapter},'off'),
       requiredPngs:['thread','first-contact'].flatMap(owner=>['de','ar'].flatMap(locale=>['empty','short-narrow','cap','short-viewport'].map(stage=>`qa-artifacts/ui-after/composer-cap-${adapter}-${owner}-${locale}-${stage}.png`))),
