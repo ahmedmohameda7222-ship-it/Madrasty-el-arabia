@@ -181,7 +181,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit, openSecu
         verticalArrangement=Arrangement.spacedBy(16.dp)) {
         PolishDetailHeader(R.string.profile_title,back)
         Column(Modifier.weight(1f).fillMaxWidth().then(if(editing)Modifier else Modifier.verticalScroll(scroll)),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        AsyncSurface(state,SkeletonShape.Detail){profile->
+        AsyncSurface(state,SkeletonShape.Profile){profile->
             val personal=profile.optJSONObject("guardian") ?: profile.optJSONObject("staff")
             val guardian=profile.optJSONObject("guardian")!=null
             val addressKey=if(guardian)"emergencyAddress" else "address"
