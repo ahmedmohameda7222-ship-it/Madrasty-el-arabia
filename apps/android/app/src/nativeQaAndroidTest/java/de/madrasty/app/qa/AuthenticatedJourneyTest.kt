@@ -3552,22 +3552,28 @@ class AuthenticatedJourneyTest {
                     }
                 }
                 val busyTrace=JSONArray()
-                fun completelyVisible(node:SemanticsNodeInteraction):Boolean{
-                    val bounds=node.getUnclippedBoundsInRoot()
-                    val clipped=node.fetchSemanticsNode().boundsInRoot
-                    val density=context.resources.displayMetrics.density
-                    return clipped.width>0f&&clipped.height>0f&&
-                        kotlin.math.abs(clipped.left-bounds.left.value*density)<=1f&&
-                        kotlin.math.abs(clipped.right-bounds.right.value*density)<=1f&&
-                        kotlin.math.abs(clipped.top-bounds.top.value*density)<=1f&&
-                        kotlin.math.abs(clipped.bottom-bounds.bottom.value*density)<=1f
+                fun completelyVisible(target:SemanticsNodeInteraction,stage:String?=null):Boolean{
+                    val node=target.fetchSemanticsNode()
+                    // Compare the same node coordinates in rendered pixels. Context
+                    // resource density can disagree with the actual Compose root.
+                    val left=node.positionInRoot.x
+                    val top=node.positionInRoot.y
+                    val right=left+node.size.width
+                    val bottom=top+node.size.height
+                    val clipped=node.boundsInRoot
+                    val full=clipped.width>0f&&clipped.height>0f&&
+                        kotlin.math.abs(clipped.left-left)<=1f&&kotlin.math.abs(clipped.right-right)<=1f&&
+                        kotlin.math.abs(clipped.top-top)<=1f&&kotlin.math.abs(clipped.bottom-bottom)<=1f
+                    if(!full&&stage!=null)android.util.Log.e("MadrastyNativeQA",
+                        "Native Payment busy full-view stage=$stage actualPx=$clipped nominalPx=[$left,$top,$right,$bottom]")
+                    return full
                 }
                 data class BusyGeometry(val coordinates:List<Float>,val lineEnds:List<Int>)
                 fun measureBusy(stage:String,held:Boolean):BusyGeometry{
                     // Read the same uncorrected real button and visible labeled text.
                     // Do not scroll, refocus or take a second enabled path in this oracle.
                     confirm.assertIsDisplayed()
-                    assertTrue("$stage: actual payment button must be entirely visible before reading paint",completelyVisible(confirm))
+                    assertTrue("$stage: actual payment button must be entirely visible before reading paint",completelyVisible(confirm,stage))
                     if(held)confirm.assertIsNotEnabled() else confirm.assertIsEnabled()
                     val loading=SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,label(R.string.pending))
                     val expectedRole=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
@@ -3704,7 +3710,9 @@ class AuthenticatedJourneyTest {
                         val actual=measureBusy(stage,held)
                         assertEquals(before.lineEnds,actual.lineEnds)
                         before.coordinates.zip(actual.coordinates).forEachIndexed{index,(base,value)->
-                            assertTrue("$stage coordinate $index drift $base -> $value dp",kotlin.math.abs(base-value)<=1f)
+                            val stable=kotlin.math.abs(base-value)<=1f
+                            if(!stable)android.util.Log.e("MadrastyNativeQA","Native Payment busy actual drift stage=$stage coordinate=$index baselineDp=$base actualDp=$value")
+                            assertTrue("$stage coordinate $index drift $base -> $value dp",stable)
                         }
                     }
                 }
@@ -3712,12 +3720,13 @@ class AuthenticatedJourneyTest {
                 activate(enabled=true)
                 compose.waitUntil(25_000){marker("held").isFile}
                 pending()
+                if(busyLocale!=null)captureProfile("$capturePrefix-held",fullWindow=true)
                 verifyBusy("held",true)
                 activate(enabled=false)
                 pending()
                 // The exact independent host session already verified the
                 // unchanged invoice before posting the "held" marker.
-                captureProfile("$capturePrefix-held",fullWindow=true)
+                if(busyLocale==null)captureProfile("$capturePrefix-held",fullWindow=true)
                 assertTrue(marker("reject").createNewFile())
                 val error=label(R.string.generic_error)
                 waitForText(error)

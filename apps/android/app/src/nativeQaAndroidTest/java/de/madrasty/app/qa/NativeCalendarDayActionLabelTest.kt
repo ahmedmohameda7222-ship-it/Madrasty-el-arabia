@@ -67,16 +67,34 @@ class NativeCalendarDayActionLabelTest{
 
     @Test fun uiT0211_nativeCalendarDaySaveRetainsActualLabelAndTarget(){
         val args=InstrumentationRegistry.getArguments()
-        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
-        assertEquals("de.madrasty.app.nativeqa",context.packageName)
-        assertEquals("private-file",args.getString("fixtureMode"))
-        val config=context.resources.configuration
-        assertTrue(config.screenWidthDp in setOf(320,390))
+        val expectedScale=args.getString("calendarFontScale")?.toFloatOrNull()
+        fun systemScale()=Settings.System.getFloat(context.contentResolver,Settings.System.FONT_SCALE,1f)
+        val config=try{
+            assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+            assertEquals("de.madrasty.app.nativeqa",context.packageName)
+            assertEquals("private-file",args.getString("fixtureMode"))
+            assertTrue(expectedScale==1f||expectedScale==2f)
+            if(expectedScale==2f){
+                // The system setting is already written by the selected QA lane.
+                // Wait only for the real resources to adopt it, never override density.
+                compose.waitUntil(8_000){systemScale()==expectedScale&&
+                    context.resources.configuration.fontScale==expectedScale}
+            }
+            android.content.res.Configuration(context.resources.configuration).also{
+                assertTrue(it.screenWidthDp in setOf(320,390))
+                assertEquals("Observe the genuine Android font setting, not a local test Density",
+                    requireNotNull(expectedScale),systemScale(),.001f)
+                assertEquals(requireNotNull(expectedScale),it.fontScale,.001f)
+            }
+        }catch(failure:Throwable){
+            val actual=context.resources.configuration
+            val where=failure.stackTrace.firstOrNull{it.className.startsWith(NativeCalendarDayActionLabelTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Calendar DayForm owner probe phase=fixture-preflight sourceLine=$where "+
+                "requestedScale=$expectedScale systemScale=${systemScale()} resourceScale=${actual.fontScale} "+
+                "widthDp=${actual.screenWidthDp} kind=${failure.javaClass.simpleName}")
+            throw failure
+        }
         val scale=config.fontScale
-        assertTrue(scale==1f||scale==2f)
-        assertEquals("Observe the genuine Android font setting, not a local test Density",
-            scale,Settings.System.getFloat(context.contentResolver,Settings.System.FONT_SCALE,1f),.001f)
-        args.getString("calendarFontScale")?.let{assertEquals(it.toFloat(),scale,.001f)}
         val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
         val email=fixture.getJSONObject("emails").getString("admin")
         check(email.matches(Regex("qa-[a-f0-9]{32}\\.admin@madrasty\\.invalid")))

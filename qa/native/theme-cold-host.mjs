@@ -90,6 +90,11 @@ export async function independentThemeRead({ca,run,password,publishableKey}){
   assert.ok(typeof token?.access_token==="string"&&token.access_token.length>0);
   const headers={authorization:"Bearer "+token.access_token,"x-school-persona":"guardian"};
   const read=async path=>(await boundedJson("https://127.0.0.1:4301/api/v1"+path,{ca,headers,limit:12000})).data;
+  // The host's independent provider token needs its own real school session
+  // initialization. Never reuse the installed app's bearer or bypass checks.
+  const hostIdentity=await read("/auth/session");
+  assert.ok(hostIdentity?.personas?.includes("guardian")&&hostIdentity.assurance==="aal1",
+    "Expected signed independent synthetic Guardian authority");
   return async()=>{
     const [p,prefs]=await Promise.all([read("/account/profile"),read("/account/preferences?locale=de")]);
     assert.equal(p.loginEmail,email);
