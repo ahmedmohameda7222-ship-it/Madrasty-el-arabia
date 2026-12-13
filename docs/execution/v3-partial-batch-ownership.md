@@ -1,6 +1,6 @@
 # PR 51 partial-case batch ownership
 
-This is a routing index of the 48 remaining partial cases, not a result promotion. All rows retain the complete frozen case, additional consumer bindings, applicable variants, and Final requirements. Batch 1 and Batch 2 completed; verified intake is in the continuation ledger. Each wave shares owner or actual condition, and already confirmed artifacts are reused only within their verified scope. The 49 unreconciled and 2 actual-device cases remain separate.
+This is a routing index of the 47 remaining partial cases, not a result promotion. All rows retain the complete frozen case, additional consumer bindings, applicable variants, and Final requirements. Batch 1 and Batch 2 completed; verified intake is in the continuation ledger. Each wave shares owner or actual condition, and already confirmed artifacts are reused only within their verified scope. The 49 unreconciled and 2 actual-device cases remain separate.
 
 ## appearance-theme-type-reflow
 
@@ -55,7 +55,6 @@ This is a routing index of the 48 remaining partial cases, not a result promotio
 | --- | --- | --- |
 | UI-T06-02 — Money parsing and date/ID preservation | WF-042, AK-049, WF-033, AK-085 | Exactly existing minor units/date/locale serialization; IBAN/ID LTR isolation; no new trim/normalization |
 | UI-T06-09 — Read-only versus disabled and credential workflow | WF-057, AK-065, WF-029, AK-037 | Password-only admin login, existing bank permission and current-password proof preserved; no MFA/QR/authenticator restored; read-only contrast, disabled inert; no auth/business code changes. |
-| UI-T06-10 — Financial and import task action preservation | WF-038, AK-046, WF-040, AK-047, WF-068 | Same allowed operations and validation, exactly existing request payload/effect; action hierarchy does not remove existing controls |
 | UI-T08-06 — Confirmed KPI motion and reduced motion | WF-035, WF-036, AK-043, AK-077, WF-077 | Confirmed decorative roll max500, authoritative final exact value accessible immediately; unknown not zero; unit change direct; no animated editable value |
 | UI-T12-06 — Existing numeric hierarchy and data accuracy | WF-035, WF-036, AK-043, WF-001, AK-012 | KPI36/44, secondary24/32, true zero distinct from unknown, currency/sign unchanged; existing chart data only, textual alternative |
 | UI-T12-13 — Chart and numeric presentation consumer | WF-035, WF-036, AK-043, WF-037, WF-077, WF-001 | Existing unit, sign, values and calculations unchanged; no fake chart or unknown-as-zero; chart visual contract D14 and no animation on each refresh; reduced motion immediate. No new metric or query. |
@@ -83,12 +82,12 @@ This is a routing index of the 48 remaining partial cases, not a result promotio
 ## Active evidence waves
 
 - Batch 1: 29a792ed / 49057400483 — Directory, Timetable return, dirty and cold theme, Basic Payment. 10 exact passes; 7 Basic Payment REDs before held submit. T09-08 and T10-06 closed after cross-platform reconciliation.
-- Batch 2: 555a1b43 / 49057804586 — held actual final Import and revised Invoice issue, both compact widths. 4 exact passes; mapped shared final response holds, T06-10 remains partial.
+- Batch 2: 555a1b43 / 49057804586 — held actual final Import and revised Invoice issue, both compact widths. 4 exact passes; mapped shared final response holds, T06-10 closed after independent historical receipt and additional owner reconciliation.
 - T01-08 closed using 15 independently checked prior artifacts; no duplicate runtime jobs. Full Final remains separately pending.
 
-## Next cohorts (remaining 48 partial cases)
+## Next cohorts (remaining 47 partial cases)
 - A — appearance/theme/type/reflow and shell/scope/scroll (19): existing shared owners; confirm P1-01 state pairs and theme startup, plus remaining header/mode/pane and scale requirements.
-- B — action-feedback/editor and financial-domain/numeric (19): isolate the 7 payment REDs in one bounded test-only wave, then shared remaining busy/focus/target/receipt/numeric owners. Reuse 4 passing final holds.
+- B — action-feedback/editor and financial-domain/numeric (18): isolate the 7 payment REDs in one bounded test-only wave, then shared remaining busy/focus/target/receipt/numeric owners. Reuse 4 passing final holds.
 - C — async-data owners and motion/comms/review (10): remaining verified-data refresh/Profile, reduced motion/gestures/performance and independent review. Combine compatible missing witnesses with A/B whenever scope permits. No new claim from these routing counts.
 
 - Active bounded B-subwave: V3_ANDROID_BATCH_PAYMENT_RENDERING_REDS — exactly seven still-unqualified Basic Payment width/locale/font variants; new strict real paragraph/raster and idle viewport recovery. No green sibling replay; wait for actual hosted results before closure.
