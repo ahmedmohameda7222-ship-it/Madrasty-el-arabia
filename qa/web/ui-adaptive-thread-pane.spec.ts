@@ -13,7 +13,7 @@ if(!["ios","android","web"].includes(profile))throw Error("Expected established 
 test.use({...browserOptionsFor(profile),viewport:{width:600,height:844},serviceWorkers:"block"});
 
 if(active)test("UI-T03-07 signed Conversation measures adaptive panes against actual inner width",async({page,context,browserName})=>{
- test.setTimeout(150_000);
+ test.setTimeout(220_000);
  expect(browserName).toBe(profile==="ios"?"webkit":"chromium");
  const school=schoolFixtures(),observations=[],screenshots:{path:string;sha256:string}[]=[];
  const dir="qa-artifacts/ui-after",manifests="qa-artifacts/ui-manifests";
@@ -21,17 +21,26 @@ if(active)test("UI-T03-07 signed Conversation measures adaptive panes against ac
  try{
   await school.seed();
   for(const locale of ["de","ar"] as const){
-   const token=await school.bearer(locale==="de"?"guardian-de":"guardian-ar","guardian"),auth={token,persona:"guardian" as const};
-   const contacts=(await fixtureApi(school,"/directory?limit=100",auth)).payload.data;
+   const guardianToken=await school.bearer(locale==="de"?"guardian-de":"guardian-ar","guardian"),guardianAuth={token:guardianToken,persona:"guardian" as const};
+   const contacts=(await fixtureApi(school,"/directory?limit=100",guardianAuth)).payload.data;
    const office=contacts.find((entry:{target?:{kind:string}})=>entry.target?.kind==="office")?.target;
    expect(office).toBeTruthy();
-   const {threadId}=threadReceipt.parse((await fixtureApi(school,"/threads",{...auth,method:"POST",key:randomUUID(),
+   const {threadId}=threadReceipt.parse((await fixtureApi(school,"/threads",{...guardianAuth,method:"POST",key:randomUUID(),
     body:{target:office},status:[200,201]})).payload.data);
    const id=randomUUID(),preview="QA Adaptive "+id.slice(0,8),draft="QA Draft "+id.slice(0,8);
-   await fixtureApi(school,"/threads/"+threadId+"/messages",{...auth,method:"POST",key:id,
+   await fixtureApi(school,"/threads/"+threadId+"/messages",{...guardianAuth,method:"POST",key:id,
     body:{clientMessageId:id,body:preview},status:201});
+   // Admin has an additional sender-context and three-way inbox filter.
+   // Measure the actual authorized same office thread under its separate actor.
+   for(const persona of ["guardian","admin"] as const){
+   const token=persona==="guardian"?guardianToken:await school.bearer("admin","admin"),auth={token,persona};
    const read=async()=>threadDetail.parse((await fixtureApi(school,"/threads/"+threadId,auth)).payload.data);
+   if(persona==="admin"){
+    const current=await read();
+    if(current.readThroughSeq!==current.lastSequence)await fixtureApi(school,"/threads/"+threadId+"/state",{...auth,method:"PATCH",body:{readThroughSeq:current.lastSequence}});
+   }
    const baseline=await read();
+   if(persona==="admin")expect(baseline.readThroughSeq).toBe(baseline.lastSequence);
    const state=(d:typeof baseline)=>({pinned:d.pinned,muted:d.muted,archived:d.archived,lastSequence:d.lastSequence});
    const prefix=performanceProduction?"__Host-":"",cookie={url:localOrigin,secure:performanceProduction,sameSite:"Lax" as const};
    await context.addCookies([
@@ -42,9 +51,11 @@ if(active)test("UI-T03-07 signed Conversation measures adaptive panes against ac
    await page.setViewportSize({width:600,height:844});
    await page.goto("/"+locale+"/school/messages?thread="+threadId);
    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",profile);
+   await expect(page.locator(".school-shell")).toHaveAttribute("data-persona",persona);
    await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
    const split=page.locator(".comms-split"),screen=split.locator(".comms-thread-screen"),composer=screen.locator(".comms-composer textarea");
    await expect(screen.getByText(preview,{exact:true})).toBeVisible();
+   if(persona==="admin")await expect(screen.getByText(locale==="ar"?"إرسال باسم إدارة المدرسة":"Senden als Schulverwaltung",{exact:true})).toBeVisible();
    await expect(composer).toBeEditable();
    await composer.fill(draft);
    const writes:string[]=[];
@@ -56,11 +67,17 @@ if(active)test("UI-T03-07 signed Conversation measures adaptive panes against ac
    try{
     const geometry=()=>split.evaluate(el=>{
      const root=el.getBoundingClientRect(),detail=el.querySelector(".comms-split-thread")!.getBoundingClientRect();
-     const sidebar=el.querySelector(".comms-split-sidebar")?.getBoundingClientRect();
+     const sidebarNode=el.querySelector(".comms-split-sidebar");
+     const sidebar=sidebarNode?.getBoundingClientRect();
+     const segments=sidebarNode?.querySelector(".comms-segments");
+     const segmentBounds=segments?Array.from(segments.querySelectorAll("button")).map(button=>{
+      const rect=button.getBoundingClientRect();return {left:rect.left,right:rect.right,width:rect.width};
+     }):[];
      return {available:root.width,wide:el.getAttribute("data-wide")==="true",list:sidebar?.width??null,
       detail:detail.width,gap:sidebar?Math.max(detail.left-sidebar.right,sidebar.left-detail.right):null,
       documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
-      paneOverflow:el.scrollWidth-el.clientWidth};
+      paneOverflow:el.scrollWidth-el.clientWidth,sidebarOverflow:sidebarNode?sidebarNode.scrollWidth-sidebarNode.clientWidth:null,
+      segmentBounds,sidebarBounds:sidebar?[sidebar.left,sidebar.right]:null};
     });
     const samples=[];
     const measure=async(width:number,stage?:string)=>{
@@ -73,6 +90,12 @@ if(active)test("UI-T03-07 signed Conversation measures adaptive panes against ac
       expect(g.list).toBeGreaterThanOrEqual(320);
       expect(g.detail).toBeGreaterThanOrEqual(360);
       expect(g.gap).toBeGreaterThanOrEqual(24);
+      if(persona==="admin"){
+       await expect(split.locator(".comms-split-sidebar .comms-segments button")).toHaveCount(3);
+       expect(g.sidebarOverflow).toBeLessThanOrEqual(1);
+       expect(g.segmentBounds).toHaveLength(3);
+       expect(g.segmentBounds.every(b=>b.width>0&&b.left>=g.sidebarBounds![0]-1&&b.right<=g.sidebarBounds![1]+1)).toBe(true);
+      }
       const selected=split.locator(".comms-split-sidebar .comms-thread-row[aria-current=page]");
       await expect(selected).toHaveCount(1);
       expect(new URL((await selected.getAttribute("href"))!,localOrigin).searchParams.get("thread")).toBe(threadId);
@@ -95,7 +118,7 @@ if(active)test("UI-T03-07 signed Conversation measures adaptive panes against ac
      expect(field.boxHeight).toBeLessThanOrEqual(140);
      samples.push({outer:width,...g,composer:field});
      if(stage){
-      const path=dir+"/adaptive-thread-pane-"+profile+"-"+locale+"-"+stage+".png";
+      const path=dir+"/adaptive-thread-pane-"+profile+"-"+locale+(persona==="admin"?"-admin":"")+"-"+stage+".png";
       const bytes=await page.screenshot({animations:"disabled"});
       await writeFile(path,bytes);screenshots.push({path,sha256:createHash("sha256").update(bytes).digest("hex")});
      }
@@ -114,8 +137,9 @@ if(active)test("UI-T03-07 signed Conversation measures adaptive panes against ac
     expect(above.available).toBeLessThanOrEqual(706);
     expect(writes).toEqual([]);
     expect(state(await read())).toEqual(state(baseline));
-    observations.push({locale,samples,boundary:{below,above},selectedRecordRetained:true,draftRetained:true,mutations:0});
+    observations.push({locale,persona,samples,boundary:{below,above},selectedRecordRetained:true,draftRetained:true,mutations:0});
    }finally{page.off("request",observe);}
+   }
   }
   await writeFile(manifests+"/adaptive-thread-pane-"+profile+".json",JSON.stringify({
    candidate:process.env.GITHUB_SHA??null,caseId:"UI-T03-07",owner:"WF-026",profile,fixture:"signed-isolated-thread-adaptive",observations,screenshots

@@ -1127,7 +1127,7 @@ test('adaptive thread panes select three signed profiles with exact evidence loc
     assert.equal(spec.expected,1);
     assert.equal(spec.env.QA_V3_ADAPTIVE_PANE_ACTIVE,'1');
     assert.equal(spec.env.QA_V3_ADAPTIVE_PANE_ADAPTER,adapter);
-    assert.equal(spec.requiredPngs.length,6);
+    assert.equal(spec.requiredPngs.length,12);
     assert.equal(lane.trace,'off');
     assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,'UI-T03-07 signed Conversation measures adaptive panes against actual inner width']])]);
   }
