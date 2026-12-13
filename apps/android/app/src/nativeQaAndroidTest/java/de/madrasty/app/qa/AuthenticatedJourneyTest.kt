@@ -361,6 +361,89 @@ class AuthenticatedJourneyTest {
         assertTrue("Actual target meets minimum 48dp: "+rect,
             rect.width>=48*density-1f&&rect.height>=48*density-1f)
     }
+
+    @Test fun uiT0907NativeInboxRetainedRefreshFailure(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val data=fixture.getJSONObject("inboxRetained")
+        val ids=data.getJSONArray("threads").let{a->(0 until a.length()).map{a.getString(it)}}
+        assertEquals(2,ids.toSet().size)
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val density=context.resources.displayMetrics.density
+        fun marker(stage:String)=context.filesDir.resolve("native-qa-inbox-retained-"+stage)
+        fun mark(stage:String){assertTrue("Fresh marker "+stage,marker(stage).createNewFile())}
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(20_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher).assertIsDisplayed()
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            ids.map{thread->
+                val p=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+                listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{p.getString(it)}
+            }
+        }
+        val warning=hasText("Daten konnten nicht geladen werden",substring=false)
+        val retry=hasClickAction() and hasText("Erneut versuchen",substring=false)
+        val filter=hasContentDescription("Unterhaltungen filtern") and hasClickAction()
+        fun anchors()=ids.map{id->
+            node(hasTestTag("thread-row-actions-"+id) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        }
+        fun same(a:List<androidx.compose.ui.geometry.Rect>,b:List<androidx.compose.ui.geometry.Rect>)=
+            a.zip(b).all{(x,y)->kotlin.math.abs(x.top-y.top)<=1f&&kotlin.math.abs(x.bottom-y.bottom)<=1f}
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            before.forEach{assertEquals(it[0],it[1])}
+            node(hasClickAction() and hasText("Kontakt",substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)).performTouchInput{click()}
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Messages}
+            val baseline=anchors()
+            node(filter).performTouchInput{click()}
+            val action=node(hasAnyAncestor(isPopup()) and retry)
+            mark("armed")
+            action.performTouchInput{click()}
+            compose.waitUntil(20_000){marker("held").isFile}
+            val held=anchors()
+            compose.onAllNodes(warning).assertCountEquals(0)
+            captureProfile("guardian-inbox-retained-held",fullWindow=true)
+            mark("release")
+            node(warning)
+            val failed=anchors()
+            captureProfile("guardian-inbox-retained-failed",fullWindow=true)
+            val retryAction=node(retry)
+            mark("retry")
+            retryAction.performTouchInput{click()}
+            compose.waitUntil(20_000){compose.onAllNodes(warning).fetchSemanticsNodes().isEmpty()}
+            val recovered=anchors()
+            mark("done")
+            captureProfile("guardian-inbox-retained-recovered",fullWindow=true)
+            compose.runOnIdle{assertEquals(WorkspacePage.Tabs,nav.page);assertEquals(SchoolTab.Messages,nav.tab);assertEquals(actor,model.session?.actor)}
+            assertEquals(before,authority())
+            val observations=JSONObject().put("caseId","UI-T09-07").put("owner","AK-035").put("widthDp",width).put("density",density.toDouble())
+                .put("baseline",JSONArray(baseline.map(::boundaryRect))).put("held",JSONArray(held.map(::boundaryRect)))
+                .put("failed",JSONArray(failed.map(::boundaryRect))).put("recovered",JSONArray(recovered.map(::boundaryRect)))
+                .put("authorityUnchanged",true).put("anchorStayed",same(baseline,held)&&same(baseline,failed)&&same(baseline,recovered))
+            context.filesDir.resolve("native-qa-inbox-retained.json").writeText(observations.toString())
+            assertTrue("Inbox rows shifted on held/failed/recovered refresh: "+observations,same(baseline,held)&&same(baseline,failed)&&same(baseline,recovered))
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun uiT0209NativeInboxSiblingBoundary(){
         val width=context.resources.configuration.screenWidthDp
         assertTrue(width in setOf(320,390))

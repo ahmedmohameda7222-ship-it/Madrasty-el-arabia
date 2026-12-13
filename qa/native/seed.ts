@@ -596,6 +596,27 @@ try{
     console.log("Verified signed existing office thread and distinct unstarted authorized first contact for native composer.");
     return;
   }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0907NativeInboxRetainedRefreshFailure"){
+    const viewer={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const directory=(await fixtureApi(school,"/directory?limit=100",viewer)).payload.data;
+    const office=directory.find((entry:{target:{kind:string}})=>entry.target.kind==="office");
+    const teacher=directory.find((entry:{displayName:string;target:{kind:string}})=>entry.displayName==="يوسف عبد الرحمن محمود"&&entry.target.kind==="person");
+    assert.ok(office&&teacher,"Two actual authorized Inbox contacts required");
+    const threads:string[]=[];
+    for(const entry of [office,teacher]){
+      const thread=(await fixtureApi(school,"/threads",{...viewer,method:"POST",key:randomUUID(),body:{target:entry.target},status:[200,201]})).payload.data.threadId;
+      const path="/threads/"+thread,key=randomUUID();
+      await fixtureApi(school,path+"/messages",{...viewer,method:"POST",key,status:201,body:{clientMessageId:key,body:"Native QA retained Inbox "+threads.length}});
+      const before=(await fixtureApi(school,path,viewer)).payload.data;
+      if(before.readThroughSeq!==before.lastSequence)await fixtureApi(school,path+"/state",{...viewer,method:"PATCH",body:{readThroughSeq:String(before.lastSequence)}});
+      const ready=(await fixtureApi(school,path,viewer)).payload.data;
+      assert.equal(ready.readThroughSeq,ready.lastSequence);
+      threads.push(thread);
+    }
+    assert.equal(new Set(threads).size,2);
+    await writeFile(output,JSON.stringify({emails,password:school.password,inboxRetained:{threads}}),{flag:"wx",mode:0o600});
+    return;
+  }
   const micDenialFixture=process.env.QA_NATIVE_JOURNEY==="uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft";
   if(micDenialFixture||["nativeConversationVerticalHoldNeverOpensActions","uiT0705NativeConversationMenuAnchorsAndStagesExactReply","uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge","uiT0209NativeInboxSiblingBoundary","uiT0307NativeAdaptiveThreadActualWidth"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const guardian=await school.bearer("guardian-ar","guardian");

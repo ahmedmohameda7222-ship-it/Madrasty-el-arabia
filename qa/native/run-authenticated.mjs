@@ -478,6 +478,46 @@ const numericGate=numericFinance?isolatedFinanceNumericGate({
     throw Error("Native numeric scope did not acknowledge the real pending state");
   },
 }):undefined;
+const inboxRetained=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.inboxRetainedRefresh;
+const inboxRetainedFiles=["armed","held","release","retry","done"].map(stage=>"files/native-qa-inbox-retained-"+stage);
+const inboxRetainedMark=i=>qaShell("test -f "+inboxRetainedFiles[i]).then(()=>true,()=>false);
+let inboxRetainedReads=0,inboxRetainedRejected=false,inboxRetainedRecovery=0,inboxRetainedWrites=0,inboxRetainedRecoveryPending=false;
+function exactInboxRead({method,url}){
+  if(method!=="GET")return false;
+  const u=new URL(url,"https://127.0.0.1:4301");
+  return u.pathname==="/api/v1/threads"&&u.searchParams.get("limit")==="30"&&u.searchParams.get("includeEmpty")==="false"&&u.searchParams.get("archived")==="false"&&u.searchParams.get("unread")==="false"&&[...u.searchParams].length===4;
+}
+const inboxRetainedGate=inboxRetained?{
+  async beforeForward(request){
+    if(!["GET","HEAD","OPTIONS"].includes(request.method)&&/^[/]api[/]v1[/](?:school|finance|threads)(?:[/?]|$)/.test(request.url)){
+      inboxRetainedWrites++;throw Error("Native retained Inbox must remain read-only");
+    }
+    if(!exactInboxRead(request)||!await inboxRetainedMark(0)||await inboxRetainedMark(4))return;
+    inboxRetainedReads++;
+    if(inboxRetainedReads===1){
+      await qaShell("umask 077; touch "+inboxRetainedFiles[1]);
+      const deadline=Date.now()+45_000;
+      do{
+        if(await inboxRetainedMark(2)){inboxRetainedRejected=true;throw Error("Isolated retained Inbox failure");}
+        await delay(150);
+      }while(Date.now()<deadline);
+      throw Error("Native retained Inbox did not acknowledge held refresh");
+    }
+    assert.equal(inboxRetainedReads,2,"Unexpected duplicate refresh during observed action");
+    assert.ok(inboxRetainedRejected&&await inboxRetainedMark(3),"Recovery must be the actual user retry");
+    inboxRetainedRecoveryPending=true;
+  },
+  observeStatus(request){
+    if(exactInboxRead(request)&&inboxRetainedRecoveryPending){
+      inboxRetainedRecoveryPending=false;
+      if(request.status===200)inboxRetainedRecovery++;
+    }
+  },
+  async verify(){
+    assert.ok(await inboxRetainedMark(4),"Native retained Inbox did not complete UI recovery");
+    assert.equal(inboxRetainedReads,2);assert.equal(inboxRetainedRejected,true);assert.equal(inboxRetainedRecovery,1);assert.equal(inboxRetainedWrites,0);
+  },
+}:undefined;
 const financeSummaryFiles=["armed","held","reject","finished"].map(stage=>"files/native-qa-finance-summary-"+stage);
 const financeSummaryMark=i=>qaShell("test -f "+financeSummaryFiles[i]).then(()=>true,()=>false);
 const financeSummaryGate=financeSummaryMode?createFinanceSummaryRecoveryGate({
@@ -1292,8 +1332,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:directoryGuard??observeColdProfileRequest??observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeSiblingBoundary??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:directoryObserve??observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeHomeworkEmpty??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    beforeForward:inboxRetainedGate?.beforeForward??directoryGuard??observeColdProfileRequest??observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeSiblingBoundary??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:inboxRetainedGate?.observeStatus??directoryObserve??observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeHomeworkEmpty??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery??holdFinalFinance??holdColdProfile,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??(receiptUnapply?(event,outcome)=>{
@@ -1684,6 +1724,7 @@ try{
     if(homeworkGate)await qaShell("rm -f "+homeworkStages.map(homeworkFile).join(" "));
     if(newsGate)await qaShell("rm -f "+newsStages.map(newsFile).join(" "));
     if(gradeSaveGate)await qaShell("rm -f "+gradeStages.map(gradeFile).join(" "));
+    if(inboxRetainedGate)await qaShell("rm -f "+[...inboxRetainedFiles,"files/native-qa-inbox-retained.json"].join(" "));
     if(financeSummaryGate)await qaShell("rm -f "+financeSummaryFiles.join(" "));
     if(attendanceNumericGate)await qaShell("rm -f "+attendanceNumericFiles.join(" "));
     if(bankPasswordGate)bankPasswordGate.arm();
@@ -2122,6 +2163,22 @@ try{
         numericGate.verifyCompleted();
         console.log("Verified real Finance numeric unknown then confirmed zero and signed cashbook, with no Finance writes.");
       }
+      if(inboxRetainedGate){
+        await inboxRetainedGate.verify();
+        const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-inbox-retained.json"]);
+        assert.ok(raw.length>0&&raw.length<=8192);
+        const observation=JSON.parse(raw);
+        assert.deepEqual({caseId:observation.caseId,owner:observation.owner,widthDp:observation.widthDp,density:observation.density,authorityUnchanged:observation.authorityUnchanged,anchorStayed:observation.anchorStayed},
+          {caseId:"UI-T09-07",owner:"AK-035",widthDp:width,density:2,authorityUnchanged:true,anchorStayed:true});
+        for(const stage of ["baseline","held","failed","recovered"]){
+          const rows=observation[stage];
+          assert.equal(rows.length,2);
+          assert.ok(rows.every(r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[2]>r[0]&&r[3]>r[1]));
+          rows.forEach((r,i)=>assert.ok(Math.abs(r[1]-observation.baseline[i][1])<=1&&Math.abs(r[3]-observation.baseline[i][3])<=1,"Actual Inbox anchor moved"));
+        }
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/native-inbox-retained.json",JSON.stringify({...observation,candidate:process.env.GITHUB_SHA,reads:inboxRetainedReads,writes:inboxRetainedWrites,recovery:inboxRetainedRecovery}));
+      }
       if(financeSummaryGate){
         assert.ok(await financeSummaryMark(3),"Exact Native Finance Summary recovery did not finish in the UI");
         financeSummaryGate.verifyCompleted();
@@ -2442,6 +2499,7 @@ try{
         ]],
         [optionalNativeJourneys.accountSignOutPriority]: ["guardian-account-signout-",["de-single","de-all","ar-single","ar-all"]],
         [optionalNativeJourneys.familyBackOwner]: ["admin-family-back-",["de-group","ar-group"]],
+        [optionalNativeJourneys.inboxRetainedRefresh]: ["guardian-inbox-retained-",["held","failed","recovered"]],
         [optionalNativeJourneys.adaptiveThread]: ["guardian-adaptive-",["de-600","de-703","de-704","de-840","de-collapse","ar-600","ar-703","ar-704","ar-840","ar-collapse"]],
         [optionalNativeJourneys.adaptiveBrowse]: ["guardian-adaptive-browse-",["directory","invoice"].flatMap(owner=>["de","ar"].flatMap(locale=>["600","703","704","840","collapse"].map(stage=>owner+"-"+locale+"-"+stage)))],
         [optionalNativeJourneys.composerGeometry]: ["guardian-composer-",["thread","first-contact"].flatMap(owner=>["de","ar"].flatMap(locale=>["empty","short-ime","long-end","long-start","cleared"].map(stage=>owner+"-"+locale+"-"+stage)))],
@@ -2477,6 +2535,12 @@ try{
       }[selected[0]]);
       if(exactStages){
         const [prefix,stages]=exactStages;
+        if(inboxRetained&&instrumentationFailure){
+          try{
+            const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-inbox-retained.json"]);
+            if(raw.length>0&&raw.length<=8192)writeFileSync("qa-artifacts/native-account/native-inbox-retained-diagnostic.json",raw);
+          }catch{/* preserve original failure */}
+        }
         if(composerGeometry&&instrumentationFailure){
           const diagnostic="guardian-composer-failure.png";
           try{command("adb",["pull","/sdcard/Download/madrasty-account-qa/"+diagnostic,"qa-artifacts/native-account/"+diagnostic]);}catch{/* preserve original failure */}
