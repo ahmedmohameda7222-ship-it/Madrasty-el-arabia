@@ -55,7 +55,7 @@ const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'adaptive-staff-'+adapter,lane(engine,[{
       ...run('ui-adaptive-staff-workspace.spec.ts',undefined,{QA_V3_ADAPTIVE_STAFF_ACTIVE:'1',QA_V3_ADAPTIVE_STAFF_ADAPTER:adapter},'off'),
-      requiredPngs:['de','ar'].flatMap(locale=>['600','840','850','851','1200','collapse'].map(stage=>`qa-artifacts/ui-after/adaptive-staff-${adapter}-${locale}-${stage}.png`)),
+      requiredPngs:['de','ar'].flatMap(locale=>['600','inner-below-fit','inner-at-fit','840','850','851','1200','collapse'].map(stage=>`qa-artifacts/ui-after/adaptive-staff-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[

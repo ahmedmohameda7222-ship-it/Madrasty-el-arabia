@@ -59,11 +59,20 @@ if(active)test("UI-T03-07 actual signed Staff list/detail obeys measured adaptiv
     await expect(grid).toHaveCount(1);
     const origin=await page.evaluate(()=>performance.timeOrigin);
     const samples=[];
-    // Measure real shell chrome before testing the exact inner-fit boundary.
-    await page.setViewportSize({width:851,height:844});
-    const chrome=851-(await grid.evaluate(el=>el.getBoundingClientRect().width));
-    const belowFit=Math.round(703+chrome),atFit=Math.round(704+chrome);
-    for(const [stage,width] of [["600",600],["inner-703",belowFit],["inner-704",atFit],["840",840],["850",850],["851",851],["1200",1200],["collapse",600]] as const){
+    // Fluid shell insets make outer width minus a fixed chrome amount invalid.
+    // Find adjacent integer viewports straddling the actual 704px content fit.
+    const availableAt=async(width:number)=>{
+     await page.setViewportSize({width,height:844});
+     return grid.evaluate(el=>el.getBoundingClientRect().width);
+    };
+    let belowFit=600,atFit=1200;
+    expect(await availableAt(belowFit)).toBeLessThan(704);
+    expect(await availableAt(atFit)).toBeGreaterThanOrEqual(704);
+    while(atFit-belowFit>1){
+     const mid=Math.floor((belowFit+atFit)/2);
+     if(await availableAt(mid)>=704)atFit=mid;else belowFit=mid;
+    }
+    for(const [stage,width] of [["600",600],["inner-below-fit",belowFit],["inner-at-fit",atFit],["840",840],["850",850],["851",851],["1200",1200],["collapse",600]] as const){
      await page.setViewportSize({width,height:844});
      await expect(entry).toHaveAttribute("aria-pressed","true");
      await expect(draft).toHaveValue(value);
@@ -85,8 +94,14 @@ if(active)test("UI-T03-07 actual signed Staff list/detail obeys measured adaptiv
      expect.soft(g.mainOverflow,label).toBeLessThanOrEqual(1);
      expect.soft(g.gridOverflow,label).toBeLessThanOrEqual(1);
      expect.soft([g.list,g.detail].every(b=>b[0]>=g.root[0]-1&&b[2]<=g.root[2]+1),label).toBe(true);
-     if(stage==="inner-703"||stage==="inner-704"){
-      expect.soft(g.available,label).toBe(stage==="inner-703"?703:704);
+     if(stage==="inner-below-fit"){
+      expect.soft(g.available,label).toBeGreaterThanOrEqual(702);
+      expect.soft(g.available,label).toBeLessThan(704);
+      expect.soft(g.split,label).toBe(false);
+     }else if(stage==="inner-at-fit"){
+      expect.soft(g.available,label).toBeGreaterThanOrEqual(704);
+      expect.soft(g.available,label).toBeLessThanOrEqual(706);
+      expect.soft(g.split,label).toBe(true);
      }
      expect.soft(g.split,label).toBe(g.available>=704);
      if(g.split){
