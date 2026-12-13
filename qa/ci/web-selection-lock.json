@@ -1411,5 +1411,14 @@
   ],
   "directory-back-owner-web": [
     "632ef4abb557303d75a7b52a533a1137f264f21b1467a5d631461bfee730262c"
+  ],
+  "inbox-retained-refresh-ios": [
+    "8f385b0d7eba448d45890373dfd72642766470be437f4c0cbc3184a50d2d6a87"
+  ],
+  "inbox-retained-refresh-android": [
+    "ce8c92a30024855c029b39c6ba076cce129602323f0e5e275bb5cb36df3dff6a"
+  ],
+  "inbox-retained-refresh-web": [
+    "ce8c92a30024855c029b39c6ba076cce129602323f0e5e275bb5cb36df3dff6a"
   ]
 }

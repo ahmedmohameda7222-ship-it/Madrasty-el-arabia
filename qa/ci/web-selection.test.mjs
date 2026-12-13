@@ -1187,3 +1187,21 @@ test('directory immediate Back owner selects exact signed profiles',async()=>{
     assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T03-02 signed Directory detail keeps only its immediate Back owner and returns to Contact"]])]);
   }
 });
+
+
+test('populated Inbox retained refresh failure selects exact signed profiles',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_INBOX_RETAINED_REFRESH\) MODE=inbox-retained-refresh ;;/);
+  assert.match(step.run,/inbox-retained-refresh\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('inbox-retained-refresh-'));assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('inbox-retained-refresh-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);assert.equal(spec.file,'ui-inbox-retained-refresh-failure.spec.ts');assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_INBOX_REFRESH_FAILURE_ACTIVE,'1');assert.equal(spec.env.QA_V3_INBOX_REFRESH_FAILURE_ADAPTER,adapter);
+    assert.equal(spec.requiredPngs.length,6);assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T09-07 signed populated Inbox retains its anchor on refresh failure and recovery"]])]);
+  }
+});
