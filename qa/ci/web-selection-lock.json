@@ -1267,5 +1267,11 @@
   ],
   "timetable-day-return-android": [
     "2e5c3384a9dbde4a177defb4d89cf9a2ebf8f1674be4e8cd417f33aa80018a40"
+  ],
+  "cashbook-numeric-wa": [
+    "1de5c057161db338d6e415ee2ac061b3952f32199babac3a1ac16c4bf07ec462"
+  ],
+  "calendar-civil-leap-wa": [
+    "68d872cf41b49966940c98043dc83b40e34beda588061698dc6c37f35dc2fae6"
   ]
 }

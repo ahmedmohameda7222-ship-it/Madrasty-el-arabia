@@ -851,6 +851,7 @@ const savedImportGate=checkSavedImport?{
   },
 }:undefined;
 const staffCreationCancel=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.staffCreationCancel;
+const staffFieldPurpose=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.staffFieldPurpose;
 const guardianCleanBrowse=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.guardianCleanBrowse;
 const ownedDetail=direct&&(process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.nativeDirectoryDetailReselect?"directory":
   process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.nativeAttendanceDetailReselect?"attendance":undefined);
@@ -872,8 +873,12 @@ const observeFamilyWizard=familyWizardBackEdit?({method,url})=>{
   }
 }:undefined;
 let staffProvisionRequests=0;
-const observeStaffProvision=staffCreationCancel?({method,url})=>{
-  if(method==="POST"&&url==="/api/v1/staff/provision")staffProvisionRequests++;
+const observeStaffProvision=(staffCreationCancel||staffFieldPurpose)?({method,url})=>{
+  if(staffFieldPurpose&&/^[/]api[/]v1[/](?:school[/])?staff(?:[/?]|$)/.test(url)&&!["GET","HEAD","OPTIONS"].includes(method)){
+    staffProvisionRequests++;
+    throw Error("Isolated Staff field-purpose probe must not forward a Staff write");
+  }
+  if(staffCreationCancel&&method==="POST"&&url==="/api/v1/staff/provision")staffProvisionRequests++;
 }:undefined;
 const customInvoiceReviewEdit=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.customInvoiceReviewEdit;
 let customInvoicePreviews=0,customInvoiceBatchAttempts=0,watchNativeInvoiceEdit=false,customInvoiceArmedBeforeBatch=false;
@@ -1601,6 +1606,11 @@ try{
         assert.equal(staffProvisionRequests,0,"Staff creation Cancel dispatched provisioning");
         console.log("Verified the exact isolated Staff creation Cancel dispatched no provisioning request.");
       }
+      if(staffFieldPurpose){
+        assert.ok(width===320||width===390);
+        assert.equal(staffProvisionRequests,0,"Inert invalid Staff controls dispatched a write");
+        console.log("Verified signed Native Staff actual field-purpose, retained invalid values and zero Staff writes.");
+      }
       if(profilePending)assert.deepEqual(profileStatuses,[200],"Expected exactly one successful native Profile PATCH after release");
       if(publicationPending)assert.deepEqual(publicationStatuses,[201],"Expected exactly one successful native calendar draft POST after release");
       if(publicationRetryGate){
@@ -1727,7 +1737,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeStaffFieldPurposeTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(customInvoiceReviewEdit){
         console.error("Native revised invoice transport: "+JSON.stringify({

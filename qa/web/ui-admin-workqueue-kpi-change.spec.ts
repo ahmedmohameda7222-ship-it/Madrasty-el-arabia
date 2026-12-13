@@ -3,6 +3,7 @@ import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {workQueuesSchema} from "../../packages/contracts/src/school/work-queues";
 import {setUpCalendar} from "../fixtures/calendar";
+import {schoolClock as clock} from "../fixtures/clock";
 import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
@@ -11,7 +12,7 @@ import {localOrigin,performanceProduction} from "../support/target";
 const adapter=process.env.QA_V3_HOME_KPI_NUMERIC_ADAPTER??"android";
 const api="/school/work-queues";
 const pathname="/api/v1"+api;
-const kpi=".admin-start-hero .role-hero-summary[data-primary-kpi=true]";
+const kpi=".admin-start-hero .role-hero-summary";
 
 test("UI-T08-06 signed Admin Home characterizes a mounted confirmed WorkQueue total change and reduced motion",async({browser,browserName})=>{
   test.setTimeout(150_000);
@@ -22,10 +23,27 @@ test("UI-T08-06 signed Admin Home characterizes a mounted confirmed WorkQueue to
     try{
       await school.seed();
       const admin=await school.bearer("admin","admin"),auth={token:admin,persona:"admin" as const};
-      await setUpCalendar(school,admin);
+      const {berry,ids,command}=await setUpCalendar(school,admin);
       const read=async()=>workQueuesSchema.parse((await fixtureApi(school,api,auth)).payload.data);
+      const calendarBaseline=await read();
+      if(calendarBaseline.setupRequired)throw Error("Expected configured signed Admin workspace");
+      // The shared Calendar fixture gives B a primary teacher only. Clear
+      // its actual subject-assignment task through the ordinary signed API.
+      expect(calendarBaseline.queues.find(row=>row.key==="class_assignments")).toMatchObject({state:"ready",count:1});
+      const {payload:staff}=await fixtureApi(school,"/school/staff",auth);
+      const {payload:subjects}=await fixtureApi(school,"/school/subjects",auth);
+      const teacher=staff.data.find((row:{accountId:string})=>row.accountId===ids["teacher-other"]);
+      const subject=subjects.data.find((row:{code:string})=>row.code==="FIQH");
+      expect(teacher?.id).toBeTruthy();
+      expect(subject?.id).toBeTruthy();
+      await command("/school/classes/"+berry.id+"/assignments","kpi-complete-b-subject",{
+        staffId:teacher.id,kind:"subject",subjectId:subject.id,from:clock.startsOn,untilExclusive:clock.endsExclusive,
+        capabilities:["academics.plan","academics.log","academics.grade","academics.publish"],
+      });
       const before=await read();
       if(before.setupRequired)throw Error("Expected configured signed Admin workspace");
+      expect(before.queues).toEqual(calendarBaseline.queues.map(row=>row.key==="class_assignments"?{...row,count:0}:row));
+      expect(before.queues.every(row=>row.state==="ready")).toBe(true);
       const queue="family_imports";
       expect(before.queues.find(row=>row.key===queue)).toMatchObject({state:"ready",count:0});
       const base=before.queues.reduce((sum,row)=>sum+(row.state==="ready"&&row.key!=="noncontinuation_requests"?row.count:0),0);
@@ -55,8 +73,9 @@ test("UI-T08-06 signed Admin Home characterizes a mounted confirmed WorkQueue to
         await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
         const value=page.locator(kpi);
-        await expect(value).toHaveText("0 offene Aufgaben");
-        await expect(value).toMatchAriaSnapshot("- paragraph: 0 offene Aufgaben");
+        await expect(value).toHaveText("Alles erledigt");
+        await expect(value).toMatchAriaSnapshot("- paragraph: Alles erledigt");
+        expect(await value.getAttribute("data-primary-kpi")).toBeNull();
         await expect.poll(()=>value.evaluate(el=>el.closest(".admin-start-hero")?.getAnimations({subtree:true})
           .filter(x=>x.playState==="running"||x.pending).length)).toBe(0);
         const initialValue=await value.elementHandle();
@@ -74,7 +93,7 @@ test("UI-T08-06 signed Admin Home characterizes a mounted confirmed WorkQueue to
         if(ready.setupRequired)throw Error("Expected configured signed Admin workspace after the draft");
         expect(ready.asOf).toBe(before.asOf);
         expect(ready.queues).toEqual(before.queues.map(row=>row.key===queue?{...row,count:1}:row));
-        await expect(value).toHaveText("0 offene Aufgaben");
+        await expect(value).toHaveText("Alles erledigt");
 
         const observe=async(expected:string)=>{
           // Observe the actual KPI, after any initial dashboard stagger.
@@ -106,6 +125,7 @@ test("UI-T08-06 signed Admin Home characterizes a mounted confirmed WorkQueue to
           await page.evaluate(()=>window.dispatchEvent(new FocusEvent("focus")));
           expect(await signed(response)).toEqual(ready);
           await expect(value).toMatchAriaSnapshot("- paragraph: 1 offene Aufgaben");
+          await expect(value).toHaveAttribute("data-primary-kpi","true");
           expect(await initialValue!.evaluate((el,selector)=>el===document.querySelector(selector),kpi)).toBe(true);
           await expect(page).toHaveURL(new URL(href,localOrigin).href);
         };
@@ -135,7 +155,7 @@ test("UI-T08-06 signed Admin Home characterizes a mounted confirmed WorkQueue to
         await refresh();
         const changed=await trace();
         expect(changed.firstFinal).toBeGreaterThan(0);
-        expect(changed.distinctLiterals).toEqual(["0 offene Aufgaben","1 offene Aufgaben"]);
+        expect(changed.distinctLiterals).toEqual(["Alles erledigt","1 offene Aufgaben"]);
         if(motion==="reduce")expect(changed.sampledMotionFrames).toBe(0);
         await observe("1 offene Aufgaben");
         await refresh();
@@ -147,7 +167,7 @@ test("UI-T08-06 signed Admin Home characterizes a mounted confirmed WorkQueue to
         expect(await read()).toEqual(ready);
         await mkdir("qa-artifacts/ui-after",{recursive:true});
         await value.screenshot({path:"qa-artifacts/ui-after/admin-workqueue-kpi-change-"+adapter+"-de-"+motion+".png"});
-        results.push({motion,changed,unchanged,writes});
+        results.push({motion,signedTotals:[0,1,1],changed,unchanged,writes});
       }finally{await ctx.close();}
     }finally{await school.close();}
   }

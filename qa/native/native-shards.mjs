@@ -29,6 +29,7 @@ export const optionalNativeJourneys=Object.freeze({
   bankPasswordProof:"uiT0609NativeBankRequiresCurrentPasswordForExactChange",
   directorySearch:"nativeGuardianDirectorySearchClearRetainsFocus",
   staffSearch:"nativeAdminStaffSearchClearResetsCommittedQuery",
+  staffFieldPurpose:"uiT0609_nativeStaffEditorPublishesActualFieldPurposeAndKeepsInvalidDraft",
   customInvoiceReviewEdit:"uiT0606NativeCustomInvoiceReviewEditRestoresDraft",
   familyWizardBackEdit:"nativeAdminFamilyWizardBackEditRetainsClassAndReturnsToStudents",
   staffCreationCancel:"nativeAdminStaffCreationCancelPreservesStaff",
@@ -160,6 +161,7 @@ export const screenshotMinimums={
 };
 export function nativeTestClass(name){
   if(name===optionalNativeJourneys.adminCredentialSecurity)return "de.madrasty.app.qa.NativeAdminCredentialSecurityTest";
+  if(name===optionalNativeJourneys.staffFieldPurpose)return "de.madrasty.app.qa.NativeStaffFieldPurposeTest";
   if(name===optionalNativeJourneys.g5Preflight)return "de.madrasty.app.qa.NativeDenseGradebookTraceTest";
   assert.ok(acceptedNativeJourney(name),"Unknown native journey");
   if(name===optionalNativeJourneys.homeworkDisclosure)return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";

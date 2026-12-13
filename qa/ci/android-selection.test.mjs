@@ -1058,3 +1058,9 @@ test('actual Home raster, disabled import and Calendar label witnesses use both 
     assert.deepEqual(results.filter(row=>row.journey===journey).map(row=>row.width),[320,390]);
   }
 });
+
+test('actual Native Staff purpose labels select the same signed dry editor at both compact widths',()=>{
+  assert.deepEqual(androidMatrix('native-staff-field-purpose').include,[320,390].map(width=>({
+    width,journey:'uiT0609_nativeStaffEditorPublishesActualFieldPurposeAndKeepsInvalidDraft',
+  })));
+});

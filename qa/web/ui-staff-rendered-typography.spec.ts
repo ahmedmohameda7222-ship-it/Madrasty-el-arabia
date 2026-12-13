@@ -25,14 +25,31 @@ async function rendered(locator:Locator,token:string,clipSelector:string){
     if(from<0||!content.trim())throw Error("expected literal text leaf for range measurement");
     const lineKeys=(rects:DOMRect[])=>Array.from(new Set(rects.map(r=>Math.round(r.top))));
     const range=document.createRange(),cells:DOMRect[]=[],tokenCells:DOMRect[]=[];
+    const measure=(start:number,end:number)=>{
+      range.setStart(el.firstChild!,start);range.setEnd(el.firstChild!,end);
+      return Array.from(range.getClientRects()).filter(rect=>rect.width>0&&rect.height>0);
+    };
+    const arabicName=clipSelector==="strong" && el.closest("[lang]")?.getAttribute("lang")==="ar" && /[\p{Script=Arabic}]/u.test(content);
+    const words=arabicName?Array.from(content.matchAll(/\S+/gu)):[];
+    const shapedWords=new Set<number>();
     for (const {segment,index} of new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(content)){
       if(!segment.trim())continue;
-      range.setStart(el.firstChild,index);range.setEnd(el.firstChild,index+segment.length);
-      const pieces=Array.from(range.getClientRects()).filter(rect=>rect.width>0&&rect.height>0);
-      if(!pieces.length)throw Error("A real nonspace grapheme was not rendered");
+      let pieces=measure(index,index+segment.length);
+      if(!pieces.length&&arabicName){
+        // WPE can give zero standalone advance to a codepoint in a joined Run.
+        // Require the containing actual Arabic word to paint within bounds.
+        const word=words.find(entry=>index>=entry.index!&&index<entry.index!+entry[0].length);
+        if(word){pieces=measure(word.index!,word.index!+word[0].length);shapedWords.add(word.index!);}
+      }
+      if(!pieces.length)throw Error("A real text segment or its Arabic shaping run was not rendered");
       cells.push(...pieces);
       if(index>=from&&index<to)tokenCells.push(...pieces);
     }
+    const wordPieces=words.flatMap(word=>{
+      const pieces=measure(word.index!,word.index!+word[0].length);
+      if(!pieces.length)throw Error("An actual Arabic word was not rendered");
+      return pieces;
+    });
     const canvas=document.createElement("canvas").getContext("2d");
     if(!canvas)throw Error("No sRGB width measurement");
     canvas.font=css.fontWeight+" "+css.fontSize+" "+css.fontFamily;
@@ -44,10 +61,10 @@ async function rendered(locator:Locator,token:string,clipSelector:string){
       font:parseFloat(css.fontSize),line:parseFloat(css.lineHeight),fontFamily:css.fontFamily,
       arabicFontLoaded:Array.from(document.fonts).some(face=>face.family.includes("IBM Plex Sans Arabic")&&face.status==="loaded"),
       rootFont:parseFloat(getComputedStyle(document.documentElement).fontSize),
-      lines:lineKeys(cells).length,tokenLines:lineKeys(tokenCells).length,cells:cells.length,
+      lines:lineKeys(cells).length,tokenLines:lineKeys(tokenCells).length,cells:cells.length,shapedWords:shapedWords.size,
       unbrokenWidth:measured.width,available:b.width-horizontalInset,
       explicitMarks:(content.match(/\p{M}/gu)??[]).length,inkAscent:measured.actualBoundingBoxAscent,inkDescent:measured.actualBoundingBoxDescent,
-      fits:cells.length>0&&cells.every(r=>r.left>=max(0,b.left)-1&&r.right<=min(innerWidth,b.right)+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1),
+      fits:cells.length>0&&[...cells,...wordPieces].every(r=>r.left>=max(0,b.left)-1&&r.right<=min(innerWidth,b.right)+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1),
       noGlobalOverflow:document.documentElement.scrollWidth<=innerWidth+1,
     };
   },{token,clipSelector});
@@ -105,6 +122,7 @@ test("UI-T12-11 signed Staff form keeps natural compound and Arabic marks while 
         for(const scale of [100,200] as const){
           await page.evaluate(value=>{document.documentElement.style.fontSize=value+"%";},scale);
           await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+          await aside.screenshot({path:"qa-artifacts/ui-after/staff-rendered-type-"+adapter+"-"+locale+"-"+scale+".png",animations:"disabled"});
           const title=await rendered(name,f.compound,"strong");
           const identifier=await rendered(field,"","p");
           const detail=locale+" "+scale+"% "+JSON.stringify({title,identifier});
@@ -129,7 +147,6 @@ test("UI-T12-11 signed Staff form keeps natural compound and Arabic marks while 
             expect.soft(title.arabicFontLoaded,detail).toBe(true);
             expect.soft(title.inkAscent+title.inkDescent,detail).toBeGreaterThan(0);
           }
-          await aside.screenshot({path:"qa-artifacts/ui-after/staff-rendered-type-"+adapter+"-"+locale+"-"+scale+".png",animations:"disabled"});
           observations.push({locale,scale,title,identifier});
         }
         // Real editor is reached, but never save either work account detail.
@@ -140,11 +157,15 @@ test("UI-T12-11 signed Staff form keeps natural compound and Arabic marks while 
         await expect(form.getByRole("button",{name:f.save,exact:true})).toBeVisible();
         const layout=await form.evaluate(el=>{
           const rect=el.getBoundingClientRect();
-          return Array.from(el.querySelectorAll("label,input,button")).every(node=>{
-            const b=node.getBoundingClientRect();return b.width>0&&b.left>=rect.left-1&&b.right<=rect.right+1&&b.left>=-1&&b.right<=innerWidth+1;
-          });
+          return Array.from(el.querySelectorAll("label,input,button")).map(node=>{
+            const b=node.getBoundingClientRect(),css=getComputedStyle(node);
+            return {kind:node.tagName,field:node.getAttribute("name")??node.getAttribute("type")??"",
+              left:b.left,right:b.right,width:b.width,elementScrollWidth:node.scrollWidth,formLeft:rect.left,formRight:rect.right,
+              viewport:innerWidth,minInlineSize:css.minInlineSize,boxSizing:css.boxSizing,whiteSpace:css.whiteSpace,
+              fits:b.width>0&&b.left>=rect.left-1&&b.right<=rect.right+1&&b.left>=-1&&b.right<=innerWidth+1};
+          }).filter(control=>!control.fits);
         });
-        expect.soft(layout,locale+" 200% staff form controls are contained").toBe(true);
+        expect.soft(layout,locale+" 200% staff form controls are contained "+JSON.stringify(layout)).toEqual([]);
         await activate(form.getByRole("button",{name:f.cancel,exact:true}));
         await expect(form).toHaveCount(0);
         expect(writes).toBe(0);

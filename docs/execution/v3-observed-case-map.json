@@ -37,7 +37,8 @@
     "publication-actual-owners": "docs/execution/v3-acceptance-continuation.md#observed-publication-result-and-draft-closure-t05-04",
     "legacy-evidence-reuse-2345": "docs/execution/v3-acceptance-continuation.md#reused-existing-witnesses-not-full-cases",
     "visual-existing-first-round": "docs/execution/v3-visual-layout-evidence-reuse.md#observed-visual-layout-evidence-reuse",
-    "academic-authoritative-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-attendance-and-gradebook-closure-t05-03"
+    "academic-authoritative-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-attendance-and-gradebook-closure-t05-03",
+    "latest-verified-bounded-appearance-motion-and-calendar": "docs/execution/v3-acceptance-continuation.md#additional-mapped-subsets-not-whole-case-approvals"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -116,7 +117,14 @@
     "UI-T12-08": "legacy-r14",
     "UI-T12-09": "legacy-r14",
     "UI-T12-13": "numeric-presentation-real-owners",
-    "UI-T07-07": "dialog-priority-calendar-remove"
+    "UI-T07-07": "dialog-priority-calendar-remove",
+    "UI-T05-05": "latest-verified-bounded-appearance-motion-and-calendar",
+    "UI-T05-06": "latest-verified-bounded-appearance-motion-and-calendar",
+    "UI-T01-12": "latest-verified-bounded-appearance-motion-and-calendar",
+    "UI-T08-06": "latest-verified-bounded-appearance-motion-and-calendar",
+    "UI-T12-11": "latest-verified-bounded-appearance-motion-and-calendar",
+    "UI-T10-04": "latest-verified-bounded-appearance-motion-and-calendar",
+    "UI-T10-06": "latest-verified-bounded-appearance-motion-and-calendar"
   },
   "branchFallback": {
     "UI-T04-09": {
