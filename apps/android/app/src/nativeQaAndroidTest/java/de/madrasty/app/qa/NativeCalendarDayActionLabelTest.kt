@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -160,8 +161,32 @@ class NativeCalendarDayActionLabelTest{
                 reason.performScrollTo().performTextReplacement("QA day action observation")
                 val save=exact(daySave).performScrollTo().assertIsDisplayed().assertIsEnabled().assertTextContains(saveLabel,substring=false)
                 phase="save-rendered-raster"
-                // Save is already the actual enabled owner. Retain the
-                // real synthetic raster even if a later visual assertion fails.
+                reason.assertTextContains("QA day action observation")
+                // A semantics-idle full screenshot previously lagged the
+                // enabled button on A320 1x. Before exporting the full image,
+                // require the real owned Compose raster to show the actual
+                // enabled primary fill and white glyphs in the pill interior.
+                var paintedEnabled=false
+                compose.waitUntil(5_000){
+                    val real=save.captureToImage().asAndroidBitmap()
+                    try{
+                        val y=real.height/2
+                        var primary=0
+                        var foreground=0
+                        for(row in real.height/4 until (real.height*3/4)){
+                            for(x in real.width/5 until (real.width*4/5)){
+                                when (real.getPixel(x,row) and 0xffffff){
+                                    0x076e61 -> primary++
+                                    0xffffff -> foreground++
+                                }
+                            }
+                        }
+                        paintedEnabled=primary>160&&foreground>30&&
+                            (real.getPixel(real.width/4,y) and 0xffffff)==0x076e61
+                        paintedEnabled
+                    }finally{real.recycle()}
+                }
+                check(paintedEnabled)
                 capture(lang)
                 phase="save-label-node"
                 val target=save.fetchSemanticsNode()
@@ -182,10 +207,35 @@ class NativeCalendarDayActionLabelTest{
                 val contained=hit.left<=text.left&&hit.top<=text.top&&hit.right>=text.right&&hit.bottom>=text.bottom
                 val ellipsized=(0 until painted.lineCount).any{painted.isLineEllipsized(it)}
                 val last=painted.getLineEnd(painted.lineCount-1,visibleEnd=true)
+                // Match the existing signed Native Gradebook/Finance text oracle:
+                // MultiParagraph's nominal width can be wider than its final
+                // clipped Text node; prove each actual glyph cell and each
+                // visible line fit both the Text layout and ancestor clip.
+                val width=minOf(painted.size.width.toFloat(),text.width)
+                val height=minOf(painted.size.height.toFloat(),text.height)
+                val epsilon=.01f // floating-point representation only, never a pixel of clipping
+                fun fits(l:Float,t:Float,r:Float,b:Float)=listOf(l,t,r,b).all{it.isFinite()}&&
+                    l>=-epsilon&&t>=-epsilon&&r>=l&&b>=t&&r<=width+epsilon&&b<=height+epsilon
+                val linesFit=painted.lineCount>0&&(0 until painted.lineCount).all{line->
+                    !painted.isLineEllipsized(line)&&fits(
+                        painted.getLineLeft(line),painted.getLineTop(line),painted.getLineRight(line),painted.getLineBottom(line))
+                }
+                val offsets=input.text.text.indices.filter{offset->
+                    !input.text.text[offset].isWhitespace()&&Character.getType(input.text.text[offset])!=Character.FORMAT.toInt()
+                }
+                val cells=offsets.map(painted::getBoundingBox)
+                val glyphsFit=cells.any{it.width>0f}&&offsets.zip(cells).all{(offset,cell)->
+                    val line=painted.getLineForOffset(offset)
+                    offset in painted.getLineStart(line) until painted.getLineEnd(line,visibleEnd=true)&&
+                        cell.height>0f&&fits(cell.left,cell.top,cell.right,cell.bottom)
+                }
                 android.util.Log.e("MadrastyNativeQA","Calendar DayForm safe layout locale=$lang "+
                     "fontSp=${input.style.fontSize.value} lineSp=${input.style.lineHeight.value} fontScale=${input.density.fontScale} "+
                     "widthDp=${hit.width/density} heightDp=${hit.height/density} contained=$contained "+
-                    "overflow=${painted.hasVisualOverflow} ellipsized=$ellipsized lines=${painted.lineCount} visibleEnd=$last expectedChars=${saveLabel.length}")
+                    "overflowWidth=${painted.didOverflowWidth} overflowHeight=${painted.didOverflowHeight} "+
+                    "paragraphWidth=${painted.multiParagraph.width} paragraphHeight=${painted.multiParagraph.height} "+
+                    "layoutWidth=$width layoutHeight=$height linesFit=$linesFit glyphsFit=$glyphsFit "+
+                    "ellipsized=$ellipsized lines=${painted.lineCount} visibleEnd=$last expectedChars=${saveLabel.length}")
                 phase="save-localized-text"
                 assertEquals(saveLabel,input.text.text)
                 phase="save-d01"
@@ -197,7 +247,8 @@ class NativeCalendarDayActionLabelTest{
                 assertTrue(hit.width/density>=48f&&hit.height/density>=48f)
                 phase="save-content-fit"
                 assertTrue(contained)
-                assertTrue(!painted.hasVisualOverflow&&!ellipsized)
+                assertTrue(width>0f&&height>0f&&!painted.didOverflowHeight&&!painted.multiParagraph.didExceedMaxLines&&
+                    !ellipsized&&linesFit&&glyphsFit&&paintedEnabled)
                 assertEquals(saveLabel.length,last)
                 phase="related-control"
                 val checkbox=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Checkbox) and hasClickAction()

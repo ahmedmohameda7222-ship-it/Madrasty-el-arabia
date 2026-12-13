@@ -133,6 +133,7 @@ on:
       - 'qa/web/ui-admin-home-kpi-numeric.spec.ts'
       - 'qa/web/ui-theme-continuity-first-paint.spec.ts'
       - 'qa/web/ui-admin-workqueue-kpi-change.spec.ts'
+      - 'qa/web/ui-timetable-day-return.spec.ts'
       - 'qa/web/ui-staff-rendered-typography.spec.ts'
       - 'qa/web/ui-bank-copy-feedback-lifetime.spec.ts'
       - 'qa/web/ui-calendar-captions-scale.spec.ts'
@@ -184,6 +185,7 @@ jobs:
               V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS) MODE=incomplete-receipt-adapters ;;
               V3_CASE_NATIVE_BELL_RECEIPTS_SCOPE_AND_THEME) MODE=native-bell-receipts-scope-and-theme ;;
               V3_WEB_HEADER_SCOPE_CALENDAR_CAPTIONS_AND_RECEIPT_VOID) MODE=header-scope-calendar-captions-and-receipt-void ;;
+              V3_CASE_R14_RASTER_IMPORT_BUSY_AND_TIMETABLE) MODE=busy-geometry-and-timetable-day-return ;;
               V3_WEB_SCOPE_THEME_AND_WORKQUEUE_CHANGE) MODE=scope-theme-and-workqueue-change ;;
               V3_CASE_NATIVE_ACCOUNT_FEEDBACK_AND_VOICE320) MODE=bank-copy-feedback-lifetime ;;
               V3_CASE_NATIVE_CALENDAR_CREDENTIAL_AND_STAFF_TYPE) MODE=staff-rendered-type ;;
@@ -487,6 +489,7 @@ jobs:
             incomplete-receipt-adapters) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(receipt-reversal-unapply-(ios|android)|receipt-partial-refund-held-(ios|web))$"))]} | select(.include|length==4)') ;;
             native-bell-receipts-scope-and-theme) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(theme-continuity-first-paint|header-notice-scope)-(ios|android|web)$")) or .lane=="payment-confirmation-priority-android")]} | select(.include|length==7)') ;;
             header-scope-calendar-captions-and-receipt-void) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(header-notice-scope|calendar-captions-scale|receipt-void-held)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
+            busy-geometry-and-timetable-day-return) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("payment-busy-geometry-")) or .lane=="timetable-day-return-android" or .lane=="theme-continuity-first-paint-ios")]} | select(.include|length==8)') ;;
             scope-theme-and-workqueue-change) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(theme-continuity-first-paint|header-notice-scope|admin-workqueue-kpi-change|calendar-captions-scale|guardian-attendance-numeric)-(ios|android|web)$"))]} | select(.include|length==15)') ;;
             bank-copy-feedback-lifetime) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(bank-copy-feedback-lifetime-(android|web)|staff-rendered-type-(ios|android|web))$"))]} | select(.include|length==5)') ;;
             staff-rendered-type) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("staff-rendered-type-"))]} | select(.include|length==3)') ;;

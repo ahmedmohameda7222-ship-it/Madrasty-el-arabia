@@ -95,8 +95,22 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
       return colors(await page.locator("#school-content").evaluate(el=>getComputedStyle(el).backgroundColor));
     };
     const page=await browsing.newPage();
+    const openAccountDestination=async(label:"Profil"|"App-Einstellungen",url:string)=>{
+      const header=page.locator(".school-header");
+      const opener=header.getByRole("button",{name:"Profil",exact:true});
+      const activate=async(control:typeof opener)=>profile==="web"?await control.click():await control.tap();
+      await expect(opener).toBeEnabled();
+      await activate(opener);
+      const panel=header.getByRole("dialog",{name:"Profil",exact:true});
+      await expect(panel).toBeVisible();
+      const link=panel.getByRole("link",{name:label,exact:true});
+      await expect(link).toHaveAttribute("href",url);
+      await activate(link);
+      await expect(page).toHaveURL(new URL(url,localOrigin).href);
+    };
     async function setTheme(theme:"system"|"light"|"dark"){
-      await page.goto(settings);
+      if(page.url()==="about:blank")await page.goto(settings);
+      else await openAccountDestination("App-Einstellungen",settings);
       const select=page.getByRole("combobox",{name:"Darstellung",exact:true});
       await expect(select).toBeEnabled();
       if(await select.inputValue()!==theme){
@@ -121,7 +135,7 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
       await returnFromSettings(page);
       await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",profile);
       const cleanSystemDark=await bg(page,"dark");
-      await page.goto(owner);
+      await openAccountDestination("Profil",owner);
       await expect(page.locator(".school-shell")).toHaveAttribute("data-theme","system");
       const main=page.locator("#school-content");
       await main.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();

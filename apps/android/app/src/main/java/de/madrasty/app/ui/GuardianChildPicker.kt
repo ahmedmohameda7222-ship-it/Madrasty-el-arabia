@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +25,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun GuardianChildPicker(choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String, choose: (String) -> Unit) {
+internal fun GuardianChildPicker(choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String, choose: (String) -> Unit) =
+    GuardianChildPickerContent(choices, selectedId, fallbackTitle, homeHero = false, choose = choose)
+
+@Composable
+internal fun GuardianHomeChildPicker(choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String, choose: (String) -> Unit) =
+    GuardianChildPickerContent(choices, selectedId, fallbackTitle, homeHero = true, choose = choose)
+
+@Composable
+private fun GuardianChildPickerContent(
+    choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String, homeHero: Boolean, choose: (String) -> Unit,
+) {
     val selected = choices.firstOrNull { it.id == selectedId }
     val title = selected?.label ?: fallbackTitle
     if (choices.isEmpty() || choices.size == 1 && selected != null) {
@@ -34,7 +45,10 @@ internal fun GuardianChildPicker(choices: List<ScopeOption>, selectedId: String?
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { expanded = true }, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
-            contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { heading() }) {
+            // A tall zero-inset pill clips first/last glyphs against its curved ends.
+            shape = if (homeHero) RoundedCornerShape(8.dp) else ButtonDefaults.textShape,
+            contentPadding = if (homeHero) PaddingValues(horizontal = 8.dp, vertical = 6.dp) else PaddingValues(0.dp),
+            modifier = Modifier.heightIn(min = 48.dp).semantics { heading() }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(isolate(title), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
                 Text("⌄")

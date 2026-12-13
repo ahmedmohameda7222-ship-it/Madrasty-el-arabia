@@ -1246,5 +1246,26 @@
   ],
   "admin-workqueue-kpi-change-web": [
     "617aeabce4102b15e58bf699ea21278de5b5e0d77801bf4a5d8c6f201cf67c9e"
+  ],
+  "payment-busy-geometry-android-100": [
+    "98bf91e357948f9838c5f39432049ca89e8e89cdf02317549e098426399b729c"
+  ],
+  "payment-busy-geometry-android-200": [
+    "98bf91e357948f9838c5f39432049ca89e8e89cdf02317549e098426399b729c"
+  ],
+  "payment-busy-geometry-ios-100": [
+    "31139ab9448f8b8071f21df805787b2d3a1615a5c89a7b62e9d7cc00e8e615a5"
+  ],
+  "payment-busy-geometry-ios-200": [
+    "31139ab9448f8b8071f21df805787b2d3a1615a5c89a7b62e9d7cc00e8e615a5"
+  ],
+  "payment-busy-geometry-web-100": [
+    "98bf91e357948f9838c5f39432049ca89e8e89cdf02317549e098426399b729c"
+  ],
+  "payment-busy-geometry-web-200": [
+    "98bf91e357948f9838c5f39432049ca89e8e89cdf02317549e098426399b729c"
+  ],
+  "timetable-day-return-android": [
+    "2e5c3384a9dbde4a177defb4d89cf9a2ebf8f1674be4e8cd417f33aa80018a40"
   ]
 }

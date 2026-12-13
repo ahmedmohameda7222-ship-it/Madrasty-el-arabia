@@ -17,7 +17,9 @@
     "verified-disclosure-targets": "docs/execution/v3-acceptance-continuation.md#observed-disclosure-closure-t02-03",
     "verified-search-clear-owners": "docs/execution/v3-acceptance-continuation.md#observed-search-clear-and-query-closure-t06-04",
     "verified-existing-wizard-owners": "docs/execution/v3-acceptance-continuation.md#observed-existing-wizard-closure-t06-06",
-    "verified-native-persistent-nav-owner": "docs/execution/v3-acceptance-continuation.md#observed-material-scroll-and-ripple-closure-t08-03"
+    "verified-native-persistent-nav-owner": "docs/execution/v3-acceptance-continuation.md#observed-material-scroll-and-ripple-closure-t08-03",
+    "academic-editor-observed": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-attendance-and-gradebook-closure-t05-03",
+    "actual-root-kpi-observed": "docs/execution/v3-acceptance-continuation.md#confirmed-branch-witnesses-and-remaining-acquisition-controls"
   },
   "groups": {
     "bindings": {
@@ -141,6 +143,14 @@
       ],
       "verified-native-persistent-nav-owner": [
         "AK-073"
+      ],
+      "academic-editor-observed": [
+        "WR-035",
+        "WF-007"
+      ],
+      "actual-root-kpi-observed": [
+        "WF-073",
+        "WF-077"
       ]
     },
     "scenes": {
@@ -247,6 +257,13 @@
       ],
       "verified-native-persistent-nav-owner": [
         "A-ROOT-children"
+      ],
+      "academic-editor-observed": [
+        "W-035-grading-inbox",
+        "W-035-grade-roster",
+        "W-035-individual-grade",
+        "A-032-grading-inbox",
+        "A-032-individual-grade"
       ]
     },
     "regions": {
@@ -347,6 +364,13 @@
       ],
       "verified-native-persistent-nav-owner": [
         "AK-073"
+      ],
+      "academic-editor-observed": [
+        "WF-007"
+      ],
+      "actual-root-kpi-observed": [
+        "WF-073",
+        "WF-077"
       ]
     },
     "visual": {

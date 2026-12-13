@@ -1049,3 +1049,12 @@ test('Account confirmation, Voice and Void select only the missing concrete Nati
     {width:390,journey:'uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce'},
   ]);
 });
+
+test('actual Home raster, disabled import and Calendar label witnesses use both original widths only',()=>{
+  const results=androidMatrix('native-r14-raster-and-import-inert').include;
+  assert.equal(results.length,8);
+  assert.deepEqual(results.filter(row=>row.variant?.startsWith('calendar-day-font-')),androidMatrix('native-calendar-day-label-font').include);
+  for(const journey of ['uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice','uiT0205NativeImportReviewTogglesFromTextAndPassiveGlyph']){
+    assert.deepEqual(results.filter(row=>row.journey===journey).map(row=>row.width),[320,390]);
+  }
+});

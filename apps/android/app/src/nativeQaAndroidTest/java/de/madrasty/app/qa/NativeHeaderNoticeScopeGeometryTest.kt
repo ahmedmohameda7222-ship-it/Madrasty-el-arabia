@@ -3,6 +3,10 @@ package de.madrasty.app.qa
 import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import kotlin.math.ceil
+import kotlin.math.floor
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.foundation.layout.Box
@@ -163,6 +167,34 @@ class NativeHeaderNoticeScopeGeometryTest {
                 offset in actual.getLineStart(line) until actual.getLineEnd(line,visibleEnd=true)&&
                     cell.height>0f&&fits(cell.left,cell.top,cell.right,cell.bottom)
             })
+            // Inspect composited pixels, not another layout box: a parent Surface
+            // can mask valid glyph cells after the text layout reports success.
+            val raster=title.captureToImage().asAndroidBitmap()
+            assertTrue("Actual title raster matches visible text bounds",
+                kotlin.math.abs(raster.width-titleRect.width)<=2f && kotlin.math.abs(raster.height-titleRect.height)<=2f)
+            fun hasPaint(cell:Rect):Boolean{
+                val left=ceil(cell.left).toInt().coerceIn(0,raster.width)
+                val right=floor(cell.right).toInt().coerceIn(0,raster.width)
+                val top=ceil(cell.top).toInt().coerceIn(0,raster.height)
+                val bottom=floor(cell.bottom).toInt().coerceIn(0,raster.height)
+                var amount=0
+                for(y in top until bottom)for(x in left until right){
+                    val color=raster.getPixel(x,y)
+                    if(Color.alpha(color)>=225&&Color.red(color)>=225&&Color.green(color)>=225&&Color.blue(color)>=225)amount++
+                }
+                // Compare exact visible cream-on-green title to actual line/cell area.
+                return amount>=maxOf(3,((right-left)*(bottom-top)*0.035).toInt())
+            }
+            for(line in 0 until actual.lineCount){
+                val cells=offsets.filter{actual.getLineForOffset(it)==line&&Character.isLetterOrDigit(value[it])}
+                    .map(actual::getBoundingBox).filter{it.width>=4f}.distinct().sortedBy{it.left}
+                assertTrue("R14 line ${line+1} must have measurable full-name letter cells",cells.isNotEmpty())
+                val edgeCount=minOf(3,cells.size)
+                val bound=Rect(actual.getLineLeft(line),actual.getLineTop(line),actual.getLineRight(line),actual.getLineBottom(line))
+                assertTrue("R14 no capsule mask through visibly painted line ${line+1}/${actual.lineCount}",
+                    hasPaint(bound)&&cells.count(::hasPaint)*5>=cells.size*4&&
+                    cells.take(edgeCount).any(::hasPaint)&&cells.takeLast(edgeCount).any(::hasPaint))
+            }
             android.util.Log.i("MadrastyNativeQA","Native R14 long name measured: lines="+actual.lineCount+
                 " width="+w+" height="+h+" offsets="+offsets.size)
         }
@@ -220,6 +252,7 @@ class NativeHeaderNoticeScopeGeometryTest {
                 assertTrue("Long scope remains below both header actions without intersecting the genuine adjacent CTA",
                     s.top>=maxOf(b.bottom,a.bottom)-1f&&apart(s,b)&&apart(s,a)&&apart(s,action)&&s.bottom<=action.top+1f)
                 scope(long).assertHeightIsAtLeast(48.dp)
+                capture(locale)
                 ink(long)
                 compose.runOnIdle{
                     assertEquals(actor,model.session?.actor)
@@ -227,7 +260,6 @@ class NativeHeaderNoticeScopeGeometryTest {
                     assertEquals(SchoolTab.Home,nav.tab)
                     assertEquals(longId,nav.child)
                 }
-                capture(locale)
                 notice()
                 assertEquals(authorized,identities())
             }

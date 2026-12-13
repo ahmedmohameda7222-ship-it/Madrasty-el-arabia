@@ -307,6 +307,11 @@ export function androidMatrix(kind){
     ...androidMatrix('native-calendar-day-label-font').include,
     ...androidMatrix('native-admin-credential-security').include,
   ]};
+  if(kind==='native-r14-raster-and-import-inert')return {include:[
+    ...[optionalNativeJourneys.headerNoticeScopeGeometry,optionalNativeJourneys.importChoiceTarget]
+      .flatMap(journey=>[320,390].map(width=>({width,journey}))),
+    ...androidMatrix('native-calendar-day-label-font').include,
+  ]};
   if(kind==='native-account-voice-and-void')return {include:[
     ...androidMatrix('native-account-sign-out-priority').include,
     ...[optionalNativeJourneys.knownVoicePlayback,optionalNativeJourneys.microphoneOsDenial]

@@ -301,6 +301,18 @@ class NativeSavedImportResumeTest {
                 exact(commit).assertIsNotEnabled()
                 capture("glyph-unchecked",prefix="admin-de-import-choice-target-")
             }
+            step("real-disabled-commit-center-is-inert"){
+                val disabled=shown(commit).assertIsNotEnabled()
+                val commitArea=rect(disabled)
+                assertTrue(commitArea.width>0f&&commitArea.height>0f)
+                // Direct physical hit at the real existing disabled control;
+                // do not call the disabled semantics action or fake a checkbox mode.
+                disabled.performTouchInput{click(center)}
+                compose.waitForIdle()
+                shown(commit).assertIsNotEnabled()
+                row.assertIsOff()
+                capture("disabled-commit-inert",prefix="admin-de-import-choice-target-")
+            }
             compose.runOnIdle{
                 assertEquals(WorkspacePage.Import(),nav.page)
                 assertEquals(SchoolTab.Students,nav.tab)
@@ -313,7 +325,7 @@ class NativeSavedImportResumeTest {
                 .put("glyphWidthDp",(g.width/density).toDouble()).put("glyphHeightDp",(g.height/density).toDouble())
                 .put("separationDp",(kotlin.math.abs(farText.x-g.center.x)/density).toDouble())
                 .put("states",org.json.JSONArray(listOf(false,true,false))).put("passiveGlyph",true)
-                .put("retainedReviewAuthority",true).toString())
+                .put("retainedReviewAuthority",true).put("disabledCommitTouchInert",true).toString())
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}

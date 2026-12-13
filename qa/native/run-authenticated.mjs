@@ -1533,15 +1533,15 @@ try{
       if(importChoiceTarget){
         const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",importChoiceFile]);
         assert.ok(raw.length<=1024);
-        const {caseId,owner,widthDp,rowHeightDp,glyphWidthDp,glyphHeightDp,separationDp,states,passiveGlyph,retainedReviewAuthority}=JSON.parse(raw);
-        assert.deepEqual({caseId,owner,widthDp,states,passiveGlyph,retainedReviewAuthority},
-          {caseId:"UI-T02-05",owner:"AK-076",widthDp:width,states:[false,true,false],passiveGlyph:true,retainedReviewAuthority:true});
+        const {caseId,owner,widthDp,rowHeightDp,glyphWidthDp,glyphHeightDp,separationDp,states,passiveGlyph,retainedReviewAuthority,disabledCommitTouchInert}=JSON.parse(raw);
+        assert.deepEqual({caseId,owner,widthDp,states,passiveGlyph,retainedReviewAuthority,disabledCommitTouchInert},
+          {caseId:"UI-T02-05",owner:"AK-076",widthDp:width,states:[false,true,false],passiveGlyph:true,retainedReviewAuthority:true,disabledCommitTouchInert:true});
         assert.ok([rowHeightDp,glyphWidthDp,glyphHeightDp,separationDp].every(Number.isFinite));
         assert.ok(rowHeightDp>=47.5&&glyphWidthDp>=17.5&&glyphHeightDp>=17.5&&separationDp>=30);
         mkdirSync("qa-artifacts/native-account",{recursive:true});
         writeFileSync("qa-artifacts/native-account/admin-de-import-choice-target.json",
           JSON.stringify({caseId,owner,widthDp,rowHeightDp,glyphWidthDp,glyphHeightDp,separationDp,states,passiveGlyph,
-            retainedReviewAuthority,writeAttempts:savedImportWrites}));
+            retainedReviewAuthority,disabledCommitTouchInert,writeAttempts:savedImportWrites}));
         await qaShell("rm -f "+importChoiceFile);
       }
       if(conversationMenuEdge){
@@ -1898,7 +1898,7 @@ try{
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
         [optionalNativeJourneys.adminCredentialSecurity]: ["admin-de-credential-security-",["empty-login","empty-security"]],
-        [optionalNativeJourneys.importChoiceTarget]: ["admin-de-import-choice-target-",["label-checked","glyph-unchecked"]],
+        [optionalNativeJourneys.importChoiceTarget]: ["admin-de-import-choice-target-",["label-checked","glyph-unchecked","disabled-commit-inert"]],
         [optionalNativeJourneys.nativeDirectoryDetailReselect]: ["guardian-de-directory-reselect-",["detail","root"]],
         [optionalNativeJourneys.nativeAttendanceDetailReselect]: ["teacher-de-attendance-history-reselect-",["detail","root"]],
         [optionalNativeJourneys.teacherAttendanceReselect]: ["teacher-de-attendance-clean-reselect-",["scrolled","reset"]],
