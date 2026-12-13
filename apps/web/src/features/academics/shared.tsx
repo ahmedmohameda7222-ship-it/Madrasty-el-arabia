@@ -82,7 +82,7 @@ export function AcademicPageItems<T>({locale,page,children,emptyMessage,filtered
   if(!read?.items)return <AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>;
   return <>
     {read.items.length?children(read.items):<AsyncSurface locale={locale} state={{kind:"empty",message:emptyMessage,filtered:filteredEmpty}}/>}
-    {read.cursor&&<NativeButton type="button" busy={page.busy} busyLabel={dictionary(locale).pending} onClick={()=>void page.more()}>{locale==="ar"?"عرض المزيد":"Weitere anzeigen"}</NativeButton>}
+    {read.cursor&&<NativeButton type="button" busy={page.busy} busyLabel={dictionary(locale).loading} onClick={()=>void page.more()}>{locale==="ar"?"عرض المزيد":"Weitere anzeigen"}</NativeButton>}
     {page.notice!==undefined&&<p role="alert">{timetableError(locale,page.notice)}</p>}
   </>;
 }

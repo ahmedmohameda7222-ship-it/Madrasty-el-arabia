@@ -35,7 +35,7 @@ export function FamilyGroupList({locale,select}:{locale:Locale;select:(id:string
  return <div className="family-directory-list">
   <NativeSearchField locale={locale} label={t.search} placeholder={t.search} value={query} onValueChange={setQuery} maxLength={120}/>
   <AsyncSurface locale={locale} state={error&&!rows?{kind:"error",message:error,retry:()=>refresh(v=>v+1)}:!rows?{kind:"initialLoading",shape:"list"}:!rows.length?{kind:"empty",filtered:Boolean(filter),message:filter?undefined:t.empty}:{kind:"ready",content:<ul className="group-list family-list">{rows.map(r=><li key={r.id}><button className="family-list-row" type="button" onClick={()=>select(r.id)}><span className="family-avatar"><Icon name="students"/></span><span className="family-row-label"><strong><bdi>{r.displayName}</bdi></strong><small>{r.childCount} {t.children} · {r.guardianCount} {t.adults}</small></span><Icon name="chevron"/></button></li>)}</ul>}}/>
-  {error&&rows&&<p role="alert">{error}</p>}{cursor&&<NativeButton type="button" busy={busy} busyLabel={dictionary(locale).pending} onClick={()=>void more()}>{t.more}</NativeButton>}
+  {error&&rows&&<p role="alert">{error}</p>}{cursor&&<NativeButton type="button" busy={busy} busyLabel={dictionary(locale).loading} onClick={()=>void more()}>{t.more}</NativeButton>}
  </div>;
 }
 export function FamilyGroupProfile({locale,id,financeIssue=false,initialAction,openPerson}:{locale:Locale;id:string;financeIssue?:boolean;initialAction?:"student"|"guardian";openPerson:(kind:"students"|"guardians",id:string)=>void}){
