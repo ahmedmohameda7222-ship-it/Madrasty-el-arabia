@@ -37,7 +37,7 @@ const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'inbox-retained-refresh-'+adapter,lane(engine,[{
       ...run('ui-inbox-retained-refresh-failure.spec.ts',undefined,{QA_V3_INBOX_REFRESH_FAILURE_ACTIVE:'1',QA_V3_INBOX_REFRESH_FAILURE_ADAPTER:adapter},'off'),
-      requiredPngs:['de','ar'].flatMap(locale=>['held-failure','failed-retained','recovered'].map(stage=>`qa-artifacts/ui-after/inbox-retained-refresh-${adapter}-${locale}-${stage}.png`)),
+      requiredPngs:['de','ar'].flatMap(locale=>['held-failure','failed-retained','recovered','scrolled-held','scrolled-failed','scrolled-recovered'].map(stage=>`qa-artifacts/ui-after/inbox-retained-refresh-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[

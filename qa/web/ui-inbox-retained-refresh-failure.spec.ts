@@ -14,7 +14,7 @@ const profile=process.env.QA_V3_INBOX_REFRESH_FAILURE_ADAPTER??"web";
 if(!["ios","android","web"].includes(profile))throw Error("Expected established Inbox adapter");
 
 if(active)test("UI-T09-07 signed populated Inbox retains its anchor on refresh failure and recovery",async({browser,browserName})=>{
- test.setTimeout(150_000);
+ test.setTimeout(240_000);
  expect(browserName).toBe(profile==="ios"?"webkit":"chromium");
  const school=schoolFixtures(),observations:Record<string,unknown>[]=[],shots:{path:string;sha256:string}[]=[];
  const dir="qa-artifacts/ui-after",manifests="qa-artifacts/ui-manifests";
@@ -61,7 +61,7 @@ if(active)test("UI-T09-07 signed populated Inbox retains its anchor on refresh f
     const main=page.locator("#school-content"),inbox=page.locator(".inbox-panel"),rows=inbox.locator(".comms-thread-row");
     await expect(rows).toHaveCount(2);
     for(const f of fixtures)await expect(rows.filter({hasText:f.body})).toHaveCount(1);
-    const anchor=rows.filter({hasText:fixtures[1].body});
+    let anchor=rows.filter({hasText:fixtures[1].body});
     await expect(anchor).toBeVisible();
     const header=page.locator(".school-shell > .school-header");
     const trigger=page.getByLabel(locale==="de"?"Unterhaltungen filtern":"تصفية المحادثات",{exact:true});
@@ -115,7 +115,46 @@ if(active)test("UI-T09-07 signed populated Inbox retains its anchor on refresh f
     expect(reads).toBe(2);expect(writes).toBe(0);
     for(const f of fixtures)expect(await f.read()).toEqual(f.ready);
     await capture("recovered");
-    observations.push({locale,base,afterFailure,recoveryBase,recovered,reads,writes,authorityUnchanged:true});
+    const topAnchor={base,afterFailure,recoveryBase,recovered,reads,writes};
+    // The existing owner also refreshes on its actual 15-second interval.
+    // Unlike opening the top menu, that read can occur at a nonzero scroll
+    // position. Observe the real interval; do not dispatch a fake wake event.
+    phase="idle";
+    anchor=rows.filter({hasText:fixtures[0].body});
+    await anchor.scrollIntoViewIfNeeded();
+    await main.evaluate(el=>{el.scrollTop=Math.min(el.scrollHeight-el.clientHeight,Math.max(24,el.scrollTop));});
+    await expect.poll(()=>main.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+    const scrolledBase=await sample();
+    const inMain=async(locator:typeof anchor)=>{
+     const [a,b]=await Promise.all([locator.boundingBox(),main.boundingBox()]);
+     return !!(a&&b&&a.y+a.height>b.y&&a.y<b.y+b.height);
+    };
+    expect(await inMain(anchor),"actual retained row must intersect the viewport at nonzero scroll").toBe(true);
+    phase="fail";gate=new Promise<void>(resolve=>{release=resolve;});
+    const intervalFailure=page.waitForEvent("requestfailed",{predicate:r=>r.method()==="GET"&&new URL(r.url()).pathname==="/api/v1/threads"});
+    await expect.poll(()=>reads,{timeout:22_000}).toBe(3);
+    const scrolledHeld=await same(scrolledBase);
+    expect(await inMain(anchor)).toBe(true);
+    await capture("scrolled-held");
+    release();await intervalFailure;
+    await expect(notice).toBeVisible();
+    const scrolledFailed=await same(scrolledBase);
+    expect(await inMain(anchor)).toBe(true);
+    const warningInViewport=await inMain(notice);
+    await capture("scrolled-failed");
+    phase="recover";gate=new Promise<void>(resolve=>{release=resolve;});
+    const intervalRecovery=page.waitForResponse(r=>r.request().method()==="GET"&&new URL(r.url()).pathname==="/api/v1/threads"&&r.ok(),{timeout:30_000});
+    await expect.poll(()=>reads,{timeout:22_000}).toBe(4);
+    await same(scrolledBase);
+    release();await (await intervalRecovery).finished();
+    await expect(notice).toHaveCount(0);
+    const scrolledRecovered=await same(scrolledBase);
+    expect(await inMain(anchor)).toBe(true);
+    expect(reads).toBe(4);expect(writes).toBe(0);
+    for(const f of fixtures)expect(await f.read()).toEqual(f.ready);
+    await capture("scrolled-recovered");
+    phase="idle";
+    observations.push({locale,...topAnchor,authorityUnchanged:true,nonzero:{trigger:"existing-15000ms-inbox-interval",anchorThread:fixtures[0].threadId,base:scrolledBase,held:scrolledHeld,failed:scrolledFailed,recovered:scrolledRecovered,warningInViewport,reads:2,writes:0,authorityUnchanged:true}});
    }finally{release();await ctx.close();}
   }
   await writeFile(manifests+"/inbox-retained-refresh-"+profile+".json",JSON.stringify({

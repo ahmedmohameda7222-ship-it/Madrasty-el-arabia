@@ -1201,7 +1201,7 @@ test('populated Inbox retained refresh failure selects exact signed profiles',as
     const adapter=id.slice('inbox-retained-refresh-'.length),lane=getWebLane(id),[spec]=lane.specs;
     assert.equal(lane.specs.length,1);assert.equal(spec.file,'ui-inbox-retained-refresh-failure.spec.ts');assert.equal(spec.expected,1);
     assert.equal(spec.env.QA_V3_INBOX_REFRESH_FAILURE_ACTIVE,'1');assert.equal(spec.env.QA_V3_INBOX_REFRESH_FAILURE_ADAPTER,adapter);
-    assert.equal(spec.requiredPngs.length,6);assert.equal(lane.trace,'off');
+    assert.equal(spec.requiredPngs.length,12);assert.equal(lane.trace,'off');
     assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,"UI-T09-07 signed populated Inbox retains its anchor on refresh failure and recovery"]])]);
   }
 });
