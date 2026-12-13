@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {workQueuesSchema} from "../../packages/contracts/src/school/work-queues";
 import {importPreviewSchema} from "../../packages/contracts/src/school/imports";
-import {directoryEntrySchema,type DirectoryTarget} from "../../packages/contracts/src/account";
+import {directoryEntrySchema,preferencesSchema,type DirectoryTarget} from "../../packages/contracts/src/account";
 import {directStaffAccountSchema} from "../../packages/contracts/src/identity";
 import {adminMonitorClass} from "../../packages/contracts/src/school/class-monitor";
 import {assignmentSchema,staffSchema} from "../../packages/contracts/src/school/assignments";
@@ -71,6 +71,23 @@ try{
     return;
   }
   const emails=Object.fromEntries(["admin","admin-two","supervisor","finance","teacher","teacher-other","dual-role","guardian-de","guardian-ar","guardian-other","guardian-race"].map(name=>[name,fixtureEmail(school.run,name)]));
+  if(["uiT0112NativeRealUIModeRetainsDirtyProfileFocus","uiT0112NativeRealExplicitThemeOverridesUiMode"]
+      .includes(process.env.QA_NATIVE_JOURNEY??"")){
+    const token=await school.bearer("guardian-de","guardian");
+    const auth={token,persona:"guardian" as const};
+    const path="/account/preferences";
+    // The account alias alone does not persist German. Prove a true saved
+    // DE preference independent of the app requesting the OS Arabic fallback.
+    const original=preferencesSchema.parse((await fixtureApi(school,path+"?locale=ar",auth)).payload.data);
+    assert.deepEqual(original,{uiLocale:"ar",correspondenceLocale:"ar",theme:"system",revision:0});
+    const desired={uiLocale:"de",correspondenceLocale:"de",theme:"system",revision:original.revision} as const;
+    const saved=preferencesSchema.parse((await fixtureApi(school,path,{...auth,method:"PATCH",
+      key:randomUUID(),body:desired,status:200})).payload.data);
+    assert.deepEqual(saved,{...desired,revision:original.revision+1});
+    const verified=preferencesSchema.parse((await fixtureApi(school,path+"?locale=ar",auth)).payload.data);
+    assert.deepEqual(verified,saved);
+    console.log("Seeded and verified one exact isolated Guardian German account preference in System theme before the Native theme journey.");
+  }
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");

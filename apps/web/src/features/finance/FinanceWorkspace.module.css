@@ -346,8 +346,14 @@
 .guardianInvoiceValues dd,.guardianInvoiceIdentity dd{margin:0;color:var(--muted);font-size:14px;text-align:end;min-inline-size:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 /* Payer fee positions retain the existing default size at the browser default
    root, but scale the actual title and exact amount with user text size. */
+.guardianInvoiceValues{container-type:inline-size}
 .guardianInvoiceValues>div{font-size:1rem;line-height:1.5}
 .guardianInvoiceValues dd{font-size:.875rem;line-height:1.5}
+/* Below the available text width, put the intact amount under its own label
+   rather than splitting ordinary words beside it. Normal-width rows are unchanged. */
+@container (inline-size < 17rem){
+  .guardianInvoiceValues>div{grid-template-columns:minmax(0,1fr);row-gap:.125em}
+}
 .guardianInvoiceValues dd strong{color:var(--ink)}
 .guardianInvoiceIdentity>div{grid-template-columns:minmax(0,1fr);gap:4px}
 .guardianInvoiceIdentity dd{text-align:start}

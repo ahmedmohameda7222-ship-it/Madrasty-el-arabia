@@ -194,7 +194,7 @@ jobs:
               V3_WEB_HEADER_SCOPE_CALENDAR_CAPTIONS_AND_RECEIPT_VOID) MODE=header-scope-calendar-captions-and-receipt-void ;;
               V3_WEB_AUTHENTIC_PROFILE_LATE_IDENTITY) MODE=profile-stale-identity-only ;;
               V3_CASE_NATIVE_CIVIL_AND_WEB_HOMEWORK_EMPTY) MODE=homework-signed-empty-only ;;
-              V3_CASE_THEME_REAL_COLD_AND_GUARDIAN_TYPE) MODE=guardian-invoice-type-only ;;
+              V3_CASE_INVOICE_STACK_AND_NATIVE_EXACT_REDS|V3_CASE_THEME_REAL_COLD_AND_GUARDIAN_TYPE) MODE=guardian-invoice-type-only ;;
               V3_WEB_CASHBOOK_AND_GUARDIAN_INVOICE_TYPE) MODE=cashbook-and-guardian-invoice-type ;;
               V3_CASE_CALENDAR_D01_AND_CIVIL_MISSING_WEB) MODE=calendar-civil-missing-web ;;
               V3_CASE_WEB_NUMERIC_THEME_STAFF_AND_NATIVE_BUSY) MODE=bounded-web-visual-and-numeric-retests ;;
