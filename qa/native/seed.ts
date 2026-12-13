@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
+import {workQueuesSchema} from "../../packages/contracts/src/school/work-queues";
 import {importPreviewSchema} from "../../packages/contracts/src/school/imports";
 import {directoryEntrySchema,type DirectoryTarget} from "../../packages/contracts/src/account";
 import {directStaffAccountSchema} from "../../packages/contracts/src/identity";
@@ -102,6 +103,30 @@ try{
     return;
   }
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0806NativeAdminWorkQueueConfirmedTotalChangesOnResume"){
+    const auth={token:admin,persona:"admin" as const};
+    const read=async()=>workQueuesSchema.parse((await fixtureApi(school,"/school/work-queues",auth)).payload.data);
+    const original=await read();
+    assert.ok(!original.setupRequired&&original.queues.find(row=>row.key==="class_assignments"&&row.state==="ready")?.count===1);
+    const ids=await school.references();
+    const staff=(await fixtureApi(school,"/school/staff",auth)).payload.data;
+    const subjects=(await fixtureApi(school,"/school/subjects",auth)).payload.data;
+    const teacher=staff.find((row:{accountId:string})=>row.accountId===ids["teacher-other"]);
+    const subject=subjects.find((row:{code:string})=>row.code==="FIQH");
+    assert.ok(teacher?.id&&subject?.id);
+    await calendarCommand("/school/classes/"+berry.id+"/assignments","kpi-complete-b-subject",{
+      staffId:teacher.id,kind:"subject",subjectId:subject.id,from:schoolClock.startsOn,untilExclusive:schoolClock.endsExclusive,
+      capabilities:["academics.plan","academics.log","academics.grade","academics.publish"],
+    });
+    const ready=await read();
+    assert.ok(!ready.setupRequired&&ready.today===original.today&&ready.asOf===ready.today);
+    assert.ok(JSON.stringify(ready.queues)===JSON.stringify(original.queues.map(row=>row.key==="class_assignments"?{...row,count:0}:row)));
+    assert.ok(ready.queues.length>0&&ready.queues.every(row=>row.state==="ready"&&row.count===0));
+    const motion=process.env.QA_NATIVE_WORKQUEUE_KPI_MOTION;
+    assert.ok(motion==="standard"||motion==="reduce");
+    await writeFile(output,JSON.stringify({emails,password:school.password,workQueueKpi:{date:ready.today,motion}}),{flag:"wx",mode:0o600});
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0609NativeBankRequiresCurrentPasswordForExactChange"){
     const path="/finance/bank";
     const auth={token:admin,persona:"admin" as const};

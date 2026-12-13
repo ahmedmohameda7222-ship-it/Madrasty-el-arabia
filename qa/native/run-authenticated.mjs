@@ -10,6 +10,7 @@ import {get} from "node:https";
 import {setTimeout as delay} from "node:timers/promises";
 import {productionBindings,productionOrigin as webOrigin} from "../performance/production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "../performance/production-transport.mjs";
+import {connectWorkQueueKpiAuthority,createWorkQueueKpiGate,workQueueKpiMarkers,workQueueKpiFile} from "./workqueue-kpi-authority.mjs";
 import {selectedJourneys,verifyNativeXml,verifyNativeInstrumentation,screenshotMinimums,optionalNativeJourneys,nativeTestClass} from "./native-shards.mjs";
 import {createG5PreflightGuard,g5Method,runG5InstalledPreflight,startG5Apks} from "./g5-preflight-host.mjs";
 import {checkWebResult} from "../ci/web-result.mjs";
@@ -129,6 +130,16 @@ assert.equal(reportRevocation,direct&&process.env.QA_NATIVE_JOURNEY===optionalNa
 const qaShell=(script)=>new Promise((resolve,reject)=>{
   execFile("adb",["shell","-T","run-as de.madrasty.app.nativeqa sh -c '"+script+"'"],{timeout:3000},(error)=>error?reject(error):resolve());
 });
+const nativeWorkQueueKpi=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.adminWorkQueueKpi;
+const workQueueMotion=process.env.QA_NATIVE_WORKQUEUE_KPI_MOTION??"";
+assert.ok(nativeWorkQueueKpi?["standard","reduce"].includes(workQueueMotion):workQueueMotion==="",
+  "Only the isolated Native WorkQueue KPI permits a selected motion arm");
+const workQueueKpi=nativeWorkQueueKpi?createWorkQueueKpiGate({
+  marker:stage=>qaShell("test -f "+workQueueKpiFile(stage)).then(()=>true,()=>false),
+  touch:stage=>qaShell("touch "+workQueueKpiFile(stage)),
+  connect:()=>bindWorkQueueKpi(),
+}):undefined;
+let bindWorkQueueKpi;
 const reportStages=["armed","old-ready","revoked","first","first-read","release","retry","retry-read","finished"];
 const contactTextRetry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.contactTextRetry;
 const homeworkCreate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.homeworkCreateRetry;
@@ -1120,6 +1131,7 @@ try{
     isolatedAttendanceRowsIdentity:attendanceSaveGate,
     isolatedGradeBulkIdentity:gradeBulkRetry?gradeSaveGate:undefined,
     isolatedReceiptUnapplyIdentity:(receiptUnapply||receiptVoid)?receiptRefundGate:undefined,
+    ...(workQueueKpi?{beforeForward:workQueueKpi.beforeForward,observeStatus:workQueueKpi.observeStatus}:{}),
     observeReceiptIdentity:paymentRetryGate?.observeIdentity});
   await listen(webProxy,4301);
   let ready=false;
@@ -1474,13 +1486,47 @@ try{
     }
     disclosureWatch=homeworkDisclosure||invoiceHistoryDisclosure;
     calendarWatch=calendarInline||calendarDayAction;
-    const raw=await instrument(selector);
+    let raw,workQueueKpiTraffic;
+    if(workQueueKpi){
+      const fixture=JSON.parse(readFileSync(fixturePath,"utf8"));
+      assert.equal(fixture.workQueueKpi?.motion,workQueueMotion);
+      bindWorkQueueKpi=()=>connectWorkQueueKpiAuthority({
+        ca,run:checked.QA_RUN_ID,password:checked.QA_SEED_PASSWORD,publishableKey:status.PUBLISHABLE_KEY,date:fixture.workQueueKpi?.date,
+      });
+      await qaShell("rm -f "+workQueueKpiMarkers.map(workQueueKpiFile).join(" "));
+      const setting=["shell","settings"],key="animator_duration_scale";
+      const before=command("adb",[...setting,"get","global",key]);
+      assert.match(before,/^(?:null|[0-9]+(?:[.][0-9]+)?)$/);
+      try{
+        const expected=workQueueMotion==="reduce"?"0.0":"1.0";
+        command("adb",[...setting,"put","global",key,expected]);
+        assert.equal(command("adb",[...setting,"get","global",key]),expected);
+        workQueueKpi.arm();
+        const settled=await Promise.allSettled([instrument(selector),workQueueKpi.coordinate()]);
+        if(settled[1].status==="rejected")throw settled[1].reason;
+        if(settled[0].status==="rejected")throw settled[0].reason;
+        raw=settled[0].value;workQueueKpiTraffic=settled[1].value;
+      }finally{
+        command("adb",[...setting,before==="null"?"delete":"put","global",key,...(before==="null"?[]:[before])]);
+      }
+    }else raw=await instrument(selector);
     if(paymentRetryGate)console.log("Native payment retry delivery stages: "+JSON.stringify(paymentRetryGate.diagnostic()));
     // Report only source locations from failed instrumentation, not exception
     // messages, UI trees, raw fixture values, or the full output stream.
     let xml;
     try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
+      if(workQueueKpi){
+        const encoded=command("adb",["exec-out","run-as","de.madrasty.app.nativeqa","cat",workQueueKpiFile("finished")]);
+        assert.ok(encoded.length<1024);
+        const witness=JSON.parse(encoded);
+        assert.deepEqual(Object.keys(witness).sort(),["changedSemanticFrames","motion","physicalDevice","pixelOrCompositorMotionMeasured","unchangedSemanticFrames","widthDp"]);
+        assert.deepEqual([witness.widthDp,witness.motion,witness.physicalDevice,witness.pixelOrCompositorMotionMeasured],[width,workQueueMotion,false,false]);
+        for(const count of [witness.changedSemanticFrames,witness.unchangedSemanticFrames])assert.ok(Number.isSafeInteger(count)&&count>=2);
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/admin-workqueue-kpi-"+workQueueMotion+".json",
+          JSON.stringify({candidate:process.env.GITHUB_SHA,caseId:"UI-T08-06",owner:"AK-077",...witness,...workQueueKpiTraffic}));
+      }
       pendingGate?.verifyCompleted();
       microphoneOsDenialGate?.verifyCompleted();
       if(homeworkDisclosure||invoiceHistoryDisclosure)assert.equal(disclosureWrites,0,"Scoped read-only disclosure triggered a domain write");

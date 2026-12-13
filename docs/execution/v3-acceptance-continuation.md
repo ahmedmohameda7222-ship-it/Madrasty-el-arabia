@@ -708,3 +708,7 @@ The actual Attendance draft, individual Gradebook and bulk Gradebook save owners
 
 ### A390 G5 stock trace retry after QA APK compile recovery
 - The previous exact run at `5529f4d` stopped while compiling the test APK, before the stock stdin/designated trace-directory path could be exercised. Retry only that A390 capability lane after the test sources compile; do not rerun raw trials or infer presented frames from a successful transport.
+
+### Civil-date Web witnesses and Native WorkQueue semantic characterization
+- UI-T10-04 Web civil date evidence: WA `d32d61e/49046698031/150865788300/16647741144`; WI `d1c8675/49047943703/150869862753/16648421254` and WD `150869862751/16647773425`. Both newer archives match their official SHA-256, one exact selected/passed test each, and the localized signed browser samples record unchanged independent authority and no clock or time-zone override. Existing WA is not replayed. A directly equivalent Android civil presentation witness remains separate.
+- UI-T08-06 native scope: exercise the actual Admin Home and two real resumes of the same installed Activity using the isolated emulator animator setting at 1× and 0×. The separately signed host creates exactly one uncommitted synthetic import to produce a real zero→one transition, verifies the same unchanged follow-up count, and permits the actual loading surface. The UI test inspects exposed semantics, not compositor pixels or an animation that is absent from the source; motion compliance and full-case qualification cannot inherit a semantic pass.
