@@ -1,5 +1,5 @@
-import {randomUUID} from "node:crypto";
-import {mkdir} from "node:fs/promises";
+import {createHash,randomUUID} from "node:crypto";
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
 import {threadReceipt,threadSummary} from "../../packages/contracts/src/comms/threads";
 import {schoolFixtures} from "../fixtures/school";
@@ -115,7 +115,8 @@ for(const lang of [
         contentType:"application/json",
       });
       await mkdir("qa-artifacts/ui-after",{recursive:true});
-      await page.screenshot({path:`qa-artifacts/ui-after/inbox-menu-edge-${adapter}-${lang.locale}.png`,animations:"disabled"});
+      const imagePath=`qa-artifacts/ui-after/inbox-menu-edge-${adapter}-${lang.locale}.png`;
+      const png=await page.screenshot({path:imagePath,animations:"disabled"});
 
       // Escape confirms the same visible origin receives focus again, then
       // use the existing permitted Mute action (not the older Pin probe).
@@ -136,6 +137,12 @@ for(const lang of [
       const rows=threadSummary.array().parse((await fixtureApi(school,"/threads?limit=25&includeEmpty=false",auth)).payload.data);
       expect(rows.find(item=>item.id===threadId)).toMatchObject({muted:true,pinned:false,archived:false});
       await expect(page).toHaveURL(baseline);
+      await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+      await writeFile(`qa-artifacts/ui-manifests/inbox-menu-edge-${adapter}-${lang.locale}.json`,JSON.stringify({
+        caseId:"UI-T07-05",owner:"WF-026",candidate:process.env.GITHUB_SHA??null,adapter,locale:lang.locale,
+        above,below,layout,returnedFocus:true,signedMuteOnly:true,writes:1,
+        screenshots:[{path:imagePath,sha256:createHash("sha256").update(png).digest("hex")}],
+      }));
     }finally{await school.close();}
   });
 }

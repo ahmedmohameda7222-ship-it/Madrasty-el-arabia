@@ -1118,7 +1118,17 @@ try{
         const resultFile=join(root,"isolated-voice-result.json");
         voiceArgs.push("--trace=off","--reporter=line,./qa/ci/web-evidence-reporter.mjs","--retries=0",
           "--grep",playback?"UI-T11-09 signed known-duration voice can pause, seek and render real playback progression$":expiry?"expired session hides active voice upload before release$":discard?"explicitly discards an active signed voice upload without sending$":"controlled microphone PCM preview pauses, resumes, plays and discards$");
-        await run("pnpm",voiceArgs,{...voiceEnv,QA_WEB_RESULT_FILE:resultFile});
+        try{
+          await run("pnpm",voiceArgs,{...voiceEnv,QA_WEB_RESULT_FILE:resultFile});
+        }finally{
+          if(playback&&browser==="webkit"&&process.env.QA_V3_WI_COMPARE_STARTUP==="1"){
+            try{
+              await run("pnpm",["qa:web","--project=webkit","--output",output+"-observer-diagnostic",
+                "ui-signed-voice-playback.spec.ts","--trace=off","--reporter=line","--retries=0",
+                "--grep","WI signed original playback startup observer A/B diagnostic only$"],voiceEnv);
+            }catch{console.error("WI standalone observer comparison did not complete");}
+          }
+        }
         const voice=JSON.parse(readFileSync(resultFile,"utf8"));
         const voiceLock=playback?"../ci/trusted-voice-playback-lock.json":expiry?"../ci/trusted-voice-expiry-lock.json":discard?"../ci/trusted-voice-discard-lock.json":"../ci/trusted-voice-delivery-lock.json";
         const identity=JSON.parse(readFileSync(new URL(voiceLock,import.meta.url),"utf8"))[browser];
@@ -1972,6 +1982,23 @@ try{
           digests.add(createHash("sha256").update(png).digest("hex"));
         }
         assert.equal(digests.size,3,"Native Gradebook pending, rejected and confirmed rasters must all be distinct");
+      }
+      if(attendanceSaveGate||gradeSaveGate){
+        const mode=attendanceSaveGate?"attendance":gradeBulkRetry?"grade-bulk":"grade-individual";
+        const stem=attendanceSaveGate?"teacher-de-attendance-save-retry-":gradeBulkRetry?"teacher-de-grade-bulk-retry-":"teacher-de-grade-save-retry-";
+        const phases=attendanceSaveGate?["held","queued","committed-held","confirmed"]:gradeBulkRetry?["held","rejected","committed-held","confirmed"]:["held","rejected","confirmed"];
+        const shots=phases.map(phase=>{
+          const name="qa-artifacts/native-account/"+stem+phase+".png",png=readFileSync(name);
+          assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688);
+          return {path:name,sha256:createHash("sha256").update(png).digest("hex")};
+        });
+        // The signed provider/delivery gate, authority and resulting exact journey
+        // have already passed above. This totals only that tested owner and row.
+        writeFileSync("qa-artifacts/native-account/"+mode+"-retry-proof.json",JSON.stringify({
+          caseId:"UI-T05-03",candidate:process.env.GITHUB_SHA??null,fixture:checked.QA_RUN_ID,widthDp:width,method:selected[0],mode,
+          attempts:2,rejectedBeforeProvider:true,signedCommitBeforeUiDelivery:true,actualDeliveredSuccess:true,
+          providerStatuses:[200],exactOneChangedRow:true,untouchedSibling:true,shots,
+        }));
       }
       if(selected.includes(optionalNativeJourneys.guardianBrowseAnchor))for(const stage of ["before","after"]){
         const png=readFileSync(join("qa-artifacts/native-account","guardian-de-browse-anchor-"+stage+".png"));

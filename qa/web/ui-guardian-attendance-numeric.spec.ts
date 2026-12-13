@@ -1,8 +1,9 @@
 import {randomUUID} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test} from "@playwright/test";
-import {attendanceCancellationSchema,familyAttendanceHistory} from "../../packages/contracts/src/attendance/history";
+import {familyAttendanceHistory} from "../../packages/contracts/src/attendance/history";
 import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
+import {dayExceptionSchema} from "../../packages/contracts/src/school/calendar";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolClock} from "../fixtures/clock";
 import {schoolFixtures} from "../fixtures/school";
@@ -35,11 +36,19 @@ test("UI-T12-13 signed Guardian Attendance excludes real cancelled days and dist
     expect(from>=year.startsOn&&to<year.endsExclusive,"isolated enrollment must cover four actual school dates").toBe(true);
     const child=ids.ahmed, history="/children/"+child+"/attendance";
     const planned=[
-      {day:from,mark:"present",status:"present",cancelled:false},
-      {day:shift(from,1),mark:"late",status:"late",cancelled:false},
-      {day:shift(from,2),mark:"absent_unexcused",status:"absent_unexcused",cancelled:false},
-      {day:to,mark:"present",status:null,cancelled:true},
+      {day:from,mark:"present",status:"present"},
+      {day:shift(from,1),mark:"late",status:"late"},
+      {day:shift(from,2),mark:"absent_unexcused",status:"absent_unexcused"},
     ] as const;
+    // Current policy intentionally forbids retroactively cancelling an approved
+    // sheet. Create a real calendar closure before any sheet for that class/day.
+    const closure=dayExceptionSchema.parse((await fixtureApi(school,"/school/years/"+year.id+"/days/"+to,{
+      ...admin,key:randomUUID(),method:"PUT",body:{classId:apple.id,teaching:false,reason:"QA synthetic calendar closure",revision:0},
+    })).payload.data);
+    expect(closure).toMatchObject({classId:apple.id,schoolDate:to,teaching:false});
+    const closedDay="/attendance/classes/"+apple.id+"/days/"+to;
+    const unstarted=attendanceSheetSchema.parse((await fixtureApi(school,closedDay,teacher)).payload.data);
+    expect(unstarted).toMatchObject({teachingDay:false,state:"unstarted"});
     for(const entry of planned){
       const path="/attendance/classes/"+apple.id+"/days/"+entry.day;
       const opened=attendanceSheetSchema.parse((await fixtureApi(school,path+"/open",{
@@ -58,12 +67,6 @@ test("UI-T12-13 signed Guardian Attendance excludes real cancelled days and dist
       })).payload.data);
       expect(approved.state).toBe("approved");
       expect(approved.rows.find(row=>row.studentId===child)?.status).toBe(entry.mark);
-      if(entry.cancelled){
-        const cancelled=attendanceCancellationSchema.parse((await fixtureApi(school,sheet+"/cancel-for-calendar",{
-          ...admin,key:randomUUID(),method:"POST",body:{approvalRevision:approved.approvalRevision,reason:"QA synthetic school day cancellation"},
-        })).payload.data);
-        expect(cancelled).toMatchObject({classId:apple.id,schoolDate:entry.day,calendarCancelled:true});
-      }
     }
     const query="from="+from+"&to="+to;
     const read=async(status="")=>familyAttendanceHistory.parse((await fixtureApi(school,history+"?limit=30&"+query+
@@ -73,7 +76,8 @@ test("UI-T12-13 signed Guardian Attendance excludes real cancelled days and dist
     expect(baseline.summary).toEqual(counts);
     expect(baseline.ownPreliminary).toEqual([]);
     expect(baseline.entries.map(row=>({day:row.schoolDate,status:row.status,cancelled:row.cancelled})))
-      .toEqual([...planned].reverse().map(({day,status,cancelled})=>({day,status,cancelled})));
+      .toEqual([...planned].reverse().map(({day,status})=>({day,status,cancelled:false})));
+    expect(baseline.entries.some(row=>row.schoolDate===to)).toBe(false);
     expect(baseline.entries.every(row=>row.studentId===child&&row.classId===apple.id)).toBe(true);
     const absent=await read("absent_unexcused");
     expect(absent.summary).toEqual(counts);
@@ -136,8 +140,8 @@ test("UI-T12-13 signed Guardian Attendance excludes real cancelled days and dist
         }
         await exactSummary();
         const allRows=historyList.locator("li.timetable-day");
-        await expect(allRows).toHaveCount(4);
-        await expect(allRows.getByText(t.cancelled,{exact:true})).toHaveCount(1);
+        await expect(allRows).toHaveCount(3);
+        await expect(allRows.getByText(t.cancelled,{exact:true})).toHaveCount(0);
         await main.locator(".attendance-summary").screenshot({path:stem+"-confirmed.png",animations:"disabled"});
         const filter=countLabel.getByRole("button").filter({hasText:t.absent_unexcused});
         const changed=page.waitForResponse(r=>{
@@ -157,13 +161,14 @@ test("UI-T12-13 signed Guardian Attendance excludes real cancelled days and dist
         expect(writes).toBe(0);
         expect(await read()).toEqual(baseline);
         observations.push({locale,held,expectedRatio,confirmedDays:3,counts:{present:1,late:1,absent_unexcused:1,absent_excused:0},
-          cancelledRows:1,filteredRows:1,filteredRatioUnchanged:true,writeAttempts:writes});
+          calendarClosureExcluded:true,historicalCancelledApprovedRowsCovered:false,
+          filteredRows:1,filteredRatioUnchanged:true,writeAttempts:writes});
       }finally{open=true;release();await ctx.close();}
     }
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
     await writeFile("qa-artifacts/ui-manifests/guardian-attendance-numeric-"+adapter+".json",JSON.stringify({
       caseId:"UI-T12-13",owner:"WF-011",profile:adapter,width:320,
-      fixture:"signed-guardian-three-confirmed-one-calendar-cancelled",observations,
+      fixture:"signed-guardian-three-confirmed-one-calendar-closed-without-sheet",observations,
     }));
   }finally{await school.close();}
 });

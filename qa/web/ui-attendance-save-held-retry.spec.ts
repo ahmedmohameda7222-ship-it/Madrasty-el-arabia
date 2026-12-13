@@ -1,5 +1,5 @@
-import {randomUUID} from "node:crypto";
-import {mkdir} from "node:fs/promises";
+import {createHash,randomUUID} from "node:crypto";
+import {mkdir,writeFile} from "node:fs/promises";
 import {expect,test,type Request} from "@playwright/test";
 import {attendanceChanges,attendanceEditInput,attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
 import {setUpCalendar} from "../fixtures/calendar";
@@ -98,9 +98,12 @@ test("UI-T05-03 actual Attendance Save retains the staged row after a recoverabl
       if(adapter==="web")await control.click();else await control.tap();
     };
     await mkdir("qa-artifacts/ui-after",{recursive:true});
-    const capture=(phase:string)=>sheet.screenshot({
-      path:`qa-artifacts/ui-after/attendance-save-retry-${adapter}-${phase}.png`,animations:"disabled",timeout:8000,
-    });
+    const shots:{path:string;sha256:string}[]=[];
+    const capture=async (phase:string)=>{
+      const path=`qa-artifacts/ui-after/attendance-save-retry-${adapter}-${phase}.png`;
+      const png=await sheet.screenshot({path,animations:"disabled",timeout:8000});
+      shots.push({path,sha256:createHash("sha256").update(png).digest("hex")});
+    };
     async function tapWhileDisabled(){
       await expect(save).toBeDisabled();
       await expect(save).toHaveAttribute("aria-busy","true");
@@ -180,6 +183,13 @@ test("UI-T05-03 actual Attendance Save retains the staged row after a recoverabl
     expect(attempts).toHaveLength(2);
     expect(providerStatuses).toEqual([200]);
     expect(extraWrites).toBe(0);
+    await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    await writeFile("qa-artifacts/ui-manifests/attendance-save-retry-"+adapter+".json",JSON.stringify({
+      caseId:"UI-T05-03",owner:"WF-013",mode:"opened-attendance-row-save",candidate:process.env.GITHUB_SHA??null,fixture:school.run,adapter,
+      browserRejectionStatus:429,expectedRetryIdentity:"new-key-for-definite-429-identical-row-revision-value",
+      attempts:attempts.length,changedExactlyOneRow:true,stagedValueRetained:true,providerStatuses,extraWrites,
+      signedCommitBeforeUiDelivery:true,shots,
+    }));
   }finally{
     rejectFirst.release();
     deliverRetry.release();

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {checkCandidateEvidence,verifyJobResults} from './final-evidence.mjs';
+import {closeCurrentAcademicWriteRetries} from './evidence-academic-write-retries-final.mjs';
+import {closeCurrentPopupOrigins} from './evidence-popup-origins-final.mjs';
 import {closeCurrentRevocationRecovery} from './evidence-revocation-recovery-final.mjs';
 import {closeCurrentScope} from './evidence-scope-closure.mjs';
 import {closeCurrentFinance} from './evidence-finance-closure.mjs';
@@ -134,6 +136,16 @@ if(process.env.QA_FINAL_CURRENT_PUBLICATION_RETRY==='1'){
 if(process.env.QA_FINAL_CURRENT_REVOCATION_RECOVERY==='1'){
   assert.equal(process.argv[2],'require','historical report cannot query current forbidden/expired proof');
   addCurrent(await closeCurrentRevocationRecovery({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
+}
+if(process.env.QA_FINAL_CURRENT_ACADEMIC_RETRIES==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current Attendance and Gradebook retry proof');
+  addCurrent(await closeCurrentAcademicWriteRetries({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
+}
+if(process.env.QA_FINAL_CURRENT_POPUP_ORIGINS==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current contextual popup proof');
+  addCurrent(await closeCurrentPopupOrigins({candidate,branch:process.env.GITHUB_REF_NAME,
     runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
 }
 const result=checkCandidateEvidence({candidate,inventory,records,

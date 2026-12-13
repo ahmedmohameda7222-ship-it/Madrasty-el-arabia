@@ -156,7 +156,7 @@ test("UI-T05-03 signed individual Gradebook Save recovers the same draft and con
     expect({attempts:identities.length,rejected,delivered,extra}).toEqual({attempts:2,rejected:1,delivered:1,extra:0});
     await shot("confirmed");
     await writeFile("qa-artifacts/ui-manifests/grade-individual-retry-"+adapter+".json",JSON.stringify({
-      caseId:"UI-T05-03",owner:"WF-007",mode:"individual-grade-only",candidate:process.env.GITHUB_SHA??null,adapter,
+      caseId:"UI-T05-03",owner:"WF-007",mode:"individual-grade-only",candidate:process.env.GITHUB_SHA??null,fixture:school.run,adapter,
       exactIdentityRetry:true,rejectedBeforeProvider:true,signedCommitBeforeUiDelivery:true,samePupilScope:true,
       changedExactlyOneRow:true,beforeConfirmedScore:null,afterConfirmedScore:7,providerStatuses:provider,shots,
     }));

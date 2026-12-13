@@ -41,13 +41,17 @@ test("UI-T12-11 signed Calendar captions and visible weekday labels stay readabl
         const t=labels[locale];
         await ctx.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:admin,url:localOrigin,
           httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:"madrasty-ui-locale",value:locale,url:localOrigin}]);
-        let writes=0,providerYearReads=0;
+        let writes=0;
         await ctx.route(u=>u.origin===localOrigin&&u.pathname.startsWith("/api/v1/school/"),async route=>{
           if(!["GET","HEAD","OPTIONS"].includes(route.request().method())){writes++;await route.abort("failed");return;}
-          if(new URL(route.request().url()).pathname==="/api/v1/school/years"&&route.request().headers()["x-school-persona"]==="admin")providerYearReads++;
           await route.continue();
         });
         const page=await ctx.newPage();
+        const signedYear=page.waitForResponse(response=>{
+          const u=new URL(response.url());
+          return u.origin===localOrigin&&u.pathname==="/api/v1/school/years"&&
+            response.request().method()==="GET"&&response.status()===200;
+        });
         expect((await page.goto("/"+locale+"/school/more/calendar",{waitUntil:"domcontentloaded"}))?.status()).toBe(200);
         const shell=page.locator(".school-shell"),heading=shell.getByRole("heading",{level:1,name:t.title,exact:true});
         await expect(shell).toHaveAttribute("data-platform",adapter);
@@ -61,7 +65,10 @@ test("UI-T12-11 signed Calendar captions and visible weekday labels stay readabl
         const date=shell.locator('label[class*="calendarDateFallback"]').getByLabel(t.date,{exact:true});
         await expect(top).toBeVisible();
         await expect(detail).toBeVisible();
-        await expect.poll(()=>providerYearReads).toBeGreaterThan(0);
+        // This read is cookie-authorized through the real signed Admin
+        // workspace; Calendar does not attach a persona header to this GET.
+        const loadedYears=(await (await signedYear).json()).data;
+        expect(Array.isArray(loadedYears)&&loadedYears.some((row:{id:string})=>row.id===year.id)).toBe(true);
         const capture=async(tag:string,active:Locator)=>{
           const path="qa-artifacts/ui-after/calendar-captions-"+adapter+"-"+locale+"-"+tag+".png";
           const bytes=await active.screenshot({path,animations:"disabled",timeout:8_000});

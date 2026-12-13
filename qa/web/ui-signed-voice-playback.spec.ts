@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from "node:crypto";
 import {open,rename,writeFile} from "node:fs/promises";
-import {expect,test,type Request as BrowserRequest} from "@playwright/test";
+import {expect,test,type Browser,type TestInfo,type Request as BrowserRequest} from "@playwright/test";
 import {chatMessage,deliveryAckInput,deliveryAckReceipt,threadReaderState} from "../../packages/contracts/src/comms/messages";
 import {mediaUploadGrant,mediaUploadState} from "../../packages/contracts/src/comms/chatMedia";
 import {setUpCalendar} from "../fixtures/calendar";
@@ -36,8 +36,8 @@ function pcm(){
   return raw;
 }
 
-test("UI-T11-09 signed known-duration voice can pause, seek and render real playback progression",async({browser,browserName},info)=>{
-  test.setTimeout(150_000);
+async function signedVoice({browser,browserName}:{browser:Browser;browserName:string},info:TestInfo,compareStartup=false){
+  test.setTimeout(compareStartup?230_000:150_000);
   expect(["web","android","ios"]).toContain(adapter);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   expect(localOrigin).toBe("http://127.0.0.1:4300");
@@ -208,7 +208,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
     }
     const observations=[];
     let actualTouchPlayingFailed=false;
-    async function checkLocale(locale:"de"|"ar",inputDiagnostic?:"mouse"|"touch"|"direct-node"|"fresh-clone"|"app-capture"|"wave-delay"|"wave-immediate"){
+    async function checkLocale(locale:"de"|"ar",inputDiagnostic?:"mouse"|"touch"|"direct-node"|"fresh-clone"|"app-capture"|"wave-delay"|"wave-immediate",startup?:"heavy"|"passive"){
       const ctx=await browser.newContext({...browserOptionsFor(adapter),baseURL:localOrigin,serviceWorkers:"block"});
       let writes=0,successfulMediaReads=0,allowedAckRequests=0,successfulAcks=0,ackFailures=0;
       const unexpectedWrites:string[]=[];
@@ -414,6 +414,44 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           }
           return; // diagnostics can never produce a passed locale or acceptance manifest
         }
+        const passiveStartup=adapter==="ios"&&(startup?startup==="passive":
+          !inputDiagnostic&&process.env.QA_V3_WI_PASSIVE_STARTUP==="1");
+        if(passiveStartup||startup){
+          expect(successfulMediaReads).toBe(0);
+          expect(await audio.evaluate(node=>{
+            const el=node as HTMLAudioElement;
+            return el.paused&&el.readyState===0;
+          })).toBe(true);
+          await play.evaluate((button,usePassive)=>{
+            const original=button.closest(".chat-voice-preview")!.querySelector("audio")!;
+            const proof={tap:false,click:false};
+            button.addEventListener("touchstart",event=>{proof.tap=event.isTrusted;},{passive:true,capture:true,once:true});
+            button.addEventListener("click",event=>{proof.click=event.isTrusted;},{passive:true,capture:true,once:true});
+            Reflect.set(window,"__qaVoiceStartupProof",proof);
+            if(!usePassive)return;
+            type Outcome="progress"|"ended"|"error"|"timed-out";
+            let settled=false,resolve!:(outcome:Outcome)=>void;
+            const threshold=new Promise<Outcome>(done=>{resolve=done;});
+            const stop=(outcome:Outcome)=>{
+              if(settled)return;
+              settled=true;
+              original.removeEventListener("timeupdate",tick);
+              original.removeEventListener("ended",ended);
+              original.removeEventListener("error",failed);
+              resolve(outcome);
+            };
+            function tick(){if(original.currentTime>=.7)stop("progress");}
+            function ended(){stop("ended");}
+            function failed(){stop("error");}
+            original.addEventListener("timeupdate",tick,{passive:true});
+            original.addEventListener("ended",ended,{once:true});
+            original.addEventListener("error",failed,{once:true});
+            Reflect.set(window,"__qaVoiceStartupGate",(ms:number)=>new Promise<Outcome>(done=>{
+              const timer=window.setTimeout(()=>stop("timed-out"),ms);
+              void threshold.then(outcome=>{window.clearTimeout(timer);done(outcome);});
+            }));
+          },passiveStartup);
+        }
         const readEvents=async()=>await page.evaluate(()=>
           Reflect.get(window,"__qaSignedVoiceSeekEvents") as {inputs:number;trusted:number;last:number|null;seeking:number;seeked:number;loads:number;emptied:number;sameElement:boolean});
         await player.evaluate((panel,wi)=>{
@@ -463,7 +501,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           audio.addEventListener("seeking",()=>{events.seeking++;});
           audio.addEventListener("seeked",()=>{events.seeked++;});
           Reflect.set(window,"__qaSignedVoiceSeekEvents",events);
-        },adapter==="ios");
+        },adapter==="ios"&&!passiveStartup);
         type Sample={t:number;actual:number;duration:number;position:number;max:number;said:string;label:string;
           paused:boolean;seeking:boolean;seekableEnd:number;bufferedEnd:number;networkState:number;readyState:number;ended:boolean;mediaError:number|null;bars:number;lit:number;muted:number;low:number;high:number;playedStyle:boolean};
         const sample=():Promise<Sample>=>player.evaluate(panel=>{
@@ -488,16 +526,24 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
             s.said===time&&s.label===time&&s.bars===40&&Math.abs(s.lit-expected)<=1&&s.lit+s.muted===40&&
             s.high>s.low*3&&s.playedStyle;
         }
-        const readPhase=async(phase:string,predicate:(s:Sample)=>boolean)=>{
+        const readPhase=async(phase:string,predicate:(s:Sample)=>boolean,startupDeadline?:number)=>{
           let result:Sample|undefined;
           try{
+            if(startupDeadline!==undefined){
+              const until=startupDeadline-Date.now();
+              const gate=until>0?await page.evaluate(ms=>Reflect.get(window,"__qaVoiceStartupGate")(ms),until):"timed-out";
+              if(gate!=="progress"){
+                result=await sample();
+                expect(gate,"Exact original signed audio must genuinely reach the existing playing threshold").toBe("progress");
+              }
+            }
             await expect.poll(async()=>{result=await sample();return agrees(result)&&predicate(result);},
-              {timeout:8_000,intervals:[50,100,150]}).toBe(true);
+              {timeout:startupDeadline===undefined?8_000:Math.max(1,startupDeadline-Date.now()),intervals:[50,100,150]}).toBe(true);
           }catch(error){
-            console.error("Signed voice phase "+locale+"/"+(inputDiagnostic?"fresh-"+inputDiagnostic+"/":"primary/")+phase+": "+JSON.stringify({
+            console.error("Signed voice phase "+locale+"/"+(startup?"observer-"+startup+"/":inputDiagnostic?"fresh-"+inputDiagnostic+"/":"primary/")+phase+": "+JSON.stringify({
               state:result,events:await readEvents(),mediaResponses,mediaRequestsFailed,unexpectedWrites:unexpectedWrites.slice(0,5),allowedAckRequests,successfulAcks,ackFailures,
             }));
-            if(adapter==="ios"&&phase==="playing"&&!inputDiagnostic&&!firstPartyOnly){
+            if(adapter==="ios"&&phase==="playing"&&!startup&&!passiveStartup&&!inputDiagnostic&&!firstPartyOnly){
               actualTouchPlayingFailed=true;
               await setWirePhase(locale+"-controls");
               await compareWebKitInApp(page,playerSelector).catch(()=>{});
@@ -519,7 +565,11 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           s.lit===Math.ceil(s.bars*s.actual/seconds);
         const activate=async(control:typeof play)=>adapter==="web"||inputDiagnostic==="mouse"?await control.click():await control.tap();
         await activate(play);
-        const running=await readPhase("playing",s=>!s.paused&&s.actual>=.7&&s.actual<2.8);
+        const running=await readPhase("playing",s=>!s.paused&&s.actual>=.7&&s.actual<2.8,passiveStartup?Date.now()+8_000:undefined);
+        if(startup||passiveStartup)expect(await page.evaluate(()=>Reflect.get(window,"__qaVoiceStartupProof"))).toEqual({tap:true,click:true});
+        if(startup)console.error("WI signed observer startup "+locale+"/"+startup+": "+JSON.stringify({
+          duration:running.duration,actual:running.actual,ready:running.readyState,ended:running.ended,
+        }));
         if(inputDiagnostic){
           const native=await page.evaluate(()=>Reflect.get(window,"__qaWiAppAudioTrace")?.entries??[]);
           expect(native.some((entry:{event:string})=>entry.event==="pointerdown:trusted:"+inputDiagnostic||(inputDiagnostic==="touch"&&entry.event==="trusted-touchstart"))).toBe(true);
@@ -542,7 +592,7 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
         expect(still.t-paused.t).toBeGreaterThanOrEqual(250);
         expect(Math.abs(still.actual-paused.actual)).toBeLessThan(.035);
         expect(still.lit).toBe(paused.lit);
-        const shot=async(stage:string)=>player.screenshot({
+        const shot=async(stage:string)=>startup?undefined:player.screenshot({
           path:info.outputPath("signed-voice-"+adapter+"-"+locale+"-"+stage+".png"),animations:"disabled",
         });
         await shot("paused");
@@ -595,6 +645,20 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
           idempotentDeliveryAcks:successfulAcks,trustedSeek:true});
       }finally{await ctx.close();}
     }
+    if(compareStartup){
+      for(const [locale,order] of [["de",["heavy","passive"]],["ar",["passive","heavy"]]] as const){
+        for(const mode of order){
+          try{
+            await checkLocale(locale,undefined,mode);
+            console.error("WI signed observer A/B "+locale+"/"+mode+": full strict journey passed (diagnostic only)");
+          }catch(error){
+            console.error("WI signed observer A/B "+locale+"/"+mode+": strict journey not verified ("+
+              (error instanceof Error?error.name:"unknown")+")");
+          }
+        }
+      }
+      return; // diagnostics are never an acceptance screenshot or manifest producer.
+    }
     for(const locale of ["de","ar"] as const){
       try{await checkLocale(locale);}
       catch(originalFailure){
@@ -638,4 +702,10 @@ test("UI-T11-09 signed known-duration voice can pause, seek and render real play
       fixturePcmSha256:hash(raw),browserName,recordingExercised:false,physicalDevice:false,observations,
     }));
   }finally{await school.close();}
+}
+test("UI-T11-09 signed known-duration voice can pause, seek and render real playback progression",
+  async({browser,browserName},info)=>signedVoice({browser,browserName},info));
+test("WI signed original playback startup observer A/B diagnostic only",async({browser,browserName},info)=>{
+  test.skip(adapter!=="ios"||process.env.QA_V3_WI_COMPARE_STARTUP!=="1");
+  await signedVoice({browser,browserName},info,true);
 });
