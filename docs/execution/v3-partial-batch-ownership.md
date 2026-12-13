@@ -106,3 +106,5 @@ This is a routing index of the 46 remaining partial cases, not a result promotio
 - Verified all three square Calendar Close regressions (1c13cc9/49066055208); WA/WI Inbox and WI Family signed exact passes independently inspected. Actual WA Family payer height 44 vs 48 is a scoped visual RED; V3_WEB_FAMILY_PAYER_TARGET_WA corrects only the Android Web min target and replays its exact original lane. No green sibling replay. Keep Native 49066575048 running independently.
 
 - Verified all six Web T02-09 sibling lanes (including WA corrected 48px and both WD lanes); exact archives and captures recorded in continuation. Native 49066575048 shared compile passed; four real runtime lanes still pending. T02-09 stays partial, 33/130 unchanged.
+
+- Native 49066575048: all four RED (Inbox unmerged localized matcher, Family target size). Test-only diagnostic retry uses prior proven merged action matcher and reports numeric dp bounds while retaining all assertions; no Web rerun and no case promotion.

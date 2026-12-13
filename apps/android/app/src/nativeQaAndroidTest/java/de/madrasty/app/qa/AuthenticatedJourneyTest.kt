@@ -402,10 +402,12 @@ class AuthenticatedJourneyTest {
                 compose.runOnIdle{language.value=locale}
                 phase="targets-"+locale
                 val row=node(primaryMatcher,true).assertIsEnabled()
-                val action=node(actionMatcher and hasContentDescription(labels[0]),true).assertIsEnabled()
+                val action=node(actionMatcher and hasContentDescription(labels[0])).assertIsEnabled()
                 val a=row.fetchSemanticsNode().boundsInRoot
                 val b=action.fetchSemanticsNode().boundsInRoot
+                android.util.Log.i("MadrastyNativeQA","Sibling geometry Inbox locale=$locale width=$width primaryDp=${a.width/density}x${a.height/density} actionDp=${b.width/density}x${b.height/density} overlapDp2=${boundaryOverlap(a,b)/(density*density)}")
                 verifyBoundarySize(a,density);verifyBoundarySize(b,density)
+                assertTrue("Independent Inbox targets must not geometrically overlap",boundaryOverlap(a,b)<=1f)
                 val left=b.center.x<a.center.x
                 val actionEdge=Offset(if(left)b.right-inset else b.left+inset,b.center.y)
                 captureProfile("guardian-inbox-sibling-"+locale+"-targets",fullWindow=true)
@@ -420,7 +422,7 @@ class AuthenticatedJourneyTest {
                 phase="row-edge-"+locale
                 val fresh=node(primaryMatcher,true).assertIsEnabled()
                 val r=fresh.fetchSemanticsNode().boundsInRoot
-                val nextAction=node(actionMatcher and hasContentDescription(labels[0]),true).fetchSemanticsNode().boundsInRoot
+                val nextAction=node(actionMatcher and hasContentDescription(labels[0])).fetchSemanticsNode().boundsInRoot
                 val p=Offset((if(left)nextAction.right+inset else nextAction.left-inset).coerceIn(r.left+inset,r.right-inset),
                     nextAction.center.y.coerceIn(r.top+inset,r.bottom-inset))
                 assertTrue(p.x<nextAction.left||p.x>nextAction.right||p.y<nextAction.top||p.y>nextAction.bottom)
@@ -434,7 +436,7 @@ class AuthenticatedJourneyTest {
                 assertEquals(before,authority())
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Messages}
-                node(actionMatcher,true)
+                node(actionMatcher)
                 samples.put(JSONObject().put("locale",locale).put("primary",boundaryRect(a)).put("action",boundaryRect(b))
                     .put("overlapPx2",boundaryOverlap(a,b).toDouble()).put("menuStayedInCaller",true)
                     .put("exactThreadOpened",true).put("authorityUnchanged",true))
@@ -510,6 +512,7 @@ class AuthenticatedJourneyTest {
                 val action=node(actionMatcher).assertIsEnabled()
                 val a=row.fetchSemanticsNode().boundsInRoot
                 val b=action.fetchSemanticsNode().boundsInRoot
+                android.util.Log.i("MadrastyNativeQA","Sibling geometry Family locale=$locale width=$width primaryDp=${a.width/density}x${a.height/density} actionDp=${b.width/density}x${b.height/density} separationDp=${(b.top-a.bottom)/density} overlapDp2=${boundaryOverlap(a,b)/(density*density)}")
                 verifyBoundarySize(a,density);verifyBoundarySize(b,density)
                 assertTrue("Actual payer control is a separate following target",b.top>=a.bottom-1)
                 val overlap=boundaryOverlap(a,b)
