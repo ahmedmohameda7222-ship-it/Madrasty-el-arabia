@@ -44,7 +44,9 @@ test('CI 04 shadow report cannot impersonate the callable full final decision',a
   assert.deepEqual(workflow.permissions,{contents:'read'});
   assert.ok(Object.hasOwn(workflow.on,'workflow_dispatch'));
   for(const name of ['core','web','android'])assert.match(workflow.jobs[name].if,/workflow_dispatch/);
-  assert.deepEqual(workflow.jobs['require-final'].needs,['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired','finance-caller-evidence']);
+  assert.deepEqual(workflow.jobs['require-final'].needs,['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired','finance-caller-evidence','prefetch-production']);
+  assert.equal(workflow.jobs['prefetch-production'].with.invoked_full,true);
+  assert.match(workflow.jobs['prefetch-production'].if,/workflow_dispatch/);
   assert.match(JSON.stringify(workflow.jobs['require-final'].steps),/final-audit\.mjs require/);
   assert.match(JSON.stringify(workflow.jobs.audit.steps),/final-audit\.mjs report/);
 });

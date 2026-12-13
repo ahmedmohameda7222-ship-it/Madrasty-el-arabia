@@ -1,5 +1,10 @@
 name: V3 isolated production prefetch diagnostic
 on:
+  workflow_call:
+    inputs:
+      invoked_full:
+        type: boolean
+        default: false
   push:
     branches: [qa/native-ui-v3-acceptance-closure]
     paths:
@@ -13,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   signed-compact-prefetch:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure' && github.event.head_commit.message == 'V3_CASE_N02_AND_NATIVE_INBOX_GEOMETRY'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure' && github.event.head_commit.message == 'V3_CASE_N02_AND_NATIVE_INBOX_GEOMETRY') || (inputs.invoked_full == true && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')))
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -44,11 +49,14 @@ jobs:
       - name: Verify actual signed Next prefetch and pending route over disposable loopback TLS
         env:
           QA_V3_COMPACT_PREFETCH_DIAGNOSTIC: '1'
+          QA_V3_COMPACT_PREFETCH_FULL: ${{ inputs.invoked_full == true }}
         run: node qa/performance/run-production.mjs
       - uses: actions/upload-artifact@v4
         if: success()
         with:
           name: v3-n02-production-prefetch-${{ github.sha }}
-          path: qa-artifacts/ui-manifests/n02-production-prefetch-wa.json
+          path: |
+            qa-artifacts/ui-manifests/n02-production-prefetch-wa.json
+            qa-artifacts/ui-manifests/n02-production-prefetch-sealed.json
           if-no-files-found: error
           retention-days: 7

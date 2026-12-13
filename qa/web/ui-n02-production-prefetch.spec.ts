@@ -119,7 +119,7 @@ test("N02 signed compact production SchoolLink preserves real prefetch, held fee
   evidence.add("exact-app-router-href-back-forward");
   await mkdir("qa-artifacts/ui-manifests",{recursive:true});
   await writeFile("qa-artifacts/ui-manifests/n02-production-prefetch-wa.json",JSON.stringify({
-   profile:"WA",locale:"de",fixture:"isolated-authorized-teacher",candidate:process.env.GITHUB_SHA??null,
+   profile:"WA",locale:"de",fixture:"isolated-authorized-teacher",fixtureId:school.run,candidate:process.env.GITHUB_SHA??null,
    observations:[...evidence],nextPrefetchStatus:200,mutationAttempts:writes,
   }));
  }finally{

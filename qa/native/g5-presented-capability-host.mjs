@@ -125,17 +125,29 @@ export async function collectPresentedCapability({trial,source,instrument}){
   const config=prefix+".pbtxt",remoteTrace=prefix+".perfetto",remoteVideo=prefix+".mp4";
   const scratch=mkdtempSync(join(process.env.RUNNER_TEMP,"g5-private-presented-"));
   const localTrace=join(scratch,"capture.perfetto"),localVideo=join(scratch,"capture.mp4");
-  let running, traceCapture,videoCapture, stage="signed-roster-ready";
+  let running, traceCapture,videoCapture, stage="profiler-config-staging", readyFailure="";
   try{
     adb("push","qa/native/gradebook-perfetto.pbtxt",config);
+    stage="signed-roster-ready";
     running=instrument().then(stdout=>({ok:true,stdout}),()=>({ok:false}));
-    let completed=false;
-    running.then(()=>{completed=true});
+    let completed;
+    running.then(result=>{completed=result});
     const deadline=Date.now()+110_000;
     while(true){
       const witness=await asyncCommand("adb",["shell","run-as",pkg,"test","-f","files/native-g5-presented-ready"],1024,5000);
       if(witness.ok)break;
-      assert.ok(!completed&&Date.now()<deadline,"Signed Gradebook did not reach its real populated focused ready boundary");
+      if(completed){
+        // No raw instrumentation output: only safe stack locations and
+        // fixed diagnostic vocabulary, never test values or fixtures.
+        const sites=[...new Set((completed.stdout??"").match(/NativeDenseGradebookTraceTest[.]kt:[0-9]{1,4}\b/g)??[])].slice(0,8);
+        readyFailure=completed.ok?"instrumentation-ended-before-ready":"instrumentation-transport-failed";
+        if(sites.length)readyFailure+="; test lines="+sites.join(",");
+        throw Error("Presenter instrumentation stopped before the ready witness");
+      }
+      if(Date.now()>=deadline){
+        readyFailure="host-ready-deadline";
+        throw Error("Presenter ready witness missing at the host deadline");
+      }
       await delay(200);
     }
     stage="bounded-private-recording";
@@ -179,7 +191,7 @@ export async function collectPresentedCapability({trial,source,instrument}){
     return {stdout:instrumentResult.stdout,publicReceipt:{trial,host,notices,touch:{wallMs:touch.wallMs,
       slopMs:touch.slopMs,clockBracketNs:touch.clockBracketNs},traceSha256:digest(trace),virtual}};
   }catch{
-    throw Error("A390 presenter capability unavailable at "+stage+" ("+trial+")");
+    throw Error("A390 presenter capability unavailable at "+stage+" ("+trial+")"+(readyFailure?": "+readyFailure:""));
   }finally{
     await Promise.allSettled([running,traceCapture,videoCapture].filter(Boolean));
     await asyncCommand("adb",["shell","rm","-f",config,remoteTrace,remoteVideo],1024,5000);

@@ -7,6 +7,7 @@ import {closeCurrentPopupOrigins} from './evidence-popup-origins-final.mjs';
 import {closeCurrentRevocationRecovery} from './evidence-revocation-recovery-final.mjs';
 import {closeCurrentScope} from './evidence-scope-closure.mjs';
 import {closeCurrentFinance} from './evidence-finance-closure.mjs';
+import {closeCurrentCanonicalLinks} from './evidence-canonical-link-final.mjs';
 import {closeCurrentBackFallback} from './evidence-android-back-fallback.mjs';
 import {closeCurrentPendingExit} from './evidence-pending-closure.mjs';
 import {closeCurrentLanguage} from './evidence-language-closure.mjs';
@@ -48,6 +49,7 @@ function addCurrent(current){
   records=[...records.filter(record=>record.group!=='cases'||record.id!==current.record.id),current.record];
   liveProofs.push(current.hasProof);
 }
+let currentBackFallback;
 const webScope=process.env.QA_FINAL_SCOPE_WEB_FILE,nativeScope=process.env.QA_FINAL_SCOPE_NATIVE_FILE;
 if(webScope||nativeScope){
   assert.equal(process.argv[2],'require','historical report mode cannot import live closure');
@@ -56,7 +58,10 @@ if(webScope||nativeScope){
   const web=read(webScope);
   addCurrent(closeCurrentScope({candidate,runId,web,native}));
   addCurrent(closeCurrentLanguage({candidate,runId,runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),web,native}));
-  if(native.fallbackBack)addCurrent(closeCurrentBackFallback({candidate,runId,fallback:native.fallbackBack}));
+  if(native.fallbackBack){
+    currentBackFallback=closeCurrentBackFallback({candidate,runId,fallback:native.fallbackBack});
+    addCurrent(currentBackFallback);
+  }
 }
 const finance=process.env.QA_FINAL_FINANCE_FILE;
 if(finance){
@@ -148,12 +153,18 @@ if(process.env.QA_FINAL_CURRENT_POPUP_ORIGINS==='1'){
   addCurrent(await closeCurrentPopupOrigins({candidate,branch:process.env.GITHUB_REF_NAME,
     runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),token:process.env.GITHUB_TOKEN}));
 }
+if(process.env.QA_FINAL_CURRENT_CANONICAL_LINKS==='1'){
+  assert.equal(process.argv[2],'require','historical report cannot query current canonical link proof');
+  addCurrent(await closeCurrentCanonicalLinks({candidate,branch:process.env.GITHUB_REF_NAME,
+    runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),
+    token:process.env.GITHUB_TOKEN,backFallback:currentBackFallback}));
+}
 const result=checkCandidateEvidence({candidate,inventory,records,
   hasVerifiedProof:item=>liveProofs.some(hasProof=>hasProof(item))});
 if(process.env.QA_FINAL_REPORT)writeFileSync(process.env.QA_FINAL_REPORT,JSON.stringify(result,null,2));
 console.log(`V3 final evidence: ${result.total-result.gaps.length}/${result.total} resolved, ${result.gaps.length} still open; ready=${result.ready}.`);
 if(process.argv[2]==='require'){
   const needs=JSON.parse(process.env.QA_FINAL_JOB_RESULTS??'{}');
-  verifyJobResults(Object.fromEntries(Object.entries(needs).map(([id,value])=>[id,value?.result])),['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired','finance-caller-evidence']);
+  verifyJobResults(Object.fromEntries(Object.entries(needs).map(([id,value])=>[id,value?.result])),['core','web','android','audit','migration-rehearsal','domain-regression','performance-completeness','scope-web-evidence','scope-native-evidence','reference-production','dense-roster-paired','finance-caller-evidence',...(process.env.QA_FINAL_CURRENT_CANONICAL_LINKS==='1'?['prefetch-production']:[])]);
   assert.ok(result.ready,'V3 final acceptance evidence remains open; no merge decision');
 }

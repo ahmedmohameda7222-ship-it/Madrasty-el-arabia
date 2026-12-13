@@ -173,7 +173,7 @@ const observeCredentialAuth=nativeCredentialSecurity?({method,url,status})=>{
   if(credentialWatch&&method==="POST"&&/^[/]auth[/]v1[/]token[?]grant_type=password$/.test(url))credentialGrant.push(status);
 }:undefined;
 const observeCredentialApp=nativeCredentialSecurity?({method,url,status})=>{
-  if(credentialWatch&&method==="GET"&&url==="/api/v1/auth/session")credentialSession.push(status);
+  if(credentialWatch&&method==="POST"&&url==="/api/v1/auth/session")credentialSession.push(status);
 }:undefined;
 const forbidCredentialWrites=nativeCredentialSecurity?({method,url})=>{
   if(credentialWatch&&!["GET","HEAD","OPTIONS"].includes(method)&&
@@ -1692,7 +1692,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeCalendarDayActionLabelTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(customInvoiceReviewEdit){
         console.error("Native revised invoice transport: "+JSON.stringify({
@@ -1999,6 +1999,24 @@ try{
           attempts:2,rejectedBeforeProvider:true,signedCommitBeforeUiDelivery:true,actualDeliveredSuccess:true,
           providerStatuses:[200],exactOneChangedRow:true,untouchedSibling:true,shots,
         }));
+      }
+      if(selected.length===1&&(["nativeNoticeInboxRefreshReadAndAuthorizedChildNavigation",optionalNativeJourneys.canonicalExam].includes(selected[0]))){
+        const method=selected[0],canonical=method===optionalNativeJourneys.canonicalExam;
+        const names=canonical?["guardian-de-canonical-exam-existing-detail","guardian-de-canonical-exam-safe-recovery"]:
+          ["notice-child-selection-de","notice-exam-authorized-de","notice-unavailable-de"];
+        const shots=names.map(name=>{
+          const path="qa-artifacts/native-account/"+name+".png",bytes=readFileSync(path);
+          return {path,sha256:createHash("sha256").update(bytes).digest("hex")};
+        });
+        writeFileSync("qa-artifacts/native-account/"+(canonical?"canonical-exam":"notice-exam")+"-route-proof.json",JSON.stringify({
+          caseId:"UI-T04-06",candidate:process.env.GITHUB_SHA??null,fixture:checked.QA_RUN_ID,widthDp:width,method,
+          caller:canonical?"guarded-existing-contact-root":"actual-notification-inbox",
+          observations:canonical?["production-parser-allowed-child-exam","same-contextual-contact-caller","unrelated-signed-guardian-recovery"]:
+            ["real-two-child-notice-chooser","signed-child-exam-and-contextual-notice-return","unrelated-signed-guardian-unavailable"],
+          shots,
+        }));
+        console.log(canonical?"Sealed signed Native canonical exam, same Contact caller and unrelated recovery.":
+          "Sealed signed Native notification chooser, same Notice caller and unrelated recovery.");
       }
       if(selected.includes(optionalNativeJourneys.guardianBrowseAnchor))for(const stage of ["before","after"]){
         const png=readFileSync(join("qa-artifacts/native-account","guardian-de-browse-anchor-"+stage+".png"));

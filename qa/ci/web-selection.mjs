@@ -529,6 +529,12 @@ const lanes=Object.freeze({
       requiredPngs:['closed','held','confirmed'].map(stage=>`qa-artifacts/ui-after/receipt-partial-refund-${profile}-${stage}.png`),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries(['android','web'].map(adapter=>[
+    'bank-copy-feedback-lifetime-'+adapter,lane('chromium',[{
+      ...run('ui-bank-copy-feedback-lifetime.spec.ts',undefined,{QA_V3_BANK_COPY_FEEDBACK_ACTIVE:'1',QA_V3_BANK_COPY_FEEDBACK_ADAPTER:adapter},'off'),
+      requiredPngs:['real-inline-retry','one-copy-ack'].map(stage=>`qa-artifacts/ui-after/bank-copy-feedback-${adapter}-${stage}.png`),
+    }],{trace:'off'}),
+  ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'staff-rendered-type-'+adapter,lane(engine,[{
       ...run('ui-staff-rendered-typography.spec.ts',undefined,{QA_V3_STAFF_TYPOGRAPHY_ADAPTER:adapter},'off'),

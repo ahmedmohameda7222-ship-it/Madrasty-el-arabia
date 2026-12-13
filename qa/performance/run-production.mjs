@@ -22,12 +22,22 @@ assert.ok(process.env.RUNNER_TEMP&&process.env.LOCALAPPDATA);
 assert.notEqual(process.env.NODE_TLS_REJECT_UNAUTHORIZED,"0");
 const compactPrefetch=process.env.QA_V3_COMPACT_PREFETCH_DIAGNOSTIC==="1";
 if(compactPrefetch){
-  assert.equal(process.env.GITHUB_WORKFLOW,"V3 isolated production prefetch diagnostic");
-  assert.equal(process.env.GITHUB_EVENT_NAME,"push");
-  assert.equal(process.env.GITHUB_REF,"refs/heads/qa/native-ui-v3-acceptance-closure");
   const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
-  assert.equal(event.after,process.env.GITHUB_SHA);
-  assert.equal(event.head_commit?.message,"V3_CASE_N02_AND_NATIVE_INBOX_GEOMETRY");
+  if(process.env.QA_V3_COMPACT_PREFETCH_FULL==="true"){
+    assert.equal(process.env.GITHUB_WORKFLOW,"CI 04 - V3 Final Acceptance");
+    assert.ok(["refs/heads/feat/native-ui-v3-implementation-2026-12-12","refs/heads/qa/native-ui-v3-acceptance-closure"].includes(process.env.GITHUB_REF));
+    assert.ok(["push","workflow_dispatch"].includes(process.env.GITHUB_EVENT_NAME));
+    if(process.env.GITHUB_EVENT_NAME==="push"){
+      assert.equal(event.after,process.env.GITHUB_SHA);
+      assert.equal(event.head_commit?.message,"V3_FULL_ACCEPTANCE");
+    }
+  }else{
+    assert.equal(process.env.GITHUB_WORKFLOW,"V3 isolated production prefetch diagnostic");
+    assert.equal(process.env.GITHUB_EVENT_NAME,"push");
+    assert.equal(process.env.GITHUB_REF,"refs/heads/qa/native-ui-v3-acceptance-closure");
+    assert.equal(event.after,process.env.GITHUB_SHA);
+    assert.equal(event.head_commit?.message,"V3_CASE_N02_AND_NATIVE_INBOX_GEOMETRY");
+  }
 }
 const container="supabase_db_madrasty_final_qa";
 const workdir=join(process.env.LOCALAPPDATA,"MadrastyBuild/qa-supabase");
@@ -51,6 +61,7 @@ function verifyApplicationTls(){
   const [total,encrypted]=dbCommand("select count(*)::text || ':' || count(*) filter (where s.ssl)::text from pg_stat_activity a join pg_stat_ssl s using(pid) where a.usename = 'madrasty_qa_runtime'").split(":").map(Number);
   assert.ok(total>0&&total===encrypted,"actual app runtime connections must all use TLS");
   console.log(`Verified ${encrypted}/${total} actual application database connections use TLS`);
+  return {encrypted,total};
 }
 let next,proxy;
 const trustFile="/usr/local/share/ca-certificates/madrasty-isolated-qa.crt";
@@ -106,15 +117,21 @@ try{
   if(compactPrefetch){
     assert.equal(slice,undefined,"Use only the explicit diagnostic selection");
     assert.equal(command("git",["rev-parse","HEAD"]).trim(),process.env.GITHUB_SHA);
-    await run("pnpm",["qa:web","--project=chromium","--trace","off","--retries=0",
-      "--output",join(process.env.RUNNER_TEMP,"n02-production-prefetch"),"ui-n02-production-prefetch.spec.ts"]);
-    verifyApplicationTls();
-    const evidence=JSON.parse(readFileSync("qa-artifacts/ui-manifests/n02-production-prefetch-wa.json","utf8"));
-    assert.deepEqual(evidence,{
-      profile:"WA",locale:"de",fixture:"isolated-authorized-teacher",candidate:process.env.GITHUB_SHA,
-      observations:["production-framework-prefetch-before-touch","scoped-feedback-before-target-release","exact-app-router-href-back-forward"],
-      nextPrefetchStatus:200,mutationAttempts:0,
-    });
+    const selected=join(dir,"selected-n02.json"),rawPath="qa-artifacts/ui-manifests/n02-production-prefetch-wa.json";
+    const {checkWebResult}=await import("../ci/web-result.mjs");
+    const {n02Selection,exactN02BrowserWitness}=await import("../ci/evidence-canonical-link-final.mjs");
+    await run("pnpm",["qa:web","--project=chromium","--trace=off","--retries=0","--reporter=line,./qa/ci/web-evidence-reporter.mjs",
+      "--output",join(process.env.RUNNER_TEMP,"n02-production-prefetch"),"ui-n02-production-prefetch.spec.ts"],
+      {...env,QA_WEB_RESULT_FILE:selected});
+    const result=checkWebResult(JSON.parse(readFileSync(selected,"utf8")),1,n02Selection);
+    const tls=verifyApplicationTls();
+    const bytes=readFileSync(rawPath);
+    exactN02BrowserWitness(process.env.GITHUB_SHA,JSON.parse(bytes.toString("utf8")));
+    writeFileSync("qa-artifacts/ui-manifests/n02-production-prefetch-sealed.json",JSON.stringify({
+      caseId:"UI-T04-06",candidate:process.env.GITHUB_SHA,compiledNextLoopback:true,tls,result,
+      rawSha256:createHash("sha256").update(bytes).digest("hex"),
+    }));
+    console.log("Verified locked signed compact compiled Next prefetch, scoped pending/history and loopback TLS receipt.");
   }else if(slice&&slice!=="legacy"){
     const strict=process.env.QA_PR43_PERFORMANCE==="1";
     const baseline=process.env.QA_PERFORMANCE_BASELINE==="1";

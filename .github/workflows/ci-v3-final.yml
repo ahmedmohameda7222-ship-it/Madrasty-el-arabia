@@ -56,6 +56,11 @@ jobs:
     uses: ./.github/workflows/ci-v3-android.yml
     with:
       mode: full
+  prefetch-production:
+    if: (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    uses: ./.github/workflows/ci-v3-prefetch-diagnostic.yml
+    with:
+      invoked_full: true
   migration-rehearsal:
     if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE') || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_MIGRATION_REHEARSAL_PILOT'))
     runs-on: ubuntu-24.04
@@ -482,7 +487,7 @@ jobs:
   require-final:
     name: Require every applicable V3 gate
     if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
-    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production, dense-roster-paired, finance-caller-evidence]
+    needs: [core, web, android, audit, migration-rehearsal, domain-regression, performance-completeness, scope-web-evidence, scope-native-evidence, reference-production, dense-roster-paired, finance-caller-evidence, prefetch-production]
     permissions:
       contents: read
       actions: read
@@ -536,6 +541,7 @@ jobs:
           QA_FINAL_CURRENT_REVOCATION_RECOVERY: '1'
           QA_FINAL_CURRENT_POPUP_ORIGINS: '1'
           QA_FINAL_CURRENT_ACADEMIC_RETRIES: '1'
+          QA_FINAL_CURRENT_CANONICAL_LINKS: '1'
           QA_FINAL_JOB_RESULTS: ${{ toJSON(needs) }}
           QA_FINAL_SCOPE_WEB_FILE: ${{ runner.temp }}/v3-current-web-proof/v3-web-verified.json
           QA_FINAL_SCOPE_NATIVE_FILE: ${{ runner.temp }}/v3-current-native-proof/v3-native-verified.json
