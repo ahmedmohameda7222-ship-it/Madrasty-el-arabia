@@ -1159,6 +1159,10 @@ try{
     const discard=process.env.QA_NATIVE_V3_UPLOAD_DISCARD==="1";
     const expiry=process.env.QA_NATIVE_V3_UPLOAD_EXPIRY==="1";
     const playback=process.env.QA_NATIVE_V3_VOICE_PLAYBACK==="1";
+    const messagePhoto=process.env.QA_V3_WEB_TRUSTED_MESSAGE_PHOTO==="1";
+    if(messagePhoto)assert.ok(!direct&&!playback&&!discard&&!expiry&&process.env.QA_V3_CI_VOICE_EVIDENCE==="1"&&
+      (browser==="webkit"?!profile:["android-web","desktop-web"].includes(profile)),
+      "Trusted message/photo requires a distinct explicit authenticated Web profile");
     assert.ok(!(discard&&expiry)&&!(playback&&(discard||expiry)),"Distinct outcomes require independent voice invocations");
     if(playback)assert.equal(process.env.QA_V3_CI_VOICE_EVIDENCE,"1","Signed playback requires exact CI evidence");
     assert.ok(!(discard||expiry)||process.env.QA_V3_CI_VOICE_EVIDENCE==="1","Interrupted upload requires its own CI evidence");
@@ -1175,6 +1179,37 @@ try{
       const playbackAdapter=browser==="webkit"?"ios":profile==="android-web"?"android":"web";
       if(playback)assert.ok(browser==="webkit"?!profile:["android-web","desktop-web"].includes(profile),
         "Signed playback needs one explicit existing Web profile");
+      if(messagePhoto){
+        const resultFile=join(root,"isolated-message-photo-result.json");
+        await run("pnpm",["qa:web","--project="+browser,"--output",output,"ui-message-long-url-media.spec.ts",
+          "--trace=off","--reporter=line,./qa/ci/web-evidence-reporter.mjs","--retries=0"],{
+          ...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca,QA_WEB_RESULT_FILE:resultFile,
+          QA_V3_MESSAGE_LONG_URL_MEDIA_ADAPTER:playbackAdapter,
+        });
+        const result=JSON.parse(readFileSync(resultFile,"utf8"));
+        const identity=JSON.parse(readFileSync(new URL("../ci/trusted-message-photo-lock.json",import.meta.url),"utf8"))[playbackAdapter];
+        assert.match(identity,/^[a-f0-9]{64}$/);checkWebResult(result,1,identity);
+        const files=readdirSync(output,{recursive:true}).map(String);
+        const content=(name)=>{
+          const matches=files.filter(path=>path.split(/[\\/]/).at(-1)===name);
+          assert.equal(matches.length,1,"Missing or ambiguous signed media output: "+name);
+          const path=matches[0],bytes=readFileSync(join(output,path));
+          return {path,bytes,sha256:createHash("sha256").update(bytes).digest("hex")};
+        };
+        const screenshots=["de","ar"].flatMap(locale=>["message-long-url","message-private-photo"].map(kind=>{
+          const {path,bytes,sha256}=content(kind+"-"+playbackAdapter+"-"+locale+".png");
+          assert.ok(bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")));
+          return {path,sha256};
+        }));
+        const {path,bytes,sha256}=content("message-long-url-media-"+playbackAdapter+".json");
+        assert.ok(bytes.length>0&&bytes.length<12*1024,"Expected bounded signed media manifest");
+        const manifest=JSON.parse(bytes.toString("utf8"));
+        assert.deepEqual([manifest.caseId,manifest.trace,manifest.owners,manifest.profile],
+          ["UI-T12-11","P1-37",["WF-018","WF-024"],playbackAdapter]);
+        assert.equal(manifest.observations.length,playbackAdapter==="web"?6:4);
+        writeFileSync(join(output,"evidence.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,engine:browser,
+          profile:playbackAdapter,variant:"message-photo",selected:1,passed:1,selectionDigest:identity,screenshots,manifest:{path,sha256}}));
+      }else{
       const voiceArgs=["qa:web","--project="+browser,"--output",output,playback?"ui-signed-voice-playback.spec.ts":"ui-native-reference-voice.spec.ts"];
       const voiceEnv={...seedEnv,...wiWireEnv,NODE_EXTRA_CA_CERTS:certificates.ca,...((discard||expiry)?{QA_V3_VOICE_DISCARD_DIR:browserHoldDir}:{}),
         ...(playback?{QA_V3_SIGNED_VOICE_PLAYBACK_ADAPTER:playbackAdapter}:{})};
@@ -1237,6 +1272,7 @@ try{
           ...(playback?{variant:"playback",playbackManifest}:expiry?{variant:"expiry"}:discard?{variant:"discard"}:{}),
           selected:1,passed:1,selectionDigest:voice.selectionDigest,screenshots}));
       }else await run("pnpm",voiceArgs,voiceEnv);
+      }
     }finally{
       if(nssTrusted)command("certutil",["-D","-d","sql:"+nss,"-n","Madrasty voice QA CA"]);
       if(trusted){command("sudo",["rm","-f",trustFile]);command("sudo",["update-ca-certificates","--fresh"]);}
