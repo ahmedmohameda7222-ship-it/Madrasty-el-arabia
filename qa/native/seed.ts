@@ -140,7 +140,7 @@ try{
     return;
   }
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
-  if(process.env.QA_NATIVE_JOURNEY==="uiT0806NativeAdminWorkQueueConfirmedTotalChangesOnResume"){
+  if(["uiT0806NativeAdminWorkQueueConfirmedTotalChangesOnResume","uiT0806NativeAdminPositiveTotalsHaveDecorativeRasterAndExactSemantics"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const auth={token:admin,persona:"admin" as const};
     const read=async()=>workQueuesSchema.parse((await fixtureApi(school,"/school/work-queues",auth)).payload.data);
     const original=await read();

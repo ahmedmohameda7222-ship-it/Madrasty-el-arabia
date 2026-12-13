@@ -10,16 +10,17 @@ export function workQueueKpiFile(stage){
   assert.ok(workQueueKpiMarkers.includes(stage));
   return "files/native-qa-workqueue-kpi-"+stage;
 }
-export function verifyQueueUpdate(before,after,fixtureDate){
+export function verifyQueueUpdate(before,after,fixtureDate,initialCount=0){
   const valid=(data,count)=>data?.setupRequired!==true&&data?.asOf===fixtureDate&&data?.today===fixtureDate&&
     Array.isArray(data?.queues)&&data.queues.length>0&&new Set(data.queues.map(row=>row.key)).size===data.queues.length&&
     data.queues.every(row=>row.state==="ready"&&Number.isSafeInteger(row.count)&&row.count>=0)&&
     data.queues.some(row=>row.key==="family_imports"&&row.count===count)&&
     data.queues.reduce((total,row)=>total+row.count,0)===count;
-  assert.ok(valid(before,0),"Expected known signed exact Native Home baseline zero");
+  assert.ok(initialCount===0||initialCount===1);
+  assert.ok(valid(before,initialCount),initialCount===0?"Expected known signed exact Native Home baseline zero":"Expected known signed exact Native Home baseline one");
   if(after!==undefined){
-    assert.ok(valid(after,1),"Expected known signed exact Native Home total one");
-    assert.ok(JSON.stringify(after.queues)===JSON.stringify(before.queues.map(r=>r.key==="family_imports"?{...r,count:1}:r)),
+    assert.ok(valid(after,initialCount+1),initialCount===0?"Expected known signed exact Native Home total one":"Expected known signed exact Native Home total two");
+    assert.ok(JSON.stringify(after.queues)===JSON.stringify(before.queues.map(r=>r.key==="family_imports"?{...r,count:initialCount+1}:r)),
       "Only the isolated family import queue may change");
   }
 }
@@ -83,7 +84,7 @@ export function createWorkQueueKpiGate({marker,touch,connect,clock=()=>performan
   };
 }
 
-export async function connectWorkQueueKpiAuthority({ca,run,password,publishableKey,date}){
+export async function connectWorkQueueKpiAuthority({ca,run,password,publishableKey,date,draftBudget=1}){
   assert.ok(/^qa-[a-f0-9]{32}$/.test(run)&&typeof password==="string"&&password.length>0&&
     publishableKey.startsWith("sb_publishable_")&&/^\d{4}-\d{2}-\d{2}$/.test(date));
   const token=await boundedJson("https://127.0.0.1:55425/auth/v1/token?grant_type=password",{
@@ -105,11 +106,12 @@ export async function connectWorkQueueKpiAuthority({ca,run,password,publishableK
   };
   await request("/api/v1/auth/session");
   const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-  let issued=false;
+  assert.ok(draftBudget===1||draftBudget===2);
+  let issued=0;
   return {date,read:()=>request(workPath),status:id=>{
     assert.ok(uuid.test(id));return request(importPath+"/"+id+"/status");
   },async createDraft(){
-    assert.ok(!issued);issued=true;
+    assert.ok(issued<draftBudget);issued++;
     const id=randomUUID();
     const csv=["familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale,payerCandidate",
       [id,"QA KPI Family",id+"-child","QA KPI Pupil",id+"-guardian","QA KPI Guardian",id+"@madrasty.invalid","de","yes"].join(",")].join("\n");

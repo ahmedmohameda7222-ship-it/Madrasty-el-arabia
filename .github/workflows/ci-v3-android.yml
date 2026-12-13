@@ -69,7 +69,7 @@ jobs:
           PUSH_MARKER=${PUSH_MARKER%%$'\n'*}
           if [[ -z "$MODE" ]]; then
             case "$PUSH_MARKER" in
-              V3_ANDROID_ADMIN_WORKQUEUE_KPI) MODE=late-auth-retest ;;
+              V3_ANDROID_ADMIN_WORKQUEUE_KPI|V3_ANDROID_KPI_POSITIVE_RASTER_390) MODE=late-auth-retest ;;
               V3_ANDROID_ORDINARY_320_BATCH|V3_ANDROID_ORDINARY_320_OUTLINE_RETRY|V3_ANDROID_ORDINARY_320_ATTENDANCE_RETRY) MODE=legacy-320-batch ;;
               V3_ANDROID_FIELD_RADIUS_RETEST|V3_ANDROID_LANGUAGE_COHORT|V3_ANDROID_LANGUAGE_320_WIZARD_RETRY|V3_ANDROID_LANGUAGE_320_SIGNOUT_RETRY|V3_ANDROID_LANGUAGE_390_WIZARD_RETRY|V3_ANDROID_LANGUAGE_390_ATTENDANCE_RETRY|V3_ANDROID_LANGUAGE_390_OUTLINE_RETRY) MODE=legacy-language-cohort ;;
               V3_ANDROID_REPORT_REVOCATION_AND_COPY_PILOT) MODE=native-report-revocation-pilot ;;
@@ -226,6 +226,8 @@ jobs:
               ordinary='{"include":[]}'
               if [[ "$PUSH_MARKER" == V3_ANDROID_ADMIN_WORKQUEUE_KPI ]]; then
                 selected=native-admin-workqueue-kpi
+              elif [[ "$PUSH_MARKER" == V3_ANDROID_KPI_POSITIVE_RASTER_390 ]]; then
+                selected=native-admin-kpi-raster-390
               else
               case "$PUSH_MARKER" in V3_CASE_MESSAGE_AND_NATIVE_RETEST) selected=late-auth-retest ;; V3_ANDROID_WIDE_POPUP_RETRY) selected=late-auth-wide-popup ;; V3_ANDROID_GRADE_TOUCH_320_RETRY) selected=late-auth-grade-320 ;; V3_ANDROID_CONTACT_TEXT_BOTH) selected=late-auth-contact-text-both ;; V3_ANDROID_CONTACT_TEXT_320_RETRY) selected=late-auth-contact-text-320 ;; V3_ANDROID_CONTACT_TEXT_390_RETRY) selected=late-auth-contact-text-390 ;; *) exit 2 ;; esac
               fi

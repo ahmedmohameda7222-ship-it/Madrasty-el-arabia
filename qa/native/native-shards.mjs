@@ -25,6 +25,7 @@ export const nativeJourneys=[
 export const optionalNativeJourneys=Object.freeze({
   g5Preflight:"nativeDenseGradebookTrace",
   bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
+  adminPositiveKpiRaster:"uiT0806NativeAdminPositiveTotalsHaveDecorativeRasterAndExactSemantics",
   adminWorkQueueKpi:"uiT0806NativeAdminWorkQueueConfirmedTotalChangesOnResume",
   adminCredentialSecurity:"uiT0609_nativeAdminUsesActualPasswordLoginAndSecurityWithoutMfa",
   bankPasswordProof:"uiT0609NativeBankRequiresCurrentPasswordForExactChange",
@@ -171,6 +172,7 @@ export const screenshotMinimums={
   "nativePromotedTeacherSwitchesAdminAndReturnsToTeaching": 8
 };
 export function nativeTestClass(name){
+  if(name===optionalNativeJourneys.adminPositiveKpiRaster)return "de.madrasty.app.qa.NativeAdminPositiveKpiRasterTest";
   if(name===optionalNativeJourneys.adminWorkQueueKpi)return "de.madrasty.app.qa.NativeAdminWorkQueueKpiTest";
   if(name===optionalNativeJourneys.adminCredentialSecurity)return "de.madrasty.app.qa.NativeAdminCredentialSecurityTest";
   if(name===optionalNativeJourneys.staffFieldPurpose)return "de.madrasty.app.qa.NativeStaffFieldPurposeTest";

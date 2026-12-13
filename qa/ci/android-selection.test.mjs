@@ -1111,5 +1111,8 @@ test('cold theme marker runs exactly one explicit sampling variant per width wit
   })));
   assert.equal(androidMatrix('native-theme-uimode-warm').include.length,4);
   assert.equal(androidMatrix('native-admin-workqueue-kpi').include.length,4);
-  assert.match(workflow,/V3_ANDROID_ADMIN_WORKQUEUE_KPI\) MODE=late-auth-retest/);
+  assert.match(workflow,/V3_ANDROID_ADMIN_WORKQUEUE_KPI\|V3_ANDROID_KPI_POSITIVE_RASTER_390\) MODE=late-auth-retest/);
+  assert.deepEqual(androidMatrix('native-admin-kpi-raster-390').include,
+    [{width:390,variant:'workqueue-kpi-standard',journey:optionalNativeJourneys.adminPositiveKpiRaster}]);
+  assert.equal(androidMatrix('native-admin-workqueue-kpi').include.length,4);
 });
