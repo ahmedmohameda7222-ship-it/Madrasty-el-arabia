@@ -104,3 +104,5 @@ This is a routing index of the 46 remaining partial cases, not a result promotio
 - V3_ANDROID_SIBLING_BOUNDARY: four exact Native lanes (actual Inbox and Family sibling owners × 320/390), bilingual physical edge taps, measured non-overlap, exact permitted destination and independent read-only host. Runs in parallel with 1c13cc9 Web cohort; T02-09 remains partial until signed artifacts are verified.
 
 - Verified all three square Calendar Close regressions (1c13cc9/49066055208); WA/WI Inbox and WI Family signed exact passes independently inspected. Actual WA Family payer height 44 vs 48 is a scoped visual RED; V3_WEB_FAMILY_PAYER_TARGET_WA corrects only the Android Web min target and replays its exact original lane. No green sibling replay. Keep Native 49066575048 running independently.
+
+- Verified all six Web T02-09 sibling lanes (including WA corrected 48px and both WD lanes); exact archives and captures recorded in continuation. Native 49066575048 shared compile passed; four real runtime lanes still pending. T02-09 stays partial, 33/130 unchanged.
