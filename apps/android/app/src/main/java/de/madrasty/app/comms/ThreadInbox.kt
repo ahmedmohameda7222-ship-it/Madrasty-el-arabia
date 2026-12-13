@@ -164,7 +164,6 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                 else{view=next;refreshError=false}
             }finally{refreshing=false}
         }
-        if(refreshError)Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.generic_error),Modifier.weight(1f));TextButton(onClick={manual++}){Text(stringResource(R.string.retry))}}
         if(actionError)Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
         PullToRefreshBox(
             isRefreshing=refreshing,
@@ -192,6 +191,8 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                 }
             }
         }
+        // A retained-data warning must not shift the list's existing top/scroll anchor.
+        if(refreshError)Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.generic_error),Modifier.weight(1f));TextButton(onClick={manual++}){Text(stringResource(R.string.retry))}}
     }
 }
 
