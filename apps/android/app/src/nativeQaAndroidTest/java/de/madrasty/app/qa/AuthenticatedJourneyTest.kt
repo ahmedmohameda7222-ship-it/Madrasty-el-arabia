@@ -990,8 +990,13 @@ class AuthenticatedJourneyTest {
                     phase="$owner-$locale-open"
                     if(owner=="staff-invoice-correction"){
                         scrollVisible(correction).performClick()
+                        // A semantics text replacement can request the keyboard asynchronously.
+                        // First establish the actual focused IME, then dismiss it using the existing
+                        // system Back helper; do not sample geometry during its opening animation.
+                        scrollVisible(field).performClick()
+                        compose.waitUntil(10_000){focusedImeVisible()}
                         scrollVisible(field).performTextReplacement(reason)
-                        if(focusedImeVisible())dismissVisibleImeUsingSystemBack{
+                        dismissVisibleImeUsingSystemBack{
                             compose.runOnIdle{assertEquals(route,staffNav.page)}
                             scrollVisible(field).assertTextContains(reason)
                         }
@@ -1017,7 +1022,10 @@ class AuthenticatedJourneyTest {
                             .put("selectedRecordRetained",true).put("authorityUnchanged",true).put("composerGeometry",JSONObject.NULL))
                     }
                 }
+                scrollVisible(field).performClick()
+                compose.waitUntil(10_000){focusedImeVisible()}
                 scrollVisible(field).performTextReplacement("")
+                dismissVisibleImeUsingSystemBack{compose.runOnIdle{assertEquals(route,staffNav.page)}}
                 compose.runOnIdle{staffNav.back()}
             }
             context.filesDir.resolve("native-qa-adaptive-browse.json").writeText(JSONObject()
