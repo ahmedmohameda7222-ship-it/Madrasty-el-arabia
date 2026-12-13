@@ -1206,7 +1206,13 @@ test('populated Inbox retained refresh failure selects exact signed profiles',as
   }
 });
 
-test("Adaptive Staff uses three exact signed lanes without reopening other owner lanes",()=>{
+test("Adaptive Staff uses three exact signed lanes without reopening other owner lanes",async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const step=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_ADAPTIVE_STAFF\) MODE=adaptive-staff ;;/);
+  assert.match(step.run,/adaptive-staff\).*length==3/);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
   const rows=listWebMatrix().filter(row=>row.lane.startsWith("adaptive-staff-"));
   assert.deepEqual(rows.map(row=>row.lane).sort(),["adaptive-staff-android","adaptive-staff-ios","adaptive-staff-web"]);
   for(const row of rows){
@@ -1214,5 +1220,6 @@ test("Adaptive Staff uses three exact signed lanes without reopening other owner
     assert.equal(lane.specs.length,1);assert.equal(spec.file,"ui-adaptive-staff-workspace.spec.ts");assert.equal(spec.expected,1);
     assert.equal(spec.env.QA_V3_ADAPTIVE_STAFF_ACTIVE,"1");assert.equal(spec.env.QA_V3_ADAPTIVE_STAFF_ADAPTER,row.lane.slice("adaptive-staff-".length));
     assert.equal(spec.requiredPngs.length,12);assert.equal(lane.trace,"off");
+    assert.deepEqual(locks[row.lane],[digestWebSelection([['',row.project,spec.file,'UI-T03-07 actual signed Staff list/detail obeys measured adaptive pane constraints and retains selected draft']])]);
   }
 });

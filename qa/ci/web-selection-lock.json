@@ -1420,5 +1420,14 @@
   ],
   "inbox-retained-refresh-web": [
     "ce8c92a30024855c029b39c6ba076cce129602323f0e5e275bb5cb36df3dff6a"
+  ],
+  "adaptive-staff-ios": [
+    "34a1d64c4c80387ca3c082e7b16b65dd49ff7b8b3a0d960f87bd523b5e212b98"
+  ],
+  "adaptive-staff-android": [
+    "d6a2fe5ad7986fd25da266fb61bb37d3c86751374f07f8da2c75099c5a8c1321"
+  ],
+  "adaptive-staff-web": [
+    "d6a2fe5ad7986fd25da266fb61bb37d3c86751374f07f8da2c75099c5a8c1321"
   ]
 }
