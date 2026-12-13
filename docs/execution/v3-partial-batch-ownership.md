@@ -1,6 +1,6 @@
 # PR 51 partial-case batch ownership
 
-This is a routing index of the 45 remaining partial cases, not a result promotion. All rows retain the complete frozen case, additional consumer bindings, applicable variants, and Final requirements. Batch 1 and Batch 2 completed; verified intake is in the continuation ledger. Each wave shares owner or actual condition, and already confirmed artifacts are reused only within their verified scope. The 49 unreconciled and 2 actual-device cases remain separate.
+Historical routing snapshot at the pre-cleanup checkpoint, not a live queue or result promotion. All frozen cases, additional consumer bindings, applicable variants and Final requirements remain in force. Use the current case map and lean plan for live status.
 
 ## appearance-theme-type-reflow
 
@@ -78,42 +78,7 @@ This is a routing index of the 45 remaining partial cases, not a result promotio
 | UI-T12-09 — Approved visual reference and state comparison | AK-089, CS-002, AK-088, WU-013 | Every applicable target and consumer assertion met; no self-approved golden or candidate-as-target; missing owner/reviewer proof is VISUAL_REVIEW_PENDING; no unapproved pixel target invention. |
 
 ## Active evidence waves
-
-- Batch 1: 29a792ed / 49057400483 — Directory, Timetable return, dirty and cold theme, Basic Payment. 10 exact passes; 7 Basic Payment REDs before held submit. T09-08 and T10-06 closed after cross-platform reconciliation.
-- Batch 2: 555a1b43 / 49057804586 — held actual final Import and revised Invoice issue, both compact widths. 4 exact passes; mapped shared final response holds, T06-10 closed after independent historical receipt and additional owner reconciliation.
-- T01-08 closed using 15 independently checked prior artifacts; no duplicate runtime jobs. Full Final remains separately pending.
+Historical wave log: [original section](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/590fe11e2859e90b8e4d45eeec9056c5a3ae597a/docs/execution/v3-partial-batch-ownership.md#active-evidence-waves).
 
 ## Next cohorts (remaining 45 partial cases)
-- A — appearance/theme/type/reflow and shell/scope/scroll (19): existing shared owners; confirm P1-01 state pairs and theme startup, plus remaining header/mode/pane and scale requirements.
-- B — action-feedback/editor and financial-domain/numeric (16): isolate the 7 payment REDs in one bounded test-only wave, then shared remaining busy/focus/target/receipt/numeric owners. Reuse 4 passing final holds.
-- C — async-data owners and motion/comms/review (10): remaining verified-data refresh/Profile, reduced motion/gestures/performance and independent review. Combine compatible missing witnesses with A/B whenever scope permits. No new claim from these routing counts.
-
-- Active bounded B-subwave: V3_ANDROID_BATCH_PAYMENT_RENDERING_REDS — exactly seven still-unqualified Basic Payment width/locale/font variants; new strict real paragraph/raster and idle viewport recovery. No green sibling replay; wait for actual hosted results before closure.
-
-- 0952a22/49060222211 completed: A390 AR100 exact pass retained, six viewport/geometry REDs. V3_ANDROID_BATCH_PAYMENT_SETTLED_VIEWPORT selects just those six, invoking actual IME Done before idle snapshot and retaining every strict raster, geometry and authority requirement. No product mutation or T05-01 promotion.
-
-- Owner-directed deferral: 1329f1c/49061274361 finished 5/6 green; 7/8 Basic Payment profiles have passing runtime results overall. Stop isolated A390 DE200 Payment retests (150913800557/16653874170, idle display assertion). Keep T05-01 partial, tests and Final gate intact. Switch active priority to independent cohorts A/C and remaining B owners; do not make this one lane a prerequisite for their execution. See continuation ledger for exact scope and owner ruling.
-
-- Independent intake: signed direct Roster replacement (3 profiles), Staff type (WI/WD), Guardian invoice type and actual trusted Chat URL/photo (3 each), Native Staff field-purpose (2) and Native Account dialog crops (2) independently recovered and mapped; remaining additional consumer assertions are explicitly not inferred. Start separate V3_WEB_CALENDAR_NAV_TARGETS, 3 exact locked signed Web lanes for UI-T02-01 (both locales, 320 plus standard width, genuine edges, no writes). No Payment retest.
-
-- 73db771/49063594617: all three exact Calendar navigation target jobs passed; independently validated 24 PNG hashes, 12 locale/width samples and measured 44/48 minimum targets, 8 gap, intended edge transitions, localized Close and zero writes. T02-01 branch-closed; 33/130 including G1 fallback, 46 partial. Close control stretches with the header at narrow widths; this is a separate observed visual polish issue, not a failed minimum-target predicate. No Final admission.
-
-- V3_WEB_SIBLING_BOUNDARY_AND_CALENDAR_CLOSE: independent T02-09 actual Web Inbox and Family sibling owners × 3 profiles, plus three affected Calendar square-icon regression lanes. The existing Calendar CSS stretch was measured/observed before the limited visual correction. T02-09 remains partial until the exact signed Web and Native owner bindings pass; no Payment retest, no new acceptance credit before evidence.
-
-- V3_ANDROID_SIBLING_BOUNDARY: four exact Native lanes (actual Inbox and Family sibling owners × 320/390), bilingual physical edge taps, measured non-overlap, exact permitted destination and independent read-only host. Runs in parallel with 1c13cc9 Web cohort; T02-09 remains partial until signed artifacts are verified.
-
-- Verified all three square Calendar Close regressions (1c13cc9/49066055208); WA/WI Inbox and WI Family signed exact passes independently inspected. Actual WA Family payer height 44 vs 48 is a scoped visual RED; V3_WEB_FAMILY_PAYER_TARGET_WA corrects only the Android Web min target and replays its exact original lane. No green sibling replay. Keep Native 49066575048 running independently.
-
-- Verified all six Web T02-09 sibling lanes (including WA corrected 48px and both WD lanes); exact archives and captures recorded in continuation. Native 49066575048 shared compile passed; four real runtime lanes still pending. T02-09 stays partial, 33/130 unchanged.
-
-- Native 49066575048: all four RED (Inbox unmerged localized matcher, Family target size). Test-only diagnostic retry uses prior proven merged action matcher and reports numeric dp bounds while retaining all assertions; no Web rerun and no case promotion.
-
-- Independently validated historical T09-14 Web warm and stale-scope switch three profiles (49049655098, six captures); Native stale-scope/other registered consumers still open. V3_WEB_ADAPTIVE_THREAD_PANE adds three exact T03-07 Conversation owner lanes while Native T02-09 runs; no whole-case credit before verified evidence.
-
-- Native T02-09 verified A390 overlap RED and A320 Family size RED; product corrections limited to sibling action placement and explicit payer min target. Re-run four exact native lanes, unchanged strict assertions and numeric diagnostics. Web T03-07 three lanes independently running, no case promotion.
-
-- T03-07 WF-026 three exact Web lanes 49069969319 passed geometry, signed thread/draft retention and zero mutations (18 original captures independently checked). Actual visual inspection found separate T11-07 short-draft clipping at 704px German Chromium. Shared Conversation width-observer correction and strict short-draft viewport measurement now require all three affected lanes to rerun. Keep T03-07 and T11-07 partial; Native/other consumers remain distinct.
-
-- T02-09 branch-closed after six prior Web and four corrected Native owner lanes, 24 new Native captures, zero overlap/writes; 34/130 including G1 fallback. Web composer/Adaptive Pane three affected retests passed, 18 captures verified, short draft fully visible; T03-07/T11-07 remain partial. New post-split regression marker covers exact affected Native menu placement, archive and interrupted hold at both compact widths. Duplicate Family Back controls require separate caller analysis; preserve existing navigation until an exact failing behavior test. No Final claim.
-
-- Family Back GREEN 6c0113a/49073442487: exact touch/system caller and one Back across compact A320/A390 bilingual; 0 writes. One A320 DE transient skeleton image is not counted as ready-state visual evidence. Next wave V3_ANDROID_ADAPTIVE_AND_FAMILY_REGRESSIONS: 1 exact signed adaptive Thread lane on 840dp emulator with measured constrained content widths, plus 2 affected Family sibling lanes and existing wizard regression A320. T03-02/T03-07 stay partial until remaining bindings proven.
+Superseded scheduling. [Original cohorts and wave history](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/590fe11e2859e90b8e4d45eeec9056c5a3ae597a/docs/execution/v3-partial-batch-ownership.md#next-cohorts-remaining-45-partial-cases). Use [lean closure](v3-acceptance-start.md) instead.
