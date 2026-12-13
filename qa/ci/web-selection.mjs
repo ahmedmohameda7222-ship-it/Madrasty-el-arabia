@@ -530,6 +530,12 @@ const lanes=Object.freeze({
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'guardian-attendance-numeric-'+adapter,lane(engine,[{
+      ...run('ui-guardian-attendance-numeric.spec.ts',undefined,{QA_V3_GUARDIAN_ATTENDANCE_NUMERIC_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>['held','confirmed','filtered'].map(stage=>`qa-artifacts/ui-after/guardian-attendance-numeric-${adapter}-${locale}-${stage}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'family-review-choice-target-'+adapter,lane(engine,[{
       ...run('ui-family-review-consent-target.spec.ts',undefined,{QA_V3_FAMILY_REVIEW_CHOICE_ADAPTER:adapter},'off'),
       requiredPngs:['de','ar'].flatMap(locale=>['label-checked','glyph-unchecked'].map(stage=>`qa-artifacts/ui-after/family-review-choice-${adapter}-${locale}-${stage}.png`)),

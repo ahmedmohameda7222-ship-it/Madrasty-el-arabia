@@ -32,8 +32,10 @@ class NativeAdminCredentialSecurityTest {
     private fun capture(stage:String){
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
-        val root=instrumentation.uiAutomation.rootInActiveWindow
-        try{assertTrue(root?.packageName?.toString()==context.packageName)}finally{root?.recycle()}
+        compose.waitUntil(8_000){
+            val root=instrumentation.uiAutomation.rootInActiveWindow
+            try{root?.packageName?.toString()==context.packageName}finally{root?.recycle()}
+        }
         val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
@@ -88,6 +90,7 @@ class NativeAdminCredentialSecurityTest {
             assertEquals(expected,inputs.size)
             assertTrue(inputs.all{it.config[SemanticsProperties.EditableText].text.isEmpty()})
         }
+        var stage="identity-content"
         try{
             compose.setContent{
                 InterfaceLanguageProvider("de",{}){
@@ -95,19 +98,28 @@ class NativeAdminCredentialSecurityTest {
                 }
             }
             compose.waitUntil(30_000){!model.pending}
+            stage="signed-out-session"
             assertNull(model.session)
             val submit=label("Anmelden") and button
+            stage="email-field"
             shown(input("E-Mail-Adresse"))
+            stage="protected-password-field"
             shown(input("Passwort") and protected)
+            stage="empty-submit-inert"
             shown(submit).assertIsNotEnabled()
+            stage="signed-out-no-second-factor"
             assertNoSecondFactor()
+            stage="login-fields-blank"
             allInputsBlank(2)
+            stage="empty-login-capture"
             capture("empty-login")
             // No dumps/screenshot while credentials are in the live fields.
             // Compare only public state and perform the actual visible action.
+            stage="credentials-and-real-submit"
             shown(input("E-Mail-Adresse")).performTextReplacement(address)
             shown(input("Passwort") and protected).performTextReplacement(fixture.getString("password"))
             tap(submit)
+            stage="signed-admin-session"
             compose.waitUntil(45_000){!model.pending&&model.session!=null}
             val session=requireNotNull(model.session)
             assertNull(model.failure)
@@ -115,9 +127,13 @@ class NativeAdminCredentialSecurityTest {
             assertEquals("aal1",session.assurance)
             compose.onAllNodes(input("Passwort")).assertCountEquals(0)
             assertNoSecondFactor()
+            stage="account-menu"
             tap(hasTestTag("workspace-account-menu"),scroll=false)
+            stage="settings-menu"
             tap(hasTestTag("workspace-settings-open") and hasAnyAncestor(isPopup()),scroll=false)
+            stage="security-entry"
             tap(label("Kontosicherheit") and hasClickAction())
+            stage="security-fields"
             shown(label("Kontosicherheit"),scroll=false)
             shown(input("Neue E-Mail-Adresse"))
             compose.onAllNodes(input("Aktuelles Passwort") and protected).assertCountEquals(2)
@@ -125,12 +141,19 @@ class NativeAdminCredentialSecurityTest {
             shown(input("Neues Passwort bestätigen") and protected)
             shown(label("Passwort ändern") and button).assertIsNotEnabled()
             assertNoSecondFactor()
+            stage="security-fields-blank"
             allInputsBlank(5)
+            stage="empty-security-capture"
             capture("empty-security")
+            stage="return-settings"
             tap(label("Zurück") and hasClickAction(),scroll=false)
             shown(label("Kontosicherheit") and hasClickAction())
             assertEquals(session.actor,model.session?.actor)
             assertEquals("aal1",model.session?.assurance)
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(NativeAdminCredentialSecurityTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native credential UI stage=$stage sourceLine=$line type=${failure.javaClass.simpleName}")
+            throw failure
         }finally{instrumentation.runOnMainSync{store.clear()}}
     }
 }

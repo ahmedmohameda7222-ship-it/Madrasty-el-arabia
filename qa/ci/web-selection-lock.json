@@ -1177,5 +1177,14 @@
   ],
   "family-review-choice-target-web": [
     "0463f73f83163b111130d8773766358eb21e121a37424fe4f26649745beddba6"
+  ],
+  "guardian-attendance-numeric-ios": [
+    "b950ea2828e8805ead5036fd92be72235956e3e69e57ffcca7765739486178c8"
+  ],
+  "guardian-attendance-numeric-android": [
+    "2c2171eaecfbe534ea5eff4b0686f2174efd395f5b90d476e8f261866b055a9a"
+  ],
+  "guardian-attendance-numeric-web": [
+    "2c2171eaecfbe534ea5eff4b0686f2174efd395f5b90d476e8f261866b055a9a"
   ]
 }

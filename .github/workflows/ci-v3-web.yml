@@ -131,6 +131,7 @@ on:
       - 'qa/web/ui-receipt-reversal-unapply.spec.ts'
       - 'qa/fixtures/header-notice-count.ts'
       - 'qa/web/ui-admin-home-kpi-numeric.spec.ts'
+      - 'qa/web/ui-guardian-attendance-numeric.spec.ts'
       - 'qa/web/ui-news-withdraw-browser-confirm.spec.ts'
       - 'qa/web/ui-receipt-partial-refund-held.spec.ts'
       - 'qa/web/ui-family-import-choice-target.spec.ts'
@@ -174,6 +175,7 @@ jobs:
               V3_WEB_MATRIX_ROUTING_RECOVERY) MODE=mapped-web-routing-recovery ;;
               V3_CASE_CALENDAR_FONT_AND_STAFF_AUTHORITY) MODE=staff-authority-retest ;;
               V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS) MODE=incomplete-receipt-adapters ;;
+              V3_CASE_CALENDAR_CREDENTIAL_AND_ATTENDANCE_RATIO) MODE=guardian-attendance-numeric ;;
               V3_WEB_SCOPED_DIALOGS_FAMILY_AND_WI_A_B) MODE=scoped-dialogs-and-family ;;
               V3_CASE_DIALOG_KPI_CREDENTIAL_AND_WI_WAVE) MODE=dialog-and-kpi-retest ;;
               V3_CASE_ADVANCED_CHOICE_HOME_AND_WI_RETEST) MODE=advanced-choice-home-retest ;;
@@ -470,6 +472,7 @@ jobs:
             calendar-news-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(calendar-modal-focus-loop|news-publish-held-retry)-(android|ios|web)$")) or .lane=="inbox-archive-android" or .lane=="inbox-archive-ios")]} | select(.include|length==8)') ;;
             staff-authority-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^staff-assignment-choice-target-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             incomplete-receipt-adapters) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(receipt-reversal-unapply-(ios|android)|receipt-partial-refund-held-(ios|web))$"))]} | select(.include|length==4)') ;;
+            guardian-attendance-numeric) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("guardian-attendance-numeric-"))]} | select(.include|length==3)') ;;
             scoped-dialogs-and-family) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(payment-confirmation-priority|news-dirty-confirmation-priority|family-review-choice-target)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
             dialog-and-kpi-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(payment-confirmation-priority|news-dirty-confirmation-priority|admin-home-kpi-numeric)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
             advanced-choice-home-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(advanced-payment-choice-target|admin-home-kpi-numeric)-(ios|android|web)$"))]} | select(.include|length==6)') ;;

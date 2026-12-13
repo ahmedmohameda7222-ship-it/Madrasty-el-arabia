@@ -96,12 +96,18 @@ class NativeCalendarDayActionLabelTest{
             compose.waitUntil(20_000){compose.onAllNodes(match,useUnmergedTree=unmerged).fetchSemanticsNodes().size==1}
             return compose.onNode(match,useUnmergedTree=unmerged)
         }
-        fun click(match:SemanticsMatcher){
-            exact(match).performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+        fun click(match:SemanticsMatcher,allowScroll:Boolean=true){
+            val node=exact(match)
+            // Persistent Material tabs are not children of the body scroller.
+            // A real visible tab gets a touch, never a Scroll semantics call.
+            if(allowScroll&&!node.isDisplayed())node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
         }
         fun clickable(label:String)=hasClickAction() and hasText(label,substring=false)
         val buttonRole=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
         val trace=JSONArray()
+        var phase="setup"
+        var observationLocale="de"
         try{
             compose.setContent{
                 key(locale.value){
@@ -121,17 +127,24 @@ class NativeCalendarDayActionLabelTest{
             val daysPath="/school/years/$yearId/days"
             val before=authority(daysPath).toString()
             for(lang in listOf("de","ar")){
+                observationLocale=lang
+                phase="admin-tab"
                 compose.runOnIdle{locale.value=lang}
                 val language=Locale.forLanguageTag(lang)
                 val localized=context.createConfigurationContext(Configuration(config).apply{setLocale(language)})
                 fun label(res:Int)=localized.getString(res)
                 val admin=clickable(label(R.string.nav_admin)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
-                if(nav.tab!=SchoolTab.More)click(admin)
+                if(nav.tab!=SchoolTab.More)click(admin,allowScroll=false)
+                compose.waitUntil(20_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.More}
+                exact(admin).assertIsSelected()
+                phase="calendar-caller"
                 val calendar=clickable(label(R.string.school_calendar))
                 click(calendar)
                 compose.waitUntil(20_000){nav.page==WorkspacePage.Calendar}
+                phase="active-year"
                 val period="${formatSchoolDate(year.getString("startsOn"),language)} – ${formatSchoolDate(year.getString("endsExclusive"),language)}"
                 click(clickable(period))
+                phase="day-form-ownership"
                 val reason=exact(hasSetTextAction() and hasText(label(R.string.school_reason),substring=false))
                 val date=exact(hasSetTextAction() and hasText(label(R.string.school_day),substring=false))
                 exact(hasText(label(R.string.school_exceptions),substring=false)).performScrollTo().assertIsDisplayed()
@@ -142,9 +155,11 @@ class NativeCalendarDayActionLabelTest{
                 val daySave=anySave and SemanticsMatcher("authorized final DayForm action"){it.id==dayButtonId}
                 exact(daySave).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
                 // Draft state only; deliberately no button click, no mutation.
+                phase="draft-no-write"
                 date.performScrollTo().performTextReplacement(year.getString("startsOn"))
                 reason.performScrollTo().performTextReplacement("QA day action observation")
                 val save=exact(daySave).performScrollTo().assertIsDisplayed().assertIsEnabled().assertTextContains(saveLabel,substring=false)
+                phase="save-layout"
                 val target=save.fetchSemanticsNode()
                 // In the unmerged tree the Button owns Role/OnClick and
                 // the child alone owns the text/layout result; use the known ID.
@@ -167,17 +182,20 @@ class NativeCalendarDayActionLabelTest{
                 assertTrue(hit.left<=text.left&&hit.top<=text.top&&hit.right>=text.right&&hit.bottom>=text.bottom)
                 assertTrue(!painted.hasVisualOverflow&&(0 until painted.lineCount).none{painted.isLineEllipsized(it)})
                 assertEquals(saveLabel.length,painted.getLineEnd(painted.lineCount-1,visibleEnd=true))
+                phase="related-control"
                 val checkbox=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Checkbox) and hasClickAction()
                 val neighbor=compose.onAllNodes(checkbox).fetchSemanticsNodes().filter{it.boundsInRoot.height>0f&&
                     it.positionInRoot.y>reason.fetchSemanticsNode().positionInRoot.y&&it.positionInRoot.y<target.positionInRoot.y}.single()
                 val adjacentGap=(hit.top-neighbor.touchBoundsInRoot.bottom)/density
                 assertTrue("Real nearby DayForm control may not collide with Save: $adjacentGap",adjacentGap>=8f)
                 assertTrue(abs(target.boundsInRoot.height-hit.height)<=density)
+                phase="screenshot"
                 capture(lang)
                 trace.put(JSONObject().put("locale",lang).put("fontSp",input.style.fontSize.value.toDouble())
                     .put("lineSp",input.style.lineHeight.value.toDouble()).put("widthDp",(hit.width/density).toDouble())
                     .put("heightDp",(hit.height/density).toDouble()).put("nearbyGapDp",adjacentGap.toDouble())
                     .put("lines",painted.lineCount).put("clipped",false).put("accessibleButtonNameExact",true))
+                phase="signed-no-write-caller"
                 assertEquals(before,authority(daysPath).toString())
                 assertEquals(revision,activeYear().getInt("revision"))
                 compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Calendar,nav.page)}
@@ -188,6 +206,10 @@ class NativeCalendarDayActionLabelTest{
                 .put("owner","AK-071 DayForm Submit").put("widthDp",config.screenWidthDp).put("fontScale",scale.toDouble())
                 .put("samples",trace).put("yearAndExceptionAuthorityUnchanged",true).put("nativeRemovalApplicable",false)
             context.filesDir.resolve("native-qa-calendar-day-action-label.json").writeText(witness.toString())
+        }catch(problem:Throwable){
+            android.util.Log.e("MadrastyNativeQA",
+                "Calendar DayForm owner probe locale=$observationLocale phase=$phase kind=${problem.javaClass.simpleName}")
+            throw problem
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}
