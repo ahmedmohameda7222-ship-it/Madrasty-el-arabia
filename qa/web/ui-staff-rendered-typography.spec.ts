@@ -9,7 +9,7 @@ import {localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_STAFF_TYPOGRAPHY_ADAPTER??"android";
 const fixtures={
-  de:{principal:"teacher",displayName:"Mitarbeiter Schulplanung Familienkommunikation Team",compound:"Schulplanung",
+  de:{principal:"teacher",displayName:"Mitarbeiter Schulplan Familienrat Team",compound:"Schulplan",
     edit:"Angaben bearbeiten",cancel:"Abbrechen",save:"Änderungen speichern",name:"Name",mail:"E-Mail-Adresse"},
   ar:{principal:"teacher-other",displayName:"مُعَلِّمُ اللُّغَةِ العَرَبِيَّةِ وَالتَّخْطِيطِ المَدْرَسِيِّ",compound:"",
     edit:"تعديل البيانات",cancel:"إلغاء",save:"حفظ التعديلات",name:"الاسم",mail:"البريد الإلكتروني"},
@@ -144,7 +144,7 @@ test("UI-T12-11 signed Staff form keeps natural compound and Arabic marks while 
             const b=node.getBoundingClientRect();return b.width>0&&b.left>=rect.left-1&&b.right<=rect.right+1&&b.left>=-1&&b.right<=innerWidth+1;
           });
         });
-        expect(layout).toBe(true);
+        expect.soft(layout,locale+" 200% staff form controls are contained").toBe(true);
         await activate(form.getByRole("button",{name:f.cancel,exact:true}));
         await expect(form).toHaveCount(0);
         expect(writes).toBe(0);

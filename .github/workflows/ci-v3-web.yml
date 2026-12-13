@@ -185,7 +185,7 @@ jobs:
               V3_CASE_NATIVE_BELL_RECEIPTS_SCOPE_AND_THEME) MODE=native-bell-receipts-scope-and-theme ;;
               V3_WEB_HEADER_SCOPE_CALENDAR_CAPTIONS_AND_RECEIPT_VOID) MODE=header-scope-calendar-captions-and-receipt-void ;;
               V3_WEB_SCOPE_THEME_AND_WORKQUEUE_CHANGE) MODE=scope-theme-and-workqueue-change ;;
-              V3_ANDROID_G5_PRESENTED_CAPABILITY_390) MODE=bank-copy-feedback-lifetime ;;
+              V3_CASE_NATIVE_ACCOUNT_FEEDBACK_AND_VOICE320) MODE=bank-copy-feedback-lifetime ;;
               V3_CASE_NATIVE_CALENDAR_CREDENTIAL_AND_STAFF_TYPE) MODE=staff-rendered-type ;;
               V3_WEB_WI_AUDIO_PASSIVE_OBSERVER) MODE=guardian-math-and-calendar-captions ;;
               V3_CASE_CALENDAR_CREDENTIAL_AND_ATTENDANCE_RATIO) MODE=guardian-attendance-numeric ;;
@@ -488,7 +488,7 @@ jobs:
             native-bell-receipts-scope-and-theme) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(theme-continuity-first-paint|header-notice-scope)-(ios|android|web)$")) or .lane=="payment-confirmation-priority-android")]} | select(.include|length==7)') ;;
             header-scope-calendar-captions-and-receipt-void) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(header-notice-scope|calendar-captions-scale|receipt-void-held)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
             scope-theme-and-workqueue-change) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(theme-continuity-first-paint|header-notice-scope|admin-workqueue-kpi-change|calendar-captions-scale|guardian-attendance-numeric)-(ios|android|web)$"))]} | select(.include|length==15)') ;;
-            bank-copy-feedback-lifetime) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("bank-copy-feedback-lifetime-"))]} | select(.include|length==2)') ;;
+            bank-copy-feedback-lifetime) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(bank-copy-feedback-lifetime-(android|web)|staff-rendered-type-(ios|android|web))$"))]} | select(.include|length==5)') ;;
             staff-rendered-type) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("staff-rendered-type-"))]} | select(.include|length==3)') ;;
             guardian-math-and-calendar-captions) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(guardian-attendance-numeric|calendar-captions-scale)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             guardian-attendance-numeric) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("guardian-attendance-numeric-"))]} | select(.include|length==3)') ;;

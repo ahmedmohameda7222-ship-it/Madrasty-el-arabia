@@ -1035,3 +1035,17 @@ test('narrow native Bell, Receipt, and R14 group runs exactly four signed owners
   for(const width of [320,390])assert.deepEqual(matrix.filter(row=>row.width===width)
     .map(row=>row.journey).sort(),[...flows].sort());
 });
+
+test('Account confirmation, Voice and Void select only the missing concrete Native widths',()=>{
+  const results=androidMatrix('native-account-voice-and-void').include;
+  assert.deepEqual(results,[
+    {width:320,journey:'uiT0707_nativeAccountSignOutOffersExplicitSafeActions'},
+    {width:390,journey:'uiT0707_nativeAccountSignOutOffersExplicitSafeActions'},
+    {width:320,journey:'uiT1109NativeSignedVoiceKnownDurationTracksActualPlayback'},
+    {width:320,journey:'uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft'},
+    {width:320,journey:'uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce'},
+    {width:390,journey:'uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce'},
+    {width:320,journey:'uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce'},
+    {width:390,journey:'uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce'},
+  ]);
+});

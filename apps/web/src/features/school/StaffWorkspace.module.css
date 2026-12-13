@@ -35,7 +35,10 @@
 .info {display:grid;gap:13px}
 .muted {color:var(--muted);font-size:.875rem;line-height:1.6;margin:0}
 .field {display:grid;gap:7px;font-size:.88rem;font-weight:570;color:var(--ink);min-width:0}
-.stack {display:grid;gap:15px}
+.stack {display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
+.detailName {display:block;min-inline-size:0;overflow-wrap:break-word}
+.detailName:lang(ar) {line-height:1.55}
+.workIdentifier {overflow-wrap:anywhere}
 .twoCols {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .rule {border:0;border-top:1px solid var(--rule);margin:4px 0}
 .pill {border:1px solid var(--rule);border-radius:10px;background:var(--inset);padding:11px 14px;font-size:.88rem;color:var(--muted);line-height:1.5}
@@ -53,4 +56,4 @@
 .smallLabel {font-size:.8rem;color:var(--muted)}
 .noMargin {margin:0}
 @media(max-width:850px){.grid {grid-template-columns:minmax(0,1fr)} .card{padding:17px}}
-@media(max-width:550px){.root {gap:15px} .twoCols,.radioCards {grid-template-columns:1fr} .toolbar {align-items:stretch} .actions {width:100%} .actions > * {flex:1} .person {gap:8px} .card{padding:15px} .heading{gap:10px}}
+@media(max-width:550px){.root {gap:15px} .twoCols,.radioCards {grid-template-columns:1fr} .toolbar {align-items:stretch} .actions {width:100%} .actions > * {flex:1} .person {gap:8px} .card{padding:15px} .stack .actions > .personInfo {flex-basis:100%} .heading{gap:10px}}

@@ -171,6 +171,14 @@ class NativeReceiptUnapplyTest {
             busy.performTouchInput{click()}
             compose.onAllNodes(resultNotice).assertCountEquals(0)
             capture("held",text(confirm))
+            // The held POST owns this app repository's mutex. The host
+            // independently verified the signed ledger before posting held.
+            compose.onAllNodes(resultNotice).assertCountEquals(0)
+            mark("release")
+            phase="corrected-after-real-delivery"
+            val completion=visible(resultNotice)
+            capture("confirmed",completion)
+            phase="signed-app-readback-after-real-delivery"
             val finalReceipt=read(rpath)
             val finalInvoice=read(ipath)
             assertEquals(original.getInt("revision")+1,finalReceipt.getInt("revision"))
@@ -198,13 +206,6 @@ class NativeReceiptUnapplyTest {
             assertEquals(0,finalInvoice.getInt("allocatedMinor"))
             assertEquals("unpaid",finalInvoice.getString("state"))
             assertEquals(initialInvoice.getJSONArray("receiptIds").toString(),finalInvoice.getJSONArray("receiptIds").toString())
-            compose.onAllNodes(resultNotice).assertCountEquals(0)
-            mark("release")
-            phase="corrected-after-real-delivery"
-            // Match the exact top owner, independent of how accessibility
-            // merges the separate reversed-allocation fact after refresh.
-            val completion=visible(resultNotice)
-            capture("confirmed",completion)
             phase="rendered-authoritative-matching-state"
             visible(hasText("Abgleich erforderlich",substring=true))
             visible(amount("Verfügbar für Zuordnung · 45.00 EUR"))
