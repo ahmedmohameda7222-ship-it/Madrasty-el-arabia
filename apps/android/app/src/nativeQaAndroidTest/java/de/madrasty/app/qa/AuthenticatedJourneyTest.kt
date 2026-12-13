@@ -813,6 +813,7 @@ class AuthenticatedJourneyTest {
                         compose.onAllNodesWithTag("thread-adaptive-list",useUnmergedTree=true).assertCountEquals(0)
                         compose.onAllNodesWithTag("thread-adaptive-detail",useUnmergedTree=true).assertCountEquals(0)
                         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange),useUnmergedTree=true).assertCountEquals(0)
+                        val composerGeometry=if(owner=="directory")adaptiveComposerBounds(locale,"first-contact",root,density) else JSONObject.NULL
                         val content=if(owner=="directory"){
                             val editor=visible(input)
                             editor.assertTextContains(draft)
@@ -832,7 +833,7 @@ class AuthenticatedJourneyTest {
                         captureProfile("guardian-adaptive-browse-$owner-$locale-$stage",fullWindow=true)
                         samples.put(JSONObject().put("owner",owner).put("locale",locale).put("stage",stage).put("requestedDp",width)
                             .put("host",boundaryRect(host)).put("root",boundaryRect(root)).put("content",JSONArray(content.map{boundaryRect(it)}))
-                            .put("selectedRecordRetained",true).put("authorityUnchanged",true))
+                            .put("selectedRecordRetained",true).put("authorityUnchanged",true).put("composerGeometry",composerGeometry))
                     }
                     if(owner=="directory")visible(input).performTextReplacement("")
                     compose.runOnIdle{nav.back()}
