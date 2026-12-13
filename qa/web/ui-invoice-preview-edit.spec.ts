@@ -1,3 +1,4 @@
+import {holdFinalResponse,repeatPhysicalFinalAction} from "../support/held-final-action";
 import {expect,test} from "@playwright/test";
 import {createHash,randomUUID} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
@@ -9,6 +10,7 @@ import {setUpCalendar} from "../fixtures/calendar";
 import {browserOptionsFor} from "../support/editor-platform";
 import {fixtureEmail,localOrigin,performanceProduction} from "../support/target";
 
+const heldFinal=process.env.QA_V3_FINANCE_CONFIRMED_DELIVERY_HELD==="1";
 const adapter=process.env.QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER??"android";
 const batchAPI="/api/v1/finance/invoice-batches";
 const previewAPI="/api/v1/finance/invoice-previews";
@@ -74,6 +76,8 @@ test("UI-T06-06 signed Web custom invoice invalidates prior inline review and re
       let secondHeld=false;
       let approvedBatch:{previewId:string;revision:number}|undefined;
       let batchAttempts=0;
+      const delivery=holdFinalResponse();
+      let heldIssue:ReturnType<typeof invoiceBatch.parse>|undefined, issueKey="";
       try{
         const prefix=performanceProduction?"__Host-madrasty-":"madrasty-";
         await ctx.addCookies([{name:prefix+"session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
@@ -89,7 +93,12 @@ test("UI-T06-06 signed Web custom invoice invalidates prior inline review and re
               body?.previewId!==approvedBatch.previewId||body?.revision!==approvedBatch.revision||Object.keys(body).length!==2){
               otherWrites.push(request.method()+" "+url.pathname);return route.abort();
             }
-            return route.continue();
+            if(!heldFinal)return route.continue();
+            issueKey=request.headers()["idempotency-key"]!;
+            const upstream=await route.fetch({timeout:15_000,maxRetries:0});
+            if(upstream.status()===201)heldIssue=invoiceBatch.parse((await upstream.json()).data);
+            await delivery.wait;
+            return route.fulfill({response:upstream});
           }
           if(url.pathname!==previewAPI||request.method()!=="POST"){
             otherWrites.push(request.method()+" "+url.pathname);return route.abort();
@@ -185,10 +194,29 @@ test("UI-T06-06 signed Web custom invoice invalidates prior inline review and re
             return url.origin===localOrigin&&url.pathname===batchAPI&&r.request().method()==="POST";
           });
           await submit.click();
+          if(heldFinal){
+            await expect.poll(()=>heldIssue?.issuedIds.length??0).toBe(1);
+            await expect(submit).toBeDisabled();
+            await assertRoute();
+            await expect(amount).toHaveValue("46.23");
+            const confirmed=page.getByRole("heading",{name:"تم إصدار الفواتير",exact:true});
+            await expect(confirmed).toHaveCount(0);
+            await repeatPhysicalFinalAction(page,submit,adapter);
+            const providerId=heldIssue!.issuedIds[0];
+            expect(await read(invoiceList)).toEqual([expect.objectContaining({id:providerId,totalMinor:4623,balanceMinor:4623})]);
+            expect(batchAttempts).toBe(1);expect(otherWrites).toEqual([]);
+            await expect(confirmed).toHaveCount(0);
+            await capture("held-issue",form);
+            delivery.release();
+          }
           const response=await issuedResponse;
           expect(response.status()).toBe(201);
           expect(response.request().postDataJSON()).toEqual(approvedBatch);
           const batch=invoiceBatch.parse((await response.json()).data);
+          if(heldFinal){
+            expect(response.request().headers()["idempotency-key"]).toBe(issueKey);
+            expect(batch).toEqual(heldIssue);
+          }
           expect(batch.issuedIds).toHaveLength(1);
           expect(batch.existingIds).toEqual([]);
           expect(batch.skipped).toEqual([]);
@@ -215,9 +243,10 @@ test("UI-T06-06 signed Web custom invoice invalidates prior inline review and re
           expect(otherWrites).toEqual([]);
           observations.push({...preConfirm,issueWrites:1,batchStatus:201,issuedCount:1,
             exactRevisedPreview:true,signedAdminAndPayerInvoice:true,confirmedInvoiceRoute:true,
+            ...(heldFinal?{heldFinal201:true,repeatedPhysicalHitOneAttempt:true,confirmedOnly:true}:{}),
             amountMinor:4623,balanceMinor:4623,currency:"EUR",paymentReceiptCount:0,otherWrites:0});
         }
-      }finally{release();await ctx.close();}
+      }finally{release();delivery.release();await ctx.close();}
     }
     const familyAfter=await read(familyPath);
     expect(familyAfter.children).toEqual(familyBefore.children);

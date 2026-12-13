@@ -1,11 +1,14 @@
 import {createHash,randomUUID} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
+import {holdFinalResponse,repeatPhysicalFinalAction} from "../support/held-final-action";
+import {importReceiptSchema} from "../../packages/contracts/src/school/imports";
 import {expect,test} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
 
+const heldFinal=process.env.QA_V3_FINANCE_CONFIRMED_DELIVERY_HELD==="1";
 const adapter=process.env.QA_V3_IMPORT_MAPPING_EDIT_ADAPTER??"android";
 const base="/school/family-imports",api="/api/v1"+base;
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block"});
@@ -13,6 +16,9 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
   test.setTimeout(120_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   const school=schoolFixtures();
+  const delivery=holdFinalResponse();
+  let commitAttempts=0,commitKey="";
+  let heldReceipt:ReturnType<typeof importReceiptSchema.parse>|undefined;
   try{
     await school.seed();
     const token=await school.bearer("admin","admin"), auth={token,persona:"admin" as const};
@@ -135,13 +141,49 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
     await capture("-review",workspace.locator(":scope > section.auth-card").filter({has:page.getByRole("heading",{name:"Zeilen prüfen",exact:true,level:2})}));
     await confirmation.check();
     await expect(commit).toBeEnabled();
-    const committing=responseFor("POST",api+"/"+job+"/commit");
+    const commitPath=api+"/"+job+"/commit";
+    if(heldFinal)await context.route(u=>u.origin===localOrigin&&u.pathname===commitPath&&!u.search,async route=>{
+      const req=route.request();
+      if(req.method()!=="POST")return route.continue();
+      commitAttempts++;
+      const body=req.postDataJSON(), key=req.headers()["idempotency-key"];
+      if(commitAttempts!==1||!key||body?.reviewedRevision!==finalReview.data.revision||Object.keys(body).length!==1)return route.abort();
+      commitKey=key;
+      const upstream=await route.fetch({timeout:15_000,maxRetries:0});
+      if(upstream.status()===200)heldReceipt=importReceiptSchema.parse((await upstream.json()).data);
+      await delivery.wait;
+      return route.fulfill({response:upstream});
+    });
+    const committing=responseFor("POST",commitPath);
     await commit.click();
+    if(heldFinal){
+      await expect.poll(()=>heldReceipt?.id).toBe(job);
+      await step(3,"Zeilen prüfen");
+      await expect(confirmation).toBeChecked();
+      await expect(commit).toBeDisabled();
+      await expect(workspace.locator(".family-import-pending")).toContainText(/.+/);
+      await expect(workspace.locator(".family-import-receipt")).toHaveCount(0);
+      await expect(page).toHaveURL(jobUrl);
+      await repeatPhysicalFinalAction(page,commit,adapter);
+      const provider=await fixtureApi(school,base+"/"+job+"/receipt",auth);
+      expect(provider.payload.data).toEqual(heldReceipt);
+      expect(heldReceipt).toMatchObject({id:job,revision:finalReview.data.revision+1,rowsCommitted:1,linksCreated:1,eligibleGuardians:1});
+      expect(commitAttempts).toBe(1);
+      expect(writes).toEqual([...beforeCommit,"POST "+commitPath]);
+      await step(3,"Zeilen prüfen");
+      await expect(workspace.locator(".family-import-receipt")).toHaveCount(0);
+      await capture("-held-commit",workspace.locator(".family-import-pending"));
+      delivery.release();
+    }
     const committed=await committing;
     expect(committed.status()).toBe(200);
     expect(committed.request().postDataJSON()).toEqual({reviewedRevision:finalReview.data.revision});
     expect(committed.request().headers()["idempotency-key"]).toBeTruthy();
     const receipt=(await committed.json()).data;
+    if(heldFinal){
+      expect(committed.request().headers()["idempotency-key"]).toBe(commitKey);
+      expect(receipt).toEqual(heldReceipt);
+    }
     expect(receipt).toMatchObject({id:job,rowsCommitted:1,linksCreated:1,eligibleGuardians:1});
     expect(receipt.revision).toBe(finalReview.data.revision+1);
     const checkReceipt=async()=>{
@@ -166,6 +208,7 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
       preConfirmCommitWrites:0,commitWrites:1,commitStatus:200,revisionAdvanced:true,restoredReview:true,
       exactReviewedRevision:true,receiptCounts:[1,1,1],signedReceiptReadback:true,reloadedReceipt:true,
       otherObservedSchoolWrites:0,screenshots,
+      ...(heldFinal?{heldFinal200:true,repeatedPhysicalHitOneAttempt:true,confirmedOnly:true}:{}),
     }));
-  }finally{await school.close();}
+  }finally{delivery.release();await school.close();}
 });

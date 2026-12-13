@@ -32,6 +32,7 @@ on:
       - 'qa/web/ui-homework-create-held-retry.spec.ts'
       - 'qa/web/ui-invoice-history-disclosure.spec.ts'
       - 'qa/web/ui-family-import-mapping-edit.spec.ts'
+      - 'qa/support/held-final-action.ts'
       - 'qa/web/ui-invoice-preview-edit.spec.ts'
       - 'qa/web/ui-payment-held-retry.spec.ts'
       - 'qa/web/ui-message-held-retry-reaction.spec.ts'
@@ -196,6 +197,7 @@ jobs:
               V3_CASE_NATIVE_BELL_AND_RECEIPT_ADAPTERS) MODE=incomplete-receipt-adapters ;;
               V3_CASE_NATIVE_BELL_RECEIPTS_SCOPE_AND_THEME) MODE=native-bell-receipts-scope-and-theme ;;
               V3_WEB_HEADER_SCOPE_CALENDAR_CAPTIONS_AND_RECEIPT_VOID) MODE=header-scope-calendar-captions-and-receipt-void ;;
+              V3_WEB_FINANCIAL_FINAL_RESPONSE_HOLDS) MODE=financial-final-response-holds ;;
               V3_CASE_FAMILY_FILTERED_AND_PROFILE_COLD) MODE=family-finance-empty-all ;;
               V3_WEB_AR_CHAT_LEADING_AND_FINANCE_EMPTY) MODE=family-finance-empty-wa ;;
               V3_CASE_CHILD_EMPTY_CIVIL_AND_WEB_HOLDS|V3_WEB_AUTHENTIC_PROFILE_LATE_IDENTITY) MODE=profile-stale-identity-only ;;
@@ -510,6 +512,7 @@ jobs:
             incomplete-receipt-adapters) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(receipt-reversal-unapply-(ios|android)|receipt-partial-refund-held-(ios|web))$"))]} | select(.include|length==4)') ;;
             native-bell-receipts-scope-and-theme) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(theme-continuity-first-paint|header-notice-scope)-(ios|android|web)$")) or .lane=="payment-confirmation-priority-android")]} | select(.include|length==7)') ;;
             header-scope-calendar-captions-and-receipt-void) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(header-notice-scope|calendar-captions-scale|receipt-void-held)-(ios|android|web)$"))]} | select(.include|length==9)') ;;
+            financial-final-response-holds) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^final-(invoice-issue|import-commit)-held-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             family-finance-empty-all) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("family-finance-auth-empty-"))]} | select(.include|length==3)') ;;
             family-finance-empty-wa) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="family-finance-auth-empty-wa")]} | select(.include|length==1)') ;;
             profile-stale-identity-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("profile-stale-identity-"))]} | select(.include|length==3)') ;;

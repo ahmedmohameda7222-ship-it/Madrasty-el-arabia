@@ -61,6 +61,15 @@ const lanes=Object.freeze({
       ...run('ui-family-import-mapping-edit.spec.ts',undefined,{QA_V3_IMPORT_MAPPING_EDIT_ADAPTER:adapter},'off'),
       requiredPngs:['','-review','-receipt'].map(stage=>`qa-artifacts/ui-after/family-import-mapping-edit-${adapter}${stage}.png`),
     }],{trace:'off'})],
+    ['final-import-commit-held-'+adapter,lane(engine,[{
+      ...run('ui-family-import-mapping-edit.spec.ts',undefined,{QA_V3_IMPORT_MAPPING_EDIT_ADAPTER:adapter,QA_V3_FINANCE_CONFIRMED_DELIVERY_HELD:'1'},'off'),
+      requiredPngs:['','-review','-held-commit','-receipt'].map(stage=>`qa-artifacts/ui-after/family-import-mapping-edit-${adapter}${stage}.png`),
+    }],{trace:'off'})],
+    ['final-invoice-issue-held-'+adapter,lane(engine,[{
+      ...run('ui-invoice-preview-edit.spec.ts',undefined,{QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER:adapter,QA_V3_FINANCE_CONFIRMED_DELIVERY_HELD:'1'},'off'),
+      requiredPngs:[...['de','ar'].flatMap(locale=>['original','revised'].map(stage=>`qa-artifacts/ui-after/invoice-preview-edit-${adapter}-${locale}-${stage}.png`)),
+        `qa-artifacts/ui-after/invoice-preview-edit-${adapter}-ar-held-issue.png`,`qa-artifacts/ui-after/invoice-preview-edit-${adapter}-ar-issued.png`],
+    }],{trace:'off'})],
     ['invoice-preview-edit-'+adapter,lane(engine,[{
       ...run('ui-invoice-preview-edit.spec.ts',undefined,{QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER:adapter},'off'),
       requiredPngs:[...['de','ar'].flatMap(locale=>['original','revised'].map(stage=>`qa-artifacts/ui-after/invoice-preview-edit-${adapter}-${locale}-${stage}.png`)),
