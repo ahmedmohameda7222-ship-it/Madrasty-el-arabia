@@ -1101,3 +1101,15 @@ test('compile recovery restores exactly the two unstarted Native matrices plus C
     ...androidMatrix('native-receipt-review-and-timetable-returns').include,...androidMatrix('native-busy-geometry-and-r14').include]);
   assert.equal(new Set(results.map(row=>JSON.stringify(row))).size,23);
 });
+
+test('cold theme marker runs exactly one explicit sampling variant per width without warm repetitions',()=>{
+  const workflow=readFileSync('.github/workflows/ci-v3-android.yml','utf8');
+  assert.match(workflow,/V3_CASE_THEME_REAL_COLD_AND_GUARDIAN_TYPE\) selected=native-theme-uimode-cold/);
+  assert.match(workflow,/QA_NATIVE_EXPLICIT_THEME_COLD: .*theme-cold-explicit-320.*theme-cold-explicit-390/);
+  assert.deepEqual(androidMatrix('native-theme-uimode-cold').include,[320,390].map(width=>({
+    width,journey:optionalNativeJourneys.explicitProfileTheme,variant:"theme-cold-explicit-"+width,
+  })));
+  assert.equal(androidMatrix('native-theme-uimode-warm').include.length,4);
+  assert.equal(androidMatrix('native-admin-workqueue-kpi').include.length,4);
+  assert.match(workflow,/V3_ANDROID_ADMIN_WORKQUEUE_KPI\) MODE=late-auth-retest/);
+});

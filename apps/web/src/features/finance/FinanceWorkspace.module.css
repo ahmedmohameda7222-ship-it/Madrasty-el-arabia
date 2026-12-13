@@ -344,6 +344,10 @@
 .guardianInvoiceValues>div+div::before,.guardianInvoiceIdentity>div+div::before{content:"";position:absolute;inset-block-start:0;inset-inline-start:14px;inset-inline-end:0;block-size:.5px;background:var(--rule)}
 .guardianInvoiceValues dt,.guardianInvoiceIdentity dt{min-inline-size:0;overflow-wrap:anywhere}
 .guardianInvoiceValues dd,.guardianInvoiceIdentity dd{margin:0;color:var(--muted);font-size:14px;text-align:end;min-inline-size:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+/* Payer fee positions retain the existing default size at the browser default
+   root, but scale the actual title and exact amount with user text size. */
+.guardianInvoiceValues>div{font-size:1rem;line-height:1.5}
+.guardianInvoiceValues dd{font-size:.875rem;line-height:1.5}
 .guardianInvoiceValues dd strong{color:var(--ink)}
 .guardianInvoiceIdentity>div{grid-template-columns:minmax(0,1fr);gap:4px}
 .guardianInvoiceIdentity dd{text-align:start}

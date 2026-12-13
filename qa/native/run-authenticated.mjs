@@ -23,6 +23,7 @@ import {createPublicationRetryGate} from "./publication-retry-gate.mjs";
 import {createReceiptPartialRefundGate} from "./receipt-partial-refund-gate.mjs";
 import {createPaymentRetryGate} from "./payment-retry-gate.mjs";
 import {boundedJson,independentPaymentAuthority} from "./payment-retry-authority.mjs";
+import {coldThemeSample,independentThemeRead} from "./theme-cold-host.mjs";
 import {createContactTextRetryGate} from "./contact-text-retry-gate.mjs";
 import {independentContactTextAuthority} from "./contact-text-retry-authority.mjs";
 import {independentGradeAuthority} from "./grade-save-retry-authority.mjs";
@@ -88,6 +89,25 @@ const paymentBusyScale=process.env.QA_NATIVE_PAYMENT_BUSY_SCALE??"";
 assert.ok((!paymentBusyLocale&&!paymentBusyScale)||(paymentVariant==="payment-retry"&&["de","ar"].includes(paymentBusyLocale)&&["1.0","2.0"].includes(paymentBusyScale)),"Unexpected Basic Payment busy geometry profile");
 
 const dirtyPayment=paymentVariant==="dirty-payment"||paymentVariant==="dirty-payment-review";
+const coldTheme=process.env.QA_NATIVE_EXPLICIT_THEME_COLD==="1";
+if(coldTheme){
+  assert.ok(direct&&process.env.GITHUB_EVENT_NAME==="push"&&
+    process.env.GITHUB_REF==="refs/heads/qa/native-ui-v3-acceptance-closure"&&
+    process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.explicitProfileTheme,
+    "Cold Theme sampler may only follow the exact verified hosted Native explicit-theme method");
+  const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
+  assert.equal(event.after,process.env.GITHUB_SHA);
+  assert.equal(event.head_commit?.message,"V3_ANDROID_THEME_REAL_COLD_EXPLICIT");
+}
+let coldThemeActive=false,coldThemeWrites=0,coldThemeReads=0;
+const observeThemeCold=coldTheme?({method,url,status},outcome)=>{
+  if(coldThemeActive&&outcome==="forwarded"&&method==="GET"&&status===200&&url.split("?")[0]==="/api/v1/account/preferences")coldThemeReads++;
+}:undefined;
+const forbidColdThemeWrites=coldTheme?({method,url})=>{
+  if(coldThemeActive&&url.startsWith("/api/v1/")&&!["GET","HEAD","OPTIONS"].includes(method)){
+    coldThemeWrites++;throw Error("Read-only cold theme launch attempted a Native domain write");
+  }
+}:undefined;
 const financeQuickShell=paymentVariant==="finance-quick-shell";
 const financeTaskShell=paymentVariant==="finance-task-shell"||financeQuickShell;
 const inboxVariant=process.env.QA_NATIVE_INBOX_VARIANT??"";
@@ -999,7 +1019,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(accountSignOutPriority?["-e","accountDialogProbe","account-sign-out-priority"]:[]),...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(calendarDayAction?["-e","calendarFontScale",calendarDayFont]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(paymentBusyLocale?["-e","paymentBusyLocale",paymentBusyLocale,"-e","paymentBusyScale",paymentBusyScale]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate",receiptVoid?"receipt-void":receiptUnapply?"receipt-unapply":"receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(accountSignOutPriority?["-e","accountDialogProbe","account-sign-out-priority"]:[]),...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(calendarDayAction?["-e","calendarFontScale",calendarDayFont]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(coldTheme?["-e","themeColdSetup","true"]:[]),...(paymentBusyLocale?["-e","paymentBusyLocale",paymentBusyLocale,"-e","paymentBusyScale",paymentBusyScale]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate",receiptVoid?"receipt-void":receiptUnapply?"receipt-unapply":"receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -1117,14 +1137,14 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    beforeForward:forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
     observeStatus:observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??(receiptUnapply?(event,outcome)=>{
       receiptRefundGate.observeCompletedDelivery(event,outcome);
       if(receiptRefundGate.matches(event.method,event.url))console.log("Native Unapply: response transport "+(outcome==="forwarded"?"flushed":"aborted")+".");
-    }:receiptRefundGate?.observeCompletedDelivery),
+    }:receiptRefundGate?.observeCompletedDelivery)??observeThemeCold,
     isolatedNewsIdentity:newsGate,
     isolatedVoiceAck:knownVoiceGate,
     isolatedHomeworkIdentity:homeworkGate,
@@ -1489,6 +1509,7 @@ try{
     if(preferenceProbes)await qaShell("rm -f files/native-qa-prefs-clean files/native-qa-prefs-dirty files/native-qa-prefs-ready files/native-qa-prefs-release files/native-qa-prefs-finished");
     if(publicationRetryGate)await qaShell("rm -f "+publicationRetryFiles.join(" "));
     if(paymentRetryGate)await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));
+    if(coldTheme)await qaShell("rm -f files/native-qa-theme-explicit.json");
     if(paymentBusyLocale)await qaShell("rm -f files/native-qa-payment-busy-geometry.json");
     if(conversationVertical)await qaShell("rm -f "+conversationPanFile);
     if(conversationMenuEdge)await qaShell("rm -f "+conversationMenuEdgeFile);
@@ -1982,6 +2003,21 @@ try{
     }));
     await qaShell("rm -f files/native-qa-known-voice.json");
   }
+  if(coldTheme){
+    assert.deepEqual(selected,[optionalNativeJourneys.explicitProfileTheme]);
+    const raw=execFileSync("adb",["shell","-T","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-theme-explicit.json"],
+      {encoding:"utf8",timeout:3500,maxBuffer:8192});
+    const setup=JSON.parse(raw);
+    assert.deepEqual(Object.keys(setup).sort(),["coldProcessReplay","coldSetupOnly","darkRevision","savedTheme"]);
+    assert.equal(setup.coldSetupOnly,true);
+    assert.equal(setup.savedTheme,"dark");
+    assert.equal(setup.coldProcessReplay,false);
+    assert.ok(Number.isSafeInteger(setup.darkRevision)&&setup.darkRevision>0);
+    const read=await independentThemeRead({ca,run:checked.QA_RUN_ID,password:checked.QA_SEED_PASSWORD,publishableKey:status.PUBLISHABLE_KEY});
+    await coldThemeSample({width,fixture:checked.QA_RUN_ID,candidate:process.env.GITHUB_SHA,revision:setup.darkRevision,read,
+      begin(){coldThemeActive=true;},onEnd(){coldThemeActive=false;return {writes:coldThemeWrites,successfulPreferenceReads:coldThemeReads};},
+      output:"qa-artifacts/native-account"});
+  }
   console.log("Verified "+selected.length+"/"+selected.length+" selected real authenticated Android journeys");
   } catch(error) {
     instrumentationFailure=error;
@@ -2017,7 +2053,7 @@ try{
   timetableDayWatch=false;
   // Preserve partial PNG evidence on failure; never count a failed run as passed.
   try {
-    const minimum=paymentRetryGate?3:preferencesPull?2:scopedLanguage?4:dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:heldScopeRead?3:dirtyPayment||systemProfileBack?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:voiceContact?3:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
+    const minimum=coldTheme?0:paymentRetryGate?3:preferencesPull?2:scopedLanguage?4:dirtyTaskPull?1:(homePull||dirtyRoleProfile)?2:profileEdge?4:(rootReselect||detailReselect)?2:(profilePending||publicationPending)?2:inboxPull?2:financeQuickShell?2:financeTaskShell?3:heldScopeRead?3:dirtyPayment||systemProfileBack?2:individualGrade?1:editorVariant?3:voiceDiscard?2:voiceExpiry?1:voiceContact?3:selected.reduce((sum,name)=>sum+(screenshotMinimums[name]??0),0);
     if(minimum>0){
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       const exactStages=selected.length===1 && ({
@@ -2386,6 +2422,7 @@ try{
     catch{console.error("Private Gradebook retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(contactTextGate)try{await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));}
     catch{console.error("Private Native text retry coordination cleanup failed; disposable emulator will be destroyed");}
+    if(coldTheme)try{await qaShell("rm -f files/native-qa-theme-explicit.json");}catch{}
     if(paymentBusyLocale)try{await qaShell("rm -f files/native-qa-payment-busy-geometry.json");}catch{}
     if(paymentRetryGate)try{await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));}
     catch{console.error("Private payment retry coordination cleanup failed; disposable emulator will be destroyed");}

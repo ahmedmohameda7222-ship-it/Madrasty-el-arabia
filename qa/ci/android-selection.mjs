@@ -339,6 +339,9 @@ export function androidMatrix(kind){
   if(kind==='native-admin-credential-security')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.adminCredentialSecurity}))};
   if(kind==='native-admin-workqueue-kpi')return {include:[320,390].flatMap(width=>
     ['standard','reduce'].map(motion=>({width,journey:optionalNativeJourneys.adminWorkQueueKpi,variant:'workqueue-kpi-'+motion})))};
+  if(kind==='native-theme-uimode-cold')return {include:[320,390].map(width=>({
+    width,journey:optionalNativeJourneys.explicitProfileTheme,variant:"theme-cold-explicit-"+width,
+  }))};
   if(kind==='native-theme-uimode-warm')return {include:[320,390].flatMap(width=>
     [optionalNativeJourneys.dirtyProfileTheme,optionalNativeJourneys.explicitProfileTheme].map(journey=>({width,journey})))};
   if(kind==='native-exact-compile-recovery-and-calendar')return {include:[

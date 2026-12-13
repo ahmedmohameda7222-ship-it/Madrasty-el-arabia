@@ -232,6 +232,16 @@ class NativeThemeContinuityTest {
         try{
             setNight(false)
             signIn()
+            if(InstrumentationRegistry.getArguments().getString("themeColdSetup")=="true"){
+                chooseTheme("dark")
+                val confirmed=prefs()
+                assertEquals("dark",confirmed.getString("theme"))
+                context.filesDir.resolve("native-qa-theme-explicit.json").writeText(JSONObject()
+                    .put("coldSetupOnly",true).put("savedTheme","dark").put("darkRevision",confirmed.getInt("revision"))
+                    .put("coldProcessReplay",false).toString())
+                // Host runs a separate real cold process; do not replay warm-only checks.
+                return
+            }
             chooseTheme("light")
             val light=prefs()
             val actor=requireNotNull(owner().second.session).actor
