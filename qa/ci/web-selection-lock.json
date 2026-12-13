@@ -1303,5 +1303,14 @@
   ],
   "guardian-invoice-rendered-type-web": [
     "9a6c97030b8171cad2e76967cc8c2f46ab2b217c8c7270b41ca544b292599216"
+  ],
+  "homework-authorized-empty-ios": [
+    "01068ecab52d4ec151d37840d05c98cf0d1858ef6be20cf85114d419d8993872"
+  ],
+  "homework-authorized-empty-android": [
+    "114af53764a0aef669206cbad35aa6ab43250c4423e08ad84e70025d0fd06a1e"
+  ],
+  "homework-authorized-empty-web": [
+    "114af53764a0aef669206cbad35aa6ab43250c4423e08ad84e70025d0fd06a1e"
   ]
 }

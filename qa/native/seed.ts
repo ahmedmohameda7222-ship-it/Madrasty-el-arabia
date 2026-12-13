@@ -102,6 +102,26 @@ try{
     console.log("Seeded 100 distinct scoped signed header notification projections; no unread chat or unauthorized records.");
     return;
   }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT1004NativeCalendarCivilDateKeepsLeapAndYearAcrossLocale"){
+    const auth={token:admin,persona:"admin" as const};
+    const send=(path:string,method:"POST"|"PATCH"|"PUT",body:unknown)=>
+      fixtureApi(school,path,{...auth,method,key:randomUUID(),body,status:[200,201]});
+    await send("/school/settings","PATCH",{timezone:"Europe/Berlin",nameAr:"مدرسة اختبار",nameDe:"QA-Schule",currency:"EUR",dueDay:25,revision:0});
+    const year=(await send("/school/years","POST",{startsOn:"2023-12-01",endsExclusive:"2024-04-01",
+      teachingWeekdays:[1,2,3,4,5],state:"active"})).payload.data;
+    const names={code:"QA_CIVIL",nameAr:"الفصل التجريبي",nameDe:"QA Kalenderklasse"};
+    const klass=(await send("/school/classes","POST",{yearId:year.id,...names,capacity:16})).payload.data;
+    const reason="QA signed leap-day exception";
+    const day=(await send("/school/years/"+year.id+"/days/2024-02-29","PUT",{classId:null,teaching:false,reason,revision:0})).payload.data;
+    assert.equal(day.schoolDate,"2024-02-29");assert.equal(day.teaching,false);
+    const week=(await fixtureApi(school,"/school/timetable?weekOf=2024-02-29&classId="+klass.id,auth)).payload.data;
+    assert.equal(week.weekOf,"2024-02-26");assert.equal(week.timezone,"Europe/Berlin");
+    assert.equal(week.days.find((row:{date:string})=>row.date==="2024-02-29")?.teaching,false);
+    await writeFile(output,JSON.stringify({emails,password:school.password,civilCalendar:{yearId:year.id,classId:klass.id,...names}}),
+      {flag:"wx",mode:0o600});
+    console.log("Seeded exact signed Native civil Calendar year and authorized timetable class.");
+    return;
+  }
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
   if(process.env.QA_NATIVE_JOURNEY==="uiT0806NativeAdminWorkQueueConfirmedTotalChangesOnResume"){
     const auth={token:admin,persona:"admin" as const};

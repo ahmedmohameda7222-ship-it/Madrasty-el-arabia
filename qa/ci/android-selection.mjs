@@ -342,6 +342,7 @@ export function androidMatrix(kind){
   if(kind==='native-theme-uimode-cold')return {include:[320,390].map(width=>({
     width,journey:optionalNativeJourneys.explicitProfileTheme,variant:"theme-cold-explicit-"+width,
   }))};
+  if(kind==='native-calendar-civil-date')return {include:[320,390].map(width=>({width,journey:optionalNativeJourneys.calendarCivilDate}))};
   if(kind==='native-theme-uimode-warm')return {include:[320,390].flatMap(width=>
     [optionalNativeJourneys.dirtyProfileTheme,optionalNativeJourneys.explicitProfileTheme].map(journey=>({width,journey})))};
   if(kind==='native-exact-compile-recovery-and-calendar')return {include:[

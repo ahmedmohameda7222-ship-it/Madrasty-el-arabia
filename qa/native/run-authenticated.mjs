@@ -200,6 +200,20 @@ const nativeBellRealReads=[];
 const observeHeaderNotice=nativeHeaderNotice?({method,url,status})=>{
   if(nativeBellWatch&&method==="POST"&&url==="/api/v1/notifications/read-all")nativeBellRealReads.push(status);
 }:undefined;
+const calendarCivilDate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.calendarCivilDate;
+let calendarCivilClass,calendarCivilWatch=false,calendarCivilWrites=0,calendarCivilLeapReads=0;
+const observeCalendarCivilWrite=calendarCivilDate?({method,url})=>{
+  if(calendarCivilWatch&&/^[/]api[/]v1[/](?:school|academics)[/]/.test(url)&&!["GET","HEAD","OPTIONS"].includes(method)){
+    calendarCivilWrites++;
+    throw Error("Exact Native civil Calendar and Timetable picker are read-only");
+  }
+}:undefined;
+const observeCalendarCivilRead=calendarCivilDate?({method,url,status})=>{
+  if(!calendarCivilWatch||method!=="GET")return;
+  const parsed=new URL(url,"https://127.0.0.1:4301");
+  if(parsed.pathname==="/api/v1/school/timetable"&&parsed.searchParams.get("weekOf")==="2024-02-29"&&
+     parsed.searchParams.get("classId")===calendarCivilClass&&status===200)calendarCivilLeapReads++;
+}:undefined;
 const timetableDayReturn=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.timetableDayReturn;
 const timetableSetupPaths=[/^[/]api[/]v1[/]academics[/]subjects$/,
   /^[/]api[/]v1[/]school[/]classes[/][a-f0-9-]{36}[/]assignments$/,
@@ -1137,8 +1151,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    beforeForward:observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??(receiptUnapply?(event,outcome)=>{
@@ -1523,6 +1537,11 @@ try{
     if(attendanceNumericGate)await qaShell("rm -f "+attendanceNumericFiles.join(" "));
     if(bankPasswordGate)bankPasswordGate.arm();
     if(accountSignOutPriority)await qaShell("rm -f "+accountSignOutProbeFile);
+    if(calendarCivilDate){
+      calendarCivilClass=JSON.parse(readFileSync(fixturePath,"utf8")).civilCalendar?.classId;
+      assert.match(calendarCivilClass??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+      calendarCivilWatch=true;
+    }
     timetableDayWatch=timetableDayReturn;
     accountSignOutPriorityWatch=accountSignOutPriority;
     credentialWatch=nativeCredentialSecurity;
@@ -1815,6 +1834,16 @@ try{
         assert.deepEqual(nativeBellRealReads,[200],"Existing Android Bell Mark All must send exactly one authorized real POST");
         console.log("Verified signed Native header bell real 100/99/1/0 and one Mark All provider confirmation.");
       }
+      if(calendarCivilDate){
+        assert.ok(calendarCivilLeapReads>=4,"Each locale must deliver the genuine picked leap-date request and its separate signed readback");
+        assert.equal(calendarCivilWrites,0,"Exact civil Calendar and Timetable may not write");
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/civil-calendar-proof.json",JSON.stringify({
+          candidate:process.env.GITHUB_SHA,widthDp:width,caseId:"UI-T10-04",owners:["AK-071","AK-085"],locales:["de","ar"],
+          leapDate:"2024-02-29",orderedWeekFrom:"2024-02-26",timezone:"Europe/Berlin",authorizedLeapReads:calendarCivilLeapReads,
+          schoolWrites:calendarCivilWrites,
+        }));
+      }
       if(timetableDayReturn){
         assert.equal(timetableSetupAttempts,4,"Only four existing synthetic setup commands");
         assert.ok(timetableSetupStatuses.length===4&&timetableSetupStatuses.every(status=>[200,201].includes(status)));
@@ -2064,6 +2093,8 @@ try{
         [optionalNativeJourneys.guardianMaterialRipple]: ["guardian-de-material-nav-ripple-", ["before","pressed","released"]],
         [optionalNativeJourneys.microphoneOsDenial]: ["guardian-de-mic-denial-",["system","recovered"]],
         [optionalNativeJourneys.savedImportEditCommit]: ["admin-de-import-edit-",["review","receipt"]],
+        [optionalNativeJourneys.calendarCivilDate]: ["civil-calendar-",["de","ar"].flatMap(locale=>[
+          "calendar-leap","december","january","february","selected"].map(stage=>locale+"-"+stage))],
         [optionalNativeJourneys.timetableDayReturn]: ["admin-",[
           "de-timetable-day-before","de-timetable-day-system-back","de-timetable-day-editor-close","de-timetable-day-empty",
           "ar-timetable-day-before","ar-timetable-day-system-back","ar-timetable-day-editor-close","ar-timetable-day-empty",

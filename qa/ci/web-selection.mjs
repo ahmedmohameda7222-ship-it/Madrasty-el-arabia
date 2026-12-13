@@ -564,6 +564,12 @@ const lanes=Object.freeze({
     requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/calendar-civil-leap-android-${locale}.png`),
   }],{trace:'off'}),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'homework-authorized-empty-'+adapter,lane(engine,[{
+      ...run('ui-homework-authorized-empty.spec.ts',undefined,{QA_V3_HOMEWORK_EMPTY_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/homework-authorized-empty-${adapter}-${locale}.png`),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'guardian-invoice-rendered-type-'+adapter,lane(engine,[{
       ...run('ui-guardian-invoice-rendered-typography.spec.ts',undefined,{QA_V3_GUARDIAN_INVOICE_TYPOGRAPHY_ADAPTER:adapter},'off'),
       requiredPngs:['de','ar'].flatMap(locale=>[100,200].map(scale=>`qa-artifacts/ui-after/guardian-invoice-rendered-type-${adapter}-${locale}-${scale}.png`)),
