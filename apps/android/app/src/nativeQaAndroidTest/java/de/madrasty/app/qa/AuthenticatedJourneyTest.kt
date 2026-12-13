@@ -389,7 +389,7 @@ class AuthenticatedJourneyTest {
         }
         val warning=hasText("Daten konnten nicht geladen werden",substring=false)
         val retry=hasClickAction() and hasText("Erneut versuchen",substring=false)
-        val filter=hasContentDescription("Unterhaltungen filtern") and hasClickAction()
+        var phase="setup"
         fun anchors()=ids.map{id->
             node(hasTestTag("thread-row-actions-"+id) and hasClickAction()).fetchSemanticsNode().boundsInRoot
         }
@@ -407,19 +407,41 @@ class AuthenticatedJourneyTest {
             before.forEach{assertEquals(it[0],it[1])}
             node(hasClickAction() and hasText("Kontakt",substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)).performTouchInput{click()}
             compose.waitUntil(20_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Messages}
+            phase="actual-pull"
             val baseline=anchors()
-            node(filter).performTouchInput{click()}
-            val action=node(hasAnyAncestor(isPopup()) and retry)
+            val list=node(hasScrollAction())
+            val beforeRevision=compose.runOnIdle{
+                assertEquals(0,nav.inbox.list.firstVisibleItemIndex)
+                assertEquals(0,nav.inbox.list.firstVisibleItemScrollOffset)
+                nav.inbox.countRevision
+            }
+            val progress=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+            list.performTouchInput{
+                val start=Offset(width*.62f,20f*density)
+                assertTrue(start.y+210f*density<height)
+                down(start)
+                repeat(12){i->
+                    advanceEventTime(32L)
+                    moveTo(start+Offset(0f,(i+1)*210f*density/12f))
+                }
+            }
+            compose.waitUntil(3_000){compose.onAllNodes(progress).fetchSemanticsNodes().size==1}
+            assertTrue(compose.onNode(progress).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current>=.99f)
+            compose.runOnIdle{assertEquals(beforeRevision,nav.inbox.countRevision)}
             mark("armed")
-            action.performTouchInput{click()}
+            list.performTouchInput{up()}
+            phase="held"
             compose.waitUntil(20_000){marker("held").isFile}
+            compose.runOnIdle{assertEquals(beforeRevision+1,nav.inbox.countRevision)}
             val held=anchors()
             compose.onAllNodes(warning).assertCountEquals(0)
             captureProfile("guardian-inbox-retained-held",fullWindow=true)
+            phase="failed-warning"
             mark("release")
             node(warning)
             val failed=anchors()
             captureProfile("guardian-inbox-retained-failed",fullWindow=true)
+            phase="retry"
             val retryAction=node(retry)
             mark("retry")
             retryAction.performTouchInput{click()}
@@ -435,6 +457,10 @@ class AuthenticatedJourneyTest {
                 .put("authorityUnchanged",true).put("anchorStayed",same(baseline,held)&&same(baseline,failed)&&same(baseline,recovered))
             context.filesDir.resolve("native-qa-inbox-retained.json").writeText(observations.toString())
             assertTrue("Inbox rows shifted on held/failed/recovered refresh: "+observations,same(baseline,held)&&same(baseline,failed)&&same(baseline,recovered))
+        }catch(failure:Throwable){
+            android.util.Log.e("MadrastyNativeQA","Native retained Inbox phase=$phase type=${failure.javaClass.simpleName}")
+            runCatching{captureProfile("guardian-inbox-retained-diagnostic",fullWindow=true)}
+            throw failure
         }finally{
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}

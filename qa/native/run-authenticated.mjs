@@ -2536,6 +2536,7 @@ try{
       if(exactStages){
         const [prefix,stages]=exactStages;
         if(inboxRetained&&instrumentationFailure){
+          try{command("adb",["pull","/sdcard/Download/madrasty-account-qa/guardian-inbox-retained-diagnostic.png","qa-artifacts/native-account/guardian-inbox-retained-diagnostic.png"]);}catch{/* preserve original failure */}
           try{
             const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-inbox-retained.json"]);
             if(raw.length>0&&raw.length<=8192)writeFileSync("qa-artifacts/native-account/native-inbox-retained-diagnostic.json",raw);
