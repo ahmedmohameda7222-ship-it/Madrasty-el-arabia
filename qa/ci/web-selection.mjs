@@ -34,6 +34,13 @@ const advancedPayment=(engine)=>lane(engine,[{
   requiredPngs:['pending','confirmed'].map(state=>`qa-artifacts/ui-after/payment-back-advanced-${engine}-${state}.png`),
 }]);
 const lanes=Object.freeze({
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'calendar-nav-target-'+adapter,lane(engine,[{
+      ...run('ui-calendar-navigation-hit-targets.spec.ts',undefined,{QA_V3_CALENDAR_NAV_TARGET_ACTIVE:'1',QA_V3_CALENDAR_NAV_TARGET_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>[320,adapter==='web'?1280:390].flatMap(width=>['arrows','close'].map(stage=>
+        `qa-artifacts/ui-after/calendar-nav-target-${adapter}-${locale}-${width}-${stage}.png`))),
+    }],{trace:'off'}),
+  ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
     ['homework-disclosure-'+adapter,lane(engine,[{
       ...run('ui-homework-disclosure-target.spec.ts',undefined,{QA_V3_HOMEWORK_DISCLOSURE_ADAPTER:adapter},'off'),

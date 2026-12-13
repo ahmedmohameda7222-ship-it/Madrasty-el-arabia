@@ -420,7 +420,7 @@
     {
       "status": "known-missing-verification",
       "id": "UI-T04-04",
-      "detail": "Prior exact guards remain. Also reused actual all-profile Transfer Close, Rollover and Teacher advanced callers; three signed roster Withdrawal Close/Keep/Discard profiles passed a295173 / 49037011940. Direct different editor/row replacement is a distinct source path, not covered by Close; other frozen guard owners and final remain open."
+      "detail": "Prior signed guard evidence and independently verified direct same-row Transfer→Withdrawal all three Web adapters plus WD Close smoke at d1efb7d7/49038054388 retain draft and focus, explicit discard only, zero school writes. Other-row replacement and remaining P0-01 owner/variant evidence separate."
     },
     {
       "status": "known-missing-verification",
@@ -454,8 +454,8 @@
     },
     {
       "id": "UI-T07-07",
-      "status": "failed-retest-pending",
-      "detail": "Actual Web scoped Calendar, Profile, News and Payment and exact Native Profile priority passed. Native current/all-device Account dialogs are a separate app-owned AK-084 probe; exact rendered semantics, action geometry, natural safe focus and genuine no-write cancellation remain app-owned. Browser-owned Gradebook dialog does not gain an app radius or focus claim."
+      "status": "known-missing-verification",
+      "detail": "Actual Web Calendar/Profile/News/Payment and exact Native Profile priority passed. Independently verified Native Account current/all-device four localized Cancel-only dialog modes at both widths (3c6eeb88/49048938668), 12dp gap, safe focus, 48dp height, radius24/28, no writes. Actual all-device confirm and remaining applicable F11 owners are separate; browser-owned Gradebook dialog does not gain an app radius or focus claim."
     }
   ]
 }

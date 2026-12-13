@@ -136,6 +136,7 @@ on:
       - 'qa/web/ui-admin-home-kpi-numeric.spec.ts'
       - 'qa/web/ui-theme-continuity-first-paint.spec.ts'
       - 'qa/web/ui-calendar-civil-leap.spec.ts'
+      - 'qa/web/ui-calendar-navigation-hit-targets.spec.ts'
       - 'qa/web/ui-cashbook-numeric-wa.spec.ts'
       - 'qa/web/ui-guardian-invoice-rendered-typography.spec.ts'
       - 'qa/web/ui-homework-authorized-empty.spec.ts'
@@ -204,6 +205,7 @@ jobs:
               V3_CASE_NATIVE_CIVIL_AND_WEB_HOMEWORK_EMPTY) MODE=homework-signed-empty-only ;;
               V3_CASE_INVOICE_STACK_AND_NATIVE_EXACT_REDS|V3_CASE_THEME_REAL_COLD_AND_GUARDIAN_TYPE) MODE=guardian-invoice-type-only ;;
               V3_WEB_CASHBOOK_AND_GUARDIAN_INVOICE_TYPE) MODE=cashbook-and-guardian-invoice-type ;;
+              V3_WEB_CALENDAR_NAV_TARGETS) MODE=calendar-nav-targets ;;
               V3_CASE_CALENDAR_D01_AND_CIVIL_MISSING_WEB) MODE=calendar-civil-missing-web ;;
               V3_CASE_WEB_NUMERIC_THEME_STAFF_AND_NATIVE_BUSY) MODE=bounded-web-visual-and-numeric-retests ;;
               V3_CASE_RECEIPT_REVIEW_AND_TIMETABLE_RETURNS) MODE=timetable-day-return-missing-web ;;
@@ -520,6 +522,7 @@ jobs:
             homework-signed-empty-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("homework-authorized-empty-"))]} | select(.include|length==3)') ;;
             guardian-invoice-type-only) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("guardian-invoice-rendered-type-"))]} | select(.include|length==3)') ;;
             cashbook-and-guardian-invoice-type) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="cashbook-numeric-wa" or (.lane|startswith("guardian-invoice-rendered-type-")))]} | select(.include|length==4)') ;;
+            calendar-nav-targets) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-nav-target-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             calendar-civil-missing-web) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-civil-leap-(wi|wd)$"))]} | select(.include|length==2)') ;;
             bounded-web-visual-and-numeric-retests) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("admin-workqueue-kpi-change-")) or .lane=="cashbook-numeric-wa" or .lane=="theme-continuity-first-paint-ios" or .lane=="staff-rendered-type-ios" or .lane=="staff-rendered-type-web")]} | select(.include|length==10)') ;;
             timetable-day-return-missing-web) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^timetable-day-return-(ios|web)$"))]} | select(.include|length==2)') ;;

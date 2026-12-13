@@ -1053,3 +1053,26 @@ test('actual microphone policy trials use isolated exact WI, WA and WD lanes',as
     assert.equal(lane.specs[0].requiredPngs.length,4);
   }
 });
+
+test('Calendar navigation edge cohort is exactly three separately locked signed profiles',async()=>{
+  const {parse}=await import('yaml');
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const workflow=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8'));
+  const step=workflow.jobs.matrix.steps.find(job=>job.id==='select');
+  assert.match(step.run,/V3_WEB_CALENDAR_NAV_TARGETS\) MODE=calendar-nav-targets ;;/);
+  assert.match(step.run,/calendar-nav-targets\).*length==3/);
+  const ids=listWebMatrix().filter(row=>row.lane.startsWith('calendar-nav-target-'));
+  assert.equal(ids.length,3);
+  const locks=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  for(const {lane:id,project} of ids){
+    const adapter=id.slice('calendar-nav-target-'.length),lane=getWebLane(id),[spec]=lane.specs;
+    assert.equal(lane.specs.length,1);
+    assert.equal(spec.file,'ui-calendar-navigation-hit-targets.spec.ts');
+    assert.equal(spec.expected,1);
+    assert.equal(spec.env.QA_V3_CALENDAR_NAV_TARGET_ADAPTER,adapter);
+    assert.equal(spec.env.QA_V3_CALENDAR_NAV_TARGET_ACTIVE,'1');
+    assert.equal(spec.requiredPngs.length,8);
+    assert.equal(lane.trace,'off');
+    assert.deepEqual(locks[id],[digestWebSelection([['',project,spec.file,'UI-T02-01 signed Calendar month arrows and Close have independent effective edge targets']])]);
+  }
+});
