@@ -45,6 +45,8 @@ export const optionalNativeJourneys=Object.freeze({
   monitorClassClear:"uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows",
   inboxUnreadExact:"uiT0108NativeInboxAndContactTabExposeExactUnreadCounts",
   headerNoticeScopeGeometry:"uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice",
+  dirtyProfileTheme:"uiT0112NativeRealUIModeRetainsDirtyProfileFocus",
+  explicitProfileTheme:"uiT0112NativeRealExplicitThemeOverridesUiMode",
   headerNoticeExact:"uiT0108NativeHeaderBellExposesExactNotificationUnreadCounts",
   inboxSearchClear:"uiT0604NativeInboxVisibleClearRestoresAuthorizedQueryAndFocus",
   inboxRootReselect:"uiT0403_nativeCleanInboxReselectionScrollsItsOwnLiveList",
@@ -103,6 +105,8 @@ export const screenshotMinimums={
   [optionalNativeJourneys.inboxUnreadExact]: 8,
   [optionalNativeJourneys.headerNoticeScopeGeometry]: 2,
   [optionalNativeJourneys.headerNoticeExact]: 8,
+  [optionalNativeJourneys.dirtyProfileTheme]: 3,
+  [optionalNativeJourneys.explicitProfileTheme]: 3,
   [optionalNativeJourneys.inboxSearchClear]: 2,
   [optionalNativeJourneys.inboxRootReselect]: 2,
   [optionalNativeJourneys.nativeDirectoryDetailReselect]: 2,
@@ -175,6 +179,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.inboxUnreadExact)return "de.madrasty.app.qa.NativeInboxUnreadBadgeTest";
   if(name===optionalNativeJourneys.accountSignOutPriority)return "de.madrasty.app.qa.NativeAccountSignOutPriorityTest";
   if(name===optionalNativeJourneys.timetableDayReturn)return "de.madrasty.app.qa.NativeTimetableDayReturnTest";
+  if([optionalNativeJourneys.dirtyProfileTheme,optionalNativeJourneys.explicitProfileTheme].includes(name))return "de.madrasty.app.qa.NativeThemeContinuityTest";
   if(name===optionalNativeJourneys.headerNoticeScopeGeometry)return "de.madrasty.app.qa.NativeHeaderNoticeScopeGeometryTest";
   if(name===optionalNativeJourneys.headerNoticeExact)return "de.madrasty.app.qa.NativeHeaderNoticeCountTest";
   if(name===optionalNativeJourneys.inboxSearchClear)return "de.madrasty.app.qa.NativeInboxSearchClearTest";
