@@ -218,7 +218,25 @@ class NativeHeaderNoticeScopeGeometryTest {
                         (-1..1).any{dx->(-1..1).any{dy->captured(x+shift.first+dx,y+shift.second+dy)}}
                     }
                     val percent=100*match/area.size
-                    assertTrue("R14 composed paint line=${line+1}/${byLine.size} part=$part matched=$percent% (${area.size} reference pixels)",percent>=97)
+                    if(percent<97){
+                        // Diagnose the same failing crop without logging title,
+                        // pixel data, identity, raw screenshot, or relaxing the
+                        // single shared origin or strict coverage criterion.
+                        val observed=buildList{
+                            val top=floor(actual.getLineTop(line)).toInt().coerceIn(0,raster.height)
+                            val end=ceil(actual.getLineBottom(line)).toInt().coerceIn(top,raster.height)
+                            for(y in top until end)for(x in 0 until raster.width){
+                                if(captured(x,y))add(x to y)
+                            }
+                        }
+                        fun bounds(ink:List<Pair<Int,Int>>)=if(ink.isEmpty())"empty" else
+                            listOf(ink.minOf{it.first},ink.minOf{it.second},ink.maxOf{it.first},ink.maxOf{it.second}).joinToString(":")
+                        val exact=points.count{(x,y)->captured(x+shift.first,y+shift.second)}
+                        fail("R14 composed paint line=${line+1}/${byLine.size} part=$part matched=$percent% (${area.size} reference pixels)"+
+                            " layout=${actual.layoutInput.layoutDirection} crop=${raster.width}x${raster.height}"+
+                            " fullLine=${points.size}/${observed.size} strongExact=$exact shift=${shift.first}:${shift.second}"+
+                            " expectedBox=${bounds(points)} actualBox=${bounds(observed)}")
+                    }
                 }
             }
             android.util.Log.i("MadrastyNativeQA","Native R14 long name measured: lines="+actual.lineCount+

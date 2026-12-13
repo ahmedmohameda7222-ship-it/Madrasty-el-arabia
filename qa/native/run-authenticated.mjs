@@ -1409,9 +1409,11 @@ try{
       const hostSession=(await boundedJson("https://127.0.0.1:4301/api/v1/auth/session",{ca,headers,limit:12000})).data;
       assert.ok(hostSession?.personas?.includes("admin")&&hostSession.assurance==="aal1",
         "Expected an independently initialized disposable Admin school session");
-      const read=async path=>(await boundedJson("https://127.0.0.1:4301/api/v1"+path,{ca,headers})).data;
-      const snapshot=()=>Promise.all([read("/finance/receipts/"+scope.receiptId),read("/finance/invoices/"+scope.invoiceId),read("/finance/cashbook")]);
-      const [old,paid,cash]=await snapshot();
+      const read=async(path,limit)=>(await boundedJson("https://127.0.0.1:4301/api/v1"+path,{ca,headers,limit})).data;
+      const snapshot=(limit)=>Promise.all([read("/finance/receipts/"+scope.receiptId,limit),read("/finance/invoices/"+scope.invoiceId,limit),read("/finance/cashbook",limit)]);
+      // Cold fixture startup, outside device instrumentation/hold timing:
+      // Next may still compile the authority's two other route handlers.
+      const [old,paid,cash]=await snapshot(9000);
       assert.ok(old?.id===scope.receiptId&&old.scope==="staff"&&old.canPost&&old.revision===scope.revision&&
         old.activeMinor===4500&&old.appliedMinor===4500&&paid?.id===scope.invoiceId&&paid.state==="paid"&&
         paid.balanceMinor===0&&Number.isSafeInteger(cash?.balanceMinor),"Expected signed cash receipt authority before Android starts");
@@ -2056,6 +2058,7 @@ try{
   stopBroadcastPump=true;
   await broadcastPump;
   if(broadcastPumpError)instrumentationFailure=new AggregateError([instrumentationFailure,broadcastPumpError].filter(Boolean),"Native broadcast worker or instrumentation failed");
+  const accountSignOutCropBindings=new Map();
   if(accountSignOutPriority){
     accountSignOutPriorityWatch=false;
     const valid=["de-single","de-all","ar-single","ar-all"];
@@ -2068,9 +2071,15 @@ try{
       assert.equal(measured.owner,"AK-084");
       assert.deepEqual(measured.observations.map(row=>row.scenario),valid);
       for(const row of measured.observations){
-        assert.deepEqual(Object.keys(row).sort(),["cancelSameCaller","dangerFocused","dangerSeparated","explicit","gapDp","minHeightDp","rounded24Or28","safeFocused","scenario"]);
+        assert.deepEqual(Object.keys(row).sort(),["cancelSameCaller","dangerFocused","dangerSeparated","dialogCrop","explicit","gapDp","minHeightDp","rounded24Or28","safeFocused","scenario"]);
         assert.ok(Number.isFinite(row.gapDp)&&Math.abs(row.gapDp)<=500&&Number.isFinite(row.minHeightDp)&&row.minHeightDp>0&&row.minHeightDp<=200);
         assert.ok(["cancelSameCaller","dangerFocused","dangerSeparated","explicit","rounded24Or28","safeFocused"].every(key=>typeof row[key]==="boolean"));
+        const crop=row.dialogCrop;
+        assert.deepEqual(Object.keys(crop).sort(),["height","sha256","width"]);
+        assert.ok(Number.isInteger(crop.width)&&crop.width>=280&&crop.width<=2*width&&
+          Number.isInteger(crop.height)&&crop.height>=192&&crop.height<1688&&/^[a-f0-9]{64}$/.test(crop.sha256),
+          "Expected bounded actual cropped Android Account confirmation");
+        accountSignOutCropBindings.set(row.scenario,crop);
       }
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       writeFileSync("qa-artifacts/native-account/account-signout-priority.json",JSON.stringify({
@@ -2143,7 +2152,15 @@ try{
           }
           if(!pulled){missing.push(stage); continue;}
           const png=readFileSync(destination);
-          assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Guardian image: "+stage);
+          assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&
+            png.readUInt32BE(8)===13&&png.toString("ascii",12,16)==="IHDR","Expected exact Guardian PNG: "+stage);
+          if(accountSignOutPriority){
+            const crop=accountSignOutCropBindings.get(stage);
+            assert.ok(crop&&png.length<=550_000&&png.readUInt32BE(16)===crop.width&&png.readUInt32BE(20)===crop.height&&
+              createHash("sha256").update(png).digest("hex")===crop.sha256,"Expected exact owned Account dialog crop: "+stage);
+          }else{
+            assert.ok(png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Guardian image: "+stage);
+          }
         }
         assert.deepEqual(missing,[],"Required Guardian evidence frames missing after bounded collection retries");
       }else{

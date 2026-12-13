@@ -70,7 +70,15 @@ class NativeAccountSignOutPriorityTest {
             val data=JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data")
             data.getJSONObject("guardian").getInt("revision")
         }
-        fun capture(bitmap:Bitmap,stage:String){
+        fun capture(bitmap:Bitmap,stage:String):JSONObject{
+            // The input is the actual Compose dialog capture, not a window screenshot.
+            val bytes=java.io.ByteArrayOutputStream().use{
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))
+                it.toByteArray()
+            }
+            assertTrue(bytes.size in 33..550_000)
+            val sha=java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+                .joinToString(""){(it.toInt() and 255).toString(16).padStart(2,'0')}
             val resolver=context.contentResolver
             val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
                 put(MediaStore.MediaColumns.DISPLAY_NAME,"guardian-account-signout-"+stage+".png")
@@ -78,8 +86,9 @@ class NativeAccountSignOutPriorityTest {
                 put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
                 put(MediaStore.MediaColumns.IS_PENDING,1)
             }))
-            requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+            requireNotNull(resolver.openOutputStream(uri)).use{it.write(bytes)}
             resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+            return JSONObject().put("width",bitmap.width).put("height",bitmap.height).put("sha256",sha)
         }
         fun pixels(bitmap:Bitmap,color:Int):Int{
             val samples=IntArray(bitmap.width*bitmap.height)
@@ -148,7 +157,7 @@ class NativeAccountSignOutPriorityTest {
                     val gap=maxOf(b.left-a.right,a.left-b.right,b.top-a.bottom,a.top-b.bottom)/density
                     val targets=minOf(a.height,b.height)/density
                     val card=dialog.captureToImage().asAndroidBitmap()
-                    val corners=try{capture(card,stage);rounded(card)}finally{card.recycle()}
+                    val (corners,crop)=try{rounded(card) to capture(card,stage)}finally{card.recycle()}
                     val safeBitmap=safe.captureToImage().asAndroidBitmap()
                     val dangerBitmap=danger.captureToImage().asAndroidBitmap()
                     val separatedDanger=try{
@@ -167,7 +176,8 @@ class NativeAccountSignOutPriorityTest {
                     assertEquals(original,authority())
                     observations.put(JSONObject().put("scenario",stage).put("explicit",explicit).put("safeFocused",safeFocused)
                         .put("dangerFocused",dangerFocused).put("gapDp",gap.toDouble()).put("minHeightDp",targets.toDouble())
-                        .put("rounded24Or28",corners).put("dangerSeparated",separatedDanger).put("cancelSameCaller",true))
+                        .put("rounded24Or28",corners).put("dangerSeparated",separatedDanger).put("cancelSameCaller",true)
+                        .put("dialogCrop",crop))
                 }
             }
             val witness=context.filesDir.resolve("native-qa-account-signout-priority-witness.json")

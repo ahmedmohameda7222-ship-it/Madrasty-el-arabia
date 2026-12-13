@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -81,9 +82,29 @@ internal fun TimetableScreen(
     var editId by remember { mutableStateOf<String?>(null) }
     var editDate by remember { mutableStateOf<String?>(null) }
     var editor by remember { mutableStateOf(false) }
+    val pageScroll=rememberScrollState()
+    var occurrenceCallerScroll by remember { mutableStateOf<Int?>(null) }
+    var restoreCallerScroll by remember { mutableStateOf<Int?>(null) }
+    fun closeEditor(){
+        restoreCallerScroll=occurrenceCallerScroll
+        occurrenceCallerScroll=null
+        editor=false
+        editId=null
+        editDate=null
+    }
+    LaunchedEffect(editor,restoreCallerScroll){
+        val caller=restoreCallerScroll
+        if(!editor&&caller!=null){
+            // The occurrence editor has been removed. Restore its exact owner
+            // scroll after the no-editor frame, not the editor's viewport.
+            withFrameNanos{}
+            pageScroll.scrollTo(caller)
+            restoreCallerScroll=null
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     BackHandler {
-        if (editor) { editor = false; editId = null } else close()
+        if (editor) closeEditor() else close()
     }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh++ }
@@ -120,6 +141,7 @@ internal fun TimetableScreen(
     }
     fun saved(starts: String?) {
         if (starts != null) openWeek(starts)
+        occurrenceCallerScroll=null
         editId = null
         editDate = null
         editor = false
@@ -127,7 +149,7 @@ internal fun TimetableScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(pageScroll).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         TextButton(onClick = close) { Text(stringResource(R.string.back)) }
@@ -196,8 +218,13 @@ internal fun TimetableScreen(
             TextButton(enabled=date.isNotEmpty(),onClick={openWeek("")}){Text(stringResource(R.string.timetable_current))}
             PolishDateField(R.string.timetable_date,date.ifEmpty{monday.orEmpty()}){if(timetableDate(it))openWeek(it)}
             if (persona == Persona.Admin) {
-                if (classId.isNotEmpty()) TextButton(onClick = { classId = ""; editor=false;editId=null }) { Text(stringResource(R.string.timetable_all_classes)) }
-                TextButton(onClick = { editId = null; editor = !editor }) { Text(stringResource(R.string.timetable_build)) }
+                if (classId.isNotEmpty()) TextButton(onClick = {
+                    occurrenceCallerScroll=null;restoreCallerScroll=null
+                    classId="";editor=false;editId=null;editDate=null
+                }) { Text(stringResource(R.string.timetable_all_classes)) }
+                TextButton(onClick = {
+                    if(editor)closeEditor() else { editId=null;editor=true }
+                }) { Text(stringResource(R.string.timetable_build)) }
                 if (editor) {
                     val slot = editId
                     if (slot == null) TimetableEditor(model,language,null,null,classId,selectedYear,{ classId = it },::saved){ editor = false }
@@ -213,7 +240,11 @@ internal fun TimetableScreen(
             }
             AsyncSurface(week,SkeletonShape.Calendar) { data ->
                 WeekRows(data,language,if (persona == Persona.Admin) {
-                    { id,occurrence -> editId = id; editDate = occurrence; editor = true }
+                    { id,occurrence ->
+                        occurrenceCallerScroll=pageScroll.value
+                        restoreCallerScroll=null
+                        editId=id;editDate=occurrence;editor=true
+                    }
                 } else null,guardian=persona==Persona.Guardian)
             }
         }
