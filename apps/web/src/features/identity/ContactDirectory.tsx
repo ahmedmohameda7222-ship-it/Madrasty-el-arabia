@@ -145,7 +145,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
     finally{setGettingMore(false);}
   }
   const content=selected&&entry?<DirectoryCard entry={entry} locale={locale}/>:rows&&<section className="comms-people">
-    {rows.data.length===0&&!offices.value?.data?.length&&<p>{text.empty}</p>}
+    {rows.data.length===0&&offices.value?.data?.length===0&&!offices.value.error&&<AsyncSurface locale={locale} state={{kind:"empty",filtered:term.length>0,message:term?text.empty:undefined}}/>}
     {groups.map(key=>{
       const people=rows.data.filter(row=>group(row)===key&&row.target.kind==="person");
       if(!people.length)return null;

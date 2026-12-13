@@ -233,3 +233,5 @@ test("UI-T06-04 Guardian Directory Clear restores scoped people and school offic
 });
 
 // Exact empty-state acceptance runs independently in each locked browser lane.
+
+// Preserve the exact RED assertions for the product correction retest.
