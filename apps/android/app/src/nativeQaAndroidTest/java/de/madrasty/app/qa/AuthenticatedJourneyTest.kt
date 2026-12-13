@@ -3280,6 +3280,23 @@ class AuthenticatedJourneyTest {
         lateinit var model:IdentityViewModel
         val data=fixture.getJSONObject("finance")
         val paymentVariant=InstrumentationRegistry.getArguments().getString("paymentVariant")
+        val busyArgs=InstrumentationRegistry.getArguments()
+        val busyLocale=busyArgs.getString("paymentBusyLocale")
+        val appLanguage=busyLocale?:"de"
+        if(busyLocale!=null){
+            assertEquals("payment-retry",paymentVariant)
+            assertTrue(busyLocale in setOf("de","ar"))
+            assertTrue(context.resources.configuration.screenWidthDp in setOf(320,390))
+            val scale=requireNotNull(busyArgs.getString("paymentBusyScale")).toFloat()
+            assertTrue(scale in setOf(1f,2f))
+            assertEquals(scale,context.resources.configuration.fontScale,.001f)
+            assertEquals(scale,android.provider.Settings.System.getFloat(context.contentResolver,
+                android.provider.Settings.System.FONT_SCALE,1f),.001f)
+        }
+        val strings=context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{
+            setLocale(java.util.Locale.forLanguageTag(appLanguage))
+        })
+        fun label(res:Int)=strings.getString(res)
         val financeQuickShell=paymentVariant=="finance-quick-shell"
         // Both actual Finance entry points must restore a user-selected,
         // next-period filter rather than happen to match the initial month.
@@ -3319,7 +3336,7 @@ class AuthenticatedJourneyTest {
         }
         try{
             compose.setContent {
-                InterfaceLanguageProvider("de",{}) {
+                InterfaceLanguageProvider(appLanguage,{}) {
                     SchoolTheme(darkMode=false) {
                         Surface {
                             val session=model.session
@@ -3461,11 +3478,12 @@ class AuthenticatedJourneyTest {
                 signOut()
                 return
             }
-            waitForText("Erhaltener Betrag")
-            val amount=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
+            val amountLabel=label(R.string.receipt_received_amount)
+            waitForText(amountLabel)
+            val amount=compose.onNode(hasSetTextAction() and hasText(amountLabel,substring=false))
             if(paymentVariant in listOf("payment-retry","advanced-payment-retry")){
                 val advancedRetry=paymentVariant=="advanced-payment-retry"
-                val capturePrefix=if(advancedRetry)"finance-de-advanced-payment-retry" else "finance-de-payment-retry"
+                val capturePrefix=if(advancedRetry)"finance-de-advanced-payment-retry" else "finance-$appLanguage-payment-retry"
                 val args=InstrumentationRegistry.getArguments()
                 assertEquals("private-file",args.getString("fixtureMode"))
                 assertEquals("payment-retry",args.getString("paymentRetryGate"))
@@ -3482,8 +3500,9 @@ class AuthenticatedJourneyTest {
                 val secondId=data.getString("secondInvoiceId")
                 val secondPath="/finance/invoices/$secondId"
                 val secondInitial=if(advancedRetry)read(secondPath) else null
-                val confirmLabel=if(advancedRetry)"Bestätigen" else "Zahlung bestätigen"
-                val successLabel=if(advancedRetry)"Vollständig zugeordnet" else "Beleg erfasst"
+                val confirmLabel=if(advancedRetry)"Bestätigen" else label(R.string.receipt_confirm_payment)
+                val successLabel=if(advancedRetry)"Vollständig zugeordnet" else label(R.string.receipt_recorded)
+                val openLabel=label(R.string.receipt_open)
                 val confirm=compose.onNode(hasClickAction() and hasText(confirmLabel,substring=false))
                 val success=compose.onNodeWithText(successLabel,substring=advancedRetry)
                 val edit=compose.onNode(hasClickAction() and hasText("Bearbeitung fortsetzen",substring=false))
@@ -3502,7 +3521,7 @@ class AuthenticatedJourneyTest {
                 }
                 fun pending(){
                     success.assertDoesNotExist()
-                    compose.onNodeWithText("Beleg öffnen",substring=false).assertDoesNotExist()
+                    compose.onNodeWithText(openLabel,substring=false).assertDoesNotExist()
                     staged()
                     confirm.assertIsNotEnabled()
                     if(advancedRetry){
@@ -3514,6 +3533,72 @@ class AuthenticatedJourneyTest {
                         assertEquals(0,paymentExitCount.value)
                         assertNull(receiptId.value)
                     }
+                }
+                val busyTrace=JSONArray()
+                data class BusyGeometry(val coordinates:List<Float>,val lineEnds:List<Int>)
+                fun measureBusy(stage:String,held:Boolean):BusyGeometry{
+                    // Read the same uncorrected real button and visible labeled text.
+                    // Do not scroll, refocus or take a second enabled path in this oracle.
+                    confirm.assertIsDisplayed()
+                    if(held)confirm.assertIsNotEnabled() else confirm.assertIsEnabled()
+                    val loading=SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,label(R.string.pending))
+                    val expectedRole=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+                    confirm.assert(expectedRole and hasText(confirmLabel,substring=false))
+                    val pendingNodes=compose.onAllNodes(hasText(confirmLabel,substring=false) and loading).fetchSemanticsNodes()
+                    assertEquals(if(held)1 else 0,pendingNodes.size)
+                    val progress=SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+                    compose.onNode(progress and hasAnyAncestor(expectedRole and hasText(confirmLabel,substring=false))).assertDoesNotExist()
+                    val ink=compose.onNode(hasText(confirmLabel,substring=false) and
+                        SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),useUnmergedTree=true)
+                    val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    ink.performSemanticsAction(SemanticsActions.GetTextLayoutResult){assertTrue(it(layouts))}
+                    val laid=layouts.single()
+                    assertEquals(confirmLabel,laid.layoutInput.text.text)
+                    assertFalse(laid.didOverflowHeight)
+                    assertEquals(confirmLabel.length,laid.getLineEnd(laid.lineCount-1,visibleEnd=true))
+                    val bounds=confirm.getUnclippedBoundsInRoot()
+                    val textBox=ink.getUnclippedBoundsInRoot()
+                    assertTrue(bounds.width>=48.dp&&bounds.height>=48.dp)
+                    assertTrue(textBox.left>=bounds.left&&textBox.right<=bounds.right&&textBox.top>=bounds.top&&textBox.bottom<=bounds.bottom)
+                    val textPx=ink.fetchSemanticsNode().boundsInRoot
+                    val buttonPx=confirm.fetchSemanticsNode().boundsInRoot
+                    // Compare measurable text edges to actual clipped pixels, not just nominal layout.
+                    for(line in 0 until laid.lineCount){
+                        assertFalse(laid.isLineEllipsized(line))
+                        assertTrue(textPx.left+laid.getLineLeft(line)>=buttonPx.left-.01f)
+                        assertTrue(textPx.left+laid.getLineRight(line)<=minOf(textPx.right,buttonPx.right)+.01f)
+                        assertTrue(textPx.top+laid.getLineTop(line)>=buttonPx.top-.01f)
+                        assertTrue(textPx.top+laid.getLineBottom(line)<=minOf(textPx.bottom,buttonPx.bottom)+.01f)
+                    }
+                    val density=context.resources.displayMetrics.density
+                    val spinnerSize=20f*density
+                    val gap=8f*density
+                    val x=if(appLanguage=="de")textPx.left-buttonPx.left-gap-spinnerSize else textPx.right-buttonPx.left+gap
+                    val y=(textPx.top+textPx.bottom)/2-buttonPx.top-spinnerSize/2
+                    // Positive renderer witness in the reserved leading 20dp box.
+                    // Inspect the inset of the real cropped button; idle fill varies
+                    // with Material state and must not be used as the held palette.
+                    val visibleSpinnerInk=(0 until 3).map {
+                        val image=confirm.captureToImage().asAndroidBitmap()
+                        try{
+                            val left=kotlin.math.ceil(x+2*density).toInt()
+                            val right=kotlin.math.floor(x+spinnerSize-2*density).toInt()
+                            val top=kotlin.math.ceil(y+2*density).toInt()
+                            val bottom=kotlin.math.floor(y+spinnerSize-2*density).toInt()
+                            assertTrue(left>=0&&top>=0&&left<right&&top<bottom&&right<=image.width&&bottom<=image.height)
+                            val values=(top until bottom).flatMap{py->(left until right).map{px->image.getPixel(px,py)}}
+                            val bg=values.groupingBy{it}.eachCount().maxBy{it.value}.key
+                            fun delta(a:Int,b:Int)=listOf(0,8,16).sumOf{shift->kotlin.math.abs(((a shr shift) and 255)-((b shr shift) and 255))}
+                            values.count{delta(it,bg)>=24}
+                        }finally{image.recycle()}
+                    }.max()
+                    assertTrue("$stage: spinner ink $visibleSpinnerInk",if(held)visibleSpinnerInk>=6 else visibleSpinnerInk==0)
+                    val box=listOf(bounds.left.value,bounds.top.value,bounds.width.value,bounds.height.value,
+                        textBox.left.value,textBox.top.value,textBox.width.value,textBox.height.value)
+                    busyTrace.put(JSONObject().put("stage",stage).put("atMillis",android.os.SystemClock.elapsedRealtime())
+                        .put("box",JSONArray(box)).put("wrapLines",laid.lineCount).put("busyNodes",pendingNodes.size)
+                        .put("reserveDp",20).put("gapDp",8).put("spinnerInk",visibleSpinnerInk))
+                    return BusyGeometry(box,(0 until laid.lineCount).map{laid.getLineEnd(it)})
                 }
                 fun unchanged(path:String,before:JSONObject){
                     val actual=read(path)
@@ -3569,18 +3654,33 @@ class AuthenticatedJourneyTest {
                     amount.assertTextContains("12,34")
                 }
                 awaitFocusedImeHidden()
+                val busyBaseline=busyLocale?.let{
+                    if(!confirm.isDisplayed())confirm.performScrollTo()
+                    measureBusy("idle",false).also{captureProfile("$capturePrefix-idle",fullWindow=true)}
+                }
+                fun verifyBusy(stage:String,held:Boolean,reference:BusyGeometry?=busyBaseline){
+                    reference?.let{before->
+                        val actual=measureBusy(stage,held)
+                        assertEquals(before.lineEnds,actual.lineEnds)
+                        before.coordinates.zip(actual.coordinates).forEachIndexed{index,(base,value)->
+                            assertTrue("$stage coordinate $index drift $base -> $value dp",kotlin.math.abs(base-value)<=1f)
+                        }
+                    }
+                }
                 assertTrue(marker("armed").createNewFile())
                 activate(enabled=true)
                 compose.waitUntil(25_000){marker("held").isFile}
                 pending()
+                verifyBusy("held",true)
                 activate(enabled=false)
                 pending()
                 // The exact independent host session already verified the
                 // unchanged invoice before posting the "held" marker.
                 captureProfile("$capturePrefix-held",fullWindow=true)
                 assertTrue(marker("reject").createNewFile())
-                val error="Daten konnten nicht geladen werden"
+                val error=label(R.string.generic_error)
                 waitForText(error)
+                verifyBusy("recovered",false)
                 compose.onNodeWithText(error,substring=false).performScrollTo().assertIsDisplayed()
                 staged()
                 if(advancedRetry)edit.assertIsEnabled()
@@ -3590,9 +3690,16 @@ class AuthenticatedJourneyTest {
                 secondInitial?.let{unchanged(secondPath,it)}
                 captureProfile("$capturePrefix-rejected",fullWindow=true)
 
+                val retryBaseline=busyLocale?.let{
+                    // The preceding legacy error check may scroll. Pair the second
+                    // hold with the actual new visible viewport before its touch.
+                    if(!confirm.isDisplayed())confirm.performScrollTo()
+                    measureBusy("retry-idle",false)
+                }
                 activate(enabled=true)
                 compose.waitUntil(25_000){marker("provider-ready").isFile}
                 pending()
+                verifyBusy("committed-undelivered",true,retryBaseline)
                 activate(enabled=false)
                 // Host finished the same authoritative invoice GET after
                 // upstream 201 and BEFORE posting "provider-ready". Reading
@@ -3602,7 +3709,7 @@ class AuthenticatedJourneyTest {
                 try{
                     if(advancedRetry)compose.waitUntil(30_000){
                         compose.onAllNodesWithText(successLabel,substring=true).fetchSemanticsNodes().size==1
-                    } else waitForText("Beleg erfasst")
+                    } else waitForText(successLabel)
                 }catch(problem:Throwable){
                     runCatching{captureProfile("$capturePrefix-delivery-failed",fullWindow=true)}
                     throw problem
@@ -3627,7 +3734,7 @@ class AuthenticatedJourneyTest {
                 compose.onNodeWithText(error,substring=false).assertDoesNotExist()
                 confirm.assertDoesNotExist()
                 captureProfile("$capturePrefix-confirmed",fullWindow=true)
-                click("Beleg öffnen")
+                click(openLabel)
                 compose.waitUntil(30_000){receiptId.value==storedId}
                 val receipt=read("/finance/receipts/$storedId")
                 assertEquals("staff",receipt.getString("scope"))
@@ -3650,6 +3757,9 @@ class AuthenticatedJourneyTest {
                     assertEquals(confirmedReceipts.toString(),read(secondPath).getJSONArray("receiptIds").toString())
                 }
                 assertEquals(confirmedReceipts.toString(),read(invoicePath).getJSONArray("receiptIds").toString())
+                if(busyLocale!=null)context.filesDir.resolve("native-qa-payment-busy-geometry.json").writeText(
+                    JSONObject().put("locale",busyLocale).put("scale",context.resources.configuration.fontScale)
+                        .put("stages",busyTrace).toString())
                 assertTrue(marker("finished").createNewFile())
                 signOut()
                 return

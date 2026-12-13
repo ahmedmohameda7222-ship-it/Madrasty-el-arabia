@@ -14,6 +14,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.Modifier
@@ -167,33 +172,54 @@ class NativeHeaderNoticeScopeGeometryTest {
                 offset in actual.getLineStart(line) until actual.getLineEnd(line,visibleEnd=true)&&
                     cell.height>0f&&fits(cell.left,cell.top,cell.right,cell.bottom)
             })
-            // Inspect composited pixels, not another layout box: a parent Surface
-            // can mask valid glyph cells after the text layout reports success.
+            // Reference is the live authorized, bidi-shaped text drawn without any
+            // parent Surface; actual is the same title from the composited window.
+            // Unlike per-character advance boxes, connected Arabic ink can cross cells.
+            val reference=ImageBitmap(actual.size.width,actual.size.height)
+            CanvasDrawScope().draw(actual.layoutInput.density,actual.layoutInput.layoutDirection,
+                Canvas(reference),Size(actual.size.width.toFloat(),actual.size.height.toFloat())){
+                drawText(actual,color=androidx.compose.ui.graphics.Color.White)
+            }
+            val expected=reference.asAndroidBitmap()
             val raster=title.captureToImage().asAndroidBitmap()
             assertTrue("Actual title raster matches visible text bounds",
                 kotlin.math.abs(raster.width-titleRect.width)<=2f && kotlin.math.abs(raster.height-titleRect.height)<=2f)
-            fun hasPaint(cell:Rect):Boolean{
-                val left=ceil(cell.left).toInt().coerceIn(0,raster.width)
-                val right=floor(cell.right).toInt().coerceIn(0,raster.width)
-                val top=ceil(cell.top).toInt().coerceIn(0,raster.height)
-                val bottom=floor(cell.bottom).toInt().coerceIn(0,raster.height)
-                var amount=0
-                for(y in top until bottom)for(x in left until right){
-                    val color=raster.getPixel(x,y)
-                    if(Color.alpha(color)>=225&&Color.red(color)>=225&&Color.green(color)>=225&&Color.blue(color)>=225)amount++
-                }
-                // Compare exact visible cream-on-green title to actual line/cell area.
-                return amount>=maxOf(3,((right-left)*(bottom-top)*0.035).toInt())
+            fun captured(x:Int,y:Int):Boolean{
+                if(x !in 0 until raster.width||y !in 0 until raster.height)return false
+                val color=raster.getPixel(x,y)
+                return Color.alpha(color)>=225&&Color.red(color)>=225&&Color.green(color)>=225&&Color.blue(color)>=225
             }
-            for(line in 0 until actual.lineCount){
-                val cells=offsets.filter{actual.getLineForOffset(it)==line&&Character.isLetterOrDigit(value[it])}
-                    .map(actual::getBoundingBox).filter{it.width>=4f}.distinct().sortedBy{it.left}
-                assertTrue("R14 line ${line+1} must have measurable full-name letter cells",cells.isNotEmpty())
-                val edgeCount=minOf(3,cells.size)
-                val bound=Rect(actual.getLineLeft(line),actual.getLineTop(line),actual.getLineRight(line),actual.getLineBottom(line))
-                assertTrue("R14 no capsule mask through visibly painted line ${line+1}/${actual.lineCount}",
-                    hasPaint(bound)&&cells.count(::hasPaint)*5>=cells.size*4&&
-                    cells.take(edgeCount).any(::hasPaint)&&cells.takeLast(edgeCount).any(::hasPaint))
+            val byLine=(0 until actual.lineCount).map{line->
+                val top=floor(actual.getLineTop(line)).toInt().coerceIn(0,expected.height)
+                val bottom=ceil(actual.getLineBottom(line)).toInt().coerceIn(0,expected.height)
+                buildList{
+                    for(y in top until bottom)for(x in 0 until expected.width){
+                        if(Color.alpha(expected.getPixel(x,y))>=245)add(x to y)
+                    }
+                }
+            }
+            assertTrue("Every independently drawn line contains strong real name ink",byLine.all{it.size>=20})
+            val referencePoints=byLine.flatten()
+            // One shared origin correction (subpixel-to-raster rounding), not
+            // independent line/word matching that could hide displaced text.
+            val shift=(-2..2).flatMap{x->(-2..2).map{y->x to y}}.maxByOrNull{(dx,dy)->
+                referencePoints.count{(x,y)->captured(x+dx,y+dy)}
+            }!!
+            for((line,points) in byLine.withIndex()){
+                val left=points.minOf{it.first}
+                val right=points.maxOf{it.first}
+                val span=right-left+1
+                val thirds=points.groupBy{(x,_)->minOf(2,(x-left)*3/span)}
+                assertEquals("Each painted line has interior and both visible edges",setOf(0,1,2),thirds.keys)
+                for((part,area) in thirds){
+                    val match=area.count{(x,y)->
+                        // Check genuine high-coverage stroke pixels; allow one pixel
+                        // around the same location for GPU/software antialiasing.
+                        (-1..1).any{dx->(-1..1).any{dy->captured(x+shift.first+dx,y+shift.second+dy)}}
+                    }
+                    val percent=100*match/area.size
+                    assertTrue("R14 composed paint line=${line+1}/${byLine.size} part=$part matched=$percent% (${area.size} reference pixels)",percent>=97)
+                }
             }
             android.util.Log.i("MadrastyNativeQA","Native R14 long name measured: lines="+actual.lineCount+
                 " width="+w+" height="+h+" offsets="+offsets.size)
@@ -264,7 +290,10 @@ class NativeHeaderNoticeScopeGeometryTest {
                 assertEquals(authorized,identities())
             }
         }catch(error:Throwable){
-            android.util.Log.e("MadrastyNativeQA","Native R14 Home scope stage="+stage+" failure="+error.javaClass.simpleName)
+            val source=error.stackTrace.firstOrNull{it.fileName=="NativeHeaderNoticeScopeGeometryTest.kt"}?.lineNumber
+            val criterion=error.message?.takeIf{it.startsWith("R14 composed paint line=")}
+            android.util.Log.e("MadrastyNativeQA","Native R14 Home scope stage="+stage+" failure="+error.javaClass.simpleName+
+                " source="+source+(criterion?.let{" "+it}?:""))
             throw error
         }finally{
             if(model.session!=null){

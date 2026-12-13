@@ -13,12 +13,16 @@ const adapter=process.env.QA_V3_HOME_KPI_NUMERIC_ADAPTER??"android";
 const api="/school/work-queues";
 const pathname="/api/v1"+api;
 const kpi=".admin-start-hero .role-hero-summary";
+const motionArm=process.env.QA_V3_HOME_KPI_MOTION;
+if(motionArm!==undefined&&motionArm!=="no-preference"&&motionArm!=="reduce")
+  throw Error("Expected one isolated authoritative KPI motion arm");
 
 test("UI-T08-06 signed Admin Home characterizes a mounted confirmed WorkQueue total change and reduced motion",async({browser,browserName})=>{
   test.setTimeout(150_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
+  test.skip(motionArm===undefined,"Each motion arm requires its own signed isolated fixture and work queue");
   const results=[];
-  for(const motion of ["no-preference","reduce"] as const){
+  for(const motion of [motionArm==="reduce"?"reduce":"no-preference"] as const){
     const school=schoolFixtures();
     try{
       await school.seed();
@@ -172,7 +176,8 @@ test("UI-T08-06 signed Admin Home characterizes a mounted confirmed WorkQueue to
     }finally{await school.close();}
   }
   await mkdir("qa-artifacts/ui-manifests",{recursive:true});
-  await writeFile("qa-artifacts/ui-manifests/admin-workqueue-kpi-change-"+adapter+".json",JSON.stringify({
+  expect(results).toHaveLength(1);
+  await writeFile("qa-artifacts/ui-manifests/admin-workqueue-kpi-change-"+adapter+"-"+motionArm+".json",JSON.stringify({
     caseId:"UI-T08-06",owner:"WF-077",profile:adapter,width:320,fixture:"signed-isolated-open-import-draft",
     trigger:"isolated-focus-lifecycle-signal-not-physical-focus",results,
   }));

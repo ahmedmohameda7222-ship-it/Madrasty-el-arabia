@@ -1074,3 +1074,15 @@ test('actual Timetable and failed receipt review scopes do not repeat already gr
   assert.deepEqual(results.filter(row=>row.journey==='uiT0610NativeReceiptVoidReturnsFromReviewThenCommitsOnce').map(row=>row.width),[320,390]);
   assert.deepEqual(results.filter(row=>row.journey==='uiT0610NativeReceiptUnapplyReturnsFromReviewThenCommitsOnce').map(row=>row.width),[390]);
 });
+
+test('Basic Payment geometry covers exact compact widths, both locales and real font scales without replaying Bell',()=>{
+  const results=androidMatrix('native-busy-geometry-and-r14').include;
+  assert.equal(results.length,10);
+  const scope=results.filter(row=>row.journey==='uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice');
+  assert.deepEqual(scope.map(row=>row.width),[320,390]);
+  const payments=results.filter(row=>row.variant==='payment-retry');
+  assert.equal(payments.length,8);
+  assert.deepEqual(new Set(payments.map(row=>row.paymentBusyLocale)),new Set(['de','ar']));
+  assert.deepEqual(new Set(payments.map(row=>row.fontScale)),new Set(['1.0','2.0']));
+  assert.ok(payments.every(row=>row.fontScale===row.paymentBusyScale));
+});

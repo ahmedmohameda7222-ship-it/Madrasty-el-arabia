@@ -39,7 +39,8 @@
     "visual-existing-first-round": "docs/execution/v3-visual-layout-evidence-reuse.md#observed-visual-layout-evidence-reuse",
     "academic-authoritative-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-attendance-and-gradebook-closure-t05-03",
     "latest-verified-bounded-appearance-motion-and-calendar": "docs/execution/v3-acceptance-continuation.md#additional-mapped-subsets-not-whole-case-approvals",
-    "signed-voice-authority-playback-and-permission": "docs/execution/v3-acceptance-continuation.md#observed-signed-voice-capture-and-playback-closure-t11-09"
+    "signed-voice-authority-playback-and-permission": "docs/execution/v3-acceptance-continuation.md#observed-signed-voice-capture-and-playback-closure-t11-09",
+    "actual-checkbox-row-independent-label-glyph-and-inert": "docs/execution/v3-acceptance-continuation.md#observed-whole-row-consent-activation-closure-t02-05"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -69,7 +70,8 @@
     "UI-T07-05": "localized-contextual-popup-origins",
     "UI-T05-04": "publication-actual-owners",
     "UI-T05-03": "academic-authoritative-five-profiles",
-    "UI-T11-09": "signed-voice-authority-playback-and-permission"
+    "UI-T11-09": "signed-voice-authority-playback-and-permission",
+    "UI-T02-05": "actual-checkbox-row-independent-label-glyph-and-inert"
   },
   "partial": {
     "UI-T02-09": "legacy-evidence-reuse-2345",
@@ -80,7 +82,6 @@
     "UI-T01-07": "visual-existing-first-round",
     "UI-T01-08": "visual-existing-first-round",
     "UI-T02-01": "visual-existing-first-round",
-    "UI-T02-05": "visual-existing-first-round",
     "UI-T02-11": "visual-existing-first-round",
     "UI-T03-05": "visual-existing-first-round",
     "UI-T03-06": "visual-existing-first-round",

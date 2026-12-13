@@ -99,14 +99,19 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
       expect(clean(await node.innerText())).toBe(expectedText);
       const measured=await node.evaluate(el=>{
         const text=document.createRange();text.selectNodeContents(el);
-        const outer=el.parentElement!.getBoundingClientRect(),ink=[...text.getClientRects()];
+        const outer=el.parentElement!.getBoundingClientRect(),fragments=[...text.getClientRects()];
+        // Chromium emits a zero-width Range fragment for Intl's Arabic RLM.
+        // It has no painted ink and is not a clipped glyph. Keep the exact
+        // literal assertion above and test every positive-width fragment.
+        const ink=fragments.filter(rect=>rect.width>0);
+        const zeroAdvanceFragments=fragments.length-ink.length;
         const eps=1;
-        const fits=ink.length>0&&ink.every(r=>r.width>0&&r.left>=Math.max(0,outer.left)-eps
+        const fits=ink.length>0&&ink.every(r=>r.height>0&&r.left>=Math.max(0,outer.left)-eps
           &&r.right<=Math.min(window.innerWidth,outer.right)+eps&&r.top>=Math.max(0,outer.top)-eps
           &&r.bottom<=Math.min(window.innerHeight,outer.bottom)+eps);
         const font=parseFloat(getComputedStyle(el).fontSize);
         const animations=el.getAnimations({subtree:true}).filter(a=>a.playState==="running").length;
-        return {fits,font,animations};
+        return {fits,font,animations,inkFragments:ink.length,zeroAdvanceFragments};
       });
       expect(measured.fits).toBe(true);
       expect(measured.animations).toBe(0);

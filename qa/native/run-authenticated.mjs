@@ -82,6 +82,10 @@ const paymentJourney=direct&&pendingExitKind(process.env.QA_NATIVE_JOURNEY)==="p
 assert.ok(paymentVariant===""||(paymentJourney&&["advanced-payment","dirty-payment","dirty-payment-review","finance-task-shell","finance-quick-shell","payment-retry","advanced-payment-retry"].includes(paymentVariant)),"Unexpected isolated native payment variant");
 const advancedPaymentRetry=paymentVariant==="advanced-payment-retry";
 const paymentRetry=paymentVariant==="payment-retry"||advancedPaymentRetry;
+const paymentBusyLocale=process.env.QA_NATIVE_PAYMENT_BUSY_LOCALE??"";
+const paymentBusyScale=process.env.QA_NATIVE_PAYMENT_BUSY_SCALE??"";
+assert.ok((!paymentBusyLocale&&!paymentBusyScale)||(paymentVariant==="payment-retry"&&["de","ar"].includes(paymentBusyLocale)&&["1.0","2.0"].includes(paymentBusyScale)),"Unexpected Basic Payment busy geometry profile");
+
 const dirtyPayment=paymentVariant==="dirty-payment"||paymentVariant==="dirty-payment-review";
 const financeQuickShell=paymentVariant==="finance-quick-shell";
 const financeTaskShell=paymentVariant==="finance-task-shell"||financeQuickShell;
@@ -984,7 +988,7 @@ const browserVoiceGate=browserDiscard?createPendingExitGate("voice",async()=>{
   throw Error("Browser did not acknowledge the isolated voice discard");
 },{discard:true}):undefined;
 const instrument=(selector)=>new Promise((resolve,reject)=>{
-  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(accountSignOutPriority?["-e","accountDialogProbe","account-sign-out-priority"]:[]),...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(calendarDayAction?["-e","calendarFontScale",calendarDayFont]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate",receiptVoid?"receipt-void":receiptUnapply?"receipt-unapply":"receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
+  const child=spawn("adb",["shell","am","instrument","-w","-r","-e","fixtureMode","private-file",...(accountSignOutPriority?["-e","accountDialogProbe","account-sign-out-priority"]:[]),...(guardedOperation?["-e","pendingExitGate",guardedOperation]:[]),...(calendarDayAction?["-e","calendarFontScale",calendarDayFont]:[]),...(paymentVariant?["-e","paymentVariant",paymentVariant]:[]),...(paymentBusyLocale?["-e","paymentBusyLocale",paymentBusyLocale,"-e","paymentBusyScale",paymentBusyScale]:[]),...(voiceVariant?["-e","voiceVariant",voiceVariant]:[]),...(editorVariant?["-e","editorVariant",editorVariant]:[]),...(financeSummaryGate?["-e","financeSummaryRecoveryGate",financeSummaryMode]:[]),...(numericGate?["-e","financeNumericGate","numeric-cold"]:[]),...(attendanceNumericGate?["-e","attendanceNumericGate","attendance-numeric-read"]:[]),...(attendanceSaveGate?["-e","attendanceSaveRetryGate","attendance-save-retry"]:[]),...(receiptRefundGate?["-e","receiptRefundGate",receiptVoid?"receipt-void":receiptUnapply?"receipt-unapply":"receipt-partial-refund"]:[]),...(gradeSaveGate?["-e","gradeSaveRetryGate",gradeBulkRetry?"grade-bulk-retry":"grade-save-retry"]:[]),...(newsGate?["-e","newsRetryGate",newsMode]:[]),...(homeworkGate?["-e","homeworkCreateRetryGate","homework-create-retry"]:[]),...(contactTextGate?["-e","contactTextRetryGate","contact-text-retry"]:[]),...(paymentRetryGate?["-e","paymentRetryGate","payment-retry"]:[]),...(publicationRetryGate?["-e","publicationRetryGate","publication-retry"]:[]),...(scopeVariant?["-e","scopeVariant",scopeVariant]:[]),...(inboxVariant?["-e","inboxVariant",inboxVariant]:[]),"-e","class",selector,"de.madrasty.app.nativeqa.test/androidx.test.runner.AndroidJUnitRunner"],{stdio:["ignore","pipe","inherit"]});
   let output="",overflow=false;
   child.stdout.setEncoding("utf8");
   child.stdout.on("data",chunk=>{
@@ -1437,6 +1441,7 @@ try{
     if(preferenceProbes)await qaShell("rm -f files/native-qa-prefs-clean files/native-qa-prefs-dirty files/native-qa-prefs-ready files/native-qa-prefs-release files/native-qa-prefs-finished");
     if(publicationRetryGate)await qaShell("rm -f "+publicationRetryFiles.join(" "));
     if(paymentRetryGate)await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));
+    if(paymentBusyLocale)await qaShell("rm -f files/native-qa-payment-busy-geometry.json");
     if(conversationVertical)await qaShell("rm -f "+conversationPanFile);
     if(conversationMenuEdge)await qaShell("rm -f "+conversationMenuEdgeFile);
     if(inboxMenuEdge)await qaShell("rm -f "+inboxMenuEdgeFile);
@@ -2057,9 +2062,42 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account","admin-"+locale+"-class-disclosure-expanded.png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact real Class disclosure raster");
       }
-      if(paymentRetryGate)for(const stage of ["held","rejected","confirmed"]){
-        const png=readFileSync(join("qa-artifacts/native-account","finance-de-"+(advancedPaymentRetry?"advanced-":"")+"payment-retry-"+stage+".png"));
+      if(paymentRetryGate)for(const stage of [...(paymentBusyLocale?["idle"]:[]),"held","rejected","confirmed"]){
+        const png=readFileSync(join("qa-artifacts/native-account","finance-"+(paymentBusyLocale||"de")+"-"+(advancedPaymentRetry?"advanced-":"")+"payment-retry-"+stage+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native payment retry capture");
+      }
+      if(paymentBusyLocale&&!instrumentationFailure){
+        const raw=execFileSync("adb",["shell","-T","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-payment-busy-geometry.json"],{encoding:"utf8",timeout:3000,maxBuffer:8192});
+        assert.ok(Buffer.byteLength(raw)<=4096,"Unbounded Native Basic Payment geometry witness");
+        const geometry=JSON.parse(raw);
+        assert.equal(geometry.locale,paymentBusyLocale);
+        assert.equal(geometry.scale,Number(paymentBusyScale));
+        assert.deepEqual(geometry.stages.map(stage=>stage.stage),["idle","held","recovered","retry-idle","committed-undelivered"]);
+        const idle=geometry.stages[0];
+        let last=0;
+        for(const [index,sample] of geometry.stages.entries()){
+          const held=index===1||index===4;
+          const previousViewport=index>=3?geometry.stages[3]:idle;
+          assert.ok(Number.isSafeInteger(sample.atMillis)&&sample.atMillis>last);
+          last=sample.atMillis;
+          assert.equal(sample.busyNodes,held?1:0);
+          assert.equal(sample.reserveDp,20);
+          assert.equal(sample.gapDp,8);
+          assert.ok(Number.isSafeInteger(sample.spinnerInk)&&(held?sample.spinnerInk>=6:sample.spinnerInk===0));
+          assert.ok(Array.isArray(sample.box)&&sample.box.length===8&&sample.box.every(Number.isFinite));
+          assert.ok(sample.box[2]>=48&&sample.box[3]>=48);
+          assert.ok(sample.box.every((value,dimension)=>Math.abs(value-previousViewport.box[dimension])<=1));
+          assert.ok(Number.isSafeInteger(sample.wrapLines)&&sample.wrapLines>=1&&sample.wrapLines===idle.wrapLines);
+        }
+        paymentRetryGate.verifyCompleted();
+        const shots=["idle","held","rejected","confirmed"].map(stage=>{
+          const path="qa-artifacts/native-account/finance-"+paymentBusyLocale+"-payment-retry-"+stage+".png";
+          return {path,sha256:createHash("sha256").update(readFileSync(path)).digest("hex")};
+        });
+        writeFileSync(join("qa-artifacts/native-account","native-basic-payment-busy-geometry.json"),JSON.stringify({
+          caseId:"UI-T05-01",owner:"AK-049",candidate:process.env.GITHUB_SHA,fixture:checked.QA_RUN_ID,widthDp:width,
+          exactBusinessAttempts:2,authoritativeReceipts:1,duplicateBusinessAttempts:0,geometry,shots,
+        }));
       }
       if(contactTextGate){
         assert.ok(contactTextWitness);
@@ -2248,6 +2286,7 @@ try{
     catch{console.error("Private Gradebook retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(contactTextGate)try{await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));}
     catch{console.error("Private Native text retry coordination cleanup failed; disposable emulator will be destroyed");}
+    if(paymentBusyLocale)try{await qaShell("rm -f files/native-qa-payment-busy-geometry.json");}catch{}
     if(paymentRetryGate)try{await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));}
     catch{console.error("Private payment retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(homeworkGate)try{await qaShell("rm -f "+homeworkStages.map(homeworkFile).join(" "));}

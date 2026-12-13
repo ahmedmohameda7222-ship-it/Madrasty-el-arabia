@@ -322,6 +322,13 @@ export function androidMatrix(kind){
   if(kind==='native-account-sign-out-priority')return {include:[320,390].map(width=>({
     width,journey:optionalNativeJourneys.accountSignOutPriority,
   }))};
+  if(kind==='native-busy-geometry-and-r14')return {include:[
+    ...[320,390].flatMap(width=>['de','ar'].flatMap(paymentBusyLocale=>['1.0','2.0'].map(fontScale=>({
+      width,journey:'nativeFinancePaymentPersistsAndPayerReadsReceipt',variant:'payment-retry',
+      paymentBusyLocale,fontScale,paymentBusyScale:fontScale,
+    })))),
+    ...[320,390].map(width=>({width,journey:optionalNativeJourneys.headerNoticeScopeGeometry})),
+  ]};
   if(kind==='native-receipt-review-and-timetable-returns')return {include:[
     ...[320,390].map(width=>({width,journey:optionalNativeJourneys.timetableDayReturn})),
     ...[320,390].map(width=>({width,journey:optionalNativeJourneys.receiptVoid})),

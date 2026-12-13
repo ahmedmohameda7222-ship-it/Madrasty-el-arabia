@@ -83,8 +83,13 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
     await watch(browsing);
     await mkdir(imageDir,{recursive:true});
     await mkdir(manifestDir,{recursive:true});
-    const capture=async(page:Page,phase:string)=>{
-      const bytes=await page.screenshot();
+    const capture=async(page:Page,phase:string,held=false)=>{
+      if(!held&&profile==="ios")await page.evaluate(async()=>{
+        await Promise.race([document.fonts.ready,new Promise((_,reject)=>
+          window.setTimeout(()=>reject(new Error("Resolved document fonts are required outside the held cold paint")),7_000))]);
+      });
+      console.log("Theme checkpoint: capture "+phase);
+      const bytes=await page.screenshot({timeout:8_000,caret:"initial",scale:"css"});
       const path=imageDir+"/theme-continuity-"+profile+"-"+phase+".png";
       await writeFile(path,bytes);
       shots.push({path,sha256:createHash("sha256").update(bytes).digest("hex")});
@@ -220,7 +225,9 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
       });
       const readFrames=()=>first.evaluate(()=>(window as unknown as {__v3ThemeObserved:
         {t:number;attr:string|null;rgb:string;htmlTheme:string|null;platform:string|null}[]}).__v3ThemeObserved);
-      await first.goto(wholeScope,{waitUntil:"commit"});
+      console.log("Theme checkpoint: navigate signed cold document");
+      await first.goto(wholeScope,{waitUntil:"commit",timeout:15_000});
+      console.log("Theme checkpoint: signed cold document committed");
       await expect.poll(()=>held).toBeGreaterThan(0);
       await clean(first,false);
       await expect(first.locator(".school-shell")).toHaveAttribute("data-theme","dark");
@@ -237,7 +244,9 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
         if(document.elementFromPoint(x+2,y+2)!==el)throw Error("Need an unobscured real school content pixel");
         return {x,y,width:4,height:4};
       });
-      const before=await first.screenshot({clip:area});
+      console.log("Theme checkpoint: capture exact cold pixel");
+      const before=await first.screenshot({clip:area,timeout:6_000,caret:"initial",scale:"css"});
+      console.log("Theme checkpoint: decode cold pixel");
       const pixel=await first.evaluate(async(data)=>{
         const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
         const bit=await createImageBitmap(new Blob([bytes],{type:"image/png"}));
@@ -249,11 +258,12 @@ if(active)test("UI-T01-12 signed Theme continuity retains dirty Profile and cold
         }finally{bit.close();}
       },before.toString("base64"));
       expect(dark(pixel)).toBe(true);
-      await capture(first,"persisted-dark-prehydrate");
+      await capture(first,"persisted-dark-prehydrate",true);
       expect(await noHydration()).toBe(true);
       expect(released).toBe(false);
       const heldFrames=await readFrames();
       expect(heldFrames.every(frame=>frame.attr==="dark"&&frame.htmlTheme===null&&frame.platform===null&&dark(colors(frame.rgb)))).toBe(true);
+      console.log("Theme checkpoint: release real held scripts");
       released=true;release();
       await expect(first.locator("html")).toHaveAttribute("data-theme","dark");
       await expect(first.locator(".school-shell")).toHaveAttribute("data-platform",profile);

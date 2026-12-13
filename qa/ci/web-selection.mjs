@@ -561,15 +561,15 @@ const lanes=Object.freeze({
     ...run('ui-cashbook-numeric-wa.spec.ts',undefined,{},'off'),
     requiredPngs:['de','ar'].flatMap(locale=>[100,200].flatMap(scale=>['positive','negative'].map(stage=>`qa-artifacts/ui-after/cashbook-numeric-wa-${locale}-${scale}-${stage}.png`))),
   }],{trace:'off'}),
-  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
-    'admin-workqueue-kpi-change-'+adapter,lane(engine,[{
-      ...run('ui-admin-workqueue-kpi-change.spec.ts',undefined,{QA_V3_HOME_KPI_NUMERIC_ADAPTER:adapter},'off'),
-      requiredPngs:['no-preference','reduce'].map(stage=>`qa-artifacts/ui-after/admin-workqueue-kpi-change-${adapter}-de-${stage}.png`),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>['no-preference','reduce'].map(motion=>[
+    'admin-workqueue-kpi-change-'+adapter+'-'+motion,lane(engine,[{
+      ...run('ui-admin-workqueue-kpi-change.spec.ts',undefined,{QA_V3_HOME_KPI_NUMERIC_ADAPTER:adapter,QA_V3_HOME_KPI_MOTION:motion},'off'),
+      requiredPngs:[`qa-artifacts/ui-after/admin-workqueue-kpi-change-${adapter}-de-${motion}.png`],
     }],{trace:'off'}),
-  ])),
+  ]))),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'theme-continuity-first-paint-'+adapter,lane(engine,[{
-      ...run('ui-theme-continuity-first-paint.spec.ts',undefined,{QA_V3_THEME_CONTINUITY_ACTIVE:'1',QA_V3_THEME_CONTINUITY_ADAPTER:adapter},'off'),
+      ...run('ui-theme-continuity-first-paint.spec.ts',undefined,{QA_V3_THEME_CONTINUITY_ACTIVE:'1',QA_V3_THEME_CONTINUITY_ADAPTER:adapter,...(adapter==='ios'?{PW_TEST_SCREENSHOT_NO_FONTS_READY:'1'}:{})},'off'),
       requiredPngs:['system-dirty','explicit-light','persisted-dark-prehydrate','persisted-dark-hydrated'].map(stage=>`qa-artifacts/ui-after/theme-continuity-${adapter}-${stage}.png`),
     }],{trace:'off'}),
   ])),

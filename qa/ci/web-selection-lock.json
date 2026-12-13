@@ -1238,15 +1238,6 @@
   "bank-copy-feedback-lifetime-web": [
     "52f9028496405b6bd090d1b1c4ed1b645dea3c05ec856a97faaeb5e626ac5991"
   ],
-  "admin-workqueue-kpi-change-ios": [
-    "a72747294bd370054e6572dd7c964770ce223b70180e55c048083a999a3af7da"
-  ],
-  "admin-workqueue-kpi-change-android": [
-    "617aeabce4102b15e58bf699ea21278de5b5e0d77801bf4a5d8c6f201cf67c9e"
-  ],
-  "admin-workqueue-kpi-change-web": [
-    "617aeabce4102b15e58bf699ea21278de5b5e0d77801bf4a5d8c6f201cf67c9e"
-  ],
   "payment-busy-geometry-android-100": [
     "98bf91e357948f9838c5f39432049ca89e8e89cdf02317549e098426399b729c"
   ],
@@ -1279,5 +1270,23 @@
   ],
   "timetable-day-return-web": [
     "2e5c3384a9dbde4a177defb4d89cf9a2ebf8f1674be4e8cd417f33aa80018a40"
+  ],
+  "admin-workqueue-kpi-change-android-no-preference": [
+    "617aeabce4102b15e58bf699ea21278de5b5e0d77801bf4a5d8c6f201cf67c9e"
+  ],
+  "admin-workqueue-kpi-change-android-reduce": [
+    "617aeabce4102b15e58bf699ea21278de5b5e0d77801bf4a5d8c6f201cf67c9e"
+  ],
+  "admin-workqueue-kpi-change-ios-no-preference": [
+    "a72747294bd370054e6572dd7c964770ce223b70180e55c048083a999a3af7da"
+  ],
+  "admin-workqueue-kpi-change-ios-reduce": [
+    "a72747294bd370054e6572dd7c964770ce223b70180e55c048083a999a3af7da"
+  ],
+  "admin-workqueue-kpi-change-web-no-preference": [
+    "617aeabce4102b15e58bf699ea21278de5b5e0d77801bf4a5d8c6f201cf67c9e"
+  ],
+  "admin-workqueue-kpi-change-web-reduce": [
+    "617aeabce4102b15e58bf699ea21278de5b5e0d77801bf4a5d8c6f201cf67c9e"
   ]
 }

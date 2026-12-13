@@ -57,3 +57,12 @@
 .noMargin {margin:0}
 @media(max-width:850px){.grid {grid-template-columns:minmax(0,1fr)} .card{padding:17px}}
 @media(max-width:550px){.root {gap:15px} .twoCols,.radioCards {grid-template-columns:1fr} .toolbar {align-items:stretch} .actions {width:100%} .actions > * {flex:1} .person {gap:8px} .card{padding:15px} .stack .actions > .personInfo {flex-basis:100%} .heading{gap:10px}}
+
+@media(max-width:550px){
+  :global(.school-shell:is([data-platform="ios"],[data-platform="web"])) form.stack > .actions > button {
+    min-inline-size:44px;
+    max-inline-size:100%;
+    padding-inline:12px;
+    overflow-wrap:break-word;
+  }
+}
