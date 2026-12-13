@@ -649,7 +649,11 @@ class AuthenticatedJourneyTest {
                     geometry="requested=$width actual="+root.width/density+" detail="+detail.width/density+" list="+(list?.width?.div(density))
                     assertTrue("Detail stays in available pane",inside(detail,root))
                     if(list!=null){
-                        node(inboxRow)
+                        // Lazy list semantics can exist before the newly mounted pane is visibly laid out.
+                        val visibleRow=compose.onNode(inboxRow)
+                        compose.waitUntil(25_000){runCatching{visibleRow.isDisplayed()}.getOrDefault(false)}
+                        visibleRow.assertIsDisplayed()
+                        assertTrue("Inbox action remains inside the list pane",inside(visibleRow.fetchSemanticsNode().boundsInRoot,list))
                         assertTrue("List >=320dp and detail >=360dp",list.width>=320*density-1f&&detail.width>=360*density-1f)
                         assertTrue("Both pane bounds within measured available width",inside(list,root))
                         val gap=if(list.left<detail.left)detail.left-list.right else list.left-detail.right
@@ -680,6 +684,7 @@ class AuthenticatedJourneyTest {
                 .put("caseId","UI-T03-07").put("owner","AK-064/AK-035").put("deviceWidthDp",deviceWidth)
                 .put("density",density.toDouble()).put("samples",samples).toString())
         }catch(failure:Throwable){
+            runCatching{captureProfile("guardian-adaptive-"+phase+"-failure",fullWindow=true)}
             val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
             android.util.Log.e("MadrastyNativeQA","Native adaptive phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+geometry)
             throw failure
