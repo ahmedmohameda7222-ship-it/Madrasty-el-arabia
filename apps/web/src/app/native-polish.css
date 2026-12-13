@@ -665,7 +665,7 @@
 .reference-report-row>:is(dd,bdi,select){margin:0;color:var(--muted);font-size:15px;text-align:end;max-width:48%;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .reference-report-row>svg{width:21px;height:21px;flex:none;color:var(--primary)}
 .reference-report-row>svg:last-child{width:14px;color:var(--muted)}
-.reference-report-heading{font-size:21px;font-weight:720;letter-spacing:0;margin:10px 4px 0}
+.reference-report-heading{font-size:1.375rem;font-weight:600;line-height:calc(28 / 22);letter-spacing:0;margin:10px 4px 0}
 .reference-report-context{font-size:14px;color:var(--muted)}
 .reference-report-subject{border-radius:13px;background:var(--card);justify-content:space-between}
 .reference-report-sheet{position:fixed;inset:auto 0 0;inline-size:100%;max-inline-size:100%;max-block-size:78dvh;margin:0;border:0;border-radius:23px 23px 0 0;padding:16px 16px calc(28px + env(safe-area-inset-bottom));background:var(--canvas);color:var(--ink);overflow:auto;overscroll-behavior:contain}
@@ -769,7 +769,7 @@
 .school-shell[data-persona="guardian"] .home-updates-list{padding-inline:14px}
 .school-shell[data-persona="guardian"] .home-updates-list article{padding-block:11px}
 .school-shell[data-persona="guardian"] .home-updates-list p{font-size:13px;color:var(--muted);line-height:1.35}
-.school-shell[data-persona="guardian"] :is(.home-updates-heading,.guardian-home-day)>h2{font-size:21px;font-weight:720;letter-spacing:0}
+.school-shell[data-persona="guardian"] :is(.home-updates-heading,.guardian-home-day)>h2{font-size:1.375rem;font-weight:600;line-height:calc(28 / 22);letter-spacing:0}
 .school-shell[data-persona="guardian"] .guardian-home-day .timetable-session{padding:11px 14px;min-height:48px}
 .school-shell[data-persona="guardian"] .calendar-agenda-row{text-decoration:none;color:var(--ink);padding:11px 14px}
 .school-shell[data-persona="guardian"] .calendar-agenda-row small{font-size:13px;line-height:1.35;color:var(--muted)}
@@ -801,7 +801,7 @@
 .reference-report-filters .reference-report-row>span{flex:0 0 auto;white-space:nowrap;overflow-wrap:normal}
 .reference-report-filters .reference-report-row>bdi{flex:1 1 0;max-width:none;overflow-wrap:normal;line-height:1.35}
 .reference-curriculum{display:grid;gap:14px;min-width:0}
-.reference-curriculum h2{margin:0 4px 8px;font-size:21px;font-weight:720;letter-spacing:0}
+.reference-curriculum h2{margin:0 4px 8px;font-size:1.375rem;font-weight:600;line-height:calc(28 / 22);letter-spacing:0}
 .reference-curriculum-group{background:var(--card);border-radius:13px;overflow:hidden}
 .reference-curriculum-row{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:12px 14px;box-sizing:border-box;border:0;background:transparent;color:var(--ink);font:inherit;text-align:start;position:relative}
 .reference-curriculum-row+.reference-curriculum-row:before{content:'';position:absolute;inset-block-start:0;inset-inline-start:14px;inset-inline-end:0;height:.5px;background:var(--rule)}
@@ -811,7 +811,7 @@
 
 /* Group upcoming announcements by the actual announced school date. */
 .reference-exam-section{display:grid;gap:8px;min-width:0}
-.reference-exam-section h2{margin:8px 4px 0;font-size:21px;font-weight:720;letter-spacing:0}
+.reference-exam-section h2{margin:8px 4px 0;font-size:1.375rem;font-weight:600;line-height:calc(28 / 22);letter-spacing:0}
 .reference-exam-section h3{margin:10px 4px 6px;font-size:14px;color:var(--muted);font-weight:550}
 .reference-exam-group{background:var(--card);border-radius:13px;overflow:hidden}
 .reference-exam-row{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:12px 14px;box-sizing:border-box;border:0;background:transparent;color:var(--ink);font:inherit;text-align:start;position:relative}
