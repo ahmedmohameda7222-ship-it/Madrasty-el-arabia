@@ -173,7 +173,7 @@ const observeCredentialAuth=nativeCredentialSecurity?({method,url,status})=>{
   if(credentialWatch&&method==="POST"&&/^[/]auth[/]v1[/]token[?]grant_type=password$/.test(url))credentialGrant.push(status);
 }:undefined;
 const observeCredentialApp=nativeCredentialSecurity?({method,url,status})=>{
-  if(credentialWatch&&method==="POST"&&url==="/api/v1/auth/session")credentialSession.push(status);
+  if(credentialWatch&&method==="GET"&&url==="/api/v1/auth/session")credentialSession.push(status);
 }:undefined;
 const forbidCredentialWrites=nativeCredentialSecurity?({method,url})=>{
   if(credentialWatch&&!["GET","HEAD","OPTIONS"].includes(method)&&
@@ -1692,7 +1692,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeCalendarDayActionLabelTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(customInvoiceReviewEdit){
         console.error("Native revised invoice transport: "+JSON.stringify({

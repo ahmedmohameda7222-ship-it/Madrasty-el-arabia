@@ -530,6 +530,12 @@ const lanes=Object.freeze({
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
+    'staff-rendered-type-'+adapter,lane(engine,[{
+      ...run('ui-staff-rendered-typography.spec.ts',undefined,{QA_V3_STAFF_TYPOGRAPHY_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].flatMap(locale=>[100,200].map(scale=>`qa-artifacts/ui-after/staff-rendered-type-${adapter}-${locale}-${scale}.png`)),
+    }],{trace:'off'}),
+  ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'theme-continuity-first-paint-'+adapter,lane(engine,[{
       ...run('ui-theme-continuity-first-paint.spec.ts',undefined,{QA_V3_THEME_CONTINUITY_ACTIVE:'1',QA_V3_THEME_CONTINUITY_ADAPTER:adapter},'off'),
       requiredPngs:['system-dirty','explicit-light','persisted-dark-prehydrate','persisted-dark-hydrated'].map(stage=>`qa-artifacts/ui-after/theme-continuity-${adapter}-${stage}.png`),

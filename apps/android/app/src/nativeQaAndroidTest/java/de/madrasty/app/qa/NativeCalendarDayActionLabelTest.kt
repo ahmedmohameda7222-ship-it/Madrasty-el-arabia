@@ -159,7 +159,11 @@ class NativeCalendarDayActionLabelTest{
                 date.performScrollTo().performTextReplacement(year.getString("startsOn"))
                 reason.performScrollTo().performTextReplacement("QA day action observation")
                 val save=exact(daySave).performScrollTo().assertIsDisplayed().assertIsEnabled().assertTextContains(saveLabel,substring=false)
-                phase="save-layout"
+                phase="save-rendered-raster"
+                // Save is already the actual enabled owner. Retain the
+                // real synthetic raster even if a later visual assertion fails.
+                capture(lang)
+                phase="save-label-node"
                 val target=save.fetchSemanticsNode()
                 // In the unmerged tree the Button owns Role/OnClick and
                 // the child alone owns the text/layout result; use the known ID.
@@ -167,6 +171,7 @@ class NativeCalendarDayActionLabelTest{
                 val saveText=exact(hasText(saveLabel,substring=false) and hasAnyAncestor(sameButton) and
                     SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),unmerged=true)
                     .assertIsDisplayed().assertHasNoClickAction()
+                phase="save-get-text-layout"
                 val layout=mutableListOf<TextLayoutResult>()
                 saveText.performSemanticsAction(SemanticsActions.GetTextLayoutResult){assertTrue(it(layout))}
                 val painted=layout.single()
@@ -174,14 +179,26 @@ class NativeCalendarDayActionLabelTest{
                 val hit=target.touchBoundsInRoot
                 val text=saveText.fetchSemanticsNode().boundsInRoot
                 val density=input.density.density
+                val contained=hit.left<=text.left&&hit.top<=text.top&&hit.right>=text.right&&hit.bottom>=text.bottom
+                val ellipsized=(0 until painted.lineCount).any{painted.isLineEllipsized(it)}
+                val last=painted.getLineEnd(painted.lineCount-1,visibleEnd=true)
+                android.util.Log.e("MadrastyNativeQA","Calendar DayForm safe layout locale=$lang "+
+                    "fontSp=${input.style.fontSize.value} lineSp=${input.style.lineHeight.value} fontScale=${input.density.fontScale} "+
+                    "widthDp=${hit.width/density} heightDp=${hit.height/density} contained=$contained "+
+                    "overflow=${painted.hasVisualOverflow} ellipsized=$ellipsized lines=${painted.lineCount} visibleEnd=$last expectedChars=${saveLabel.length}")
+                phase="save-localized-text"
                 assertEquals(saveLabel,input.text.text)
+                phase="save-d01"
                 assertEquals(14.sp,input.style.fontSize);assertEquals(20.sp,input.style.lineHeight)
+                phase="save-font-scale-and-direction"
                 assertEquals(scale,input.density.fontScale,.001f)
                 assertEquals(if(lang=="ar")LayoutDirection.Rtl else LayoutDirection.Ltr,input.layoutDirection)
+                phase="save-target"
                 assertTrue(hit.width/density>=48f&&hit.height/density>=48f)
-                assertTrue(hit.left<=text.left&&hit.top<=text.top&&hit.right>=text.right&&hit.bottom>=text.bottom)
-                assertTrue(!painted.hasVisualOverflow&&(0 until painted.lineCount).none{painted.isLineEllipsized(it)})
-                assertEquals(saveLabel.length,painted.getLineEnd(painted.lineCount-1,visibleEnd=true))
+                phase="save-content-fit"
+                assertTrue(contained)
+                assertTrue(!painted.hasVisualOverflow&&!ellipsized)
+                assertEquals(saveLabel.length,last)
                 phase="related-control"
                 val checkbox=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Checkbox) and hasClickAction()
                 val neighbor=compose.onAllNodes(checkbox).fetchSemanticsNodes().filter{it.boundsInRoot.height>0f&&
@@ -189,8 +206,6 @@ class NativeCalendarDayActionLabelTest{
                 val adjacentGap=(hit.top-neighbor.touchBoundsInRoot.bottom)/density
                 assertTrue("Real nearby DayForm control may not collide with Save: $adjacentGap",adjacentGap>=8f)
                 assertTrue(abs(target.boundsInRoot.height-hit.height)<=density)
-                phase="screenshot"
-                capture(lang)
                 trace.put(JSONObject().put("locale",lang).put("fontSp",input.style.fontSize.value.toDouble())
                     .put("lineSp",input.style.lineHeight.value.toDouble()).put("widthDp",(hit.width/density).toDouble())
                     .put("heightDp",(hit.height/density).toDouble()).put("nearbyGapDp",adjacentGap.toDouble())

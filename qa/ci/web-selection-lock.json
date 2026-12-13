@@ -1222,5 +1222,14 @@
   ],
   "theme-continuity-first-paint-web": [
     "caa9a63ad0fe90abd4a8065b3ed9fb495c88609cbed32332d5eb73ef886603f2"
+  ],
+  "staff-rendered-type-ios": [
+    "18ffde35292221f2ab68c9372644b54d60cc0dfc6edbf04f5f5806dd073f23d5"
+  ],
+  "staff-rendered-type-android": [
+    "0fcec4b8f02997c32990c965b711c7d3934d7a037753b601b66cdb552a8e9701"
+  ],
+  "staff-rendered-type-web": [
+    "0fcec4b8f02997c32990c965b711c7d3934d7a037753b601b66cdb552a8e9701"
   ]
 }
