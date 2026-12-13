@@ -149,6 +149,8 @@ test("UI-T12-11 signed chat preserves a long literal URL and private photo aspec
           if(!rendered.visible||!rendered.noOverflow){
             await textBubble.screenshot({path:info.outputPath("message-long-url-diagnostic-"+adapter+"-"+locale+"-"+width+"-"+scale+".png"),animations:"disabled"});
           }
+          if(locale==="ar")expect.soft(parseFloat(rendered.lineHeight)/parseFloat(rendered.font),
+            locale+" "+width+"/"+scale+" Arabic-locale readable message line-height").toBeGreaterThanOrEqual(1.5);
           expect.soft(rendered.visible,locale+" "+width+"/"+scale+" actual URL text bounds "+JSON.stringify(rendered)).toBe(true);
           expect.soft(rendered.noOverflow,locale+" "+width+"/"+scale+" document overflow "+JSON.stringify(rendered)).toBe(true);
           expect(await message.locator("a").count()).toBe(0);

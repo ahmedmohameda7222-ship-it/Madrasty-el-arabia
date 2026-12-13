@@ -582,6 +582,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-message[data-own=true][data-next-same=true]{border-end-end-radius:6px}
 .comms-message .comms-gesture-message[data-short-emoji=true]{font-size:28px;line-height:34px}
 .comms-message>.comms-message-quote,.comms-reply-draft{border-inline-start:3px solid var(--primary)}
+.comms-message > .comms-gesture-message:lang(ar):not([data-short-emoji=true]){line-height:1.55}
 .comms-message>.comms-message-quote{display:grid;justify-items:start;gap:2px;max-inline-size:100%;text-align:start;white-space:normal;overflow-wrap:anywhere}
 .comms-quote-preview,.comms-reply-draft>p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .comms-message[data-highlight=true]{outline: 2px solid var(--focus);outline-offset:3px}

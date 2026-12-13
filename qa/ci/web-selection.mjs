@@ -581,6 +581,10 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>[100,200].map(scale=>`qa-artifacts/ui-after/guardian-invoice-rendered-type-${adapter}-${locale}-${scale}.png`)),
     }],{trace:'off'}),
   ])),
+  'family-finance-auth-empty-wa':lane('chromium',[{
+    ...run('ui-family-finance-empty-states.spec.ts',undefined,{QA_V3_FAMILY_FINANCE_EMPTY_ADAPTER:'android'},'off'),
+    requiredPngs:['true-zero','query-zero'].map(stage=>`qa-artifacts/ui-after/family-finance-empty-android-de-${stage}.png`),
+  }],{trace:'off'}),
   'cashbook-numeric-wa':lane('chromium',[{
     ...run('ui-cashbook-numeric-wa.spec.ts',undefined,{},'off'),
     requiredPngs:['de','ar'].flatMap(locale=>[100,200].flatMap(scale=>['positive','negative'].map(stage=>`qa-artifacts/ui-after/cashbook-numeric-wa-${locale}-${scale}-${stage}.png`))),
