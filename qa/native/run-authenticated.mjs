@@ -1924,7 +1924,12 @@ try{
         assert.ok(raw.length>0&&raw.length<=32768);
         const w=JSON.parse(raw);
         assert.deepEqual({caseId:w.caseId,owners:w.owners,widthDp:w.widthDp,density:w.density},{caseId:"UI-T03-07",owners:["AK-056","AK-044"],widthDp:840,density:2});
-        assert.deepEqual(w.samples.map(s=>[s.locale,s.owner,s.stage,s.requestedDp]),["de","ar"].flatMap(locale=>["directory","invoice"].flatMap(owner=>[["600",600],["703",703],["704",704],["840",840],["collapse",600]].map(([stage,dp])=>[locale,owner,stage,dp]))));
+        const stages=[["600",600],["703",703],["704",704],["840",840],["collapse",600]];
+        assert.deepEqual(w.samples.map(s=>[s.locale,s.owner,s.stage,s.requestedDp]),[
+          ...["de","ar"].flatMap(locale=>["directory","invoice"].flatMap(owner=>stages.map(([stage,dp])=>[locale,owner,stage,dp]))),
+          ...["de","ar"].flatMap(locale=>["staff-invoice-document","staff-invoice-correction"].flatMap(owner=>stages.map(([stage,dp])=>[locale,owner,stage,dp]))),
+        ]);
+        assert.ok(w.samples.filter(row=>row.owner.startsWith("staff-")).every(row=>row.persona==="admin"));
         const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[2]>r[0]&&r[3]>r[1];
         const span=r=>r[2]-r[0];
         const inside=(a,b)=>a[0]>=b[0]-1&&a[2]<=b[2]+1&&a[1]>=b[1]-1&&a[3]<=b[3]+1;
@@ -1938,7 +1943,7 @@ try{
         mkdirSync("qa-artifacts/native-account",{recursive:true});
         writeFileSync("qa-artifacts/native-account/native-adaptive-browse.json",JSON.stringify({...w,candidate:process.env.GITHUB_SHA,writeAttempts:siblingMutationAttempts}));
         await qaShell("rm -f "+adaptiveBrowseFile);
-        console.log("Verified signed actual Native single-pane Directory first contact and Guardian invoice at measured adaptive widths.");
+        console.log("Verified signed Native single-pane Directory, Guardian invoice and Admin document/correction at measured adaptive widths.");
       }
       if(adaptiveThread){
         assert.equal(siblingMutationAttempts,0,"Adaptive pane must not write");
@@ -2501,7 +2506,10 @@ try{
         [optionalNativeJourneys.familyBackOwner]: ["admin-family-back-",["de-group","ar-group"]],
         [optionalNativeJourneys.inboxRetainedRefresh]: ["guardian-inbox-retained-",["held","failed","recovered"]],
         [optionalNativeJourneys.adaptiveThread]: ["guardian-adaptive-",["de-600","de-703","de-704","de-840","de-collapse","ar-600","ar-703","ar-704","ar-840","ar-collapse"]],
-        [optionalNativeJourneys.adaptiveBrowse]: ["guardian-adaptive-browse-",["directory","invoice"].flatMap(owner=>["de","ar"].flatMap(locale=>["600","703","704","840","collapse"].map(stage=>owner+"-"+locale+"-"+stage)))],
+        [optionalNativeJourneys.adaptiveBrowse]: ["guardian-adaptive-browse-",[
+          ...["directory","invoice"].flatMap(owner=>["de","ar"].flatMap(locale=>["600","703","704","840","collapse"].map(stage=>owner+"-"+locale+"-"+stage))),
+          ...["staff-invoice-document","staff-invoice-correction"].flatMap(owner=>["de","ar"].flatMap(locale=>["600","840"].map(stage=>owner+"-"+locale+"-"+stage))),
+        ]],
         [optionalNativeJourneys.composerGeometry]: ["guardian-composer-",["thread","first-contact"].flatMap(owner=>["de","ar"].flatMap(locale=>["empty","short-ime","long-end","long-start","cleared"].map(stage=>owner+"-"+locale+"-"+stage)))],
         [optionalNativeJourneys.profileDiscardPriority]: ["guardian-profile-priority-",["de","ar"]],
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],

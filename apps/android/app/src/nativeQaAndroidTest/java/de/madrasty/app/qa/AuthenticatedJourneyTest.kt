@@ -847,6 +847,7 @@ class AuthenticatedJourneyTest {
         val contactName=data.getString("contactName")
         val invoice=data.getString("invoice")
         val nav=SchoolNavigation().apply{tab=SchoolTab.Messages}
+        val activeNav=mutableStateOf(nav)
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         val language=mutableStateOf("de")
@@ -874,12 +875,27 @@ class AuthenticatedJourneyTest {
         fun inside(a:androidx.compose.ui.geometry.Rect,b:androidx.compose.ui.geometry.Rect)=
             a.left>=b.left-1f&&a.right<=b.right+1f&&a.top>=b.top-1f&&a.bottom<=b.bottom+1f
         fun close(a:Float,b:Float)=kotlin.math.abs(a-b)<=1f
+        fun measureRoot(tag:String,width:Int):Pair<androidx.compose.ui.geometry.Rect,androidx.compose.ui.geometry.Rect>{
+            compose.runOnIdle{available.value=width}
+            compose.waitUntil(25_000){
+                val nodes=compose.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes()
+                nodes.size==1&&close(nodes.single().boundsInRoot.width,width*density)
+            }
+            val host=visible(hasTestTag("adaptive-browse-host"),true).fetchSemanticsNode().boundsInRoot
+            val root=visible(hasTestTag(tag),true).fetchSemanticsNode().boundsInRoot
+            assertTrue("Actual owner fills measured available width",close(root.width,host.width)&&inside(root,host))
+            assertFalse("Adaptive browse measured with real IME hidden",focusedImeVisible())
+            compose.onAllNodesWithTag("thread-adaptive-list",useUnmergedTree=true).assertCountEquals(0)
+            compose.onAllNodesWithTag("thread-adaptive-detail",useUnmergedTree=true).assertCountEquals(0)
+            compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange),useUnmergedTree=true).assertCountEquals(0)
+            return host to root
+        }
         try{
             compose.setContent{
                 InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
                     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
                         Box(Modifier.width(available.value.dp).fillMaxHeight().testTag("adaptive-browse-host")){
-                            model.session?.let{SchoolWorkspace(model,it,nav)}
+                            model.session?.let{SchoolWorkspace(model,it,activeNav.value)}
                         }
                     }
                 }}}
@@ -910,18 +926,7 @@ class AuthenticatedJourneyTest {
                     }else visible(fee)
                     for((stage,width) in listOf("600" to 600,"703" to 703,"704" to 704,"840" to 840,"collapse" to 600)){
                         phase="$owner-$locale-$stage"
-                        compose.runOnIdle{available.value=width}
-                        compose.waitUntil(25_000){
-                            val nodes=compose.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes()
-                            nodes.size==1&&close(nodes.single().boundsInRoot.width,width*density)
-                        }
-                        val host=visible(hasTestTag("adaptive-browse-host"),true).fetchSemanticsNode().boundsInRoot
-                        val root=visible(hasTestTag(tag),true).fetchSemanticsNode().boundsInRoot
-                        assertTrue("Actual owner fills measured available width",close(root.width,host.width)&&inside(root,host))
-                        assertFalse("Adaptive browse measured with real IME hidden",focusedImeVisible())
-                        compose.onAllNodesWithTag("thread-adaptive-list",useUnmergedTree=true).assertCountEquals(0)
-                        compose.onAllNodesWithTag("thread-adaptive-detail",useUnmergedTree=true).assertCountEquals(0)
-                        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange),useUnmergedTree=true).assertCountEquals(0)
+                        val (host,root)=measureRoot(tag,width)
                         val composerGeometry=if(owner=="directory")adaptiveComposerBounds(locale,"first-contact",root,density) else JSONObject.NULL
                         val content=if(owner=="directory"){
                             val editor=visible(input)
@@ -947,6 +952,73 @@ class AuthenticatedJourneyTest {
                     if(owner=="directory")visible(input).performTextReplacement("")
                     compose.runOnIdle{nav.back()}
                 }
+            }
+            // New actor/session gets a separate navigation instance. Reuse the issued invoice,
+            // not the Guardian's navigation, draft, or retained authority.
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(30_000){!model.pending&&model.session==null}
+            val staffNav=SchoolNavigation().apply{tab=SchoolTab.More}
+            compose.runOnIdle{activeNav.value=staffNav;language.value="de"}
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val staffActor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,staffActor.persona)
+            fun staffRead()=runBlocking(Dispatchers.Main.immediate){
+                JSONObject(model.schoolRequest("/finance/invoices/$invoice")).getJSONObject("data")
+            }
+            val staffItem=staffRead()
+            assertEquals(invoice,staffItem.getString("id"))
+            assertEquals(1234L,staffItem.getLong("balanceMinor"))
+            assertTrue(staffItem.getJSONObject("correction").getBoolean("canCancel"))
+            val staffBefore=staffItem.toString()
+            fun scrollVisible(m:SemanticsMatcher):SemanticsNodeInteraction{
+                compose.waitUntil(25_000){compose.onAllNodes(m).fetchSemanticsNodes().size==1}
+                return compose.onNode(m).performScrollTo().assertIsDisplayed()
+            }
+            for(locale in listOf("de","ar")){
+                compose.runOnIdle{language.value=locale;available.value=600}
+                val route=WorkspacePage.Invoices(id=invoice)
+                compose.runOnIdle{staffNav.open(route)}
+                val number=hasText(de.madrasty.app.ui.isolate(staffItem.getString("invoiceNumber")),substring=false) and !hasClickAction()
+                val pupil=hasText(de.madrasty.app.ui.isolate(staffItem.getString("studentName")),substring=false) and !hasClickAction()
+                val correction=hasClickAction() and hasText(if(locale=="de")"Rechnung korrigieren" else "تصحيح الفاتورة",substring=false)
+                val field=hasSetTextAction() and hasText(if(locale=="de")"Begründung" else "السبب",substring=false)
+                val submit=hasClickAction() and hasText(if(locale=="de")"Rechnung stornieren" else "تأكيد إلغاء الفاتورة",substring=false)
+                val reason=if(locale=="de")"QA adaptive reason, not saved" else "سبب تجريبي دون حفظ"
+                scrollVisible(number)
+                for(owner in listOf("staff-invoice-document","staff-invoice-correction")){
+                    phase="$owner-$locale-open"
+                    if(owner=="staff-invoice-correction"){
+                        scrollVisible(correction).performClick()
+                        scrollVisible(field).performTextReplacement(reason)
+                        if(focusedImeVisible())dismissVisibleImeUsingSystemBack{
+                            compose.runOnIdle{assertEquals(route,staffNav.page)}
+                            scrollVisible(field).assertTextContains(reason)
+                        }
+                    }
+                    for((stage,width) in listOf("600" to 600,"703" to 703,"704" to 704,"840" to 840,"collapse" to 600)){
+                        phase="$owner-$locale-$stage"
+                        val (host,root)=measureRoot("finance-page-viewport",width)
+                        val content=if(owner=="staff-invoice-document"){
+                            compose.onAllNodes(field).assertCountEquals(0)
+                            scrollVisible(number)
+                            listOf(visible(number).fetchSemanticsNode().boundsInRoot,visible(pupil).fetchSemanticsNode().boundsInRoot)
+                        }else{
+                            scrollVisible(submit).assertIsEnabled()
+                            val input=scrollVisible(field).assertTextContains(reason)
+                            listOf(input.fetchSemanticsNode().boundsInRoot,visible(submit).fetchSemanticsNode().boundsInRoot)
+                        }
+                        assertTrue("Actual authorized staff record/action stays inside pane",content.all{inside(it,root)&&it.width>0&&it.height>0})
+                        compose.runOnIdle{assertEquals(route,staffNav.page);assertEquals(staffActor,model.session?.actor)}
+                        assertEquals(staffBefore,staffRead().toString())
+                        if(stage=="600"||stage=="840")captureProfile("guardian-adaptive-browse-$owner-$locale-$stage",fullWindow=true)
+                        samples.put(JSONObject().put("owner",owner).put("persona","admin").put("locale",locale).put("stage",stage).put("requestedDp",width)
+                            .put("host",boundaryRect(host)).put("root",boundaryRect(root)).put("content",JSONArray(content.map{boundaryRect(it)}))
+                            .put("selectedRecordRetained",true).put("authorityUnchanged",true).put("composerGeometry",JSONObject.NULL))
+                    }
+                }
+                scrollVisible(field).performTextReplacement("")
+                compose.runOnIdle{staffNav.back()}
             }
             context.filesDir.resolve("native-qa-adaptive-browse.json").writeText(JSONObject()
                 .put("caseId","UI-T03-07").put("owners",JSONArray(listOf("AK-056","AK-044"))).put("widthDp",deviceWidth)
