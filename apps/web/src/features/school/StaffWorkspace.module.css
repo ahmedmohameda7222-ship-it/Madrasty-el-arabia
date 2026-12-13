@@ -1,5 +1,5 @@
 
-.root { display:grid; gap:22px; margin-block:18px 36px; color:var(--ink); }
+.root { display:grid; gap:22px; margin-block:18px 36px; color:var(--ink); min-inline-size:0; container:staff-workspace / inline-size; }
 .heading {display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:16px; }
 .title {font-size:clamp(1.5rem,2vw,2rem);font-weight:720;letter-spacing:-.025em;margin:0;line-height:1.35;}
 .toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
@@ -15,7 +15,10 @@
 .search {display:flex;align-items:center;gap:10px;min-width:min(100%,260px);flex:1;max-width:550px;}
 .input,.select {width:100%;min-height:48px;border:1px solid var(--control-outline);background:var(--canvas);color:var(--ink);padding:10px 13px;border-radius:12px;font:inherit; }
 .input:focus-visible,.select:focus-visible,.primary:focus-visible,.secondary:focus-visible,.smallButton:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
-.grid {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.8fr);gap:18px;align-items:start}
+.grid {display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+@container staff-workspace (min-width:704px) {
+  .grid {grid-template-columns:minmax(320px,1.45fr) minmax(360px,.8fr)}
+}
 .card {background:var(--card);border:1px solid var(--rule);border-radius:19px;padding:20px;min-width:0;}
 .cardHeader {display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .cardTitle {font-size:1.03rem;font-weight:680;margin:0;letter-spacing:-.006em}
@@ -55,7 +58,7 @@
 .assignmentIdentity {min-width:0;display:grid;gap:5px}
 .smallLabel {font-size:.8rem;color:var(--muted)}
 .noMargin {margin:0}
-@media(max-width:850px){.grid {grid-template-columns:minmax(0,1fr)} .card{padding:17px}}
+@media(max-width:850px){.card{padding:17px}}
 @media(max-width:550px){.root {gap:15px} .twoCols,.radioCards {grid-template-columns:1fr} .toolbar {align-items:stretch} .actions {width:100%} .actions > * {flex:1} .person {gap:8px} .card{padding:15px} .stack .actions > .personInfo {flex-basis:100%} .heading{gap:10px}}
 
 @media(max-width:550px){
