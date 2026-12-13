@@ -165,7 +165,10 @@
 .valueRows dd{margin:0;text-align:end;font-size:.95rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere;min-inline-size:0;max-inline-size:13rem;font-variant-numeric:tabular-nums}
 .valueRows dd small{display:block;color:var(--muted);font-size:.75rem;font-weight:400}
 .disclosure .valueRows{padding-inline:0}
+/* Frozen D15: a selected invoice is a reading document, not a wide management list. */
+.workspace.invoiceDocumentWorkspace{max-inline-size:760px}
 .invoiceDetail{display:grid;gap:.8rem;min-inline-size:0}
+.invoiceDetail .disclosure>form{inline-size:100%;max-inline-size:640px;min-inline-size:0;margin-inline:auto}
 .invoiceBalance{display:grid;justify-items:center;text-align:center;gap:.45rem;background:var(--card);border-radius:18px;padding:1.1rem}
 .invoiceBalance strong{font-size:clamp(1.75rem,5vw,2.35rem);font-variant-numeric:tabular-nums}
 .invoiceBalance small{color:var(--muted);font-size:.875rem}
