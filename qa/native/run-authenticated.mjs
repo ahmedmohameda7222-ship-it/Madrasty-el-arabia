@@ -1948,11 +1948,11 @@ try{
       if(adaptiveThread){
         assert.equal(siblingMutationAttempts,0,"Adaptive pane must not write");
         const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",adaptiveThreadFile]);
-        assert.ok(raw.length>0&&raw.length<=8192);
+        assert.ok(raw.length>0&&raw.length<=16384);
         const w=JSON.parse(raw);
         assert.deepEqual({caseId:w.caseId,owner:w.owner,deviceWidthDp:w.deviceWidthDp},{caseId:"UI-T03-07",owner:"AK-064/AK-035",deviceWidthDp:840});
         assert.equal(width,840);assert.equal(w.density,2);
-        assert.deepEqual(w.samples.map(s=>[s.locale,s.stage,s.requestedDp]),["de","ar"].flatMap(locale=>[["600",600],["703",703],["704",704],["840",840],["collapse",703]].map(([stage,dp])=>[locale,stage,dp])));
+        assert.deepEqual(w.samples.map(s=>[s.persona,s.locale,s.stage,s.requestedDp]),["guardian","admin"].flatMap(persona=>["de","ar"].flatMap(locale=>[["600",600],["703",703],["704",704],["840",840],["collapse",703]].map(([stage,dp])=>[persona,locale,stage,dp]))));
         const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[2]>r[0]&&r[3]>r[1];
         const span=r=>r[2]-r[0];
         const inside=(a,b)=>a[0]>=b[0]-1&&a[2]<=b[2]+1&&a[1]>=b[1]-1&&a[3]<=b[3]+1;
@@ -2505,7 +2505,7 @@ try{
         [optionalNativeJourneys.accountSignOutPriority]: ["guardian-account-signout-",["de-single","de-all","ar-single","ar-all"]],
         [optionalNativeJourneys.familyBackOwner]: ["admin-family-back-",["de-group","ar-group"]],
         [optionalNativeJourneys.inboxRetainedRefresh]: ["guardian-inbox-retained-",["held","failed","recovered"]],
-        [optionalNativeJourneys.adaptiveThread]: ["guardian-adaptive-",["de-600","de-703","de-704","de-840","de-collapse","ar-600","ar-703","ar-704","ar-840","ar-collapse"]],
+        [optionalNativeJourneys.adaptiveThread]: ["guardian-adaptive-",["","admin-"].flatMap(persona=>["de","ar"].flatMap(locale=>["600","703","704","840","collapse"].map(stage=>persona+locale+"-"+stage)))],
         [optionalNativeJourneys.adaptiveBrowse]: ["guardian-adaptive-browse-",[
           ...["directory","invoice"].flatMap(owner=>["de","ar"].flatMap(locale=>["600","703","704","840","collapse"].map(stage=>owner+"-"+locale+"-"+stage))),
           ...["staff-invoice-document","staff-invoice-correction"].flatMap(owner=>["de","ar"].flatMap(locale=>["600","840"].map(stage=>owner+"-"+locale+"-"+stage))),

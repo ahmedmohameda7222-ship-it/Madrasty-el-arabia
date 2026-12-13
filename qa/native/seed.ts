@@ -650,7 +650,28 @@ try{
     assert.equal(projected.length,count);
     assert.ok(projected.every((item:{source:string;own:boolean;replyable:boolean})=>
       item.source==="human"&&item.own===true&&item.replyable===true),"Own fixture messages must retain real reply eligibility");
-    await writeFile(output,JSON.stringify({emails,password:school.password,chat:{thread,verticalTail,greeting:verticalTail}}),{flag:"wx",mode:0o600});
+    const chat:{thread:string;verticalTail:string;greeting:string;adminThread?:string;adminTail?:string}={thread,verticalTail,greeting:verticalTail};
+    if(process.env.QA_NATIVE_JOURNEY==="uiT0307NativeAdaptiveThreadActualWidth"){
+      const office=directory.find((entry:{target:{kind:string}})=>entry.target.kind==="office")?.target;
+      assert.ok(office,"Real permitted school office required");
+      const adminThread=(await fixtureApi(school,"/threads",{...viewer,method:"POST",key:randomUUID(),
+        body:{target:office},status:[200,201]})).payload.data.threadId;
+      assert.match(adminThread,/^[a-f0-9-]{36}$/);
+      const adminTail="Native QA authorized office adaptive message";
+      const key=randomUUID();
+      await fixtureApi(school,"/threads/"+adminThread+"/messages",{...viewer,method:"POST",key,status:201,
+        body:{clientMessageId:key,body:adminTail}});
+      const adminAuth={token:admin,persona:"admin" as const};
+      const read=async()=>(await fixtureApi(school,"/threads/"+adminThread,adminAuth)).payload.data;
+      const item=await read();
+      assert.equal(item.kind,"office");assert.equal(item.canReply,true);
+      if(item.readThroughSeq!==item.lastSequence)await fixtureApi(school,"/threads/"+adminThread+"/state",{
+        ...adminAuth,method:"PATCH",body:{readThroughSeq:String(item.lastSequence)},
+      });
+      const confirmed=await read();assert.equal(confirmed.readThroughSeq,confirmed.lastSequence);
+      chat.adminThread=adminThread;chat.adminTail=adminTail;
+    }
+    await writeFile(output,JSON.stringify({emails,password:school.password,chat}),{flag:"wx",mode:0o600});
     console.log("Seeded "+count+" real synthetic viewer-authored messages in one authorized thread; initial read already authoritative.");
     return;
   }

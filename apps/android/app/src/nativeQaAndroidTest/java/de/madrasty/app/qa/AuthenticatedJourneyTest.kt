@@ -1096,9 +1096,7 @@ class AuthenticatedJourneyTest {
         val deviceWidth=context.resources.configuration.screenWidthDp
         assertEquals(840,deviceWidth)
         val chat=fixture.getJSONObject("chat")
-        val thread=chat.getString("thread")
-        val tail=chat.getString("verticalTail")
-        val nav=SchoolNavigation().apply{tab=SchoolTab.Messages}
+        val activeNav=mutableStateOf(SchoolNavigation().apply{tab=SchoolTab.Messages})
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel
         val language=mutableStateOf("de")
@@ -1111,7 +1109,7 @@ class AuthenticatedJourneyTest {
         instrumentation.runOnMainSync{
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
         }
-        fun authority()=runBlocking(Dispatchers.Main.immediate){
+        fun authority(thread:String)=runBlocking(Dispatchers.Main.immediate){
             val p=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
             check(p.getBoolean("canReply"))
             listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{p.getString(it)}
@@ -1129,16 +1127,22 @@ class AuthenticatedJourneyTest {
                 InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
                     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
                         Box(Modifier.width(available.value.dp).fillMaxHeight()){
-                            model.session?.let{SchoolWorkspace(model,it,nav)}
+                            model.session?.let{SchoolWorkspace(model,it,activeNav.value)}
                         }
                     }
                 }}}
             }
-            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            for(persona in listOf(Persona.Guardian,Persona.Admin)){
+            val admin=persona==Persona.Admin
+            val thread=chat.getString(if(admin)"adminThread" else "thread")
+            val tail=chat.getString(if(admin)"adminTail" else "verticalTail")
+            val nav=SchoolNavigation().apply{tab=SchoolTab.Messages}
+            compose.runOnIdle{activeNav.value=nav;available.value=703;language.value="de"}
+            instrumentation.runOnMainSync{model.signIn(email(if(admin)"admin" else "guardian-ar"),password)}
             compose.waitUntil(45_000){!model.pending&&model.session!=null}
             val actor=requireNotNull(model.session).actor
-            assertEquals(Persona.Guardian,actor.persona)
-            val before=authority()
+            assertEquals(persona,actor.persona)
+            val before=authority(thread)
             assertEquals(before[0],before[1])
             val inboxRow=hasTestTag("thread-row-actions-"+thread)
             node(inboxRow)
@@ -1156,7 +1160,7 @@ class AuthenticatedJourneyTest {
             for(locale in listOf("de","ar")){
                 compose.runOnIdle{language.value=locale}
                 for(width in listOf(600,703,704,840,703)){
-                    phase="$locale-$width"
+                    phase="$persona-$locale-$width"
                     compose.runOnIdle{available.value=width}
                     compose.waitUntil(25_000){
                         val nodes=compose.onAllNodesWithTag("thread-adaptive-available",useUnmergedTree=true).fetchSemanticsNodes()
@@ -1170,6 +1174,10 @@ class AuthenticatedJourneyTest {
                     editor.assertTextContains(draft)
                     assertTrue("Timeline and composer must be inside detail",inside(timeline,detail)&&inside(editor.fetchSemanticsNode().boundsInRoot,detail))
                     val composerGeometry=adaptiveComposerBounds(locale,"thread",detail,density)
+                    if(admin){
+                        val sender=node(hasText(if(locale=="de")"Gemeinsamer Chat als Schulverwaltung" else "محادثة مشتركة باسم إدارة المدرسة",substring=false)).fetchSemanticsNode().boundsInRoot
+                        assertTrue("Actual Admin sender context stays within selected thread",inside(sender,detail))
+                    }
                     val split=width>=704
                     val list=if(split)rect("thread-adaptive-list") else null
                     geometry="requested=$width actual="+root.width/density+" detail="+detail.width/density+" list="+(list?.width?.div(density))
@@ -1202,15 +1210,18 @@ class AuthenticatedJourneyTest {
                         assertEquals(SchoolTab.Messages,nav.tab)
                         assertEquals(actor,model.session?.actor)
                     }
-                    assertEquals(before,authority())
+                    assertEquals(before,authority(thread))
                     // The duplicate 703 sample proves collapse after expansion.
                     val stage=if(samples.length()%5==4)"collapse" else width.toString()
-                    captureProfile("guardian-adaptive-$locale-$stage",fullWindow=true)
-                    samples.put(JSONObject().put("locale",locale).put("stage",stage).put("requestedDp",width)
+                    captureProfile("guardian-adaptive-${if(admin)"admin-" else ""}$locale-$stage",fullWindow=true)
+                    samples.put(JSONObject().put("persona",if(admin)"admin" else "guardian").put("locale",locale).put("stage",stage).put("requestedDp",width)
                         .put("root",boundaryRect(root)).put("detail",boundaryRect(detail))
                         .put("list",list?.let{boundaryRect(it)}?:JSONObject.NULL)
                         .put("draftRetained",true).put("authorityUnchanged",true).put("composerGeometry",composerGeometry))
                 }
+            }
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(30_000){!model.pending&&model.session==null}
             }
             context.filesDir.resolve("native-qa-adaptive-thread.json").writeText(JSONObject()
                 .put("caseId","UI-T03-07").put("owner","AK-064/AK-035").put("deviceWidthDp",deviceWidth)
