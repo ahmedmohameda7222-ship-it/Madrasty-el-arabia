@@ -3283,13 +3283,14 @@ class AuthenticatedJourneyTest {
         val busyArgs=InstrumentationRegistry.getArguments()
         val busyLocale=busyArgs.getString("paymentBusyLocale")
         val appLanguage=busyLocale?:"de"
+        var requestedScale:Float?=null
         if(busyLocale!=null){
             assertEquals("payment-retry",paymentVariant)
             assertTrue(busyLocale in setOf("de","ar"))
             assertTrue(context.resources.configuration.screenWidthDp in setOf(320,390))
             val scale=requireNotNull(busyArgs.getString("paymentBusyScale")).toFloat()
             assertTrue(scale in setOf(1f,2f))
-            assertEquals(scale,context.resources.configuration.fontScale,.001f)
+            requestedScale=scale
             assertEquals(scale,android.provider.Settings.System.getFloat(context.contentResolver,
                 android.provider.Settings.System.FONT_SCALE,1f),.001f)
         }
@@ -3334,9 +3335,19 @@ class AuthenticatedJourneyTest {
             if(!action.isDisplayed())action.performScrollTo()
             action.assertIsDisplayed().assertIsEnabled().performClick()
         }
+        var mountedConfigurationScale=0f
+        var mountedDensityScale=0f
         try{
             compose.setContent {
                 InterfaceLanguageProvider(appLanguage,{}) {
+                    if(busyLocale!=null){
+                        val config=androidx.compose.ui.platform.LocalConfiguration.current.fontScale
+                        val densityScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+                        androidx.compose.runtime.SideEffect{
+                            mountedConfigurationScale=config
+                            mountedDensityScale=densityScale
+                        }
+                    }
                     SchoolTheme(darkMode=false) {
                         Surface {
                             val session=model.session
@@ -3354,6 +3365,12 @@ class AuthenticatedJourneyTest {
                             }
                         }
                     }
+                }
+            }
+            requestedScale?.let{expected->
+                compose.runOnIdle{
+                    assertEquals("Actual mounted payment configuration fontScale",expected,mountedConfigurationScale,.001f)
+                    assertEquals("Actual mounted payment drawing fontScale",expected,mountedDensityScale,.001f)
                 }
             }
             signIn("finance",Persona.Admin)
@@ -3516,6 +3533,7 @@ class AuthenticatedJourneyTest {
                 fun activate(enabled:Boolean){
                     if(!confirm.isDisplayed())confirm.performScrollTo()
                     confirm.assertIsDisplayed()
+                    assertTrue("$stage: actual payment button must be entirely visible before reading paint",completelyVisible(confirm))
                     if(enabled)confirm.assertIsEnabled() else confirm.assertIsNotEnabled()
                     confirm.performTouchInput{click()}
                 }
@@ -3535,6 +3553,16 @@ class AuthenticatedJourneyTest {
                     }
                 }
                 val busyTrace=JSONArray()
+                fun completelyVisible(node:SemanticsNodeInteraction):Boolean{
+                    val bounds=node.getUnclippedBoundsInRoot()
+                    val clipped=node.fetchSemanticsNode().boundsInRoot
+                    val density=context.resources.displayMetrics.density
+                    return clipped.width>0f&&clipped.height>0f&&
+                        kotlin.math.abs(clipped.left-bounds.left.value*density)<=1f&&
+                        kotlin.math.abs(clipped.right-bounds.right.value*density)<=1f&&
+                        kotlin.math.abs(clipped.top-bounds.top.value*density)<=1f&&
+                        kotlin.math.abs(clipped.bottom-bounds.bottom.value*density)<=1f
+                }
                 data class BusyGeometry(val coordinates:List<Float>,val lineEnds:List<Int>)
                 fun measureBusy(stage:String,held:Boolean):BusyGeometry{
                     // Read the same uncorrected real button and visible labeled text.
@@ -3570,7 +3598,8 @@ class AuthenticatedJourneyTest {
                     for(line in 0 until laid.lineCount){
                         assertFalse(laid.isLineEllipsized(line))
                         assertTrue(textPx.left+laid.getLineLeft(line)>=buttonPx.left-.01f)
-                        assertTrue(textPx.left+laid.getLineRight(line)<=minOf(textPx.right,buttonPx.right)+.01f)
+                        assertTrue("$stage line $line: actual text right=${textPx.left+laid.getLineRight(line)}, text right=${textPx.right}, button right=${buttonPx.right}",
+                            textPx.left+laid.getLineRight(line)<=minOf(textPx.right,buttonPx.right)+.01f)
                         assertTrue(textPx.top+laid.getLineTop(line)>=buttonPx.top-.01f)
                         assertTrue(textPx.top+laid.getLineBottom(line)<=minOf(textPx.bottom,buttonPx.bottom)+.01f)
                     }
@@ -3583,12 +3612,19 @@ class AuthenticatedJourneyTest {
                     // Inspect the inset of the real cropped button; idle fill varies
                     // with Material state and must not be used as the held palette.
                     val visibleSpinnerInk=(0 until 3).map {
-                        val image=confirm.captureToImage().asAndroidBitmap()
+                        // Capture a non-empty window root, then sample the button's
+                        // real positioned reserve. Do not rely on vendor node crop.
+                        val root=compose.onRoot()
+                        val windowOrigin=root.fetchSemanticsNode().boundsInWindow
+                        val windowButton=confirm.fetchSemanticsNode().boundsInWindow
+                        val originX=kotlin.math.round(windowButton.left-windowOrigin.left)
+                        val originY=kotlin.math.round(windowButton.top-windowOrigin.top)
+                        val image=root.captureToImage().asAndroidBitmap()
                         try{
-                            val left=kotlin.math.ceil(x+2*density).toInt()
-                            val right=kotlin.math.floor(x+spinnerSize-2*density).toInt()
-                            val top=kotlin.math.ceil(y+2*density).toInt()
-                            val bottom=kotlin.math.floor(y+spinnerSize-2*density).toInt()
+                            val left=kotlin.math.ceil(originX+x+2*density).toInt()
+                            val right=kotlin.math.floor(originX+x+spinnerSize-2*density).toInt()
+                            val top=kotlin.math.ceil(originY+y+2*density).toInt()
+                            val bottom=kotlin.math.floor(originY+y+spinnerSize-2*density).toInt()
                             assertTrue(left>=0&&top>=0&&left<right&&top<bottom&&right<=image.width&&bottom<=image.height)
                             val values=(top until bottom).flatMap{py->(left until right).map{px->image.getPixel(px,py)}}
                             val bg=values.groupingBy{it}.eachCount().maxBy{it.value}.key
@@ -3659,8 +3695,9 @@ class AuthenticatedJourneyTest {
                 }
                 awaitFocusedImeHidden()
                 val busyBaseline=busyLocale?.let{
-                    if(!confirm.isDisplayed())confirm.performScrollTo()
-                    measureBusy("idle",false).also{captureProfile("$capturePrefix-idle",fullWindow=true)}
+                    if(!completelyVisible(confirm))confirm.performScrollTo()
+                    captureProfile("$capturePrefix-idle",fullWindow=true)
+                    measureBusy("idle",false)
                 }
                 fun verifyBusy(stage:String,held:Boolean,reference:BusyGeometry?=busyBaseline){
                     reference?.let{before->

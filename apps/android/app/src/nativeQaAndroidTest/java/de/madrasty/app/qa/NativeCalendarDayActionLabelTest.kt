@@ -198,24 +198,43 @@ class NativeCalendarDayActionLabelTest{
                 // require the real owned Compose raster to show the actual
                 // enabled primary fill and white glyphs in the pill interior.
                 var paintedEnabled=false
-                compose.waitUntil(5_000){
-                    val real=save.captureToImage().asAndroidBitmap()
-                    try{
-                        val y=real.height/2
-                        var primary=0
-                        var foreground=0
-                        for(row in real.height/4 until (real.height*3/4)){
-                            for(x in real.width/5 until (real.width*4/5)){
-                                when (real.getPixel(x,row) and 0xffffff){
-                                    0x076e61 -> primary++
-                                    0xffffff -> foreground++
+                var lastRaster="unavailable"
+                try{
+                    compose.waitUntil(5_000){
+                        val real=save.captureToImage().asAndroidBitmap()
+                        try{
+                            val y=real.height/2
+                            var primary=0
+                            var foreground=0
+                            var leading=0
+                            var trailing=0
+                            for(row in real.height/4 until (real.height*3/4)){
+                                for(x in real.width/5 until (real.width*4/5)){
+                                    when (real.getPixel(x,row) and 0xffffff){
+                                        0x076e61 -> {
+                                            primary++
+                                            if(x<real.width/2)leading++ else trailing++
+                                        }
+                                        0xffffff -> foreground++
+                                    }
                                 }
                             }
-                        }
-                        paintedEnabled=primary>160&&foreground>30&&
-                            (real.getPixel(real.width/4,y) and 0xffffff)==0x076e61
-                        paintedEnabled
-                    }finally{real.recycle()}
+                            val quarter=real.getPixel(real.width/4,y) and 0xffffff
+                            // At 2x Arabic the enlarged word may legitimately
+                            // paint over the old single center-line sample.
+                            // Require unmistakable primary fill on both halves
+                            // plus the original white foreground and total fill.
+                            val fill=if(lang=="ar"&&scale==2f)leading>=80&&trailing>=80 else quarter==0x076e61
+                            lastRaster="${real.width}x${real.height} primary=$primary foreground=$foreground " +
+                                "leading=$leading trailing=$trailing quarter=${quarter.toString(16)}"
+                            paintedEnabled=primary>160&&foreground>30&&fill
+                            paintedEnabled
+                        }finally{real.recycle()}
+                    }
+                }catch(failure:Throwable){
+                    android.util.Log.e("MadrastyNativeQA","Calendar DayForm raster counts locale=$lang scale=$scale $lastRaster")
+                    runCatching{capture(lang+"-raster-red")}
+                    throw failure
                 }
                 check(paintedEnabled)
                 capture(lang)

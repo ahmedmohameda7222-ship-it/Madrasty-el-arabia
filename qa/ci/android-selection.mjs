@@ -342,6 +342,11 @@ export function androidMatrix(kind){
   if(kind==='native-theme-uimode-cold')return {include:[320,390].map(width=>({
     width,journey:optionalNativeJourneys.explicitProfileTheme,variant:"theme-cold-explicit-"+width,
   }))};
+  if(kind==='native-font-and-void-exact-reds')return {include:[
+    ...androidMatrix('native-calendar-day-label-font').include.filter(row=>row.variant==='calendar-day-font-200'),
+    ...androidMatrix('native-busy-geometry-and-r14').include.filter(row=>row.paymentBusyLocale&&(row.width===320||row.width===390&&row.paymentBusyLocale==='ar'&&row.fontScale==='2.0')),
+    {width:390,journey:optionalNativeJourneys.receiptVoid},
+  ]};
   if(kind==='native-exact-raster-return-and-receipt')return {include:[
     ...[320,390].flatMap(width=>[optionalNativeJourneys.timetableDayReturn,optionalNativeJourneys.headerNoticeScopeGeometry,
       optionalNativeJourneys.accountSignOutPriority].map(journey=>({width,journey}))),

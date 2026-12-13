@@ -62,8 +62,16 @@ test("UI-T12-11 signed chat preserves a long literal URL and private photo aspec
     expect((await ownThread()).readThroughSeq).toBe(beforeThread.lastSequence);
     const read=async()=>chatMessage.array().parse((await fixtureApi(school,thread+"/messages?limit=30&timeline=true",sender)).payload.data);
     const baseline=await read();
-    expect(baseline).toEqual(expect.arrayContaining([expect.objectContaining({id:text.id,body:literal}),
-      expect.objectContaining({id:photo.id,attachments:[expect.objectContaining({id:grant.uploadId,kind:"photo",bytes:jpeg.length})]})]));
+    const storedText=baseline.find(message=>message.id===text.id);
+    const storedPhoto=baseline.find(message=>message.id===photo.id);
+    expect(storedText?.body===literal,"same authorized complete synthetic URL").toBe(true);
+    expect(photo.attachments).toHaveLength(1);
+    const attachment=photo.attachments[0]!;
+    expect(attachment.id===grant.uploadId&&attachment.kind==="photo"&&attachment.contentType==="image/jpeg"&&attachment.bytes>0,
+      "approved finalized attachment metadata").toBe(true);
+    // Finalize deliberately re-encodes photo uploads; the upload size is not
+    // the stored image size. Verify the same exact finalized metadata later read.
+    expect(storedPhoto?.attachments).toEqual(photo.attachments);
     const observations=[];
     for(const locale of ["de","ar"] as const){
       const ui=labels[locale],ctx=await browser.newContext({...browserOptionsFor(adapter),baseURL:localOrigin,

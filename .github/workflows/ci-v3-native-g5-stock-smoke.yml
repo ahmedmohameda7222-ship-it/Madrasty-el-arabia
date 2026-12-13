@@ -1,0 +1,46 @@
+name: Native G5 API35 stock Perfetto smoke (not qualification)
+on:
+  push:
+    branches: [qa/native-ui-v3-acceptance-closure]
+permissions:
+  contents: read
+
+jobs:
+  stock-perfetto:
+    if: github.event.head_commit.message == 'V3_ANDROID_FONT_AND_STOCK_EXACT_REDS'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Enable the same hosted emulator KVM access
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Stock tracer only; no APK, app account, provider, or signed journeys
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size 780x1688 && adb shell wm density 320 && adb shell settings put system font_scale 1.0 && node qa/native/g5-stock-perfetto-smoke.mjs
+      - name: Upload sanitized smoke receipt only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: g5-api35-stock-perfetto-unqualified-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/g5-stock-perfetto-smoke.json
+          if-no-files-found: warn
+          retention-days: 7
