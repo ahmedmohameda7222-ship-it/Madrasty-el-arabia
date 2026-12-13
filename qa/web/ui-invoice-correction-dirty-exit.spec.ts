@@ -111,6 +111,8 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
           const budgetWidth=mode==="correction"?(await field.locator("xpath=ancestor::form[1]").boundingBox())!.width:geometry.root[1]-geometry.root[0];
           const label=JSON.stringify({locale,mode,stage,geometry,bounds,budgetWidth});
           expect.soft(budgetWidth,`D15 ${mode} width budget: ${label}`).toBeLessThanOrEqual(mode==="correction"?640:760);
+          // The retained document above an open correction remains a reading region.
+          expect.soft(geometry.root[1]-geometry.root[0],`D15 retained document cap: ${label}`).toBeLessThanOrEqual(760);
           expect(geometry.viewport,label).toBe(width);
           expect(geometry.documentOverflow,label).toBeLessThanOrEqual(1);
           expect(geometry.mainOverflow,label).toBeLessThanOrEqual(1);
