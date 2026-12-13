@@ -25,6 +25,7 @@ export const nativeJourneys=[
 export const optionalNativeJourneys=Object.freeze({
   g5Preflight:"nativeDenseGradebookTrace",
   bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
+  adminCredentialSecurity:"uiT0609_nativeAdminUsesActualPasswordLoginAndSecurityWithoutMfa",
   bankPasswordProof:"uiT0609NativeBankRequiresCurrentPasswordForExactChange",
   directorySearch:"nativeGuardianDirectorySearchClearRetainsFocus",
   staffSearch:"nativeAdminStaffSearchClearResetsCommittedQuery",
@@ -116,6 +117,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.receiptPartialRefund]: 3,
   [optionalNativeJourneys.receiptUnapply]: 3,
   [optionalNativeJourneys.nativeAttendanceSaveRetry]: 4,
+  [optionalNativeJourneys.adminCredentialSecurity]:2,
   [optionalNativeJourneys.bankPasswordProof]: 4,
   [optionalNativeJourneys.financeSummaryCold]: 2,
   [optionalNativeJourneys.financeSummaryStale]: 3,
@@ -151,6 +153,7 @@ export const screenshotMinimums={
   "nativePromotedTeacherSwitchesAdminAndReturnsToTeaching": 8
 };
 export function nativeTestClass(name){
+  if(name===optionalNativeJourneys.adminCredentialSecurity)return "de.madrasty.app.qa.NativeAdminCredentialSecurityTest";
   if(name===optionalNativeJourneys.g5Preflight)return "de.madrasty.app.qa.NativeDenseGradebookTraceTest";
   assert.ok(acceptedNativeJourney(name),"Unknown native journey");
   if(name===optionalNativeJourneys.homeworkDisclosure)return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";

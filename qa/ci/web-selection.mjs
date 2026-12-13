@@ -507,6 +507,16 @@ const lanes=Object.freeze({
       requiredPngs:['de','ar'].flatMap(locale=>['label-checked','local-review','glyph-unchecked'].map(stage=>`qa-artifacts/ui-after/advanced-payment-choice-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'}),
   ])),
+  ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
+    ['payment-confirmation-priority-'+adapter,lane(engine,[{
+      ...run('ui-payment-confirmation-priority.spec.ts',undefined,{QA_V3_PAYMENT_CONFIRMATION_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/payment-confirmation-priority-${adapter}-${locale}-dialog.png`),
+    }],{trace:'off'})],
+    ['news-dirty-confirmation-priority-'+adapter,lane(engine,[{
+      ...run('ui-news-dirty-confirmation-priority.spec.ts',undefined,{QA_V3_NEWS_DIRTY_CONFIRMATION_ADAPTER:adapter},'off'),
+      requiredPngs:['de','ar'].map(locale=>`qa-artifacts/ui-after/news-dirty-confirmation-${adapter}-${locale}.png`),
+    }],{trace:'off'})],
+  ])),
   'receipt-reversal-unapply-web':lane('chromium',[{
     ...run('ui-receipt-reversal-unapply.spec.ts',undefined,{},'off'),
     requiredPngs:['returned','held','confirmed'].map(stage=>'qa-artifacts/ui-after/receipt-unapply-wd-'+stage+'.png'),

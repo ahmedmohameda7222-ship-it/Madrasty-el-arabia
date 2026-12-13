@@ -1138,5 +1138,23 @@
   ],
   "advanced-payment-choice-target-web": [
     "9c6d2080e4f3bce20a2a1c108242ec5ee20a1836d1dd3219d15cd677de9b8514"
+  ],
+  "payment-confirmation-priority-ios": [
+    "d44f854e439efc14eda28f45131528579ea09cf898ae41fd2b6fd1cb78c6a459"
+  ],
+  "payment-confirmation-priority-android": [
+    "e31a89907e3c4cd0d7cbefbeacce15465de4749c0301d244cad2d994126c8c67"
+  ],
+  "payment-confirmation-priority-web": [
+    "e31a89907e3c4cd0d7cbefbeacce15465de4749c0301d244cad2d994126c8c67"
+  ],
+  "news-dirty-confirmation-priority-ios": [
+    "5ec075dc899eeb09a960ad7cbdb8ec5f2afcf210686b40042fa3ce18eedefc36"
+  ],
+  "news-dirty-confirmation-priority-android": [
+    "c9036882dbbd7d1c612f5ca1ede3ad5a562dc8cd8c7510f264a880f57ed9efa9"
+  ],
+  "news-dirty-confirmation-priority-web": [
+    "c9036882dbbd7d1c612f5ca1ede3ad5a562dc8cd8c7510f264a880f57ed9efa9"
   ]
 }

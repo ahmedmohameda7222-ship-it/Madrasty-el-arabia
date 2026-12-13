@@ -138,7 +138,7 @@ export function AdminWork({locale,initialDay,tasksOnly=false}:{locale:Locale;ini
     return <div className="admin-start" ref={dashboard}>
       <div className="admin-start-date">{dateLabel(summary.today,locale)}</div>
       <div className="admin-start-hero" data-ready-section>
-        <RoleHero persona="admin" title={text.work} detail={detail} emphasizeDetail highlights={active.slice(0,2).map(row=>`${number(row.state==="ready"?row.count:0)} ${queueLabels[locale][row.key]}`)} action={{href:tasksHref,label:text.open}}/>
+        <RoleHero persona="admin" title={text.work} detail={detail} emphasizeDetail primaryMetric={total>0} highlights={active.slice(0,2).map(row=>`${number(row.state==="ready"?row.count:0)} ${queueLabels[locale][row.key]}`)} action={{href:tasksHref,label:text.open}}/>
         {unavailable&&total>0&&<p className="admin-start-muted">{t.partial}</p>}
       </div>
       {metrics.length>0&&<section data-ready-section className="admin-start-section"><h2>{t.overview}</h2>

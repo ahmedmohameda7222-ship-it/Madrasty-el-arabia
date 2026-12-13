@@ -158,6 +158,23 @@ const receiptRefundFile=stage=>{
   return "files/native-qa-receipt-"+(receiptUnapply?"unapply-":"refund-")+stage;
 };
 const receiptRefundMarked=stage=>qaShell("test -f "+receiptRefundFile(stage)).then(()=>true,()=>false);
+const nativeCredentialSecurity=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.adminCredentialSecurity;
+let credentialWatch=false;
+const credentialGrant=[],credentialSession=[];
+let credentialForbiddenWrites=0;
+const observeCredentialAuth=nativeCredentialSecurity?({method,url,status})=>{
+  if(credentialWatch&&method==="POST"&&/^[/]auth[/]v1[/]token[?]grant_type=password$/.test(url))credentialGrant.push(status);
+}:undefined;
+const observeCredentialApp=nativeCredentialSecurity?({method,url,status})=>{
+  if(credentialWatch&&method==="POST"&&url==="/api/v1/auth/session")credentialSession.push(status);
+}:undefined;
+const forbidCredentialWrites=nativeCredentialSecurity?({method,url})=>{
+  if(credentialWatch&&!["GET","HEAD","OPTIONS"].includes(method)&&
+    (url==="/auth/v1/user"||/^[/]api[/]v1[/]auth[/](?:password|email|profile)(?:[/?]|$)/.test(url))){
+    credentialForbiddenWrites++;
+    throw Error("Read-only first-party credential test unexpectedly attempted a change");
+  }
+}:undefined;
 const bankPasswordGate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.bankPasswordProof?(()=>{
   const base="/api/v1/finance/bank";
   const expected=[
@@ -1025,13 +1042,13 @@ try{
   appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
   // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
   // The backend verifies the provider's real issuer and signature normally.
-  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421,beforeForward:browserVoiceGate?.beforeForward??(guardedOperation==="voice"?pendingGate.beforeForward:undefined),observeStatus:observeExpiryStatus});
+  authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421,beforeForward:browserVoiceGate?.beforeForward??(guardedOperation==="voice"?pendingGate.beforeForward:undefined)??forbidCredentialWrites,observeStatus:observeCredentialAuth??observeExpiryStatus});
   await listen(authProxy,55425);
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    beforeForward:forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??receiptRefundGate?.observeCompletedDelivery,
@@ -1323,6 +1340,7 @@ try{
     if(financeSummaryGate)await qaShell("rm -f "+financeSummaryFiles.join(" "));
     if(attendanceNumericGate)await qaShell("rm -f "+attendanceNumericFiles.join(" "));
     if(bankPasswordGate)bankPasswordGate.arm();
+    credentialWatch=nativeCredentialSecurity;
     if(receiptRefundGate)await qaShell("rm -f "+receiptRefundStages.map(receiptRefundFile).join(" "));
     if(attendanceSaveGate)await qaShell("rm -f "+attendanceSaveStages.map(attendanceSaveFile).join(" "));
     if(numericGate)await qaShell("rm -f "+numericFiles.join(" "));
@@ -1568,6 +1586,16 @@ try{
           console.log("Verified signed Admin schoolwide News through provider confirmation held before UI delivery.");
         }else console.log("Verified real class News: one draft, identical explicit retry, one confirmed publication and no duplicate row.");
       }
+      if(nativeCredentialSecurity){
+        assert.deepEqual(credentialGrant,[200],"Expected exactly one real signed Admin password grant");
+        assert.deepEqual(credentialSession,[200],"Expected one exact app session from actual sign-in");
+        assert.equal(credentialForbiddenWrites,0,"Credential verification must not change any records");
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/admin-de-credential-security.json",JSON.stringify({
+          candidate:process.env.GITHUB_SHA,caseId:"UI-T06-09",owner:"AK-065",widthDp:width,passwordGrants:credentialGrant,
+          appSessionStatuses:credentialSession,credentialWrites:credentialForbiddenWrites,onlyEmptyScreensCaptured:true,
+        }));
+      }
       if(bankPasswordGate)bankPasswordGate.verify();
       if(receiptRefundGate){
         await receiptRefundGate.verifyCompleted();
@@ -1752,6 +1780,7 @@ try{
         [optionalNativeJourneys.headerNoticeExact]: ["guardian-header-notice-",["de-100","ar-100","de-99","ar-99","de-1","ar-1","de-0","ar-0"]],
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
+        [optionalNativeJourneys.adminCredentialSecurity]: ["admin-de-credential-security-",["empty-login","empty-security"]],
         [optionalNativeJourneys.importChoiceTarget]: ["admin-de-import-choice-target-",["label-checked","glyph-unchecked"]],
         [optionalNativeJourneys.nativeDirectoryDetailReselect]: ["guardian-de-directory-reselect-",["detail","root"]],
         [optionalNativeJourneys.nativeAttendanceDetailReselect]: ["teacher-de-attendance-history-reselect-",["detail","root"]],
