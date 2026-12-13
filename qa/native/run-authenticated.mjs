@@ -1031,6 +1031,37 @@ const observeCustomInvoiceStatus=customInvoiceReviewEdit?({method,url,status})=>
   if(url==="/api/v1/finance/invoice-previews")customInvoiceStatuses.push(status);
   if(url==="/api/v1/finance/invoice-batches")customInvoiceBatchStatuses.push(status);
 }:undefined;
+// The server really commits, but the original response is withheld until the
+// installed UI has proven the final control is disabled and a second real
+// physical touch is inert. The network observers independently count writes.
+const finalFinanceHold=savedImportEditCommit||customInvoiceReviewEdit;
+const finalFinanceMark=stage=>"files/native-qa-final-finance-"+stage;
+const finalFinanceStages=["ready","release"];
+let finalFinanceResponse,finalFinanceReleased=false,finalFinanceFlushed=false,finalFinanceHoldMs;
+const holdFinalFinance=finalFinanceHold?async(event)=>{
+  const endpoint=savedImportEditCommit?"/api/v1/school/family-imports/"+savedImportId+"/commit":"/api/v1/finance/invoice-batches";
+  if(event.method!=="POST"||event.url!==endpoint)return;
+  assert.ok(!finalFinanceResponse,"Duplicate final financial response");
+  assert.equal(event.status,savedImportEditCommit?200:201);
+  finalFinanceResponse=event;
+  const start=performance.now();
+  await qaShell("umask 077; touch "+finalFinanceMark("ready"));
+  do{
+    if(await qaShell("test -f "+finalFinanceMark("release")).then(()=>true,()=>false)){
+      finalFinanceHoldMs=performance.now()-start;
+      assert.ok(finalFinanceHoldMs>=240&&finalFinanceHoldMs<11_000,"Real final response was not held across the second physical touch");
+      finalFinanceReleased=true;
+      return;
+    }
+    await delay(80);
+  }while(performance.now()-start<10_500);
+  throw Error("The installed final financial control did not release its response");
+}:undefined;
+const completeFinalFinance=finalFinanceHold?(event,outcome)=>{
+  if(event!==finalFinanceResponse)return;
+  assert.equal(finalFinanceFlushed,false);
+  finalFinanceFlushed=finalFinanceReleased&&outcome==="forwarded";
+}:undefined;
 const directoryEmptyExact=direct&&[optionalNativeJourneys.directoryTrueEmpty,optionalNativeJourneys.directoryFilteredEmpty].includes(process.env.QA_NATIVE_JOURNEY);
 let directoryWatch=false,directoryWrites=0;
 const directoryReads=[];
@@ -1244,12 +1275,12 @@ try{
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
     beforeForward:directoryGuard??observeColdProfileRequest??observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
     observeStatus:directoryObserve??observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeHomeworkEmpty??observeInvoiceHistory??observeAppStatus??observeReportScope,
-    beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery??holdColdProfile,
+    beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery??holdFinalFinance??holdColdProfile,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??(receiptUnapply?(event,outcome)=>{
       receiptRefundGate.observeCompletedDelivery(event,outcome);
       if(receiptRefundGate.matches(event.method,event.url))console.log("Native Unapply: response transport "+(outcome==="forwarded"?"flushed":"aborted")+".");
-    }:receiptRefundGate?.observeCompletedDelivery)??observeThemeCold??coldComplete,
+    }:receiptRefundGate?.observeCompletedDelivery)??observeThemeCold??completeFinalFinance??coldComplete,
     isolatedNewsIdentity:newsGate,
     isolatedVoiceAck:knownVoiceGate,
     isolatedHomeworkIdentity:homeworkGate,
@@ -1646,6 +1677,7 @@ try{
     if(attendanceSaveGate)await qaShell("rm -f "+attendanceSaveStages.map(attendanceSaveFile).join(" "));
     if(numericGate)await qaShell("rm -f "+numericFiles.join(" "));
     if(reportRevocation)await qaShell("rm -f "+reportStages.map(reportFile).join(" "));
+    if(finalFinanceHold)await qaShell("rm -f "+finalFinanceStages.map(finalFinanceMark).join(" "));
     console.log("Verified private native fixture; starting exact Android method "+selected[0]);
     if(releaseVersionMode)releaseVersionReads=0;
     classWatch=classDisclosure;
@@ -1741,10 +1773,14 @@ try{
         console.log("Verified three exact signed Native invoice-history opens and no finance write.");
       }
       savedImportGate?.verifyCompleted();
+      if(finalFinanceHold){
+        assert.ok(finalFinanceResponse&&finalFinanceReleased&&finalFinanceFlushed,"Expected real committed response held then flushed");
+        console.log("Verified real final financial response held for "+Math.round(finalFinanceHoldMs)+" ms across repeat touch and then flushed.");
+      }
       inboxSearchGate?.verifyCompleted();
       monitorClassGate?.verifyCompleted();
       if(customInvoiceReviewEdit){
-        assert.equal(width,390,"exact Native invoice review edit is A390");
+        assert.ok([320,390].includes(width),"Native revised invoice runs on both required compact widths");
         assert.equal(customInvoicePreviews,2,"Expected a fresh real preview after editing");
         assert.deepEqual(customInvoiceStatuses,[201,201],"Expected two actual successful previews");
         assert.equal(customInvoiceArmedBeforeBatch,true);
@@ -2251,7 +2287,7 @@ try{
         [optionalNativeJourneys.guardianPersistentNav]: ["guardian-de-material-nav-", ["kinder-scrolled","kontakt-selected"]],
         [optionalNativeJourneys.guardianMaterialRipple]: ["guardian-de-material-nav-ripple-", ["before","pressed","released"]],
         [optionalNativeJourneys.microphoneOsDenial]: ["guardian-de-mic-denial-",["system","recovered"]],
-        [optionalNativeJourneys.savedImportEditCommit]: ["admin-de-import-edit-",["review","receipt"]],
+        [optionalNativeJourneys.savedImportEditCommit]: ["admin-de-import-edit-",["review","held","receipt"]],
         [optionalNativeJourneys.calendarCivilDate]: ["civil-calendar-",["de","ar"].flatMap(locale=>[
           "calendar-leap","december","january","february","selected"].map(stage=>locale+"-"+stage))],
         [optionalNativeJourneys.timetableDayReturn]: ["admin-",[
@@ -2377,17 +2413,17 @@ try{
         assert.equal(digests.size,3,"Synthetic cancel/held/confirmed crops must differ");
       }
       if(customInvoiceReviewEdit&&!instrumentationFailure){
-        const screenshots=["first-ready","fresh-ready","issued","returned"].map(stage=>{
+        const screenshots=["first-ready","fresh-ready","held","issued","returned"].map(stage=>{
           const path="qa-artifacts/native-account/finance-custom-review-edit-"+stage+".png";
           const png=readFileSync(path);
           assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")));
           return {path,sha256:createHash("sha256").update(png).digest("hex")};
         });
-        assert.notEqual(screenshots[1].sha256,screenshots[2].sha256);
+        assert.equal(new Set(screenshots.slice(1,4).map(s=>s.sha256)).size,3,"Ready, held and issued frames must be distinct");
         writeFileSync("qa-artifacts/native-account/finance-custom-revised-issue-witness.json",JSON.stringify({
           caseId:"UI-T06-06",owner:"AK-046",candidate:process.env.GITHUB_SHA,widthDp:width,
           previewStatuses:customInvoiceStatuses,batchStatuses:customInvoiceBatchStatuses,batchAttempts:customInvoiceBatchAttempts,
-          explicitApprovalBeforeBatch:customInvoiceArmedBeforeBatch,authoritativeAmountMinor:4623,
+          explicitApprovalBeforeBatch:customInvoiceArmedBeforeBatch,heldRealResponse:finalFinanceFlushed,holdMs:Math.round(finalFinanceHoldMs),authoritativeAmountMinor:4623,
           authorizedInvoiceCount:1,currency:"EUR",callerRestored:true,screenshots,
         }));
       }
@@ -2639,6 +2675,7 @@ try{
     catch{console.error("Private Gradebook retry coordination cleanup failed; disposable emulator will be destroyed");}
     if(contactTextGate)try{await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));}
     catch{console.error("Private Native text retry coordination cleanup failed; disposable emulator will be destroyed");}
+    if(finalFinanceHold)try{await qaShell("rm -f "+finalFinanceStages.map(finalFinanceMark).join(" "));}catch{}
     if(coldTheme)try{await qaShell("rm -f files/native-qa-theme-explicit.json");}catch{}
     if(paymentBusyLocale)try{await qaShell("rm -f files/native-qa-payment-busy-geometry.json");}catch{}
     if(paymentRetryGate)try{await qaShell("rm -f "+paymentRetryFiles.map(paymentRetryFile).join(" "));}

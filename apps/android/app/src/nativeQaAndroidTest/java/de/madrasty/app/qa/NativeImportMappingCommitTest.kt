@@ -265,6 +265,21 @@ class NativeImportMappingCommitTest {
                 tap(shown(consent))
                 shown(consent).assertIsOn()
                 tap(shown(commit))
+                val ready=context.filesDir.resolve("native-qa-final-finance-ready")
+                val release=context.filesDir.resolve("native-qa-final-finance-release")
+                compose.waitUntil(20_000){ready.isFile}
+                try{
+                    shown(commit).assertIsNotEnabled()
+                    shown(row(revised))
+                    compose.onNode(label("Importergebnis · 4 / 4")).assertDoesNotExist()
+                    // Touch the actual disabled button, not its semantics callback.
+                    shown(commit).performTouchInput{click()}
+                    shown(commit).assertIsNotEnabled()
+                    compose.onNode(label("Importergebnis · 4 / 4")).assertDoesNotExist()
+                    capture("held")
+                }finally{
+                    assertTrue(release.createNewFile())
+                }
                 receiptUI()
                 assertStatus("committed",priorRevision+2)
                 assertReceipt()

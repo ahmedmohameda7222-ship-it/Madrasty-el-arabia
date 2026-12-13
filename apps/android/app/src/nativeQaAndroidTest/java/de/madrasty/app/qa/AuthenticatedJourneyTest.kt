@@ -5340,6 +5340,19 @@ class AuthenticatedJourneyTest {
                 assertTrue(approval.createNewFile())
                 val save=visible(hasClickAction() and hasText("Ausstellung bestätigen",substring=false))
                 save.assertIsEnabled().performTouchInput{click()}
+                val ready=context.filesDir.resolve("native-qa-final-finance-ready")
+                val release=context.filesDir.resolve("native-qa-final-finance-release")
+                compose.waitUntil(20_000){ready.isFile}
+                try{
+                    save.assertIsDisplayed().assertIsNotEnabled()
+                    compose.onNodeWithText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0").assertDoesNotExist()
+                    save.performTouchInput{click()}
+                    save.assertIsNotEnabled()
+                    compose.onNodeWithText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0").assertDoesNotExist()
+                    captureProfile("finance-custom-review-edit-held",region=save)
+                }finally{
+                    assertTrue(release.createNewFile())
+                }
                 val receipt=visible(hasText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0",substring=false))
                 assertEquals(issueRoute,nav.value.page)
                 val scoped=rows(pupilInvoiceRead).single()
