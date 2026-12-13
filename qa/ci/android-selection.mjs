@@ -307,6 +307,13 @@ export function androidMatrix(kind){
   if(kind==='native-calendar-day-label-font')return {include:[320,390].flatMap(width=>[100,200].map(scale=>({
     width,journey:optionalNativeJourneys.calendarDayActionLabel,variant:'calendar-day-font-'+scale,
   })))};
+  if(kind==='native-academic-missing-and-compact-numeric')return {include:[
+    {width:320,journey:optionalNativeJourneys.familyWizardBackEdit},
+    {width:320,journey:optionalNativeJourneys.nativeAttendanceSaveRetry},
+    {width:390,journey:optionalNativeJourneys.gradeBulkRetry},
+    ...[optionalNativeJourneys.gradeNumeric,optionalNativeJourneys.attendanceNumeric,optionalNativeJourneys.financeNumeric]
+      .map(journey=>({width:320,journey})),
+  ]};
   if(kind==='native-header-and-unapply-retest')return {include:[320,390].flatMap(width=>
     [optionalNativeJourneys.headerNoticeExact,optionalNativeJourneys.receiptUnapply].map(journey=>({width,journey})))};
   if(kind==='native-header-and-receipt-correction')return {include:[

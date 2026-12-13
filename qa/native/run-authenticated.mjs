@@ -1517,7 +1517,7 @@ try{
         console.log("Verified exact Native "+ownedDetail+" owning-tab reselection dispatched zero domain writes.");
       }
       if(familyWizardBackEdit){
-        assert.equal(width,390,"exact Native Family draft is A390");
+        assert.ok(width===320||width===390,"exact Native Family draft must use an approved compact viewport");
         assert.equal(familyPostAttempts,0,"Family draft dispatched creation or invitation");
         console.log("Verified exact isolated Native Family Back-edit and return dispatched no Family write.");
       }

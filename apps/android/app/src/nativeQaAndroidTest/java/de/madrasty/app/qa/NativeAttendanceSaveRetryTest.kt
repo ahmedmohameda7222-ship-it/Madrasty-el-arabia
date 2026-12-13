@@ -70,7 +70,7 @@ class NativeAttendanceSaveRetryTest {
 
     @Test fun uiT0503_nativeAttendanceSaveRejectsToDurableDraftAndRetriesOnce(){
         val args=InstrumentationRegistry.getArguments()
-        assertEquals(390,context.resources.configuration.screenWidthDp)
+        assertTrue(context.resources.configuration.screenWidthDp in setOf(320,390))
         assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
         assertEquals("de.madrasty.app.nativeqa",context.packageName)
         assertEquals("private-file",args.getString("fixtureMode"))

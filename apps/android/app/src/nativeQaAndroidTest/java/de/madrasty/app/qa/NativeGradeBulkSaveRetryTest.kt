@@ -171,8 +171,17 @@ class NativeGradeBulkSaveRetryTest {
             visible(summary)
             compose.onAllNodes(bulk).assertCountEquals(0)
             compose.onAllNodes(error).assertCountEquals(0)
+            // The aggregate comes directly from the accepted command; the
+            // individual row comes from the ensuing signed roster refresh.
+            // Observe that natural rebind before asserting its exact count.
+            phase="confirmed-roster-rebind"
+            val recordedMark=label(isolate("7 / 20"))
+            compose.waitUntil(20_000){
+                compose.onAllNodes(recordedMark).fetchSemanticsNodes().size==1&&
+                    compose.onAllNodes(pendingMark).fetchSemanticsNodes().size==1
+            }
             compose.onAllNodes(pendingMark).assertCountEquals(1)
-            visible(label(isolate("7 / 20")))
+            visible(recordedMark)
             val after=rows()
             assertEquals(before.keys,after.keys)
             assertTrue(before.getValue(other).toString()==after.getValue(other).toString())
