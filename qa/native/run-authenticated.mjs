@@ -798,10 +798,12 @@ const familyBackOwner=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJour
 const familyBackOwnerFile="files/native-qa-family-back-owner.json";
 const adaptiveThread=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.adaptiveThread;
 const adaptiveThreadFile="files/native-qa-adaptive-thread.json";
+const adaptiveBrowse=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.adaptiveBrowse;
+const adaptiveBrowseFile="files/native-qa-adaptive-browse.json";
 const composerGeometry=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.composerGeometry;
 const composerGeometryFile="files/native-qa-composer-geometry.json";
 let siblingMutationAttempts=0;
-const observeSiblingBoundary=(siblingBoundary||familyBackOwner||adaptiveThread||composerGeometry)?({method,url})=>{
+const observeSiblingBoundary=(siblingBoundary||familyBackOwner||adaptiveThread||adaptiveBrowse||composerGeometry)?({method,url})=>{
   if(!["GET","HEAD","OPTIONS"].includes(method)&&/^[/]api[/]v1[/](?:school|finance|threads)(?:[/?]|$)/.test(url)){
     siblingMutationAttempts++;
     throw Error("Native sibling-boundary observation must remain read-only");
@@ -1610,7 +1612,7 @@ try{
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }
   const width=Number(process.env.QA_NATIVE_WIDTH_DP??390);
-  assert.ok(voiceVariant==="wide-voice"||adaptiveThread?width===840:voiceDiscard?width===390:[320,390].includes(width),"Expected supported native QA viewport");
+  assert.ok(voiceVariant==="wide-voice"||adaptiveThread||adaptiveBrowse?width===840:voiceDiscard?width===390:[320,390].includes(width),"Expected supported native QA viewport");
   assert.match(command("adb",["shell","wm","size"]),new RegExp("Override size: "+width*2+"x1688(?:\\s|$)"),"Native QA viewport width not applied");
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
@@ -1675,6 +1677,7 @@ try{
     if(siblingBoundary)await qaShell("rm -f "+siblingBoundaryFile);
     if(familyBackOwner)await qaShell("rm -f "+familyBackOwnerFile);
     if(adaptiveThread)await qaShell("rm -f "+adaptiveThreadFile);
+    if(adaptiveBrowse)await qaShell("rm -f "+adaptiveBrowseFile);
     if(composerGeometry)await qaShell("rm -f "+composerGeometryFile);
     if(importChoiceTarget)await qaShell("rm -f "+importChoiceFile);
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
@@ -1873,6 +1876,28 @@ try{
         writeFileSync("qa-artifacts/native-account/native-composer-geometry.json",JSON.stringify({...w,candidate:process.env.GITHUB_SHA,writeAttempts:siblingMutationAttempts}));
         await qaShell("rm -f "+composerGeometryFile);
         console.log("Verified real signed Native existing and first-contact composer geometry with actual IME, long multiline and no writes.");
+      }
+      if(adaptiveBrowse){
+        assert.equal(siblingMutationAttempts,0,"Adaptive browse must not write");
+        const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",adaptiveBrowseFile]);
+        assert.ok(raw.length>0&&raw.length<=32768);
+        const w=JSON.parse(raw);
+        assert.deepEqual({caseId:w.caseId,owners:w.owners,widthDp:w.widthDp,density:w.density},{caseId:"UI-T03-07",owners:["AK-056","AK-044"],widthDp:840,density:2});
+        assert.deepEqual(w.samples.map(s=>[s.locale,s.owner,s.stage,s.requestedDp]),["de","ar"].flatMap(locale=>["directory","invoice"].flatMap(owner=>[["600",600],["703",703],["704",704],["840",840],["collapse",600]].map(([stage,dp])=>[locale,owner,stage,dp]))));
+        const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[2]>r[0]&&r[3]>r[1];
+        const span=r=>r[2]-r[0];
+        const inside=(a,b)=>a[0]>=b[0]-1&&a[2]<=b[2]+1&&a[1]>=b[1]-1&&a[3]<=b[3]+1;
+        for(const row of w.samples){
+          assert.ok(valid(row.host)&&valid(row.root)&&inside(row.root,row.host));
+          assert.ok(Math.abs(span(row.root)-row.requestedDp*w.density)<=1&&Math.abs(span(row.host)-span(row.root))<=1);
+          assert.equal(row.content.length,2);
+          assert.ok(row.content.every(r=>valid(r)&&inside(r,row.root)));
+          assert.equal(row.selectedRecordRetained,true);assert.equal(row.authorityUnchanged,true);
+        }
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/native-adaptive-browse.json",JSON.stringify({...w,candidate:process.env.GITHUB_SHA,writeAttempts:siblingMutationAttempts}));
+        await qaShell("rm -f "+adaptiveBrowseFile);
+        console.log("Verified signed actual Native single-pane Directory first contact and Guardian invoice at measured adaptive widths.");
       }
       if(adaptiveThread){
         assert.equal(siblingMutationAttempts,0,"Adaptive pane must not write");
@@ -2418,6 +2443,7 @@ try{
         [optionalNativeJourneys.accountSignOutPriority]: ["guardian-account-signout-",["de-single","de-all","ar-single","ar-all"]],
         [optionalNativeJourneys.familyBackOwner]: ["admin-family-back-",["de-group","ar-group"]],
         [optionalNativeJourneys.adaptiveThread]: ["guardian-adaptive-",["de-600","de-703","de-704","de-840","de-collapse","ar-600","ar-703","ar-704","ar-840","ar-collapse"]],
+        [optionalNativeJourneys.adaptiveBrowse]: ["guardian-adaptive-browse-",["directory","invoice"].flatMap(owner=>["de","ar"].flatMap(locale=>["600","703","704","840","collapse"].map(stage=>owner+"-"+locale+"-"+stage)))],
         [optionalNativeJourneys.composerGeometry]: ["guardian-composer-",["thread","first-contact"].flatMap(owner=>["de","ar"].flatMap(locale=>["empty","short-ime","long-end","long-start","cleared"].map(stage=>owner+"-"+locale+"-"+stage)))],
         [optionalNativeJourneys.profileDiscardPriority]: ["guardian-profile-priority-",["de","ar"]],
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
@@ -2453,6 +2479,10 @@ try{
         const [prefix,stages]=exactStages;
         if(composerGeometry&&instrumentationFailure){
           const diagnostic="guardian-composer-failure.png";
+          try{command("adb",["pull","/sdcard/Download/madrasty-account-qa/"+diagnostic,"qa-artifacts/native-account/"+diagnostic]);}catch{/* preserve original failure */}
+        }
+        if(adaptiveBrowse&&instrumentationFailure){
+          const diagnostic="guardian-adaptive-browse-failure.png";
           try{command("adb",["pull","/sdcard/Download/madrasty-account-qa/"+diagnostic,"qa-artifacts/native-account/"+diagnostic]);}catch{/* preserve original failure */}
         }
         if(adaptiveThread&&instrumentationFailure){

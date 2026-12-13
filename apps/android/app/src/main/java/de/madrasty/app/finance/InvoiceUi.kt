@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
@@ -48,7 +49,7 @@ internal fun FinancePage(label: Int, back: () -> Unit, compact: Boolean = false,
     BackHandler(onBack = back)
     val compactHeader = compact || LocalScreenMode.current?.showsNavigation == false
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),
+        Modifier.fillMaxSize().testTag("finance-page-viewport").safeDrawingPadding().imePadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (compactHeader) {

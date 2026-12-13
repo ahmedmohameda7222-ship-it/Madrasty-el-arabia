@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -95,7 +96,7 @@ fun DirectoryScreen(model: IdentityViewModel, openThread: (String) -> Unit, open
     val current=draft
     if (current != null) de.madrasty.app.ui.ActiveTask()
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if(current==null)Modifier.verticalScroll(listScroll) else Modifier).padding(16.dp),
+        Modifier.fillMaxSize().testTag("directory-viewport").safeDrawingPadding().imePadding().then(if(current==null)Modifier.verticalScroll(listScroll) else Modifier).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if(current!=null) {

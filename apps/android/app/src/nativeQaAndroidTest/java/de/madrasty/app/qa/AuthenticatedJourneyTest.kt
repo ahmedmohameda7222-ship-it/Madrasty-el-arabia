@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
@@ -719,6 +720,131 @@ class AuthenticatedJourneyTest {
             android.util.Log.e("MadrastyNativeQA","Native composer phase=$phase sourceLine=$line type="+failure.javaClass.simpleName)
             geometryFailures.take(8).forEach{android.util.Log.e("MadrastyNativeQA","Native composer geometry "+it)}
             runCatching{captureProfile("guardian-composer-failure",fullWindow=true)}
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun uiT0307NativeAdaptiveBrowseActualWidth(){
+        val deviceWidth=context.resources.configuration.screenWidthDp
+        assertEquals(840,deviceWidth)
+        val data=fixture.getJSONObject("adaptiveBrowse")
+        val contactId=data.getString("contactId")
+        val contactName=data.getString("contactName")
+        val invoice=data.getString("invoice")
+        val nav=SchoolNavigation().apply{tab=SchoolTab.Messages}
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        val available=mutableStateOf(600)
+        val density=context.resources.displayMetrics.density
+        val samples=JSONArray()
+        val draft="QA adaptive contact draft"
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val person=JSONObject(model.schoolRequest("/directory/$contactId")).getJSONObject("data")
+            check(person.getString("id")==contactId&&person.getString("displayName")==contactName)
+            val item=JSONObject(model.schoolRequest("/finance/invoices/$invoice")).getJSONObject("data")
+            check(item.getString("id")==invoice&&item.getLong("balanceMinor")==1234L)
+            listOf(person.optString("directThreadId"),item.getString("revision"),item.getString("state"),
+                item.getString("totalMinor"),item.getString("balanceMinor"),item.getJSONArray("lines").toString())
+        }
+        fun visible(m:SemanticsMatcher,unmerged:Boolean=false):SemanticsNodeInteraction{
+            val target=compose.onNode(m,useUnmergedTree=unmerged)
+            compose.waitUntil(25_000){runCatching{target.isDisplayed()}.getOrDefault(false)}
+            return target.assertIsDisplayed()
+        }
+        fun inside(a:androidx.compose.ui.geometry.Rect,b:androidx.compose.ui.geometry.Rect)=
+            a.left>=b.left-1f&&a.right<=b.right+1f&&a.top>=b.top-1f&&a.bottom<=b.bottom+1f
+        fun close(a:Float,b:Float)=kotlin.math.abs(a-b)<=1f
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+                        Box(Modifier.width(available.value.dp).fillMaxHeight().testTag("adaptive-browse-host")){
+                            model.session?.let{SchoolWorkspace(model,it,nav)}
+                        }
+                    }
+                }}}
+            }
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            for(locale in listOf("de","ar")){
+                compose.runOnIdle{language.value=locale}
+                for(owner in listOf("directory","invoice")){
+                    phase="$owner-$locale-open"
+                    val route=if(owner=="directory")WorkspacePage.Directory else WorkspacePage.Invoices(id=invoice)
+                    compose.runOnIdle{available.value=600;nav.open(route)}
+                    val tag=if(owner=="directory")"directory-viewport" else "finance-page-viewport"
+                    val name=hasText(de.madrasty.app.ui.isolate(contactName),substring=false)
+                    val input=hasTestTag("chat-input")
+                    val fee=hasText(de.madrasty.app.ui.isolate(data.getString(if(locale=="de")"titleDe" else "titleAr")),substring=false)
+                    val amount=de.madrasty.app.ui.isolate(de.madrasty.app.ui.formatMoney(1234L,"EUR",java.util.Locale.forLanguageTag(locale)))
+                    if(owner=="directory"){
+                        visible(name and hasClickAction()).performClick()
+                        visible(input).performClick().performTextInput(draft)
+                        dismissVisibleImeUsingSystemBack{
+                            compose.runOnIdle{assertEquals(route,nav.page)}
+                            visible(input).assertTextContains(draft)
+                        }
+                    }else visible(fee)
+                    for((stage,width) in listOf("600" to 600,"703" to 703,"704" to 704,"840" to 840,"collapse" to 600)){
+                        phase="$owner-$locale-$stage"
+                        compose.runOnIdle{available.value=width}
+                        compose.waitUntil(25_000){
+                            val nodes=compose.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes()
+                            nodes.size==1&&close(nodes.single().boundsInRoot.width,width*density)
+                        }
+                        val host=visible(hasTestTag("adaptive-browse-host"),true).fetchSemanticsNode().boundsInRoot
+                        val root=visible(hasTestTag(tag),true).fetchSemanticsNode().boundsInRoot
+                        assertTrue("Actual owner fills measured available width",close(root.width,host.width)&&inside(root,host))
+                        assertFalse("Adaptive browse measured with real IME hidden",focusedImeVisible())
+                        compose.onAllNodesWithTag("thread-adaptive-list",useUnmergedTree=true).assertCountEquals(0)
+                        compose.onAllNodesWithTag("thread-adaptive-detail",useUnmergedTree=true).assertCountEquals(0)
+                        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange),useUnmergedTree=true).assertCountEquals(0)
+                        val content=if(owner=="directory"){
+                            val editor=visible(input)
+                            editor.assertTextContains(draft)
+                            listOf(visible(name,true).fetchSemanticsNode().boundsInRoot,editor.fetchSemanticsNode().boundsInRoot)
+                        }else{
+                            val title=visible(fee).fetchSemanticsNode().boundsInRoot
+                            val amounts=compose.onAllNodesWithText(amount,substring=false,useUnmergedTree=true).fetchSemanticsNodes()
+                            assertTrue("Exact authoritative amount on same fee row",amounts.any{r->
+                                val b=r.boundsInRoot
+                                inside(b,root)&&b.top<title.bottom&&b.bottom>title.top
+                            })
+                            listOf(title,amounts.first{r->val b=r.boundsInRoot;inside(b,root)&&b.top<title.bottom&&b.bottom>title.top}.boundsInRoot)
+                        }
+                        assertTrue("Actual selected record and action/content remain in pane",content.all{inside(it,root)&&it.width>0&&it.height>0})
+                        compose.runOnIdle{assertEquals(route,nav.page);assertEquals(actor,model.session?.actor)}
+                        assertEquals(before,authority())
+                        captureProfile("guardian-adaptive-browse-$owner-$locale-$stage",fullWindow=true)
+                        samples.put(JSONObject().put("owner",owner).put("locale",locale).put("stage",stage).put("requestedDp",width)
+                            .put("host",boundaryRect(host)).put("root",boundaryRect(root)).put("content",JSONArray(content.map{boundaryRect(it)}))
+                            .put("selectedRecordRetained",true).put("authorityUnchanged",true))
+                    }
+                    if(owner=="directory")visible(input).performTextReplacement("")
+                    compose.runOnIdle{nav.back()}
+                }
+            }
+            context.filesDir.resolve("native-qa-adaptive-browse.json").writeText(JSONObject()
+                .put("caseId","UI-T03-07").put("owners",JSONArray(listOf("AK-056","AK-044"))).put("widthDp",deviceWidth)
+                .put("density",density.toDouble()).put("samples",samples).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native adaptive browse phase=$phase sourceLine=$line type="+failure.javaClass.simpleName)
+            runCatching{captureProfile("guardian-adaptive-browse-failure",fullWindow=true)}
             throw failure
         }finally{
             if(model.session!=null){

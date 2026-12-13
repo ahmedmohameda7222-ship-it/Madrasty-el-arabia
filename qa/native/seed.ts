@@ -545,6 +545,37 @@ try{
     console.log("Verified signed synthetic Family and exact authorized payer before native sibling actions.");
     return;
   }
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0307NativeAdaptiveBrowseActualWidth"){
+    await setUpCalendar(school,admin);
+    const viewer={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const directory=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?limit=100",viewer)).payload.data);
+    const teacher=directory.find(row=>row.target.kind==="person"&&row.displayName==="يوسف عبد الرحمن محمود");
+    assert.ok(teacher,"Actual assigned teacher required");
+    const contact=directoryEntrySchema.parse((await fixtureApi(school,"/directory/"+teacher.id,viewer)).payload.data);
+    assert.ok(!contact.directThreadId,"Selected first contact must be unstarted");
+    const auth={token:admin,persona:"admin" as const};
+    const command=async(path:string,body:unknown,method:"POST"|"PUT"="POST")=>(await fixtureApi(school,path,{...auth,method,key:randomUUID(),body,status:[200,201]})).payload.data;
+    const profile=(await fixtureApi(school,"/account/profile",viewer)).payload.data;
+    const children=(await fixtureApi(school,"/me/children?limit=100",viewer)).payload.data;
+    assert.ok(children.some((c:{id:string})=>c.id===ids.ahmed));
+    const student=ids.ahmed,payerPath="/finance/children/"+student+"/payer";
+    const payer=(await fixtureApi(school,payerPath,auth)).payload.data;
+    const guardian=payer.choices.find((c:{displayName:string})=>c.displayName===profile.displayName);
+    assert.ok(guardian,"Signed Guardian must be an eligible payer");
+    const active=[...payer.designations].filter((c:{effectiveFromMonth:string})=>c.effectiveFromMonth<=schoolClock.month)
+      .sort((a:{effectiveFromMonth:string},b:{effectiveFromMonth:string})=>b.effectiveFromMonth.localeCompare(a.effectiveFromMonth))[0];
+    if(active?.guardianId!==guardian.id)await command(payerPath,{guardianId:guardian.id,effectiveFromMonth:schoolClock.month,revision:payer.revision},"PUT");
+    const line={titleDe:"QA Schulweg und schulische Aktivitäten",titleAr:"رسوم الرحلة والأنشطة المدرسية",amountMinor:1234};
+    const preview=await command("/finance/invoice-previews",{kind:"manual",period:schoolClock.month,studentIds:[student],chargeSourceId:randomUUID(),lineItems:[line]});
+    assert.equal(preview.rows.length,1);assert.equal(preview.rows[0].outcome,"ready");
+    const batch=await command("/finance/invoice-batches",{previewId:preview.previewId,revision:preview.revision});
+    assert.equal(batch.issuedIds.length,1);
+    const invoice=batch.issuedIds[0],detail=(await fixtureApi(school,"/finance/invoices/"+invoice,viewer)).payload.data;
+    assert.equal(detail.id,invoice);assert.equal(detail.studentId,student);assert.equal(detail.balanceMinor,1234);assert.deepEqual(detail.lines,[line]);
+    await writeFile(output,JSON.stringify({emails,password:school.password,adaptiveBrowse:{contactId:contact.id,contactName:contact.displayName,invoice,titleDe:line.titleDe,titleAr:line.titleAr}}),{flag:"wx",mode:0o600});
+    console.log("Verified signed assigned contact and actual issued Guardian invoice for native adaptive browse.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT1107NativeComposerGeometryAndRealIme"){
     await setUpCalendar(school,admin);
     const viewer={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
