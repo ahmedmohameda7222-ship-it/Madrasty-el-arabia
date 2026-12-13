@@ -608,6 +608,7 @@
 
 /* Native-style attachments and four-control composer; no camera/send overlap. */
 .comms-thread-screen .comms-input-bar{grid-template-columns:44px minmax(0,1fr) 44px 44px}
+.school-shell[data-platform="android"] .comms-thread-screen .comms-input-bar{grid-template-columns:48px minmax(0,1fr) 48px 48px}
 .comms-thread-screen .comms-input-bar>.comms-send-button{grid-column:4}
 .comms-thread-screen .comms-camera-shortcut{grid-column:3;grid-row:1}
 .comms-attachment-options{display:grid;gap:0;padding:0 12px 12px}

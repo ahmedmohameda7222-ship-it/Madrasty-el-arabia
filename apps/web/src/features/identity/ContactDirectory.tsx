@@ -9,6 +9,7 @@ import { ApiResponseError, requestApi } from "@/api/client";
 import { useSchoolCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { chatDrafts } from "@/features/comms/chat-drafts";
+import { useComposerHeight } from "@/features/comms/useComposerHeight";
 import { useTimetableRead } from "@/features/school/timetable/shared";
 import { StartConversation } from "@/features/comms/StartConversation";
 import { useAccountScope } from "@/ui/AccountScope";
@@ -58,7 +59,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
   const draftInput=useRef<HTMLTextAreaElement>(null);
   const [sendAs,setSendAs]=useState<"school"|"personal">("school");
   const adminCompose=actor.persona==="admin";
-  useEffect(()=>{const field=draftInput.current;if(!field)return;field.style.height="auto";field.style.height=`${Math.min(140,Math.max(44,field.scrollHeight))}px`;},[draft,body]);
+  useComposerHeight(draftInput,body,draft?.id);
   useEffect(()=>{
     const timer=window.setTimeout(()=>setTerm(query.trim()),250);
     return ()=>window.clearTimeout(timer);

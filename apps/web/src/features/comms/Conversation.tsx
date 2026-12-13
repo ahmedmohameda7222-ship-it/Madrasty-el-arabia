@@ -14,6 +14,7 @@ import { timetableError } from "@/features/school/timetable/shared";
 import { useAccountScope } from "@/ui/AccountScope";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { MediaComposer } from "./MediaComposer";
+import { useComposerHeight } from "./useComposerHeight";
 import { Icon } from "@/ui/Icon";
 import {usePathname,useSearchParams} from "next/navigation";
 import {SchoolLink} from "@/ui/SchoolLink";
@@ -74,28 +75,7 @@ export function Conversation({locale,thread,changed,toolbar,context}:{locale:Loc
   const [body,setBody]=useState(restored?.body??""),[quote,setQuote]=useState<ChatMessage|undefined>(restored?.quote);
   function editDraft(next:string,nextQuote:ChatMessage|undefined=quote){setBody(next);setQuote(nextQuote);chatDrafts.write(actor,thread.id,{body:next,quote:nextQuote});}
   const inputRef=useRef<HTMLTextAreaElement>(null);
-  useEffect(()=>{
-    const field=inputRef.current;if(!field)return;
-    let lastWidth=field.offsetWidth;
-    const resize=()=>{
-      lastWidth=field.offsetWidth;
-      field.style.height="auto";
-      // scrollHeight includes padding, not the border-box border.
-      const border=field.offsetHeight-field.clientHeight;
-      field.style.height=`${Math.min(140,Math.max(44,field.scrollHeight+border))}px`;
-    };
-    resize();
-    // A selected thread can switch between single and split panes without
-    // changing the draft. Refit only when the actual field width changes.
-    const refit=()=>{if(field.offsetWidth!==lastWidth)resize();};
-    if(typeof ResizeObserver==="undefined"){
-      window.addEventListener("resize",refit);
-      return ()=>window.removeEventListener("resize",refit);
-    }
-    const observer=new ResizeObserver(refit);
-    observer.observe(field);
-    return ()=>observer.disconnect();
-  },[body,thread.canReply]);
+  useComposerHeight(inputRef,body,thread.canReply);
   const [attempt,setAttempt]=useState<{payload:Proposed;pending:boolean;failed:boolean}|undefined>(restored?.retry?{payload:restored.retry,pending:false,failed:true}:undefined);
   const [ack,setAck]=useState<ChatMessage>(),[lost,setLost]=useState(false);
   const [attachment,setAttachment]=useState<string>(),[consumed,setConsumed]=useState<string>(),[preparing,setPreparing]=useState(false);
