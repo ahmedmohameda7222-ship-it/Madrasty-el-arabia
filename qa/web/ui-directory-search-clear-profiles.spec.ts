@@ -231,3 +231,5 @@ test("UI-T06-04 Guardian Directory Clear restores scoped people and school offic
     }));
   }finally{await school.close();}
 });
+
+// Exact empty-state acceptance runs independently in each locked browser lane.
