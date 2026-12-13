@@ -107,7 +107,10 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
               documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
           });
           const bounds=(await target.boundingBox())!;
-          const label=JSON.stringify({locale,mode,stage,geometry,bounds});
+          // T12-12 / VR14: measured actual content, never infer a cap from outer viewport.
+          const budgetWidth=mode==="correction"?(await field.locator("xpath=ancestor::form[1]").boundingBox())!.width:geometry.root[1]-geometry.root[0];
+          const label=JSON.stringify({locale,mode,stage,geometry,bounds,budgetWidth});
+          expect.soft(budgetWidth,`D15 ${mode} width budget: ${label}`).toBeLessThanOrEqual(mode==="correction"?640:760);
           expect(geometry.viewport,label).toBe(width);
           expect(geometry.documentOverflow,label).toBeLessThanOrEqual(1);
           expect(geometry.mainOverflow,label).toBeLessThanOrEqual(1);
@@ -118,7 +121,7 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
           expect(bounds.x+bounds.width,label).toBeLessThanOrEqual(geometry.root[1]+1);
           await expect(page).toHaveURL(url);
           expect(await page.evaluate(()=>performance.timeOrigin)).toBe(timeOrigin);
-          adaptiveSamples.push({locale,mode,stage,...geometry,target:[bounds.x,bounds.x+bounds.width]});
+          adaptiveSamples.push({locale,mode,stage,...geometry,budgetWidth,target:[bounds.x,bounds.x+bounds.width]});
           // Compact and wide captures supplement the measured intermediate/collapse samples.
           if(stage==="600"||stage==="1200"){
             await target.scrollIntoViewIfNeeded();
