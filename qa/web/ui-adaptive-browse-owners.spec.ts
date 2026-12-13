@@ -123,7 +123,8 @@ if(active)test("UI-T03-07 signed Directory and Invoice keep their authorized sin
       expect(bounds.documentOverflow).toBeLessThanOrEqual(1);
       expect(bounds.mainOverflow).toBeLessThanOrEqual(1);
       expect(bounds.paneOverflow).toBeLessThanOrEqual(1);
-      if(owner==="invoice")expect.soft(bounds.root[2]-bounds.root[0],`D15 Guardian invoice reading cap ${locale}/${stage}`).toBeLessThanOrEqual(760);
+      const readingBudgetWidth=owner==="invoice"?bounds.root[2]-bounds.root[0]:null;
+      if(readingBudgetWidth!==null)expect.soft(readingBudgetWidth,`D15 Guardian invoice reading cap ${locale}/${stage}`).toBeLessThanOrEqual(760);
       expect(bounds.root[0]).toBeGreaterThanOrEqual(Math.max(0,bounds.chrome[0])-1);
       expect(bounds.root[2]).toBeLessThanOrEqual(Math.min(width,bounds.chrome[2])+1);
       expect(d.x).toBeGreaterThanOrEqual(bounds.root[0]-1);
@@ -132,7 +133,7 @@ if(active)test("UI-T03-07 signed Directory and Invoice keep their authorized sin
       const path=dir+"/adaptive-browse-"+profile+"-"+owner+"-"+locale+"-"+stage+".png";
       const png=await page.screenshot({animations:"disabled"});
       await writeFile(path,png);screenshots.push({path,sha256:createHash("sha256").update(png).digest("hex")});
-      samples.push({stage,width,...bounds,detail:[d.x,d.y,d.x+d.width,d.y+d.height]});
+      samples.push({stage,width,...bounds,readingBudgetWidth,detail:[d.x,d.y,d.x+d.width,d.y+d.height]});
      }
      expect(writes).toBe(0);
      if(owner==="directory")expect(await readContact()).toEqual(contactBefore);
