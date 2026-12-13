@@ -7,11 +7,12 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
   assert.deepEqual(Object.fromEntries(Object.entries(report.groups).map(([group,value])=>[group,value.total])),{
     cases:130,bindings:276,scenes:250,regions:181,visual:16,gates:6,
   });
-  // Includes 26 actual branch closures and the separately identified frozen G1 fallback.
-  assert.equal(report.groups.cases.counts['branch-closed'],27);
-  assert.equal(report.groups.cases.rows.filter(row=>row.status==='branch-closed'&&row.verificationMode!=='frozen-fallback').length,26);
+  // Includes 27 actual branch closures and the separately identified frozen G1 fallback.
+  assert.equal(report.groups.cases.counts['branch-closed'],28);
+  assert.equal(report.groups.cases.rows.filter(row=>row.status==='branch-closed'&&row.verificationMode!=='frozen-fallback').length,27);
   assert.deepEqual(report.groups.cases.rows.filter(row=>row.verificationMode==='frozen-fallback').map(row=>row.id),['UI-T04-09']);
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T10-04')?.status,'branch-closed');
+  assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T02-11')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T07-01')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T03-09')?.status,'branch-closed');
   assert.equal(report.groups.cases.rows.find(row=>row.id==='UI-T02-02')?.status,'branch-closed');
@@ -41,10 +42,10 @@ test('branch inventory reconciles every frozen ID without promoting any subset o
     assert.equal(report.groups.cases.rows.find(row=>row.id===id)?.status,'branch-closed');
     assert.equal(report.exactGaps.some(row=>row.id===id),false);
   }
-  for(const id of ['UI-T01-07','UI-T01-08','UI-T02-01','UI-T02-11','UI-T03-05','UI-T03-06','UI-T03-07']){
+  for(const id of ['UI-T01-07','UI-T01-08','UI-T02-01','UI-T03-05','UI-T03-06','UI-T03-07']){
     assert.equal(report.groups.cases.rows.find(row=>row.id===id)?.status,'partial');
   }
-  assert.equal(report.groups.cases.counts.partial,52);
+  assert.equal(report.groups.cases.counts.partial,51);
   assert.equal(report.groups.cases.counts.unreconciled,49);
   assert.equal(report.observationOnly,true);
 });

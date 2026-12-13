@@ -41,7 +41,10 @@
     "latest-verified-bounded-appearance-motion-and-calendar": "docs/execution/v3-acceptance-continuation.md#additional-mapped-subsets-not-whole-case-approvals",
     "signed-voice-authority-playback-and-permission": "docs/execution/v3-acceptance-continuation.md#observed-signed-voice-capture-and-playback-closure-t11-09",
     "actual-checkbox-row-independent-label-glyph-and-inert": "docs/execution/v3-acceptance-continuation.md#observed-whole-row-consent-activation-closure-t02-05",
-    "signed-civil-date-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-civil-date-selection-closure-t10-04"
+    "signed-civil-date-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-civil-date-selection-closure-t10-04",
+    "calendar-remove-and-label-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-calendar-remove-and-action-label-closure-t02-11",
+    "verified-financial-final-holds": "docs/execution/v3-acceptance-continuation.md#verified-web-financial-final-response-holds",
+    "verified-family-finance-empty-states": "docs/execution/v3-acceptance-continuation.md#verified-family-finance-empty-states-and-native-profile-red"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -73,18 +76,18 @@
     "UI-T05-03": "academic-authoritative-five-profiles",
     "UI-T11-09": "signed-voice-authority-playback-and-permission",
     "UI-T02-05": "actual-checkbox-row-independent-label-glyph-and-inert",
-    "UI-T10-04": "signed-civil-date-five-profiles"
+    "UI-T10-04": "signed-civil-date-five-profiles",
+    "UI-T02-11": "calendar-remove-and-label-five-profiles"
   },
   "partial": {
     "UI-T02-09": "legacy-evidence-reuse-2345",
     "UI-T07-02": "legacy-evidence-reuse-2345",
     "UI-T09-07": "legacy-evidence-reuse-2345",
-    "UI-T09-08": "legacy-evidence-reuse-2345",
-    "UI-T09-14": "legacy-evidence-reuse-2345",
+    "UI-T09-08": "verified-family-finance-empty-states",
+    "UI-T09-14": "verified-family-finance-empty-states",
     "UI-T01-07": "visual-existing-first-round",
     "UI-T01-08": "visual-existing-first-round",
     "UI-T02-01": "visual-existing-first-round",
-    "UI-T02-11": "visual-existing-first-round",
     "UI-T03-05": "visual-existing-first-round",
     "UI-T03-06": "visual-existing-first-round",
     "UI-T03-07": "visual-existing-first-round",
@@ -106,7 +109,7 @@
     "UI-T05-01": "legacy-r14",
     "UI-T06-02": "legacy-r14",
     "UI-T06-09": "legacy-r14",
-    "UI-T06-10": "legacy-r14",
+    "UI-T06-10": "verified-financial-final-holds",
     "UI-T07-06": "legacy-r14",
     "UI-T08-04": "legacy-r14",
     "UI-T08-09": "legacy-r14",
