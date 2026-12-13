@@ -340,6 +340,225 @@ class AuthenticatedJourneyTest {
         }
     }
 
+
+    private fun boundaryRect(rect:androidx.compose.ui.geometry.Rect)=JSONArray(listOf(rect.left,rect.top,rect.right,rect.bottom))
+    private fun boundaryOverlap(a:androidx.compose.ui.geometry.Rect,b:androidx.compose.ui.geometry.Rect):Float=
+        (minOf(a.right,b.right)-maxOf(a.left,b.left)).coerceAtLeast(0f)*
+            (minOf(a.bottom,b.bottom)-maxOf(a.top,b.top)).coerceAtLeast(0f)
+    private fun actualBoundaryTap(node:SemanticsNodeInteraction,point:Offset){
+        val r=node.fetchSemanticsNode().boundsInRoot
+        assertTrue("Physical target inside visible semantic bounds",point.x>r.left&&point.x<r.right&&point.y>r.top&&point.y<r.bottom)
+        node.performTouchInput{click(Offset(point.x-r.left,point.y-r.top))}
+    }
+    private fun verifyBoundarySize(rect:androidx.compose.ui.geometry.Rect,density:Float){
+        assertTrue("Actual target meets minimum 48dp: "+rect,
+            rect.width>=48*density-1f&&rect.height>=48*density-1f)
+    }
+    @Test fun uiT0209NativeInboxSiblingBoundary(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val tail=chat.getString("verticalTail")
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        val density=context.resources.displayMetrics.density
+        val inset=2*density
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun authority()=runBlocking(Dispatchers.Main.immediate){
+            val p=JSONObject(model.schoolRequest("/threads/$thread")).getJSONObject("data")
+            listOf("lastSequence","readThroughSeq","pinned","muted","archived").map{p.getString(it)}
+        }
+        fun node(matcher:SemanticsMatcher,unmerged:Boolean=false):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher,useUnmergedTree=unmerged).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher,useUnmergedTree=unmerged).assertIsDisplayed()
+        }
+        val preview=hasTestTag("thread-row-preview-"+thread)
+        val primaryMatcher=hasClickAction() and hasAnyDescendant(preview)
+        val actionMatcher=hasTestTag("thread-row-actions-"+thread) and hasClickAction()
+        val samples=JSONArray()
+        try{
+            compose.setContent{InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("guardian-ar"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Guardian,actor.persona)
+            val before=authority()
+            assertEquals(before[0],before[1])
+            val contact=hasClickAction() and hasText("Kontakt",substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
+            node(contact).performTouchInput{click()}
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Messages}
+            for((locale,labels) in listOf(
+                "de" to listOf("Chat-Aktionen","Chat anheften"),
+                "ar" to listOf("خيارات المحادثة","تثبيت المحادثة"),
+            )){
+                compose.runOnIdle{language.value=locale}
+                phase="targets-"+locale
+                val row=node(primaryMatcher,true).assertIsEnabled()
+                val action=node(actionMatcher and hasContentDescription(labels[0]),true).assertIsEnabled()
+                val a=row.fetchSemanticsNode().boundsInRoot
+                val b=action.fetchSemanticsNode().boundsInRoot
+                verifyBoundarySize(a,density);verifyBoundarySize(b,density)
+                val left=b.center.x<a.center.x
+                val actionEdge=Offset(if(left)b.right-inset else b.left+inset,b.center.y)
+                captureProfile("guardian-inbox-sibling-"+locale+"-targets",fullWindow=true)
+                phase="trailing-edge-"+locale
+                actualBoundaryTap(action,actionEdge)
+                node(hasAnyAncestor(isPopup()) and hasClickAction() and hasText(labels[1],substring=false)).assertIsEnabled()
+                compose.runOnIdle{assertEquals(WorkspacePage.Tabs,nav.page);assertEquals(SchoolTab.Messages,nav.tab);assertEquals(actor,model.session?.actor)}
+                assertEquals(before,authority())
+                captureProfile("guardian-inbox-sibling-"+locale+"-menu",fullWindow=true)
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(15_000){compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty()}
+                phase="row-edge-"+locale
+                val fresh=node(primaryMatcher,true).assertIsEnabled()
+                val r=fresh.fetchSemanticsNode().boundsInRoot
+                val nextAction=node(actionMatcher and hasContentDescription(labels[0]),true).fetchSemanticsNode().boundsInRoot
+                val p=Offset((if(left)nextAction.right+inset else nextAction.left-inset).coerceIn(r.left+inset,r.right-inset),
+                    nextAction.center.y.coerceIn(r.top+inset,r.bottom-inset))
+                assertTrue(p.x<nextAction.left||p.x>nextAction.right||p.y<nextAction.top||p.y>nextAction.bottom)
+                actualBoundaryTap(fresh,p)
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Thread(thread)}
+                val message=hasText(de.madrasty.app.ui.isolate(tail),substring=false)
+                compose.waitUntil(25_000){compose.onAllNodes(message,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                compose.onNodeWithTag("chat-timeline-viewport").assertIsDisplayed()
+                compose.onAllNodes(isPopup()).assertCountEquals(0)
+                captureProfile("guardian-inbox-sibling-"+locale+"-opened",fullWindow=true)
+                assertEquals(before,authority())
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Messages}
+                node(actionMatcher,true)
+                samples.put(JSONObject().put("locale",locale).put("primary",boundaryRect(a)).put("action",boundaryRect(b))
+                    .put("overlapPx2",boundaryOverlap(a,b).toDouble()).put("menuStayedInCaller",true)
+                    .put("exactThreadOpened",true).put("authorityUnchanged",true))
+            }
+            context.filesDir.resolve("native-qa-sibling-boundary.json").writeText(JSONObject()
+                .put("caseId","UI-T02-09").put("owner","AK-035").put("widthDp",width).put("density",density.toDouble())
+                .put("samples",samples).toString())
+            assertTrue("Independent Inbox targets must not geometrically overlap",
+                (0 until samples.length()).all{samples.getJSONObject(it).getDouble("overlapPx2")<=1.0})
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native Inbox sibling phase=$phase sourceLine=$line type="+failure.javaClass.simpleName)
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
+    @Test fun uiT0209NativeFamilySiblingBoundary(){
+        val width=context.resources.configuration.screenWidthDp
+        assertTrue(width in setOf(320,390))
+        val data=fixture.getJSONObject("familyBoundary")
+        val family=data.getString("family")
+        val child=data.getString("child")
+        val childName=data.getString("childName")
+        val familyName=data.getString("familyName")
+        val route=WorkspacePage.Family(group=family)
+        val nav=SchoolNavigation().apply{tab=SchoolTab.Students;open(route)}
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val language=mutableStateOf("de")
+        val density=context.resources.displayMetrics.density
+        val inset=2*density
+        var phase="setup"
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        val groupPath="/school/families/$family"
+        val payerPath="/finance/children/$child/payer"
+        fun node(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            val n=compose.onNode(matcher)
+            if(!n.isDisplayed())n.performScrollTo()
+            return n.assertIsDisplayed()
+        }
+        val samples=JSONArray()
+        try{
+            compose.setContent{InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val before=read(groupPath)
+            val payerBefore=read(payerPath)
+            assertEquals(child,payerBefore.getString("studentId"))
+            assertEquals(1,before.getJSONArray("children").length())
+            val groupBefore=before.toString()
+            val payerInitial=payerBefore.toString()
+            val primaryMatcher=hasClickAction() and hasText(de.madrasty.app.ui.isolate(childName),substring=false)
+            for((locale,payerLabel) in listOf("de" to "Zahlungspflichtige Person","ar" to "مسؤول السداد")){
+                compose.runOnIdle{language.value=locale}
+                phase="targets-"+locale
+                val actionMatcher=hasClickAction() and hasText(payerLabel,substring=false)
+                node(hasText(de.madrasty.app.ui.isolate(familyName),substring=false))
+                val row=node(primaryMatcher).assertIsEnabled()
+                val action=node(actionMatcher).assertIsEnabled()
+                val a=row.fetchSemanticsNode().boundsInRoot
+                val b=action.fetchSemanticsNode().boundsInRoot
+                verifyBoundarySize(a,density);verifyBoundarySize(b,density)
+                assertTrue("Actual payer control is a separate following target",b.top>=a.bottom-1)
+                val overlap=boundaryOverlap(a,b)
+                assertTrue("Independent Family targets must not overlap",overlap<=1f)
+                captureProfile("admin-family-sibling-"+locale+"-targets",fullWindow=true)
+                phase="payer-edge-"+locale
+                val liveAction=node(actionMatcher).assertIsEnabled()
+                val bb=liveAction.fetchSemanticsNode().boundsInRoot
+                actualBoundaryTap(liveAction,Offset(bb.center.x,bb.top+inset))
+                compose.waitUntil(25_000){nav.page==WorkspacePage.FeeSettings(child)}
+                node(hasText(childName,substring=true)).assertIsDisplayed()
+                captureProfile("admin-family-sibling-"+locale+"-payer",fullWindow=true)
+                assertEquals(payerInitial,read(payerPath).toString())
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(25_000){nav.page==route}
+                phase="child-edge-"+locale
+                val liveRow=node(primaryMatcher).assertIsEnabled()
+                val freshAction=node(actionMatcher).assertIsEnabled()
+                val aa=liveRow.fetchSemanticsNode().boundsInRoot
+                val next=freshAction.fetchSemanticsNode().boundsInRoot
+                actualBoundaryTap(liveRow,Offset(next.center.x.coerceIn(aa.left+inset,aa.right-inset),aa.bottom-inset))
+                val field=node(hasSetTextAction() and hasText(childName,substring=false))
+                field.assertTextContains(childName)
+                compose.runOnIdle{assertEquals(route,nav.page);assertEquals(actor,model.session?.actor)}
+                captureProfile("admin-family-sibling-"+locale+"-child",fullWindow=true)
+                assertEquals(groupBefore,read(groupPath).toString())
+                assertEquals(payerInitial,read(payerPath).toString())
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                node(primaryMatcher)
+                samples.put(JSONObject().put("locale",locale).put("primary",boundaryRect(a)).put("action",boundaryRect(b))
+                    .put("overlapPx2",overlap.toDouble()).put("exactChildOpened",true).put("exactPayerOpened",true)
+                    .put("authorityUnchanged",true))
+            }
+            context.filesDir.resolve("native-qa-sibling-boundary.json").writeText(JSONObject()
+                .put("caseId","UI-T02-09").put("owner","AK-073/FamilyGroupScreen").put("widthDp",width)
+                .put("density",density.toDouble()).put("samples",samples).toString())
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native Family sibling phase=$phase sourceLine=$line type="+failure.javaClass.simpleName)
+            throw failure
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge(){
         val width=context.resources.configuration.screenWidthDp
         assertTrue(width in setOf(320,390))

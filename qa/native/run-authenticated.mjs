@@ -790,6 +790,17 @@ const conversationMenuEdge=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativ
 const conversationMenuEdgeFile="files/native-qa-conversation-menu-edge.json";
 const inboxMenuEdge=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.inboxMenuEdge;
 const inboxMenuEdgeFile="files/native-qa-inbox-menu-edge.json";
+const inboxSiblingBoundary=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.inboxSiblingBoundary;
+const familySiblingBoundary=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.familySiblingBoundary;
+const siblingBoundary=inboxSiblingBoundary||familySiblingBoundary;
+const siblingBoundaryFile="files/native-qa-sibling-boundary.json";
+let siblingMutationAttempts=0;
+const observeSiblingBoundary=siblingBoundary?({method,url})=>{
+  if(!["GET","HEAD","OPTIONS"].includes(method)&&/^[/]api[/]v1[/](?:school|finance|threads)(?:[/?]|$)/.test(url)){
+    siblingMutationAttempts++;
+    throw Error("Native sibling-boundary observation must remain read-only");
+  }
+}:undefined;
 const conversationPanFile="files/native-qa-conversation-pan.json";
 let conversationWriteAttempts=0;
 const checkMonitorClassClear=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.monitorClassClear;
@@ -1273,7 +1284,7 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:directoryGuard??observeColdProfileRequest??observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    beforeForward:directoryGuard??observeColdProfileRequest??observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeSiblingBoundary??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
     observeStatus:directoryObserve??observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeHomeworkEmpty??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery??holdFinalFinance??holdColdProfile,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
@@ -1655,6 +1666,7 @@ try{
     if(conversationVertical)await qaShell("rm -f "+conversationPanFile);
     if(conversationMenuEdge)await qaShell("rm -f "+conversationMenuEdgeFile);
     if(inboxMenuEdge)await qaShell("rm -f "+inboxMenuEdgeFile);
+    if(siblingBoundary)await qaShell("rm -f "+siblingBoundaryFile);
     if(importChoiceTarget)await qaShell("rm -f "+importChoiceFile);
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
     if(homeworkGate)await qaShell("rm -f "+homeworkStages.map(homeworkFile).join(" "));
@@ -1824,6 +1836,35 @@ try{
         assert.ok(profileDiscardReads>=5,"Expected signed Profile reads before and after each localized confirmation");
         assert.equal(profileDiscardWrites,0,"Profile dirty Cancel and confirmed Discard must not write");
         console.log("Verified signed bilingual Native Profile safe Cancel, explicit Discard, rendered geometry and no Profile writes.");
+      }
+      if(siblingBoundary){
+        assert.equal(siblingMutationAttempts,0,"Sibling-boundary observation attempted a domain write");
+        const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",siblingBoundaryFile]);
+        assert.ok(raw.length>0&&raw.length<=4096);
+        const witness=JSON.parse(raw);
+        assert.equal(witness.caseId,"UI-T02-09");
+        assert.equal(witness.owner,inboxSiblingBoundary?"AK-035":"AK-073/FamilyGroupScreen");
+        assert.equal(witness.widthDp,width);
+        assert.ok(Number.isFinite(witness.density)&&witness.density>1&&witness.density<=5);
+        assert.deepEqual(witness.samples.map(s=>s.locale),["de","ar"]);
+        for(const row of witness.samples){
+          for(const rect of [row.primary,row.action]){
+            assert.ok(Array.isArray(rect)&&rect.length===4&&rect.every(Number.isFinite));
+            assert.ok(rect[2]-rect[0]>=48*witness.density-1&&rect[3]-rect[1]>=48*witness.density-1);
+          }
+          assert.ok(row.overlapPx2>=0&&row.overlapPx2<=1);
+          assert.equal(row.authorityUnchanged,true);
+          if(inboxSiblingBoundary){
+            assert.equal(row.menuStayedInCaller,true);assert.equal(row.exactThreadOpened,true);
+          }else{
+            assert.equal(row.exactChildOpened,true);assert.equal(row.exactPayerOpened,true);
+          }
+        }
+        mkdirSync("qa-artifacts/native-account",{recursive:true});
+        writeFileSync("qa-artifacts/native-account/native-sibling-boundary.json",
+          JSON.stringify({...witness,candidate:process.env.GITHUB_SHA,writeAttempts:siblingMutationAttempts}));
+        await qaShell("rm -f "+siblingBoundaryFile);
+        console.log("Verified exact native sibling boundaries, intended destination only, unchanged authority and zero domain writes.");
       }
       if(inboxMenuEdge){
         assert.ok(width===320||width===390);
@@ -2317,6 +2358,8 @@ try{
         [optionalNativeJourneys.conversationVerticalHold]: ["guardian-de-timeline-pan-",["before","moved"]],
         [optionalNativeJourneys.conversationMenuEdge]: ["guardian-de-conversation-menu-edge-",["open","reply"]],
         [optionalNativeJourneys.inboxMenuEdge]: ["guardian-inbox-menu-edge-",["de","ar"]],
+        [optionalNativeJourneys.inboxSiblingBoundary]: ["guardian-inbox-sibling-",["de-targets","de-menu","de-opened","ar-targets","ar-menu","ar-opened"]],
+        [optionalNativeJourneys.familySiblingBoundary]: ["admin-family-sibling-",["de-targets","de-payer","de-child","ar-targets","ar-payer","ar-child"]],
         [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned","consent-label-checked","consent-glyph-unchecked"]],
         [optionalNativeJourneys.gradeNumeric]: ["teacher-de-gradebook-numeric-",["recorded-zero","ungraded"]],
         [optionalNativeJourneys.attendanceNumeric]: ["guardian-de-attendance-numeric-",["unknown","confirmed"]],

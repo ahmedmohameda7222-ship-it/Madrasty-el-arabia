@@ -528,8 +528,25 @@ try{
     return;
   }
 
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0209NativeFamilySiblingBoundary"){
+    const admin=await school.bearer("admin","admin"),auth={token:admin,persona:"admin" as const};
+    await setUpCalendar(school,admin);
+    const familyName="QA Native Boundary Family",childName="QA Native Boundary Child";
+    const family=(await fixtureApi(school,"/school/families",{...auth,method:"POST",key:randomUUID(),status:201,body:{
+      displayName:familyName,situation:"separated",
+      guardians:[{displayName:"QA Boundary Parent",contactEmail:null,contactPhone:null,correspondenceLocale:"de"}],
+      children:[{displayName:childName,guardianLinks:[{guardianIndex:0,relationship:"mother",approved:true}]}],
+    }})).payload.data;
+    const child=family.children[0].id;
+    const payer=(await fixtureApi(school,"/finance/children/"+child+"/payer",auth)).payload.data;
+    assert.equal(payer.studentId,child);
+    assert.equal(family.children.length,1);
+    await writeFile(output,JSON.stringify({emails,password:school.password,familyBoundary:{family:family.familyId,child,childName,familyName}}),{flag:"wx",mode:0o600});
+    console.log("Verified signed synthetic Family and exact authorized payer before native sibling actions.");
+    return;
+  }
   const micDenialFixture=process.env.QA_NATIVE_JOURNEY==="uiT1109NativeOsDeniesMicrophoneWithoutVoiceDraft";
-  if(micDenialFixture||["nativeConversationVerticalHoldNeverOpensActions","uiT0705NativeConversationMenuAnchorsAndStagesExactReply","uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+  if(micDenialFixture||["nativeConversationVerticalHoldNeverOpensActions","uiT0705NativeConversationMenuAnchorsAndStagesExactReply","uiT0705NativeInboxMeasuresLocalizedMenuAtActualEdge","uiT0209NativeInboxSiblingBoundary"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const guardian=await school.bearer("guardian-ar","guardian");
     const viewer={token:guardian,persona:"guardian" as const};
     const directory=(await fixtureApi(school,"/directory?limit=100",viewer)).payload.data;
@@ -540,7 +557,7 @@ try{
       body:{target},status:[200,201]})).payload.data.threadId;
     assert.match(thread,/^[a-f0-9-]{36}$/);
     const path="/threads/"+thread;
-    const count=micDenialFixture?2:14;
+    const count=micDenialFixture||process.env.QA_NATIVE_JOURNEY==="uiT0209NativeInboxSiblingBoundary"?2:14;
     const prefix=micDenialFixture?"Native QA OS permission thread message ":"Native QA timeline pan message ";
     let verticalTail="";
     for(let index=1;index<=count;index++){
