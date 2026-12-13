@@ -14,7 +14,10 @@ const sync=(file,args,{input,maxBuffer=2_000_000,timeout=12_000}={})=>
 const adb=(...args)=>sync("adb",args);
 function asyncCommand(file,args,maxBuffer=2_000_000,timeout=18_000){
   return new Promise(resolve=>execFile(file,args,{maxBuffer,timeout},
-    (error,stdout)=>resolve(error?{ok:false}:{ok:true,stdout})));
+    (error,stdout)=>resolve(error?{ok:false,
+      kind:error.code==="ERR_CHILD_PROCESS_STDIO_MAXBUFFER"?"output-bound":
+        error.killed?"timeout-or-host-kill":error.signal?"signal":
+        Number.isSafeInteger(error.code)?"nonzero-exit-"+error.code:"transport"}:{ok:true,stdout})));
 }
 export function winscopeVideoClock(bytes){
   const magic=Buffer.from("#VV1NSC0PET1ME2#","ascii");
@@ -48,6 +51,9 @@ export function safeTraceNotices(stdout){
     notices[name]=Number(n);
   }
   return notices;
+}
+function instrumentationSites(stdout){
+  return [...new Set((stdout??"").match(/NativeDenseGradebookTraceTest[.]kt:[0-9]{1,4}\b/g)??[])].slice(0,8);
 }
 function exactHost(){
   accessSync("/dev/kvm",constants.R_OK|constants.W_OK);
@@ -125,7 +131,7 @@ export async function collectPresentedCapability({trial,source,instrument}){
   const config=prefix+".pbtxt",remoteTrace=prefix+".perfetto",remoteVideo=prefix+".mp4";
   const scratch=mkdtempSync(join(process.env.RUNNER_TEMP,"g5-private-presented-"));
   const localTrace=join(scratch,"capture.perfetto"),localVideo=join(scratch,"capture.mp4");
-  let running, traceCapture,videoCapture, stage="profiler-config-staging", readyFailure="";
+  let running, traceCapture,videoCapture, stage="profiler-config-staging", safeFailure="";
   try{
     adb("push","qa/native/gradebook-perfetto.pbtxt",config);
     stage="signed-roster-ready";
@@ -139,13 +145,13 @@ export async function collectPresentedCapability({trial,source,instrument}){
       if(completed){
         // No raw instrumentation output: only safe stack locations and
         // fixed diagnostic vocabulary, never test values or fixtures.
-        const sites=[...new Set((completed.stdout??"").match(/NativeDenseGradebookTraceTest[.]kt:[0-9]{1,4}\b/g)??[])].slice(0,8);
-        readyFailure=completed.ok?"instrumentation-ended-before-ready":"instrumentation-transport-failed";
-        if(sites.length)readyFailure+="; test lines="+sites.join(",");
+        const sites=instrumentationSites(completed.stdout);
+        safeFailure=completed.ok?"instrumentation-ended-before-ready":"instrumentation-transport-failed";
+        if(sites.length)safeFailure+="; test lines="+sites.join(",");
         throw Error("Presenter instrumentation stopped before the ready witness");
       }
       if(Date.now()>=deadline){
-        readyFailure="host-ready-deadline";
+        safeFailure="host-ready-deadline";
         throw Error("Presenter ready witness missing at the host deadline");
       }
       await delay(200);
@@ -156,9 +162,20 @@ export async function collectPresentedCapability({trial,source,instrument}){
     // Private profiler begins while the app waits at the same exact boundary
     // in both runs. If resulting coverage is incomplete, fail after extraction.
     await delay(1100);
+    stage="release-signed-workload";
     adb("shell","run-as",pkg,"touch","files/native-g5-presented-release");
+    stage="bounded-private-recording";
     const [instrumentResult,traced,filmed]=await Promise.all([running,traceCapture,videoCapture??Promise.resolve({ok:true})]);
-    assert.ok(instrumentResult.ok&&traced.ok&&filmed.ok,"Native presenter profile command did not finish inside bounded capture");
+    // Do not export shell output. Report independent component outcomes so
+    // a child failure cannot be mistaken for an unsupported FrameTimeline.
+    if(!instrumentResult.ok||!traced.ok||!filmed.ok){
+      const sites=instrumentationSites(instrumentResult.stdout);
+      safeFailure="instrumentation="+(instrumentResult.ok?"transport-ok":"transport-failed")+
+        "; perfetto="+(traced.ok?"exit-ok":traced.kind)+
+        "; screenrecord="+(!captureMirror?"not-scheduled":filmed.ok?"exit-ok":filmed.kind)+
+        (sites.length?"; test lines="+sites.join(","):"");
+      throw Error("Native presenter profile commands did not finish inside bounded capture");
+    }
     stage="validated-real-wall-input";
     const numeric=JSON.parse(adb("exec-out","run-as",pkg,"cat","files/native-g5-paced-input.json"));
     const touch=verifyPacedInput(numeric,{trial,source});
@@ -191,7 +208,7 @@ export async function collectPresentedCapability({trial,source,instrument}){
     return {stdout:instrumentResult.stdout,publicReceipt:{trial,host,notices,touch:{wallMs:touch.wallMs,
       slopMs:touch.slopMs,clockBracketNs:touch.clockBracketNs},traceSha256:digest(trace),virtual}};
   }catch{
-    throw Error("A390 presenter capability unavailable at "+stage+" ("+trial+")"+(readyFailure?": "+readyFailure:""));
+    throw Error("A390 presenter capability unavailable at "+stage+" ("+trial+")"+(safeFailure?": "+safeFailure:""));
   }finally{
     await Promise.allSettled([running,traceCapture,videoCapture].filter(Boolean));
     await asyncCommand("adb",["shell","rm","-f",config,remoteTrace,remoteVideo],1024,5000);

@@ -19,7 +19,8 @@
     "verified-existing-wizard-owners": "docs/execution/v3-acceptance-continuation.md#observed-existing-wizard-closure-t06-06",
     "verified-native-persistent-nav-owner": "docs/execution/v3-acceptance-continuation.md#observed-material-scroll-and-ripple-closure-t08-03",
     "academic-editor-observed": "docs/execution/v3-acceptance-continuation.md#observed-authoritative-attendance-and-gradebook-closure-t05-03",
-    "actual-root-kpi-observed": "docs/execution/v3-acceptance-continuation.md#confirmed-branch-witnesses-and-remaining-acquisition-controls"
+    "actual-root-kpi-observed": "docs/execution/v3-acceptance-continuation.md#confirmed-branch-witnesses-and-remaining-acquisition-controls",
+    "actual-native-password-credential-observed": "docs/execution/v3-acceptance-continuation.md#verified-native-password-entry-and-isolated-unqualified-g5-capture"
   },
   "groups": {
     "bindings": {
@@ -151,6 +152,9 @@
       "actual-root-kpi-observed": [
         "WF-073",
         "WF-077"
+      ],
+      "actual-native-password-credential-observed": [
+        "AK-065"
       ]
     },
     "scenes": {
@@ -264,6 +268,9 @@
         "W-035-individual-grade",
         "A-032-grading-inbox",
         "A-032-individual-grade"
+      ],
+      "actual-native-password-credential-observed": [
+        "A-004-security"
       ]
     },
     "regions": {
@@ -371,6 +378,9 @@
       "actual-root-kpi-observed": [
         "WF-073",
         "WF-077"
+      ],
+      "actual-native-password-credential-observed": [
+        "AK-065"
       ]
     },
     "visual": {
