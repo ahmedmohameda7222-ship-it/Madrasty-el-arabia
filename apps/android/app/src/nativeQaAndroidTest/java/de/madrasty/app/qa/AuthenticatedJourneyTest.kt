@@ -627,8 +627,13 @@ class AuthenticatedJourneyTest {
             val tailMatcher=hasText(de.madrasty.app.ui.isolate(tail),substring=false)
             compose.waitUntil(25_000){compose.onAllNodes(tailMatcher,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
             val input=hasTestTag("chat-input")
-            node(input).performTextInput(draft)
-            awaitFocusedImeHidden()
+            node(input).performClick().performTextInput(draft)
+            // Wait for the real IME to open before dismissing; an early hidden
+            // inset sample can otherwise race a pending keyboard show.
+            dismissVisibleImeUsingSystemBack{
+                compose.runOnIdle{assertEquals(WorkspacePage.Thread(thread),nav.page)}
+                node(input).assertTextContains(draft)
+            }
             for(locale in listOf("de","ar")){
                 compose.runOnIdle{language.value=locale}
                 for(width in listOf(600,703,704,840,703)){
@@ -638,6 +643,7 @@ class AuthenticatedJourneyTest {
                         val nodes=compose.onAllNodesWithTag("thread-adaptive-available",useUnmergedTree=true).fetchSemanticsNodes()
                         nodes.size==1&&close(nodes.single().boundsInRoot.width,width*density)
                     }
+                    assertFalse("Adaptive browse is measured with the real IME hidden",focusedImeVisible())
                     val root=rect("thread-adaptive-available")
                     val detail=rect("thread-adaptive-detail")
                     val timeline=rect("chat-timeline-viewport")
@@ -651,7 +657,13 @@ class AuthenticatedJourneyTest {
                     if(list!=null){
                         // Lazy list semantics can exist before the newly mounted pane is visibly laid out.
                         val visibleRow=compose.onNode(inboxRow)
-                        compose.waitUntil(25_000){runCatching{visibleRow.isDisplayed()}.getOrDefault(false)}
+                        try{
+                            compose.waitUntil(25_000){runCatching{visibleRow.isDisplayed()}.getOrDefault(false)}
+                        }catch(failure:Throwable){
+                            val nodes=compose.onAllNodes(inboxRow,useUnmergedTree=true).fetchSemanticsNodes()
+                            geometry+=" ime="+focusedImeVisible()+" rowCount="+nodes.size+" rowBounds="+nodes.map{boundaryRect(it.boundsInRoot)}+" listBounds="+boundaryRect(list)+" rootBounds="+boundaryRect(root)
+                            throw failure
+                        }
                         visibleRow.assertIsDisplayed()
                         assertTrue("Inbox action remains inside the list pane",inside(visibleRow.fetchSemanticsNode().boundsInRoot,list))
                         assertTrue("List >=320dp and detail >=360dp",list.width>=320*density-1f&&detail.width>=360*density-1f)
@@ -684,7 +696,7 @@ class AuthenticatedJourneyTest {
                 .put("caseId","UI-T03-07").put("owner","AK-064/AK-035").put("deviceWidthDp",deviceWidth)
                 .put("density",density.toDouble()).put("samples",samples).toString())
         }catch(failure:Throwable){
-            runCatching{captureProfile("guardian-adaptive-"+phase+"-failure",fullWindow=true)}
+            runCatching{captureProfile("guardian-adaptive-failure",fullWindow=true)}
             val line=failure.stackTrace.firstOrNull{it.className.startsWith(AuthenticatedJourneyTest::class.java.name)}?.lineNumber?:-1
             android.util.Log.e("MadrastyNativeQA","Native adaptive phase=$phase sourceLine=$line type="+failure.javaClass.simpleName+" "+geometry)
             throw failure

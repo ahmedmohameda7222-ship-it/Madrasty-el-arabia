@@ -2419,6 +2419,12 @@ try{
       }[selected[0]]);
       if(exactStages){
         const [prefix,stages]=exactStages;
+        if(adaptiveThread&&instrumentationFailure){
+          // This exact synthetic-only failure capture is supplemental; it is
+          // not a substitute for any of the ten required success frames.
+          const diagnostic="guardian-adaptive-failure.png";
+          try{command("adb",["pull","/sdcard/Download/madrasty-account-qa/"+diagnostic,"qa-artifacts/native-account/"+diagnostic]);}catch{/* preserve original failure */}
+        }
         const missing=[];
         for(const stage of stages){
           const name=prefix+stage+".png";
