@@ -1031,6 +1031,24 @@ const observeCustomInvoiceStatus=customInvoiceReviewEdit?({method,url,status})=>
   if(url==="/api/v1/finance/invoice-previews")customInvoiceStatuses.push(status);
   if(url==="/api/v1/finance/invoice-batches")customInvoiceBatchStatuses.push(status);
 }:undefined;
+const directoryEmptyExact=direct&&[optionalNativeJourneys.directoryTrueEmpty,optionalNativeJourneys.directoryFilteredEmpty].includes(process.env.QA_NATIVE_JOURNEY);
+let directoryWatch=false,directoryWrites=0;
+const directoryReads=[];
+const directoryGuard=directoryEmptyExact?({method,url})=>{
+  const path=new URL(url,webOrigin).pathname;
+  if(directoryWatch&&path.startsWith("/api/v1/")&&!["GET","HEAD","OPTIONS"].includes(method)&&
+     !["/api/v1/auth/revocation-ticket","/api/v1/auth/sign-out"].includes(path)){
+    directoryWrites++;throw Error("Read-only Directory must not write");
+  }
+}:undefined;
+const directoryObserve=directoryEmptyExact?({method,url,status})=>{
+  const parsed=new URL(url,webOrigin);
+  if(!directoryWatch||method!=="GET"||parsed.pathname!=="/api/v1/directory")return;
+  const channel=parsed.searchParams.get("role")==="office"?"office":parsed.searchParams.get("view");
+  assert.ok(["mine","all","office"].includes(channel));
+  assert.ok(directoryReads.length<100);
+  directoryReads.push({channel,filtered:Boolean(parsed.searchParams.get("query")),status});
+}:undefined;
 const homeworkEmpty=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.homeworkEmpty;
 let homeworkEmptyChild;
 const homeworkEmptyReads=[];
@@ -1224,8 +1242,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:observeColdProfileRequest??observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeHomeworkEmpty??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    beforeForward:directoryGuard??observeColdProfileRequest??observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:directoryObserve??observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeHomeworkEmpty??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery??holdColdProfile,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??(receiptUnapply?(event,outcome)=>{
@@ -1642,6 +1660,7 @@ try{
       homeworkEmptyChild=JSON.parse(readFileSync(fixturePath,"utf8")).ids?.ahmed;
       assert.match(homeworkEmptyChild??"",/^[a-f0-9-]{36}$/);
     }
+    directoryWatch=directoryEmptyExact;
     disclosureWatch=homeworkEmpty||homeworkDisclosure||invoiceHistoryDisclosure;
     calendarWatch=calendarInline||calendarDayAction;
     let raw,workQueueKpiTraffic;
@@ -1703,6 +1722,14 @@ try{
       }
       pendingGate?.verifyCompleted();
       microphoneOsDenialGate?.verifyCompleted();
+      if(directoryEmptyExact){
+        assert.equal(directoryWrites,0);
+        assert.ok(directoryReads.length>=6&&directoryReads.every(row=>row.status===200),"Expected actual signed Directory reads");
+        for(const channel of ["mine","all","office"])assert.ok(directoryReads.some(row=>row.channel===channel));
+        if(selected[0]===optionalNativeJourneys.directoryTrueEmpty)assert.ok(directoryReads.every(row=>!row.filtered));
+        else for(const channel of ["all","office"])assert.ok(directoryReads.some(row=>row.channel===channel&&row.filtered));
+        console.log("Native Directory exact signed observations: "+JSON.stringify(directoryReads));
+      }
       if(homeworkEmpty){
         assert.ok(homeworkEmptyReads.length>=4&&homeworkEmptyReads.every(status=>status===200),"Expected independent before/after and two real localized Homework reads");
         assert.equal(disclosureWrites,0,"Authorized Homework true zero attempted a write");
@@ -2241,6 +2268,8 @@ try{
         [optionalNativeJourneys.explicitProfileTheme]: ["guardian-de-theme-",["explicit-light-os-light","explicit-light-os-dark","explicit-dark-os-light"]],
         [optionalNativeJourneys.headerNoticeExact]: ["guardian-header-notice-",["de-100","ar-100","de-99","ar-99","de-1","ar-1","de-0","ar-0"]],
         [optionalNativeJourneys.profileColdOwn]: ["guardian-de-own-profile-cold-",["held","ready"]],
+        [optionalNativeJourneys.directoryTrueEmpty]: ["guardian-directory-empty-",["de-true-empty","ar-true-empty"]],
+        [optionalNativeJourneys.directoryFilteredEmpty]: ["guardian-directory-empty-",["de-filtered","de-office-only","ar-filtered","ar-office-only"]],
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
         [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
         [optionalNativeJourneys.adminCredentialSecurity]: ["admin-de-credential-security-",["empty-login","empty-security"]],

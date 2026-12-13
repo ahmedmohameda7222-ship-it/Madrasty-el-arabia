@@ -35,6 +35,16 @@ assert.ok(child&&!child.startsWith("..")&&child.endsWith("/assets/native-fixture
 async function main(){
 const school=schoolFixtures();
 try{
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0908NativeDirectoryShowsAuthorizedTrueEmpty"){
+    assert.deepEqual(await school.references(),{});
+    const empty=await school.unlinkedGuardian();
+    for(const path of ["/directory?view=mine&limit=30","/directory?view=all&limit=30","/directory?role=office&limit=10"]){
+      assert.deepEqual(directoryEntrySchema.array().parse((await fixtureApi(school,path,{token:empty.token,persona:"guardian"})).payload.data),[]);
+    }
+    await writeFile(output,JSON.stringify({emails:{"guardian-de":fixtureEmail(school.collisionRun,"guardian-de")},password:school.password,directoryScope:"empty",directoryFixture:school.collisionRun}),{flag:"wx",mode:0o600});
+    console.log("Verified real signed unlinked Guardian zero people and office before canonical provision.");
+    return;
+  }
   const ids=await school.seed();
   for(const name of ["ahmed","omar","other","revoked","admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"]){
     assert.match(ids[name]??"",/^[0-9a-f-]{36}$/);
@@ -91,6 +101,16 @@ try{
   // Configure the calendar using the normal authorized application commands.
   // This executes after the actual local web API and Auth proxy are healthy.
   const admin=await school.bearer("admin","admin");
+  if(process.env.QA_NATIVE_JOURNEY==="uiT0908NativeDirectoryDistinguishesFilteredAndOfficeOnly"){
+    await setUpCalendar(school,admin);
+    const auth={token:await school.bearer("guardian-de","guardian"),persona:"guardian" as const};
+    const people=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?view=all&limit=30",auth)).payload.data);
+    const offices=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?role=office&limit=10",auth)).payload.data);
+    assert.ok(people.length>0&&offices.length>0);
+    await writeFile(output,JSON.stringify({emails:{"guardian-de":emails["guardian-de"]},password:school.password,directoryScope:"populated",directoryFixture:school.run}),{flag:"wx",mode:0o600});
+    console.log("Verified real signed populated Guardian Directory channels.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice"){
     const fixture=await headerNoticeCountFixture(school,"guardian-ar");
     await fixture.advance(1);

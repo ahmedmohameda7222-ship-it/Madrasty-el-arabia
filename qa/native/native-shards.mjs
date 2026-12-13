@@ -30,6 +30,8 @@ export const optionalNativeJourneys=Object.freeze({
   adminCredentialSecurity:"uiT0609_nativeAdminUsesActualPasswordLoginAndSecurityWithoutMfa",
   bankPasswordProof:"uiT0609NativeBankRequiresCurrentPasswordForExactChange",
   directorySearch:"nativeGuardianDirectorySearchClearRetainsFocus",
+  directoryTrueEmpty:"uiT0908NativeDirectoryShowsAuthorizedTrueEmpty",
+  directoryFilteredEmpty:"uiT0908NativeDirectoryDistinguishesFilteredAndOfficeOnly",
   staffSearch:"nativeAdminStaffSearchClearResetsCommittedQuery",
   staffFieldPurpose:"uiT0609_nativeStaffEditorPublishesActualFieldPurposeAndKeepsInvalidDraft",
   customInvoiceReviewEdit:"uiT0606NativeCustomInvoiceReviewEditRestoresDraft",
@@ -100,6 +102,8 @@ export const screenshotMinimums={
   "nativeRoleProfileLoginMatrix": 4,
   [optionalNativeJourneys.bankDirty]: 3,
   [optionalNativeJourneys.directorySearch]: 2,
+  [optionalNativeJourneys.directoryTrueEmpty]: 2,
+  [optionalNativeJourneys.directoryFilteredEmpty]: 4,
   [optionalNativeJourneys.staffSearch]: 2,
   [optionalNativeJourneys.staffCreationCancel]: 2,
   [optionalNativeJourneys.customInvoiceReviewEdit]: 2,
@@ -181,6 +185,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.staffFieldPurpose)return "de.madrasty.app.qa.NativeStaffFieldPurposeTest";
   if(name===optionalNativeJourneys.g5Preflight)return "de.madrasty.app.qa.NativeDenseGradebookTraceTest";
   assert.ok(acceptedNativeJourney(name),"Unknown native journey");
+  if([optionalNativeJourneys.directoryTrueEmpty,optionalNativeJourneys.directoryFilteredEmpty].includes(name))return "de.madrasty.app.qa.NativeDirectoryEmptyTest";
   if([optionalNativeJourneys.homeworkDisclosure,optionalNativeJourneys.homeworkEmpty].includes(name))return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";
   if(name===optionalNativeJourneys.invoiceHistoryDisclosure)return "de.madrasty.app.qa.NativeInvoiceHistoryDisclosureTest";
   if(name===optionalNativeJourneys.classDisclosureTarget)return "de.madrasty.app.qa.NativeClassDisclosureTargetTest";
