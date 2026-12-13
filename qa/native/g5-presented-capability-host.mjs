@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {execFile,execFileSync} from "node:child_process";
+import {execFile,execFileSync,spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {accessSync,constants,mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {join} from "node:path";
@@ -105,11 +105,22 @@ export async function collectPresentedCapability({trial,source,instrument}){
   assert.ok(processor.startsWith(process.env.RUNNER_TEMP+"/")&&readFileSync(processor).length<14*1024*1024);
   assert.equal(digest(readFileSync(processor)),traceProcessorSha);
   accessSync(processor,constants.X_OK);
+  let sources;
   try{
-    assert.match(adb("shell","perfetto","--query"),/\bandroid\.surfaceflinger\.frametimeline\b/);
-    const record=sync("adb",["shell","screenrecord","--help"]);
-    assert.match(record,/--time-limit\b/);assert.match(record,/--bit-rate\b/);
-  }catch{throw Error("A390 presenter capability: required stock trace/mirror controls unavailable");}
+    sources=sync("adb",["shell","perfetto","--query"],{maxBuffer:512*1024,timeout:12_000});
+  }catch{throw Error("A390 presenter capability: stock Perfetto source query did not exit successfully");}
+  if(!/\bandroid\.surfaceflinger\.frametimeline\b/.test(sources))
+    throw Error("A390 presenter capability: stock Perfetto did not advertise SurfaceFlinger FrameTimeline");
+  // AOSP screenrecord's successful --help calls usage() on stderr.
+  // Read only the two option markers, never log or retain the help text.
+  const record=spawnSync("adb",["shell","screenrecord","--help"],{
+    encoding:"utf8",stdio:["ignore","pipe","pipe"],timeout:12_000,maxBuffer:32*1024,
+  });
+  if(record.error||record.signal||record.status!==0)
+    throw Error("A390 presenter capability: stock screenrecord help did not exit successfully");
+  const help=(record.stdout??"")+"\n"+(record.stderr??"");
+  if(!/--time-limit\b/.test(help)||!/--bit-rate\b/.test(help))
+    throw Error("A390 presenter capability: stock screenrecord help did not advertise both recording options");
   const prefix="/data/local/tmp/mad-g5-cap-"+trial;
   const config=prefix+".pbtxt",remoteTrace=prefix+".perfetto",remoteVideo=prefix+".mp4";
   const scratch=mkdtempSync(join(process.env.RUNNER_TEMP,"g5-private-presented-"));
