@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.Paragraph
+import androidx.compose.ui.text.resolveDefaults
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.Modifier
@@ -153,13 +155,30 @@ class NativeHeaderNoticeScopeGeometryTest {
             val actual=layout.single()
             val value=actual.layoutInput.text.text
             assertEquals(isolate(name),value)
+            val input=actual.layoutInput
+            assertEquals(if(lang.value=="ar")LayoutDirection.Rtl else LayoutDirection.Ltr,input.layoutDirection)
+            assertTrue(input.softWrap)
+            assertEquals(Int.MAX_VALUE,input.maxLines)
+            assertTrue(input.placeholders.isEmpty())
+            assertEquals(TextOverflow.Clip,input.overflow)
+            // Text(String) actually paints one Paragraph with resolved defaults.
+            // AndroidX TextStringSimpleNode's semantic TextLayoutResult instead
+            // re-lays out a MultiParagraph with raw max constraints and the raw
+            // style. It is not a glyph reference for that RTL rendering path.
+            // Derive the reference from the real measured width and exact typed
+            // text/style/density, with no parent and with unconstrained height.
+            val paragraph=Paragraph(text=value,style=resolveDefaults(input.style,input.layoutDirection),
+                constraints=Constraints(maxWidth=actual.size.width),density=input.density,
+                fontFamilyResolver=input.fontFamilyResolver,maxLines=input.maxLines,overflow=TextOverflow.Clip)
             val w=minOf(titleRect.width,actual.size.width.toFloat())
             val h=minOf(titleRect.height,actual.size.height.toFloat())
             fun fits(a:Float,b:Float,c:Float,d:Float)=
                 listOf(a,b,c,d).all{it.isFinite()}&&a>=-1f&&b>=-1f&&c<=w+1f&&d<=h+1f
             assertTrue("No clipped/ellipsized multiline real name",actual.lineCount>=2&&!actual.didOverflowHeight&&
-                !actual.multiParagraph.didExceedMaxLines&&(0 until actual.lineCount).all{line->
-                    !actual.isLineEllipsized(line)&&fits(actual.getLineLeft(line),actual.getLineTop(line),actual.getLineRight(line),actual.getLineBottom(line))
+                !actual.multiParagraph.didExceedMaxLines&&paragraph.lineCount==actual.lineCount&&
+                paragraph.height<=h+1f&&!paragraph.didExceedMaxLines&&(0 until paragraph.lineCount).all{line->
+                    !paragraph.isLineEllipsized(line)&&fits(paragraph.getLineLeft(line),paragraph.getLineTop(line),
+                        paragraph.getLineRight(line),paragraph.getLineBottom(line))
                 })
             val offsets=value.indices.filter{offset->
                 val c=value[offset]
@@ -167,19 +186,16 @@ class NativeHeaderNoticeScopeGeometryTest {
                     Character.getType(c) !in setOf(Character.FORMAT.toInt(),Character.NON_SPACING_MARK.toInt(),Character.COMBINING_SPACING_MARK.toInt())
             }
             assertTrue("Visible name ink cells fit actual Compose crop",offsets.isNotEmpty()&&offsets.all{offset->
-                val line=actual.getLineForOffset(offset)
-                val cell=actual.getBoundingBox(offset)
-                offset in actual.getLineStart(line) until actual.getLineEnd(line,visibleEnd=true)&&
+                val line=paragraph.getLineForOffset(offset)
+                val cell=paragraph.getBoundingBox(offset)
+                offset in paragraph.getLineStart(line) until paragraph.getLineEnd(line,visibleEnd=true)&&
                     cell.height>0f&&fits(cell.left,cell.top,cell.right,cell.bottom)
             })
             // Reference is the live authorized, bidi-shaped text drawn without any
             // parent Surface; actual is the same title from the composited window.
             // Unlike per-character advance boxes, connected Arabic ink can cross cells.
-            val reference=ImageBitmap(actual.size.width,actual.size.height)
-            CanvasDrawScope().draw(actual.layoutInput.density,actual.layoutInput.layoutDirection,
-                Canvas(reference),Size(actual.size.width.toFloat(),actual.size.height.toFloat())){
-                drawText(actual,color=androidx.compose.ui.graphics.Color.White)
-            }
+            val reference=ImageBitmap(actual.size.width,ceil(paragraph.height).toInt())
+            paragraph.paint(canvas=Canvas(reference),color=androidx.compose.ui.graphics.Color.White)
             val expected=reference.asAndroidBitmap()
             val raster=title.captureToImage().asAndroidBitmap()
             assertTrue("Actual title raster matches visible text bounds",
@@ -189,9 +205,9 @@ class NativeHeaderNoticeScopeGeometryTest {
                 val color=raster.getPixel(x,y)
                 return Color.alpha(color)>=225&&Color.red(color)>=225&&Color.green(color)>=225&&Color.blue(color)>=225
             }
-            val byLine=(0 until actual.lineCount).map{line->
-                val top=floor(actual.getLineTop(line)).toInt().coerceIn(0,expected.height)
-                val bottom=ceil(actual.getLineBottom(line)).toInt().coerceIn(0,expected.height)
+            val byLine=(0 until paragraph.lineCount).map{line->
+                val top=floor(paragraph.getLineTop(line)).toInt().coerceIn(0,expected.height)
+                val bottom=ceil(paragraph.getLineBottom(line)).toInt().coerceIn(0,expected.height)
                 buildList{
                     for(y in top until bottom)for(x in 0 until expected.width){
                         if(Color.alpha(expected.getPixel(x,y))>=245)add(x to y)
@@ -223,8 +239,8 @@ class NativeHeaderNoticeScopeGeometryTest {
                         // pixel data, identity, raw screenshot, or relaxing the
                         // single shared origin or strict coverage criterion.
                         val observed=buildList{
-                            val top=floor(actual.getLineTop(line)).toInt().coerceIn(0,raster.height)
-                            val end=ceil(actual.getLineBottom(line)).toInt().coerceIn(top,raster.height)
+                            val top=floor(paragraph.getLineTop(line)).toInt().coerceIn(0,raster.height)
+                            val end=ceil(paragraph.getLineBottom(line)).toInt().coerceIn(top,raster.height)
                             for(y in top until end)for(x in 0 until raster.width){
                                 if(captured(x,y))add(x to y)
                             }
@@ -234,6 +250,7 @@ class NativeHeaderNoticeScopeGeometryTest {
                         val exact=points.count{(x,y)->captured(x+shift.first,y+shift.second)}
                         fail("R14 composed paint line=${line+1}/${byLine.size} part=$part matched=$percent% (${area.size} reference pixels)"+
                             " layout=${actual.layoutInput.layoutDirection} crop=${raster.width}x${raster.height}"+
+                            " independentParagraph=${paragraph.width}x${paragraph.height} semanticWidth=${actual.multiParagraph.width}"+
                             " fullLine=${points.size}/${observed.size} strongExact=$exact shift=${shift.first}:${shift.second}"+
                             " expectedBox=${bounds(points)} actualBox=${bounds(observed)}")
                     }

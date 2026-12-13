@@ -169,13 +169,19 @@ class NativeTimetableDayReturnTest {
                 fun label(res:Int)=localized.getString(res)
                 val admin=button(label(R.string.nav_admin)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
                 if(nav.tab!=SchoolTab.More)tap(exact(admin),permitScroll=false)
+                phase="actual-timetable-opener"
                 tap(exact(button(label(R.string.timetable_title))))
                 compose.waitUntil(20_000){nav.page is WorkspacePage.Timetable}
                 val className=klass.getString(if(locale=="de")"nameDe" else "nameAr")
+                phase="scoped-class-picker"
                 tap(exact(button(isolate(klass.getString("code"))+" · "+isolate(className)+" ›")))
-                tap(exact(hasContentDescription(label(R.string.timetable_next)) and hasClickAction()))
+                phase="next-week-button-ready"
+                val nextButton=hasContentDescription(label(R.string.timetable_next)) and hasClickAction()
+                tap(exact(nextButton and isEnabled()))
+                phase="non-current-week-rendered"
                 val weekLabel=next.format(DateTimeFormatter.ofPattern("d MMM",loc))+" – "+next.plusDays(6).format(DateTimeFormatter.ofPattern("d MMM",loc))
                 exact(text(weekLabel)).assertExists()
+                phase="selected-day-and-date"
                 val formatter=DateTimeFormatter.ofPattern("EEEE, d MMMM",loc)
                 val dayButton=exact(hasContentDescription(day.format(formatter)) and hasClickAction())
                 tap(dayButton)
@@ -203,6 +209,7 @@ class NativeTimetableDayReturnTest {
                     }
                     return layout
                 }
+                phase="visible-lesson-time-and-subject"
                 val timeBounds=time.getUnclippedBoundsInRoot()
                 val timeWidth=(timeBounds.right-timeBounds.left).value
                 assertTrue("Actual time column width in dp: $timeWidth",timeWidth>=76f)
@@ -225,6 +232,9 @@ class NativeTimetableDayReturnTest {
                     dateControl.assert(hasText(dateValue.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc)),substring=false))
                     capture(locale,dismiss)
                     val returned=edit.getUnclippedBoundsInRoot().top.value
+                    phase="unchanged-anchor-$dismiss"
+                    if(abs(anchor-returned)>1f)android.util.Log.e("MadrastyNativeQA",
+                        "Timetable anchor check locale=$locale phase=$dismiss oldDp=$anchor returnedDp=$returned")
                     assertTrue("No corrective scroll: $locale $dismiss anchor $anchor -> $returned dp",abs(anchor-returned)<=1f)
                     edit.assertIsDisplayed()
                     assertTrue(beforeDetail.toString()==api(detailPath).toString())
@@ -246,6 +256,8 @@ class NativeTimetableDayReturnTest {
                 compose.waitUntil(20_000){nav.page==WorkspacePage.Tabs}
             }
         }catch(error:Throwable){
+            val where=error.stackTrace.firstOrNull{it.className.startsWith(NativeTimetableDayReturnTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Timetable phase=$phase locale=$lang sourceLine=$where type="+error.javaClass.simpleName)
             runCatching{capture(lang,"failure")}
             throw AssertionError("T10-06 Native Timetable phase=$phase locale=$lang",error)
         }finally{instrumentation.runOnMainSync{store.clear()}}

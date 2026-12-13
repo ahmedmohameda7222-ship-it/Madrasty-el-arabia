@@ -85,7 +85,14 @@ internal fun TimetableScreen(
     val pageScroll=rememberScrollState()
     var occurrenceCallerScroll by remember { mutableStateOf<Int?>(null) }
     var restoreCallerScroll by remember { mutableStateOf<Int?>(null) }
+    fun traceCaller(stage:String,requested:Int?){
+        if(de.madrasty.app.BuildConfig.APPLICATION_ID=="de.madrasty.app.nativeqa"){
+            android.util.Log.e("MadrastyNativeQA","Timetable anchor $stage requested=$requested "+
+                "value=${pageScroll.value} max=${pageScroll.maxValue} inProgress=${pageScroll.isScrollInProgress}")
+        }
+    }
     fun closeEditor(){
+        traceCaller("close",occurrenceCallerScroll)
         restoreCallerScroll=occurrenceCallerScroll
         occurrenceCallerScroll=null
         editor=false
@@ -98,7 +105,9 @@ internal fun TimetableScreen(
             // The occurrence editor has been removed. Restore its exact owner
             // scroll after the no-editor frame, not the editor's viewport.
             withFrameNanos{}
+            traceCaller("before-scroll",caller)
             pageScroll.scrollTo(caller)
+            traceCaller("after-scroll",caller)
             restoreCallerScroll=null
         }
     }
@@ -242,6 +251,7 @@ internal fun TimetableScreen(
                 WeekRows(data,language,if (persona == Persona.Admin) {
                     { id,occurrence ->
                         occurrenceCallerScroll=pageScroll.value
+                        traceCaller("open-existing",occurrenceCallerScroll)
                         restoreCallerScroll=null
                         editId=id;editDate=occurrence;editor=true
                     }
