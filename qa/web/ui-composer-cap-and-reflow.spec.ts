@@ -120,6 +120,7 @@ if(active)test("UI-T11-07 signed existing and first-contact composers preserve m
      await input.fill(short);await measure("short-wide","short",false);
      await page.setViewportSize({width:320,height:844});
      await expect(input).toHaveValue(short);
+     // Regression: a width-only change previously clipped 24px of first-contact text on all three adapters.
      await measure("short-narrow","short");
      await input.press("End");await input.press("Enter");
      await expect(input).toHaveValue(short+"\n");
