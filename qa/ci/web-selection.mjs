@@ -453,7 +453,7 @@ const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
     ['directory-search-clear-'+adapter,lane(engine,[{
       ...run('ui-directory-search-clear-profiles.spec.ts',undefined,{QA_V3_DIRECTORY_SEARCH_CLEAR_ADAPTER:adapter},'off'),
-      requiredPngs:['no-match','restored'].map(stage=>`qa-artifacts/ui-after/directory-search-clear-${adapter}-${stage}.png`),
+      requiredPngs:['no-match','restored','true-empty-de','true-empty-ar','query-empty-ar','office-only-de','office-only-ar'].map(stage=>`qa-artifacts/ui-after/directory-search-clear-${adapter}-${stage}.png`),
     }],{trace:'off'})],
     ['calendar-localized-close-'+adapter,lane(engine,[{
       ...run('ui-calendar-localized-close-profiles.spec.ts',undefined,{QA_V3_CALENDAR_LOCALIZED_CLOSE_ADAPTER:adapter},'off'),

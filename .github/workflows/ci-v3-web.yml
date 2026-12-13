@@ -347,6 +347,7 @@ jobs:
               V3_WEB_INBOX_SEARCH_CLEAR_WI_WD) MODE=inbox-search-clear-wi-wd ;;
               V3_WEB_CLASS_ROLLOVER_DIRTY_RETEST) MODE=class-rollover-dirty-retest ;;
               V3_WEB_CLASS_TEACHER_DIRTY_RETEST) MODE=class-teacher-dirty-retest ;;
+              V3_WEB_DIRECTORY_EMPTY_EXACT) MODE=directory-empty-exact ;;
               V3_WEB_DIRECTORY_AND_CALENDAR_SCOPED_PILOTS) MODE=directory-and-calendar-scoped-pilots ;;
               V3_WEB_INBOX_AXIS_LOCK_PILOT) MODE=inbox-axis-lock-pilot ;;
               V3_WEB_NOTICE_DEEPLINK_PILOT) MODE=notice-deeplink-pilot ;;
@@ -607,6 +608,7 @@ jobs:
             class-teacher-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("class-teacher-dirty-exit-"))]} | select(.include|length==3)') ;;
             inbox-search-clear-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-search-clear-android")]} | select(.include|length==1)') ;;
             inbox-search-clear-wi-wd) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-search-clear-ios" or .lane=="inbox-search-clear-web")]} | select(.include|length==2)') ;;
+            directory-empty-exact) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("directory-search-clear-"))]} | select(.include|length==3)') ;;
             directory-and-calendar-scoped-pilots) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="directory-search-clear-android" or .lane=="calendar-localized-close-android")]} | select(.include|length==2)') ;;
             inbox-axis-lock-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-axis-lock-android")]} | select(.include|length==1)') ;;
             inbox-real-focus-pilot) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="inbox-real-focus-android")]} | select(.include|length==1)') ;;

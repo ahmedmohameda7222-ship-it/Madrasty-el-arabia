@@ -788,7 +788,7 @@ test('actual Directory search and bilingual Calendar Close use independent exact
     assert.equal(calendar.engine,engine);
     assert.equal(directory.specs[0].file,'ui-directory-search-clear-profiles.spec.ts');
     assert.equal(calendar.specs[0].file,'ui-calendar-localized-close-profiles.spec.ts');
-    assert.equal(directory.specs[0].requiredPngs.length,2);
+    assert.deepEqual(directory.specs[0].requiredPngs,['no-match','restored','true-empty-de','true-empty-ar','query-empty-ar','office-only-de','office-only-ar'].map(stage=>`qa-artifacts/ui-after/directory-search-clear-${adapter}-${stage}.png`));
     assert.equal(calendar.specs[0].requiredPngs.length,3);
   }
 });
