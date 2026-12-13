@@ -48,7 +48,8 @@
     "exact-badges-and-header-scope-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-exact-count-and-header-scope-closure-t01-08",
     "partial-first-timetable-and-empty-owners": "docs/execution/v3-acceptance-continuation.md#partial-first-timetable-and-empty-owner-closure",
     "partial-first-native-theme-and-holds": "docs/execution/v3-acceptance-continuation.md#partial-first-native-theme-and-financial-hold-witnesses",
-    "receipt-financial-import-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-financial-and-import-action-closure-t06-10"
+    "receipt-financial-import-five-profiles": "docs/execution/v3-acceptance-continuation.md#observed-financial-and-import-action-closure-t06-10",
+    "calendar-navigation-actual-edge-targets": "docs/execution/v3-acceptance-continuation.md#observed-calendar-navigation-edge-target-closure-t02-01"
   },
   "externallyBlocked": {
     "UI-T03-08": "docs/execution/v3-physical-device-checklist.md",
@@ -85,7 +86,8 @@
     "UI-T01-08": "exact-badges-and-header-scope-five-profiles",
     "UI-T09-08": "partial-first-timetable-and-empty-owners",
     "UI-T10-06": "partial-first-timetable-and-empty-owners",
-    "UI-T06-10": "receipt-financial-import-five-profiles"
+    "UI-T06-10": "receipt-financial-import-five-profiles",
+    "UI-T02-01": "calendar-navigation-actual-edge-targets"
   },
   "partial": {
     "UI-T02-09": "legacy-evidence-reuse-2345",
@@ -93,7 +95,6 @@
     "UI-T09-07": "legacy-evidence-reuse-2345",
     "UI-T09-14": "verified-family-finance-empty-states",
     "UI-T01-07": "visual-existing-first-round",
-    "UI-T02-01": "visual-existing-first-round",
     "UI-T03-05": "visual-existing-first-round",
     "UI-T03-06": "visual-existing-first-round",
     "UI-T03-07": "visual-existing-first-round",

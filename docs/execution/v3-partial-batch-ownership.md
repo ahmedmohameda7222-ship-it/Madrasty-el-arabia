@@ -1,6 +1,6 @@
 # PR 51 partial-case batch ownership
 
-This is a routing index of the 47 remaining partial cases, not a result promotion. All rows retain the complete frozen case, additional consumer bindings, applicable variants, and Final requirements. Batch 1 and Batch 2 completed; verified intake is in the continuation ledger. Each wave shares owner or actual condition, and already confirmed artifacts are reused only within their verified scope. The 49 unreconciled and 2 actual-device cases remain separate.
+This is a routing index of the 46 remaining partial cases, not a result promotion. All rows retain the complete frozen case, additional consumer bindings, applicable variants, and Final requirements. Batch 1 and Batch 2 completed; verified intake is in the continuation ledger. Each wave shares owner or actual condition, and already confirmed artifacts are reused only within their verified scope. The 49 unreconciled and 2 actual-device cases remain separate.
 
 ## appearance-theme-type-reflow
 
@@ -35,7 +35,6 @@ This is a routing index of the 47 remaining partial cases, not a result promotio
 
 | Frozen case | Owner IDs (primary) | Required outcome |
 | --- | --- | --- |
-| UI-T02-01 — Month arrows and close hit targets | WF-061, CS-009, AK-071 | 44x44 CSS px iOS/48x48dp Android; related gap 8; correct neighbor never fires |
 | UI-T02-08 — Button hierarchy and states | CS-003, AK-084, WF-042, AK-049 | Primary min50/48, secondary min48, only one visual primary per group; destructive semantic style and existing confirmation; disabled no action |
 | UI-T02-09 — Sibling row and trailing action isolation | WF-066, AK-073, WF-026, AK-035 | No nested interactive element or ambiguous expanded touch region; exact intended handler once |
 | UI-T02-10 — Full inventory target sweep | WU-013, AK-088, CS-003 | Every visible interactive control meets target except documented D12/dense exceptions, no overlapping hits, all exceptions listed with alternatives |
@@ -85,9 +84,9 @@ This is a routing index of the 47 remaining partial cases, not a result promotio
 - Batch 2: 555a1b43 / 49057804586 — held actual final Import and revised Invoice issue, both compact widths. 4 exact passes; mapped shared final response holds, T06-10 closed after independent historical receipt and additional owner reconciliation.
 - T01-08 closed using 15 independently checked prior artifacts; no duplicate runtime jobs. Full Final remains separately pending.
 
-## Next cohorts (remaining 47 partial cases)
+## Next cohorts (remaining 46 partial cases)
 - A — appearance/theme/type/reflow and shell/scope/scroll (19): existing shared owners; confirm P1-01 state pairs and theme startup, plus remaining header/mode/pane and scale requirements.
-- B — action-feedback/editor and financial-domain/numeric (18): isolate the 7 payment REDs in one bounded test-only wave, then shared remaining busy/focus/target/receipt/numeric owners. Reuse 4 passing final holds.
+- B — action-feedback/editor and financial-domain/numeric (17): isolate the 7 payment REDs in one bounded test-only wave, then shared remaining busy/focus/target/receipt/numeric owners. Reuse 4 passing final holds.
 - C — async-data owners and motion/comms/review (10): remaining verified-data refresh/Profile, reduced motion/gestures/performance and independent review. Combine compatible missing witnesses with A/B whenever scope permits. No new claim from these routing counts.
 
 - Active bounded B-subwave: V3_ANDROID_BATCH_PAYMENT_RENDERING_REDS — exactly seven still-unqualified Basic Payment width/locale/font variants; new strict real paragraph/raster and idle viewport recovery. No green sibling replay; wait for actual hosted results before closure.
@@ -97,3 +96,5 @@ This is a routing index of the 47 remaining partial cases, not a result promotio
 - Owner-directed deferral: 1329f1c/49061274361 finished 5/6 green; 7/8 Basic Payment profiles have passing runtime results overall. Stop isolated A390 DE200 Payment retests (150913800557/16653874170, idle display assertion). Keep T05-01 partial, tests and Final gate intact. Switch active priority to independent cohorts A/C and remaining B owners; do not make this one lane a prerequisite for their execution. See continuation ledger for exact scope and owner ruling.
 
 - Independent intake: signed direct Roster replacement (3 profiles), Staff type (WI/WD), Guardian invoice type and actual trusted Chat URL/photo (3 each), Native Staff field-purpose (2) and Native Account dialog crops (2) independently recovered and mapped; remaining additional consumer assertions are explicitly not inferred. Start separate V3_WEB_CALENDAR_NAV_TARGETS, 3 exact locked signed Web lanes for UI-T02-01 (both locales, 320 plus standard width, genuine edges, no writes). No Payment retest.
+
+- 73db771/49063594617: all three exact Calendar navigation target jobs passed; independently validated 24 PNG hashes, 12 locale/width samples and measured 44/48 minimum targets, 8 gap, intended edge transitions, localized Close and zero writes. T02-01 branch-closed; 33/130 including G1 fallback, 46 partial. Close control stretches with the header at narrow widths; this is a separate observed visual polish issue, not a failed minimum-target predicate. No Final admission.
