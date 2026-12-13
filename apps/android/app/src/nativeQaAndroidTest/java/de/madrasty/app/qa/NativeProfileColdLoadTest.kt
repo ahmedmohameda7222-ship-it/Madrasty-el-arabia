@@ -27,6 +27,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import kotlin.math.roundToInt
 
 class NativeProfileColdLoadTest {
     @get:Rule val compose=createComposeRule()
@@ -55,7 +56,40 @@ class NativeProfileColdLoadTest {
         }
         fun tap(tag:String)=one(hasTestTag(tag)).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
         fun bounds(rect:Rect)=org.json.JSONArray(listOf(rect.left,rect.top,rect.right,rect.bottom))
-        fun capture(stage:String){
+        // The authorized held PNG must contain an actual painted 80dp circular reserve.
+        // Sample the real window pixels, not a test tag or a fabricated identity.
+        fun coldAvatarBounds(frame:Bitmap,headerBottom:Float):Rect {
+            val density=context.resources.displayMetrics.density
+            val diameter=(80*density).roundToInt()
+            val centerX=(56*density).roundToInt()
+            val tolerance=density.roundToInt().coerceAtLeast(1)
+            val tone=0xffedf2ef.toInt() // Existing light surfaceVariant token, fixed by this DE fixture.
+            fun painted(x:Int,y:Int)=x in 0 until frame.width&&y in 0 until frame.height&&frame.getPixel(x,y)==tone
+            val start=headerBottom.roundToInt().coerceAtLeast(0)
+            val end=(start+(220*density).roundToInt()).coerceAtMost(frame.height)
+            var top=start
+            while(top<end){
+                if(!painted(centerX,top)){top++;continue}
+                var bottom=top+1
+                while(bottom<end&&painted(centerX,bottom))bottom++
+                if(kotlin.math.abs(bottom-top-diameter)<=tolerance){
+                    val middle=(top+bottom)/2
+                    var left=centerX
+                    var right=centerX+1
+                    while(painted(left-1,middle))left--
+                    while(painted(right,middle))right++
+                    if(kotlin.math.abs(right-left-diameter)<=tolerance&&
+                        kotlin.math.abs(left-(16*density).roundToInt())<=tolerance&&
+                        !painted(left+2,top+2)&&!painted(right-3,top+2)&&
+                        !painted(left+2,bottom-3)&&!painted(right-3,bottom-3)){
+                        return Rect(left.toFloat(),top.toFloat(),right.toFloat(),bottom.toFloat())
+                    }
+                }
+                top=bottom
+            }
+            throw AssertionError("Actual held Profile frame lacks the leading circular 80dp avatar reserve")
+        }
+        fun capture(stage:String,headerBottom:Float?=null):Rect?{
             compose.waitForIdle()
             inst.waitForIdleSync()
             val frame=requireNotNull(inst.uiAutomation.takeScreenshot())
@@ -69,6 +103,7 @@ class NativeProfileColdLoadTest {
             try{
                 requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(frame.compress(Bitmap.CompressFormat.PNG,100,it))}
                 resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+                return headerBottom?.let{coldAvatarBounds(frame,it)}
             }finally{frame.recycle()}
         }
         var stage="mount"
@@ -100,7 +135,7 @@ class NativeProfileColdLoadTest {
             compose.onAllNodes(hasText(email,substring=true)).assertCountEquals(0)
             for(text in listOf("Meine Daten","Geburtsdatum","Handynummer"))
                 compose.onAllNodes(hasText(text,substring=false)).assertCountEquals(0)
-            capture("held")
+            val coldAvatar=requireNotNull(capture("held",header.bottom))
             assertFalse(mark("delivered").exists())
             val frameAt=SystemClock.elapsedRealtime()
             mark("release").writeText("release")
@@ -114,7 +149,7 @@ class NativeProfileColdLoadTest {
             mark("observation").writeText(JSONObject().put("noIdentityOrFactsBeforeRelease",true)
                 .put("sameAuthorizedIdentityAfterRelease",true).put("coldCaptureAfterOpenerMs",frameAt-opened)
                 .put("coldCaptureAfterUpstreamReadyMs",frameAt-upstreamReady)
-                .put("header",bounds(header)).put("readyIdentity",bounds(identity)).put("readyFacts",bounds(facts))
+                .put("header",bounds(header)).put("coldAvatar",bounds(coldAvatar)).put("readyIdentity",bounds(identity)).put("readyFacts",bounds(facts))
                 .put("density",context.resources.displayMetrics.density.toDouble()).toString())
         }catch(failure:Throwable){
             android.util.Log.e("MadrastyNativeQA","Own Profile cold stage=$stage")
