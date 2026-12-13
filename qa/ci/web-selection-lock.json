@@ -1375,5 +1375,14 @@
   ],
   "sibling-action-family-web": [
     "308e770c41ea73c197d2691b81f077ca138be8f97df1473809d7f092beb14153"
+  ],
+  "adaptive-thread-pane-ios": [
+    "4d0c7784d863aefb2c6dd7bd3b81df89e921ca851837f87acab5e03b4208afa5"
+  ],
+  "adaptive-thread-pane-android": [
+    "d3d647d7bd2c9fede01fe28fbf1038f6297638378a486b8a18a9e7eea2711f73"
+  ],
+  "adaptive-thread-pane-web": [
+    "d3d647d7bd2c9fede01fe28fbf1038f6297638378a486b8a18a9e7eea2711f73"
   ]
 }
