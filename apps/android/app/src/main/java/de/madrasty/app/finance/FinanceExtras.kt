@@ -67,7 +67,7 @@ internal fun FinancePdfButton(model:IdentityViewModel,kind:String,id:String,numb
     val download={message=null;busy=true;save.launch(number.replace(Regex("[^A-Za-z0-9_.-]"),"_")+".pdf")}
     SchoolButton(
         label=stringResource(if(grouped) R.string.parent_invoice_pdf else R.string.finance_pdf),
-        onClick=download,modifier=if(grouped) Modifier.fillMaxWidth() else Modifier,busy=busy,
+        onClick=download,modifier=if(grouped) Modifier.fillMaxWidth() else Modifier,busy=busy,reserveBusy=true,
     )
     message?.let{Text(stringResource(it))}
 }

@@ -2,6 +2,7 @@ package de.madrasty.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +50,13 @@ private val dark = darkColorScheme(
     error = Color(0xFFFFB4AB), onError = Color(0xFF481E22),
     errorContainer = Color(0xFF481E22), onErrorContainer = Color(0xFFFFB4AB),
 )
+
+/** Frozen semantic disabled roles are not exposed by Material ColorScheme. */
+internal val ColorScheme.schoolDisabledContainer: Color
+    get() = if (background == dark.background) Color(0xFF303033) else Color(0xFFE2E4E6)
+
+internal val ColorScheme.schoolOnDisabled: Color
+    get() = if (background == dark.background) Color(0xFFA1A1AA) else Color(0xFF62636C)
 
 private fun schoolTypography(arabic: Boolean) = Typography().let { base ->
     base.copy(

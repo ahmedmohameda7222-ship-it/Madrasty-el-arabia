@@ -75,6 +75,7 @@ internal fun SchoolButton(
     val hitTarget = modifier.heightIn(min = 48.dp)
     val semantics = if (busy) Modifier.semantics { stateDescription = pending } else Modifier
     val interactive = enabled && !busy
+    val palette = MaterialTheme.colorScheme
     val content: @Composable () -> Unit = {
         if (reserveBusy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(20.dp).clearAndSetSemantics {}) {
@@ -84,13 +85,27 @@ internal fun SchoolButton(
         } else Text(label)
     }
     when (variant) {
-        SchoolButtonVariant.Primary -> Button(onClick, hitTarget.then(semantics), enabled = interactive) { content() }
-        SchoolButtonVariant.Secondary -> FilledTonalButton(onClick, hitTarget.then(semantics), enabled = interactive) { content() }
+        SchoolButtonVariant.Primary -> Button(
+            onClick, hitTarget.then(semantics), enabled = interactive,
+            colors = ButtonDefaults.buttonColors(
+                disabledContainerColor = palette.schoolDisabledContainer,
+                disabledContentColor = palette.schoolOnDisabled,
+            ),
+        ) { content() }
+        SchoolButtonVariant.Secondary -> FilledTonalButton(
+            onClick, hitTarget.then(semantics), enabled = interactive,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                disabledContainerColor = palette.schoolDisabledContainer,
+                disabledContentColor = palette.schoolOnDisabled,
+            ),
+        ) { content() }
         SchoolButtonVariant.Destructive -> Button(
             onClick, hitTarget.then(semantics), enabled = interactive,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                disabledContainerColor = palette.schoolDisabledContainer,
+                disabledContentColor = palette.schoolOnDisabled,
             ),
         ) { content() }
     }
