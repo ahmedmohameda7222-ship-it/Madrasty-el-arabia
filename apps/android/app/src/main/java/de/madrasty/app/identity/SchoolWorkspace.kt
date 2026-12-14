@@ -15,6 +15,7 @@ import de.madrasty.app.ui.SchoolNavigationBar
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -603,8 +605,10 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     val page=if(session.actor.persona==Persona.Admin && requestedPage.isLegacyAcademicPage())WorkspacePage.AcademicMonitor else requestedPage
     if(!rights.allows(page)){
         BackHandler(onBack=state::back)
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)) {
-            AsyncSurface<Unit>(AsyncState.Forbidden(state::back)) {}
+        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+                AsyncSurface<Unit>(AsyncState.Forbidden(state::back), standaloneRecovery = true) {}
+            }
         }
         return
     }
@@ -704,13 +708,15 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
         is WorkspacePage.ResourceUnavailable -> {
             BackHandler(onBack=state::back)
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)){
-                val retry=page.retry
-                val surface=if(retry==null)AsyncState.Forbidden(state::back) else AsyncState.Error(retry={
-                    state.back()
-                    model.routeSchoolResource(retry)
-                })
-                AsyncSurface(surface){}
+            Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+                    val retry=page.retry
+                    val surface=if(retry==null)AsyncState.Forbidden(state::back) else AsyncState.Error(retry={
+                        state.back()
+                        model.routeSchoolResource(retry)
+                    })
+                    AsyncSurface(surface, standaloneRecovery = true){}
+                }
             }
         }
         is WorkspacePage.Notifications -> NotificationCenter(model,page.notice,state::openNoticeTarget,

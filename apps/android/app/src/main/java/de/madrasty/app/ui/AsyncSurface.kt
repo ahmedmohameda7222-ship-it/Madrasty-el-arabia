@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
@@ -69,7 +70,7 @@ internal fun SkeletonRegion(shape: SkeletonShape, content: @Composable () -> Uni
 }
 
 @Composable
-fun <T> AsyncSurface(state: AsyncState<T>, shape: SkeletonShape? = null, content: @Composable (T) -> Unit) {
+fun <T> AsyncSurface(state: AsyncState<T>, shape: SkeletonShape? = null, standaloneRecovery: Boolean = false, content: @Composable (T) -> Unit) {
     when (state) {
         is AsyncState.InitialLoading -> ColdLoad(shape ?: state.shape.takeUnless { it == SkeletonShape.Generic } ?: LocalSkeletonShape.current)
         is AsyncState.Ready -> Unit
@@ -80,6 +81,7 @@ fun <T> AsyncSurface(state: AsyncState<T>, shape: SkeletonShape? = null, content
         )
         is AsyncState.Error -> Notice(
             state.message ?: stringResource(R.string.generic_error), stringResource(R.string.retry), state.retry,
+            standaloneRecovery = standaloneRecovery,
         )
         is AsyncState.Offline -> Notice(stringResource(R.string.offline), stringResource(R.string.retry), state.retry)
         is AsyncState.Stale -> {
@@ -99,7 +101,7 @@ fun <T> AsyncSurface(state: AsyncState<T>, shape: SkeletonShape? = null, content
         is AsyncState.Forbidden -> {
             val focus = remember { FocusRequester() }
             Notice(stringResource(R.string.forbidden), stringResource(R.string.back),
-                state.returnToAllowed, Modifier.focusRequester(focus).focusable())
+                state.returnToAllowed, Modifier.focusRequester(focus).focusable(), standaloneRecovery = standaloneRecovery)
             LaunchedEffect(focus) { focus.requestFocus() }
         }
     }
@@ -235,11 +237,19 @@ private fun DelayedRefresh(confirmedAt: String?) {
 }
 
 @Composable
-internal fun Notice(message: String, actionLabel: String? = null, action: (() -> Unit)? = null, modifier: Modifier = Modifier) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Column(Modifier.padding(16.dp)) {
-            Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            if (actionLabel != null && action != null) TextButton(onClick = action) { Text(actionLabel) }
+internal fun Notice(message: String, actionLabel: String? = null, action: (() -> Unit)? = null, modifier: Modifier = Modifier, standaloneRecovery: Boolean = false) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        color = if (standaloneRecovery) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant) {
+        Column(Modifier.padding(16.dp), verticalArrangement = if (standaloneRecovery) Arrangement.spacedBy(12.dp) else Arrangement.Top) {
+            if (standaloneRecovery) {
+                Text(message, Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.headlineMedium)
+                if (actionLabel != null && action != null) SchoolButton(actionLabel, action,
+                    modifier = Modifier.fillMaxWidth(), variant = SchoolButtonVariant.Primary)
+            } else {
+                Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                if (actionLabel != null && action != null) TextButton(onClick = action) { Text(actionLabel) }
+            }
         }
     }
 }
