@@ -19,6 +19,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -73,6 +74,7 @@ internal fun SchoolButton(
 ) {
     val pending = busyLabel ?: stringResource(R.string.pending)
     val hitTarget = modifier.heightIn(min = 48.dp)
+    val contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     val semantics = if (busy) Modifier.semantics { stateDescription = pending } else Modifier
     val interactive = enabled && !busy
     val palette = MaterialTheme.colorScheme
@@ -87,6 +89,7 @@ internal fun SchoolButton(
     when (variant) {
         SchoolButtonVariant.Primary -> Button(
             onClick, hitTarget.then(semantics), enabled = interactive,
+            contentPadding = contentPadding,
             colors = ButtonDefaults.buttonColors(
                 disabledContainerColor = palette.schoolDisabledContainer,
                 disabledContentColor = palette.schoolOnDisabled,
@@ -94,6 +97,7 @@ internal fun SchoolButton(
         ) { content() }
         SchoolButtonVariant.Secondary -> FilledTonalButton(
             onClick, hitTarget.then(semantics), enabled = interactive,
+            contentPadding = contentPadding,
             colors = ButtonDefaults.filledTonalButtonColors(
                 disabledContainerColor = palette.schoolDisabledContainer,
                 disabledContentColor = palette.schoolOnDisabled,
@@ -101,6 +105,7 @@ internal fun SchoolButton(
         ) { content() }
         SchoolButtonVariant.Destructive -> Button(
             onClick, hitTarget.then(semantics), enabled = interactive,
+            contentPadding = contentPadding,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
