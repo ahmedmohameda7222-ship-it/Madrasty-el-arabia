@@ -4,12 +4,12 @@ import {
 import {offlineLocale,offlineHome} from "./recovery.mjs";
 
 const copy={
-  ar:{school:"مدرستي العربية",retry:"إعادة المحاولة",home:"الصفحة الرئيسية",title:"مسودات الحضور على الجهاز",offline:"النسخة المحفوظة على الجهاز للاستخدام بدون اتصال.",empty:"فيه اتصال مطلوب قبل عرض أي كشف محفوظ.",
+  ar:{loading:"جارٍ التحميل",stillLoading:"جارٍ تحميل البيانات",refreshing:"جارٍ التحديث",pending:"جارٍ الحفظ",loadError:"تعذّر تحميل البيانات",school:"مدرستي العربية",retry:"إعادة المحاولة",home:"الصفحة الرئيسية",title:"مسودات الحضور على الجهاز",offline:"النسخة المحفوظة على الجهاز للاستخدام بدون اتصال.",empty:"فيه اتصال مطلوب قبل عرض أي كشف محفوظ.",
     last:"آخر تأكيد من المدرسة",back:"رجوع",unsent:"تعديلات غير مُرسلة",reason:"سبب الغياب",kept:"المسودة محفوظة على الجهاز.",
     error:"تعذّر حفظ المسودة على هذا الجهاز.",lock:"إزالة المسودات من الجهاز",warning:"إزالة المسودات والتسجيل المحفوظ من هذا الجهاز؟",
     reconnect:"افتح النسخة المتصلة",locked:"الحالة مقفولة",readonly:"الكشف للعرض فقط.",arrival:"حضور فعلي مؤكد.",
     marks:{"":"بدون تسجيل",present:"حاضر",late:"متأخر",absent_unexcused:"غائب بدون عذر",absent_excused:"غائب بعذر"}},
-  de:{school:"Madrasty El Arabia",retry:"Erneut versuchen",home:"Zur Startseite",title:"Anwesenheitsentwürfe auf dem Gerät",offline:"Auf diesem Gerät gespeicherte Daten für die Nutzung ohne Verbindung.",empty:"Vor dem Anzeigen gespeicherter Listen ist eine Verbindung erforderlich.",
+  de:{loading:"Wird geladen",stillLoading:"Daten werden weiterhin geladen",refreshing:"Wird aktualisiert",pending:"Wird gespeichert",loadError:"Daten konnten nicht geladen werden",school:"Madrasty El Arabia",retry:"Erneut versuchen",home:"Zur Startseite",title:"Anwesenheitsentwürfe auf dem Gerät",offline:"Auf diesem Gerät gespeicherte Daten für die Nutzung ohne Verbindung.",empty:"Vor dem Anzeigen gespeicherter Listen ist eine Verbindung erforderlich.",
     last:"Zuletzt von der Schule bestätigt",back:"Zurück",unsent:"Ungesendete Änderungen",reason:"Grund der Abwesenheit",kept:"Der Entwurf wurde auf dem Gerät gespeichert.",
     error:"Der Entwurf konnte auf diesem Gerät nicht gespeichert werden.",lock:"Entwürfe vom Gerät entfernen",warning:"Entwürfe und gespeicherte Anwesenheit von diesem Gerät entfernen?",
     reconnect:"Verbundene Ansicht öffnen",locked:"Status gesperrt",readonly:"Die Liste kann nur gelesen werden.",arrival:"Ankunft bestätigt.",
@@ -24,21 +24,39 @@ let expiration;
 let saveTail=Promise.resolve();
 let generation=0;
 let leaving=false;
+let locking=false;
+let currentLock=null;
 
 function node(tag,value){
   const element=document.createElement(tag);
   if(value!==undefined)element.textContent=String(value);
   return element;
 }
-function button(value,action){
-  const control=node("button",value);control.type="button";control.addEventListener("click",action);return control;
+function button(value,action,busyCapable=false){
+  const control=node("button",value);control.type="button";
+  if(busyCapable){
+    control.dataset.busyCapable="true";
+    const spinner=node("span");spinner.className="offline-action-spinner";spinner.setAttribute("aria-hidden","true");
+    const label=node("span",value);label.className="offline-action-label";
+    control.replaceChildren(spinner,label);
+  }
+  control.addEventListener("click",event=>{if(control.getAttribute("aria-busy")!=="true")action(event);});
+  return control;
+}
+function actionLabel(control,value){control.querySelector(".offline-action-label").textContent=value;}
+function actionBusy(control,busy,announce=true){
+  if(!control)return;
+  control.setAttribute("aria-busy",String(busy));
+  if(busy)control.setAttribute("aria-disabled","true");
+  else control.removeAttribute("aria-disabled");
+  if(announce)actionStatus.textContent=busy?copy[renderedLocale].loading:"";
 }
 // Keep navigation controls attached while authorization/drafts refresh asynchronously.
 // Replacing a pressed button during pageshow/visibilitychange can consume the click.
 let renderedLocale=offlineLocale(document.cookie,location.pathname);
 const initialCopy=copy[renderedLocale];
-const title=node("h1",initialCopy.title),description=node("p",initialCopy.offline),retryControl=button(initialCopy.retry,reconnect);
-const homeControl=button(initialCopy.home,()=>leave(()=>location.replace(offlineHome(renderedLocale))));
+const title=node("h1",initialCopy.title),description=node("p",initialCopy.offline),retryControl=button(initialCopy.retry,reconnect,true);
+const homeControl=button(initialCopy.home,()=>leave(()=>location.replace(offlineHome(renderedLocale)),homeControl),true);
 retryControl.className="offline-primary";
 homeControl.className="offline-secondary";
 document.documentElement.lang=renderedLocale;
@@ -50,12 +68,15 @@ content.className="offline-action-content";
 const actions=node("div");
 actions.className="offline-actions";
 actions.append(retryControl,homeControl);
-container.replaceChildren(title,description,actions,content);
-function leave(navigate){
+const loadStatus=node("p");loadStatus.className="offline-load-status";loadStatus.setAttribute("role","status");loadStatus.dataset.slow="false";
+const actionStatus=node("p");actionStatus.className="offline-action-status";actionStatus.setAttribute("role","status");
+container.replaceChildren(title,description,actions,loadStatus,actionStatus,content);
+function leave(navigate,control){
   // A queued reconnect must not overwrite an explicit Home navigation.
   if(leaving)return;
   leaving=true;
-  void saveTail.finally(navigate);
+  actionBusy(control,true);
+  void saveTail.finally(()=>{try{navigate();}finally{actionBusy(control,false);}});
 }
 function pathFor(scope,slot){
   const [type,id,date]=slot.split("/");
@@ -103,15 +124,38 @@ async function stillAuthorized(scope,slot){
 }
 function save(scope,slot,record,status,text){
   const snapshot=structuredClone(record);
-  saveTail=saveTail.catch(()=>{}).then(async()=>{
-    const ok=await writeAttendanceVault(scope,slot,snapshot);
+  const version=String(Number(status.dataset.saveVersion||0)+1);
+  status.dataset.saveVersion=version;
+  status.textContent=text.pending;status.dataset.result="pending";
+  const showResult=ok=>{
+    if(status.dataset.saveVersion!==version)return;
     status.textContent=ok?text.kept:text.error;
     status.dataset.result=ok?"success":"error";
-  }).catch(()=>{status.textContent=text.error;status.dataset.result="error";});
+  };
+  saveTail=saveTail.catch(()=>{}).then(async()=>{
+    const ok=await writeAttendanceVault(scope,slot,snapshot);
+    showResult(ok);
+  }).catch(()=>{showResult(false);});
 }
 
 async function render(){
   const version=++generation;
+  const started=performance.now();
+  const refresh=content.hasChildNodes();
+  content.setAttribute("aria-busy","true");
+  loadStatus.dataset.slow="false";
+  loadStatus.textContent=copy[renderedLocale][refresh?"refreshing":"loading"];
+  function showPending(){
+    if(version!==generation||leaving||performance.now()-started<180)return;
+    retryControl.dataset.refreshing="true";
+    if(!content.hasChildNodes())content.dataset.pendingShape=selected?"detail":"list";
+  }
+  const reveal=setTimeout(showPending,180);
+  const slow=setTimeout(()=>{
+    if(version!==generation||leaving)return;
+    loadStatus.dataset.slow="true";loadStatus.textContent=copy[renderedLocale].stillLoading;
+  },2500);
+  try{
   const found=await activeAttendanceScope(undefined).catch(()=>null);
   if(version!==generation||leaving)return;
   workspace=found;
@@ -125,9 +169,12 @@ async function render(){
   renderedLocale=locale;
   title.textContent=text.title;
   description.textContent=text.offline;
-  retryControl.textContent=text.retry;
-  homeControl.textContent=text.home;
+  actionLabel(retryControl,text.retry);
+  actionLabel(homeControl,text.home);
+  loadStatus.textContent=loadStatus.dataset.slow==="true"?text.stillLoading:text[refresh?"refreshing":"loading"];
+  // Do not retain private record DOM past the existing scope/record revalidation boundary.
   content.replaceChildren();
+  showPending();
   armExpiration(scope);
   if(!scope){selected=null;content.append(node("p",text.empty));return;}
 
@@ -214,26 +261,46 @@ async function render(){
     }
   }
   const lock=button(text.lock,async()=>{
-    if(!window.confirm(text.warning))return;
-    await saveTail.catch(()=>{});
-    await clearAttendanceVault();
-    selected=null;
-    await render();
-  });
+    if(locking||!window.confirm(text.warning))return;
+    locking=true;actionBusy(lock,true);
+    try{
+      await saveTail.catch(()=>{});
+      await clearAttendanceVault();
+      selected=null;
+      await render();
+    }finally{
+      locking=false;actionBusy(lock,false);
+      if(currentLock!==lock)actionBusy(currentLock,false,false);
+    }
+  },true);
   lock.className="offline-destructive";
+  currentLock=lock;actionBusy(lock,locking,false);
   content.append(lock);
+  }catch(error){
+    if(version===generation&&!leaving){
+      const alert=node("p",copy[renderedLocale].loadError);
+      alert.setAttribute("role","alert");alert.className="offline-save-status";alert.dataset.result="error";
+      content.replaceChildren(alert);
+    }
+  }finally{
+    clearTimeout(reveal);clearTimeout(slow);
+    if(version===generation){
+      delete content.dataset.pendingShape;delete retryControl.dataset.refreshing;
+      content.setAttribute("aria-busy","false");loadStatus.dataset.slow="false";loadStatus.textContent="";
+    }
+  }
 }
 
-function reconnect(){
+function reconnect(event){
   const route=workspace&&selected?pathFor(workspace,selected):null;
   leave(()=>{
     if(route)location.replace(route);
     else if(location.pathname==="/offline/attendance.html")location.replace(offlineHome(offlineLocale(document.cookie,location.pathname,workspace?.locale)));
     else location.reload();
-  });
+  },event?.currentTarget===retryControl?retryControl:undefined);
 }
 window.addEventListener("online",reconnect);
-window.addEventListener("pageshow",event=>{if(event.persisted)leaving=false;void render();});
+window.addEventListener("pageshow",event=>{if(event.persisted){leaving=false;actionBusy(retryControl,false);actionBusy(homeControl,false);}void render();});
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible")void render();
 });
