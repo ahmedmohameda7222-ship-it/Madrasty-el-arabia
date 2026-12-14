@@ -15,6 +15,8 @@ const copy={
     reconnect:"Verbundene Ansicht öffnen",locked:"Status gesperrt",readonly:"Die Liste kann nur gelesen werden.",arrival:"Ankunft bestätigt.",
     marks:{"":"Ohne Eintrag",present:"Anwesend",late:"Verspätet",absent_unexcused:"Unentschuldigt abwesend",absent_excused:"Entschuldigt abwesend"}},
 };
+const ua=navigator.userAgent;
+document.documentElement.dataset.platform=/Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)?"ios":"web";
 const container=document.getElementById("attendance-offline");
 let selected=null;
 let workspace=null;
@@ -33,9 +35,16 @@ function button(value,action){
 }
 // Keep navigation controls attached while authorization/drafts refresh asynchronously.
 // Replacing a pressed button during pageshow/visibilitychange can consume the click.
-const title=node("h1"),description=node("p"),retryControl=button("",reconnect);
 let renderedLocale=offlineLocale(document.cookie,location.pathname);
-const homeControl=button("",()=>leave(()=>location.replace(offlineHome(renderedLocale))));
+const initialCopy=copy[renderedLocale];
+const title=node("h1",initialCopy.title),description=node("p",initialCopy.offline),retryControl=button(initialCopy.retry,reconnect);
+const homeControl=button(initialCopy.home,()=>leave(()=>location.replace(offlineHome(renderedLocale))));
+retryControl.className="offline-primary";
+homeControl.className="offline-secondary";
+document.documentElement.lang=renderedLocale;
+document.documentElement.dir=renderedLocale==="ar"?"rtl":"ltr";
+const initialHeader=document.querySelector("header strong");
+if(initialHeader)initialHeader.textContent=initialCopy.school;
 const content=node("div");
 content.className="offline-action-content";
 const actions=node("div");
@@ -97,7 +106,8 @@ function save(scope,slot,record,status,text){
   saveTail=saveTail.catch(()=>{}).then(async()=>{
     const ok=await writeAttendanceVault(scope,slot,snapshot);
     status.textContent=ok?text.kept:text.error;
-  }).catch(()=>{status.textContent=text.error;});
+    status.dataset.result=ok?"success":"error";
+  }).catch(()=>{status.textContent=text.error;status.dataset.result="error";});
 }
 
 async function render(){
@@ -137,6 +147,7 @@ async function render(){
     last.append(confirmed);
     panel.append(last);
     const status=node("p");
+    status.className="offline-save-status";
     status.setAttribute("role","status");
     if(record.kind==="sheet"){
       if(record.readonly)panel.append(node("p",text.readonly));
@@ -192,18 +203,25 @@ async function render(){
   if(!records.some(({record})=>record))content.append(node("p",text.empty));
   for(const {key,record} of records){
     if(record){
-      const shape=button(recordTitle(record,locale)+" · "+record.schoolDate,()=>{selected=key;void render();});
+      const shape=button(undefined,()=>{selected=key;void render();});
       shape.className="offline-list-action";
+      const last=node("span",text.last+" · ");
+      const confirmed=node("time",new Date(record.confirmedAt).toLocaleString(locale));
+      confirmed.dateTime=record.confirmedAt;
+      last.append(confirmed);
+      shape.append(node("strong",recordTitle(record,locale)),node("bdi",record.schoolDate),last);
       content.append(shape);
     }
   }
-  content.append(button(text.lock,async()=>{
+  const lock=button(text.lock,async()=>{
     if(!window.confirm(text.warning))return;
     await saveTail.catch(()=>{});
     await clearAttendanceVault();
     selected=null;
     await render();
-  }));
+  });
+  lock.className="offline-destructive";
+  content.append(lock);
 }
 
 function reconnect(){
