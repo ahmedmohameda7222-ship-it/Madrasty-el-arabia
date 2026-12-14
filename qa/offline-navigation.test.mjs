@@ -44,15 +44,35 @@ test("API, non-navigation and mutation requests never return offline HTML",async
 });
 import {offlineLocale,offlineHome} from "../apps/web/public/offline/recovery.mjs";
 const attendanceSource=readFileSync(new URL("../apps/web/public/offline/attendance.mjs",import.meta.url),"utf8").replace(/import\s*\{[^}]*\}\s*from\s*"[^"]+";\s*/g,"");
-async function renderWithoutScope(){
-  const children=[], handlers=new Map(), transitions=[];
-  const root={replaceChildren(...nodes){children.splice(0,children.length,...nodes);},append(...nodes){children.push(...nodes);}};
-  const makeNode=tag=>({tag,textContent:"",children:[],addEventListener(name,fn){this[name]=fn;},replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);}});
-  const document={cookie:"madrasty-ui-locale=de",documentElement:{},getElementById:()=>root,querySelector:()=>null,createElement:makeNode,addEventListener(){}};
+async function renderWithoutScope({userAgent="Mozilla/5.0",maxTouchPoints=0}={}){
+  const handlers=new Map(), transitions=[];
+  // Model the DOM APIs used by the real offline document, including nested
+  // accessible button labels and attributes; never skip its actual handlers.
+  const makeNode=tag=>{
+    let value="";
+    const attributes=new Map();
+    const element={
+      tag,children:[],dataset:{},
+      get textContent(){return value+this.children.map(child=>child.textContent).join("");},
+      set textContent(text){value=String(text);this.children.splice(0);},
+      addEventListener(name,fn){this[name]=()=>fn({currentTarget:this});},
+      replaceChildren(...nodes){value="";this.children.splice(0,this.children.length,...nodes);},
+      append(...nodes){this.children.push(...nodes);},
+      hasChildNodes(){return this.children.length>0||value!=="";},
+      setAttribute(name,text){attributes.set(name,String(text));},
+      getAttribute(name){return attributes.get(name)??null;},
+      removeAttribute(name){attributes.delete(name);},
+      querySelector(selector){return descendantControls(this.children).find(child=>selector==="."+child.className)??null;},
+    };
+    return element;
+  };
+  const root=makeNode("main");
+  const document={cookie:"madrasty-ui-locale=de",documentElement:{dataset:{}},getElementById:()=>root,querySelector:()=>null,createElement:makeNode,addEventListener(){}};
   const location={pathname:"/ar/school/attendance",reload(){transitions.push("reload");},replace(path){transitions.push(path);}};
-  vm.runInNewContext(attendanceSource,{document,location,offlineLocale,offlineHome,activeAttendanceScope:async()=>null,window:{addEventListener:(name,fn)=>handlers.set(name,fn)},clearTimeout,setTimeout});
+  const navigator={userAgent,maxTouchPoints,onLine:false};
+  vm.runInNewContext(attendanceSource,{document,location,navigator,performance,offlineLocale,offlineHome,activeAttendanceScope:async()=>null,window:{addEventListener:(name,fn)=>handlers.set(name,fn)},clearTimeout,setTimeout});
   await new Promise(resolve=>setImmediate(resolve));
-  return {children,handlers,transitions,document};
+  return {children:root.children,handlers,transitions,document};
 }
 function descendantControls(nodes){
   return nodes.flatMap(node=>[node,...descendantControls(node.children??[])]);
@@ -66,6 +86,16 @@ test("empty attendance scope honors local language and provides retry and home",
   home.click();
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(ui.transitions,["/de/school/home"]);
+});
+test("offline attendance uses the existing Android and iPad presentation adapters",async()=>{
+  for(const [userAgent,maxTouchPoints,platform] of [["Android",0,"android"],["Macintosh",5,"ios"],["Macintosh",0,"web"]]){
+    const ui=await renderWithoutScope({userAgent,maxTouchPoints});
+    assert.equal(ui.document.documentElement.dataset.platform,platform);
+    const retry=descendantControls(ui.children).find(node=>node.tag==="button"&&node.textContent==="Erneut versuchen");
+    assert.ok(retry,"localized original retry label must survive the reserved spinner slot");
+    assert.equal(retry.children[0].getAttribute("aria-hidden"),"true");
+    assert.equal(retry.children[1].textContent,"Erneut versuchen");
+  }
 });
 test("online event retries attendance even without a selected draft",async()=>{
   const ui=await renderWithoutScope();

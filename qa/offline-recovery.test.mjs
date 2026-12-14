@@ -10,20 +10,28 @@ function memoryStorage(){
   const values=new Map();
   return {getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
 }
-function connection({online=false,storage=memoryStorage(),probe=async()=>true,wait=async()=>{}}={}){
+function connection({online=false,storage=memoryStorage(),probe=async()=>true,wait=async()=>{},userAgent="Mozilla/5.0",maxTouchPoints=0}={}){
   const handlers=new Map(),nodes=new Map(),attempts=[];
   const events={addEventListener:(name,fn)=>handlers.set(name,fn)};
-  const navigator={onLine:online};
+  const navigator={onLine:online,userAgent,maxTouchPoints};
   const location={pathname:"/de/school/home",reload:()=>attempts.push("reload"),replace:path=>attempts.push(path)};
-  const document={cookie:"madrasty-ui-locale=de",documentElement:{},getElementById(id){
+  const document={cookie:"madrasty-ui-locale=de",documentElement:{dataset:{}},getElementById(id){
     if(!nodes.has(id))nodes.set(id,{addEventListener:(name,fn)=>handlers.set(id+":"+name,fn)});
     return nodes.get(id);
   }};
   const installOfflineRecovery=reconnect=>recovery.installOfflineRecovery(reconnect,{events,isOnline:()=>navigator.onLine,storage:()=>storage,probe,wait});
   vm.runInNewContext(source,{...recovery,installOfflineRecovery,document,location,window:events,navigator});
-  return {attempts,fire(name){if(name==="online")navigator.onLine=true;if(name==="offline")navigator.onLine=false;handlers.get(name)?.();}};
+  return {attempts,document,fire(name){if(name==="online")navigator.onLine=true;if(name==="offline")navigator.onLine=false;handlers.get(name)?.();}};
 }
 
+test("offline connection selects presentation platform without changing the recovery route",async()=>{
+  for(const [userAgent,maxTouchPoints,platform] of [["Android",0,"android"],["iPhone",5,"ios"],["Macintosh",5,"ios"],["Macintosh",0,"web"]]){
+    const view=connection({userAgent,maxTouchPoints});
+    assert.equal(view.document.documentElement.dataset.platform,platform);
+    await settle();view.fire("connection-retry:click");
+    assert.deepEqual(view.attempts,["reload"]);
+  }
+});
 test("online recovery waits through a transient failed health read before retrying the protected document",async()=>{
   let probes=0,release;
   const view=connection({probe:async()=>++probes>=2,wait:()=>new Promise(resolve=>{release=resolve;})});
