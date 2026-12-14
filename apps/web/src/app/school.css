@@ -139,6 +139,10 @@
   --supporting-line: 1.4;
   --large-title-size: 2.125rem;
   --large-title-line: calc(41 / 34);
+  --row-title-size: 1.0625rem;
+  --row-title-line: calc(23 / 17);
+  --compact-title-size: 1.0625rem;
+  --compact-title-line: calc(23 / 17);
 }
 :root:lang(ar) { --supporting-line: 1.5; }
 body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 1.0625rem; line-height: calc(24 / 17); }
@@ -311,6 +315,10 @@ button, a, [role="button"] { touch-action: manipulation; }
   --supporting-line: calc(20 / 14);
   --large-title-size: 2rem;
   --large-title-line: calc(40 / 32);
+  --row-title-size: 1rem;
+  --row-title-line: 1.5;
+  --compact-title-size: 1.375rem;
+  --compact-title-line: calc(28 / 22);
 }
 .school-shell[data-platform="android"]:lang(ar) { --supporting-line: 1.5; }
 .school-shell[data-platform="android"] .group-row strong { font-size: 1rem; line-height: 1.5; }
@@ -560,8 +568,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-person-row { display:flex; gap:12px; align-items:center; text-align:start; inline-size:100%; min-block-size:64px; background:transparent; border:0; color:var(--ink); padding:10px 8px; font:inherit; }
 .comms-avatar { display:grid; place-items:center; flex:0 0 44px; block-size:44px; border-radius:50%; background:var(--selected-container); color:var(--on-selected-container); font-weight:650; }
 .comms-person-label { flex:1; min-inline-size:0; display:grid; gap:3px; overflow-wrap:anywhere; }
-.comms-person-label bdi { font-weight:650; }
-.comms-person-label small { font-size:.8rem; color:var(--muted); }
+.comms-person-label bdi { font-weight:600; }
+.comms-person-label small { font-size:var(--supporting-size); line-height:var(--supporting-line); font-weight:400; color:var(--muted); }
 .comms-person-row>svg { flex:0 0 24px; color:var(--primary); }
 @media(prefers-reduced-motion:no-preference){.comms-person-row,.comms-segments button{transition:background-color 140ms,transform 120ms}.comms-person-row:not(:disabled):active{background:var(--inset)}}
 
@@ -653,7 +661,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-thread-screen{padding:12px;min-inline-size:0}
 .comms-thread-toolbar{display:grid;grid-template-columns:44px 40px minmax(0,1fr) 44px;gap:8px;align-items:center;min-inline-size:0}
 .comms-thread-toolbar .comms-avatar{width:40px;height:40px;font-size:1rem}
-.comms-thread-toolbar h2{margin:0;font-size:1rem;line-height:1.3;overflow-wrap:anywhere}
+.comms-thread-toolbar h2{margin:0;font-size:var(--compact-title-size);line-height:var(--compact-title-line);font-weight:600;overflow-wrap:anywhere}
 .comms-thread-toolbar a{text-decoration:none}
 .comms-feed-toolbar{display:flex;align-items:center;gap:6px;min-inline-size:0}
 .comms-feed-toolbar h2{flex:1;min-inline-size:0;font-size:1.1rem;margin:0}
@@ -743,16 +751,15 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-hub .comms-feed-filters button{font-size:.8rem;padding:4px 2px;white-space:nowrap;overflow-wrap:normal;word-break:normal;hyphens:none}
 .comms-hub .comms-feed-filters{gap:2px;padding:3px}
 .comms-hub .comms-feed-toolbar h2{font-size:1rem}
-.comms-thread-copy strong,.comms-person-label>.comms-person-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-align:start;line-height:1.35}
-.comms-thread-copy strong{font-size:.9rem}
+.comms-thread-copy strong,.comms-person-label>.comms-person-name{display:block;white-space:normal;overflow-wrap:anywhere;text-align:start;font-size:var(--row-title-size);line-height:var(--row-title-line);font-weight:600}
 .comms-thread-meta{max-inline-size:60px;gap:4px}
 .comms-thread-meta>small{font-size:.72rem;white-space:nowrap}
 .comms-thread-row{gap:8px;align-items:center}
 .comms-directory .comms-segments button{font-size:.875rem;overflow-wrap:normal;word-break:normal;padding:6px}
 .comms-directory .comms-person-row{gap:8px}
 .comms-directory .comms-person-label{gap:2px}
-.comms-directory .comms-person-name{font-size:.95rem;text-align:start;min-inline-size:0}
-.comms-thread-toolbar h2{font-size:.95rem;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-inline-size:0;text-align:start}
+.comms-directory .comms-person-name{text-align:start;min-inline-size:0}
+.comms-thread-toolbar h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-inline-size:0;text-align:start}
 .comms-broadcast-screen,.comms-notifications{min-inline-size:0}
 .comms-broadcast-navigation,.comms-notice-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .comms-broadcast-navigation button,.comms-notice-controls button{min-inline-size:0;min-block-size:44px;white-space:normal;word-break:normal;overflow-wrap:normal;font-size:.875rem;padding:8px 6px}
@@ -797,7 +804,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-publications .notice article h3,.comms-broadcast-screen .notice article h3{font-size:1rem;line-height:1.4;hyphens:auto;overflow-wrap:break-word;word-break:normal}
 @media(max-width:360px){.comms-publications .notice,.comms-broadcast-screen .notice{padding:12px}}
 
-.comms-person-name bdi{font-weight:650}
+
 .comms-directory .comms-composer{min-inline-size:0}
 .comms-directory .comms-first-contact h1{hyphens:auto;overflow-wrap:break-word}
 

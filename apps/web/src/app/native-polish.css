@@ -707,7 +707,6 @@
   .comms-hub .comms-thread-row{min-block-size:80px;padding:0;gap:12px}
   .comms-thread-row .comms-avatar{flex-basis:53px;block-size:53px}
   .comms-thread-info{display:flex;align-items:flex-start;gap:8px;flex:1;min-inline-size:0;min-block-size:80px;padding:13px 0;border-block-end:.5px solid var(--rule)}
-  .comms-thread-copy strong{display:block;font-size:17px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .comms-thread-copy small{font-size:var(--supporting-size);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:var(--supporting-line);font-weight:400}
   .comms-thread-meta{min-inline-size:42px}
   .comms-thread-meta>small{font-size:12px}
@@ -849,7 +848,7 @@
   .school-shell[data-platform="ios"] > .school-header .shell-brand-labels > span { grid-area:1/1; }
   .school-shell[data-platform="ios"] > .school-header .shell-brand-labels > .shell-brand-name { opacity:calc(1 - var(--shell-title-progress,0)); }
   .school-shell[data-platform="ios"] > .school-header .shell-brand-labels > .shell-compact-title {
-    display:block; font-size:17px; line-height:23px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    display:block; font-size:var(--compact-title-size); line-height:var(--compact-title-line); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     opacity:var(--shell-title-progress,0); transform:translateY(calc(4px * (1 - var(--shell-title-progress,0))));
   }
   .school-shell[data-platform="ios"] :is(
