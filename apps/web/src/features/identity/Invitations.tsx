@@ -127,6 +127,7 @@ export function InviteWorkspace({ locale, guardians, batchId, invitationId }: {
   const [filter, setFilter] = useState("");
   const [generation, setGeneration] = useState(0);
   const [pending, setPending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"recipients" | "batch" | "list" | "reissue">();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [change, setChange] = useState<Invitation>();
@@ -142,11 +143,11 @@ export function InviteWorkspace({ locale, guardians, batchId, invitationId }: {
     return () => cancel.abort();
   }, [batchId, endpoint, guardians, generation]);
 
-  async function run(action: () => Promise<void>) {
-    setPending(true); setError(""); setSaved("");
+  async function run(kind: NonNullable<typeof pendingAction>, action: () => Promise<void>) {
+    setPendingAction(kind); setPending(true); setError(""); setSaved("");
     try { await action(); }
     catch (cause) { setError(failure(locale, cause)); }
-    finally { setPending(false); }
+    finally { setPending(false); setPendingAction(undefined); }
   }
 
 
@@ -161,15 +162,15 @@ export function InviteWorkspace({ locale, guardians, batchId, invitationId }: {
           onChange={(event) => setSelected(event.target.checked ? [...selected, option.id] : selected.filter((id) => id !== option.id))} />
         <bdi>{option.name}</bdi><bdi dir="ltr">{option.email}</bdi><bdi>{option.locale}</bdi>
       </label>)}</div>
-      {recipientNext && <button className="plain-button" disabled={pending} onClick={() => void run(async () => {
+      {recipientNext && <NativeButton disabled={pending} busy={pending && pendingAction === "recipients"} busyLabel={dictionary(locale).loading} onClick={() => void run("recipients", async () => {
         const page = await requestApi(`/invitations/batches/${batchId}?cursor=${recipientNext}&limit=50`, choices);
         setAvailable([...available, ...page.data]); setRecipientNext(page.meta?.nextCursor);
-      })}>{text.more}</button>}
-      <button className="primary-button" disabled={pending || selected.length === 0 || selected.length > 100} onClick={() => void run(async () => {
+      })}>{text.more}</NativeButton>}
+      <NativeButton variant="primary" disabled={pending || selected.length === 0 || selected.length > 100} busy={pending && pendingAction === "batch"} busyLabel={dictionary(locale).pending} onClick={() => void run("batch", async () => {
         const receipt = await command("/invitations/batches", "POST", { committedBatchId: batchId, recipientIds: selected }, batchOutputSchema);
         setSelected([]); setGeneration(generation + 1);
         setSaved(`${text.batchQueued} ${receipt.issued} · ${text.alreadyPending} ${receipt.alreadyPending}`);
-      })}>{text.send} · {selected.length}</button>
+      })}>{text.send} · {selected.length}</NativeButton>
     </section>}
 
 
@@ -187,15 +188,15 @@ export function InviteWorkspace({ locale, guardians, batchId, invitationId }: {
           <bdi dir="ltr">{row.email}</bdi><span>{text[row.kind]} · {status(row)} · {text[row.delivery]}</span>
           {["pending","expired"].includes(row.validity) && <button className="plain-button" disabled={pending} onClick={() => setChange(row)}>{text.reissue}</button>}
         </li>)}</ul>
-        {next && <button className="plain-button" disabled={pending} onClick={() => void run(async () => {
+        {next && <NativeButton disabled={pending} busy={pending && pendingAction === "list"} busyLabel={dictionary(locale).loading} onClick={() => void run("list", async () => {
           const page = await requestApi(`${endpoint}&cursor=${next}`, list);
           setRows([...rows, ...page.data]); setNext(page.meta?.nextCursor);
-        })}>{text.more}</button>}
+        })}>{text.more}</NativeButton>}
       </div>
       {change && <form className="auth-form" key={change.id} onSubmit={(event) => {
         event.preventDefault();
         const input = new FormData(event.currentTarget).get("email");
-        void run(async () => {
+        void run("reissue", async () => {
           await command(`/invitations/${change.id}/reissue`, "POST",
             { revision: change.revision, ...(input && { correctedEmail: input }) }, invitationSchema);
           setChange(undefined); setSaved(text.done); setGeneration(generation + 1);
@@ -204,7 +205,7 @@ export function InviteWorkspace({ locale, guardians, batchId, invitationId }: {
         <h2>{text.reissue}</h2>
         <p><bdi dir="ltr">{change.email}</bdi></p>
         <label>{text.correct}<input name="email" type="email" dir="ltr" /></label>
-        <button className="primary-button" disabled={pending}>{text.save}</button>
+        <NativeButton type="submit" variant="primary" disabled={pending} busy={pending && pendingAction === "reissue"} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
         <button type="button" className="plain-button" onClick={() => setChange(undefined)}>{dictionary(locale).close}</button>
       </form>}
     </section>
