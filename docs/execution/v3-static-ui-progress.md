@@ -6,7 +6,7 @@
 
 - **Stage:** B — static design-to-source comparison and correction only.
 - **Base:** `825fa909490c239b0f228caf82fd19c29b9809ef`; initial HEAD has this progress document only. On resumption verify actual current branch/HEAD, uncommitted changes, last row/evidence and next owner; continue from current branch, never from an old detached SHA.
-- **Next:** bind remaining standalone/recovery and identity entry crosswalk; continue D01 effective palette/typography and D04–D22 page-specific predicates. Staff/import remain partial.
+- **Next:** reconcile remaining exceptional release/update and unavailable boundaries, invitation workspace branches and root variant crosswalk; continue D01 effective palette/typography and D04–D22 page-specific predicates. Staff/import remain partial.
 - **Static completion:** named page denominator not yet bound. Completed named pages: 0 certified on this new baseline. No percentage claim until actual inventory is bound. This is a new audit's evidence count, NOT a claim that existing implementation has no compliant code.
 - **Declaration binding queue:** 51 Web declarations (48 actual page.tsx files, 3 shell/layout/loading declarations), 43 Android WorkspacePage declarations, 14 root seeds. These are navigation/source crosswalks, NOT the named-page denominator. Bind actual reachable page/child/editor/overlay modes and public, auth, recovery, offline surfaces; do not count redirects/wrappers, repeated state/profile seeds or theoretical routes as pages.
 - **Prior evidence:** [merged PR #51](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/pull/51); original immutable [old recovery notes](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/a7b1478fe606916c34441cae99c4b668a3213dbd/docs/execution/v3-static-ui-progress.md) are optional lookup ONLY if relevant; do not load in full or replay their detached corrections blindly. Never inherit pass claims without current source verification. Older acceptance map and archived ledgers are not the live queue.
@@ -83,20 +83,22 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-W-profile-edit` — Personal profile editor — `ProfileEditor.tsx:116–125`; editing=self, personal record available; all eligible — PARTIAL (mode binding only).
 - [ ] `P-W-child-profile` — Selected child profile detail — `ProfileEditor.tsx:99–110,126`; selected authorized child, !editing — PARTIAL (mode binding only).
 - [ ] `P-W-child-profile-edit` — Child profile editor — `ProfileEditor.tsx:107–108`; editing=child.id; guardian — PARTIAL (mode binding only).
-- [ ] `P-W-security` — Account security combined — WR-004: AccountSecurity action undefined; all — UNREVIEWED.
-- [ ] `P-W-email-change` — Change email — WR-004: AccountSecurity action=email; all — UNREVIEWED.
-- [ ] `P-W-password-change` — Change password — WR-004: AccountSecurity action=password; all — UNREVIEWED.
-- [ ] `P-W-sign-in` — Sign-in — WR-005: SignInForm; public; password-changed notice is state — UNREVIEWED.
-- [ ] `P-W-recover-request` — Recovery request — WR-003: EmailAction recover without token; public — UNREVIEWED.
-- [ ] `P-W-recover-reset` — Recovery password reset — WR-003: EmailAction recover with token; public — UNREVIEWED.
-- [ ] `P-W-activate` — Activate account — WR-003: EmailAction activate with token; public — UNREVIEWED.
-- [ ] `P-W-email-verify` — Confirm email — WR-003: EmailAction email with token; public — UNREVIEWED.
-- [ ] `P-W-invite-landing` — Invitation landing — WR-008: InvitationLanding !open; public — UNREVIEWED.
-- [ ] `P-W-invite-existing` — Accept invitation existing account — WR-008: InvitationLanding existing form; public — UNREVIEWED.
-- [ ] `P-W-invite-new` — Accept invitation new password — WR-008: InvitationLanding !existing form; public — UNREVIEWED.
-- [ ] `P-W-install` — Install app instructions — WR-007: InstallSchoolApp; public — UNREVIEWED.
-- [ ] `P-W-offline-attendance` — Offline attendance recovery — public/offline/attendance.html main#attendance-offline; standalone; JS modes pending — UNREVIEWED.
-- [ ] `P-W-offline-connection` — Offline connection recovery — public/offline/connection.html main; standalone — UNREVIEWED.
+- [ ] `P-W-security` — Account security combined — WR-004 AccountSecurity action undefined; combined email/password forms, confirmation state. — PARTIAL (mode binding only).
+- [ ] `P-W-email-change` — Change email — WR-004 AccountSecurity action=email; email/current-password, sent and error states. — PARTIAL (mode binding only).
+- [ ] `P-W-password-change` — Change password — WR-004 AccountSecurity action=password; current/new/repeat, validation and passwordChanged confirmation within task. — PARTIAL (mode binding only).
+- [ ] `P-W-sign-in` — Sign-in — WR-005 SignInForm; refreshable session, Android continuation and password-changed notices, recovery/install; notices not separate routes. — PARTIAL (mode binding only).
+- [ ] `P-W-recover-request` — Recovery request — WR-003 EmailAction recover without token; email request, pending/error/done with sign-in link. — PARTIAL (mode binding only).
+- [ ] `P-W-recover-reset` — Recovery password reset — WR-003 EmailAction recover with token; new/repeat password and pending/error/done. — PARTIAL (mode binding only).
+- [ ] `P-W-activate` — Activate account — WR-003 EmailAction activate with token; new/repeat password, expired/done. — PARTIAL (mode binding only).
+- [ ] `P-W-email-verify` — Confirm email — WR-003 EmailAction email with token; confirmation only, expired/done. — PARTIAL (mode binding only).
+- [ ] `P-W-invite-landing` — Invitation landing — WR-008 WF-053 InvitationLanding initialized/secret/!open; invalid/loading/completed states. — PARTIAL (mode binding only).
+- [ ] `P-W-invite-existing` — Accept invitation existing account — WF-053 InvitationLanding open&&existing; email/current password, error/pending, sign-in success. — PARTIAL (mode binding only).
+- [ ] `P-W-invite-new` — Accept invitation new password — WF-053 InvitationLanding open&&!existing; proof/new/repeat password, existing-account switch, error/pending. — PARTIAL (mode binding only).
+- [ ] `P-W-install` — Install app instructions — WR-007 InstallSchoolApp iOS instructions, signed APK available/unavailable, fingerprint disclosure, sign-in link; one page. — PARTIAL (mode binding only).
+- [ ] `P-W-offline-attendance` — Offline attendance recovery — OF-002/003 attendance.html + attendance.mjs render: cached list, unavailable/empty, reconnect/lock; selected roster/child excuse modes below. OF-001 D01 CSS corrected. — PARTIAL (mode binding only).
+- [ ] `P-W-offline-roster` — Cached attendance roster — OF-003 attendance.mjs:125–175 selected sheet; editable/readonly/locked/arrival rows, actual timestamp and unsent, return/reconnect — PARTIAL.
+- [ ] `P-W-offline-excuse` — Cached child excuse — OF-003 attendance.mjs:125–186 selected non-sheet with teachingDay; reason, draft save, reconnect — PARTIAL.
+- [ ] `P-W-offline-connection` — Offline connection recovery — OF-004/005 connection.html/connection.mjs localized title/detail and retry/back, locale/dir; OF-001 D01 CSS corrected. — PARTIAL (mode binding only).
 - [ ] `P-W-child-attendance` — Child attendance history — WR-014: AttendanceHistory childId; guardian — UNREVIEWED.
 - [ ] `P-W-child-excuse` — Child excuse form — WR-015: FamilyExcuse; guardian — UNREVIEWED.
 - [ ] `P-W-tasks` — School tasks — WR-017: AdminWork tasksOnly; admin — UNREVIEWED.
@@ -182,9 +184,9 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-A-profile-edit` — Personal profile editor — AD-003: ProfileScreen editing→PersonalProfileForm; all where personal data exists — UNREVIEWED.
 - [ ] `P-A-child-profile` — Child profile — AD-003: ProfileScreen childId!=null&&!editing; guardian — UNREVIEWED.
 - [ ] `P-A-child-profile-edit` — Child profile editor — AD-003: ProfileScreen childId!=null&&editing; guardian — UNREVIEWED.
-- [ ] `P-A-security` — Account security combined — AD-004: SecurityScreen action=null; all — UNREVIEWED.
-- [ ] `P-A-email-change` — Change email — AD-005: SecurityScreen action=email; all — UNREVIEWED.
-- [ ] `P-A-password-change` — Change password — AD-005: SecurityScreen action=password; all — UNREVIEWED.
+- [ ] `P-A-security` — Account security combined — AD-004 SecurityScreen action=null; both email/password form sections. — PARTIAL (mode binding only).
+- [ ] `P-A-email-change` — Change email — AD-005 SecurityScreen action=email; email change form and sent feedback. — PARTIAL (mode binding only).
+- [ ] `P-A-password-change` — Change password — AD-005 SecurityScreen action=password; credential form; standalone post-change confirmation separately. — PARTIAL (mode binding only).
 - [ ] `P-A-directory` — Contact directory — AD-006: DirectoryScreen current==null; all — UNREVIEWED.
 - [ ] `P-A-first-message` — First contact message composer — AD-006: DirectoryScreen current!=null→FirstContactMessage; authorized — UNREVIEWED.
 - [ ] `P-A-updates` — Communication feed — AD-007: CommunicationFeed; authenticated — UNREVIEWED.
@@ -224,7 +226,9 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-A-attendance-review` — Supervisor attendance review — AD-025: SupervisorAttendanceScreen; attendance — UNREVIEWED.
 - [ ] `P-A-staff-attendance` — Staff attendance history — AD-026: AttendanceHistoryScreen child=null; teacher/attendance — UNREVIEWED.
 - [ ] `P-A-child-attendance` — Child attendance history — AD-026: AttendanceHistoryScreen child!=null; guardian — UNREVIEWED.
-- [ ] `P-A-offline-attendance` — Offline attendance — AD-027: OfflineAttendanceScreen + IdentityScreen offlineOnly; single screen, online/offline entry variants — UNREVIEWED.
+- [ ] `P-A-offline-attendance` — Offline attendance — AK-021 OfflineAttendanceScreen list, loading/empty, retry and purge confirm; offlineOnly and authorized workspace variants share owner. Selected roster and excuse below. — PARTIAL (mode binding only).
+- [ ] `P-A-offline-roster` — Cached attendance roster — AK-021 CachedAttendanceEditor selected sheet, readonly/locked row modes and unsent status — PARTIAL.
+- [ ] `P-A-offline-excuse` — Cached child excuse — AK-021 CachedAttendanceEditor selected excuse reason; draft preservation and reconnect — PARTIAL.
 - [ ] `P-A-excuse` — Child excuse — AD-028: FamilyExcuseScreen; guardian — UNREVIEWED.
 - [ ] `P-A-oversight` — Class monitor — class list — AdminClassMonitorScreen.kt:94–185; no classroom; year/search; SchoolWorkspace.kt:441,467,603 legacy admin dispatch — PARTIAL (mode binding only).
 - [ ] `P-A-oversight-class` — Class monitor — class dashboard — AdminClassMonitorScreen.kt:136–152; classroom selected; section tabs are regions — PARTIAL (mode binding only).
@@ -264,11 +268,11 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] `P-A-family-wizard` — New family wizard — AD-041/AK-075 `FamilyWizard` wizard branch; five existing stages 0–4, review toggle, previous/next/save — UNREVIEWED.
 - [ ] `P-A-tasks` — School tasks — AD-042: AdminTasksScreen; admin — UNREVIEWED.
 - [ ] `P-A-queue` — School work queue — AD-043: SchoolWorkQueueScreen; admin — UNREVIEWED.
-- [ ] `P-A-sign-in` — Sign-in — SignInScreen.kt:IdentityScreen session==null→SignInScreen; public — UNREVIEWED.
-- [ ] `P-A-password-changed` — Password changed confirmation — SignInScreen.kt:IdentityScreen session==null&&passwordChanged; public standalone — UNREVIEWED.
-- [ ] `P-A-invite-landing` — Invitation landing — InvitationScreens.kt:InvitationLanding !open; public — UNREVIEWED.
-- [ ] `P-A-invite-existing` — Accept invitation existing account — InvitationScreens.kt:InvitationLanding existing; public — UNREVIEWED.
-- [ ] `P-A-invite-new` — Accept invitation new password — InvitationScreens.kt:InvitationLanding !existing; public — UNREVIEWED.
+- [ ] `P-A-sign-in` — Sign-in — SignInScreen.kt IdentityScreen session==null, SignInScreen: settings, 56 seal, email/password, pending/error, browser RecoveryLink; browser recovery not separate native page. — PARTIAL (mode binding only).
+- [ ] `P-A-password-changed` — Password changed confirmation — SignInScreen.kt IdentityScreen separate passwordChanged standalone branch; existing continue action. — PARTIAL (mode binding only).
+- [ ] `P-A-invite-landing` — Invitation landing — InvitationScreens.kt:64–110 InvitationLanding !open/token-invalid/completed; callback dispatched by IdentityScreen. — PARTIAL (mode binding only).
+- [ ] `P-A-invite-existing` — Accept invitation existing account — InvitationLanding open&&existing; email/password, original Submit, close. — PARTIAL (mode binding only).
+- [ ] `P-A-invite-new` — Accept invitation new password — InvitationLanding open&&!existing; proof/new/repeat, existing-account switch, Submit. — PARTIAL (mode binding only).
 - [ ] `P-A-upgrade-required` — Mandatory version upgrade — ReleaseVersionGate.kt mandatory; standalone; optional notice is in-page state — UNREVIEWED.
 
 ## Declaration crosswalk — Web (51)
@@ -389,6 +393,8 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 - [ ] A-ROOT-more — verify actual permitted persona(s), root content, conditional modes and owner(s)
 
 ## Latest checkpoint
+
+- 2026-12-14: previous exact-head `6e9d755f19ba5960c9083db63ab9139d15067c6b` automatic [Performance regression](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/49177995157) succeeded including pnpm check:types, pnpm build:web, domain-regression policy/finance/school/academics/communication and browser integration jobs. Supersedes older policy failure only for that head. Other workflows skipped; Android compile not verified. Owner authorized CI in lieu of local Git; use ordinary automated checks, no broad manual runtime acceptance. Bound 23 existing public/security/offline rows and four selected cached-record modes; provisional 108 Web + 107 Android named entries, zero fully certified, denominator still open. D01/D17 OF-001 offline CSS RED 5/GREEN 5: inset.android light token #EDF2EF (formerly tonalSurface #E8EEEB), page/section titles 28/34/700 and 22/28/600, button/link weight 600. Ruling: preserve existing Android-neutral standalone palette and network-independent font fallback; no additional fetch, no HTML/script/service-worker or storage changes. No runtime evidence for containing commit. Next as above.
 
 - 2026-12-14: class monitor and timetable source branches bound at `1a8456d0c72c005edb2d4d2fae39dbf569f71fcc`: three monitor views per platform (class list, dashboard, pupil profile); six timetable modes per platform (admin picker/week/build/occurrence edit, teacher week, guardian week). Section tabs, scopes, queue/review/cancel/date and inline rooms editing remain regions. Admin oversight and timetable route capability gates read on Web and native workspace; legacy academic admin redirects not counted again. Provisional 106 Web + 105 Android unique named rows; zero certified. D04/CR-13/D19 STATIC_FIXED: Web TimetableEditor preview requests POST /school/timetable/preview for validation only, not a save; switched preview NativeButton busy status from common.pending to common.loading (RED 1/GREEN 1); save/cancel status and request/operation lock unchanged. Android SchoolSubmit has a reserved slot but uses default pending copy; remains open. No compile/render/runtime acceptance. Evidence at containing commit.
 
