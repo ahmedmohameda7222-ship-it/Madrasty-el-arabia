@@ -6,7 +6,7 @@
 
 - **Stage:** B — static design-to-source comparison and correction only.
 - **Base:** `825fa909490c239b0f228caf82fd19c29b9809ef`; initial HEAD has this progress document only. On resumption verify actual current branch/HEAD, uncommitted changes, last row/evidence and next owner; continue from current branch, never from an old detached SHA.
-- **Next:** complete root variant crosswalk and remaining actual reachable submodes; continue D01 effective palette/typography and D04–D22 page-specific predicates. Staff/import remain partial.
+- **Next:** finish remaining actual reachable submode bindings; continue D01 effective title role classification, narrow media, row roles and D04–D22 page-specific predicates. Staff/import remain partial.
 - **Static completion:** named page denominator not yet bound. Completed named pages: 0 certified on this new baseline. No percentage claim until actual inventory is bound. This is a new audit's evidence count, NOT a claim that existing implementation has no compliant code.
 - **Declaration binding queue:** 51 Web declarations (48 actual page.tsx files, 3 shell/layout/loading declarations), 43 Android WorkspacePage declarations, 14 root seeds. These are navigation/source crosswalks, NOT the named-page denominator. Bind actual reachable page/child/editor/overlay modes and public, auth, recovery, offline surfaces; do not count redirects/wrappers, repeated state/profile seeds or theoretical routes as pages.
 - **Prior evidence:** [merged PR #51](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/pull/51); original immutable [old recovery notes](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/blob/a7b1478fe606916c34441cae99c4b668a3213dbd/docs/execution/v3-static-ui-progress.md) are optional lookup ONLY if relevant; do not load in full or replay their detached corrections blindly. Never inherit pass claims without current source verification. Older acceptance map and archived ledgers are not the live queue.
@@ -378,22 +378,24 @@ Pinned source read at `283112ae077fec88fcb833131557daf188780445`. WR/AD anchors 
 
 ## Root variant crosswalk (14 seeds)
 
-- [ ] W-ROOT-home — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] W-ROOT-students — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] W-ROOT-attendance — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] W-ROOT-children — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] W-ROOT-messages — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] W-ROOT-calendar — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] W-ROOT-more — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] A-ROOT-home — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] A-ROOT-students — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] A-ROOT-attendance — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] A-ROOT-children — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] A-ROOT-messages — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] A-ROOT-calendar — verify actual permitted persona(s), root content, conditional modes and owner(s)
-- [ ] A-ROOT-more — verify actual permitted persona(s), root content, conditional modes and owner(s)
+- [x] W-ROOT-home — WR-013 SchoolHome/HomeGreeting; all; persona branches AdminWork, TeacherHome, GuardianHome; asOf and scope are states. DISPATCH_BOUND only; page predicates remain open.
+- [x] W-ROOT-students — WR-013 Families; admin with placement; student/family selection and embedded invitation workspace conditional on batchId/invite. DISPATCH_BOUND only; page predicates remain open.
+- [x] W-ROOT-attendance — WR-013 Attendance; teacher; class/date/roster modes, not additional routes. DISPATCH_BOUND only; page predicates remain open.
+- [x] W-ROOT-children — WR-013 Children; guardian; selected child/scope, links to child modes. DISPATCH_BOUND only; page predicates remain open.
+- [x] W-ROOT-messages — WR-013 CommunicationHub/ThreadInbox; all; thread and admin broadcast-compose; legacy feed/calendar/broadcast redirects. DISPATCH_BOUND only; page predicates remain open.
+- [x] W-ROOT-calendar — WR-013 SchoolPublishing event embedded; all; selected UUID/create permission, day/filter states. DISPATCH_BOUND only; page predicates remain open.
+- [x] W-ROOT-more — WR-013 More; admin/teacher, capability-filtered sections; guardian redirects preferences. DISPATCH_BOUND only; page predicates remain open.
+- [x] A-ROOT-home — SchoolShell.tabsFor/SchoolWorkspace.SchoolTabs/SchoolHomeScreen; all; AdminHome/TeacherHome+HomeUpdates/GuardianHome. DISPATCH_BOUND only; page predicates remain open.
+- [x] A-ROOT-students — SchoolTabs.FamiliesScreen; admin with rights.students; enrollment/import/payer/invoice/stop actions retain capability gates. DISPATCH_BOUND only; page predicates remain open.
+- [x] A-ROOT-attendance — SchoolTabs.DailySheetScreen; teacher; class/date/reselection, offline/history navigation. DISPATCH_BOUND only; page predicates remain open.
+- [x] A-ROOT-children — SchoolTabs.ChildrenScreen; guardian; selected scope and actual child action callbacks. DISPATCH_BOUND only; page predicates remain open.
+- [x] A-ROOT-messages — SchoolTabs.ThreadInbox; all; thread, directory, admin compose menu/broadcast. DISPATCH_BOUND only; page predicates remain open.
+- [x] A-ROOT-calendar — SchoolTabs.SchoolPublicationScreen event embedded; all; selection and event actions. DISPATCH_BOUND only; page predicates remain open.
+- [x] A-ROOT-more — SchoolTabs.SchoolManagement; admin/teacher; rights-gated school, finance, moderation and offline entries; no guardian tab. DISPATCH_BOUND only; page predicates remain open.
 
 ## Latest checkpoint
+
+- 2026-12-14: 14/14 root dispatch seeds source-bound against WR-013, SchoolHome, CommunicationHub, SchoolShell.tabsFor, SchoolWorkspace.SchoolTabs/SchoolManagement and SchoolHomeScreen. No new named-page count or full page certification. D01: source RED/GREEN 10/10 original declaration corrections (5 large title sites and 5 supporting sites); shared large-title size/line values beside existing supporting variables in school.css, default 34/41, Android 32/40; weight 700, relative units. Child identity, home updates, calendar agenda and effective inbox preview supporting size/line/400 follow existing platform and Arabic tokens. Preserve original selector scopes, title opacity, wrapping and clamping; generic heading role classification, narrow-width variants and runtime measurement remain open. No additive override. Exact-head Android unit tests/debug build succeeded at `80e57fc9348482eba26171c3c13613e256fe1f55` [run 49182441218](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/49182441218) and `e84f2e1a61b33a5b31a24746470f5c6a31ea1299` [run 49182816023](https://github.com/ahmedmohameda7222-ship-it/Madrasty-el-arabia/actions/runs/49182816023); the latter performance run 49182816079 was queued when inspected. New candidate CI not yet verified. 108 Web + 107 Android provisional; zero named pages certified.
 
 - 2026-12-14: source-bound invitation workspace and unavailable/update modes. WR-011 SchoolResourceLanding has only redirect/notFound (no custom page); WR-019 LoadingSchoolRoute is a transient fallback. WR-013 InviteWorkspace is appended to Families for batchId/invite query, not separate named page; AD-038 batch and reissue are regions of GuardianInvitationsScreen. Ruling: no extra page count for filter/detail region or framework error; 108 Web + 107 Android provisional, zero certified. D04/CR-13 WF-053 four actual async callsites lacked reserved slot: recipient pagination, batch send, list pagination, reissue. RED 4/GREEN 4; presentation-only pendingAction identifies actual control, all original shared pending/selection/revision/handler guards preserved, localized loading for reads and pending for writes. AK-069 mandatory version gate RED 3/GREEN 3 title 28/36/700, gap12 and shared primary button; optional banner unchanged, no version or URL logic edits. Prior password-confirmation placement anchor corrected from AK-066 to AK-067. Source-only, CI evidence pending at containing commit. Next as above.
 

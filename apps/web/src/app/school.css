@@ -137,6 +137,8 @@
   background: var(--canvas);
   --supporting-size: .9375rem;
   --supporting-line: 1.4;
+  --large-title-size: 2.125rem;
+  --large-title-line: calc(41 / 34);
 }
 :root:lang(ar) { --supporting-line: 1.5; }
 body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 1.0625rem; line-height: calc(24 / 17); }
@@ -307,6 +309,8 @@ button, a, [role="button"] { touch-action: manipulation; }
   font-size: 1rem; line-height: 1.5;
   --supporting-size: .875rem;
   --supporting-line: calc(20 / 14);
+  --large-title-size: 2rem;
+  --large-title-line: calc(40 / 32);
 }
 .school-shell[data-platform="android"]:lang(ar) { --supporting-line: 1.5; }
 .school-shell[data-platform="android"] .group-row strong { font-size: 1rem; line-height: 1.5; }
@@ -974,7 +978,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-thread-screen .comms-conversation{position:relative}
 .comms-tail-action{flex:none;align-self:flex-end;margin:4px 12px;min-block-size:44px;background:var(--card);border:1px solid var(--rule);border-radius:24px;padding:8px 14px;color:var(--primary);font-weight:600}
 @media(max-width:959px){
- .school-shell[data-platform="ios"][data-view="contact"] .comms-hub-heading h1{font-size:clamp(1.7rem,7vw,2.1rem);letter-spacing:0}
+ .school-shell[data-platform="ios"][data-view="contact"] .comms-hub-heading h1{font-size:var(--large-title-size);line-height:var(--large-title-line);font-weight:700;letter-spacing:0}
  .school-shell[data-platform="android"][data-view="contact"] .comms-hub-tabs{border:0;background:transparent;border-radius:0;border-block-end:1px solid var(--rule);padding:0;gap:0}
  .school-shell[data-platform="android"][data-view="contact"] .comms-hub-tabs>a{background:transparent;color:var(--muted);border:0;border-radius:0;border-block-end:3px solid transparent;min-block-size:48px}
  .school-shell[data-platform="android"][data-view="contact"] .comms-hub-tabs>a[aria-current="page"]{color:var(--primary);border-block-end-color:var(--primary);font-weight:700}
@@ -1194,7 +1198,7 @@ dialog.native-overlay:not([open]) { display:none; }
 
 .comms-row-main .comms-thread-copy small {
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
-  overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+  overflow:hidden;white-space:normal;overflow-wrap:anywhere;font-size:var(--supporting-size);line-height:var(--supporting-line);font-weight:400;
 }
 .comms-row-main .comms-thread-indicators {display:flex;gap:4px;}
 .comms-row-main .comms-thread-indicators > span {display:flex;flex:none;}
