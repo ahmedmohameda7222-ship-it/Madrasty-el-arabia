@@ -4,7 +4,9 @@ import {NativeActionGroup,NativeButton} from "@/ui/NativeControls";
 import Link from "next/link";
 import Image from "next/image";
 import {Icon} from "@/ui/Icon";
-import { useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { NativeOverlay } from "@/ui/NativeOverlays";
+import confirmationStyles from "./ProfileEditor.module.css";
 import { z } from "zod";
 import { newPasswordMinimum, newPasswordMaximum, newPasswordSchema, type Persona, type Locale } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
@@ -55,16 +57,22 @@ export function EmailAction({ locale, action, token }: {
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
   const [failure, setFailure] = useState("");
+  const [invalidField, setInvalidField] = useState<"email" | "password" | "confirmPassword" | null>(null);
+  useEffect(()=>{
+    if(!pending&&invalidField)document.getElementById(invalidField==="email"?"recovery-email":invalidField==="password"?"recovery-new-password":"recovery-confirm-password")?.focus();
+  },[pending,invalidField]);
   const requesting = action === "recover" && !token;
   const title = { recover: text.reset, email: text.address, activate: text.activate }[action];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const input = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const input = new FormData(form);
+    setInvalidField(null);
     if (token && action !== "email") {
-      if (input.get("password") !== input.get("confirmPassword")) { setFailure(text.mismatch); return; }
+      if (input.get("password") !== input.get("confirmPassword")) { setFailure(text.mismatch); setInvalidField("confirmPassword"); form.querySelector<HTMLInputElement>('input[name="confirmPassword"]')?.focus(); return; }
       if (!newPasswordSchema.safeParse(input.get("password")).success) {
-        setFailure(dictionary(locale)["password.requirements"]); return;
+        setFailure(dictionary(locale)["password.requirements"]); setInvalidField("password"); form.querySelector<HTMLInputElement>('input[name="password"]')?.focus(); return;
       }
     }
     setPending(true);
@@ -84,12 +92,14 @@ export function EmailAction({ locale, action, token }: {
             : failure?.code === "validation" && action !== "email" ? "password.rejected"
             : failure?.messageKey ?? "error.unavailable";
           if (response.status === 401) { setFailure(text.expired); return; }
+          if(action!=="email"&&failure?.fields?.newPassword)setInvalidField("password");
           throw new ApiResponseError(response.status, failure?.code ?? "unavailable", key);
         }
         history.replaceState(null, "", location.pathname);
       }
       setDone(true);
     } catch (error) {
+      if(requesting&&error instanceof ApiResponseError&&error.fields?.email)setInvalidField("email");
       setFailure(message(locale, error));
     } finally {
       setPending(false);
@@ -106,11 +116,10 @@ export function EmailAction({ locale, action, token }: {
         </div>
       ) : (token || requesting) ? (
         <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending}>
-          {requesting && <label>{text.email}<input name="email" type="email" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="email" required /></label>}
-          {token && action !== "email" && <><div className="account-preference-field"><label htmlFor="recovery-new-password">{text.newPassword}</label><PasswordField locale={locale} id="recovery-new-password" name="password" aria-describedby="recovery-password-hint" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required /></div>
-          <p id="recovery-password-hint">{dictionary(locale)["password.requirements"]}</p>
-          <div className="account-preference-field"><label htmlFor="recovery-confirm-password">{text.repeat}</label><PasswordField locale={locale} id="recovery-confirm-password" name="confirmPassword" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required /></div></>}
-          {failure && <p role="alert">{failure}</p>}
+          {requesting && <div className="account-preference-field"><label htmlFor="recovery-email">{text.email}</label><input id="recovery-email" name="email" type="email" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="email" required aria-invalid={invalidField==="email"} aria-describedby={invalidField==="email"?"recovery-error":undefined}/>{failure&&invalidField==="email"&&<p id="recovery-error" role="alert">{failure}</p>}</div>}
+          {token && action !== "email" && <><div className="account-preference-field"><label htmlFor="recovery-new-password">{text.newPassword}</label><PasswordField locale={locale} id="recovery-new-password" name="password" aria-invalid={invalidField === "password"} aria-describedby={invalidField==="password"?"recovery-password-hint recovery-error":"recovery-password-hint"} autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required />{failure && invalidField === "password" && <p id="recovery-error" role="alert">{failure}</p>}<p id="recovery-password-hint">{dictionary(locale)["password.requirements"]}</p></div>
+          <div className="account-preference-field"><label htmlFor="recovery-confirm-password">{text.repeat}</label><PasswordField locale={locale} id="recovery-confirm-password" name="confirmPassword" aria-invalid={invalidField === "confirmPassword"} aria-describedby={invalidField==="confirmPassword"?"recovery-error":undefined} autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required />{failure && invalidField === "confirmPassword" && <p id="recovery-error" role="alert">{failure}</p>}</div></>}
+          {failure && !invalidField && <p id="recovery-error" role="alert">{failure}</p>}
           <NativeActionGroup><NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).loading}>{requesting ? text.send : text.confirm}</NativeButton></NativeActionGroup>
         </form>
       ) : <p role="alert">{text.expired}</p>}
@@ -120,22 +129,48 @@ export function EmailAction({ locale, action, token }: {
 
 export function AccountSecurity({ locale, persona, action, backHref }: { locale: Locale; persona: Persona; action?: "email" | "password"; backHref?:string }) {
   const text = labels[locale];
-  const [pending, setPending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"email" | "password" | null>(null);
+  const pending=pendingAction!==null;
   const [failure, setFailure] = useState("");
+  const [invalidField,setInvalidField]=useState<"currentPassword"|"newPassword"|"confirmPassword"|"newEmail"|"reauthProof"|null>(null);
+  const confirmation=useRef<{form:HTMLFormElement;input:FormData}|null>(null);
+  const confirmationOpener=useRef<HTMLElement|null>(null);
+  const confirmationAccepted=useRef(false);
+  const [confirmOpen,setConfirmOpen]=useState(false);
+  function cancelConfirmation(){confirmation.current=null;confirmationAccepted.current=false;setConfirmOpen(false);}
+  useLayoutEffect(()=>{
+    confirmation.current=null;confirmationOpener.current=null;confirmationAccepted.current=false;setConfirmOpen(false);setInvalidField(null);setFailure("");
+  },[action,persona]);
+  useEffect(()=>{
+    if(!pending&&invalidField)document.getElementById(`change-${invalidField}`)?.focus();
+  },[pending,invalidField]);
+  function rejectPassword(form:HTMLFormElement,field:NonNullable<typeof invalidField>,error:string){
+    setFailure(error);
+    setInvalidField(field);
+    form.querySelector<HTMLInputElement>(`input[name="${field}"]`)?.focus();
+  }
   const [sent, setSent] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
-  async function run(action: () => Promise<void>) {
-    setPending(true);
+  async function run(kind: "email" | "password", action: () => Promise<void>) {
+    setPendingAction(kind);
+    setInvalidField(null);
     setFailure("");
-    try { await action(); } catch (error) { setFailure(message(locale, error)); }
-    finally { setPending(false); }
+    try { await action(); } catch (error) {
+      if(kind==="email"&&error instanceof ApiResponseError){
+        if(error.fields?.newEmail)setInvalidField("newEmail");
+        else if(error.fields?.reauthProof)setInvalidField("reauthProof");
+      }
+      setFailure(message(locale, error));
+    }
+    finally { setPendingAction(null); }
   }
 
   async function changeEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(pending||confirmation.current||sent)return;
     const form = event.currentTarget;
     const input = new FormData(form);
-    await run(async () => {
+    await run("email", async () => {
       await requestApi("/auth/email-change", accepted, requestBody({
         newEmail: input.get("email"), reauthProof: input.get("password"), locale,
       }, persona));
@@ -144,14 +179,26 @@ export function AccountSecurity({ locale, persona, action, backHref }: { locale:
     });
   }
 
-  async function changePassword(event: FormEvent<HTMLFormElement>) {
+  function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form=event.currentTarget, input=new FormData(form);
-    if(input.get("newPassword")!==input.get("confirmPassword")){setFailure(text.mismatch);return}
-    if(!newPasswordSchema.safeParse(input.get("newPassword")).success){setFailure(dictionary(locale)["password.requirements"]);return}
-    if(input.get("currentPassword")===input.get("newPassword")){setFailure(dictionary(locale)["password.sameAsCurrent"]);return}
-    if(pending||!window.confirm(text.passwordNotice))return;
-    await run(async()=>{
+    if(input.get("newPassword")!==input.get("confirmPassword")){rejectPassword(form,"confirmPassword",text.mismatch);return}
+    if(!newPasswordSchema.safeParse(input.get("newPassword")).success){rejectPassword(form,"newPassword",dictionary(locale)["password.requirements"]);return}
+    if(input.get("currentPassword")===input.get("newPassword")){rejectPassword(form,"newPassword",dictionary(locale)["password.sameAsCurrent"]);return}
+    if(pending||confirmation.current)return;
+    confirmationAccepted.current=false;
+    confirmation.current={form,input};
+    confirmationOpener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    setConfirmOpen(true);
+  }
+  async function confirmPasswordChange(){
+    const captured=confirmation.current;
+    if(!captured||pending||!captured.form.isConnected)return;
+    const {form,input}=captured;
+    confirmationAccepted.current=true;
+    confirmation.current=null;
+    setConfirmOpen(false);
+    await run("password",async()=>{
       const response=await fetch("/api/v1/auth/password-change",{...requestBody({currentPassword:input.get("currentPassword"),newPassword:input.get("newPassword")},persona),cache:"no-store"});
       if(!response.ok){
         const body=await response.json().catch(()=>null);
@@ -160,6 +207,8 @@ export function AccountSecurity({ locale, persona, action, backHref }: { locale:
           : failure?.fields?.newPassword==="password.rejected" ? "password.rejected"
           : failure?.fields?.newPassword ? "password.requirements"
           : failure?.messageKey??"error.unavailable";
+        if(failure?.fields?.currentPassword==="password.wrongCurrent")setInvalidField("currentPassword");
+        else if(failure?.fields?.newPassword)setInvalidField("newPassword");
         throw new ApiResponseError(response.status,failure?.code??"unavailable",key);
       }
       form.reset();
@@ -189,24 +238,31 @@ export function AccountSecurity({ locale, persona, action, backHref }: { locale:
   return (
     <>{heading}<section className="auth-card">
       {!heading&&<h1>{title}</h1>}
-      {action!=="password" && <form className="auth-form" method="post" onSubmit={changeEmail}>
+      {action!=="password" && <form className="auth-form" method="post" onSubmit={changeEmail} aria-busy={pendingAction==="email"}>
         {action!=="email"&&<h2>{text.address}</h2>}
-        <label>{text.newEmail}<input name="email" type="email" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="email" required /></label>
-        <div className="account-preference-field"><label htmlFor="email-current-password">{text.currentPassword}</label><PasswordField locale={locale} id="email-current-password" name="password" autoComplete="current-password" disabled={pending} required maxLength={1024}/></div>
+        <div className="account-preference-field"><label htmlFor="change-newEmail">{text.newEmail}</label><input id="change-newEmail" name="email" type="email" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="email" aria-invalid={invalidField==="newEmail"} aria-describedby={invalidField==="newEmail"?"change-email-error":undefined} required />{failure&&invalidField==="newEmail"&&<p id="change-email-error" role="alert">{failure}</p>}</div>
+        <div className="account-preference-field"><label htmlFor="change-reauthProof">{text.currentPassword}</label><PasswordField locale={locale} id="change-reauthProof" name="password" aria-invalid={invalidField==="reauthProof"} aria-describedby={invalidField==="reauthProof"?"change-email-error":undefined} autoComplete="current-password" disabled={pending} required maxLength={1024}/>{failure&&invalidField==="reauthProof"&&<p id="change-email-error" role="alert">{failure}</p>}</div>
         <p>{text.emailNotice}</p>
-        <NativeActionGroup><NativeButton type="submit" variant="primary" disabled={sent} busy={pending} busyLabel={dictionary(locale).loading}>{text.send}</NativeButton></NativeActionGroup>
+        <NativeActionGroup><NativeButton type="submit" variant="primary" disabled={sent||pending} busy={pendingAction==="email"} busyLabel={dictionary(locale).loading}>{text.send}</NativeButton></NativeActionGroup>
         {sent && <p role="status">{text.emailPending}</p>}
       </form>}
-      {action!=="email" && <form className="auth-form" method="post" onSubmit={changePassword}>
+      {action!=="email" && <form className="auth-form" method="post" onSubmit={changePassword} aria-busy={pendingAction==="password"}>
         {action!=="password"&&<h2>{text.passwordChange}</h2>}
-        <div className="account-preference-field"><label htmlFor="change-currentPassword">{text.currentPassword}</label><PasswordField locale={locale} id="change-currentPassword" name="currentPassword" autoComplete="current-password" maxLength={1024} disabled={pending} required/></div>
-        <div className="account-preference-field"><label htmlFor="change-newPassword">{text.newPassword}</label><PasswordField locale={locale} id="change-newPassword" name="newPassword" aria-describedby="change-password-hint" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required/></div>
-        <p id="change-password-hint">{dictionary(locale)["password.requirements"]}</p>
-        <div className="account-preference-field"><label htmlFor="change-confirmPassword">{text.repeat}</label><PasswordField locale={locale} id="change-confirmPassword" name="confirmPassword" autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required/></div>
+        <div className="account-preference-field"><label htmlFor="change-currentPassword">{text.currentPassword}</label><PasswordField locale={locale} id="change-currentPassword" name="currentPassword" aria-invalid={invalidField==="currentPassword"} aria-describedby={invalidField==="currentPassword"?"change-password-error":undefined} autoComplete="current-password" maxLength={1024} disabled={pending} required/>{failure&&invalidField==="currentPassword"&&<p id="change-password-error" role="alert">{failure}</p>}</div>
+        <div className="account-preference-field"><label htmlFor="change-newPassword">{text.newPassword}</label><PasswordField locale={locale} id="change-newPassword" name="newPassword" aria-invalid={invalidField==="newPassword"} aria-describedby={invalidField==="newPassword"?"change-password-hint change-password-error":"change-password-hint"} autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required/>{failure&&invalidField==="newPassword"&&<p id="change-password-error" role="alert">{failure}</p>}<p id="change-password-hint">{dictionary(locale)["password.requirements"]}</p></div>
+        <div className="account-preference-field"><label htmlFor="change-confirmPassword">{text.repeat}</label><PasswordField locale={locale} id="change-confirmPassword" name="confirmPassword" aria-invalid={invalidField==="confirmPassword"} aria-describedby={invalidField==="confirmPassword"?"change-password-error":undefined} autoComplete="new-password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} disabled={pending} required/>{failure&&invalidField==="confirmPassword"&&<p id="change-password-error" role="alert">{failure}</p>}</div>
         <p>{text.passwordNotice}</p>
-        <NativeActionGroup><NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).loading}>{text.passwordChange}</NativeButton></NativeActionGroup>
+        <NativeActionGroup><NativeButton type="submit" variant="primary" disabled={pending} busy={pendingAction==="password"} busyLabel={dictionary(locale).pending}>{text.passwordChange}</NativeButton></NativeActionGroup>
       </form>}
-      {failure && <p role="alert">{failure}</p>}
+      {failure&&!invalidField&&<p role="alert">{failure}</p>}
+      {action!=="email"&&<NativeOverlay open={confirmOpen} trigger={confirmationOpener} restoreFallback onDismiss={cancelConfirmation} shouldRestoreFocus={()=>!confirmationAccepted.current||!invalidField}
+        className={confirmationStyles.discardConfirmation} aria-label={text.passwordChange} aria-describedby="password-confirmation-notice">
+        <p id="password-confirmation-notice">{text.passwordNotice}</p>
+        <NativeActionGroup>
+          <NativeButton autoFocus onClick={cancelConfirmation}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
+          <NativeButton variant="primary" onClick={()=>void confirmPasswordChange()}>{text.passwordChange}</NativeButton>
+        </NativeActionGroup>
+      </NativeOverlay>}
     </section></>
   );
 }

@@ -56,7 +56,11 @@ export function InvitationLanding({ locale }: { locale: Locale }) {
   const [completed, setCompleted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [invalidField, setInvalidField] = useState<"email" | "password" | "repeat" | null>(null);
   const attempt = useRef<string | undefined>(undefined);
+  useEffect(()=>{
+    if(!pending&&invalidField)document.getElementById(`invite-${invalidField}`)?.focus();
+  },[pending,invalidField]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.hash.slice(1));
     const token = invitationToken.safeParse(params.get("token"));
@@ -69,9 +73,11 @@ export function InvitationLanding({ locale }: { locale: Locale }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!secret) return;
-    const fields = new FormData(event.currentTarget);
-    if (!existing && fields.get("password") !== fields.get("repeat")) { setError(text.mismatch); return; }
-    if (!existing && !newPasswordSchema.safeParse(fields.get("password")).success) { setError(dictionary(locale)["password.requirements"]); return; }
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    setInvalidField(null);
+    if (!existing && fields.get("password") !== fields.get("repeat")) { setError(text.mismatch); setInvalidField("repeat"); form.querySelector<HTMLInputElement>('input[name="repeat"]')?.focus(); return; }
+    if (!existing && !newPasswordSchema.safeParse(fields.get("password")).success) { setError(dictionary(locale)["password.requirements"]); setInvalidField("password"); form.querySelector<HTMLInputElement>('input[name="password"]')?.focus(); return; }
     const key = attempt.current ?? crypto.randomUUID();
     attempt.current = key;
     setPending(true); setError("");
@@ -86,7 +92,13 @@ export function InvitationLanding({ locale }: { locale: Locale }) {
       setCompleted(true);
     } catch (cause) {
       if (cause instanceof ApiResponseError && [401,403,404].includes(cause.status)) setError(text.expired);
-      else setError(failure(locale, cause));
+      else {
+        if(cause instanceof ApiResponseError&&cause.code==="validation"){
+          if(existing&&cause.fields?.email)setInvalidField("email");
+          else if(cause.fields?.password)setInvalidField("password");
+        }
+        setError(failure(locale, cause));
+      }
     } finally { setPending(false); }
   }
 
@@ -94,20 +106,19 @@ export function InvitationLanding({ locale }: { locale: Locale }) {
   return <section className="auth-card">
     <h1>{text.invited}</h1>
     {completed ? <div className="auth-form"><p role="status">{existing ? text.success : dictionary(locale)["password.created"]}</p><Link className="primary-button" href={`/${locale}/account/sign-in`}>{dictionary(locale)["password.continue"]}</Link></div>
-      : !initialized ? <p role="status">{dictionary(locale).loading}</p>
-      : !secret ? <div className="auth-form"><p>{text.expired}</p>{signin}</div>
-      : !open ? <NativeButton variant="primary" onClick={() => { setOpen(true); setExisting(!secret.proof); }}>{text.continue}</NativeButton>
+      : !initialized ? <div className="auth-form"><p role="status">{dictionary(locale).loading}</p></div>
+      : !secret ? <div className="auth-form"><p role="alert">{text.expired}</p>{signin}</div>
+      : !open ? <div className="auth-form"><NativeButton variant="primary" onClick={() => { setOpen(true); setExisting(!secret.proof); }}>{text.continue}</NativeButton></div>
       : <div className="auth-form">
         <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending} key={String(existing)}>
-          {existing && <label>{text.email}<input name="email" type="email" dir="ltr" inputMode="email" required autoComplete="username" aria-describedby={error?"invite-error":undefined} /></label>}
+          {existing && <div className="account-preference-field"><label htmlFor="invite-email">{text.email}</label><input id="invite-email" name="email" type="email" dir="ltr" inputMode="email" autoCapitalize="none" spellCheck={false} required autoComplete="username" aria-invalid={invalidField==="email"} aria-describedby={error&&(!invalidField||invalidField==="email")?"invite-error":undefined}/>{error&&invalidField==="email"&&<p id="invite-error" role="alert">{error}</p>}</div>}
           <div className="account-preference-field"><label htmlFor="invite-password">{existing ? text.password : text.newPassword}</label><PasswordField locale={locale} id="invite-password" name="password" required disabled={pending}
-            aria-describedby={[existing?undefined:"invite-password-hint",error?"invite-error":undefined].filter(Boolean).join(" ")||undefined} minLength={existing ? 1 : newPasswordMinimum} maxLength={existing ? 1024 : newPasswordMaximum} autoComplete={existing ? "current-password" : "new-password"} /></div>
-          {!existing && <p id="invite-password-hint">{dictionary(locale)["password.requirements"]}</p>}
-          {!existing && <div className="account-preference-field"><label htmlFor="invite-repeat">{text.repeat}</label><PasswordField locale={locale} id="invite-repeat" name="repeat" required disabled={pending} minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" /></div>}
-          {error && <p id="invite-error" role="alert">{error}</p>}
+            aria-invalid={invalidField === "password"} aria-describedby={[existing?undefined:"invite-password-hint",error&&(!invalidField||invalidField==="password")?"invite-error":undefined].filter(Boolean).join(" ")||undefined} minLength={existing ? 1 : newPasswordMinimum} maxLength={existing ? 1024 : newPasswordMaximum} autoComplete={existing ? "current-password" : "new-password"} />{error && invalidField === "password" && <p id="invite-error" role="alert">{error}</p>}{!existing && <p id="invite-password-hint">{dictionary(locale)["password.requirements"]}</p>}</div>
+          {!existing && <div className="account-preference-field"><label htmlFor="invite-repeat">{text.repeat}</label><PasswordField locale={locale} id="invite-repeat" name="repeat" aria-invalid={invalidField === "repeat"} aria-describedby={invalidField==="repeat"?"invite-error":undefined} required disabled={pending} minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" />{error && invalidField === "repeat" && <p id="invite-error" role="alert">{error}</p>}</div>}
+          {error && !invalidField && <p id="invite-error" role="alert">{error}</p>}
           <NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).loading}>{existing ? text.verify : text.activate}</NativeButton>
         </form>
-        {!existing && <button className="plain-button" disabled={pending} onClick={() => { setExisting(true); setError(""); }}>{text.current}</button>}
+        {!existing && <button className="plain-button" disabled={pending} onClick={() => { setExisting(true); setError(""); setInvalidField(null); }}>{text.current}</button>}
       </div>}
   </section>;
 }

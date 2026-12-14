@@ -2,6 +2,7 @@ package de.madrasty.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.Shapes
@@ -58,6 +59,10 @@ internal val ColorScheme.schoolDisabledContainer: Color
 internal val ColorScheme.schoolOnDisabled: Color
     get() = if (background == dark.background) Color(0xFFA1A1AA) else Color(0xFF62636C)
 
+/** Loading silhouettes use their own frozen semantic pair, not inset controls. */
+internal val ColorScheme.schoolSkeletonBase: Color
+    get() = if (background == dark.background) Color(0xFF2C2C2E) else Color(0xFFE9E9EE)
+
 private fun schoolTypography(arabic: Boolean) = Typography().let { base ->
     base.copy(
         displaySmall = base.displaySmall.copy(fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold),
@@ -86,6 +91,21 @@ private val schoolShapes=Shapes(
 /** App form outline, separate from Material's generic extra-small token and grouped-card shape. */
 @Composable
 internal fun SchoolInputShape() = MaterialTheme.shapes.small
+
+/** Preserve native Material interactions and use the frozen inactive roles. */
+@Composable
+internal fun SchoolInputColors() = MaterialTheme.colorScheme.let { palette ->
+    OutlinedTextFieldDefaults.colors(
+        disabledTextColor=palette.schoolOnDisabled,
+        disabledContainerColor=palette.schoolDisabledContainer,
+        disabledBorderColor=palette.schoolOnDisabled,
+        disabledLabelColor=palette.schoolOnDisabled,
+        disabledLeadingIconColor=palette.schoolOnDisabled,
+        disabledTrailingIconColor=palette.schoolOnDisabled,
+        disabledSupportingTextColor=palette.schoolOnDisabled,
+        disabledPlaceholderColor=palette.schoolOnDisabled,
+    )
+}
 
 @Composable
 fun SchoolTheme(darkMode: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

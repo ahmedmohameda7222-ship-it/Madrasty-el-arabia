@@ -1,6 +1,8 @@
 "use client";
 
 import { ActiveTask } from "../../ui/ScreenMode";
+import { NativeOverlay } from "../../ui/NativeOverlays";
+import confirmationStyles from "../identity/ProfileEditor.module.css";
 import { NativeActionGroup, NativeButton, NativeMultiline } from "../../ui/NativeControls";
 import { useEffect, useRef, useState } from "react";
 import { familyExcuseDay, familyExcuseCommandReceipt, type FamilyExcuseReceipt, type Locale } from "@madrasty/contracts";
@@ -31,10 +33,12 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
   const records=useRef(new Map<string,CachedExcuse>());
   const presentationLocale=useRef(locale);presentationLocale.current=locale;
   const saveTail=useRef(Promise.resolve(true));
-  const [busy,setBusy]=useState(false);
+  const [pendingKind,setPendingKind]=useState<"send"|"withdraw"|null>(null);
+  const busy=pendingKind!==null;
   const [refresh,setRefresh]=useState(0);
   const [withdraw,setWithdraw]=useState<FamilyExcuseReceipt>();
-  const [feedback,setFeedback]=useState<{text:string;problem:boolean}>();
+  const withdrawOpener=useRef<HTMLElement|null>(null);
+  const [feedback,setFeedback]=useState<{text:string;problem:boolean;field?:"reason"}>();
   const view=useTimetableRead(day?`${base}?date=${day}`:base,familyExcuseDay,refresh);
   const knownDay=view.value?.data?.schoolDate;
   const lost=view.value?.error instanceof ApiResponseError && [401,403,404].includes(view.value.error.status);
@@ -51,6 +55,10 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
     window.addEventListener("online",reload);
     return ()=>{window.removeEventListener("focus",reload);window.removeEventListener("online",reload);};
   },[]);
+
+  useEffect(()=>{
+    if(!busy&&feedback?.field==="reason")document.getElementById("excuse-reason")?.focus();
+  },[busy,feedback]);
 
   function save(record:CachedExcuse){
     records.current.set(record.schoolDate,record);
@@ -76,34 +84,37 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
     return ()=>{active=false;};
   },[actor,child,view.value?.data]);
 
-  async function change(action:()=>Promise<void>){
-    setBusy(true);
+  async function change(kind:"send"|"withdraw",action:()=>Promise<void>){
+    setPendingKind(kind);
     setFeedback(undefined);
     try{await action();}
     catch(error){
-      setFeedback({text:error instanceof ApiResponseError?localizedError(locale,error.messageKey):common["error.unavailable"],problem:true});
-    }finally{setBusy(false);setWithdraw(undefined);setRefresh((count)=>count+1);}
+      setFeedback({text:error instanceof ApiResponseError?localizedError(locale,error.messageKey):common["error.unavailable"],problem:true,
+        field:kind==="send"&&error instanceof ApiResponseError&&error.fields?.reason?"reason":undefined});
+    }finally{setPendingKind(null);setWithdraw(undefined);setRefresh((count)=>count+1);}
   }
 
   return <>
     <h1>{text.title}</h1>
-    <form className="auth-form auth-card guardian-learning-form guardian-attendance-filters" onSubmit={(event)=>{
+    <form className="auth-form auth-card family-excuse-date" onSubmit={(event)=>{
       event.preventDefault();setDay(dateInput||knownDay||"");setWithdraw(undefined);setFeedback(undefined);
     }}>
       <label>{text.date}<input type="date" value={dateInput||knownDay||""} onChange={(event)=>setDateInput(event.target.value)}/></label>
-      <button className="plain-button" type="submit" disabled={busy}>{text.apply}</button>
+      <NativeButton type="submit" disabled={busy}>{text.apply}</NativeButton>
       <a className="plain-button" href="/offline/attendance.html">{text.offline}</a>
     </form>
-    <TimetableRead locale={locale} result={view}>{(record)=>{
+    <TimetableRead locale={locale} result={view} shape="excuse">{(record)=>{
       const date=record.schoolDate,reason=drafts[date]??"";
       const active=record.receipts.some((item)=>item.state==="pending");
-      return <section className="auth-card auth-form guardian-learning-form guardian-excuse-editor">
+      const withdrawItem=record.receipts.find(item=>item.withdrawable&&item.id===withdraw?.id);
+      const showReason=record.teachingDay&&!active&&records.current.has(date);
+      return <section className="auth-card auth-form guardian-excuse-editor">
         <h2><bdi>{record.child.displayName}</bdi></h2>
         <bdi dir="ltr">{date}</bdi>
-        {record.teachingDay&&!active&&records.current.has(date)&&<form className="auth-form" onSubmit={(event)=>{
+        {showReason&&<form className="auth-form" onSubmit={(event)=>{
           event.preventDefault();
-          if(!reason.trim())return;
-          void change(async()=>{
+          if(busy||!reason.trim())return;
+          void change("send",async()=>{
             const original=records.current.get(date);
             if(!original||!navigator.onLine)return;
             const body={schoolDate:date,reason:reason.trim()};
@@ -116,32 +127,42 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
           });
         }}>
           <ActiveTask/>
-          <label>{text.reason}<NativeMultiline required disabled={busy} value={reason} maxLength={500}
+          <label>{text.reason}<NativeMultiline required disabled={busy} id="excuse-reason" value={reason} maxLength={500}
+            aria-invalid={feedback?.field==="reason"} aria-describedby={feedback?.field==="reason"?"excuse-reason-error":undefined}
             onChange={(event)=>{const before=records.current.get(date);if(before)void save({...before,reason:event.target.value});}}/></label>
+          {feedback?.field==="reason"&&<p id="excuse-reason-error" role="alert">{feedback.text}</p>}
           {reason&&<p role="status">{text.draft}</p>}
           <NativeActionGroup>
-            <NativeButton type="submit" variant="primary" busy={busy} busyLabel={common.pending} disabled={!reason.trim()}>{text.submit}</NativeButton>
+            <NativeButton type="submit" variant="primary" busy={pendingKind==="send"} busyLabel={common.pending} disabled={busy||!reason.trim()}>{text.submit}</NativeButton>
           </NativeActionGroup>
         </form>}
         {storageUnavailable&&<p role="alert">{text.storage}</p>}
-        {!record.teachingDay&&<p>{text.closed}</p>}
+        {!record.teachingDay&&<p role="status">{text.closed}</p>}
         {record.receipts.length>0&&<>
           <h3>{text.notices}</h3>
           <ul className="group-list">{record.receipts.map((item)=><li key={item.id} className="timetable-day">
             <strong>{text[item.state]}</strong>
             <p><bdi>{item.reason}</bdi></p>
             <bdi>{new Date(item.submittedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi>
-            {item.withdrawable&&<div className="header-actions">
-              {withdraw?.id!==item.id&&<button type="button" className="plain-button" disabled={busy} onClick={()=>setWithdraw(item)}>{text.withdraw}</button>}
-              {withdraw?.id===item.id&&<button type="button" className="primary-button" disabled={busy} onClick={()=>void change(async()=>{
-                await command(`${base}/${item.id}/withdraw`,"POST",{revision:withdraw.revision},familyExcuseCommandReceipt);
-                setFeedback({text:text.withdrawn,problem:false});
-              })}>{text.confirm}</button>}
-              {withdraw?.id===item.id&&<button type="button" className="plain-button" disabled={busy} onClick={()=>setWithdraw(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</button>}
-            </div>}
+            {item.withdrawable&&<NativeActionGroup>
+              <NativeButton disabled={busy} onClick={event=>{withdrawOpener.current=event.currentTarget;setWithdraw(item)}}>{text.withdraw}</NativeButton>
+            </NativeActionGroup>}
           </li>)}</ul>
         </>}
-        {feedback&&<p role={feedback.problem?"alert":"status"}>{feedback.text}</p>}
+        {feedback&&!(showReason&&feedback.field==="reason")&&<p role={feedback.problem?"alert":"status"}>{feedback.text}</p>}
+        <NativeOverlay open={!!withdrawItem||pendingKind==="withdraw"} trigger={withdrawOpener} restoreFallback
+          className={confirmationStyles.discardConfirmation} aria-label={text.withdraw}
+          onDismiss={()=>{if(!busy)setWithdraw(undefined)}}>
+          <h2>{text.withdraw}</h2>
+          <NativeActionGroup>
+            <NativeButton autoFocus disabled={busy} onClick={()=>setWithdraw(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
+            <NativeButton variant="destructive" busy={pendingKind==="withdraw"} busyLabel={common.pending} disabled={busy||!withdrawItem||!withdraw}
+              onClick={()=>{if(withdrawItem&&withdraw&&!busy)void change("withdraw",async()=>{
+                await command(`${base}/${withdrawItem.id}/withdraw`,"POST",{revision:withdraw.revision},familyExcuseCommandReceipt);
+                setFeedback({text:text.withdrawn,problem:false});
+              })}}>{text.confirm}</NativeButton>
+          </NativeActionGroup>
+        </NativeOverlay>
       </section>;
     }}</TimetableRead>
   </>;

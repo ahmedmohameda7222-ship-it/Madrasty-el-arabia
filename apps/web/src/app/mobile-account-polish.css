@@ -42,8 +42,9 @@
 
 .password-field { position:relative; min-inline-size:0; display:block; }
 .password-field > input { inline-size:100%; min-inline-size:0; padding-inline-end:52px; }
-.password-field > .password-eye { position:absolute; inset-inline-end:2px; inset-block-start:50%; transform:translateY(-50%); display:grid; place-items:center; background:transparent; color:var(--muted); border:0; min-inline-size:44px; min-block-size:44px; border-radius:12px; }
-.password-field > .password-eye svg { width:22px; height:22px; }
+.password-field > .password-eye { position:absolute; inset-inline-end:2px; inset-block-start:50%; transform:translateY(-50%); display:grid; place-items:center; background:transparent; color:var(--muted); border:0; min-inline-size:var(--public-hit-min,44px); min-block-size:var(--public-hit-min,44px); border-radius:var(--public-icon-radius,12px); }
+.password-field > .password-eye svg { width:24px; height:24px; }
+.password-field > .password-eye:disabled { color:var(--on-disabled); background:transparent; }
 
 .account-profile { max-inline-size: 46rem; margin-inline:auto; display:grid; gap:16px; }
 .account-profile-action { display:grid; place-items:center; min-inline-size:44px; min-block-size:44px; padding:0; }
@@ -73,8 +74,11 @@
 .profile-card .profile-section-title { display:grid; grid-template-columns:minmax(0,1fr) minmax(44px,auto); align-items:center; gap:8px; }
 .profile-card .profile-section-title h2 { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
 .profile-card .profile-section-title .plain-button { inline-size:auto; min-inline-size:44px; min-block-size:44px; max-inline-size:100%; padding-inline:10px; white-space:normal; overflow-wrap:anywhere; font-size:.875rem; }
-.password-field:dir(rtl)>input { padding-left:52px; padding-right:12px; }
+.password-field:dir(rtl)>input { padding-left:52px; padding-right:var(--public-field-padding,12px); }
 
+/* Keep the secure text clear of the actual 48px Android reveal target. */
+:is(.school-shell[data-platform="android"],[data-public-platform="android"] .public-page) .password-field > input { padding-inline-end:56px; }
+:is(.school-shell[data-platform="android"],[data-public-platform="android"] .public-page) .password-field:dir(rtl)>input { padding-left:56px; padding-right:16px; }
 /* Preserve centering and restrict scale feedback to motion-enabled pointer presses. */
 @media (prefers-reduced-motion: no-preference) {
   .password-field > .password-eye:not(:disabled):not(:focus-visible):active { transform:translateY(-50%) scale(.97); }

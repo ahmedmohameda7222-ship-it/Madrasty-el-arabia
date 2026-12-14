@@ -12,6 +12,7 @@ import { dictionary } from "@/i18n";
 import { displayPath } from "@/i18n/presentation";
 import { PullRefreshIndicator, SchoolRefreshRevision, StartSchoolRefreshRead, usePullToRefresh } from "./PullToRefresh";
 import { AppSettingsSheet } from "./AppSettingsSheet";
+import { presentationPlatform } from "./PresentationLanguage";
 import { sessionSchema } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { webHeaders } from "@/api/client-headers";
@@ -156,8 +157,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const [workspaceReady,setWorkspaceReady]=useState(false);
   useLayoutEffect(()=>{
     const node=shell.current;if(!node)return;
-    const ua=navigator.userAgent;
-    node.dataset.platform=/Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)?"ios":"web";
+    node.dataset.platform=presentationPlatform(navigator.userAgent,navigator.maxTouchPoints);
     setWorkspaceReady(true);
   },[]);
   const positions = useRef(new Map<string, { top: number; focus: string | null }>());

@@ -58,6 +58,10 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
   const [hydrated, setHydrated] = useState(false);
   const [pending, setPending] = useState(refreshable);
   const [failure, setFailure] = useState("");
+  const [invalidField,setInvalidField]=useState<"email"|"password"|null>(null);
+  useEffect(()=>{
+    if(!pending&&invalidField)document.getElementById(invalidField)?.focus();
+  },[pending,invalidField]);
   const presentation=useRef({locale,destination});presentation.current={locale,destination};
 
   useEffect(() => {
@@ -68,8 +72,8 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
       if (revoke !== null) {
         setPending(true);
         void revokeWebSession(revoke)
-          .then(() => { if (active) { setPending(false); setFailure(""); } })
-          .catch(() => { if (active) setFailure(labels[presentation.current.locale].revoked); });
+          .then(() => { if (active) { setPending(false); setFailure(""); setInvalidField(null); } })
+          .catch(() => { if (active) { setInvalidField(null); setFailure(labels[presentation.current.locale].revoked); } });
       } else if (refreshable) {
         requestApi("/auth/session", sessionSchema, { method: "POST", headers: webHeaders() })
           .then(() => preferredDestination(presentation.current.locale, presentation.current.destination))
@@ -88,6 +92,7 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
     const fields = new FormData(event.currentTarget);
     setPending(true);
     setFailure("");
+    setInvalidField(null);
     try {
       await requestApi("/auth/sign-in", sessionSchema, {
         method: "POST", headers: webHeaders(),
@@ -95,6 +100,10 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
       });
       window.location.replace(await preferredDestination(locale, destination));
     } catch (error) {
+      if(error instanceof ApiResponseError&&error.code==="validation"){
+        if(error.fields?.email)setInvalidField("email");
+        else if(error.fields?.password)setInvalidField("password");
+      }
       setFailure(error instanceof ApiResponseError && error.status === 401 && error.code === "unauthenticated"
         ? text.invalidCredentials : errorText(locale, error));
       setPending(false);
@@ -105,11 +114,11 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
     <section className="auth-card">
       <h1>{text.signIn}</h1>
       <form className="auth-form" method="post" onSubmit={submit} aria-busy={!hydrated || pending}>
-        <label htmlFor="email">{text.email}</label>
-        <input id="email" name="email" dir="ltr" inputMode="email" type="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required maxLength={254} aria-describedby={failure?"sign-in-error":undefined}/>
-        <label htmlFor="password">{text.password}</label>
-        <PasswordField locale={locale} id="password" name="password" autoComplete="current-password" required maxLength={1024} aria-describedby={failure ? "sign-in-error" : undefined}/>
-        {failure && <p id="sign-in-error" role="alert">{failure}</p>}
+        <div className="account-preference-field"><label htmlFor="email">{text.email}</label>
+        <input id="email" name="email" dir="ltr" inputMode="email" type="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required maxLength={254} aria-invalid={invalidField==="email"} aria-describedby={failure&&(!invalidField||invalidField==="email")?"sign-in-error":undefined}/>{failure&&invalidField==="email"&&<p id="sign-in-error" role="alert">{failure}</p>}</div>
+        <div className="account-preference-field"><label htmlFor="password">{text.password}</label>
+        <PasswordField locale={locale} id="password" name="password" autoComplete="current-password" required maxLength={1024} aria-invalid={invalidField==="password"} aria-describedby={failure&&(!invalidField||invalidField==="password")?"sign-in-error":undefined}/>{failure&&invalidField==="password"&&<p id="sign-in-error" role="alert">{failure}</p>}</div>
+        {failure&&!invalidField && <p id="sign-in-error" role="alert">{failure}</p>}
         <NativeButton type="submit" variant="primary" disabled={!hydrated} busy={pending} busyLabel={dictionary(locale).loading}>
           {text.signIn}
         </NativeButton>

@@ -102,6 +102,20 @@
   }
 }
 
+/* Shared iOS palette roles: public document and the existing compact shell. */
+:root { --ios-canvas:#f2f2f7; --ios-card:#ffffff; --ios-inset:#e9e9ee; --ios-muted:#62636c; --ios-rule:#d8d8df; }
+:root:is([data-theme="dark"], :not([data-theme]):has(.school-shell[data-theme="dark"])) {
+  --ios-canvas:#000000; --ios-card:#1c1c1e; --ios-inset:#2c2c2e; --ios-muted:#a1a1aa; --ios-rule:#38383a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(:is([data-theme="light"], :not([data-theme]):has(.school-shell[data-theme="light"]))) {
+    --ios-canvas:#000000; --ios-card:#1c1c1e; --ios-inset:#2c2c2e; --ios-muted:#a1a1aa; --ios-rule:#38383a;
+  }
+}
+:root[data-public-platform="ios"]:has(.public-page) {
+  --canvas:var(--ios-canvas); --card:var(--ios-card); --inset:var(--ios-inset); --muted:var(--ios-muted); --rule:var(--ios-rule);
+}
+
 @media (max-width: 959px) {
   .school-shell[data-persona="guardian"] .assessment-child-scope,
   .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .academic-course-scope {
@@ -258,33 +272,25 @@
 
   .school-shell[data-platform="ios"] {
     --reference-nav-radius: 33px;
-    --canvas: #f2f2f7;
-    --card: #fff;
-    --inset: #e9e9ee;
+    --canvas:var(--ios-canvas);
+    --card:var(--ios-card);
+    --inset:var(--ios-inset);
     --ink: #151619;
-    --muted: #62636c;
-    --rule: #d8d8df;
+    --muted:var(--ios-muted);
+    --rule:var(--ios-rule);
     --primary: #076e61;
     --reference-glass: rgba(255,255,255,.86);
   }
   :root:is([data-theme="dark"], :not([data-theme]):has(.school-shell[data-theme="dark"])) .school-shell[data-platform="ios"] {
-    --canvas: #000;
-    --card: #1c1c1e;
-    --inset: #2c2c2e;
+    --canvas:var(--ios-canvas); --card:var(--ios-card); --inset:var(--ios-inset); --muted:var(--ios-muted); --rule:var(--ios-rule);
     --ink: #f4f4f7;
-    --muted: #a1a1aa;
-    --rule: #38383a;
     --primary: #8bdec0;
     --reference-glass: rgba(28,28,30,.88);
   }
   @media (prefers-color-scheme: dark) {
     :root:not(:is([data-theme="light"], :not([data-theme]):has(.school-shell[data-theme="light"]))) .school-shell[data-platform="ios"] {
-      --canvas: #000;
-      --card: #1c1c1e;
-      --inset: #2c2c2e;
+      --canvas:var(--ios-canvas); --card:var(--ios-card); --inset:var(--ios-inset); --muted:var(--ios-muted); --rule:var(--ios-rule);
       --ink: #f4f4f7;
-      --muted: #a1a1aa;
-      --rule: #38383a;
       --primary: #8bdec0;
       --reference-glass: rgba(28,28,30,.88);
     }
@@ -406,16 +412,16 @@
     }
 
     .scope-sheet {
-      border-radius: 30px 30px 0 0;
+      border-radius: 28px 28px 0 0;
     }
 
-    .scope-sheet > .sheet-header::before {
+    .scope-sheet:not([data-sheet-detent]) > .sheet-header::before {
       content: "";
       position: absolute;
       inset-block-start: 7px;
-      inset-inline-start: calc(50% - 16px);
-      inline-size: 32px;
-      block-size: 4px;
+      inset-inline-start: calc(50% - 18px);
+      inline-size: 36px;
+      block-size: 5px;
       border-radius: 2px;
       background: var(--rule);
     }
@@ -517,12 +523,46 @@
 }
 
 @media (max-width: 959px) {
-  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-attendance-filters, .guardian-excuse-editor) { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; border-radius: 24px; border: 0; overflow-wrap: anywhere; }
-  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-attendance-filters, .guardian-excuse-editor) :is(label, form) { min-inline-size: 0; grid-template-columns: minmax(0,1fr); }
-  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-attendance-filters, .guardian-excuse-editor) :is(button, a.plain-button) { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; border-radius: 24px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-attendance-filters { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; border-radius: 24px; border: 0; overflow-wrap: anywhere; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-attendance-filters :is(label, form) { min-inline-size: 0; grid-template-columns: minmax(0,1fr); }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-attendance-filters :is(button, a.plain-button) { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; border-radius: 24px; }
   .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-attendance-filters > a.plain-button { color: var(--primary); background: transparent; }
-  .school-shell[data-persona="guardian"][data-platform="ios"] :is(.guardian-excuse-editor, .guardian-attendance-history) .group-list > li { padding: 14px 16px; }
+  .school-shell[data-persona="guardian"][data-platform="ios"] .guardian-attendance-history .group-list > li { padding: 14px 16px; }
 }
+
+/* WF-014: excuse task has its own form/receipt geometry rather than learning-list overrides. */
+.school-shell :is(.family-excuse-date,.guardian-excuse-editor) {
+  --excuse-field-min:50px; --excuse-inset:14px; --excuse-card-radius:20px;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-inline-size:0;
+  margin-block:12px; padding:16px; border:0; border-radius:var(--excuse-card-radius); overflow-wrap:anywhere;
+}
+.school-shell[data-platform="android"] :is(.family-excuse-date,.guardian-excuse-editor) {
+  --excuse-field-min:56px; --excuse-inset:16px; --excuse-card-radius:16px;
+}
+.school-shell :is(.family-excuse-date,.guardian-excuse-editor) :is(form,label) {
+  min-inline-size:0; grid-template-columns:minmax(0,1fr);
+}
+.school-shell :is(.family-excuse-date,.guardian-excuse-editor) label { gap:8px; }
+.school-shell .guardian-excuse-editor > .auth-form { gap:16px; margin:0; }
+.school-shell :is(.family-excuse-date input[type="date"],.guardian-excuse-editor textarea) {
+  inline-size:100%; min-inline-size:0; max-inline-size:100%; min-block-size:var(--excuse-field-min);
+  padding:8px var(--excuse-inset); border:1px solid var(--control-outline); border-radius:12px;
+  background:var(--canvas); color:var(--ink); font:inherit;
+}
+.school-shell .guardian-excuse-editor textarea { min-block-size:112px; resize:vertical; }
+.school-shell .guardian-excuse-editor textarea:disabled { background:var(--disabled-container); color:var(--on-disabled); opacity:1; }
+.school-shell :is(.family-excuse-date,.guardian-excuse-editor) :is(button,a.plain-button) { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; }
+.school-shell .family-excuse-date > a.plain-button { min-block-size:48px; padding-inline:16px; }
+.school-shell .guardian-excuse-editor > h3 { margin:0; font-size:1.375rem; line-height:calc(28 / 22); font-weight:600; }
+.school-shell .guardian-excuse-editor textarea[aria-invalid="true"] { border-color:var(--error); }
+.school-shell .guardian-excuse-editor .group-list { border:0; border-radius:0; margin-inline:-16px; }
+.school-shell .guardian-excuse-editor .group-list > li { display:grid; gap:4px; min-block-size:84px; padding:12px 16px; border-block-end:0; position:relative; }
+.school-shell .guardian-excuse-editor .group-list > li+li { border-block-start:0; }
+.school-shell .guardian-excuse-editor .group-list > li+li::before { content:""; position:absolute; inset-inline:16px; inset-block-start:0; border-block-start:1px solid var(--rule); }
+.school-shell[data-platform="android"] .guardian-excuse-editor .group-list > li { min-block-size:88px; }
+.school-shell .guardian-excuse-editor .group-list > li > bdi { color:var(--muted); font-size:var(--supporting-size); line-height:var(--supporting-line); }
+.school-shell .guardian-excuse-editor .group-list > li > strong { font-size:var(--row-title-size); line-height:var(--row-title-line); font-weight:600; }
+.school-shell .guardian-excuse-editor .group-list > li > .native-action-group { margin-block-start:8px; }
 
 /* Five labels must fit at ordinary text size on a compact iPhone. Large text may wrap. */
 @media (max-width: 360px) {

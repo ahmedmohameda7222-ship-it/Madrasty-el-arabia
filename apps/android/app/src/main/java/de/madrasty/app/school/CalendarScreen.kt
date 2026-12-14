@@ -292,7 +292,7 @@ internal fun Field(label: Int, value: String, editable: Boolean = true, edit: (S
 }
 
 @Composable
-internal fun Submit(enabled: Boolean, label: Int = R.string.school_save, success: Int? = R.string.saved, modifier:Modifier=Modifier, action: suspend () -> Unit) {
+internal fun Submit(enabled: Boolean, label: Int = R.string.school_save, success: Int? = R.string.saved, modifier:Modifier=Modifier, onHttpFailure:((HttpFailure)->Boolean)?=null, action: suspend () -> Unit) {
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<Int?>(null) }
@@ -303,9 +303,11 @@ internal fun Submit(enabled: Boolean, label: Int = R.string.school_save, success
         status = null
         try { action(); status = success }
         catch (error: CancellationException) { throw error }
-        catch (error: HttpFailure) { status = if (error.status == 409) R.string.conflict else R.string.generic_error }
+        catch (error: HttpFailure) { status = if(onHttpFailure?.invoke(error)==true) null else if (error.status == 409) R.string.conflict else R.string.generic_error }
         catch (_: Exception) { status = R.string.generic_error }
         finally { pending = false }
     } })
-    status?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+    status?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style=MaterialTheme.typography.bodyMedium,
+        color=if(it==R.string.conflict||it==R.string.generic_error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
 }

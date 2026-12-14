@@ -21,6 +21,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -29,6 +30,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,7 +54,7 @@ import de.madrasty.app.R
 @Composable
 internal fun PolishDetailHeader(title: Int, onBack: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -140,10 +144,23 @@ internal fun PolishScopeSelector(choices: List<ScopeOption>, selectedId: String?
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PolishModalSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun PolishModalSheet(onDismiss: () -> Unit, allowPartial:Boolean=false, dismissBlocked:Boolean=false,
+    expandEssentialOnOpen:Boolean=false,content: @Composable ColumnScope.() -> Unit) {
+    val blocked by rememberUpdatedState(dismissBlocked)
+    val state=rememberModalBottomSheetState(skipPartiallyExpanded = !allowPartial,
+        confirmValueChange = { value -> value != SheetValue.Hidden || !blocked })
+    // Material offers a partial anchor only when the sheet exceeds half of its available height.
+    // Settings considers all its actions essential: fit short content, otherwise expand once.
+    // Keep the native partial anchor available for subsequent intentional user gestures.
+    LaunchedEffect(state,expandEssentialOnOpen){
+        if(expandEssentialOnOpen){
+            snapshotFlow{state.currentValue}.first{it!=SheetValue.Hidden}
+            if(state.currentValue==SheetValue.PartiallyExpanded)state.expand()
+        }
+    }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = { if(!blocked)onDismiss() },
+        sheetState = state,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.background,
         content = content,
@@ -160,7 +177,7 @@ internal fun PolishScopeSheet(
 ) {
     val title = stringResource(R.string.choose)
     val close = stringResource(R.string.close)
-    PolishModalSheet(onDismiss) {
+    PolishModalSheet(onDismiss,allowPartial=true) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

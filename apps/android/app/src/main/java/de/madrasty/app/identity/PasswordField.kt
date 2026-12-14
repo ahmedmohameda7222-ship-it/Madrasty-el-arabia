@@ -1,12 +1,15 @@
 package de.madrasty.app.identity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import de.madrasty.app.ui.schoolOnDisabled
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import de.madrasty.app.ui.SchoolInputShape
+import de.madrasty.app.ui.SchoolInputColors
 import de.madrasty.app.ui.SchoolIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -15,6 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -31,14 +38,20 @@ internal fun meetsNewPasswordRequirements(value: String): Boolean =
         passwordSymbol.containsMatchIn(value)
 
 @Composable
-internal fun PasswordField(value:String, onValueChange:(String)->Unit, label:Int, enabled:Boolean=true) {
+internal fun PasswordField(value:String, onValueChange:(String)->Unit, label:Int, enabled:Boolean=true,
+    modifier:Modifier=Modifier,error:Int?=null,imeAction:ImeAction=ImeAction.Default) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(value.isEmpty()) { if(value.isEmpty()) visible=false }
-    OutlinedTextField(value,onValueChange,label={Text(stringResource(label))}, modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=SchoolInputShape(),
-        textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),singleLine=true, enabled=enabled, keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
+    OutlinedTextField(value,onValueChange,label={Text(stringResource(label))}, modifier=modifier.fillMaxWidth().heightIn(min=56.dp),shape=SchoolInputShape(),colors=SchoolInputColors(),
+        isError=error!=null,supportingText=if(error!=null) {{
+            Text(stringResource(error), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)
+        }} else null,
+        textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),singleLine=true, enabled=enabled, keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password,imeAction=imeAction),
         visualTransformation=if(visible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon={SchoolIconButton(onClick={visible=!visible},enabled=enabled,modifier=Modifier.testTag("password-toggle-$label")){
             Icon(painterResource(if(visible) R.drawable.ic_eye_off else R.drawable.ic_eye),
-                contentDescription=stringResource(if(visible) R.string.hide_password else R.string.show_password))
+                contentDescription=stringResource(if(visible) R.string.hide_password else R.string.show_password),
+                modifier=Modifier.size(24.dp),tint=if(enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.schoolOnDisabled)
         }})
 }

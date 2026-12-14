@@ -2,7 +2,15 @@ package de.madrasty.app.identity
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.style.TextDirection
+import de.madrasty.app.ui.SchoolInputShape
+import de.madrasty.app.ui.SchoolInputColors
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
@@ -35,9 +43,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.BuildConfig
@@ -72,6 +83,17 @@ fun InvitationLanding(model: IdentityViewModel, uri: Uri, close: () -> Unit) {
     var password by remember(uri) { mutableStateOf("") }
     var repeat by remember(uri) { mutableStateOf("") }
     val key = remember(uri) { UUID.randomUUID().toString() }
+    var submittedExisting by remember(uri) { mutableStateOf(existing) }
+    var fieldError by remember(uri) { mutableStateOf<String?>(null) }
+    var errorSequence by remember(uri) { mutableStateOf(0) }
+    val emailFocus=remember(uri){FocusRequester()}
+    val passwordFocus=remember(uri,existing){FocusRequester()}
+    LaunchedEffect(errorSequence){
+        if(open&&!completed){
+            if(fieldError=="email"&&existing)emailFocus.requestFocus()
+            else if(fieldError=="password")passwordFocus.requestFocus()
+        }
+    }
     BackHandler(onBack = close)
 
     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp),contentAlignment=Alignment.TopCenter){
@@ -80,37 +102,66 @@ fun InvitationLanding(model: IdentityViewModel, uri: Uri, close: () -> Unit) {
         Image(painterResource(R.drawable.school_seal),null,Modifier.size(56.dp))
         Text(stringResource(R.string.invite_landing), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         when {
-            completed -> Text(stringResource(if (existing) R.string.invite_success else R.string.password_created),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-            token == null -> Text(stringResource(R.string.invite_invalid))
-            !open -> Button(onClick = { open = true }) { Text(stringResource(R.string.invite_continue)) }
+            completed -> Text(stringResource(if (existing) R.string.invite_success else R.string.password_created),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
+            token == null -> Text(stringResource(R.string.invite_invalid),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)
+            !open -> SchoolButton(stringResource(R.string.invite_continue),onClick={open=true},modifier=Modifier.fillMaxWidth(),variant=SchoolButtonVariant.Primary)
             else -> {
-                if (existing) Field(R.string.email, email) { email = it }
-                PasswordInput(if (existing) R.string.password else R.string.invite_new_password, password) { password = it }
-                if (!existing) {
-                    Text(stringResource(R.string.password_requirements))
-                    PasswordInput(R.string.invite_repeat_password, repeat) { repeat = it }
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    if (existing) OutlinedTextField(email,{email=it},modifier=Modifier.focusRequester(emailFocus).fillMaxWidth().heightIn(min=56.dp),
+                        label={Text(stringResource(R.string.email))},shape=SchoolInputShape(),colors=SchoolInputColors(),singleLine=true,
+                        isError=fieldError=="email",supportingText=if(fieldError=="email") {{
+                            Text(stringResource(R.string.sign_in_failed),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)
+                        }} else null,
+                        textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),
+                        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email,imeAction=ImeAction.Next))
+                    if (existing) PasswordInput(R.string.password, password,modifier=Modifier.focusRequester(passwordFocus),
+                        error=if(fieldError=="password")R.string.sign_in_failed else null,imeAction=ImeAction.Done) { password = it }
+                    else {
+                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            PasswordInput(R.string.invite_new_password, password,modifier=Modifier.focusRequester(passwordFocus),
+                                error=if(fieldError=="password")R.string.password_requirements else null,imeAction=ImeAction.Next) { password = it }
+                            if(fieldError!="password")Text(stringResource(R.string.password_requirements),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        PasswordInput(R.string.invite_repeat_password, repeat,imeAction=ImeAction.Done) { repeat = it }
+                    }
                 }
                 Submit(if (existing) email.isNotBlank() && password.isNotBlank() else meetsNewPasswordRequirements(password) && password == repeat,
-                    if (existing) R.string.invite_confirm else R.string.invite_activate) {
+                    if (existing) R.string.invite_confirm else R.string.invite_activate,modifier=Modifier.fillMaxWidth(),
+                    onHttpFailure={error->
+                        // Attribute only the server's actual validation field in the still-active submitted mode.
+                        if(error.code=="validation"&&submittedExisting==existing){
+                            fieldError=when{
+                                existing&&"email" in error.fields->"email"
+                                "password" in error.fields->"password"
+                                else->null
+                            }
+                            if(fieldError!=null)errorSequence++
+                            fieldError!=null
+                        }else false
+                    }) {
+                    submittedExisting=existing;fieldError=null
                     val body = JSONObject().put("token", token).put("password", password)
                     if (existing) body.put("email", email.trim()) else body.put("proof", proof)
                     model.acceptInvite(existing, body, key)
                     password = ""; repeat = ""; completed = true
                 }
-                if (!existing) TextButton(onClick = { existing = true; repeat = ""; password = "" }) {
+                if (!existing) TextButton(onClick = { existing = true; repeat = ""; password = ""; fieldError=null },modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp),
+                    contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp)) {
                     Text(stringResource(R.string.invite_have_account))
                 }
             }
         }
-        if (completed) Button(onClick = close) { Text(stringResource(R.string.password_continue_signin)) }
-        else TextButton(onClick = close) { Text(stringResource(R.string.close)) }
+        if (completed) SchoolButton(stringResource(R.string.password_continue_signin),onClick=close,modifier=Modifier.fillMaxWidth(),variant=SchoolButtonVariant.Primary)
+        else TextButton(onClick = close,modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp),
+            contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp)) { Text(stringResource(R.string.close)) }
     }
     }
 }
 
 @Composable
-private fun PasswordInput(label: Int, value: String, change: (String) -> Unit) {
-    PasswordField(value,change,label)
+private fun PasswordInput(label: Int, value: String, modifier:Modifier=Modifier,error:Int?=null,
+    imeAction:ImeAction=ImeAction.Default,change: (String) -> Unit) {
+    PasswordField(value,change,label,modifier=modifier,error=error,imeAction=imeAction)
 }
 
 private val validity = mapOf("pending" to R.string.invite_pending, "expired" to R.string.invite_expired,

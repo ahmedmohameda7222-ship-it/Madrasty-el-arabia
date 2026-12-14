@@ -1,6 +1,8 @@
 package de.madrasty.app.comms
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.PaddingValues
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -42,6 +44,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -59,6 +64,9 @@ import de.madrasty.app.school.Submit
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.LocalSettingsOperation
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -319,7 +327,14 @@ internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,pr
     val correspondence=academicRead("/account/preferences?locale=$locale",model.attendanceNetworkRevision){model.readPreferences(locale)}
     var enabled by remember(actor){mutableStateOf(false)}
     var denied by remember(actor){mutableStateOf(false)}
-    var busy by remember(actor){mutableStateOf(false)}
+    val busyState=remember(actor){mutableStateOf(false)}
+    var busy by busyState
+    var pendingEnable by remember(actor){mutableStateOf<Boolean?>(null)}
+    val registerOperation=LocalSettingsOperation.current
+    DisposableEffect(registerOperation,busyState){
+        registerOperation?.invoke(busyState)
+        onDispose{registerOperation?.invoke(null)}
+    }
     var error by remember(actor){mutableStateOf(false)}
     LaunchedEffect(actor,model.attendanceNetworkRevision){
         try{enabled=reconcileAndroidPush(context,model,actor)}
@@ -330,12 +345,12 @@ internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,pr
     fun bind(){
         if(provided==null||busy)return
         if(!androidPushAllowed(context)){denied=true;return}
-        busy=true;denied=false;error=false
+        busy=true;pendingEnable=true;denied=false;error=false
         scope.launch{
             try{bindAndroidPush(context,model,actor,provided);enabled=true}
             catch(cancelled:CancellationException){throw cancelled}
             catch(_:Exception){error=true}
-            finally{busy=false}
+            finally{busy=false;pendingEnable=null}
         }
     }
     val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){approved->
@@ -346,25 +361,26 @@ internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,pr
     val language=(correspondence as? AsyncState.Ready)?.content?.correspondenceLocale
     if(language!=null)Text(stringResource(R.string.notices_correspondence)+" · "+
         stringResource(if(language=="de")R.string.broadcast_german else R.string.broadcast_arabic))
-    if(preferences!=null)TextButton(onClick=preferences){Text(stringResource(R.string.account_preferences))}
-    if(denied)Text(stringResource(R.string.notices_permission))
-    if(error)Text(stringResource(R.string.generic_error))
-    if(enabled)Text(stringResource(R.string.notices_device_enabled))
+    if(preferences!=null)TextButton(onClick=preferences,modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp),contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp)){Text(stringResource(R.string.account_preferences))}
+    if(denied)Text(stringResource(R.string.notices_permission),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)
+    if(error)Text(stringResource(R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)
+    if(enabled)Text(stringResource(R.string.notices_device_enabled),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
     AsyncSurface(options){configured->
         if(configured==null)Text(stringResource(R.string.notices_push_unavailable))
-        else TextButton(enabled=!busy,onClick={
+        else SchoolButton(label=stringResource(if(pendingEnable==false||(pendingEnable==null&&enabled))R.string.notices_device_disable else R.string.notices_device_enable),
+            enabled=!busy,busy=busy,reserveBusy=true,variant=SchoolButtonVariant.Secondary,onClick={
             if(enabled){
-                busy=true;error=false;enabled=false
+                busy=true;pendingEnable=false;error=false;enabled=false
                 scope.launch{
                     try{disableAndroidPush(context,model)}
                     catch(cancelled:CancellationException){throw cancelled}
                     catch(_:Exception){error=true}
-                    finally{busy=false}
+                    finally{busy=false;pendingEnable=null}
                 }
             }else if(Build.VERSION.SDK_INT>=33&&context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
                 request.launch(Manifest.permission.POST_NOTIFICATIONS)
             }else bind()
-        }){Text(stringResource(if(enabled)R.string.notices_device_disable else R.string.notices_device_enable))}
+        })
     }
 }
 private suspend fun IdentityViewModel.noticeObject(path:String,body:JSONObject?=null,method:String="GET")=
