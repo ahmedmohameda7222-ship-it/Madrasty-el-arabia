@@ -79,7 +79,12 @@ internal fun ReleaseVersionGate(model: IdentityViewModel, content: @Composable (
             )else TextButton(onClick=download,modifier=Modifier.heightIn(min=48.dp)){
                 Text(stringResource(R.string.android_upgrade_download))
             }
-            if (failed) Text(stringResource(R.string.android_upgrade_browser),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+            if (failed) Text(
+                stringResource(R.string.android_upgrade_browser),
+                Modifier.semantics{liveRegion=LiveRegionMode.Polite},
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         if (!mandatory) content()
     }
