@@ -387,13 +387,20 @@ fun IdentityScreen(model: IdentityViewModel, callback: Uri?, presentationReady: 
         }
     }
     if (session == null && model.passwordChanged) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.password_changed), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.headlineSmall)
-            Button(onClick = model::continueToSignIn) { Text(stringResource(R.string.password_continue_signin)) }
+        Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp), contentAlignment=Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max=420.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.password_changed), Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.headlineMedium)
+                SchoolButton(
+                    label=stringResource(R.string.password_continue_signin),
+                    onClick=model::continueToSignIn,
+                    modifier=Modifier.fillMaxWidth(),
+                    variant=SchoolButtonVariant.Primary,
+                )
+            }
         }
     } else if (session == null) {
         SignInScreen(model)

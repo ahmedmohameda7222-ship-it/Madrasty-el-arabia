@@ -13,6 +13,36 @@ concurrency:
   # Let the scoped V3 authenticated matrix finish collecting evidence.
   cancel-in-progress: ${{ github.event_name != 'pull_request' || github.head_ref != 'feat/native-ui-v3-implementation-2026-12-12' }}
 jobs:
+  static-audit-android:
+    # Compile/unit verification only; the existing runtime and release lanes are unchanged.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/native-ui-v3-static-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Restore pinned Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: static-audit-gradle-v1-${{ runner.os }}-${{ hashFiles('apps/android/gradle/libs.versions.toml', 'apps/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android/**/*.gradle.kts') }}
+      - name: Install compile SDK
+        run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Android unit tests and debug build
+        run: bash qa/ci/android-gradle-retry.sh bash apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:assembleDebug --no-daemon --build-cache --stacktrace
   android:
     needs: native-compile-cache
     if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12')))
