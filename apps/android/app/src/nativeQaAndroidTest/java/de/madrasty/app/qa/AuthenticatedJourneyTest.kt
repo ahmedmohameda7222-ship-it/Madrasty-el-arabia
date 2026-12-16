@@ -144,7 +144,7 @@ class AuthenticatedJourneyTest {
         return button.assertIsDisplayed().assertIsEnabled()
     }
 
-    private fun awaitFocusedImeHidden(){
+    private fun awaitFocusedImeHidden(stableMillis:Long=0){
         if(android.os.Build.VERSION.SDK_INT<30){
             androidx.test.espresso.Espresso.closeSoftKeyboard()
             return
@@ -153,6 +153,8 @@ class AuthenticatedJourneyTest {
         val fallbacks=java.util.Collections.newSetFromMap(java.util.IdentityHashMap<android.view.View,Boolean>())
         var ownerCount=0
         var visibleCount=0
+        var hiddenSince:Long?=null
+        var hiddenOwners=emptySet<android.view.View>()
         try{
             compose.waitUntil(15_000){
                 var ready=false
@@ -165,6 +167,12 @@ class AuthenticatedJourneyTest {
                     ownerCount=owners.size
                     visibleCount=visible.size
                     val now=android.os.SystemClock.elapsedRealtime()
+                    if(stableMillis>0){
+                        val identity=if(ready)owners.toSet() else emptySet()
+                        if(!ready){hiddenSince=null;hiddenOwners=emptySet()}
+                        else if(hiddenSince==null||identity!=hiddenOwners){hiddenSince=now;hiddenOwners=identity}
+                        ready=hiddenSince?.let{now-it>=stableMillis}==true
+                    }
                     for(owner in visible){
                         val first=requests[owner]
                         if(first==null){
@@ -182,7 +190,9 @@ class AuthenticatedJourneyTest {
                 ready
             }
         }catch(failure:ComposeTimeoutException){
-            throw AssertionError("Focused editor IME did not hide; owners=$ownerCount; visible=$visibleCount; fallbackTried=${fallbacks.isNotEmpty()}",failure)
+            val detail="Focused editor IME did not hide; owners=$ownerCount; visible=$visibleCount; fallbackTried=${fallbacks.isNotEmpty()}"
+            android.util.Log.e("MadrastyNativeQA",detail)
+            throw AssertionError(detail,failure)
         }
     }
 
@@ -3342,7 +3352,16 @@ class AuthenticatedJourneyTest {
             waitForText("Bearbeiten")
             captureProfile("guardian-de-light-profile")
             val original=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").let{if(it.isNull("phone"))"" else it.getString("phone")}}
-            compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
+            fun openConfirmedProfileEditor(){
+                val target=hasClickAction() and hasText("Bearbeiten",substring=false) and isEnabled()
+                // Confirmed content stays visible while Profile refreshes after saving,
+                // but the Edit button may not accept input until the live read settles.
+                compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+                val button=compose.onNode(target)
+                if(!button.isDisplayed())button.performScrollTo()
+                button.assertIsDisplayed().assertIsEnabled().performClick()
+            }
+            openConfirmedProfileEditor()
             val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
             phone.performScrollTo().performTextReplacement("+491700000043")
             captureProfile("guardian-de-light-edit")
@@ -3353,7 +3372,7 @@ class AuthenticatedJourneyTest {
             }
             waitForText("Bearbeiten")
             assertEquals("+491700000043",runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").getString("phone")})
-            compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
+            openConfirmedProfileEditor()
             compose.waitUntil(30_000){
                 compose.onAllNodes(hasSetTextAction() and hasText("Handynummer",substring=false)).fetchSemanticsNodes().size==1
             }
@@ -5277,7 +5296,10 @@ class AuthenticatedJourneyTest {
                 waitForText("Titel")
                 compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
                 field("Titel").performScrollTo().performTextInput(discarded)
-                awaitFocusedImeHidden()
+                try{awaitFocusedImeHidden()}catch(failure:AssertionError){
+                    runCatching{captureProfile("calendar-draft-ime-failure",fullWindow=true)}
+                    throw failure
+                }
                 click("Zurück")
                 waitForText("Ungespeicherte Änderungen verwerfen?")
                 click("Weiter bearbeiten",dialog=true)
@@ -5294,6 +5316,9 @@ class AuthenticatedJourneyTest {
                 field("Titel").assertIsNotFocused()
                 compose.onNode(hasClickAction() and hasText("Zurück",substring=false)).assertIsDisplayed()
                 phase="system Back draft guard"
+                // The insets can briefly report hidden while the keyboard window
+                // is still being restored. Require a settled owner after layout.
+                awaitFocusedImeHidden(stableMillis=350)
                 assertFalse(focusedImeVisible())
                 // Inject one actual Android Back after the editor window regained focus.
                 // Never invoke the dispatcher or toolbar as a substitute.
