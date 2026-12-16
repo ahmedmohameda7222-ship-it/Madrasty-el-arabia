@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -388,7 +390,15 @@ private fun ProfileBrowseList(
         else->resolvedFocus
     }
     val focusIndex=browseKeys.indexOf(focusKey)
-    LaunchedEffect(resolvedFocus,focusKey,focusIndex,listState,securityReturn){
+    val restoringSecurity=securityReturn!=null&&resolvedFocus=="security:${securityReturn.action}"
+    // Teacher assignments load separately and add/remove lazy items above the
+    // credentials. Resolve the saved key against the settled layout once.
+    val securityLayoutSettled=persona!=Persona.Teacher||
+        (teaching !is AsyncState.InitialLoading&&teaching !is AsyncState.Refreshing)
+    var securityAnchorPlaced by remember(securityReturn){mutableStateOf(securityReturn==null)}
+    LaunchedEffect(resolvedFocus,focusKey,focusIndex,listState,securityReturn,securityLayoutSettled){
+        if(restoringSecurity&&!securityLayoutSettled)return@LaunchedEffect
+        if(restoringSecurity&&securityAnchorPlaced)return@LaunchedEffect
         if(focusKey!=null&&focusIndex>=0){
             withFrameNanos{}
             securityReturn?.takeIf{resolvedFocus=="security:${it.action}"}?.let{anchor->
@@ -396,6 +406,7 @@ private fun ProfileBrowseList(
                 if(anchorIndex>=0)listState.scrollToItem(anchorIndex,anchor.offset)
             }
             if(listState.layoutInfo.visibleItemsInfo.none{it.key==focusKey})listState.scrollToItem(focusIndex)
+            if(restoringSecurity)securityAnchorPlaced=true
         }
     }
     LazyColumn(Modifier.fillMaxSize(),state=listState){
@@ -497,11 +508,11 @@ private fun ProfileBrowseList(
                     Column(Modifier.padding(top=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                         Text(stringResource(R.string.security),style=MaterialTheme.typography.titleLarge)
                         PolishGroup {
-                            ProfileRestoreFocus(resolvedFocus=="security:email",onRestored){modifier->
+                            ProfileRestoreFocus(resolvedFocus=="security:email"&&securityAnchorPlaced,reveal=true,onRestored=onRestored){modifier->
                                 ProfileNavigationRow(title=stringResource(R.string.email_change),modifier=modifier,onClick={openSecurity("email")})
                             }
                             ProfileSeparator()
-                            ProfileRestoreFocus(resolvedFocus=="security:password",onRestored){modifier->
+                            ProfileRestoreFocus(resolvedFocus=="security:password"&&securityAnchorPlaced,reveal=true,onRestored=onRestored){modifier->
                                 ProfileNavigationRow(title=stringResource(R.string.password_change),modifier=modifier,onClick={openSecurity("password")})
                             }
                         }
@@ -533,11 +544,18 @@ private fun ProfileLazyRow(first:Boolean,last:Boolean,content:@Composable ()->Un
 }
 
 @Composable
-private fun ProfileRestoreFocus(requested:Boolean,onRestored:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,content:@Composable (Modifier)->Unit){
+private fun ProfileRestoreFocus(requested:Boolean,onRestored:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,reveal:Boolean=false,content:@Composable (Modifier)->Unit){
     val focus=remember{FocusRequester()}
+    val placement=remember{BringIntoViewRequester()}
     val windowFocused=LocalWindowInfo.current.isWindowFocused
-    content(modifier.focusRequester(focus).focusProperties{canFocus=enabled})
-    LaunchedEffect(requested,windowFocused,enabled){if(requested&&windowFocused&&enabled){withFrameNanos{};if(focus.requestFocus())onRestored()}}
+    content(modifier.focusRequester(focus).focusProperties{canFocus=enabled}.then(if(reveal)Modifier.bringIntoViewRequester(placement) else Modifier))
+    LaunchedEffect(requested,windowFocused,enabled){
+        if(requested&&windowFocused&&enabled){
+            withFrameNanos{}
+            if(reveal)placement.bringIntoView()
+            if(focus.requestFocus())onRestored()
+        }
+    }
 }
 
 // Auxiliary reads use the same authorized request and actual last-confirmed data.

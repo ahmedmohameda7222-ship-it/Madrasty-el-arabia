@@ -3011,6 +3011,9 @@ class AuthenticatedJourneyTest {
                     waitForText(if(ar)"بياناتي" else "Meine Daten")
                     val eyeTags=listOf(R.string.password_current,R.string.password_new,R.string.password_repeat)
                     try{
+                        val returnedEmail=hasClickAction() and hasText(emailLabel,substring=false)
+                        val emailRow=compose.onNode(returnedEmail)
+                        compose.waitUntil(30_000){emailRow.isDisplayed()&&compose.onAllNodes(returnedEmail and isFocused()).fetchSemanticsNodes().size==1}
                         profileSecurityButton(passLabel).performTouchInput{click()}
                         compose.waitUntil(30_000){nav.value.page==WorkspacePage.Credential("password")}
                         for(field in eyeTags){
@@ -5281,8 +5284,13 @@ class AuthenticatedJourneyTest {
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 try{waitForText("Ungespeicherte Änderungen verwerfen?")}
                 catch(failure:ComposeTimeoutException){
-                    runCatching{captureProfile("calendar-system-back-draft-failure",fullWindow=true)}
                     val fieldRetained=compose.onAllNodes(hasSetTextAction() and hasText("Titel",substring=false)).fetchSemanticsNodes().isNotEmpty()
+                    val callerRetained=compose.onAllNodes(hasClickAction() and hasText("Neue Veranstaltung",substring=false)).fetchSemanticsNodes().isNotEmpty()
+                    val dialogPresent=compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty()
+                    // Fixed synthetic-fixture booleans only. Preserve the failing
+                    // phase even if the CI deadline interrupts artifact upload.
+                    android.util.Log.e("MadrastyNativeQA","Calendar Back state: editorRetained=$fieldRetained; callerRetained=$callerRetained; dialogPresent=$dialogPresent")
+                    runCatching{captureProfile("calendar-system-back-draft-failure",fullWindow=true)}
                     throw AssertionError("Calendar system Back did not show draft guard; editorRetained=$fieldRetained",failure)
                 }
                 click("Änderungen verwerfen",dialog=true)
