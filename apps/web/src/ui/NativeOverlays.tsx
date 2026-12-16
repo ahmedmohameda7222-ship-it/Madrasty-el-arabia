@@ -38,23 +38,59 @@ type NativeOverlayProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, "open" |
   /** Restore a meaningful heading if the original task action disappeared. */
   restoreFallback?: boolean;
   dismissOutside?: boolean;
+  /** Opt-in by a bottom-anchored sheet; only user dismissals may animate. */
+  animatePresence?: boolean;
   /** Opt-in only for an existing clean, dismissible sheet. All content is essential. */
   sheet?: { closeLabel?: string; blocked: boolean; scrollChoices?: boolean };
 };
 
-export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldRestoreFocus, restoreFallback, dismissOutside, sheet, children, onClick, ...props }: NativeOverlayProps) {
+export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldRestoreFocus, restoreFallback, dismissOutside, animatePresence, sheet, children, onClick, ...props }: NativeOverlayProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const presenceAnimation=useRef<Animation|undefined>(undefined);
+  const presenceClosing=useRef(false);
   const sheetBlocked=useRef(false); sheetBlocked.current=!!sheet?.blocked;
   const dismiss=useRef(onDismiss); dismiss.current=onDismiss;
   const restoreFocus=useRef(shouldRestoreFocus); restoreFocus.current=shouldRestoreFocus;
   const sheetEnabled=!!sheet, scrollChoices=!!sheet?.scrollChoices;
+  function canSlide(dialog:HTMLDialogElement){
+    return animatePresence&&!!dialog.closest('.school-shell[data-platform="ios"]')&&
+      typeof dialog.animate==="function"&&CSS.supports("translate","0 100%")&&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  function requestDismiss(){
+    const dialog=ref.current;
+    if(sheetBlocked.current||presenceClosing.current)return;
+    if(!dialog?.open||!canSlide(dialog)){dismiss.current();return;}
+    // Reverse from the currently painted position if the opening is interrupted.
+    const from=getComputedStyle(dialog).translate;
+    presenceAnimation.current?.cancel();
+    presenceClosing.current=true;
+    const motion=dialog.animate([{translate:from==="none"?"0 0":from},{translate:"0 100%"}],
+      {duration:240,easing:"cubic-bezier(.4,0,1,1)",fill:"forwards"});
+    presenceAnimation.current=motion;
+    void motion.finished.then(()=>{
+      if(presenceAnimation.current!==motion||!dialog.open)return;
+      if(sheetBlocked.current){
+        motion.cancel();presenceAnimation.current=undefined;presenceClosing.current=false;return;
+      }
+      dismiss.current();
+    },()=>{ /* Controlled closure or unmount cancels obsolete motion. */ });
+  }
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!open || !dialog) return;
     const origin = trigger?.current ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     if (!dialog.open) dialog.showModal();
     if (focusSelected) dialog.querySelector<HTMLElement>('[aria-pressed="true"], [aria-selected="true"]')?.focus({ preventScroll: true });
+    if(canSlide(dialog)){
+      presenceAnimation.current=dialog.animate([{translate:"0 100%"},{translate:"0 0"}],
+        {duration:320,easing:"cubic-bezier(.16,1,.3,1)",fill:"backwards"});
+    }
     return () => {
+      // Scope/route changes and unmounts close synchronously. Do not retain
+      // previous private content or delay a selected navigation action.
+      presenceAnimation.current?.cancel();presenceAnimation.current=undefined;
+      presenceClosing.current=false;
       if (dialog.open) dialog.close();
       requestAnimationFrame(() => {
         if(restoreFocus.current?.()===false)return;
@@ -72,7 +108,7 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldR
         }
       });
     };
-  }, [open, trigger, focusSelected, sheetEnabled, restoreFallback]);
+  }, [open, trigger, focusSelected, sheetEnabled, restoreFallback, animatePresence]);
   // Measure the actual available viewport, not the layout viewport behind an IME.
   // Short essential content fits the medium cap; if it cannot fit, use expanded.
   useLayoutEffect(() => {
@@ -131,7 +167,7 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldR
       show(settled);
       dialog.scrollTop=previousScroll;
     }
-    const blocked=()=>sheetBlocked.current||!dialog.matches(":modal")||
+    const blocked=()=>sheetBlocked.current||presenceClosing.current||!dialog.matches(":modal")||
       !!document.querySelector("dialog:modal dialog:modal")||!!(viewport&&viewport.scale!==1);
     function begin(id:number,x:number,y:number,time:number,target:EventTarget|null){
       reset();suppressClick=false;
@@ -241,14 +277,23 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldR
     data-native-sheet={sheetEnabled||undefined}
     data-sheet-gesture={sheetEnabled&&sheetGestureVerified||undefined}
     data-sheet-motion={sheetEnabled&&sheetMotionVerified||undefined}
-    onCancel={event => { event.preventDefault(); if(!sheet?.blocked)onDismiss(); }}
+    onCancel={event => { event.preventDefault(); requestDismiss(); }}
+    onClickCapture={event=>{
+      props.onClickCapture?.(event);
+      if(event.defaultPrevented||!animatePresence)return;
+      const isClose=event.target instanceof Element&&!!event.target.closest('button[data-sheet-close]');
+      if(presenceClosing.current||isClose&&canSlide(event.currentTarget)){
+        event.preventDefault();event.stopPropagation();
+        if(isClose)requestDismiss();
+      }
+    }}
     onClick={event => {
       onClick?.(event);
       if (!dismissOutside || sheet?.blocked || event.defaultPrevented || event.target !== event.currentTarget) return;
       const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onDismiss();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) requestDismiss();
     }}>
-    {sheet&&(sheet.closeLabel?<button type="button" className="native-sheet-handle" aria-label={sheet.closeLabel} aria-keyshortcuts="ArrowUp ArrowDown" disabled={sheet.blocked} onClick={onDismiss}><span aria-hidden="true"/></button>:
+    {sheet&&(sheet.closeLabel?<button type="button" className="native-sheet-handle" aria-label={sheet.closeLabel} aria-keyshortcuts="ArrowUp ArrowDown" disabled={sheet.blocked} onClick={requestDismiss}><span aria-hidden="true"/></button>:
       <span aria-hidden="true" className="native-sheet-handle"><span/></span>)}
     {children}
   </NativeOverlaySurface>;
