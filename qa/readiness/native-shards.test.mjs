@@ -112,7 +112,13 @@ test("native calendar Back and broadcast use the current focused Android window,
  assert.match(helper,/getGlobalWindowViews\(\)\.filter\{it\.hasWindowFocus\(\)\}/);
  assert.match(helper,/focused\.filter\{it\.rootWindowInsets!=null\}/);
  assert.match(helper,/owners\.isNotEmpty\(\)&&owners\.none\{it\.rootWindowInsets\?\.isVisible\(ime\)==true\}/);
- assert.match(helper,/focused\.forEach\{it\.windowInsetsController\?\.hide\(ime\)\}/);
+ const hideOnly=helper.split("private fun focusedImeVisible")[0];
+ assert.match(hideOnly,/visible=owners\.filter\{it\.rootWindowInsets\?\.isVisible\(ime\)==true\}/);
+ assert.match(hideOnly,/for\(owner in visible\)/);
+ assert.match(hideOnly,/requests\[owner\]=now\s+owner\.windowInsetsController\?\.hide\(ime\)/);
+ assert.match(hideOnly,/now-first>=500&&fallbacks\.add\(owner\)/);
+ assert.match(hideOnly,/hideSoftInputFromWindow\(owner\.windowToken,0\)/);
+ assert.doesNotMatch(hideOnly,/pressBack|KEYCODE_BACK/);
  const calendar=source.split("@Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){")[1].split("@Test fun ")[0];
  const broadcast=source.split("@Test fun nativeAdminContactBroadcastBothCohorts(){")[1].split("@Test fun ")[0];
  assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*click\("Zurück"\)/);
