@@ -40,7 +40,10 @@ for(const section of academicSections.filter(section=>!selectedSection||section=
       const homework=page.locator(".homework-subject-group").filter({hasText:"QA homework"});
       await expect(homework).toHaveCount(1,{timeout:30000});
       const work=homework.getByRole("button",{name:/QA homework/});
-      await expect(work).toContainText("0/20");
+      await expect(work).toBeVisible();
+      const score=work.locator(".reference-homework-score");
+      await expect(score).toHaveText("0 / 20");
+      await expect(score).not.toContainText("Unbewertet");
       await capture(page,"homework-de-dark-320");await page.close();
 
       }
