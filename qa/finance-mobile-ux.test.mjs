@@ -152,3 +152,24 @@ test("V2 daily cash and fee saves do not require a separate preview",()=>{
   assert.doesNotMatch(source("Cashbook.tsx"),/setPreview\(true\)/);
   assert.doesNotMatch(source("FeeSettings.tsx"),/setReview\(true\)/);
 });
+
+test("native payment stays on the owning submit while the first receipt proof is in flight", () => {
+  const native = readFileSync(new URL("../apps/android/app/src/main/java/de/madrasty/app/finance/RecordPayment.kt", import.meta.url), "utf8");
+  for (const [owner, verify, proof, frozen, posted] of [
+    ["private fun SimpleInvoicePayment", "verifyRecorded", "pendingProof", "freezeAttempt", "nativeSimplePostingMatches"],
+    ["private fun PaymentForm", "verifyAdvancedReceipt", "proofPending", "frozenReview", "nativeAdvancedPostingMatches"],
+  ]) {
+    const form = native.slice(native.indexOf(owner), native.indexOf(owner==="private fun SimpleInvoicePayment"?"private data class NativeAdvancedAllocation":"internal fun ReceiptInvoicePicker"));
+    const verifier = form.slice(form.indexOf("suspend fun "+verify), form.indexOf(owner==="private fun SimpleInvoicePayment"?"    val receipt=result":"    suspend fun refreshAllocations"));
+    const submit = form.slice(form.indexOf('val posted=model.schoolCommand'));
+    const firstRead = submit.slice(0, submit.indexOf(verify+"("));
+    assert.match(firstRead, new RegExp(posted+"\\(posted,"));
+    const branch = firstRead.search(/\belse\s*\{/);
+    assert.ok(branch>=0, "missing matched posting branch");
+    const verifiedPost = firstRead.slice(branch);
+    assert.doesNotMatch(verifiedPost, new RegExp("(^|[;{}\\n])\\s*(?:"+proof+"|"+frozen+")\\s*=", "m"), "must not replace the composable owning the in-flight Submit coroutine");
+    const handoff = verifier.slice(verifier.indexOf("catch(_:Exception)"));
+    assert.match(handoff, new RegExp("if\\(accountCurrent\\(\\)\\)\\{[\\s\\S]*"+proof+"=proof[\\s\\S]*receipt_proof_retry_info"));
+    assert.match(form, new RegExp("R\\.string\\.receipt_proof_retry[^\\n]*[\\s\\S]{0,100}"+verify+"\\("), "receipt recovery retries only the proof read");
+  }
+});

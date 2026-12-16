@@ -196,11 +196,11 @@ private fun SimpleInvoicePayment(model:IdentityViewModel,setup:JSONObject,initia
             val receipt=model.financeObject("/finance/receipts/${Uri.encode(proof.posted.getString("id"))}")
             if(!accountCurrent())return
             if(!nativeSimpleReceiptMatches(receipt,proof)){
-                pendingProof=null;ambiguous=true;message=R.string.receipt_proof_mismatch;return
+                pendingProof=null;freezeAttempt=null;ambiguous=true;message=R.string.receipt_proof_mismatch;return
             }
             pendingProof=null;freezeAttempt=null;message=null;result=proof.posted
         }catch(cancelled:CancellationException){throw cancelled}
-        catch(_:Exception){if(accountCurrent())message=R.string.receipt_proof_retry_info}
+        catch(_:Exception){if(accountCurrent()){pendingProof=proof;freezeAttempt=null;message=R.string.receipt_proof_retry_info}}
     }
     val receipt=result
     if(receipt!=null){
@@ -270,10 +270,12 @@ private fun SimpleInvoicePayment(model:IdentityViewModel,setup:JSONObject,initia
                 try{
                     val posted=model.schoolCommand(attempts,"/finance/receipts","POST",claim.input)
                     if(accountCurrent()){
-                        freezeAttempt=null
-                        if(!nativeSimplePostingMatches(posted,claim)){ambiguous=true;message=R.string.receipt_proof_mismatch}
-                        else{
-                            val proof=NativePaymentProof(posted,claim);pendingProof=proof;verifyRecorded(proof)
+                        if(!nativeSimplePostingMatches(posted,claim)){
+                            freezeAttempt=null;ambiguous=true;message=R.string.receipt_proof_mismatch
+                        }else{
+                            // Submit owns the coroutine. Keep this branch mounted until
+                            // the proof read completes; only a failed read opens retry.
+                            verifyRecorded(NativePaymentProof(posted,claim))
                         }
                     }
                 }catch(error:CancellationException){throw error}
@@ -390,12 +392,12 @@ private fun PaymentForm(model:IdentityViewModel,setup:JSONObject,initial:JSONObj
             val actual=model.financeObject("/finance/receipts/${Uri.encode(proof.posted.getString("id"))}")
             if(!accountCurrent())return
             if(!nativeAdvancedProofMatches(actual,proof)){
-                proofPending=null;uncertain=true;nativePaymentError=R.string.receipt_proof_mismatch
+                proofPending=null;frozenReview=null;uncertain=true;nativePaymentError=R.string.receipt_proof_mismatch
             }else{
                 proofPending=null;frozenReview=null;nativePaymentError=null;reviewed=null;result=proof.posted
             }
         }catch(error:CancellationException){throw error}
-        catch(_:Exception){if(accountCurrent())nativePaymentError=R.string.receipt_proof_retry_info}
+        catch(_:Exception){if(accountCurrent()){proofPending=proof;frozenReview=null;nativePaymentError=R.string.receipt_proof_retry_info}}
     }
     suspend fun refreshAllocations(){
         if(!accountCurrent()||!activeRead)return
@@ -443,11 +445,11 @@ private fun PaymentForm(model:IdentityViewModel,setup:JSONObject,initial:JSONObj
             try{
                 val posted=model.schoolCommand(attempts,"/finance/receipts","POST",review.intent)
                 if(!accountCurrent())return@Submit
-                frozenReview=null
-                if(!nativeAdvancedPostingMatches(posted,review)){uncertain=true;nativePaymentError=R.string.receipt_proof_mismatch}
-                else{
-                    val confirmation=NativeAdvancedPaymentProof(posted,review)
-                    proofPending=confirmation;verifyAdvancedReceipt(confirmation)
+                if(!nativeAdvancedPostingMatches(posted,review)){
+                    frozenReview=null;uncertain=true;nativePaymentError=R.string.receipt_proof_mismatch
+                }else{
+                    // Keep the reviewing Submit mounted while verifying the posted receipt.
+                    verifyAdvancedReceipt(NativeAdvancedPaymentProof(posted,review))
                 }
             }catch(error:CancellationException){throw error}
             catch(error:HttpFailure){
