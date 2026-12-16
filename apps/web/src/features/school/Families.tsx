@@ -177,7 +177,9 @@ export function Families({locale,access,invitationExit}:{locale:Locale;access:Fa
      beforeNavigate?.();
      const url=new URL(window.location.href);
      url.search=directoryDestination(url.searchParams,destination).toString();
-     (replace?window.history.replaceState:window.history.pushState).call(window.history,window.history.state,"",url);
+     // Let Next synchronize useSearchParams for this directory destination.
+     // Passing its current internal state suppresses that synchronization.
+     (replace?window.history.replaceState:window.history.pushState).call(window.history,null,"",url);
      setMenu(false);
      document.querySelector(".school-content")?.scrollTo(0,0);
    };
@@ -713,6 +715,20 @@ export function Children({locale}:{locale:Locale}){
   const search=useSearchParams(),actor=useAccountScope(),ar=locale==="ar";
   const rawChild=search.get("child"),requested=recordId.safeParse(rawChild).data;
   const guardian=actor.persona==="guardian";
+  const leaving=useRef(false);
+  useEffect(()=>{
+    // A native history replacement dispatches a Next router restore. Once
+    // a same-tab link is opened, do not let the late child read replace it.
+    function recordDeparture(event:globalThis.MouseEvent){
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+      const link=event.target instanceof Element?event.target.closest<HTMLAnchorElement>("a[href]"):null;
+      if(!link||link.hasAttribute("download")||link.target&&link.target!=="_self")return;
+      const destination=new URL(link.href,window.location.href);
+      if(destination.origin===window.location.origin&&destination.pathname!==window.location.pathname)leaving.current=true;
+    }
+    document.addEventListener("click",recordDeparture,true);
+    return()=>document.removeEventListener("click",recordDeparture,true);
+  },[]);
   const available=useRead(guardian?"/me/children?limit=100":null,childrenSchema,true,0,collectChildPages,true);
   useEffect(()=>{
     if(!guardian)return;
@@ -730,7 +746,7 @@ export function Children({locale}:{locale:Locale}){
   useEffect(()=>{
     // Back from a child-owned destination already targets this existing child query.
     // Normalize only the confirmed root selection so the Shell parks the same route.
-    if(rawChild||!authorised||!ready)return;
+    if(rawChild||!authorised||!ready||leaving.current)return;
     const live=window.location.pathname+window.location.search+window.location.hash;
     const target=guardianSelectionLocation(live,authorised.id);
     if(target&&target!==live)window.history.replaceState(null,"",target);

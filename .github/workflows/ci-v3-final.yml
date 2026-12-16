@@ -57,7 +57,7 @@ jobs:
     with:
       mode: full
   prefetch-production:
-    if: (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE'))
+    if: (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) || (github.event_name == 'workflow_dispatch' && github.repository == 'ahmedmohameda7222-ship-it/Madrasty-el-arabia' && github.ref == 'refs/heads/qa/native-ui-v3-static-audit')
     uses: ./.github/workflows/ci-v3-prefetch-diagnostic.yml
     with:
       invoked_full: true

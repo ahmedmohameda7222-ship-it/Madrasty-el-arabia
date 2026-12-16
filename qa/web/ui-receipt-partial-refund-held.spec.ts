@@ -94,9 +94,8 @@ test(adapter==="android"?"UI-T06-10 signed Android Web cash refund can close uns
     expect((await page.goto(path))?.status()).toBe(200);
     await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
     await expect(page.getByRole("heading",{name:before.receiptNumber,level:2,exact:true})).toBeVisible();
-    const disclosure=page.locator("details").filter({has:page.locator("summary").filter({hasText:/^Erstattung erfassen$/})});
-    const opener=disclosure.locator(":scope > summary");
-    const form=disclosure.locator("form");
+    const opener=page.locator("#receipt-refund-open");
+    const form=page.locator("form").filter({has:page.getByLabel("Erstattungsbetrag",{exact:true})});
     const amount=form.getByLabel("Erstattungsbetrag",{exact:true});
     const button=form.getByRole("button",{name:"Erstattung bestätigen",exact:true});
     const success=page.getByRole("status").filter({hasText:/^Erstattung erfasst$/});
@@ -116,8 +115,14 @@ test(adapter==="android"?"UI-T06-10 signed Android Web cash refund can close uns
       files.push({path:filename,sha256:createHash("sha256").update(b).digest("hex")});
     };
     await stage();
-    await activate(opener);
+    await activate(page.getByRole("button",{name:"Zurück",exact:true}));
+    const discard=page.getByRole("alertdialog",{name:"Ungespeicherte Änderungen verwerfen?",exact:true});
+    await expect(discard).toBeVisible();
+    await expect(discard.getByRole("button",{name:"Weiter bearbeiten",exact:true})).toBeFocused();
+    expect(writes).toEqual([]);
+    await activate(discard.getByRole("button",{name:"Änderungen verwerfen",exact:true}));
     await expect(form).toHaveCount(0);
+    await expect(opener).toBeFocused();
     expect(writes).toEqual([]);
     expect(await readReceipt()).toEqual(before);
     expect(await readInvoice()).toEqual(paid);

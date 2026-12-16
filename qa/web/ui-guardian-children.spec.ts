@@ -186,13 +186,13 @@ test("initial child reads do not send duplicate GETs and focus refresh re-author
   }finally{await school.close();}
 });
 
-// Hold only the first real list revalidation: the already authorized child
-// links must remain usable while this same-scope read is in flight.
+// Hold the first real list revalidation. D11 retains the visible same-child
+// data; the audited Children owner enables scoped actions only on confirmation.
 test.describe("guardian focus navigation with controlled real HTTP",()=>{
   // The installed-worker lifecycle is covered separately. Here the actual
   // request must cross Playwright's routing boundary in either browser.
   test.use({serviceWorkers:"block"});
-  test("guardian report link remains usable during a focus revalidation",async({page,context})=>{
+  test("guardian report action keeps its context through focus revalidation and reopens only after confirmation",async({page,context})=>{
   const school=schoolFixtures();
   let release!:()=>void;
   const barrier=new Promise<void>(resolve=>{release=resolve;});
@@ -226,20 +226,27 @@ test.describe("guardian focus navigation with controlled real HTTP",()=>{
     armed=true;
     await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
     await expect.poll(()=>intercepted,{timeout:10_000,message:"actual focus revalidation reached routing barrier"}).toBe(true);
-    await expect(report).toBeVisible({timeout:2_000});
-    // Observe the genuine trusted click before releasing the held response,
-    // without waiting for WebKit's navigation completion inside click().
-    await report.evaluate(node=>node.addEventListener("click",event=>{
-      if(event.isTrusted)document.documentElement.dataset.qaReportClicked="true";
-    },{once:true}));
-    const clicked=report.click({timeout:10_000});
-    void clicked.catch(()=>undefined);
-    // A very fast commit can replace the old document before the marker is read.
-    await expect.poll(async()=>new URL(page.url()).pathname.endsWith("/more/reports")||
-      await page.locator("html").getAttribute("data-qa-report-clicked")==="true",
-      {timeout:10_000,message:"report activated while focus request is held"}).toBe(true);
-    release();stamp("focus list released after click");
-    await clicked;
+    const pendingReport=page.locator('.guardian-child-action[aria-disabled="true"]').filter({hasText:"Lernbericht"});
+    await expect(pendingReport).toBeVisible({timeout:2_000});
+    await expect(report).toHaveCount(0);
+    await expect(page.locator(".guardian-child-identity")).toBeVisible();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===ids.ahmed);
+    // Send a real pointer to the visible disabled row: Playwright's
+    // normal locator click correctly refuses an aria-disabled control.
+    const pendingBox=await pendingReport.boundingBox();
+    expect(pendingBox).not.toBeNull();
+    await page.mouse.click(pendingBox!.x+pendingBox!.width/2,pendingBox!.y+pendingBox!.height/2);
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===ids.ahmed);
+    const confirmedRead=page.waitForResponse(response=>{
+      const url=new URL(response.url());
+      return url.origin===localOrigin&&url.pathname==="/api/v1/me/children"&&
+        response.request().method()==="GET"&&response.status()===200;
+    });
+    release();stamp("focus list released before report activation");
+    await confirmedRead;
+    await expect(pendingReport).toHaveCount(0);
+    await expect(report).toBeVisible();
+    await report.click({timeout:10_000});
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed,{timeout:performanceProduction?5_000:20_000});
     await expect(page.locator(".guardian-inline-scope bdi").first()).toBeVisible();
     await expect(page.getByRole("combobox",{name:"Schuljahr",exact:true})).toBeVisible({timeout:30000});

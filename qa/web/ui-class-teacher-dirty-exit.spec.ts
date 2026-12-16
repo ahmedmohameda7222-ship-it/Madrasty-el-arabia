@@ -74,7 +74,9 @@ test("UI-T04-04 class teacher assignment draft guards the real advanced assignme
     }
 
     await openAssignment();
-    await advanced.click();
+    // Exercise the real primary input for this adapter; the dirty sequence
+    // below separately locks the physical keyboard path.
+    if(adapter==="web")await advanced.click();else await advanced.tap();
     await assertDestination();
     await expect(dialog).toHaveCount(0);
     await page.goBack();

@@ -131,8 +131,11 @@ test(advanced
     const paymentUrl=page.url();
     const amount=page.getByRole("textbox",{name:/^Erhaltener Betrag/});
     const form=page.locator("form").filter({has:amount});
-    const publish=advanced?page.getByRole("button",{name:"Bestätigen",exact:true}):
-      form.getByRole("button",{name:"Zahlung bestätigen",exact:true});
+    const initialSubmit=advanced?"Bestätigen":"Zahlung bestätigen";
+    const retrySubmit="Dieselbe Buchung erneut versuchen";
+    const paymentActions=advanced?page:form;
+    const publish=paymentActions.getByRole("button",{name:initialSubmit,exact:true}).or(
+      paymentActions.getByRole("button",{name:retrySubmit,exact:true}));
     const edit=page.getByRole("button",{name:"Bearbeiten",exact:true});
     const success=advanced?page.getByRole("status").filter({hasText:"Beleg erfasst"}):
       page.getByRole("heading",{name:"Zahlung erfasst",exact:true});
@@ -160,12 +163,12 @@ test(advanced
           fragments.every(([x,y,w,h])=>x>=-1&&y>=-1&&x+w<=box.width+1&&y+h<=box.height+1)};
     });
     type Sample=Awaited<ReturnType<typeof geometrySample>>;
-    function checkGeometry(idle:Sample,other:Sample,pending:boolean){
+    function checkGeometry(idle:Sample,other:Sample,pending:boolean,action=initialSubmit){
       const floor=adapter==="android"?48:44;
       for(const row of [idle,other]){
         expect(row.box[2]).toBeGreaterThanOrEqual(floor);expect(row.box[3]).toBeGreaterThanOrEqual(floor);
         expect(row.contained&&row.hitOwner).toBe(true);
-        expect(row.statusOwners).toBe(1);expect(row.label).toBe("Zahlung bestätigen");
+        expect(row.statusOwners).toBe(1);expect(row.label).toBe(action);
         expect(row.slot[2]).toBe(20);expect(row.slot[3]).toBe(20);expect(row.slotGap).toBe(8);
       }
       const close=(a:number[],b:number[])=>{
@@ -179,8 +182,9 @@ test(advanced
       expect(other.spinner).toBe(pending);expect(other.busy).toBe(pending);
       expect(other.status).toBe(pending?"Wird gespeichert…":"");
     }
-    const unavailable="Der Dienst ist vorübergehend nicht verfügbar.";
-    const error=(advanced?page:form).getByRole("alert").filter({hasText:unavailable});
+    const retryNotice=advanced?"Die Antwort fehlt. Wiederhole dieselbe Buchung ohne Änderungen.":
+      "Die Antwort fehlt. Beim erneuten Versuch werden exakt dieselben Zahlungsdaten verwendet.";
+    const error=paymentActions.getByRole("alert").filter({hasText:retryNotice});
     const activate=async()=>{
       if(adapter==="web")await publish.click();
       else await publish.tap();
@@ -281,23 +285,27 @@ test(advanced
     rejectFirst.release();
     await expect(error).toBeVisible();
     await expect(page).toHaveURL(paymentUrl);
+    // The local abort never reached the provider, but the client cannot
+    // know that. Only the exact immutable intent may be retried.
     if(advanced){
       await exactReview();
-      await expect(edit).toBeEnabled();
+      await expect(edit).toBeDisabled();
     }else{
       await expect(amount).toHaveValue("12,34");
-      await expect(amount).toBeEnabled();
+      await expect(amount).toBeDisabled();
     }
+    await expect(publish).toHaveAccessibleName(retrySubmit);
     await expect(publish).toBeEnabled();
     await expect(success).toHaveCount(0);
     await verifyNeverCommitted();
     expect(forwarded).toBe(0);
+    let retryGeometry:Sample|undefined;
     if(baselineGeometry){
       await publish.scrollIntoViewIfNeeded();
-      const after=await geometrySample();
-      checkGeometry(baselineGeometry,after,false);
+      retryGeometry=await geometrySample();
+      checkGeometry(retryGeometry,retryGeometry,false,retrySubmit);
       expect(await statusTrace()).toEqual(["","Wird gespeichert…",""]);
-      geometry.push({afterRejection:after});
+      geometry.push({afterRejection:retryGeometry});
     }
     await capture("rejected");
     rejectedDraftAvailable=true;
@@ -310,9 +318,9 @@ test(advanced
     expect(attempts).toEqual([attempts[0],attempts[0]]);
     await pending();
     await tryPendingDuplicate();
-    if(baselineGeometry){
+    if(retryGeometry){
       const retry=await geometrySample();
-      checkGeometry(baselineGeometry,retry,true);
+      checkGeometry(retryGeometry,retry,true,retrySubmit);
       expect(await statusTrace()).toEqual(["","Wird gespeichert…","","Wird gespeichert…"]);
       geometry.push({heldRetry:retry});
     }

@@ -56,8 +56,8 @@ test("UI-T04-04 payer effective month guards Select Pupil without writing a desi
     const caller=page.url();
     const selectPupil=page.getByRole("button",{name:"Schülerprofil auswählen",exact:true});
     const pupilName=before.studentName+" · "+before.studentNumber;
-    const pupil=page.getByRole("heading",{name:pupilName,exact:true});
-    const pupilRow=page.getByRole("button",{name:pupilName,exact:true});
+    const pupil=page.getByRole("heading",{level:1,name:"Zahlungspflichtige Person · "+pupilName,exact:true});
+    const pupilRow=page.locator(`button[id$="-payer-${before.studentId}"]`);
     const search=page.getByRole("searchbox",{name:"Nach Name oder Schülernummer suchen",exact:true});
     const payer=page.getByRole("combobox",{name:"Sorgeberechtigte Person",exact:true});
     const month=page.locator('input[aria-label="Gültig ab"]');
@@ -94,6 +94,8 @@ test("UI-T04-04 payer effective month guards Select Pupil without writing a desi
       await expect(pupil).toHaveCount(0);
       await search.fill(before.studentNumber);
       await page.getByRole("button",{name:"Suchen",exact:true}).click();
+      await expect(pupilRow.getByText(before.studentName,{exact:true})).toBeVisible();
+      await expect(pupilRow.getByText(before.studentNumber,{exact:true})).toBeVisible();
       await pupilRow.click();
       await expect(pupil).toBeVisible();
       await expect(payer).toHaveValue(allowed.id);

@@ -137,7 +137,9 @@ test("UI-T04-06 actual Guardian exam notice, Back/Forward, direct entry and unav
         // Existing Web detail button returns to the selected child's exam list.
         // Shell Back is distinct: this canonical link has no returnChild
         // caller, so it recovers to Kinder, not Home or an invented notice URL.
-        const detailBack=fresh.getByRole("button",{name:"Zurück zu den Prüfungen",exact:true});
+        const detailBack=fresh.locator('button[data-academic-back="exams"]').or(
+          fresh.getByRole("button",{name:"Zurück zu den Prüfungen",exact:true}));
+        await expect(detailBack).toHaveCount(1);
         await open(detailBack);
         await expect(fresh.getByRole("heading",{name:"Anstehende Prüfungen",exact:true})).toBeVisible();
         await expect(fresh.locator(".guardian-inline-scope").getByRole("button",{name:"Kind auswählen: "+childName,exact:true})).toBeVisible();

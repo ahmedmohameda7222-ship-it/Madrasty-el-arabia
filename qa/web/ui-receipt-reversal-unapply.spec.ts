@@ -94,13 +94,13 @@ test(adapter==="web"?"UI-T06-10 signed desktop receipt correction can return fro
     expect((await page.goto(path))?.status()).toBe(200);
     await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
     await expect(page.getByRole("heading",{name:before.receiptNumber,level:2,exact:true})).toBeVisible();
-    const disclosure=page.locator("details").filter({has:page.locator("summary").filter({hasText:/^Zahlungsbuchung korrigieren$/})});
-    const opener=disclosure.locator(":scope > summary");
-    const start=disclosure.getByRole("button",{name:"Zuordnung aufheben",exact:true});
-    const form=disclosure.locator("form");
+    const opener=page.locator("#receipt-correction-open");
+    const editor=page.getByRole("heading",{name:"Zahlungsbuchung korrigieren",level:2,exact:true}).locator("..");
+    const start=editor.getByRole("button",{name:"Zuordnung aufheben",exact:true});
+    const form=editor.locator("form");
     const checkbox=form.getByRole("checkbox",{name:new RegExp(paid.invoiceNumber)});
     const explanation=form.getByRole("textbox",{name:"Begründung",exact:true});
-    const review=disclosure.locator(".notice").filter({has:page.getByRole("heading",{name:"Prüfen · Zuordnung aufheben",level:3,exact:true})});
+    const review=editor.locator(".notice").filter({has:page.getByRole("heading",{name:"Prüfen · Zuordnung aufheben",level:3,exact:true})});
     const button=review.getByRole("button",{name:"Bestätigen",exact:true});
     const success=page.getByRole("status").filter({hasText:/^Beleg korrigiert$/});
     async function checkReview(){

@@ -122,6 +122,12 @@ if(active)test("UI-T03-07 actual signed Staff list/detail obeys measured adaptiv
      samples.push({stage,...g});
     }
     await form.getByRole("button",{name:locale==="de"?"Abbrechen":"إلغاء",exact:true}).click();
+    const discard=page.getByRole("dialog",{name:locale==="de"?"Nicht gespeicherte Änderungen verwerfen?":"تجاهل التعديلات غير المحفوظة؟",exact:true});
+    await expect(discard).toBeVisible();
+    await expect(discard.getByRole("button",{name:locale==="de"?"Abbrechen":"إلغاء",exact:true})).toBeFocused();
+    expect(writes).toBe(0);
+    await discard.getByRole("button",{name:locale==="de"?"Änderungen verwerfen":"تجاهل التعديلات",exact:true}).click();
+    await expect(discard).toBeHidden();
     await expect(form).toHaveCount(0);await expect(entry).toHaveAttribute("aria-pressed","true");
     expect(writes).toBe(0);expect(await read()).toEqual(before);
     observations.push({locale,samples,selectedRecordRetained:true,draftRetained:true,authorityUnchanged:true,writes});

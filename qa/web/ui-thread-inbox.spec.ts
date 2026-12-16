@@ -31,14 +31,16 @@ for(const scenario of [
       await input.fill("");
       expect((await cleared).ok()).toBe(true);
       await expect.poll(()=>new URL(page.url()).searchParams.has("q")).toBe(false);
-      const filterMenu=page.getByLabel(scenario.locale==="ar"?"تصفية المحادثات":"Unterhaltungen filtern",{exact:true});
+      const filterLabel=scenario.locale==="ar"?"تصفية المحادثات":"Unterhaltungen filtern";
+      const filterMenu=page.getByRole("button",{name:filterLabel,exact:true});
+      const menu=page.getByRole("group",{name:filterLabel,exact:true});
       await expect(filterMenu).toBeVisible();
       await filterMenu.click();
       const refresh=page.waitForResponse(r=>r.url().includes("/api/v1/threads?")&&r.request().method()==="GET");
-      await page.getByRole("button",{name:scenario.locale==="ar"?"تحديث":"Aktualisieren",exact:true}).click();
+      await menu.getByRole("button",{name:scenario.locale==="ar"?"تحديث":"Aktualisieren",exact:true}).click();
       expect((await refresh).ok()).toBe(true);
+      await expect(menu).toHaveCount(0);
       await filterMenu.click();
-      const menu=page.locator("details.comms-publish-menu[open] .comms-publish-menu-items");
       const menuFilters=menu.locator("button[aria-pressed]");
       await expect(menuFilters).toHaveCount(2);
       await expect(menu.locator('button[aria-pressed]:visible')).toHaveCount(2);
@@ -65,7 +67,7 @@ for(const scenario of [
         await expect(kinds.locator('button[aria-pressed="true"]')).toHaveCount(1);
         expect(await kinds.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
       }
-      const status=page.locator(".school-content [data-async-state='empty'], .school-content .group-list").last();
+      const status=page.locator(".inbox-panel [data-async-state='empty'], .inbox-panel [data-async-state='filtered-empty'], .inbox-panel ul.group-list").last();
       await expect(status).toBeVisible({timeout:25000});
       const placement=await status.boundingBox();
       expect(placement!.y,"first result/empty state must appear high on mobile").toBeLessThanOrEqual(450);

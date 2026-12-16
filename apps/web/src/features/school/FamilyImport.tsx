@@ -114,6 +114,7 @@ function ScopedFamilyImport({locale,job}:{locale:Locale;job?:string}){
   const activeJob=useRef<string|undefined>(undefined),loadedJob=useRef<string|undefined>(undefined),flight=useRef<ImportOperation|null>(null);
   const mounted=useRef(false),fileInput=useRef<HTMLInputElement>(null),stageHeading=useRef<HTMLHeadingElement>(null);
   const discardOpener=useRef<HTMLElement>(null),discardApplied=useRef(false);
+  const approvedTraversal=useRef<string|null>(null);
   const presentationLocale=useRef(locale);presentationLocale.current=locale;
   const draft=useRef(false);
   draft.current=stage===1&&!!file||stage===2&&!sameMapping(mapping,mappingBaseline)||stage===3&&(confirmed||dirtyRows.current.size>0);
@@ -156,11 +157,21 @@ function ScopedFamilyImport({locale,job}:{locale:Locale;job?:string}){
     const nav=(window as Window&{navigation?:ImportNavigation}).navigation;
     const traverse=(raw:Event)=>{
       const event=raw as ImportNavigate;
-      if(!guarded()||event.navigationType!=="traverse"||!event.cancelable||!event.destination?.sameDocument||!event.destination.key)return;
+      if(event.navigationType!=="traverse"||!event.destination?.sameDocument||!event.destination.key)return;
       const key=event.destination.key;
+      // The form can render its still-staged file while the confirmed browser
+      // traversal is queued. Honor that exact destination once, not other exits.
+      if(approvedTraversal.current===key){approvedTraversal.current=null;return;}
+      if(!guarded()||!event.cancelable)return;
       event.preventDefault();
       requestExit(document.activeElement instanceof HTMLElement?document.activeElement:null,()=>{
-        const move=nav?.traverseTo(key);void move?.committed.catch(()=>undefined);void move?.finished.catch(()=>undefined);
+        if(!nav)return;
+        approvedTraversal.current=key;
+        const clearApproval=()=>{if(approvedTraversal.current===key)approvedTraversal.current=null;};
+        try{
+          const move=nav.traverseTo(key);
+          void Promise.all([move.committed,move.finished]).then(clearApproval,clearApproval);
+        }catch{clearApproval();}
       });
     };
     window.addEventListener("beforeunload",unload);document.addEventListener("click",link,true);nav?.addEventListener("navigate",traverse);

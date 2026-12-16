@@ -14,9 +14,15 @@ test("guardian overlays retain caller tab and restore the exact protected route"
       for(const [route,owner] of [["children","Kinder"],["calendar","Kalender"],["home","Start"]]){
         const page=await context.newPage();
         try{
-          const caller="/de/school/"+route;
-          console.log("Overlay caller",caller);
-          await page.goto(caller,{timeout:30000});
+          const callerPath="/de/school/"+route;
+          console.log("Overlay caller",callerPath);
+          await page.goto(callerPath,{timeout:30000});
+          if(route==="children"){
+            await expect(page.locator('.guardian-child-panel[data-children-state="ready"]')).toBeVisible();
+            await expect(page).toHaveURL(url=>url.pathname===callerPath&&!!url.searchParams.get("child"));
+          }
+          const callerUrl=new URL(page.url());
+          const caller=callerUrl.pathname+callerUrl.search;
           const nav=page.locator(".school-nav [aria-current=page]");
           await expect(nav).toHaveCount(1);
           await expect(nav).toHaveAccessibleName(owner);
@@ -50,7 +56,7 @@ test("guardian overlays retain caller tab and restore the exact protected route"
             await expect(back).toHaveCount(1);
             await expect(back).toHaveAttribute("href",caller);
             await back.click({timeout:15000});
-            await expect(page).toHaveURL(url=>url.pathname===caller,{timeout:performanceProduction?5000:20000});
+            await expect(page).toHaveURL(url=>url.pathname+url.search===caller,{timeout:performanceProduction?5000:20000});
             await expect(nav).toHaveAccessibleName(owner);
           }
         }finally{await page.close();}

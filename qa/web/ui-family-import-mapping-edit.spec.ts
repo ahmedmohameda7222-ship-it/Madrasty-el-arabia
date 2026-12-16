@@ -46,7 +46,10 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
     const workspace=page.locator(".family-import");
     const route="/de/school/students/import";
     const step=async(n:number,title:string)=>{
-      await expect(workspace.locator("h2")).toHaveText(title);
+      const heading=workspace.locator('h2[tabindex="-1"]');
+      await expect(heading).toHaveCount(1);
+      await expect(heading).toBeVisible();
+      await expect(heading).toHaveText(title);
       await expect(workspace.locator(".family-step-caption")).toHaveText("Schritt "+n+" / 4 · "+title);
     };
     await page.goto(route,{waitUntil:"domcontentloaded"});

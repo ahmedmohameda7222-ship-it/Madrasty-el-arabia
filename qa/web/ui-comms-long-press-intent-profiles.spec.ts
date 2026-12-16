@@ -204,6 +204,21 @@ test("UI-T11-03 actual Inbox and message long-press intent and accessible menu a
           expect(events.filter(event=>event.kind==="menu-open")).toEqual([]);
           evidence.push({owner,path:"desktop-left-hold-ineligible",events});
         }finally{await page.mouse.move(2,2);await page.mouse.up();await stop();}
+        // The defensive drag used to release a held link without opening it
+        // can select text on a message. Reset that browser state with a real
+        // neutral click before testing the separate, unselected context menu.
+        if(!await page.evaluate(()=>window.getSelection()?.isCollapsed!==false)){
+          const neutral=await page.evaluate(()=>{
+            for(const [x,y] of [[2,2],[innerWidth-3,2],[2,innerHeight-3]]){
+              const hit=document.elementFromPoint(x,y);
+              if(hit&&!hit.closest("a,button,input,textarea,select,summary,[role=button],[role=link],[contenteditable=true]"))return {x,y};
+            }
+            return null;
+          });
+          expect(neutral,"a noninteractive point to clear the prior selection").not.toBeNull();
+          await page.mouse.click(neutral!.x,neutral!.y);
+          await expect.poll(()=>page.evaluate(()=>window.getSelection()?.isCollapsed!==false)).toBe(true);
+        }
         // WD keeps the real contextmenu action, distinct from touch holding.
         await surface.click({button:"right"});
         expectedActions=await actions();

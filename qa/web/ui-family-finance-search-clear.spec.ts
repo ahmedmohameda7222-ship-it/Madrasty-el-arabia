@@ -69,25 +69,34 @@ test("UI-T06-04 actual Family Finance clears draft and committed search without 
         const input=workspace.getByRole("searchbox",{name:presentation.label,exact:true});
         const find=workspace.getByRole("button",{name:presentation.find,exact:true});
         const clear=workspace.getByRole("button",{name:presentation.clear,exact:true});
-        const match=(name:string)=>workspace.getByRole("link",{name,exact:true});
+        const match=(index:number)=>workspace.locator('a[id="family-finance-row-'+ids[index]+'"]');
+        const assertMatch=async(index:number)=>{
+          const row=match(index);
+          await expect(row).toBeVisible();
+          await expect(row.locator("strong bdi").first()).toHaveText(names[index]!);
+          await expect(row).toHaveAccessibleName(new RegExp("^"+names[index]+" "));
+          const href=new URL((await row.getAttribute("href"))!,localOrigin);
+          expect(href.searchParams.get("family")).toBe(ids[index]);
+          expect(href.searchParams.get("period")).toBe(period);
+        };
         await expect(input).toHaveValue(names[0]!);
-        await expect(match(names[0]!)).toBeVisible();
-        await expect(match(names[1]!)).toHaveCount(0);
+        await assertMatch(0);
+        await expect(match(1)).toHaveCount(0);
 
         await input.fill(names[1]!);
-        await expect(match(names[0]!)).toBeVisible();
+        await assertMatch(0);
         expect(q(page.url())).toBe(names[0]);
         const second=wait(names[1]!);
         await activate(find);
         expect((await read(second)).map(row=>row.id)).toEqual([ids[1]]);
         await expect.poll(()=>q(page.url())).toBe(names[1]);
-        await expect(match(names[1]!)).toBeVisible();
-        await expect(match(names[0]!)).toHaveCount(0);
+        await assertMatch(1);
+        await expect(match(0)).toHaveCount(0);
 
         // A new draft is not submitted. Clear removes the draft AND the
         // earlier committed query, while restoring keyboard focus.
         await input.fill("QA noch nicht gesendet "+randomUUID().slice(0,8));
-        await expect(match(names[1]!)).toBeVisible();
+        await assertMatch(1);
         expect(q(page.url())).toBe(names[1]);
         const inputBox=await input.boundingBox(),clearBox=await clear.boundingBox();
         expect(inputBox?.height).toBeGreaterThanOrEqual(adapter==="android"?56:48);
@@ -101,7 +110,7 @@ test("UI-T06-04 actual Family Finance clears draft and committed search without 
         await expect(clear).toHaveCount(0);
         await expect.poll(()=>q(page.url())).toBeNull();
         expect(new URL(page.url()).searchParams.get("period")).toBe(period);
-        for(const name of names)await expect(match(name)).toBeVisible();
+        for(const index of names.keys())await assertMatch(index);
         // A has locator is evaluated from the candidate form; scope it to the
         // field itself rather than re-entering the workspace heading.
         await workspace.locator("form").filter({has:page.getByRole("searchbox",{name:presentation.label,exact:true})}).screenshot({

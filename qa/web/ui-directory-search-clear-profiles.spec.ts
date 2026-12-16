@@ -71,7 +71,7 @@ test("UI-T06-04 Guardian Directory Clear restores scoped people and school offic
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","guardian");
         await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
         const owner=page.locator(".comms-directory");
-        const notice=owner.locator('.comms-people > p,.comms-people > [role="status"]');
+        const notice=owner.locator('.comms-people > [data-async-state="empty"][role="status"]');
         await expect(notice).toBeVisible();
         const raster=await shot("true-empty-"+locale);
         expect.soft(await notice.getAttribute("data-async-state")).toBe("empty");
@@ -133,7 +133,7 @@ test("UI-T06-04 Guardian Directory Clear restores scoped people and school offic
     const noMatches=readBoth(missing);
     await search.fill(missing);
     expect(await noMatches).toEqual([[],[]]);
-    const empty=directory.locator('.comms-people > p,.comms-people > [role="status"]');
+    const empty=directory.locator('.comms-people > [data-async-state="filtered-empty"][role="status"]');
     await expect(empty).toBeVisible();
     await expect(personRow).toHaveCount(0);
     await expect(officeRow).toHaveCount(0);
@@ -199,7 +199,7 @@ test("UI-T06-04 Guardian Directory Clear restores scoped people and school offic
     const missAr=readBoth(missing);
     await arSearch.fill(missing);
     expect(await missAr).toEqual([[],[]]);
-    const arNotice=ar.locator('.comms-people > p,.comms-people > [role="status"]');
+    const arNotice=ar.locator('.comms-people > [data-async-state="filtered-empty"][role="status"]');
     await expect(arNotice).toBeVisible();
     const arMiss=await shot("query-empty-ar");
     expect.soft(await arNotice.getAttribute("data-async-state")).toBe("filtered-empty");

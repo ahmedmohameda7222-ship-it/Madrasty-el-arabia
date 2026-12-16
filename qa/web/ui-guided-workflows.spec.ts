@@ -282,6 +282,8 @@ test("student relationship Back preserves family context and guardian access cha
     const childProfile=childrenSection.getByRole("button",{name:new RegExp(childName)});
     await expect(childProfile).toHaveCount(1);
     await childProfile.click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("student")===child&&url.searchParams.get("fromFamily")===family&&
+      url.searchParams.get("studentQuery")==="QA Relationship"&&url.searchParams.get("guardianQuery")==="Johanna");
     await expect(page.getByRole("heading",{name:childName,exact:true})).toBeVisible();
     const relationship=page.locator('a.family-list-row').filter({hasText:existing.guardianName});
     await relationship.click();

@@ -303,7 +303,15 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen,allowed,onOpen
   const permitted=useRef(allowed);
   permitted.current=allowed;
   const [swipeOpened,setSwipeOpened]=useState(false);
-  const menuOpener=useRef<HTMLButtonElement>(null);
+  const menuOpener=useRef<HTMLButtonElement>(null),restoreMenuFocus=useRef(false);
+  useLayoutEffect(()=>{
+    // The row stays mounted but its actions are disabled until its signed
+    // refresh completes. Restoring to a disabled opener loses focus.
+    if(!restoreMenuFocus.current||open||busy||!allowed)return;
+    restoreMenuFocus.current=false;
+    const active=document.activeElement;
+    if(!active||active===document.body||!active.isConnected)menuOpener.current?.focus({preventScroll:true});
+  },[open,busy,allowed]);
   const origin=useRef<{id:number;x:number;y:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[]}|null>(null);
   const surface=useRef<HTMLLIElement>(null),foreground=useRef<HTMLDivElement>(null);
   const swiped=useRef(0),hold=useRef<number|undefined>(undefined);
@@ -375,7 +383,9 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen,allowed,onOpen
         method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next}),
       });
       if(confirmed[field]!==next)throw new ApiResponseError(422,"unavailable","error.unavailable");
-      closeActions();menuOpener.current?.focus({preventScroll:true});changed(field==="archived");
+      const active=document.activeElement;
+      restoreMenuFocus.current=field!=="archived"&&(!active||active===document.body||!!surface.current?.contains(active));
+      closeActions();changed(field==="archived");
       window.dispatchEvent(new Event("madrasty-notices-changed"));
     }catch(problem){
       setError(timetableError(locale,problem));

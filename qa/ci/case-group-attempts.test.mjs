@@ -48,3 +48,24 @@ test('standard receipt preserves exact identity, ordering and fail-closed case c
   assert.throws(()=>completeStandardGroupProof({...options,rows:[rows[0],{key:'b',status:'queued'}]}),/incomplete or mixed/);
   assert.throws(()=>completeStandardGroupProof({...options,rows:[rows[0],{...rows[1],proof:{...rows[1].proof,runId:43}}]}),/incomplete or mixed/);
 });
+
+test('PR #52 evidence admits only the exact same-repository manually dispatched Final run',async()=>{
+  const {finalRepository,finalWorkflow,openFinalRun}=await import('./case-group-final-run.mjs');
+  const {collectStaffCancelCase}=await import('./case-group-staff-cancel.mjs');
+  const branch='qa/native-ui-v3-static-audit',runId=42,runAttempt=1;
+  const repo={id:1463215566,full_name:finalRepository};
+  const run={id:runId,run_attempt:runAttempt,path:finalWorkflow,event:'workflow_dispatch',
+    repository:repo,head_repository:repo,head_sha:candidate,head_branch:branch};
+  const read=(r=run)=>({run:async()=>r,runAttempt:async()=>r,jobsAttempt:async()=>[],artifacts:async()=>[]});
+  const options={candidate,branch,runId,runAttempt};
+  assert.equal((await openFinalRun({...options,read:read()})).attempts.length,1);
+  const staff={candidate,branch,webRunId:runId,androidRunId:runId};
+  assert.equal((await collectStaffCancelCase({...staff,read:read()})).verifiedCount,0);
+  for(const override of [{event:'push',head_commit:{message:'V3_FULL_ACCEPTANCE'}},
+    {head_sha:'b'.repeat(40)},{head_branch:'main'},{head_repository:{...repo,id:55}},
+    {path:'.github/workflows/ci-v3-web.yml'}]){
+    await assert.rejects(openFinalRun({...options,read:read({...run,...override})}));
+    await assert.rejects(collectStaffCancelCase({...staff,read:read({...run,...override})}));
+  }
+  await assert.rejects(collectStaffCancelCase({...staff,androidRunId:runId+1,read:read()}),/one manual Final run/);
+});

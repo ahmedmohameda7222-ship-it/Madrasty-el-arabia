@@ -43,6 +43,9 @@ test("UI-T12-05 A03 Arabic Calendar Close and UI-T01-10 A09 bilingual eyebrow us
       {locale:"ar",dir:"rtl",eyebrow:"تنظيم المدرسة",title:"السنة الدراسية والتقويم"},
     ] as const){
       const route=`/${sample.locale}/school/more/calendar`;
+      // Each adapter represents the corresponding installed UI language;
+      // a leftover German device cookie correctly overrides the Arabic URL.
+      await context.addCookies([{name:"madrasty-ui-locale",value:sample.locale,url:localOrigin}]);
       const response=await page.goto(route);
       expect(response?.status()).toBe(200);
       const shell=page.locator(".school-shell");

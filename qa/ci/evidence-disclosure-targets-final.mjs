@@ -16,6 +16,7 @@ const instrumentStep='Verify the exact authenticated emulator method';
 const uploadStep='Run actions/upload-artifact@v4';
 const xmlPath='apps/android/app/build/outputs/androidTest-results/connected/debug/TEST-native-shard.xml';
 const locales=['de','ar'];
+const invoiceNames={de:'Buchungsvorgänge',ar:'حركات كشف الحساب'};
 const profiles=['ios','android','web'];
 const modes={
   class:{base:'class-disclosure-target',method:optionalNativeJourneys.classDisclosureTarget,
@@ -65,8 +66,10 @@ export function exactInvoiceDisclosureWitness(source,value,images){
     const min=source.profile==='android'?56:52;
     assert.ok(Number.isFinite(width)&&width>=min&&width<=source.widthPx&&
       Number.isFinite(height)&&height>=min&&height<=source.heightPx,'Expected real signed History effective hit rectangle');
+    const disclosure=open=>({nativeOpen:open,nativeSummary:true,accessibleName:invoiceNames[locale],
+      chromiumExpanded:source.profile==='ios'?null:open});
     assert.deepEqual(flags,{labelAndCenterDistinct:true,oneToggle:true,authorizedSameInvoice:true,hiddenSibling:true,callerUnchanged:true,
-      initialExpanded:'false',openExpanded:'true',normalizedCollapsedButton:true,normalizedExpandedButton:true});
+      collapsed:disclosure(false),expanded:disclosure(true)});
   }
   assert.deepEqual(captures,images.map(({path,sha256})=>({path,sha256})),'Invoice History crops must match the runtime witness SHA-256');
 }

@@ -558,7 +558,7 @@ class NativePolishShellTest {
             InterfaceLanguageProvider("de", {}) {
                 SchoolTheme(darkMode = false) {
                     Column(Modifier.width(280.dp)) {
-                        PolishDetailHeader(R.string.evaluation_title) { backCount++ }
+                        PolishDetailHeader(R.string.evaluation_title, onBack = { backCount++ })
                     }
                 }
             }

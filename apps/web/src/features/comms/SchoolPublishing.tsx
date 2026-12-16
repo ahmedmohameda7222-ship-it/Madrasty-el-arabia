@@ -672,7 +672,7 @@ function PublishingEditor({locale,kind,options,record,dismiss,allowCreate=true,a
       {selected?.state==="published"&&<button ref={withdrawTrigger} type="button" className="plain-button" disabled={busy||!authority} onClick={()=>void lifecycle("withdraw")}>{text.withdraw}</button>}
       <button ref={backButton} type="button" className="plain-button" disabled={busy} onClick={requestExit}>{text.back}</button>
     </div>
-    <NativeOverlay open={withdrawOpen} trigger={withdrawTrigger} aria-label={text.withdrawQuestion} onDismiss={()=>setWithdrawOpen(false)}>
+    <NativeOverlay open={withdrawOpen} trigger={withdrawTrigger} className={kind==="news"?confirmationStyles.discardConfirmation:undefined} aria-label={text.withdrawQuestion} onDismiss={()=>setWithdrawOpen(false)}>
       <h2>{text.withdrawQuestion}</h2>
       <NativeActionGroup><NativeButton autoFocus onClick={()=>setWithdrawOpen(false)}>{text.keepDraft}</NativeButton>
         <NativeButton variant="destructive" disabled={busy} onClick={()=>void lifecycle("withdraw",true)}>{text.withdraw}</NativeButton></NativeActionGroup>

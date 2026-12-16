@@ -96,6 +96,12 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
       });
       await attendanceDay.fill(otherDay);
       await showDay.click();
+      const scopeDecision=page.getByRole("alertdialog",{name:"Der Anwesenheitsentwurf ist noch offen",exact:true});
+      await expect(scopeDecision).toBeVisible();
+      await expect(scopeDecision.getByRole("button",{name:"Weiter bearbeiten",exact:true})).toBeFocused();
+      await expect(page).toHaveURL(attendanceUrl.href);
+      await scopeDecision.getByRole("button",{name:"Wechseln, Entwurf behalten",exact:true}).click();
+      await expect(scopeDecision).toHaveCount(0);
       await expect(page).toHaveURL(url=>url.pathname==="/de/school/attendance"&&url.searchParams.get("date")===otherDay);
       await attendanceDay.fill(day);
       await showDay.click();

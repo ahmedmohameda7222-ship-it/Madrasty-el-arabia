@@ -82,11 +82,16 @@ for (const scenario of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.loca
           }
           if(route==="invoices"&&scenario.persona==="guardian")await expect(page.locator(".school-content input[type=search]")).toHaveCount(0);
           if(route==="issue-invoices")await expect(page.getByRole("combobox",{name:scenario.locale==="ar"?"نوع الفاتورة":"Rechnungsart",exact:true})).toBeVisible();
-          if(route==="finance-reports"&&scenario.persona==="admin"){
-            await page.getByText(scenario.locale==="ar"?"تصفية التقرير":"Bericht filtern",{exact:true}).click();
+          const reportFilter=route==="finance-reports"&&scenario.persona==="admin";
+          const filterLabel=scenario.locale==="ar"?"تصفية التقرير":"Bericht filtern";
+          const filterSheet=page.getByRole("dialog",{name:filterLabel,exact:true});
+          if(reportFilter){
+            await page.getByRole("button",{name:filterLabel,exact:true}).click();
+            await expect(filterSheet).toBeVisible();
           }
-          if(["issue-invoices","record-payment?advanced=1","fee-settings","receipts?view=cashbook"].includes(route)||(route==="finance-reports"&&scenario.persona==="admin")){
-            const fields=page.locator('.school-content input:is([type=date],[type=month]):visible');
+          if(["issue-invoices","record-payment?advanced=1","fee-settings","receipts?view=cashbook"].includes(route)||reportFilter){
+            const fieldOwner=reportFilter?filterSheet:page.locator(".school-content");
+            const fields=fieldOwner.locator('input:is([type=date],[type=month]):visible');
             await expect(fields.first(),route+" must render a date field").toBeVisible();
             expect(await fields.count()).toBeGreaterThan(0);
             for(const field of await fields.all()){

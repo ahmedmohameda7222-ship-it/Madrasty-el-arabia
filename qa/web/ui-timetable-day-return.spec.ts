@@ -114,6 +114,10 @@ test("UI-T10-06 signed Admin lesson Close preserves the chosen day, original wee
         const selected=strip.getByRole("button",{name:await dateLabel(date),exact:true});
         await activate(selected);
         await expect(selected).toHaveAttribute("aria-pressed","true");
+        const caller=new URL(path,localOrigin);
+        caller.searchParams.set("weekOf",date);
+        caller.searchParams.set("weekDay",date);
+        await expect(page).toHaveURL(caller.href);
         const article=week.locator(`[data-week-date="${date}"]`), edit=article.getByRole("button",{name:labels.edit,exact:true});
         await expect(week.locator("[data-week-date]")).toHaveCount(1);
         await expect(article.getByText(name,{exact:true})).toBeVisible();
@@ -164,7 +168,7 @@ test("UI-T10-06 signed Admin lesson Close preserves the chosen day, original wee
         await expect(editor).toHaveCount(0);
         await expect(selected).toHaveAttribute("aria-pressed","true");
         await expect(dateField).toHaveValue(date);
-        await expect(page).toHaveURL(new URL(path,localOrigin).href);
+        await expect(page).toHaveURL(caller.href);
         await expect(week.locator("[data-week-date]")).toHaveCount(1);
         await expect(edit).toBeInViewport(); // no focus, scrollIntoView, or reload permitted after return
         const after=await measure();

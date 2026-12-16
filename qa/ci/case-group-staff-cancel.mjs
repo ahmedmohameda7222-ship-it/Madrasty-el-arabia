@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {actionsEvidenceReader} from './evidence-github-read.mjs';
+import {assertPr52ManualFinalRun,pr52AcceptanceBranch} from './case-group-final-run.mjs';
 import {exactGroupArchive,groupStatus,latestGroupProducer} from './case-group-attempts.mjs';
 import {staffCancelNativeSources,verifyStaffCancelNativeArtifact} from './evidence-staff-cancel-native.mjs';
 import {staffCancelWebSources,verifyStaffCancelWebArtifact} from './evidence-staff-cancel-web.mjs';
@@ -22,6 +23,7 @@ async function bundle(read,runId,permitted,candidate,branch){
   assert.equal(latest.head_sha,candidate);
   assert.equal(latest.head_branch,branch);
   assert.equal(latest.repository?.full_name,repository);
+  if(branch===pr52AcceptanceBranch)assertPr52ManualFinalRun(latest);
   assert.ok(validId(latest.run_attempt)&&latest.run_attempt<=10,'invalid or excessive case group attempt count');
   const [attempts,artifacts]=await Promise.all([
     Promise.all(Array.from({length:latest.run_attempt},async(_,index)=>{
@@ -32,6 +34,7 @@ async function bundle(read,runId,permitted,candidate,branch){
       assert.equal(run.path,latest.path);
       assert.equal(run.head_sha,candidate);
       assert.equal(run.head_branch,branch);
+      if(branch===pr52AcceptanceBranch)assertPr52ManualFinalRun(run);
       // GitHub may expose reused jobs in a re-run; retain only the attempt in
       // which each actually ran, avoiding fake reruns of successful peers.
       return {run,jobs:jobs.filter(job=>job.run_attempt===attempt)};
@@ -41,7 +44,8 @@ async function bundle(read,runId,permitted,candidate,branch){
 }
 
 export async function collectStaffCancelCase({read,candidate,webRunId,androidRunId,branch=historicalBranch}){
-  assert.ok(permittedBranches.has(branch),'invalid Staff group branch');
+  assert.ok(permittedBranches.has(branch)||branch===pr52AcceptanceBranch,'invalid Staff group branch');
+  if(branch===pr52AcceptanceBranch)assert.equal(webRunId,androidRunId,'PR #52 Staff evidence requires one manual Final run');
   assert.match(candidate,/^[a-f0-9]{40}$/);
   assert.ok(validId(webRunId)&&validId(androidRunId),'Staff group needs exact Actions runs');
   const [web,android]=webRunId===androidRunId?await bundle(read,webRunId,[final],candidate,branch).then(b=>[b,b]):

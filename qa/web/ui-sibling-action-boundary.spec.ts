@@ -206,7 +206,7 @@ if(active)test("UI-T02-09 signed Family child row and payer edges invoke distinc
    expect((await response.json()).data.studentId).toBe(child.id);
    await expect.poll(()=>new URL(page.url()).pathname).toBe("/"+locale+"/school/more/fee-settings");
    expect(new URL(page.url()).searchParams.get("student")).toBe(child.id);
-   const payerHeading=page.getByRole("heading",{level:2}).filter({hasText:names[0]!});
+   const payerHeading=page.getByRole("heading",{level:1}).filter({hasText:names[0]!});
    await expect(payerHeading).toBeVisible();
    await expect(page.locator(".family-person-profile")).toHaveCount(0);
    await evidence.capture(payerHeading.locator(".."),locale,"payer");

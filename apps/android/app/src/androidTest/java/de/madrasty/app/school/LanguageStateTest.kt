@@ -132,7 +132,7 @@ class LanguageStateTest {
                             Column(Modifier.fillMaxSize()){
                                 InterfaceSettingsAction()
                                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)){
-                                    FamilyWizard(model,false,remember{mutableMapOf<String,Pair<String,String>>()}){error("Do not submit")}
+                                    FamilyWizard(model,false,remember{mutableMapOf<String,Pair<String,String>>()},gate=remember{NativeStudentEditGate()}){error("Do not submit")}
                                 }
                             }
                         }

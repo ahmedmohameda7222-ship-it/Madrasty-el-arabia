@@ -17,7 +17,21 @@ export function installNavigationProbe(target, options) {
   const win = window;
   win.qaNavProbe?.dispose();
   const href = target.getAttribute("href");
-  const expectedPath = new URL(href, location.href).pathname;
+  const expectedURL = new URL(href, location.href);
+  const expectedPath = expectedURL.pathname;
+  const implicitChild = /^\/(ar|de)\/school\/children$/.test(expectedPath)&&!expectedURL.searchParams.has("child");
+  function matchesAnchor(anchor){
+    const value=anchor.getAttribute("href");
+    if(value===href)return true;
+    if(!implicitChild||!value)return false;
+    // Kinder confirms its implicit selection and canonicalizes both the URL
+    // and active tab href. Do not equate any other query or explicit child.
+    const committed=new URL(value,location.href);
+    const child=committed.searchParams.getAll("child");
+    if(child.length!==1||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(child[0])||committed.href!==location.href)return false;
+    committed.searchParams.delete("child");
+    return committed.href===expectedURL.href;
+  }
   const primarySelector = typeof options === "string" ? options : options?.primarySelector;
   const standalonePreferences = options?.standalonePreferences === true;
   if(standalonePreferences && (!/^\/(ar|de)\/account\/preferences$/.test(expectedPath) ||
@@ -43,7 +57,7 @@ export function installNavigationProbe(target, options) {
     if(probe.lastFrame!==null)probe.frameGaps.push(now-probe.lastFrame);
     probe.lastFrame=now;
     const currentRoot=document.querySelector(".school-shell")??document.body;
-    const anchor=[...currentRoot.querySelectorAll(".school-nav a,.school-header a.account-settings-action")].find(a=>a.getAttribute("href")===href);
+    const anchor=[...currentRoot.querySelectorAll(".school-nav a,.school-header a.account-settings-action")].find(matchesAnchor);
     const main=currentRoot.querySelector(".school-content");
     // The standalone Guardian settings route intentionally has no tab anchor.
     // A real destination marker is required, not the URL or primary selector alone.

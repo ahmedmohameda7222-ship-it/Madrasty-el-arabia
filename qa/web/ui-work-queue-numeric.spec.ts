@@ -56,7 +56,8 @@ test("UI-T12-13 actual Admin Tasks distinguishes a held provider count and a con
       let writeAttempts=0;
       try{
         await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,
-          url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+          url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+          {name:"madrasty-ui-locale",value:locale,url:localOrigin}]);
         await context.route(url=>url.origin===localOrigin&&url.pathname.startsWith("/api/v1/"),async route=>{
           const request=route.request();
           if(!["GET","HEAD","OPTIONS"].includes(request.method())){
@@ -95,7 +96,7 @@ test("UI-T12-13 actual Admin Tasks distinguishes a held provider count and a con
         await expect(unknown).toBeVisible({timeout:10_000});
         const link=main.locator(`a.group-row[href="/${locale}${expected!.route}?asOf=${asOf}"]`);
         await expect(link).toHaveCount(0);
-        const unknownCounts=main.locator("output.confirmed-number");
+        const unknownCounts=main.locator(".confirmed-number");
         await expect(unknownCounts).toHaveCount(0);
         await unknown.screenshot({path:`qa-artifacts/ui-after/work-queue-numeric-${profile}-${locale}-pending.png`,animations:"disabled"});
         const pendingNumericOutputs=await unknownCounts.count();
@@ -112,7 +113,7 @@ test("UI-T12-13 actual Admin Tasks distinguishes a held provider count and a con
         await activate(reveal);
         await expect(link).toBeVisible();
         await expect(link).toContainText(presentation.label);
-        const output=link.locator("output.confirmed-number");
+        const output=link.locator("bdi.confirmed-number");
         const zero=await page.evaluate(lang=>new Intl.NumberFormat(lang,{maximumFractionDigits:0}).format(0),locale);
         await expect(output).toHaveText(zero);
         await link.screenshot({path:`qa-artifacts/ui-after/work-queue-numeric-${profile}-${locale}-zero.png`,animations:"disabled"});
@@ -124,9 +125,9 @@ test("UI-T12-13 actual Admin Tasks distinguishes a held provider count and a con
         expect(queuePageSchema.parse((await loaded.json()).data)).toEqual(detailBefore);
         await expect(page).toHaveURL(new URL(`/${locale}${expected!.route}?asOf=${asOf}`,localOrigin).href);
         await expect(main.getByRole("heading",{level:1,name:presentation.label,exact:true})).toBeVisible();
-        const details=main.locator(".auth-card");
-        await expect(details).toContainText(presentation.empty);
-        await expect(details.locator("bdi")).toHaveText(asOf);
+        const details=main.getByRole("region",{name:presentation.label,exact:true});
+        await expect(details.locator('[data-async-state="empty"][role="status"]')).toHaveText(presentation.empty);
+        await expect(details.locator("time")).toHaveAttribute("datetime",asOf);
         await expect(details.locator("ul.group-list a")).toHaveCount(0);
         await details.screenshot({path:`qa-artifacts/ui-after/work-queue-numeric-${profile}-${locale}-empty.png`,animations:"disabled"});
 

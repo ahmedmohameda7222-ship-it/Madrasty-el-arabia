@@ -53,7 +53,7 @@ test("F15 actual Guardian Homework subject row toggles through label, full row a
       const work=titles.map(title=>region.getByRole("button",{name:new RegExp(title)}));
       const assertOpen=async(open:boolean)=>{
         await expect(region).toHaveJSProperty("open",open);
-        await expect(summary).toHaveAccessibleName(`${subject} · 2`);
+        await expect(summary).toHaveAccessibleName(`${subject} · ${new Intl.NumberFormat(locale).format(titles.length)}`);
         for(const row of work){
           if(open)await expect(row).toBeVisible();else await expect(row).toBeHidden();
         }

@@ -40,12 +40,20 @@ test("UI-T04-04 monthly fee draft guards the real Bank link without writing tari
     const bank=page.getByRole("link",{name:"Zahlungskonto",exact:true});
     const amount=page.getByRole("textbox",{name:/^Monatsbeitrag pro Schüler/});
     const tariff=page.locator("form").filter({has:amount});
+    const editTariff=page.getByRole("button",{name:"Monatsbeitrag bearbeiten",exact:true});
+    async function openEmptyTariff(){
+      await expect(editTariff).toBeEnabled();
+      await editTariff.click();
+      await expect(amount).toBeEditable();
+      await expect(amount).toHaveValue("");
+    }
     const bankUrl=new URL("/de/school/more/bank",localOrigin).href;
     const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     const staged="12,34";
     await expect(settings).toBeVisible();
     await expect(bank).toHaveAttribute("href","/de/school/more/bank");
-    await expect(amount).toHaveValue("");
+    await expect(editTariff).toBeEnabled();
+    await expect(amount).toHaveCount(0);
     await bank.click();
     await expect(page).toHaveURL(bankUrl);
     await expect(page.getByRole("heading",{name:"Zahlungskonto",level:1,exact:true})).toBeVisible();
@@ -53,7 +61,7 @@ test("UI-T04-04 monthly fee draft guards the real Bank link without writing tari
     await page.goBack();
     await expect(page).toHaveURL(caller);
     await expect(settings).toBeVisible();
-    await expect(amount).toHaveValue("");
+    await openEmptyTariff();
     await amount.fill(staged);
     await expect(amount).toBeFocused();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
@@ -81,7 +89,7 @@ test("UI-T04-04 monthly fee draft guards the real Bank link without writing tari
       await page.goBack();
       await expect(page).toHaveURL(caller);
       await expect(settings).toBeVisible();
-      await expect(amount).toHaveValue("");
+      await openEmptyTariff();
     }finally{
       expect(mutations).toEqual([]);
       expect(await read()).toEqual(before);
