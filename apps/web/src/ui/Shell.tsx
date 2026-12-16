@@ -80,9 +80,9 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
           : <AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>)}
       </div>
       {!taskMode && accountMenu && profileHref && <NativeOverlay open={accountOpen&&!partitionHidden&&!taskMode} onDismiss={closeAccount} trigger={trigger}
-        sheet={{closeLabel:text.close,blocked:false}} className="scope-sheet app-settings-sheet account-actions" aria-label={profileLabel}>
+        sheet={{blocked:false}} className="scope-sheet app-settings-sheet account-actions" aria-label={profileLabel}>
         <div className="sheet-header">
-          <button type="button" className="plain-button" onClick={closeAccount}>{text.close}</button>
+          <button type="button" className="plain-button" data-sheet-close aria-keyshortcuts="ArrowUp ArrowDown" onClick={closeAccount}>{text.close}</button>
         </div>
         <SchoolLink href={profileHref} className="group-row" onNavigate={closeAccount}>
           <AccountIcon name="user"/>{profileLabel}
@@ -880,7 +880,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   ) : undefined;
   const rolePicker = roleTargets.length > 0 && !directRole && (
     <NativeOverlay open={rolePickerOpen&&!hidePrivate} onDismiss={()=>setRolePickerOpen(false)} trigger={accountTrigger}
-      sheet={{closeLabel:text.close,blocked:false}} className="scope-sheet app-settings-sheet" aria-label={switchLabel}>
+      sheet={{blocked:false}} className="scope-sheet app-settings-sheet" aria-label={switchLabel}>
       <div className="sheet-header"><h2>{switchLabel}</h2><button className="plain-button" type="button" onClick={() => setRolePickerOpen(false)}>{text.close}</button></div>
       {roleTargets.map(role => <button key={role} type="button" className="plain-button" onClick={() => {
         setRolePickerOpen(false);

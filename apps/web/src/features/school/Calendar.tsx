@@ -158,9 +158,9 @@ function Notice({ error, success, id }: { error: string; success: string; id?: s
 }
 function Modal({ locale, title, sub, children, close, busy, trigger, removal = false, selection = false, wizard = false }: { locale: Locale; title: string; sub?: string; children: ReactNode; close: () => void; busy: boolean; trigger: RefObject<HTMLElement | null>; removal?: boolean; selection?: boolean; wizard?:boolean }) {
   const dismiss = () => { if (!busy) close(); };
-  return <NativeOverlay open onDismiss={dismiss} trigger={trigger} focusSelected={selection} restoreFallback shouldRestoreFocus={()=>!document.querySelector("dialog:modal")} dismissOutside={!wizard} sheet={selection?{closeLabel:dictionary(locale).close,blocked:busy}:undefined} className={selection?"scope-sheet app-settings-sheet":wizard?`${styles.modal} ${styles.wizard}`:removal ? styles.modal + " " + styles.removeConfirmation : styles.modal} aria-label={title}>
+  return <NativeOverlay open onDismiss={dismiss} trigger={trigger} focusSelected={selection} restoreFallback shouldRestoreFocus={()=>!document.querySelector("dialog:modal")} dismissOutside={!wizard} sheet={selection?{blocked:busy}:undefined} className={selection?"scope-sheet app-settings-sheet":wizard?`${styles.modal} ${styles.wizard}`:removal ? styles.modal + " " + styles.removeConfirmation : styles.modal} aria-label={title}>
       <div className={styles.modalHeader}><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>
-        <NativeIconButton className={styles.iconButton} disabled={busy} onClick={dismiss} aria-label={dictionary(locale).close}>×</NativeIconButton>
+        <NativeIconButton className={styles.iconButton} data-sheet-close={selection||undefined} aria-keyshortcuts={selection?"ArrowUp ArrowDown":undefined} disabled={busy} onClick={dismiss} aria-label={dictionary(locale).close}>×</NativeIconButton>
       </div>
       {children}
   </NativeOverlay>;

@@ -39,7 +39,7 @@ type NativeOverlayProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, "open" |
   restoreFallback?: boolean;
   dismissOutside?: boolean;
   /** Opt-in only for an existing clean, dismissible sheet. All content is essential. */
-  sheet?: { closeLabel: string; blocked: boolean; scrollChoices?: boolean };
+  sheet?: { closeLabel?: string; blocked: boolean; scrollChoices?: boolean };
 };
 
 export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldRestoreFocus, restoreFallback, dismissOutside, sheet, children, onClick, ...props }: NativeOverlayProps) {
@@ -173,7 +173,7 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldR
       if(next==="dismiss"){reset();dismiss.current();}else settleSheet(next);
     }
     function keyboard(event:KeyboardEvent){
-      if(blocked()||event.defaultPrevented||!(event.target instanceof Element)||!event.target.closest(".native-sheet-handle"))return;
+      if(blocked()||event.defaultPrevented||!(event.target instanceof Element)||!event.target.closest(".native-sheet-handle, [data-sheet-close]"))return;
       const next=event.key==="ArrowUp"&&settled==="medium"&&expandedDistinct?"expanded":
         event.key==="ArrowDown"&&settled==="expanded"&&mediumAvailable&&dialog.scrollTop<=1?"medium":undefined;
       if(next){event.preventDefault();settleSheet(next);}
@@ -248,7 +248,8 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldR
       const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onDismiss();
     }}>
-    {sheet&&<button type="button" className="native-sheet-handle" aria-label={sheet.closeLabel} aria-keyshortcuts="ArrowUp ArrowDown" disabled={sheet.blocked} onClick={onDismiss}><span aria-hidden="true"/></button>}
+    {sheet&&(sheet.closeLabel?<button type="button" className="native-sheet-handle" aria-label={sheet.closeLabel} aria-keyshortcuts="ArrowUp ArrowDown" disabled={sheet.blocked} onClick={onDismiss}><span aria-hidden="true"/></button>:
+      <span aria-hidden="true" className="native-sheet-handle"><span/></span>)}
     {children}
   </NativeOverlaySurface>;
 }

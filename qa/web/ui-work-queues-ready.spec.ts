@@ -37,10 +37,11 @@ test("configured administrator sees scoped queue counts and opens every authoriz
     for(const row of summary.queues){
       if(row.state!=="ready")continue;
       const url=`/ar${row.route}?asOf=${row.filters.asOf}`;
-      const link=main.locator(`a.group-row[href="${url}"]`);
+      const link=main.locator(`a#admin-task-${row.key}`);
       if(row.count===0&&!await link.isVisible()) await main.locator(".admin-start-zero summary").click();
       await expect(link).toBeVisible();
-      await expect(link.locator("output")).toHaveText(await page.evaluate(count=>new Intl.NumberFormat("ar").format(count),row.count));
+      await expect(link).toHaveAttribute("href",url);
+      await expect(link.locator("bdi.confirmed-number")).toHaveText(await page.evaluate(count=>new Intl.NumberFormat("ar").format(count),row.count));
       const detail=await fixtureApi(school,`/school/work-queues/${row.key}?asOf=${row.filters.asOf}&limit=25`,{
         token,persona:"admin"
       });

@@ -23,6 +23,14 @@ const mobile = block(web, /\.school-shell:is\(\[data-platform="ios"\], \[data-pl
 const ios = block(web, /(?:^|\n)\s*\.school-shell\[data-platform="ios"\] \{([^}]+)\}/, "iOS adapter");
 const androidLight = block(android, /private val light = lightColorScheme\(([\s\S]*?)\n\)/, "Android Material");
 const webToken=(css,name)=>css.match(new RegExp("--"+name+":\\s*#([a-f0-9]{6})","i"))?.[1].toUpperCase();
+const iosToken=name=>{
+  const binding=ios.match(new RegExp("--"+name+":\\s*var\\(--(ios-[a-z]+)\\)"));
+  assert.ok(binding, "iOS semantic alias "+name+" must resolve to an explicit palette");
+  const rootLight=block(web, /(?:^|\n):root \{([^}]*--ios-canvas:[^}]+)\}/, "iOS root light");
+  const color=webToken(rootLight,binding[1]);
+  assert.ok(color, "iOS palette must contain "+binding[1]);
+  return color;
+};
 const androidToken=name=>androidLight.match(new RegExp(name+" = Color\\(0xFF([a-f0-9]{6})\\)","i"))?.[1].toUpperCase();
 
 test("native Android and the Android web adapter share the frozen surfaces",()=>{
@@ -30,14 +38,14 @@ test("native Android and the Android web adapter share the frozen surfaces",()=>
     const color=tokens[semantic+".android"].light.slice(1);
     assert.equal(webToken(mobile,w),color);
     assert.equal(androidToken(a),color);
-    assert.equal(webToken(ios,w),tokens[semantic+".iOS"].light.slice(1));
+    assert.equal(iosToken(w),tokens[semantic+".iOS"].light.slice(1));
   }
   assert.ok(luminance(webToken(mobile,"canvas"))>=.9,"light canvas remains near-white");
 });
 test("foreground and accent retain accessible contrast on both mobile light palettes",()=>{
   const ink=webToken(base,"ink");
   const primary=webToken(base,"primary");
-  for(const css of [mobile,ios])for(const surface of [webToken(css,"canvas"),webToken(css,"inset"),"FFFFFF"]){
+  for(const palette of [name=>webToken(mobile,name),iosToken])for(const surface of [palette("canvas"),palette("inset"),"FFFFFF"]){
     assert.ok(contrast(surface,ink)>=4.5);
     assert.ok(contrast(surface,primary)>=4.5);
   }

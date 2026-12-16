@@ -78,9 +78,13 @@ test("family reads coalesce only account-scoped initial GETs and keep explicit r
   assert.match(hook,/result\?\.scope===scope/);
   assert.match(hook,/setGeneration\(value=>value\+1\)/);
   assert.match(hook,/retainOnRefresh&&previous\?\.scope===scope&&previous\.data!==undefined/);
-  assert.match(hook,/setResult\(\{scope,error\}\)/);
-  assert.match(family,/useRead\("\/me\/children\?limit=100", childrenSchema, true, 0, collectChildPages\)/);
-  assert.match(family,/<ChildDetail[^>]*child=\{selected\}/);
+  assert.match(hook,/if \(controller.signal.aborted\)return/);
+  assert.match(hook,/keepStudentOnStale&&previous\?\.scope===scope&&!!previous.data&&\s*!\(error instanceof ApiResponseError&&\[401,403,404\]\.includes\(error.status\)\)/);
+  assert.match(hook,/\{\.\.\.previous,error,revision:generation\}:\{scope,error,revision:generation\}/);
+  assert.match(family,/useRead\(guardian\?"\/me\/children\?limit=100":null,childrenSchema,true,0,collectChildPages,true\)/);
+  assert.match(family,/const warm=guardian&&!refused&&!explicitlyDenied/);
+  assert.match(family,/const visible=authorised\?\?warm/);
+  assert.match(family,/<ChildDetail[^>]*child=\{visible\}[^>]*canAct=\{!!authorised&&ready\}/);
   const detail=family.slice(family.indexOf("function ChildDetail("));
   assert.doesNotMatch(detail,/useRead\(|requestApi\(|requestInitialRead\(|requestScopedRead\(/);
 });

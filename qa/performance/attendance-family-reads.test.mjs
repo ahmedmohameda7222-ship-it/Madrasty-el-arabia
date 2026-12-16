@@ -9,8 +9,14 @@ test("explicit valid teacher class/date starts the authorized sheet read before 
   assert.match(parent,/const directDay=schoolDateSchema\.safeParse\(date\)\.data/);
   assert.match(parent,/const sheetClass=directClass&&directDay\?directClass:chosen\?\.id/);
   assert.match(parent,/const sheetDay=directClass&&directDay\?directDay:exactDay/);
-  assert.match(parent,/useTimetableRead\(sheetPath,attendanceSheetSchema,version\)/);
-  assert.match(parent,/chosen&&exactDay&&sheetClass===chosen.id&&sheetDay===exactDay&&<Sheet/);
+  assert.match(parent,/const sheetPath=persona==="teacher"&&sheetClass&&sheetDay&&\(!!chosen\|\|!!directDay\)/);
+  assert.match(parent,/useTimetableRead\(sheetPath,attendanceSheetSchema,version,loadSheet\)/);
+  assert.match(parent,/validateDailyAttendanceSheet\(data,sheetClass\?\?"",sheetDay\?\?""\)/);
+  assert.match(parent,/const authorizedRoster=!!chosen&&!!exactDay&&sheetClass===chosen.id&&sheetDay===exactDay&&!catalogDenied/);
+  assert.match(parent,/const revokedRoster=[^;]*remembered\?\.classId===sheetClass&&remembered\?\.day===sheetDay/);
+  assert.match(parent,/\(authorizedRoster\|\|revokedRoster\)&&sheetClass&&sheetDay&&<Sheet[\s\S]*?catalogDenied=\{revokedRoster\}/);
+  assert.match(text,/const lost=catalogDenied\|\|error instanceof ApiResponseError&&\[401,403,404\]/);
+  assert.match(text,/const authoritative=!!sheet&&catalogReady&&!lost&&!error&&current.value\?\.readRevision===version&&!current.pending/);
   assert.doesNotMatch(text.slice(text.indexOf("function Sheet(")),/useTimetableRead\(path,attendanceSheetSchema/);
   assert.match(parent,/if\(next\.toString\(\)===current\.toString\(\)\)return/);
 });

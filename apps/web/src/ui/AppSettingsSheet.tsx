@@ -17,8 +17,8 @@ export function AppSettingsSheet({locale,children,languageOnly=false}:{locale:Lo
   <button ref={trigger} type="button" className="plain-button app-settings-trigger" aria-label={title} aria-haspopup="dialog"
     aria-expanded={open} onClick={()=>setOpen(true)}>{languageOnly?<span>{title}</span>:<Icon name="settings"/>}</button>
   <NativeOverlay open={open} trigger={trigger} className="scope-sheet app-settings-sheet" aria-label={title}
-    dismissOutside sheet={{closeLabel:close,blocked:pending}} onDismiss={dismiss}>
-    <div className="sheet-header"><h2>{title}</h2><button className="plain-button" type="button" disabled={pending} onClick={dismiss}>{close}</button></div>
+    dismissOutside sheet={{blocked:pending}} onDismiss={dismiss}>
+    <div className="sheet-header"><h2>{title}</h2><button className="plain-button" type="button" data-sheet-close aria-keyshortcuts="ArrowUp ArrowDown" disabled={pending} onClick={dismiss}>{close}</button></div>
     {open&&<><LanguageSettings locale={locale} onPendingChange={setPending}/>{children}</>}
   </NativeOverlay>
  </>;

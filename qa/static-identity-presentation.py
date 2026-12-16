@@ -150,6 +150,9 @@ def detent_checks():
      'invalid upward handle swipe cannot reach the close click through pointer capture': (
        'if(drag.fromHandle)suppressClick=true;\n        reset();return;' in w and
        'setPointerCapture(event.pointerId)' in w and 'cancelClick,true' in w),
+     'offers one accessible close control when the visible header already owns dismissal': (
+       'sheet.closeLabel?<button' in w and '<span aria-hidden="true" className="native-sheet-handle">' in w and
+       'sheet={{blocked:pending}}' in a and 'data-sheet-close' in a and 'data-sheet-close' in w),
      'normal scroll fallback when G6 unverified': '[data-sheet-gesture="true"] .native-sheet-handle{touch-action:none}' in c and 'data-sheet-gesture={sheetEnabled&&sheetGestureVerified||undefined}' in w,
     })
     return checks
@@ -366,7 +369,7 @@ def workspace_chrome_checks():
     c=(ROOT/'apps/web/src/app/native-polish.css').read_text()
     a=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt').read_text()
     return {
-      'workspace shortcuts use controlled shared sheet and hide stale partition': all(x in w for x in ['open={accountOpen&&!partitionHidden&&!taskMode}', 'open={rolePickerOpen&&!hidePrivate}', 'sheet={{closeLabel:text.close,blocked:false}}', 'roleAction?.(closeAccount)', 'setRolePickerOpen(false);']) and 'roleDialog.current' not in w,
+      'workspace shortcuts use controlled shared sheet and hide stale partition': all(x in w for x in ['open={accountOpen&&!partitionHidden&&!taskMode}', 'open={rolePickerOpen&&!hidePrivate}', 'sheet={{blocked:false}}', 'data-sheet-close', 'roleAction?.(closeAccount)', 'setRolePickerOpen(false);']) and 'roleDialog.current' not in w,
       'workspace role selection restores real account trigger and closes before switching': all(x in w for x in ['trigger={accountTrigger}', 'accountTrigger={accountTrigger}', 'closeAccount();', 'setRolePickerOpen(false);\n        void switchWorkspace(role);']),
       'ios navigation exact full radius, shadow, label and icons': all(x in c for x in ['--reference-nav-radius:999px','--glass-shadow:0 4px 16px rgb(0 0 0 / 10%)','--glass-shadow:0 4px 16px rgb(0 0 0 / 25%)','font-weight:500;','line-height:calc(15 / 11);','width:24px; height:24px;']),
       'ios navigation clearance uses actual expanded measure without compact shrink': all(x in w for x in ['--nav-expanded-height','if(compactNav)return','nav.getBoundingClientRect().height']) and 'var(--nav-expanded-height,64px) + 8px + env(safe-area-inset-bottom) + 12px' in c,
@@ -2642,7 +2645,7 @@ def web_finance_guardian_checks():
     return {
       'guardian finance only carries payer period and student, authorization precedes confirmed scoped open preview with legitimate states': all(v in f for v in ['enabledReportFilters', 'staff?selected:{period:selected.period,studentId:selected.studentId}', 'guardianPreviewMatches', 'item.balanceMinor>0', 'item.period===filters.period', 'item.studentId===filters.studentId', 'showRefresh']),
       'guardian overview and authentic history document links recover exact parent context and selected filters, no staff receipt navigation': all(v in f for v in ['guardianReportDocumentHref','returnFinanceOverview','invoiceParams','<summary>{locale','historyOpen&&<AcademicPageItems']) and all(v in route for v in ['query.returnFinanceOverview==="1"','session.activePersona==="guardian"','/finance-reports']),
-      'shared guardian invoice filters use payer-only data, guarded selection, exact accessible dialog and themed original sheet': all(v in sheet for v in ['persona==="guardian"?"/finance/invoices?limit=100":null','aria-expanded={active===','sheet={{closeLabel:closeText,blocked:false,scrollChoices:true}}','data-sheet-essential','if(active==="student"&&value&&(!authorizedOptions','authorizedOptions']),
+      'shared guardian invoice filters use payer-only data, guarded selection, exact accessible dialog and themed original sheet': all(v in sheet for v in ['persona==="guardian"?"/finance/invoices?limit=100":null','aria-expanded={active===','sheet={{blocked:false,scrollChoices:true}}','data-sheet-essential','data-sheet-close','if(active==="student"&&value&&(!authorizedOptions','authorizedOptions']),
     }
 
 def native_finance_guardian_checks():

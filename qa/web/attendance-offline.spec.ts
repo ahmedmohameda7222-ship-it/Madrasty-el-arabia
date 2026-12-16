@@ -28,6 +28,11 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     expect([first?.studentId, second?.studentId]).toEqual([ids.ahmed, ids.omar]);
     expect(first.status).toBeNull();
     expect(second.status).toBeNull();
+    // The fixture intentionally tests offline edits in the *same document*.
+    // Next dev's compile-on-demand HMR socket may request a full reload exactly
+    // as connectivity is cut. Keep that dev-only transport out of this fixture;
+    // application navigation, API, IndexedDB and browser offline remain real.
+    await page.routeWebSocket(/\/_next\/webpack-hmr(?:\?|$)/, socket=>{socket.onMessage(()=>{});});
     await page.route("**/*", (route) => new URL(route.request().url()).origin === localOrigin ? route.continue() : route.abort());
     await page.goto("/de/account/sign-in");
     await page.locator('input[name="email"]').fill(fixtureEmail(school.run, "teacher"));

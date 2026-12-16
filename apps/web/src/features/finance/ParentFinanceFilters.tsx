@@ -51,10 +51,10 @@ export function ParentFinanceFilters({locale,month,student,status,onMonth,onStud
     <button className={css.filterRow} type="button" aria-haspopup="dialog" aria-expanded={active==="month"} onClick={event=>open("month",event.currentTarget)}><Icon name="calendar"/><span>{labels.month}</span><bdi>{month?financeDate(month,locale,"month"):allMonths}</bdi><Icon name="chevron"/></button>
     {onStatus&&<button className={css.filterRow} type="button" aria-haspopup="dialog" aria-expanded={active==="status"} onClick={event=>open("status",event.currentTarget)}><span>{labels.status}</span><bdi>{statuses.find(([key])=>key===status)?.[1]??allStates}</bdi><Icon name="chevron"/></button>}
     <button className={css.filterRow} type="button" aria-haspopup="dialog" aria-expanded={active==="student"} onClick={event=>open("student",event.currentTarget)}><span>{labels.student}</span><bdi>{student?selectedName??(ar?"الطالب المحدد":"Ausgewählter Schüler"):allChildren}</bdi><Icon name="chevron"/></button>
-    <NativeOverlay open={!!active} onDismiss={close} trigger={trigger} focusSelected dismissOutside restoreFallback sheet={{closeLabel:closeText,blocked:false,scrollChoices:true}} className={css.filterSheet}
+    <NativeOverlay open={!!active} onDismiss={close} trigger={trigger} focusSelected dismissOutside restoreFallback sheet={{blocked:false,scrollChoices:true}} className={css.filterSheet}
       aria-label={active?labels[active]:labels.month}>
       {active&&<div className={css.filterSheetBody}>
-        <header className="sheet-header" data-sheet-essential><h2>{labels[active]}</h2><button className="plain-button" type="button" onClick={close}>{closeText}</button></header>
+        <header className="sheet-header" data-sheet-essential><h2>{labels[active]}</h2><button className="plain-button" type="button" data-sheet-close aria-keyshortcuts="ArrowUp ArrowDown" onClick={close}>{closeText}</button></header>
         {active==="status"?<ul className={css.filterOptions}>{statuses.map(([value,label],index)=>option(value,label,status,index===0))}</ul>:<>
           <ul className={css.filterOptions}>{active==="month"?option("",allMonths,month,true):option("",allChildren,student,true)}</ul>
           <AcademicPageItems locale={locale} page={choices} emptyMessage={ar?"لا توجد فواتير بعد":"Noch keine Rechnungen"}>{()=><ul className={css.filterOptions}>{active==="month"?months.map(value=>option(value,financeDate(value,locale,"month"),month)):children.map(([id,name])=>option(id,name,student))}</ul>}</AcademicPageItems>
