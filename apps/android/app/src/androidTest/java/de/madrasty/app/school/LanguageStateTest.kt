@@ -105,13 +105,17 @@ class LanguageStateTest {
             compose.onNodeWithText("Abmelden", substring = false).assertIsEnabled().performClick()
             val message = compose.onNodeWithText("Ungesendete Entwürfe können verloren gehen. Möchten Sie sich abmelden?")
             message.assertIsDisplayed()
-            val german = android.content.res.Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.GERMAN) }
-            val confirmLabel = app.createConfigurationContext(german).getString(R.string.confirm)
-            compose.onNodeWithText(confirmLabel).assertIsDisplayed()
-            compose.onNodeWithText("Abbrechen").performClick()
+            val destructive = compose.onNodeWithTag("settings-sign-out-confirm")
+            val cancel = compose.onNodeWithTag("settings-sign-out-cancel")
+            destructive.assertIsDisplayed().assertIsEnabled().assertTextContains("Abmelden", substring = false)
+            cancel.assertIsDisplayed().assertTextContains("Abbrechen", substring = false).performClick()
             message.assertDoesNotExist()
-            compose.onNodeWithText("Von allen Geräten abmelden", substring = false).performClick()
-            message.assertIsDisplayed()
+            destructive.assertDoesNotExist()
+            compose.onNodeWithTag("settings-sign-out-all").performClick()
+            compose.onNodeWithText("Ungesendete Entwürfe können verloren gehen. Möchten Sie sich von allen Geräten abmelden?").assertIsDisplayed()
+            destructive.assertIsDisplayed().assertIsEnabled().assertTextContains("Von allen Geräten abmelden", substring = false)
+            cancel.assertIsDisplayed().assertTextContains("Abbrechen", substring = false).performClick()
+            destructive.assertDoesNotExist()
         } finally {
             instrumentation.runOnMainSync { store.clear() }
         }

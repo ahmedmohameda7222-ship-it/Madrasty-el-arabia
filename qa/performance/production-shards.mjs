@@ -67,7 +67,7 @@ export const standardAcceptanceGroups={
  pending:[["ui-navigation-pending.spec.ts"],"school navigation shows feedback while the next page is still loading"],
  more:[["ui-more-back.spec.ts"],"direct visit: /ar/account/security|German More navigation works on mobile"],
  family:[["ui-family-management.spec.ts"],"family mobile de 320 light"],
- guardian:[["ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts"],"Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"],
+ guardian:[["ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts"],"Parent home keeps the whole identity|Multi-child parent Home|guardian report action keeps its context through focus revalidation"],
  profile:[["ui-account-profile.spec.ts"],"header opens read-only own profile|server rendered profile never offers|guardian edits the selected second child"],
  admin:[["ui-admin-oversight.spec.ts","ui-work-queues-ready.spec.ts"],"Admin can open the monitoring dashboard directly|configured administrator sees scoped queue counts"]
 };

@@ -24,13 +24,21 @@ export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:st
   const [version,setVersion]=useState(0),[notice,setNotice]=useState("");
   const [receiptEditor,setReceiptEditor]=useState<"correction"|"refund">();
   const editorOrigin=useRef<string|undefined>(undefined),receiptHeading=useRef<HTMLHeadingElement>(null);
+  const receiptSurface=useRef<HTMLElement>(null),receiptIdentity=useRef(id);
+  receiptIdentity.current=id;
   function discardEditor(message?:string){
     setReceiptEditor(undefined);
     if(message){setNotice(message);setVersion(n=>n+1);}
-    requestAnimationFrame(()=>{(document.getElementById(editorOrigin.current??"")??receiptHeading.current)?.focus();});
+    const requested=editorOrigin.current,owner=receiptSurface.current;
+    requestAnimationFrame(()=>{
+      if(!owner||receiptSurface.current!==owner||receiptIdentity.current!==id||editorOrigin.current!==requested)return;
+      const opener=requested?owner.querySelector<HTMLButtonElement>("#"+CSS.escape(requested)):null;
+      if(opener?.isConnected&&!opener.disabled)opener.focus();
+      else receiptHeading.current?.focus();
+    });
   }
   const details=useTimetableRead(`/finance/receipts/${id}`,receiptDetail,version);
-  return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
+  return <section ref={receiptSurface} className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1 ref={receiptHeading} tabIndex={-1}>{text.title}</h1>
     <Link className="plain-button" href={returnHref??`${root}/${staff?"receipts":"invoices"}`}>{text.back}</Link>
     {notice&&<p role="status">{notice}</p>}
@@ -134,7 +142,7 @@ function useReceiptEditor({locale,item,current,dirty,close,reload}:{locale:Local
   const [revision]=useState(item.revision);
   const outdated=item.revision!==revision;
   const editable=current&&!outdated&&!busy&&!pendingVerification&&!mismatch&&!frozenReceiptAction;
-  const guarded=useAcademicDraftExit({locale,gate,active:true,dirty:dirty||!!pendingVerification||!!frozenReceiptAction||mismatch,busy,flight:lock,pendingNote:()=>setPendingExit(true)});
+  const guarded=useAcademicDraftExit({locale,gate,active:true,dirty:dirty||!!pendingVerification||!!frozenReceiptAction||mismatch,busy,flight:lock,pendingNote:()=>setPendingExit(true),ownerRestoresFocusOnDiscard:true});
   useLayoutEffect(()=>{receiptTaskFocus.current?.focus({preventScroll:true});},[]);
   async function verify(verification:{verify:ReceiptProof;message:string}){
     try{

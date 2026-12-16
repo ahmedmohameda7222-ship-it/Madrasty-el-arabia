@@ -62,7 +62,7 @@ test("UI-T04-04 payer effective month guards Select Pupil without writing a desi
     const payer=page.getByRole("combobox",{name:"Sorgeberechtigte Person",exact:true});
     const month=page.locator('input[aria-label="Gültig ab"]');
     const editor=page.locator("form").filter({has:month});
-    const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+    const dialog=page.getByRole("alertdialog",{name:"Ungespeicherte Änderungen verwerfen?",exact:true});
     await expect(pupil).toBeVisible();
     await expect(payer).toHaveValue(allowed.id);
     await expect(month).toHaveValue(schoolClock.month);
@@ -82,7 +82,7 @@ test("UI-T04-04 payer effective month guards Select Pupil without writing a desi
       await expect(dialog).toBeVisible();
       await expect(page).toHaveURL(caller);
       await expect(search).toHaveCount(0);
-      await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
+      await dialog.getByRole("button",{name:"Weiter bearbeiten",exact:true}).click();
       await expect(selectPupil).toBeFocused();
       await expect(pupil).toBeVisible();
       await expect(payer).toHaveValue(allowed.id);

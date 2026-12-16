@@ -93,7 +93,9 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
           await expect(pane).toHaveCount(1);
           await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
           await expect(shell).toHaveAttribute("data-platform",adapter);
-          await expect(record).toBeVisible();await expect(pdf).toBeVisible();
+          await expect(record).toBeVisible();
+          if(mode==="correction")await expect(pdf).toHaveCount(0);
+          else await expect(pdf).toBeVisible();
           await expect(page.locator(`a[href^="/${locale}/school/more/invoices?invoice=${id}"]`)).toHaveCount(0);
           await expect(page.locator(".comms-split-sidebar")).toHaveCount(0);
           if(mode==="correction"){

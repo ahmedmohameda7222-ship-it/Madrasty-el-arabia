@@ -35,16 +35,18 @@ export async function loadAcademicGuardianChildren(path:`/${string}`,read:(path:
   return result;
 }
 
-export function useAcademicDraftExit({locale,gate,active,dirty,busy,flight,pendingNote,beforeHistoryBack}:{
-  locale:Locale;gate:RefObject<AcademicDraftExitGate|null>;active:boolean;dirty:boolean;busy:boolean;flight:RefObject<boolean>;pendingNote:()=>void;beforeHistoryBack?:()=>void;
+export function useAcademicDraftExit({locale,gate,active,dirty,busy,flight,pendingNote,beforeHistoryBack,ownerRestoresFocusOnDiscard=false}:{
+  locale:Locale;gate:RefObject<AcademicDraftExitGate|null>;active:boolean;dirty:boolean;busy:boolean;flight:RefObject<boolean>;pendingNote:()=>void;beforeHistoryBack?:()=>void;ownerRestoresFocusOnDiscard?:boolean;
 }){
   const [asking,setAsking]=useState<{action:()=>void;keepOwner:boolean}>();
   const trigger=useRef<HTMLElement|null>(null),detach=useRef<(() => void)|null>(null),exiting=useRef(false);
+  const skipDiscardRestore=useRef(false);
   const id=useId(),note=useRef(pendingNote),onTraversal=useRef(beforeHistoryBack);
   note.current=pendingNote;onTraversal.current=beforeHistoryBack;
   const requestExit=useCallback((action:()=>void,origin?:HTMLElement|null,keepOwner=false)=>{
     if(flight.current){note.current();return;}
     if(!dirty){action();return;}
+    skipDiscardRestore.current=false;
     trigger.current=origin??(document.activeElement instanceof HTMLElement?document.activeElement:null);
     setAsking({action,keepOwner});
   },[dirty,flight]);
@@ -69,11 +71,18 @@ export function useAcademicDraftExit({locale,gate,active,dirty,busy,flight,pendi
     window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);
     return ()=>{release();if(detach.current===release)detach.current=null;window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};
   },[active,dirty,busy,requestExit]);
-  const dialog=<NativeOverlay open={!!asking} trigger={trigger} restoreFallback role="alertdialog" aria-labelledby={id} onDismiss={()=>setAsking(undefined)}>
+  const dialog=<NativeOverlay open={!!asking} trigger={trigger} restoreFallback shouldRestoreFocus={()=>!skipDiscardRestore.current} role="alertdialog" aria-labelledby={id} onDismiss={()=>setAsking(undefined)}>
     <h3 id={id}>{locale==="ar"?"هل تريد تجاهل التعديلات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
     <NativeActionGroup>
       <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"كمّل التعديل":"Weiter bearbeiten"}</NativeButton>
-      <NativeButton variant="destructive" onClick={()=>{const request=asking;if(!request?.keepOwner){exiting.current=true;detach.current?.();}setAsking(undefined);request?.action();}}>
+      <NativeButton variant="destructive" onClick={()=>{
+        const request=asking;
+        // A local editor may restore its remounted opener. Do not let the
+        // overlay's later cleanup redirect focus to a different heading.
+        skipDiscardRestore.current=!!request?.keepOwner&&ownerRestoresFocusOnDiscard;
+        if(!request?.keepOwner){exiting.current=true;detach.current?.();}
+        setAsking(undefined);request?.action();
+      }}>
         {locale==="ar"?"إلغاء التعديلات":"Änderungen verwerfen"}
       </NativeButton>
     </NativeActionGroup>

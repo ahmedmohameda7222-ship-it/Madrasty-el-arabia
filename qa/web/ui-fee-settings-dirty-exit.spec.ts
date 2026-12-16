@@ -9,7 +9,7 @@ import {localOrigin,performanceProduction} from "../support/target";
 const adapter=process.env.QA_V3_FEE_SETTINGS_DIRTY_ADAPTER??"android";
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block"});
 
-test("UI-T04-04 monthly fee draft guards the real Bank link without writing tariffs",async({page,context,browserName})=>{
+test("UI-T04-04 monthly fee draft guards contextual Back before the real Bank link without writes",async({page,context,browserName})=>{
   test.setTimeout(90_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   const school=schoolFixtures();
@@ -48,7 +48,8 @@ test("UI-T04-04 monthly fee draft guards the real Bank link without writing tari
       await expect(amount).toHaveValue("");
     }
     const bankUrl=new URL("/de/school/more/bank",localOrigin).href;
-    const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+    const taskBack=tariff.getByRole("button",{name:"Zurück",exact:true});
+    const dialog=page.getByRole("alertdialog",{name:"Ungespeicherte Änderungen verwerfen?",exact:true});
     const staged="12,34";
     await expect(settings).toBeVisible();
     await expect(bank).toHaveAttribute("href","/de/school/more/bank");
@@ -71,19 +72,23 @@ test("UI-T04-04 monthly fee draft guards the real Bank link without writing tari
     });
     await capture("staged");
     try{
-      // Enter is an actual accessible activation, and makes the precise
-      // focus restoration target explicit for touch and desktop profiles.
-      await bank.focus();
-      await bank.press("Enter");
+      // The toolbar's Bank link belongs to browse, not the tariff task.
+      // Keep/Discard must protect the actual available contextual Back.
+      await expect(bank).toHaveCount(0);
+      await taskBack.focus();
+      await taskBack.press("Enter");
       await expect(dialog).toBeVisible();
       await expect(page).toHaveURL(caller);
-      await dialog.getByRole("button",{name:"Abbrechen",exact:true}).click();
-      await expect(bank).toBeFocused();
+      await dialog.getByRole("button",{name:"Weiter bearbeiten",exact:true}).click();
+      await expect(taskBack).toBeFocused();
       await expect(amount).toHaveValue(staged);
       await capture("kept");
-      await bank.press("Enter");
+      await taskBack.press("Enter");
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+      await expect(amount).toHaveCount(0);
+      await expect(page).toHaveURL(caller);
+      await bank.click();
       await expect(page).toHaveURL(bankUrl);
       await expect(page.getByRole("heading",{name:"Zahlungskonto",level:1,exact:true})).toBeVisible();
       await page.goBack();

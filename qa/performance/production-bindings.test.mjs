@@ -33,3 +33,13 @@ test("production bindings do not propagate unapproved delivery or TLS overrides"
   const actual=productionBindings({...bindings,BREVO_API_KEY:"external",NODE_TLS_REJECT_UNAUTHORIZED:"0",DATABASE_TLS_CA_PEM:"untrusted"});
   for(const key of ["BREVO_API_KEY","NODE_TLS_REJECT_UNAUTHORIZED","DATABASE_TLS_CA_PEM"])assert.equal(actual[key],undefined);
 });
+
+test("the audit branch is eligible only for a manual Full in the exact repository",async()=>{
+  const {fullPrefetchRefAllowed}=await import("./production-bindings.mjs");
+  const audit={GITHUB_REF:"refs/heads/qa/native-ui-v3-static-audit",GITHUB_REPOSITORY:"ahmedmohameda7222-ship-it/Madrasty-el-arabia",GITHUB_EVENT_NAME:"workflow_dispatch"};
+  assert.equal(fullPrefetchRefAllowed(audit),true);
+  assert.equal(fullPrefetchRefAllowed({...audit,GITHUB_REPOSITORY:"fork/Madrasty-el-arabia"}),false);
+  assert.equal(fullPrefetchRefAllowed({...audit,GITHUB_EVENT_NAME:"push"}),false);
+  assert.equal(fullPrefetchRefAllowed({...audit,GITHUB_REF:"refs/heads/main"}),false);
+  assert.equal(fullPrefetchRefAllowed({...audit,GITHUB_REF:"refs/heads/qa/native-ui-v3-acceptance-closure",GITHUB_EVENT_NAME:"push"}),true);
+});

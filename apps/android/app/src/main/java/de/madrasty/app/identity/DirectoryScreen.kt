@@ -106,6 +106,15 @@ import de.madrasty.app.ui.schoolChatCanvas
 import org.json.JSONArray
 import org.json.JSONObject
 
+// Shared by the actual directory route and the instrumented viewport test.
+@Composable
+internal fun FirstContactViewport(content:@Composable ColumnScope.()->Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("directory-viewport").background(MaterialTheme.colorScheme.schoolChatCanvas).safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter) {
+        Column(Modifier.widthIn(max=640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min=maxHeight).padding(16.dp),
+            verticalArrangement=Arrangement.SpaceBetween,content=content)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DirectoryScreen(model: IdentityViewModel, openThread: (String) -> Unit, openMediaThread:(String,String,Boolean)->Unit, close: () -> Unit) {
@@ -141,11 +150,8 @@ fun DirectoryScreen(model: IdentityViewModel, openThread: (String) -> Unit, open
         composer={
             if(current!=null){
                 de.madrasty.app.ui.ActiveTask()
-                BoxWithConstraints(Modifier.fillMaxSize().testTag("directory-viewport").background(MaterialTheme.colorScheme.schoolChatCanvas).safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter) {
-                    Column(Modifier.widthIn(max=640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min=maxHeight).padding(16.dp),
-                        verticalArrangement=Arrangement.SpaceBetween) {
-                        FirstContactMessage(model,current,language,openThread,openMediaThread){draft=null}
-                    }
+                FirstContactViewport {
+                    FirstContactMessage(model,current,language,openThread,openMediaThread){draft=null}
                 }
             }
         },

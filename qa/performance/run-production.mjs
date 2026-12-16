@@ -8,7 +8,7 @@ import {get} from "node:https";
 import {setTimeout as delay} from "node:timers/promises";
 import assert from "node:assert/strict";
 import postgres from "postgres";
-import {productionBindings,productionOrigin} from "./production-bindings.mjs";
+import {fullPrefetchRefAllowed,productionBindings,productionOrigin} from "./production-bindings.mjs";
 import {localCertificates,loopbackProxy} from "./production-transport.mjs";
 import {assessJourneyReport} from "./acceptance-budget.mjs";
 import {productionSlices,journeys,standardProductionSlices,standardAcceptanceGroups} from "./production-shards.mjs";
@@ -25,7 +25,7 @@ if(compactPrefetch){
   const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
   if(process.env.QA_V3_COMPACT_PREFETCH_FULL==="true"){
     assert.equal(process.env.GITHUB_WORKFLOW,"CI 04 - V3 Final Acceptance");
-    assert.ok(["refs/heads/feat/native-ui-v3-implementation-2026-12-12","refs/heads/qa/native-ui-v3-acceptance-closure"].includes(process.env.GITHUB_REF));
+    assert.ok(fullPrefetchRefAllowed(process.env),"Full prefetch requires an authorized exact ref and event");
     assert.ok(["push","workflow_dispatch"].includes(process.env.GITHUB_EVENT_NAME));
     if(process.env.GITHUB_EVENT_NAME==="push"){
       assert.equal(event.after,process.env.GITHUB_SHA);
@@ -374,7 +374,7 @@ try{
         [["ui-native-reference-overlay.spec.ts"],"guardian overlays"],
         [["ui-native-reference-capture.spec.ts"],"capture authenticated Kinder reference evidence|capture authenticated parent root and academic states"],
         [["ui-account-profile.spec.ts"],"guardian settings contain only app preferences"],
-        [["ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts"],"Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"]
+        standardAcceptanceGroups.guardian
       ].entries()){
         if(batch!==undefined&&index!==Number(batch))continue;
         try{
@@ -459,7 +459,8 @@ try{
       await run("pnpm",["qa:web","--project="+browser,"ui-navigation-pending.spec.ts","--grep","school navigation shows feedback while the next page is still loading"]);
       await run("pnpm",["qa:web","--project="+browser,"ui-more-back.spec.ts","--grep","direct visit: /ar/account/security|German More navigation works on mobile"]);
       await run("pnpm",["qa:web","--project="+browser,"ui-family-management.spec.ts","--grep","family mobile de 320 light"]);
-      await run("pnpm",["qa:web","--project="+browser,"--timeout=120000","ui-guardian-native-home.spec.ts","ui-guardian-children.spec.ts","--grep","Parent home keeps the whole identity|Multi-child parent Home|guardian report link remains usable"]);
+      const [guardianSpecs,guardianGrep]=standardAcceptanceGroups.guardian;
+      await run("pnpm",["qa:web","--project="+browser,"--timeout=120000",...guardianSpecs,"--grep",guardianGrep]);
     }
     verifyApplicationTls();
     // Real production-mode account acceptance is additional, never a

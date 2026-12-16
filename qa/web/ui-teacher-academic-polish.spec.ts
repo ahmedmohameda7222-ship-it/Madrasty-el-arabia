@@ -52,7 +52,9 @@ test("Teacher can open a homework roster and save zero without grading the secon
     }
     const first = page.locator("li").filter({ hasText: "MA-000001" }).getByRole("textbox", { name: /Punkte von 20/ });
     expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    const rosterBack=page.locator('button[data-academic-back="grading"]').or(
+    // The responsive shell retains header and content copies. Only one
+    // should be user-presented; role filtering excludes the hidden copy.
+    const rosterBack=page.getByRole("button").and(page.locator('button[data-academic-back="grading"]')).or(
       page.getByRole("button",{name:"Zurück zur Übersicht",exact:true}));
     const discardDialog=page.getByRole("alertdialog",{name:"Ungespeicherte Änderungen verwerfen?",exact:true});
     async function answerDiscard(keep:boolean){
@@ -120,6 +122,7 @@ test("Teacher can open a homework roster and save zero without grading the secon
       await intercepted;
       expect(gradeWrites).toBe(1);
       await expect(editor.getByRole("button",{name:"Abbrechen",exact:true})).toBeDisabled();
+      await expect(back).toHaveCount(1);
       await back.click();
       await expect(page).toHaveURL(opened);
       await expect(page.getByRole("link",{name:"Aufgabe ansehen",exact:true})).toHaveCount(0);

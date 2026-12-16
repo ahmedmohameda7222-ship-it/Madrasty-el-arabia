@@ -173,3 +173,9 @@ test("native payment stays on the owning submit while the first receipt proof is
     assert.match(form, new RegExp("R\\.string\\.receipt_proof_retry[^\\n]*[\\s\\S]{0,100}"+verify+"\\("), "receipt recovery retries only the proof read");
   }
 });
+
+test('compact iOS family Back is intrinsically sized before the title yields width',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const css=readFileSync('apps/web/src/app/native-polish.css','utf8');
+  assert.match(css,/\.school-header-context > \.more-back-link\[data-compact-family-back="true"\]\s*\{[^}]*flex:0 0 auto;[^}]*inline-size:max-content;[^}]*max-inline-size:min\(100%, max\(50%, 6rem\)\);/);
+});

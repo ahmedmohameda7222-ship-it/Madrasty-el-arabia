@@ -3,7 +3,7 @@
 import { gestureAxis, recentGestureSamples, releaseHorizontal, type GestureSample } from "../../../ui/NativeMotion";
 import { NativeOverlay } from "../../../ui/NativeOverlays";
 import { NativeButton, NativeIconButton, NativeScopeSelect } from "../../../ui/NativeControls";
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import {
@@ -49,7 +49,7 @@ function replaceTimetableLocation(url:URL){
 export function Timetable({locale,child,initialClass,initialYear}:{
   locale:Locale;child?:string;initialClass?:string;initialYear?:string;
 }){
-  const text=timetableWords[locale],{persona}=useAccountScope();
+  const text=timetableWords[locale],{accountId,sessionId,persona}=useAccountScope();
   const admin=persona==="admin";
   const guardian=persona==="guardian";
   const teacher=persona==="teacher";
@@ -179,6 +179,25 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   const occurrenceCurrent=!!editRecord.value?.data&&!editRecord.pending&&!editRecord.value?.error&&
     (editRecord.value.data as TimetableSlot&{occurrenceRevision?:number}).occurrenceRevision===reload;
   const weekOf=view.value?.data?.weekOf;
+  const occurrenceReturnKey=JSON.stringify([accountId,sessionId,persona,classId,selectedYear,weekOf]);
+  const occurrenceReturn=useRef<{returnKey:string;href:string;scrollTop:number;openerId:string;keyboard:boolean}|null>(null);
+  function closeOccurrence(){
+    setEdit(undefined);setEditor(false);
+  }
+  useLayoutEffect(()=>{
+    const caller=occurrenceReturn.current;
+    if(editor||!caller)return;
+    if(deferredAdminHistory.current||caller.href!==window.location.href||caller.returnKey!==occurrenceReturnKey){
+      occurrenceReturn.current=null;return;
+    }
+    if(!currentAdminWeek)return;
+    const owner=document.getElementById("school-content");
+    const opener=document.getElementById(caller.openerId);
+    occurrenceReturn.current=null;
+    if(!owner||!opener||!owner.contains(opener))return;
+    owner.scrollTop=caller.scrollTop;
+    if(caller.keyboard&&opener instanceof HTMLButtonElement&&!opener.disabled)opener.focus({preventScroll:true});
+  },[editor,currentAdminWeek,occurrenceReturnKey]);
 
   const swipe=useRef<{id:number;x:number;y:number;width:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[]}|null>(null);
   const allowWeekDrag=process.env.NEXT_PUBLIC_MADRASTY_G6_COMPACT_NAV==="verified";
@@ -221,7 +240,7 @@ export function Timetable({locale,child,initialClass,initialYear}:{
     if(!admin)return;
     function synchronizeAdminWeek(){
       if(editor){deferredAdminHistory.current=true;return;}
-      deferredAdminHistory.current=false;
+      deferredAdminHistory.current=false;occurrenceReturn.current=null;
       const url=new URL(window.location.href);
       setClassId(z.uuid().safeParse(url.searchParams.get("class")).data??"");
       setYearId(z.uuid().safeParse(url.searchParams.get("year")).data??"");
@@ -242,6 +261,7 @@ export function Timetable({locale,child,initialClass,initialYear}:{
     return()=>window.removeEventListener("popstate",teacherTimetableHistory);
   },[teacher]);
   function saved(slot?:TimetableSlot,starts?:string,verifiedCount?:number,outcome?:"modified"|"cancelled") {
+    occurrenceReturn.current=null;
     setSavedBuildCount(verifiedCount);setSavedOccurrence(outcome);
     if(starts)setDate(starts);
     if(slot){
@@ -265,6 +285,7 @@ export function Timetable({locale,child,initialClass,initialYear}:{
       url.searchParams.delete("weekOf");url.searchParams.delete("weekDay");
       window.history.pushState({timetablePickerClass:id},"",url);
     }
+    occurrenceReturn.current=null;
     setClassId(id);setEditor(false);setEdit(undefined);setDate("");
   }
   function moveToPicker(){
@@ -281,7 +302,7 @@ export function Timetable({locale,child,initialClass,initialYear}:{
       {admin&&classId&&!editor&&<div className={css.toolbarActions}>
         <button type="button" className="plain-button" onClick={moveToPicker}>
           {locale==="ar"?"كل الفصول":"Alle Klassen"}</button>
-        <button type="button" className="primary-button" disabled={!currentAdminWeek&&!editor} onClick={()=>{setSavedBuildCount(undefined);setSavedOccurrence(undefined);setEdit(undefined);setEditor(x=>!x);}}>
+        <button type="button" className="primary-button" disabled={!currentAdminWeek&&!editor} onClick={()=>{occurrenceReturn.current=null;setSavedBuildCount(undefined);setSavedOccurrence(undefined);setEdit(undefined);setEditor(x=>!x);}}>
           {locale==="ar"?"+ إضافة حصة":"+ Stunde hinzufügen"}</button>
       </div>}
     </header>
@@ -352,28 +373,32 @@ export function Timetable({locale,child,initialClass,initialYear}:{
       </div>
     </section>}
 
-    {admin&&classId&&editor&&edit&&!editRecord.value?.data&&<NativeButton className={css.back} onClick={()=>{setEdit(undefined);setEditor(false);}}>
+    {admin&&classId&&editor&&edit&&!editRecord.value?.data&&<NativeButton className={css.back} onClick={closeOccurrence}>
       <Icon name="back"/><span id="occurrenceUnavailableBack">{locale==="ar"?"العودة للجدول":"Zurück zum Wochenplan"}</span>
     </NativeButton>}
     {admin&&classId&&editor&&(edit
       ? <TimetableRead locale={locale} result={editRecord} shape="detail" showRefresh>{slot=><TimetableEditor
           key={slot.id+"/"+edit.date} locale={locale} initial={slot} occurrenceDate={edit.date}
           initialClass={classId} initialYear={slot.yearId} confirmedOccurrence={occurrenceCurrent} refreshOccurrence={()=>setReload(revision=>revision+1)} pickClass={setClassId} saved={saved}
-          close={()=>{setEdit(undefined);setEditor(false);}}/>}</TimetableRead>
+          close={closeOccurrence}/>}</TimetableRead>
       :<TimetableEditor locale={locale} initialClass={classId} initialYear={selectedYear}
         pickClass={setClassId} saved={saved} close={()=>setEditor(false)}/>)}
 
     {canRead&&(!admin||!editor)&&(weekOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:view.retry}}/>:
      <TimetableRead locale={locale} result={view} shape="calendar" showRefresh>{week=>
-      <WeekRows locale={locale} week={week} guardian={guardian} persistentDay={admin||teacher} displayClass={teacher} edit={admin&&currentAdminWeek?(id,schoolDate)=>{
-        if(week.slots.some(slot=>slot.id===id&&slot.classId===classId&&slot.date===schoolDate)){setSavedOccurrence(undefined);setSavedBuildCount(undefined);setEdit({id,date:schoolDate});setEditor(true);}
+      <WeekRows locale={locale} week={week} guardian={guardian} persistentDay={admin||teacher} displayClass={teacher} edit={admin&&currentAdminWeek?(id,schoolDate,opener,keyboard)=>{
+        if(!week.slots.some(slot=>slot.id===id&&slot.classId===classId&&slot.date===schoolDate))return;
+        const owner=opener.closest<HTMLElement>("#school-content");
+        occurrenceReturn.current=owner?{returnKey:occurrenceReturnKey,href:window.location.href,
+          scrollTop:owner.scrollTop,openerId:opener.id,keyboard}:null;
+        setSavedOccurrence(undefined);setSavedBuildCount(undefined);setEdit({id,date:schoolDate});setEditor(true);
       }:undefined}/>
     }</TimetableRead>)}
   </div>;
 }
 
 export function WeekRows({locale,week,edit,guardian=false,persistentDay=false,displayClass=false}:{
-  locale:Locale;week:TimetableWeek;guardian?:boolean;persistentDay?:boolean;displayClass?:boolean;edit?:(id:string,date:string)=>void;
+  locale:Locale;week:TimetableWeek;guardian?:boolean;persistentDay?:boolean;displayClass?:boolean;edit?:(id:string,date:string,opener:HTMLButtonElement,keyboard:boolean)=>void;
 }){
   const text=timetableWords[locale];
   const [picked,setPicked]=useState<string>();
@@ -426,7 +451,8 @@ export function WeekRows({locale,week,edit,guardian=false,persistentDay=false,di
               {(edit||displayClass)&&<small><bdi>{locale==="ar"?slot.classNameAr:slot.classNameDe}</bdi></small>}
               {slot.substitute&&<span className={css.badge}>{text.substitute}</span>}
               {!slot.teaching&&<span className={css.badge}>{text.canceled}</span>}
-              {edit&&<button type="button" className="plain-button" onClick={()=>edit(slot.id,slot.date)}>{text.edit}</button>}
+              {edit&&<button id={`timetable-occurrence-edit-${slot.id}-${slot.date}`} type="button" className="plain-button"
+                onClick={event=>edit(slot.id,slot.date,event.currentTarget,event.detail===0)}>{text.edit}</button>}
             </div>
           </div>)}
         </div>
