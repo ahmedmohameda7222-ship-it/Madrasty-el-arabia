@@ -391,7 +391,7 @@ internal fun NotificationCenter(
                                             NoticeFilter(!onlyUnread,R.string.notices_all,{chooseFilter(false)},modifier,pending.isEmpty())
                                         }
                                         NoticeRestoreFocus(returnFocus=="filter"&&onlyUnread,{returnFocus=null}){modifier->
-                                            NoticeFilter(onlyUnread,R.string.notices_unread,{chooseFilter(true)},modifier,pending.isEmpty())
+                                            NoticeFilter(onlyUnread,R.string.notices_unread,{chooseFilter(true)},modifier.testTag("notice-filter-unread"),pending.isEmpty())
                                         }
                                     }
                                     if(page!=null)NoticeRestoreFocus(returnFocus=="action:all"&&pending.isEmpty()&&!readPending,{returnFocus=null}){modifier->

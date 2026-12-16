@@ -184,7 +184,11 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
         for(const state of ["Bezahlt","Storniert"]){
           await select("Status",state);
           await assertRows([]);
-          await expect(page.getByText("Hier erscheinen die Rechnungen Ihrer Kinder, sobald sie ausgestellt sind.",{exact:true})).toBeVisible();
+          // Issued invoices exist; Paid/Cancelled filters produce the
+          // filtered empty state, not the never-issued introductory state.
+          const empty=page.locator('[role="status"][data-async-state="filtered-empty"]');
+          await expect(empty).toBeVisible();
+          await expect(empty).toHaveText("Keine Treffer für diese Suche");
         }
         await select("Status","Alle");
         await assertRows([partial.id,open.id]);

@@ -2921,7 +2921,10 @@ class AuthenticatedJourneyTest {
                     assertEquals(expectedPhone,phone.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
                     val target=hasClickAction() and hasText("Speichern",substring=false) and isEnabled()
                     compose.waitUntil(15_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
-                    compose.onNode(target).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                    val save=compose.onNode(target)
+                    // At compact heights the approved editor puts actions in the scroll flow.
+                    if(!save.isDisplayed())save.performScrollTo()
+                    save.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
                 }
                 phone.assertExists().assertTextContains("+491700009991")
                 phase="$principal Profile confirm first save"
@@ -3110,7 +3113,15 @@ class AuthenticatedJourneyTest {
             clickText("Zurück")
             compose.waitUntil(30_000){nav.value.page is WorkspacePage.Notifications}
             waitForText("Benachrichtigungen")
-            clickText("Ungelesen")
+            // The restored LazyColumn can start at the read row, and unread
+            // rows also announce this text. Select the actual filter control.
+            val unreadFilter=hasTestTag("notice-filter-unread") and hasText("Ungelesen",substring=false)
+            val filter=compose.onNode(unreadFilter)
+            if(!filter.isDisplayed()){
+                compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToNode(unreadFilter)
+            }
+            filter.assertIsDisplayed().assertIsEnabled().performClick()
+            filter.assertIsSelected()
             compose.waitUntil(30_000){compose.onAllNodesWithTag("notice-open-"+result).fetchSemanticsNodes().size==1}
             compose.onNodeWithTag("notice-open-"+notice).assertDoesNotExist()
             // Simulate only the opaque foreground wake; use real API state and
@@ -3291,7 +3302,11 @@ class AuthenticatedJourneyTest {
             waitForText("Bearbeiten")
             assertEquals("+491700000043",runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").getString("phone")})
             compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
-            phone.performScrollTo().assertIsDisplayed()
+            compose.waitUntil(30_000){
+                compose.onAllNodes(hasSetTextAction() and hasText("Handynummer",substring=false)).fetchSemanticsNodes().size==1
+            }
+            if(!phone.isDisplayed())phone.performScrollTo()
+            phone.assertIsDisplayed()
             assertTrue("Reopened Profile editor must contain the confirmed update",
                 phone.fetchSemanticsNode().config[SemanticsProperties.EditableText].text=="+491700000043")
             phone.performTextReplacement(original)
@@ -4237,9 +4252,15 @@ class AuthenticatedJourneyTest {
             assertEquals(0,preliminary.getJSONArray("entries").length())
             assertEquals(1,preliminary.getJSONArray("ownPreliminary").length())
             instrumentation.runOnMainSync{showHistory.value=true}
-            val pendingDate=hasClickAction() and hasText(localizedDate,substring=false)
-            compose.waitUntil(30_000){compose.onAllNodes(pendingDate).fetchSemanticsNodes().size==1}
-            compose.onNode(pendingDate).performScrollTo().assertIsDisplayed()
+            // The preliminary date is read-only. The receipt is a separate
+            // existing action, unlike the clickable approved attendance rows.
+            waitForText("Eingegangene Entschuldigungen vor Freigabe")
+            val pendingDate=compose.onNodeWithText(localizedDate,substring=false)
+            if(!pendingDate.isDisplayed())pendingDate.performScrollTo()
+            pendingDate.assertIsDisplayed()
+            val receiptAction=compose.onNode(hasClickAction() and hasText("Entschuldigungsbeleg anzeigen",substring=false))
+            if(!receiptAction.isDisplayed())receiptAction.performScrollTo()
+            receiptAction.assertIsDisplayed().assertIsEnabled()
             compose.onNodeWithText(de.madrasty.app.ui.isolate(date),substring=false,useUnmergedTree=true).assertDoesNotExist()
             captureProfile("guardian-de-light-attendance-preliminary")
             runBlocking{denied(404){model.schoolRequest("/children/"+id("other")+"/attendance?from=$date&to=$date")}}
@@ -5005,7 +5026,14 @@ class AuthenticatedJourneyTest {
                 // the authorized read; the proxy proves no POST forwarded yet.
                 captureProfile(if(advanced)"finance-de-light-advanced-payment-exit-held" else "finance-de-light-payment-exit-held",fullWindow=true)
             }
-            waitForText(if(advanced)"Beleg öffnen" else "Beleg erfasst")
+            try{
+                waitForText(if(advanced)"Beleg öffnen" else "Beleg erfasst")
+            }catch(failure:Throwable){
+                runCatching{captureProfile("finance-de-light-payment-proof-failure",fullWindow=true)}
+                val mismatch=compose.onAllNodesWithText("Der Beleg stimmt nicht mit der Zahlung überein.",substring=true).fetchSemanticsNodes().isNotEmpty()
+                val retry=compose.onAllNodesWithText("Die Zahlung wurde gesendet, der Beleg ist aber noch nicht bestätigt.",substring=true).fetchSemanticsNodes().isNotEmpty()
+                throw AssertionError("Native payment outcome unavailable; proofMismatch=$mismatch; proofRetry=$retry",failure)
+            }
             if(InstrumentationRegistry.getArguments().getString("pendingExitGate")=="payment"){
                 compose.onNode(hasClickAction() and hasText("Zurück",substring=false)).assertIsDisplayed().performClick()
                 compose.runOnIdle{assertEquals(1,paymentExitCount.value)}
@@ -6082,8 +6110,13 @@ class AuthenticatedJourneyTest {
             waitForText("Anwesenheit prüfen")
             val otherClass=compose.onNode(hasClickAction() and hasText("Klasse B",substring=true))
             otherClass.performScrollTo().assertIsDisplayed().performClick()
-            waitForText("Noch keine bestätigte Anwesenheit")
-            compose.onNodeWithText("Noch keine bestätigte Anwesenheit").performScrollTo().assertIsDisplayed()
+            // The supervisor opens StaffAttendanceHistoryList with a class
+            // filter, so an empty result uses the shared filtered state.
+            waitForText("Bestätigte Anwesenheit")
+            waitForText("Keine Treffer für diese Suche")
+            val empty=compose.onNodeWithText("Keine Treffer für diese Suche",substring=false)
+            if(!empty.isDisplayed())empty.performScrollTo()
+            empty.assertIsDisplayed()
             compose.onNodeWithText("Listen zur Freigabe").assertDoesNotExist()
             compose.onNodeWithText("Anwesenheitsentwurf").assertDoesNotExist()
             instrumentation.runOnMainSync{direct.value=true}
@@ -6351,21 +6384,44 @@ class AuthenticatedJourneyTest {
             assertEquals(child,issueRoute.student);assertEquals(month,issueRoute.period);assertTrue(issueRoute.custom)
             waitForText("Individuelle Monatsgebühr")
             val dueLabel="Fälligkeitsdatum (YYYY-MM-DD)"
-            val billingMonthFieldLabel="Abrechnungsmonat (YYYY-MM)"
+            val dueDay=java.time.LocalDate.parse("$month-25")
+            val dueDisplay=dueDay.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(java.util.Locale.GERMAN))
+            val monthDisplay=java.time.YearMonth.parse(month).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.GERMAN))
+            val dueControl=hasClickAction() and hasText(dueLabel,substring=false)
             val lineAr="رسوم شهرية خاصة"
             val lineDe="Native individuelle Monatsgebühr"
             val pupilInvoiceRead="/finance/invoices?limit=25&studentId=$child&period=$month"
             val familyRead="/finance/families/$family?period=$month"
             val initialFamily=if(reviewEditOnly)read(familyRead).toString() else null
             if(reviewEditOnly)assertTrue(rows(pupilInvoiceRead).isEmpty())
-            fill(dueLabel,"$month-25")
+            val dueChooser=compose.onNode(dueControl)
+            if(!dueChooser.isDisplayed())dueChooser.performScrollTo()
+            dueChooser.assertIsDisplayed().assertIsEnabled().performClick()
+            val inPicker=hasAnyAncestor(isDialog())
+            val dueInput=inPicker and hasSetTextAction()
+            val dueDayButton=inPicker and hasClickAction() and hasText("25",substring=false)
+            compose.waitUntil(30_000){
+                compose.onAllNodes(dueInput).fetchSemanticsNodes().size==1||
+                    compose.onAllNodes(dueDayButton).fetchSemanticsNodes().size==1
+            }
+            if(compose.onAllNodes(dueInput).fetchSemanticsNodes().size==1){
+                val digits=dueDay.format(java.time.format.DateTimeFormatter.ofPattern("ddMMyyyy",java.util.Locale.GERMAN))
+                compose.onNode(dueInput).performTextReplacement(digits)
+                awaitFocusedImeHidden()
+            }else{
+                compose.onNode(dueDayButton).assertIsEnabled().performClick()
+            }
+            val dueConfirm=inPicker and hasClickAction() and hasText("Auswählen",substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(dueConfirm).fetchSemanticsNodes().size==1}
+            compose.onNode(dueConfirm).assertIsDisplayed().performClick()
+            dueChooser.assertTextContains(dueDisplay)
             fill("Position auf Arabisch",lineAr)
             fill("Position auf Deutsch",lineDe)
             fill("Betrag","45.00")
             if(reviewEditOnly){
                 var previewBoundary="fields"
                 try{
-                    field(dueLabel).assertTextContains("$month-25")
+                    dueChooser.assertTextContains(dueDisplay)
                     field("Position auf Arabisch").assertTextContains(lineAr)
                     field("Position auf Deutsch").assertTextContains(lineDe)
                     field("Betrag").assertTextContains("45.00")
@@ -6424,8 +6480,8 @@ class AuthenticatedJourneyTest {
                 }
                 assertReview("45.00 EUR","first-ready")
                 visible(hasClickAction() and hasText("Bearbeitung fortsetzen")).assertIsEnabled().performTouchInput{click()}
-                visible(hasSetTextAction() and hasText(billingMonthFieldLabel)).assertTextContains(month)
-                visible(hasSetTextAction() and hasText(dueLabel)).assertTextContains("$month-25")
+                visible(hasTestTag("finance-month-open") and hasClickAction()).assertTextContains(monthDisplay)
+                visible(dueControl).assertTextContains(dueDisplay)
                 visible(hasText("Ausgewählt: 1"))
                 visible(hasText(childName,substring=true) and isSelected())
                 visible(hasSetTextAction() and hasText("Position auf Arabisch")).assertTextContains(lineAr)
