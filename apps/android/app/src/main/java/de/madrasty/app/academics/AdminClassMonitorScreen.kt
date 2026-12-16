@@ -1,8 +1,18 @@
 package de.madrasty.app.academics
 
 import de.madrasty.app.ui.SchoolInputShape
+import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.formatSchoolDate
+import android.net.Uri
 import de.madrasty.app.ui.SkeletonShape
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -24,20 +34,28 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.identity.loadAccountSurface
+import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.school.classLabel
 import de.madrasty.app.school.records
 import de.madrasty.app.school.tableRows
@@ -48,9 +66,14 @@ import de.madrasty.app.ui.SchoolIconButton
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import de.madrasty.app.ui.isolate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
 import org.json.JSONObject
+import java.time.Instant
 import java.text.NumberFormat
 import java.util.Locale
+
+private data class MonitorPupilAnchor(val id:String,val record:String?)
 
 private enum class MonitorSection(val label:Int,val field:String){
     Students(R.string.monitor_students,"students"),
@@ -62,28 +85,68 @@ private enum class MonitorSection(val label:Int,val field:String){
     Teaching(R.string.monitor_teaching,"teaching"),
 }
 
+internal class ClassMonitorBrowse {
+    var year by mutableStateOf<String?>(null)
+    var query by mutableStateOf("")
+    var offset by mutableIntStateOf(0)
+    var ready by mutableStateOf(false)
+    var savedScope by mutableStateOf<String?>(null)
+    var returnClass by mutableStateOf<String?>(null)
+    fun clearViewport(){offset=0;ready=false;savedScope=null;returnClass=null}
+}
+private data class MonitorRead<T>(val state:AsyncState<T>,val current:Boolean)
+
 @Composable
-private fun <T> monitorRead(model:IdentityViewModel,path:String?,refresh:Int,read:suspend(String)->T):AsyncState<T>{
+private fun <T> monitorRead(model:IdentityViewModel,path:String?,refresh:Int,read:suspend(String)->T):MonitorRead<T>{
     val actor=model.session?.actor
-    var retry by remember(actor,path){mutableStateOf(0)}
-    var state by remember(actor,path,refresh){mutableStateOf<AsyncState<T>>(AsyncState.InitialLoading())}
+    var retry by remember(actor,path){mutableIntStateOf(0)}
+    var state by remember(actor,path){mutableStateOf<AsyncState<T>>(AsyncState.InitialLoading())}
+    var confirmedRefresh by remember(actor,path){mutableStateOf<Int?>(null)}
+    var confirmedAt by remember(actor,path){mutableStateOf<String?>(null)}
+    val reload={retry++;Unit}
     LaunchedEffect(actor,path,refresh,retry){
-        if(path!=null)state=loadAccountSurface({retry++}){read(path)}
+        if(path==null)return@LaunchedEffect
+        if(actor?.persona!=Persona.Admin){state=AsyncState.Forbidden();return@LaunchedEffect}
+        val previous=(state as? AsyncState.WithContent)?.content
+        val previousAt=confirmedAt
+        if(previous!=null)state=AsyncState.Refreshing(previous,previousAt)
+        try{
+            val next=read(path)
+            if(model.session?.actor!=actor)return@LaunchedEffect
+            confirmedRefresh=refresh;confirmedAt=Instant.now().toString();state=AsyncState.Ready(next)
+        }catch(cancelled:CancellationException){throw cancelled}
+        catch(error:Exception){
+            if(model.session?.actor!=actor)return@LaunchedEffect
+            confirmedRefresh=null
+            state=when{
+                error is HttpFailure&&error.status in listOf(401,403,404)->{confirmedAt=null;AsyncState.Forbidden()}
+                previous!=null&&previousAt!=null->AsyncState.Stale(previous,previousAt,reload)
+                !model.hasValidatedNetwork()->AsyncState.Offline(reload)
+                else->AsyncState.Error(reload)
+            }
+        }
     }
-    return state
+    return MonitorRead(state,actor?.persona==Persona.Admin&&state is AsyncState.Ready&&confirmedRefresh==refresh)
 }
 
-internal fun monitorVisibleClasses(rooms:List<JSONObject>,language:String,query:String)=
-    rooms.filter{classLabel(it,language).contains(query.trim(),ignoreCase=true)}
+internal fun monitorVisibleClasses(rooms:List<JSONObject>,language:String,query:String):List<JSONObject>{
+    val locale=Locale.forLanguageTag(language)
+    val normalized=query.trim().lowercase(locale)
+    return rooms.filter{room->
+        listOf("code","nameAr","nameDe","teacherName").any{field->
+            !room.isNull(field)&&room.optString(field).lowercase(locale).contains(normalized)
+        }
+    }
+}
 
 @Composable
-internal fun MonitorClassSearch(query:String,onChange:(String)->Unit){
+internal fun MonitorClassSearch(query:String,enabled:Boolean=true,onChange:(String)->Unit){
     val focus=remember{FocusRequester()}
     val clear=stringResource(R.string.clear_filter)
-    OutlinedTextField(query,onChange,Modifier.fillMaxWidth().heightIn(min=56.dp).focusRequester(focus),
-        singleLine=true,label={Text(stringResource(R.string.monitor_search))},shape=SchoolInputShape(),
+    OutlinedTextField(query,{onChange(it.take(120))},Modifier.fillMaxWidth().heightIn(min=56.dp).focusRequester(focus),
+        enabled=enabled,singleLine=true,label={Text(stringResource(R.string.monitor_search))},shape=SchoolInputShape(),
         trailingIcon=if(query.isEmpty())null else ({
-            SchoolIconButton(onClick={onChange("");focus.requestFocus()},modifier=Modifier.semantics{contentDescription=clear}){
+            SchoolIconButton(onClick={onChange("");focus.requestFocus()},enabled=enabled,modifier=Modifier.semantics{contentDescription=clear}){
                 Text("×",Modifier.clearAndSetSemantics{})
             }
         }))
@@ -91,27 +154,61 @@ internal fun MonitorClassSearch(query:String,onChange:(String)->Unit){
 
 /** Read-only, class-first administrative view using the same official endpoints as web. */
 @Composable
-fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="students",close:()->Unit){
+internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="students",
+    retainedBrowse:ClassMonitorBrowse?=null,close:()->Unit){
     val actor=model.session?.actor
     val language=LocalConfiguration.current.locales[0].language
-    var year by remember(actor){mutableStateOf<String?>(null)}
+    val locale=Locale.forLanguageTag(if(language=="de")"de" else "ar")
+    val browse=retainedBrowse?:remember(actor){ClassMonitorBrowse()}
     var classroom by remember(actor){mutableStateOf<String?>(null)}
     var student by remember(actor){mutableStateOf<String?>(null)}
     var classSection by remember(actor,classroom,initialSection){mutableStateOf(MonitorSection.entries.firstOrNull{it.field==initialSection}?:MonitorSection.Students)}
     var pupilSection by remember(actor,student){mutableStateOf(MonitorSection.Attendance)}
-    var query by remember(actor,year){mutableStateOf("")}
-    var refresh by remember(actor){mutableStateOf(0)}
-    val years=monitorRead(model,"/school/years",refresh,model::records)
-    val yearRows=(years as? AsyncState.Ready)?.content
-    LaunchedEffect(yearRows){
-        if(yearRows!=null && yearRows.none{it.getString("id")==year}){
-            year=(yearRows.firstOrNull{it.getString("state")=="active"}?:yearRows.firstOrNull())?.getString("id")
-            classroom=null;student=null
+    var localRefresh by remember(actor){mutableIntStateOf(0)}
+    val refresh=localRefresh+model.attendanceNetworkRevision
+    val years=monitorRead(model,if(actor?.persona==Persona.Admin)"/school/years" else null,refresh,model::records)
+    val yearRows=(years.state as? AsyncState.WithContent)?.content
+    val authoritativeYear=yearRows?.firstOrNull{it.optString("id")==browse.year}
+        ?:(yearRows?.firstOrNull{it.optString("state")=="active"}?:yearRows?.firstOrNull())
+    val activeYear=authoritativeYear?.optString("id")
+    LaunchedEffect(years.current,yearRows,activeYear){
+        if(years.current&&browse.year!=activeYear){
+            browse.year=activeYear;browse.query="";browse.clearViewport();classroom=null;student=null
         }
     }
-    val classes=monitorRead(model,year?.let{"/school/monitor/classes?yearId=$it"},refresh,model::records)
-    val dashboard=monitorRead(model,classroom?.let{"/school/monitor/classes/$it"},refresh,model::timetableObject)
-    val profile=monitorRead(model,if(classroom!=null&&student!=null)"/school/monitor/classes/$classroom/students/$student" else null,refresh,model::timetableObject)
+    val classes=monitorRead(model,activeYear?.let{"/school/monitor/classes?yearId=${Uri.encode(it)}"},refresh){path->
+        val result=model.records(path)
+        if(result.any{it.getString("yearId")!=activeYear})throw HttpFailure(404,null)
+        result
+    }
+    val selectedClass=classroom
+    val selectedYear=activeYear
+    val dashboard=monitorRead(model,selectedClass?.let{"/school/monitor/classes/${Uri.encode(it)}"},refresh){path->
+        val report=model.timetableObject(path)
+        val room=report.getJSONObject("classroom")
+        if(room.optString("classId")!=selectedClass||room.optString("yearId")!=selectedYear)throw HttpFailure(404,null)
+        report
+    }
+    val dashboardTitleFocus=remember(actor,selectedClass){FocusRequester()}
+    var restorePupilFocus by remember(actor,selectedClass){mutableStateOf<MonitorPupilAnchor?>(null)}
+    var dashboardFocused by remember(actor,selectedClass){mutableStateOf(false)}
+    val selectedStudent=student
+    val profile=monitorRead(model,if(selectedClass!=null&&selectedStudent!=null)
+        "/school/monitor/classes/${Uri.encode(selectedClass)}/students/${Uri.encode(selectedStudent)}" else null,refresh){path->
+        val report=model.timetableObject(path)
+        val pupil=report.getJSONObject("student")
+        if(pupil.optString("studentId")!=selectedStudent||pupil.optString("classId")!=selectedClass||pupil.optString("yearId")!=selectedYear)
+            throw HttpFailure(404,null)
+        report
+    }
+    val pupilTitleFocus=remember(actor,selectedClass,selectedStudent){FocusRequester()}
+    var pupilHeadingFocused by remember(actor,selectedClass,selectedStudent){mutableStateOf(false)}
+    val currentClasses=years.current&&classes.current&&activeYear!=null
+    val classScope=activeYear?.let{"$it:|"+browse.query.trim()}
+    val savedScope=browse.savedScope
+    val root=classroom==null&&student==null
+    val windowFocused=LocalWindowInfo.current.isWindowFocused
+    val rootFocus=remember(actor){FocusRequester()}
     val back={when{
         student!=null->student=null
         classroom!=null->classroom=null
@@ -122,64 +219,148 @@ fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="stude
     val classScroll=key(classroom,classSection){rememberScrollState()}
     val pupilScroll=key(student,pupilSection){rememberScrollState()}
     val scroll=if(student!=null)pupilScroll else if(classroom!=null)classScroll else classListScroll
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(scroll).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        TextButton(onClick=back,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.back))}
-        Text(stringResource(if(student!=null)R.string.monitor_student_profile else R.string.monitor_title),Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.monitor_read_only),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick={refresh++}){Text(stringResource(R.string.monitor_refresh))}
-        when{
-            student!=null->AsyncSurface(profile,SkeletonShape.Detail){report->
-                val pupil=report.getJSONObject("student")
-                Text(isolate(pupil.getString("name")),style=MaterialTheme.typography.titleLarge)
-                Text(isolate(pupil.getString("number")))
-                MonitorSections(MonitorSection.entries.filter{it!=MonitorSection.Students&&it!=MonitorSection.Teaching},pupilSection){pupilSection=it}
-                MonitorRows(report,pupilSection,language,true,{})
+    var preserveMonitorViewport by remember(actor,classScope){mutableStateOf(false)}
+    LaunchedEffect(root,currentClasses,preserveMonitorViewport,browse.returnClass){
+        if(root&&currentClasses){
+            if(!preserveMonitorViewport){
+                if(classScope==savedScope){withFrameNanos{};classListScroll.scrollTo(browse.offset)}
+                else classListScroll.scrollTo(0)
+                preserveMonitorViewport=true
             }
-            classroom!=null->AsyncSurface(dashboard,SkeletonShape.Roster){report->
-                val room=report.getJSONObject("classroom")
-                Text(classLabel(room,language),style=MaterialTheme.typography.titleLarge)
-                Text(stringResource(R.string.monitor_teacher)+": "+(room.text("teacherName")?:stringResource(R.string.monitor_no_teacher)))
-                Text(stringResource(R.string.monitor_student_count,report.getJSONArray("students").length()))
-                report.optJSONObject("lastAttendance")?.let{summary->
-                    Text(stringResource(R.string.monitor_last_attendance)+": "+isolate(summary.getString("date")))
-                    FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                        listOf("present" to R.string.attendance_present,"late" to R.string.attendance_late,"absentUnexcused" to R.string.attendance_absent_unexcused,"absentExcused" to R.string.attendance_absent_excused).forEach{(field,label)->
-                            Text(stringResource(label)+": "+summary.getInt(field))
+            browse.ready=true;browse.savedScope=classScope
+            if(browse.returnClass==null)snapshotFlow{classListScroll.value}.collect{browse.offset=it}
+        }else browse.ready=false
+    }
+    if(root&&(years.state is AsyncState.Forbidden||classes.state is AsyncState.Forbidden))LaunchedEffect(years.state,classes.state){browse.clearViewport()}
+    BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter){
+    val gutter=when{maxWidth>=840.dp->32.dp;maxWidth>=600.dp->24.dp;else->16.dp}
+    Column(Modifier.widthIn(max=760.dp).fillMaxSize().safeDrawingPadding().verticalScroll(scroll).padding(gutter),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        if(root)PolishDetailHeader(R.string.monitor_title,back,backModifier=Modifier.focusRequester(rootFocus))
+        else if(student==null)PolishDetailHeader(R.string.monitor_title,back)
+        else PolishDetailHeader(R.string.monitor_student_profile,back)
+        Text(stringResource(R.string.monitor_read_only),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        SchoolButton(stringResource(R.string.monitor_refresh),{localRefresh++})
+        when{
+            actor?.persona!=Persona.Admin->AsyncSurface<Unit>(AsyncState.Forbidden()){}
+            student!=null->AsyncSurface(profile.state,SkeletonShape.Detail){report->
+                val pupil=report.getJSONObject("student")
+                PolishGroup{
+                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Text(isolate(pupil.getString("name")),Modifier.focusRequester(pupilTitleFocus).focusable().semantics{heading()},
+                            style=MaterialTheme.typography.titleLarge)
+                        Text(isolate(pupil.getString("number")),style=MaterialTheme.typography.bodyMedium)
+                        Text(isolate(pupil.getString("classCode"))+" · "+isolate(pupil.getString(if(language=="de")"classNameDe" else "classNameAr")),
+                            style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                LaunchedEffect(profile.current,windowFocused){
+                    if(profile.current&&windowFocused&&!pupilHeadingFocused){
+                        withFrameNanos{};if(pupilTitleFocus.requestFocus())pupilHeadingFocused=true
+                    }
+                }
+                MonitorSections(MonitorSection.entries.filter{it!=MonitorSection.Students&&it!=MonitorSection.Teaching},pupilSection){pupilSection=it}
+                if(pupilSection==MonitorSection.Attendance){
+                    val pupilAttendanceTotals=report.getJSONArray("attendance").tableRows().groupingBy{it.optString("status")}.eachCount()
+                    if(pupilAttendanceTotals.isNotEmpty())PolishGroup{
+                        FlowRow(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            listOf("present" to R.string.attendance_present,"late" to R.string.attendance_late,
+                                "absent_unexcused" to R.string.attendance_absent_unexcused,"absent_excused" to R.string.attendance_absent_excused).forEach{(key,label)->
+                                Text(stringResource(label)+": "+isolate(NumberFormat.getIntegerInstance(locale).format(pupilAttendanceTotals[key]?:0)))
+                            }
                         }
                     }
                 }
-                MonitorSections(MonitorSection.entries,classSection){classSection=it}
-                MonitorRows(report,classSection,language,false,{student=it})
+                MonitorRows(report,pupilSection,language,true,open={})
             }
-            else->AsyncSurface(years){available->
-                if(available.isEmpty())Text(stringResource(R.string.empty))
-                else{
-                    Text(stringResource(R.string.monitor_year))
-                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        available.forEach{item->
-                            val id=item.getString("id")
-                            FilterChip(selected=year==id,onClick={year=id;classroom=null;student=null},
-                                label={Text(isolate(item.getString("startsOn")+" – "+item.getString("endsExclusive")))})
-                        }
-                    }
-                    MonitorClassSearch(query){query=it}
-                    if(year!=null)AsyncSurface(classes){rooms->
-                        val visible=monitorVisibleClasses(rooms,language,query)
-                        if(visible.isEmpty())Text(stringResource(if(rooms.isEmpty())R.string.empty else R.string.filtered_empty))
-                        visible.forEach{room->
-                            TextButton(onClick={classroom=room.getString("classId");student=null},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
-                                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                    Text(classLabel(room,language),style=MaterialTheme.typography.titleMedium)
-                                    Text(stringResource(R.string.monitor_student_count,room.getInt("studentCount")),style=MaterialTheme.typography.bodySmall)
-                                    room.text("teacherName")?.let{Text(isolate(it),style=MaterialTheme.typography.bodySmall)}
+            classroom!=null->AsyncSurface(dashboard.state,SkeletonShape.Roster){report->
+                val room=report.getJSONObject("classroom")
+                val currentDashboard=dashboard.current
+                PolishGroup{
+                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Text(classLabel(room,language),Modifier.focusRequester(dashboardTitleFocus).focusable().semantics{heading()},
+                            style=MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.monitor_teacher)+": "+(room.text("teacherName")?.let(::isolate)?:stringResource(R.string.monitor_no_teacher)))
+                        Text(stringResource(R.string.monitor_student_count,report.getJSONArray("students").length()))
+                        report.optJSONObject("lastAttendance")?.let{summary->
+                            Text(stringResource(R.string.monitor_last_attendance)+": "+isolate(formatSchoolDate(summary.getString("date"),locale)))
+                            FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                                listOf("present" to R.string.attendance_present,"late" to R.string.attendance_late,"absentUnexcused" to R.string.attendance_absent_unexcused,"absentExcused" to R.string.attendance_absent_excused).forEach{(field,label)->
+                                    Text(stringResource(label)+": "+isolate(NumberFormat.getNumberInstance(locale).format(summary.getInt(field))))
                                 }
                             }
-                            HorizontalDivider()
+                        }
+                    }
+                }
+                LaunchedEffect(currentDashboard,windowFocused,restorePupilFocus){
+                    if(currentDashboard&&windowFocused&&!dashboardFocused&&restorePupilFocus==null){
+                        withFrameNanos{};if(dashboardTitleFocus.requestFocus())dashboardFocused=true
+                    }
+                }
+                MonitorSections(MonitorSection.entries,classSection){classSection=it;restorePupilFocus=null}
+                MonitorRows(report,classSection,language,false,currentDashboard,restorePupilFocus,
+                    restored={restorePupilFocus=null},fallbackFocus=dashboardTitleFocus){anchor->
+                    if(currentDashboard){restorePupilFocus=anchor;student=anchor.id}
+                }
+            }
+            else->AsyncSurface(years.state,SkeletonShape.List){available->
+                if(available.isEmpty())AsyncSurface<Unit>(AsyncState.Empty()){}
+                else{
+                    PolishGroup{
+                        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            Text(stringResource(R.string.monitor_year),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                available.forEach{item->
+                                    val id=item.getString("id")
+                                    FilterChip(selected=activeYear==id,enabled=years.current,onClick={
+                                        if(years.current&&browse.year!=id){browse.year=id;browse.query="";browse.clearViewport()}
+                                    },label={Text(isolate(formatSchoolDate(item.getString("startsOn"),locale))+" – "+
+                                        isolate(formatSchoolDate(item.getString("endsExclusive"),locale)))})
+                                }
+                            }
+                            MonitorClassSearch(browse.query,enabled=years.current){value->
+                                if(browse.query!=value){browse.query=value;browse.clearViewport()}
+                            }
+                        }
+                    }
+                    if(activeYear!=null)AsyncSurface(classes.state,SkeletonShape.List){rooms->
+                        val visible=monitorVisibleClasses(rooms,language,browse.query)
+                        if(visible.isEmpty())AsyncSurface<Unit>(AsyncState.Empty(filtered=rooms.isNotEmpty()&&browse.query.isNotBlank())){}
+                        val target=browse.returnClass
+                        if(target!=null&&currentClasses&&visible.none{it.optString("classId")==target}){
+                            LaunchedEffect(target,windowFocused){if(windowFocused){withFrameNanos{};if(rootFocus.requestFocus())browse.returnClass=null}}
+                        }
+                        visible.forEach{room->
+                            val id=room.getString("classId")
+                            key(id){
+                                val restoreClassFocus=remember{FocusRequester()}
+                                PolishGroup{
+                                    Column(Modifier.fillMaxWidth().heightIn(min=88.dp).focusRequester(restoreClassFocus)
+                                        .clickable(enabled=currentClasses,role=Role.Button,onClick={
+                                            if(currentClasses){browse.offset=classListScroll.value;browse.ready=false;browse.returnClass=id;classroom=id;student=null}
+                                        }).padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                        Text(classLabel(room,language),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                                        Text(stringResource(R.string.monitor_student_count,room.getInt("studentCount")),style=MaterialTheme.typography.bodyMedium)
+                                        Text(stringResource(R.string.monitor_teacher)+": "+(room.text("teacherName")?.let(::isolate)
+                                            ?:stringResource(R.string.monitor_no_teacher)),style=MaterialTheme.typography.bodyMedium)
+                                        room.text("lastAttendanceDate")?.let{date->
+                                            Text(stringResource(R.string.monitor_last_attendance)+": "+isolate(formatSchoolDate(date,locale)),
+                                                style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                                LaunchedEffect(target,currentClasses,windowFocused){
+                                    if(target==id&&currentClasses&&windowFocused&&classScope==savedScope){
+                                        withFrameNanos{};classListScroll.scrollTo(browse.offset)
+                                        if(restoreClassFocus.requestFocus())browse.returnClass=null
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
     }
 }
 
@@ -204,28 +385,45 @@ private fun score(row:JSONObject,language:String,maximum:Double?=null):String?{
 }
 @Composable
 private fun MonitorScore(row:JSONObject,language:String,maximum:Double?=null){
-    Text(score(row,language,maximum)?:stringResource(R.string.monitor_no_result))
+    Text(if(row.isNull("score"))stringResource(R.string.monitor_no_result)else isolate(score(row,language,maximum).orEmpty()))
     row.text("feedback")?.let{Text(isolate(it))}
 }
 @Composable
-private fun MonitorRows(report:JSONObject,section:MonitorSection,language:String,pupil:Boolean,open:(String)->Unit){
+private fun MonitorRows(report:JSONObject,section:MonitorSection,language:String,pupil:Boolean,active:Boolean=true,returnPupil:MonitorPupilAnchor?=null,restored:()->Unit={},fallbackFocus:FocusRequester?=null,open:(MonitorPupilAnchor)->Unit){
+    val locale=Locale.forLanguageTag(if(language=="de")"de" else "ar")
+    val windowFocused=LocalWindowInfo.current.isWindowFocused
     val rows=report.getJSONArray(section.field).tableRows()
     val names=if(pupil)emptyMap() else report.getJSONArray("students").tableRows().associate{it.getString("studentId") to it.getString("name")}
+    val targets=if(section==MonitorSection.Students)rows.map{MonitorPupilAnchor(it.optString("studentId"),null)}
+        else if(section in listOf(MonitorSection.Exams,MonitorSection.Homework,MonitorSection.Activities)&&!pupil)
+            rows.flatMap{r->r.optJSONArray("publishedResults")?.tableRows().orEmpty().map{MonitorPupilAnchor(it.optString("studentId"),r.optString("id"))}} else emptyList()
+    if(returnPupil!=null&&returnPupil !in targets&&fallbackFocus!=null)LaunchedEffect(returnPupil,active,windowFocused){
+        if(active&&windowFocused){withFrameNanos{};if(fallbackFocus.requestFocus())restored()}
+    }
     if(rows.isEmpty()){
         Text(stringResource(if(section==MonitorSection.Attendance)R.string.history_no_approved else R.string.monitor_no_content))
         return
     }
-    rows.forEach{row->
+    rows.forEachIndexed{index,row->
+        key(row.optString("id"),index){
+        PolishGroup{
+        Column(Modifier.fillMaxWidth().padding(16.dp).testTag("monitor-record"),verticalArrangement=Arrangement.spacedBy(6.dp)){
         when(section){
-            MonitorSection.Students->TextButton(onClick={open(row.getString("studentId"))},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+            MonitorSection.Students->{
+                val id=row.getString("studentId")
+                val restorePupilFocus=remember{FocusRequester()}
+                val anchor=MonitorPupilAnchor(id,null)
+                if(returnPupil==anchor)LaunchedEffect(active,windowFocused){if(active&&windowFocused){withFrameNanos{};if(restorePupilFocus.requestFocus())restored()}}
+                TextButton(onClick={open(anchor)},enabled=active,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).focusRequester(restorePupilFocus)){
                 Column(Modifier.fillMaxWidth()){
                     Text(isolate(row.getString("name")),style=MaterialTheme.typography.titleMedium)
                     Text(isolate(row.getString("number")))
                 }
+                }
             }
             MonitorSection.Attendance->{
                 if(!pupil)Text(isolate(names[row.getString("studentId")]?:row.getString("studentId")),style=MaterialTheme.typography.titleMedium)
-                Text(isolate(row.getString("date")))
+                Text(isolate(formatSchoolDate(row.getString("date"),locale)))
                 Text(stringResource(when(row.optString("status")){
                     "present"->R.string.attendance_present
                     "late"->R.string.attendance_late
@@ -236,20 +434,20 @@ private fun MonitorRows(report:JSONObject,section:MonitorSection,language:String
             }
             MonitorSection.Teaching->{
                 row.subject(language)?.let{Text(isolate(it),style=MaterialTheme.typography.titleMedium)}
-                Text(isolate(row.getString("date")))
+                Text(isolate(formatSchoolDate(row.getString("date"),locale)))
                 row.text("teacher")?.let{Text(isolate(it))}
                 Text(isolate(row.getString("notes")))
             }
             else->{
                 Text(isolate(row.getString("title")),style=MaterialTheme.typography.titleMedium)
                 row.subject(language)?.let{Text(isolate(it))}
-                (row.text("date")?:row.text("dueOn")?:row.text("periodEnd"))?.let{Text(isolate(it))}
+                (row.text("date")?:row.text("dueOn")?:row.text("periodEnd"))?.let{Text(isolate(formatSchoolDate(it,locale)))}
                 if(section==MonitorSection.Exams){
                     row.text("time")?.let{Text(isolate(it))}
                     Text(stringResource(R.string.monitor_max_score)+": "+NumberFormat.getNumberInstance(Locale.forLanguageTag(language)).format(row.getDouble("maxScore")))
                 }
                 if(section==MonitorSection.Evaluations){
-                    Text(isolate(row.getString("periodStart")+" – "+row.getString("periodEnd")))
+                    Text(isolate(formatSchoolDate(row.getString("periodStart"),locale))+" – "+isolate(formatSchoolDate(row.getString("periodEnd"),locale)))
                     row.text("studentName")?.let{Text(isolate(it))}
                     Text(stringResource(R.string.monitor_participation,row.getInt("participation")))
                     Text(stringResource(R.string.monitor_understanding,row.getInt("understanding")))
@@ -264,12 +462,20 @@ private fun MonitorRows(report:JSONObject,section:MonitorSection,language:String
                     val results=row.getJSONArray("publishedResults").tableRows()
                     if(results.isEmpty())Text(stringResource(R.string.monitor_no_result))
                     results.forEach{result->
-                        TextButton(onClick={open(result.getString("studentId"))}){Text(isolate(result.getString("studentName")))}
+                        val id=result.getString("studentId")
+                        val restorePupilFocus=remember(id){FocusRequester()}
+                        val anchor=MonitorPupilAnchor(id,row.optString("id"))
+                        if(returnPupil==anchor)LaunchedEffect(active,windowFocused){
+                            if(active&&windowFocused){withFrameNanos{};if(restorePupilFocus.requestFocus())restored()}
+                        }
+                        TextButton(onClick={open(anchor)},enabled=active,modifier=Modifier.focusRequester(restorePupilFocus)){Text(isolate(result.getString("studentName")))}
                         MonitorScore(result,language)
                     }
                 }
             }
         }
-        HorizontalDivider()
+        }
+        }
+        }
     }
 }

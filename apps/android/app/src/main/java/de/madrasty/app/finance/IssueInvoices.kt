@@ -1,7 +1,33 @@
 package de.madrasty.app.finance
 
+import android.net.Uri
+
 import de.madrasty.app.ui.ActiveTask
-import de.madrasty.app.ui.SchoolSubmit
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
+import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.AsyncState
+import de.madrasty.app.ui.SkeletonShape
+import de.madrasty.app.school.scheduleRead
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
+import de.madrasty.app.ui.PolishRow
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
@@ -32,216 +58,320 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+private data class NativeIssuerStage(val dirty:Boolean=false,val pending:Boolean=false)
+private data class NativeIssuePreview(val document:JSONObject,val proposal:JSONObject,val generation:Int)
+private fun invoicePreviewCurrent(prepared:JSONObject,now:Long=System.currentTimeMillis()):Boolean=
+    runCatching{Instant.parse(prepared.getString("expiresAt")).toEpochMilli()>now}.getOrDefault(false)
+private fun nativeIssuePreviewMatches(preview:JSONObject,proposal:JSONObject,now:Long=System.currentTimeMillis()):Boolean{
+    if(!invoicePreviewCurrent(preview,now)||preview.optInt("revision")!=1||preview.optString("previewId").isBlank()||
+        preview.optString("period")!=proposal.getString("period")||preview.optString("kind")!=proposal.getString("kind"))return false
+    val targets=proposal.optJSONArray("studentIds")?.let{ids->(0 until ids.length()).map{ids.getString(it)}.toSet()}
+    val rows=preview.financeRows("rows")
+    return rows.map{it.optString("studentId")}.toSet().size==rows.size&&rows.all{row->
+        val id=row.optString("studentId")
+        val outcome=row.optString("outcome")
+        id.isNotBlank()&&(targets==null||id in targets)&&outcome in previewStates.keys&&
+            (outcome!="existing"||row.string("existingId")!=null)&&(outcome!="ready"||
+                row.string("payerId")!=null&&row.string("currency")!=null&&row.string("dueDate")!=null&&
+                    row.financeRows("lines").isNotEmpty()&&row.financeRows("lines").fold(java.math.BigInteger.ZERO){sum,line->
+                        sum+java.math.BigInteger.valueOf(line.getLong("amountMinor"))
+                    }==java.math.BigInteger.valueOf(row.getLong("totalMinor")))
+    }
+}
+private fun nativeIssueBatchMatches(batch:JSONObject,preview:JSONObject):Boolean{
+    val rows=preview.financeRows("rows")
+    val ready=rows.count{it.optString("outcome")=="ready"}
+    val existing=rows.filter{it.optString("outcome")=="existing"}.map{it.optString("existingId")}.toSet()
+    val reviewedSkipped=rows.filter{it.optString("outcome") !in setOf("ready","existing")}.associate{it.optString("studentId") to it.optString("outcome")}
+    val issued=batch.getJSONArray("issuedIds").let{ids->(0 until ids.length()).map{ids.getString(it)}}
+    val prior=batch.getJSONArray("existingIds").let{ids->(0 until ids.length()).map{ids.getString(it)}}
+    val skipped=batch.financeRows("skipped")
+    if(batch.optString("batchId").isBlank()||issued.size!=ready||issued.any{it.isBlank()}||prior.size!=existing.size||prior.toSet()!=existing||
+        (issued+prior).toSet().size!=issued.size+prior.size||skipped.size!=reviewedSkipped.size||
+        skipped.map{it.optString("studentId")}.toSet().size!=skipped.size)return false
+    return skipped.all{reviewedSkipped[it.optString("studentId")]==it.optString("reason")}
+}
+private fun invoicePayerReceiptMatches(result:JSONObject,student:String,input:JSONObject):Boolean{
+    val revision=input.getInt("revision")+1
+    return result.optString("studentId")==student&&result.optInt("revision")==revision&&result.financeRows("designations").any{
+        it.optInt("revision")==revision&&it.optString("guardianId")==input.getString("guardianId")&&
+            it.optString("effectiveFromMonth")==input.getString("effectiveFromMonth")
+    }
+}
+
 @Composable
 internal fun IssueInvoices(
     model: IdentityViewModel, initialStudent: String?, configureBank: (() -> Unit)?, feeSettings: (String?) -> Unit,
     invoice: (String?, String?) -> Unit, close: () -> Unit, initialPeriod:String?=null, initialCustom:Boolean=false,
 ) {
-    val context = academicRead("/finance/billing-options"+(initialPeriod?.let{"?period=$it"}?:""), 0) { model.financeObject(it) }
-    FinancePage(R.string.fee_issue, close) {
-        TextButton(onClick = { feeSettings(null) }) { Text(stringResource(R.string.fee_settings)) }
-        TextButton(onClick = { invoice(null, null) }) { Text(stringResource(R.string.fee_invoices)) }
-        AsyncSurface(context) { settings ->
-            InvoiceIssueForm(model, settings, initialStudent, configureBank, feeSettings, invoice,initialCustom)
+    val actor=model.session?.actor?:return
+    val context=academicRead("/finance/billing-options"+(initialPeriod?.takeIf(::validBillingMonth)?.let{"?period=$it"}?:""),0){model.financeObject(it)}
+    var stage by remember(actor){mutableStateOf(NativeIssuerStage())}
+    var discardDestination by remember(actor){mutableStateOf<(() -> Unit)?>(null)}
+    val safeFocus=remember{FocusRequester()}
+    fun leave(action:()->Unit){
+        if(!stage.pending){if(stage.dirty)discardDestination=action else action()}
+    }
+    if(discardDestination!=null){
+        LaunchedEffect(safeFocus){withFrameNanos{};runCatching{safeFocus.requestFocus()}}
+        AlertDialog(onDismissRequest={discardDestination=null},text={Text(stringResource(R.string.publish_unsaved_changes))},
+            confirmButton={TextButton(enabled=!stage.pending,onClick={
+                if(!stage.pending){val destination=discardDestination;discardDestination=null;destination?.invoke()}
+            }){Text(stringResource(R.string.publish_discard_changes))}},
+            dismissButton={TextButton(modifier=Modifier.focusRequester(safeFocus),onClick={discardDestination=null}){Text(stringResource(R.string.cancel))}})
+    }
+    FinancePage(R.string.fee_issue,{leave(close)},backEnabled=!stage.pending){
+        TextButton(enabled=!stage.pending,onClick={leave{feeSettings(null)}}){Text(stringResource(R.string.fee_settings))}
+        TextButton(enabled=!stage.pending,onClick={leave{invoice(null,null)}}){Text(stringResource(R.string.fee_invoices))}
+        AsyncSurface(context,SkeletonShape.Settings){settings->
+            key(actor){
+                InvoiceIssueForm(model,settings,initialStudent,configureBank?.let{action->{leave(action)}},
+                    {student->leave{feeSettings(student)}},{id,month->leave{invoice(id,month)}},initialCustom,
+                    accountCurrent={model.session?.actor==actor},onStage={stage=it})
+            }
         }
     }
 }
 
 @Composable
 private fun InvoiceIssueForm(
-    model: IdentityViewModel, initial: JSONObject, initialStudent: String?, configureBank: (() -> Unit)?,
-    feeSettings: (String?) -> Unit, invoice: (String?, String?) -> Unit, initialCustom:Boolean,
-) {
-    ActiveTask()
-    val firstMonth = initial.getString("period")
-    var month by remember(firstMonth) { mutableStateOf(firstMonth) }
-    var manual by remember { mutableStateOf(false) }
-    var customMonthly by remember { mutableStateOf(initialCustom) }
-    val customAmount = manual || customMonthly
-    var explicit by remember(initialStudent) { mutableStateOf(true) }
-    var missing by remember { mutableStateOf(false) }
-    var selected by remember(initialStudent) { mutableStateOf(listOfNotNull(initialStudent)) }
-    var classId by remember { mutableStateOf<String?>(null) }
-    var dueDate by remember { mutableStateOf("") }
-    var source by remember { mutableStateOf<String?>(null) }
-    var lines by remember { mutableStateOf(listOf(DraftFeeLine())) }
-    var preview by remember { mutableStateOf<JSONObject?>(null) }
-    var receipt by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
-    var refresh by remember { mutableIntStateOf(0) }
-    var stale by remember { mutableStateOf(false) }
-    val attempts = remember { mutableMapOf<String, Pair<String, String>>() }
-    val validMonth = validBillingMonth(month)
-    val prepared = preview
-    receipt?.let { (period, result) ->
-        val ids = result.getJSONArray("issuedIds")
-        Text(stringResource(
-            R.string.fee_batch_result, ids.length(), result.getJSONArray("existingIds").length(), result.getJSONArray("skipped").length(),
-        ))
-        TextButton(onClick = { if (ids.length() == 1) invoice(ids.getString(0), null) else invoice(null, period) }) {
-            Text(stringResource(R.string.fee_invoices))
-        }
-    }
-    if (stale) Text(stringResource(R.string.fee_stale))
-    if (prepared != null) {
-        InvoiceIssueReview(model, prepared, firstMonth, feeSettings, invoice) { preview = null; refresh++ }
-        TextButton(onClick = { preview = null }) { Text(stringResource(R.string.fee_edit)) }
-        val eligible = prepared.financeRows("rows").any { it.getString("outcome") == "ready" }
-        SchoolSubmit(eligible, R.string.fee_confirm, success = null) {
-            val input = JSONObject().put("previewId", prepared.getString("previewId")).put("revision", prepared.getInt("revision"))
-            try {
-                val result = model.schoolCommand(attempts, "/finance/invoice-batches", "POST", input)
-                receipt = prepared.getString("period") to result
-                preview = null
-                refresh++
-            } catch (error: HttpFailure) {
-                if (error.status != 409) throw error
-                preview = null
-                stale = true
-                refresh++
-            }
+    model:IdentityViewModel,initial:JSONObject,initialStudent:String?,configureBank:(()->Unit)?,feeSettings:(String?)->Unit,
+    invoice:(String?,String?)->Unit,initialCustom:Boolean,accountCurrent:()->Boolean,onStage:(NativeIssuerStage)->Unit,
+){
+    val firstMonth=initial.getString("period")
+    var month by remember(firstMonth){mutableStateOf(firstMonth)}
+    var manual by remember{mutableStateOf(false)}
+    var customMonthly by remember{mutableStateOf(initialCustom)}
+    val customAmount=manual||customMonthly
+    var explicit by remember(initialStudent){mutableStateOf(true)}
+    var missing by remember{mutableStateOf(false)}
+    var selected by remember(initialStudent){mutableStateOf(listOfNotNull(initialStudent))}
+    var classId by remember{mutableStateOf<String?>(null)}
+    var dueDate by remember{mutableStateOf("")}
+    var source by remember{mutableStateOf<String?>(null)}
+    var lines by remember{mutableStateOf(listOf(DraftFeeLine()))}
+    var preview by remember{mutableStateOf<NativeIssuePreview?>(null)}
+    var receipt by remember{mutableStateOf<Pair<String,JSONObject>?>(null)}
+    var refresh by remember{mutableIntStateOf(0)}
+    var currentGeneration by remember{mutableIntStateOf(0)}
+    var stale by remember{mutableStateOf(false)}
+    var issueBusy by remember{mutableStateOf(false)}
+    var inlineBusy by remember{mutableStateOf(false)}
+    var inlineDirty by remember{mutableStateOf(false)}
+    var editingPupil by remember{mutableStateOf<String?>(null)}
+    var nativeIssueError by remember{mutableStateOf<Int?>(null)}
+    val receiptFocus=remember{FocusRequester()}
+    val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
+    val validMonth=validBillingMonth(month)
+    val prepared=preview?.document
+    val dirty=receipt==null&&(inlineDirty||preview!=null||month!=firstMonth||manual||customMonthly!=initialCustom||!explicit||
+        selected!=listOfNotNull(initialStudent)||classId!=null||dueDate.isNotBlank()||customAmount&&lines!=listOf(DraftFeeLine()))
+    SideEffect{onStage(NativeIssuerStage(dirty,issueBusy||inlineBusy))}
+    val finished=receipt
+    if(finished!=null){
+        val(resultPeriod,result)=finished
+        val ids=result.getJSONArray("issuedIds")
+        LaunchedEffect(finished){withFrameNanos{};runCatching{receiptFocus.requestFocus()}}
+        Text(stringResource(R.string.fee_batch_result,ids.length(),result.getJSONArray("existingIds").length(),result.getJSONArray("skipped").length()),
+            Modifier.focusRequester(receiptFocus).focusable().semantics{heading();liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.titleLarge)
+        TextButton(onClick={if(ids.length()==1)invoice(ids.getString(0),null)else invoice(null,resultPeriod)}){Text(stringResource(R.string.fee_invoices))}
+        TextButton(onClick={receipt=null;preview=null;stale=false;nativeIssueError=null;source=null;lines=listOf(DraftFeeLine());selected=emptyList();classId=null;explicit=true}){
+            Text(stringResource(R.string.fee_issue))
         }
         return
     }
-    Field(R.string.fee_month, month) {
-        month = financeDigits(it).take(7)
-        classId = null
-        preview = null
+    ActiveTask(preventBack=issueBusy||inlineBusy)
+    fun touch(){currentGeneration++;stale=false;nativeIssueError=null}
+    fun markExpired(){stale=true}
+    suspend fun commit(claim:NativeIssuePreview){
+        check(accountCurrent()&&claim.generation==currentGeneration&&nativeIssuePreviewMatches(claim.document,claim.proposal))
+        val input=JSONObject().put("previewId",claim.document.getString("previewId")).put("revision",claim.document.getInt("revision"))
+        try{
+            val result=model.schoolCommand(attempts,"/finance/invoice-batches","POST",input){value->
+                check(accountCurrent()&&nativeIssueBatchMatches(value,claim.document))
+            }
+            if(!accountCurrent()||claim.generation!=currentGeneration)return
+            receipt=claim.document.getString("period") to result
+            preview=null;stale=false;refresh++
+        }catch(error:HttpFailure){
+            if(error.status!=409)throw error
+            preview=null;stale=true;refresh++
+        }
     }
+    if(stale)Text(stringResource(R.string.fee_stale),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    nativeIssueError?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
+    if(prepared!=null){
+        val claim=requireNotNull(preview)
+        LaunchedEffect(prepared,issueBusy){
+            if(!issueBusy){val wait=(Instant.parse(prepared.getString("expiresAt")).toEpochMilli()-System.currentTimeMillis()).coerceAtLeast(0)
+                delay(wait);markExpired()}
+        }
+        InvoiceIssueReview(model,prepared,initial.getString("schoolMonth"),feeSettings,invoice,editingPupil,
+            canChange=!issueBusy&&!inlineBusy,accountCurrent=accountCurrent,
+            selectPayer={editingPupil=it},onPayerStage={isDirty,isBusy->inlineDirty=isDirty;inlineBusy=isBusy},
+            repaired={editingPupil=null;inlineDirty=false;inlineBusy=false;preview=null;refresh++;touch()})
+        TextButton(enabled=!issueBusy&&editingPupil==null,onClick={preview=null;touch()}){Text(stringResource(R.string.fee_edit))}
+        val eligible=prepared.financeRows("rows").any{it.getString("outcome")=="ready"}
+        Submit(eligible&&!stale&&editingPupil==null&&!inlineBusy&&invoicePreviewCurrent(prepared),R.string.fee_confirm,success=null,
+            onPendingChange={issueBusy=it},failureLabel=R.string.fee_save_failed){
+            if(!invoicePreviewCurrent(prepared)){markExpired();return@Submit}
+            commit(claim)
+        }
+        return
+    }
+    FinanceMonthPicker(month,defaultPeriod=firstMonth,enabled=!issueBusy){if(it!=month){month=it;classId=null;dueDate="";touch()}}
     FlowRow {
-        FilterChip(!customAmount, { manual = false; customMonthly = false; explicit = true; classId = null; selected = listOfNotNull(initialStudent) }, label = {
-            Text(stringResource(R.string.fee_monthly))
-        })
-        FilterChip(customMonthly, { manual = false; customMonthly = true; explicit = true; classId = null; missing = false; selected = listOfNotNull(initialStudent) }, label = { Text(stringResource(R.string.fee_custom_monthly)) })
-        FilterChip(manual, { manual = true; customMonthly = false; explicit = true; classId = null; missing = false; selected = listOfNotNull(initialStudent) }, label = {
-            Text(stringResource(R.string.fee_manual))
-        })
+        FilterChip(!customAmount,{manual=false;customMonthly=false;explicit=true;classId=null;selected=listOfNotNull(initialStudent);touch()},
+            enabled=!issueBusy,label={Text(stringResource(R.string.fee_monthly))})
+        FilterChip(customMonthly,{manual=false;customMonthly=true;explicit=true;classId=null;missing=false;selected=listOfNotNull(initialStudent);touch()},
+            enabled=!issueBusy,label={Text(stringResource(R.string.fee_custom_monthly))})
+        FilterChip(manual,{manual=true;customMonthly=false;explicit=true;classId=null;missing=false;selected=listOfNotNull(initialStudent);touch()},
+            enabled=!issueBusy,label={Text(stringResource(R.string.fee_manual))})
     }
-    Field(R.string.fee_due, dueDate) { dueDate = financeDigits(it).take(10) }
-    if (!validMonth) return
-    val options = academicRead("/finance/billing-options?period=$month", refresh) { model.financeObject(it) }
-    AsyncSurface(options) { settings ->
-        if (!settings.getBoolean("bankReady")) {
+    val dueStart=month.takeIf(::validBillingMonth)?.let{LocalDate.parse("$it-01")}
+    PolishDateField(R.string.fee_due,dueDate,initialMonth=dueStart,enabled=!issueBusy,adaptiveDialog=true,
+        allowedDate={customAmount||dueStart==null||it>=dueStart}){dueDate=it;touch()}
+    if(!validMonth)return
+    val options=academicRead("/finance/billing-options?period=$month",refresh){model.financeObject(it)}
+    AsyncSurface(options,SkeletonShape.Settings){data->
+        if(data.optString("period")!=month){AsyncSurface<JSONObject>(AsyncState.Error({refresh++}),SkeletonShape.Settings){};return@AsyncSurface}
+        if(!data.getBoolean("bankReady")){
             Text(stringResource(R.string.finance_bank_empty))
-            configureBank?.let { TextButton(onClick = it) { Text(stringResource(R.string.finance_bank)) } }
+            configureBank?.let{TextButton(enabled=!issueBusy,onClick=it){Text(stringResource(R.string.finance_bank))}}
         }
-        if (!customAmount) FlowRow {
-            FilterChip(explicit, { explicit = true; classId = null }, label = { Text(stringResource(R.string.fee_pick_pupils)) })
-            FilterChip(!explicit, { explicit = false }, label = { Text(stringResource(R.string.fee_classes)) })
+        if(!customAmount)FlowRow{
+            FilterChip(explicit,{explicit=true;classId=null;touch()},enabled=!issueBusy,label={Text(stringResource(R.string.fee_pick_pupils))})
+            FilterChip(!explicit,{explicit=false;touch()},enabled=!issueBusy,label={Text(stringResource(R.string.fee_classes))})
         }
-        if (!explicit) InvoiceClassFilter(settings.financeRows("classes"), classId) { classId = it }
-        if (explicit) {
-            if (!customAmount) FilterChip(missing, { missing = !missing }, label = { Text(stringResource(R.string.fee_missing)) })
-            Text(stringResource(R.string.fee_selected, selected.size))
-            if (selected.isNotEmpty()) TextButton(onClick = { selected = emptyList() }) { Text(stringResource(R.string.clear_filter)) }
-            PupilFinancePicker(model, month, classId, !customAmount && missing, refresh) { pupil ->
-                val id = pupil.getString("id")
-                FilterChip(id in selected, {
-                    selected = when {
-                        id in selected -> selected - id
-                        else -> listOf(id)
-                    }
-                }, label = { Text(pupilFinanceLabel(pupil)) })
+        val classes=data.financeRows("classes")
+        if(!explicit)InvoiceClassFilter(classes,classId,enabled=!issueBusy){if(!issueBusy){classId=it;touch()}}
+        if(explicit){
+            if(!customAmount)FilterChip(missing,{missing=!missing;touch()},enabled=!issueBusy,label={Text(stringResource(R.string.fee_missing))})
+            Text(stringResource(R.string.fee_selected,selected.size))
+            if(selected.isNotEmpty())TextButton(enabled=!issueBusy,onClick={selected=emptyList();touch()}){Text(stringResource(R.string.clear_filter))}
+            PupilFinancePicker(model,month,classId,!customAmount&&missing,refresh){pupil->
+                val id=pupil.getString("id")
+                FilterChip(id in selected,{selected=if(id in selected)selected-id else listOf(id);touch()},enabled=!issueBusy,label={Text(pupilFinanceLabel(pupil))})
             }
         }
-        val currency = settings.string("currency")
-        if (customAmount) FeeLineFields(lines, { lines = it }, currency)
-        val manualLines = if (customAmount) feeLineInput(lines, currency) else null
-        val ready = (!explicit || selected.isNotEmpty()) && (!customAmount || selected.size == 1 && manualLines != null && validFinanceDate(dueDate)) &&
-            (dueDate.isEmpty() || (validFinanceDate(dueDate) && (customAmount || dueDate >= "$month-01")))
-        SchoolSubmit(ready, if (explicit && !customAmount) R.string.fee_confirm else R.string.fee_preview, success = null) {
-            val input = JSONObject().put("period", month).put("kind", if (manual) "manual" else "monthly")
-            if (!customAmount) classId?.let { input.put("classId", it) }
-            if (dueDate.isNotEmpty()) input.put("dueDate", dueDate)
-            if (explicit) input.put("studentIds", JSONArray(selected))
-            if (customMonthly) input.put("customLineItems", manualLines)
-            if (manual) {
-                val id = source ?: UUID.randomUUID().toString().also { source = it }
-                input.put("chargeSourceId", id).put("lineItems", manualLines)
+        val currency=data.string("currency")
+        if(customAmount)FeeLineFields(lines,{if(!issueBusy){lines=it;touch()}},currency)
+        val manualLines=if(customAmount)feeLineInput(lines,currency) else null
+        val ready=(!explicit||selected.isNotEmpty())&&(explicit||classId==null||classes.any{it.getString("id")==classId})&&
+            (!customAmount||selected.size==1&&manualLines!=null&&validFinanceDate(dueDate))&&
+            (dueDate.isEmpty()||(validFinanceDate(dueDate)&&(customAmount||dueDate>="$month-01")))
+        Submit(ready,if(explicit&&!customAmount)R.string.fee_confirm else R.string.fee_preview,success=null,
+            onPendingChange={issueBusy=it},failureLabel=R.string.fee_save_failed){
+            check(accountCurrent())
+            val generation=currentGeneration
+            val input=JSONObject().put("period",month).put("kind",if(manual)"manual" else "monthly")
+            if(!customAmount)classId?.let{input.put("classId",it)}
+            if(dueDate.isNotEmpty())input.put("dueDate",dueDate)
+            if(explicit)input.put("studentIds",JSONArray(selected))
+            if(customMonthly)input.put("customLineItems",manualLines)
+            if(manual){
+                val id=source?:UUID.randomUUID().toString().also{source=it}
+                input.put("chargeSourceId",id).put("lineItems",manualLines)
             }
-            stale = false
-            receipt = null
-            val calculated = model.financeObject("/finance/invoice-previews", input)
-            preview = calculated
-            if (!customAmount && explicit && calculated.financeRows("rows").singleOrNull()?.getString("outcome") == "ready") {
-                val confirm = JSONObject().put("previewId", calculated.getString("previewId")).put("revision", calculated.getInt("revision"))
-                val result = model.schoolCommand(attempts, "/finance/invoice-batches", "POST", confirm)
-                receipt = calculated.getString("period") to result
-                preview = null
-                refresh++
-            }
+            stale=false;nativeIssueError=null;receipt=null
+            val calculated=model.financeObject("/finance/invoice-previews",input)
+            if(!accountCurrent()||generation!=currentGeneration)return@Submit
+            if(!nativeIssuePreviewMatches(calculated,input)){nativeIssueError=R.string.fee_save_failed;return@Submit}
+            val claim=NativeIssuePreview(calculated,input,generation)
+            if(!customAmount&&explicit&&calculated.financeRows("rows").singleOrNull()?.getString("outcome")=="ready")commit(claim)
+            else preview=claim
         }
     }
 }
 
 @Composable
-private fun InvoiceClassFilter(classes: List<JSONObject>, classId: String?, change: (String?) -> Unit) {
+private fun InvoiceClassFilter(classes:List<JSONObject>,classId:String?,enabled:Boolean,change:(String?)->Unit) {
     if (classes.isEmpty()) return
     Text(stringResource(R.string.fee_classes), style = MaterialTheme.typography.titleMedium)
-    FilterChip(classId == null, { change(null) }, label = { Text(stringResource(R.string.fee_all_classes)) })
+    FilterChip(classId == null, { change(null) }, enabled=enabled,label = { Text(stringResource(R.string.fee_all_classes)) })
     val ar = LocalConfiguration.current.locales[0].language == "ar"
     for (item in classes) {
         val id = item.getString("id")
-        FilterChip(classId == id, { change(id) }, label = {
+        FilterChip(classId == id, { change(id) }, enabled=enabled,label = {
             Text(isolate(item.getString("code")) + " · " + isolate(item.getString(if (ar) "nameAr" else "nameDe")))
         })
     }
 }
 
 @Composable
-private fun InvoiceIssueReview(
-    model: IdentityViewModel, preview: JSONObject, firstMonth: String, feeSettings: (String?) -> Unit, invoice: (String?, String?) -> Unit, repaired: () -> Unit,
-) {
-    Text(stringResource(R.string.fee_preview) + " · " + isolate(preview.getString("period")), style = MaterialTheme.typography.titleLarge)
-    val rows = preview.financeRows("rows")
-    if (rows.isEmpty()) Text(stringResource(R.string.empty))
-    for (row in rows) {
-        HorizontalDivider()
-        Text(pupilFinanceLabel(row), style = MaterialTheme.typography.titleMedium)
-        val outcome = row.getString("outcome")
-        Text(stringResource(previewStates[outcome] ?: R.string.generic_error))
-        row.string("payerName")?.let { Text(stringResource(R.string.fee_payer) + " · " + isolate(it)) }
-        row.string("dueDate")?.let { Text(stringResource(R.string.fee_due) + " · " + isolate(it)) }
-        row.string("currency")?.takeIf { row.getJSONArray("lines").length() > 0 }?.let { currency ->
-            FeeLineSummary(row.financeRows("lines"), currency)
-            Text(stringResource(R.string.fee_total) + " · " + financeMoney(row.getLong("totalMinor"), currency))
-        }
-        if (outcome in setOf("payer_missing", "payer_inactive")) {
-            InlineIssuePayer(model, row.getString("studentId"), preview.getString("period"), firstMonth, repaired)
-        }
-        if (outcome == "tariff_missing") {
-            TextButton(onClick = { feeSettings(null) }) { Text(stringResource(R.string.fee_tariffs)) }
-        }
-        row.string("existingId")?.let { id ->
-            TextButton(onClick = { invoice(id, null) }) { Text(stringResource(R.string.fee_open_invoice)) }
+private fun InvoiceIssueReview(model:IdentityViewModel,preview:JSONObject,firstMonth:String,feeSettings:(String?)->Unit,
+    invoice:(String?,String?)->Unit,editingPupil:String?,canChange:Boolean,accountCurrent:()->Boolean,
+    selectPayer:(String?)->Unit,onPayerStage:(Boolean,Boolean)->Unit,repaired:()->Unit){
+    Text(stringResource(R.string.fee_preview)+" · "+isolate(preview.getString("period")),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+    val rows=preview.financeRows("rows")
+    if(rows.isEmpty())Text(stringResource(R.string.empty))
+    for(row in rows)key(row.getString("studentId")){
+        FinanceDocumentGroup{
+            Text(pupilFinanceLabel(row),style=MaterialTheme.typography.titleMedium)
+            val outcome=row.getString("outcome")
+            Text(stringResource(previewStates[outcome]?:R.string.generic_error))
+            row.string("payerName")?.let{Text(stringResource(R.string.fee_payer)+" · "+isolate(it))}
+            row.string("dueDate")?.let{Text(stringResource(R.string.fee_due)+" · "+isolate(it))}
+            row.string("currency")?.takeIf{row.getJSONArray("lines").length()>0}?.let{currency->
+                FeeLineSummary(row.financeRows("lines"),currency)
+                Text(stringResource(R.string.fee_total)+" · "+financeMoney(row.getLong("totalMinor"),currency))
+            }
+            if(outcome in setOf("payer_missing","payer_inactive")){
+                val student=row.getString("studentId")
+                if(editingPupil==student)InlineIssuePayer(model,student,preview.getString("period"),firstMonth,accountCurrent,onPayerStage,
+                    close={onPayerStage(false,false);selectPayer(null)},repaired=repaired)
+                else if(editingPupil==null)TextButton(enabled=canChange,onClick={selectPayer(student)}){Text(stringResource(R.string.fee_payer))}
+            }
+            if(outcome=="tariff_missing")TextButton(enabled=canChange,onClick={feeSettings(null)}){Text(stringResource(R.string.fee_tariffs))}
+            row.string("existingId")?.let{id->TextButton(enabled=canChange,onClick={invoice(id,null)}){Text(stringResource(R.string.fee_open_invoice))}}
         }
     }
 }
 
 @Composable
-private fun InlineIssuePayer(model: IdentityViewModel, studentId: String, month: String, firstMonth: String, repaired: () -> Unit) {
-    var editing by remember(studentId) { mutableStateOf(false) }
-    if (!editing) {
-        TextButton(onClick = { editing = true }) { Text(stringResource(R.string.fee_payer)) }
-        return
-    }
-    val read = academicRead("/finance/children/$studentId/payer", 0) { model.financeObject(it) }
-    AsyncSurface(read) { profile ->
-        val choices = profile.financeRows("choices").filter { it.getBoolean("activeAccount") }
-        var payer by remember(profile) { mutableStateOf(choices.singleOrNull()?.getString("id")) }
-        val attempts = remember { mutableMapOf<String, Pair<String, String>>() }
-        if (choices.isEmpty()) Text(stringResource(R.string.fee_payer_missing))
-        else {
-            for (choice in choices) {
-                val id = choice.getString("id")
-                FilterChip(payer == id, { payer = id }, label = { Text(isolate(choice.getString("displayName"))) })
+private fun InlineIssuePayer(model:IdentityViewModel,studentId:String,month:String,firstMonth:String,accountCurrent:()->Boolean,
+    onStage:(Boolean,Boolean)->Unit,close:()->Unit,repaired:()->Unit){
+    var refresh by remember{mutableIntStateOf(0)}
+    val read=scheduleRead("/finance/children/${Uri.encode(studentId)}/payer",refresh,{path->
+        model.financeObject(path).also{check(it.optString("studentId")==studentId)}
+    },retainConfirmed=true,retainedScope=model.session?.actor)
+    AsyncSurface(read,SkeletonShape.Settings){profile->
+        val choices=profile.financeRows("choices").filter{it.getBoolean("activeAccount")}
+        val starting=remember{choices.singleOrNull()?.getString("id")}
+        val revision=profile.getInt("revision")
+        val initialRevision=remember{revision}
+        var payer by remember{mutableStateOf(starting)}
+        var busy by remember{mutableStateOf(false)}
+        var discard by remember{mutableStateOf(false)}
+        var failure by remember{mutableStateOf(false)}
+        val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
+        val dirty=payer!=starting
+        val valid=read is AsyncState.Ready&&revision==initialRevision&&accountCurrent()&&month>=firstMonth
+        SideEffect{onStage(dirty,busy)}
+        if(discard)AlertDialog(onDismissRequest={discard=false},text={Text(stringResource(R.string.publish_unsaved_changes))},
+            confirmButton={TextButton(onClick=close){Text(stringResource(R.string.publish_discard_changes))}},
+            dismissButton={TextButton(onClick={discard=false}){Text(stringResource(R.string.cancel))}})
+        if(choices.isEmpty())Text(stringResource(R.string.fee_payer_missing))
+        else{
+            Column(Modifier.selectableGroup()){
+                choices.forEach{choice->
+                    val id=choice.getString("id")
+                    PolishRow(title=isolate(choice.getString("displayName")),selected=payer==id,enabled=valid&&!busy,onClick={payer=id})
+                }
             }
-            SchoolSubmit(payer != null && month >= firstMonth, success = null) {
-                val input = JSONObject().put("guardianId", payer).put("effectiveFromMonth", month).put("revision", profile.getInt("revision"))
-                model.schoolCommand(attempts, "/finance/children/$studentId/payer", "PUT", input)
-                repaired()
+            if(revision!=initialRevision||failure)Text(stringResource(R.string.conflict),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+            Submit(valid&&choices.any{it.optString("id")==payer},success=null,onPendingChange={busy=it;onStage(dirty,it)},failureLabel=R.string.fee_save_failed){
+                check(accountCurrent())
+                val input=JSONObject().put("guardianId",payer).put("effectiveFromMonth",month).put("revision",revision)
+                try{
+                    model.schoolCommand(attempts,"/finance/children/$studentId/payer","PUT",input){result->
+                        check(accountCurrent()&&invoicePayerReceiptMatches(result,studentId,input))
+                    }
+                    if(accountCurrent())repaired()
+                }catch(e:HttpFailure){if(e.status!=409)throw e;failure=true;refresh++}
             }
         }
-        TextButton(onClick = { editing = false }) { Text(stringResource(R.string.fee_edit)) }
+        TextButton(enabled=!busy,onClick={if(dirty)discard=true else close()}){Text(stringResource(R.string.cancel))}
     }
 }
 

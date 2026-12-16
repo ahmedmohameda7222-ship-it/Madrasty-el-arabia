@@ -9,4 +9,7 @@
     <string name="offline_storage_failed">تعذّر حفظ المسودة على الجهاز.</string>
     <string name="offline_queued">المسودة محفوظة على الجهاز وبانتظار المزامنة.</string>
     <string name="offline_closed_drafts">الكشف مقفول. أي تعديلات غير مُرسلة لن تُحفظ عند المدرسة.</string>
+    <string name="attendance_keep_draft_title">مسودة الحضور ما زالت مفتوحة</string>
+    <string name="attendance_keep_draft_text">يمكنك تغيير كشف الحضور دون حذف المسودة المحفوظة على الجهاز.</string>
+    <string name="attendance_keep_draft_action">غيّر الكشف واحتفظ بالمسودة</string>
 </resources>

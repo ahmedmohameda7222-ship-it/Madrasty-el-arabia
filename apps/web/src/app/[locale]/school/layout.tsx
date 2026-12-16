@@ -4,6 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { localeSchema } from "@madrasty/contracts";
 import { webSchoolSession } from "@/server/identity/web-session";
 import { schoolPreferences } from "@/server/identity/preferences";
+import { RouteReadFailure } from "@/ui/AsyncSurface";
+import { dictionary } from "@/i18n";
+import { ApiError } from "@/server/http";
 import { SchoolShell } from "@/ui/Shell";
 import { schoolMenuAccess } from "@/server/access/capabilities";
 
@@ -17,11 +20,18 @@ export default async function SchoolLayout({ children, params }: {
   const locale = parsed.data;
   if (!session) redirect(`/${locale}/account/sign-in`);
   const actor = { accountId: session.accountId, sessionId: session.sessionId, persona: session.activePersona, expiresAt:session.expiresAt };
-  const [settings, access] = await Promise.all([
+  const [settings, access] = await Promise.allSettled([
     schoolPreferences(session, locale),
     session.activePersona === "admin" ? schoolMenuAccess(session) : null,
   ]);
-  const capabilities = new Set(access?.capabilities);
+  if(settings.status!=="fulfilled"||access.status!=="fulfilled"){
+    const denied=[settings,access].some(result=>result.status==="rejected"&&result.reason instanceof ApiError&&["unauthenticated","forbidden","not_found"].includes(result.reason.code));
+    return <main className="public-page profile-route-recovery" dir={locale==="ar"?"rtl":"ltr"}>
+      <header className="security-task-header"><h1>{dictionary(locale).school}</h1></header>
+      <RouteReadFailure locale={locale} denied={denied}/>
+    </main>;
+  }
+  const capabilities = new Set(access.value?.capabilities);
   const base = `/${locale}/school/more`;
   const ar = locale === "ar";
   const secondary = [
@@ -30,6 +40,6 @@ export default async function SchoolLayout({ children, params }: {
     {show:capabilities.has("attendance.supervise")&&capabilities.has("academics.supervise"), href:`${base}/attendance`, label:ar?"مراجعة الحضور":"Anwesenheit prüfen"},
     {show:capabilities.has("finance.read")||capabilities.has("finance.post"), href:`${base}/finance-reports`, label:ar?"كشف الحساب":"Gebührenübersicht"},
   ].filter(item=>item.show);
-  return <SchoolShell personas={session.personas} actor={actor} locale={locale} theme={settings.theme} mayManageStudents={capabilities.has("students.manage")}
+  return <SchoolShell personas={session.personas} actor={actor} locale={locale} theme={settings.value.theme} mayManageStudents={capabilities.has("students.manage")}
     secondary={secondary.length ? secondary : undefined}>{children}</SchoolShell>;
 }

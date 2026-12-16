@@ -45,9 +45,9 @@ private val scaleLabels=mapOf("participation" to R.string.evaluation_participati
     "understanding" to R.string.evaluation_understanding,"preparation" to R.string.evaluation_preparation)
 
 @Composable
-internal fun ReportBody(value:JSONObject,language:String,child:String?,open:(ReportTarget)->Unit){
+internal fun ReportBody(value:JSONObject,language:String,child:String?,sourceCurrent:Boolean,open:(ReportTarget)->Unit){
     val number=NumberFormat.getNumberInstance(Locale.forLanguageTag(language)).apply{maximumFractionDigits=4}
-    if(child!=null){GuardianReportBody(value,language,child,open,number);return}
+    if(child!=null){GuardianReportBody(value,language,child,sourceCurrent,open,number);return}
     val enrollments=value.getJSONArray("enrollments").reportObjects()
     if(enrollments.isNotEmpty())Text(stringResource(R.string.report_enrollments),style=MaterialTheme.typography.titleMedium)
     for(enrollment in enrollments){
@@ -68,7 +68,7 @@ internal fun ReportBody(value:JSONObject,language:String,child:String?,open:(Rep
     for(source in sources){
         val course=courses[source.getString("enrollmentId")]
         val subject=source.string("subjectId")?.let{subjects[it]}
-        ReportSourceRow(source,course,subject,language,number,child,open)
+        ReportSourceRow(source,course,subject,language,number,child,sourceCurrent,open)
     }
 }
 @Composable
@@ -111,7 +111,7 @@ private fun SummaryPoints(label:Int,total:JSONObject,number:NumberFormat){
 }
 @Composable
 private fun ReportSourceRow(source:JSONObject,course:JSONObject?,subject:JSONObject?,language:String,number:NumberFormat,
-    child:String?,open:(ReportTarget)->Unit,
+    child:String?,sourceCurrent:Boolean,open:(ReportTarget)->Unit,
 ){
     HorizontalDivider()
     val kind=source.getString("kind")
@@ -121,7 +121,7 @@ private fun ReportSourceRow(source:JSONObject,course:JSONObject?,subject:JSONObj
     Text(listOfNotNull(stringResource(kindLabels.getValue(kind)),title?.let(::isolate)).joinToString(" · "),
         style=MaterialTheme.typography.titleMedium)
     val date=source.getString("date")
-    val label=source.string("periodFrom")?.let{"$it – $date"}?:date
+    val label=source.string("periodFrom")?.let{reportDate(it,language)+" – "+reportDate(date,language)}?:reportDate(date,language)
     val name=subject?.getString(if(language=="ar")"nameAr" else "nameDe")
     Text(listOfNotNull(label,course?.getString("classCode"),name).joinToString(" · ",transform=::isolate))
     source.string("status")?.let{statusLabels[it]}?.let{Text(stringResource(it))}
@@ -134,12 +134,12 @@ private fun ReportSourceRow(source:JSONObject,course:JSONObject?,subject:JSONObj
     }
     Text(stringResource(R.string.report_revision)+" · "+isolate(number.format(source.getInt("revision"))))
     source.string("resourceId")?.let{id->
-        TextButton(onClick={open(ReportTarget(kind,id,child))}){Text(stringResource(R.string.report_open))}
+        TextButton(enabled=sourceCurrent,onClick={if(sourceCurrent)open(ReportTarget(kind,id,child))}){Text(stringResource(R.string.report_open))}
     }
 }
 
 @Composable
-private fun GuardianReportBody(value:JSONObject,language:String,child:String,open:(ReportTarget)->Unit,number:NumberFormat){
+private fun GuardianReportBody(value:JSONObject,language:String,child:String,sourceCurrent:Boolean,open:(ReportTarget)->Unit,number:NumberFormat){
     val a=value.getJSONObject("attendance")
     val ar=language=="ar"
     val days=a.getInt("days")
@@ -178,7 +178,7 @@ private fun GuardianReportBody(value:JSONObject,language:String,child:String,ope
         if(openSources){
             if(sources.isEmpty())Text(stringResource(R.string.empty),Modifier.padding(16.dp))
             for(source in sources)Column(Modifier.padding(16.dp)){
-                ReportSourceRow(source,courses[source.getString("enrollmentId")],source.string("subjectId")?.let{subjects[it]},language,number,child,open)
+                ReportSourceRow(source,courses[source.getString("enrollmentId")],source.string("subjectId")?.let{subjects[it]},language,number,child,sourceCurrent,open)
             }
         }
     }

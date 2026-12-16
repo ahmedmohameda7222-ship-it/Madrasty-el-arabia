@@ -1,81 +1,266 @@
 "use client";
 
 import { ActiveTask } from "../../ui/ScreenMode";
-import { NativeActionGroup, NativeButton } from "../../ui/NativeControls";
+import { NativeActionGroup, NativeButton, NativeMultiline } from "../../ui/NativeControls";
 import css from "./FinanceWorkspace.module.css";
 
 import Link from "next/link";
-import {useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {enrollmentStop,stopState,type EnrollmentStop,type Locale} from "@madrasty/contracts";
 import {ApiResponseError} from "@/api/client";
 import {useSchoolCommand} from "@/api/commands";
-import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
-import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
+import {useAcademicPage} from "@/features/academics/shared";
+import {timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
+import {AsyncSurface} from "@/ui/AsyncSurface";
+import {useStopQueueBrowse} from "@/ui/Shell";
+import {Icon} from "@/ui/Icon";
+import {NativeOverlay} from "@/ui/NativeOverlays";
+import {guardHistoryExit} from "@/ui/history-exit";
+import {localizedError} from "@/i18n";
+import {useRouter} from "next/navigation";
 import {StopRequest} from "./StopRequest";
 import {stopCopy,StopFacts} from "./stop-ui";
 
 const records=enrollmentStop.array();
-export function StopQueue({locale,id,student,staff}:{locale:Locale;id?:string;student?:string;staff:boolean}){
+const stopDenied=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
+type StopQueueProps={locale:Locale;id?:string;student?:string;returnChild?:string;staff:boolean};
+export function StopQueue(props:StopQueueProps){
+  const {accountId,sessionId,persona}=useAccountScope();
+  return <ScopedStopQueue key={JSON.stringify([accountId,sessionId,persona,props.student])} {...props}/>;
+}
+
+function ScopedStopQueue({locale,id,student,returnChild,staff}:StopQueueProps){
   const text=stopCopy[locale],root=`/${locale}/school/more/enrollment-stops`;
-  const [status,setStatus]=useState(""),[refresh,setRefresh]=useState(0),[notice,setNotice]=useState("");
-  const queue=useAcademicPage(id?null:`/enrollment-stops?limit=25${status?"&status="+status:""}${student?"&studentId="+student:""}`,records,refresh);
-  const detail=useTimetableRead(id?`/enrollment-stops/${id}`:null,enrollmentStop,refresh);
-  return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
-    <h1>{staff?text.staffTitle:text.title}</h1>
-    {notice&&<p role="status">{notice}</p>}
-    {id?<><Link className="plain-button" href={root}>{text.back}</Link>
-      <TimetableRead locale={locale} result={detail} shape="detail">{(item)=><>
-        <StopFacts locale={locale} item={item} grouped={!staff}/>
-        {(item.canDecide||item.canWithdraw)&&<Decision key={item.revision} locale={locale} item={item}
-          updated={(message)=>{setNotice(message);setRefresh((n)=>n+1);}}/>}
-      </>}</TimetableRead>
-    </>:<>
-      {!staff&&<StopRequest locale={locale} initialStudent={student} submitted={()=>setRefresh((n)=>n+1)}/>}
-      <label>{text.all}<select value={status} onChange={(event)=>setStatus(stopState.safeParse(event.target.value).data??"")}>
-        <option value="">{text.all}</option>{stopState.options.map((key)=><option key={key} value={key}>{text[key]}</option>)}
-      </select></label>
-      {student&&<Link href={root}>{text.all}</Link>}
-      <AcademicPageItems locale={locale} page={queue}>{(items)=><ul className="group-list">{items.map((item)=><li className="timetable-day" key={item.id}>
-        <Link className="group-row" href={`${root}?request=${item.id}`}><bdi>{item.studentName}</bdi> · <bdi>{item.studentNumber}</bdi></Link>
-        <p>{text[item.state]} · <bdi>{item.startMonth}</bdi> · {item.endMonthExclusive?<bdi>{item.endMonthExclusive}</bdi>:text.indefinite}</p>
-      </li>)}</ul>}</AcademicPageItems>
+  const caller=new URLSearchParams();
+  if(student)caller.set("student",student);
+  if(returnChild)caller.set("returnChild",returnChild);
+  const browseRoot=caller.size?`${root}?${caller}`:root;
+  const detailHref=(itemId:string)=>{const params=new URLSearchParams(caller);params.set("request",itemId);return `${root}?${params}`;};
+  const browse=useStopQueueBrowse(),browseKey=JSON.stringify([staff,student??null]);
+  const [initialBrowse]=useState(()=>browse?.peek(browseKey));
+  const [status,setStatus]=useState<string>(()=>stopState.safeParse(initialBrowse?.status).data??"");
+  const [restoreCount,setRestoreCount]=useState(initialBrowse?.loadedCount??0);
+  const [refresh,setRefresh]=useState(0);
+  // The existing selected-child quick action opens the request directly; a known clean queue returns to its list.
+  const [requestOpen,setRequestOpen]=useState(()=>!staff&&!!student&&!id&&!initialBrowse);
+  const restoreRequestFocus=useRef(false);
+  const stopQueueScope=JSON.stringify([browseKey,status]);
+  const queue=useAcademicPage(id?null:`/enrollment-stops?limit=25${status?"&status="+status:""}${student?"&studentId="+encodeURIComponent(student):""}`,records,refresh,true,true,undefined,restoreCount);
+  const read=queue.visible,items=queue.visible?.items,problem=read?.error??queue.notice;
+  const denied=stopDenied(problem),loading=!items&&!problem,ready=!!items&&!problem&&!queue.refreshing&&read?.refresh===refresh;
+  const [offline,setOffline]=useState(false);
+  useEffect(()=>{
+    const track=()=>setOffline(!navigator.onLine);
+    track();window.addEventListener("online",track);window.addEventListener("offline",track);
+    return()=>{window.removeEventListener("online",track);window.removeEventListener("offline",track);};
+  },[]);
+  useLayoutEffect(()=>{
+    if(id)return;
+    if(denied){browse?.forget(browseKey);return;}
+    if(ready&&items&&!requestOpen)browse?.remember(browseKey,{status,loadedCount:items.length});
+  },[browse,browseKey,denied,id,items,ready,requestOpen,status]);
+  useLayoutEffect(()=>{
+    if(!requestOpen&&restoreRequestFocus.current){restoreRequestFocus.current=false;(document.getElementById("stop-new-request")??document.getElementById("stop-queue-heading"))?.focus();}
+  },[requestOpen]);
+  function closeRequest(){restoreRequestFocus.current=true;setRequestOpen(false);}
+  function changeStatus(value:string){
+    const checked=stopState.safeParse(value).data??"";
+    if(checked===status)return;
+    browse?.forget(browseKey);setRestoreCount(0);setStatus(checked);
+  }
+  const rows=<>
+    {items?.length?<ul className={css.stopQueueList}>{items.map((item)=><li key={item.id}>
+      <Link className={css.stopQueueRow} id={`stop-row-${item.id}`} href={detailHref(item.id)}>
+        <span className={css.stopQueueIdentity}><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{item.studentNumber}</bdi></small></span>
+        <span className={css.stopQueueTiming}><span className={css.stopQueueStatus}>{text[item.state]}</span>
+          <span>{text.start} <bdi>{item.startMonth}</bdi> · {item.endMonthExclusive?<>{text.end} <bdi>{item.endMonthExclusive}</bdi></>:text.indefinite}</span></span>
+        <span className={css.stopQueueChevron} aria-hidden="true"><Icon name="chevron"/></span>
+      </Link>
+    </li>)}</ul>:<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!status||!!student,
+      action:status?<NativeButton onClick={()=>changeStatus("")}>{text.all}</NativeButton>:student?<Link className="plain-button" href={root}>{text.allStudents}</Link>:undefined}}/>}
+    {read?.cursor&&<NativeButton disabled={!!problem} busy={queue.busy} busyLabel={text.loading} onClick={()=>void queue.more()}>{text.more}</NativeButton>}
+  </>;
+  const availability=denied?{kind:"forbidden" as const}:problem?items&&read?.confirmedAt?
+    {kind:"stale" as const,content:rows,lastConfirmed:read.confirmedAt,retry:queue.retry}:
+    offline?{kind:"offline" as const,retry:queue.retry}:{kind:"error" as const,retry:queue.retry,message:timetableError(locale,problem)}:
+    loading||!items?{kind:"initialLoading" as const,shape:"queue" as const}:queue.refreshing?
+    {kind:"refreshing" as const,content:rows,lastConfirmed:read?.confirmedAt}:{kind:"ready" as const,content:rows};
+  return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}
+    data-stop-queue-state={id?undefined:denied?"denied":requestOpen||!items&&!problem?"loading":problem?"error":ready?"ready":"loading"}
+    data-stop-queue-scope={!id&&ready&&!requestOpen?stopQueueScope:undefined}>
+    {id?<VerifiedStopDetail key={id} locale={locale} id={id} staff={staff} browseRoot={browseRoot} offline={offline}/>:requestOpen&&!staff?<StopRequest locale={locale} initialStudent={student} returnChild={returnChild} closeRequest={closeRequest} submitted={()=>setRefresh((n)=>n+1)}/>:<>
+      <h1 id="stop-queue-heading" tabIndex={-1}>{staff?text.staffTitle:text.title}</h1>
+      {!staff&&!denied&&ready&&<NativeButton id="stop-new-request" variant="primary" onClick={()=>setRequestOpen(true)}>{text.newRequest}</NativeButton>}
+      {!denied&&<div className={css.stopQueueFilters}>
+        <label className={css.control}>{text.filterStatus}<select id="stop-status" value={status} onChange={(event)=>changeStatus(event.target.value)}>
+          <option value="">{text.all}</option>{stopState.options.map((key)=><option key={key} value={key}>{text[key]}</option>)}
+        </select></label>
+        {student&&<Link className="plain-button" href={root}>{text.allStudents}</Link>}
+      </div>}
+      <AsyncSurface locale={locale} state={availability}/>
     </>}
   </section>;
 }
 
-function Decision({locale,item,updated}:{locale:Locale;item:EnrollmentStop;updated:(message:string)=>void}){
-  const text=stopCopy[locale],command=useSchoolCommand(useAccountScope().persona);
-  const [choice,setChoice]=useState<"withdraw"|"approve"|"reject">(),[note,setNote]=useState("");
-  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+function VerifiedStopDetail({locale,id,staff,browseRoot,offline}:{locale:Locale;id:string;staff:boolean;browseRoot:string;offline:boolean}){
+  const text=stopCopy[locale];
+  const [refresh,setRefresh]=useState(0),[notice,setNotice]=useState("");
+  const [confirmationReadStamp,setConfirmationReadStamp]=useState<string>();
+  const receiptFocus=useRef<HTMLParagraphElement>(null),detailOwnerHeading=useRef<HTMLHeadingElement>(null);
+  const detail=useTimetableRead(`/enrollment-stops/${encodeURIComponent(id)}`,enrollmentStop,refresh);
+  const read=detail.value,error=read?.error;
+  const exact=read?.data?.id===id?read.data:undefined;
+  const mismatch=!!read?.data&&!exact;
+  const detailReady=!!exact&&!detail.pending&&!error&&(!confirmationReadStamp||read?.confirmedAt!==confirmationReadStamp);
+  const readyOnce=useRef(false);
+  useLayoutEffect(()=>{
+    if(!detailReady||readyOnce.current)return;
+    readyOnce.current=true;
+    detailOwnerHeading.current?.focus({preventScroll:true});
+  },[detailReady]);
+  useLayoutEffect(()=>{if(notice)receiptFocus.current?.focus({preventScroll:true});},[notice]);
+  function refreshDetail(message?:string){
+    setConfirmationReadStamp(read?.confirmedAt);
+    if(message)setNotice(message);
+    setRefresh(n=>n+1);
+  }
+  const facts=exact?<article className={css.stopDetail} aria-labelledby="stop-detail-student">
+    <StopFacts locale={locale} item={exact} grouped={!staff}/>
+    <Decision key={exact.id} locale={locale} item={exact} detailReady={detailReady} updated={refreshDetail}/>
+  </article>:null;
+  const state=stopDenied(error)||mismatch?{kind:"forbidden" as const}:error?exact&&read?.confirmedAt?
+    {kind:"stale" as const,content:facts,lastConfirmed:read.confirmedAt,retry:detail.retry}:
+    offline?{kind:"offline" as const,retry:detail.retry}:{kind:"error" as const,message:timetableError(locale,error),retry:detail.retry}:
+    !exact?{kind:"initialLoading" as const,shape:"detail" as const}:!detailReady?
+    {kind:"refreshing" as const,content:facts,lastConfirmed:read?.confirmedAt}:{kind:"ready" as const,content:facts};
+  return <>
+    <div className={css.stopTaskHeader}>
+      <Link className="plain-button" id="stop-detail-back" href={browseRoot}>{text.back}</Link>
+      <h1 ref={detailOwnerHeading} tabIndex={-1}>{staff?text.staffTitle:text.title}</h1>
+    </div>
+    {notice&&state.kind!=="forbidden"&&<p ref={receiptFocus} tabIndex={-1} role="status">{notice}</p>}
+    <AsyncSurface locale={locale} state={state}/>
+  </>;
+}
+
+type StopDecisionChoice="withdraw"|"approve"|"reject";
+const choiceAllowed=(item:EnrollmentStop,choice:StopDecisionChoice)=>choice==="withdraw"?item.canWithdraw:item.canDecide;
+
+function Decision({locale,item,detailReady,updated}:{locale:Locale;item:EnrollmentStop;detailReady:boolean;updated:(message?:string)=>void}){
+  const text=stopCopy[locale],command=useSchoolCommand(useAccountScope().persona),router=useRouter();
+  const [selected,setSelected]=useState<{choice:StopDecisionChoice;revision:number}>();
+  const [note,setNote]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [conflict,setConflict]=useState(false),[denied,setDenied]=useState(false),[noteInvalid,setNoteInvalid]=useState(false);
+  const [decisionExit,setDecisionExit]=useState<"close"|{href:string}>();
+  const flight=useRef(false),active=useRef(true),decisionOrigin=useRef<HTMLElement>(null),discardTrigger=useRef<HTMLElement>(null);
+  const discardCommitted=useRef(false),decisionHeading=useRef<HTMLHeadingElement>(null),decisionIssue=useRef<HTMLParagraphElement>(null);
+  const restoreOrigin=useRef(false);
+  const dirty=!!selected&&note.trim().length>0;
+  const changed=!!selected&&selected.revision!==item.revision;
+  const startEnabled=detailReady&&!denied;
+  const mayConfirm=!!selected&&startEnabled&&!changed&&!conflict&&choiceAllowed(item,selected.choice);
+  const issue=conflict||changed?text.stale:error;
+  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
+  useLayoutEffect(()=>{
+    if(selected)decisionHeading.current?.focus({preventScroll:true});
+    else if(restoreOrigin.current){restoreOrigin.current=false;
+      const target=decisionOrigin.current;
+      (target?.isConnected&&!target.matches(":disabled")?target:document.getElementById("stop-detail-student"))?.focus({preventScroll:true});
+    }
+  },[selected]);
+  useLayoutEffect(()=>{
+    if(!issue)return;
+    if(noteInvalid)document.getElementById("stop-decision-note")?.focus();
+    else decisionIssue.current?.focus();
+  },[issue,noteInvalid]);
+  function begin(choice:StopDecisionChoice,origin:HTMLElement){
+    if(!startEnabled||flight.current||!choiceAllowed(item,choice))return;
+    decisionOrigin.current=origin;setSelected({choice,revision:item.revision});setNote("");setError("");setConflict(false);setNoteInvalid(false);
+  }
+  function close(){
+    if(flight.current)return;
+    restoreOrigin.current=true;setSelected(undefined);setNote("");setError("");setConflict(false);setNoteInvalid(false);
+  }
+  function requestClose(origin:HTMLElement){
+    if(flight.current)return;
+    if(dirty){discardCommitted.current=false;discardTrigger.current=origin;setDecisionExit("close");}else close();
+  }
+  useEffect(()=>{
+    if(!dirty&&!busy)return;
+    function unload(event:BeforeUnloadEvent){event.preventDefault();event.returnValue="";}
+    function link(event:MouseEvent){
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+      const target=event.target.closest<HTMLAnchorElement>("a[href]");
+      if(!target||target.target&&target.target!=="_self"||target.hasAttribute("download")||target.getAttribute("href")?.startsWith("#"))return;
+      const url=new URL(target.href);
+      if(url.origin!==window.location.origin||url.href===window.location.href)return;
+      event.preventDefault();event.stopPropagation();
+      if(flight.current)return;
+      discardCommitted.current=false;discardTrigger.current=target;setDecisionExit({href:url.pathname+url.search+url.hash});
+    }
+    const stopHistory=guardHistoryExit((window as Window&{navigation?:EventTarget}).navigation,()=>{
+      if(flight.current)return;
+      discardCommitted.current=false;discardTrigger.current=decisionHeading.current;setDecisionExit("close");
+    });
+    window.addEventListener("beforeunload",unload);
+    document.addEventListener("click",link,true);
+    return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true);stopHistory();};
+  },[busy,dirty]);
   async function confirm(){
-    if(!choice||busy)return;
-    setBusy(true);setError("");
+    if(!selected||!mayConfirm||flight.current||selected.revision!==item.revision||!choiceAllowed(item,selected.choice))return;
+    const choice=selected.choice;
+    const expected={withdraw:"withdrawn",approve:"approved",reject:"rejected"}[choice];
+    flight.current=true;setBusy(true);setError("");setNoteInvalid(false);
     try{
       const path=`/enrollment-stops/${item.id}` as const;
       const reply=choice==="withdraw"?
-        await command(path,"PATCH",{action:"withdraw",revision:item.revision},enrollmentStop):
-        await command(`${path}/decision`,"POST",{decision:choice,note:note.trim()||undefined,revision:item.revision},enrollmentStop);
-      updated(text[reply.state]);
+        await command(path,"PATCH",{action:"withdraw",revision:selected.revision},enrollmentStop):
+        await command(`${path}/decision`,"POST",{decision:choice,note:note.trim()||undefined,revision:selected.revision},enrollmentStop);
+      if(!active.current)return;
+      if(reply.id!==item.id||reply.studentId!==item.studentId||reply.state!==expected||reply.revision<=selected.revision)
+        throw new Error("Stop decision receipt mismatch");
+      setSelected(undefined);setNote("");updated(text[reply.state]);
     }catch(problem){
-      if(problem instanceof ApiResponseError&&problem.status===409)updated(text.stale);
-      else setError(timetableError(locale,problem));
-    }finally{setBusy(false);}
+      if(!active.current)return;
+      if(problem instanceof ApiResponseError&&problem.status===409){setConflict(true);updated();}
+      else if(stopDenied(problem)){setDenied(true);setError(timetableError(locale,problem));updated();}
+      else if(problem instanceof ApiResponseError&&problem.fields?.note){
+        setNoteInvalid(true);setError(localizedError(locale,problem.fields.note));
+      }else setError(timetableError(locale,problem));
+    }finally{flight.current=false;if(active.current)setBusy(false);}
   }
+  if(!selected&&!item.canDecide&&!item.canWithdraw)return null;
   return <div className="auth-form guardian-stop-decision">
-    {error&&<p role="alert">{error}</p>}
-    {choice?<>
+    {issue&&<p id="stop-decision-issue" ref={decisionIssue} tabIndex={-1} role="alert">{issue}</p>}
+    {selected?<>
       <ActiveTask/>
-      <h3>{text[choice]}</h3>
-      {choice!=="withdraw"&&<label>{text.note}<textarea value={note} onChange={(event)=>setNote(event.target.value)} maxLength={800}/></label>}
+      <h3 ref={decisionHeading} tabIndex={-1}>{text[selected.choice]}</h3>
+      {selected.choice!=="withdraw"&&<label>{text.note}<NativeMultiline id="stop-decision-note" value={note}
+        aria-invalid={noteInvalid||undefined} aria-describedby={noteInvalid?"stop-decision-issue":undefined}
+        disabled={busy||!mayConfirm} onChange={(event)=>{setNote(event.target.value);setNoteInvalid(false);setError("");}} maxLength={800}/></label>}
       <NativeActionGroup>
-        <NativeButton variant="primary" busy={busy} busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} onClick={()=>void confirm()}>{text.confirm}</NativeButton>
-        <NativeButton disabled={busy} onClick={()=>setChoice(undefined)}>{text.edit}</NativeButton>
+        <NativeButton variant={selected.choice==="approve"?"primary":"destructive"} busy={busy} disabled={!mayConfirm}
+          busyLabel={text.loading} onClick={()=>void confirm()}>{text.confirm}</NativeButton>
+        <NativeButton disabled={busy} onClick={event=>requestClose(event.currentTarget)}>{conflict||changed?text.back:text.edit}</NativeButton>
       </NativeActionGroup>
-    </>:<div className="header-actions">
-      {item.canWithdraw&&<button type="button" className="plain-button" onClick={()=>setChoice("withdraw")}>{text.withdraw}</button>}
-      {item.canDecide&&<><button type="button" className="primary-button" onClick={()=>setChoice("approve")}>{text.approve}</button>
-        <button type="button" className="plain-button" onClick={()=>setChoice("reject")}>{text.reject}</button></>}
-    </div>}
+    </>:<NativeActionGroup>
+      {item.canWithdraw&&<NativeButton disabled={!startEnabled} onClick={event=>begin("withdraw",event.currentTarget)}>{text.withdraw}</NativeButton>}
+      {item.canDecide&&<><NativeButton variant="primary" disabled={!startEnabled} onClick={event=>begin("approve",event.currentTarget)}>{text.approve}</NativeButton>
+        <NativeButton disabled={!startEnabled} onClick={event=>begin("reject",event.currentTarget)}>{text.reject}</NativeButton></>}
+    </NativeActionGroup>}
+    <NativeOverlay open={!!decisionExit} trigger={discardTrigger} onDismiss={()=>setDecisionExit(undefined)}
+      shouldRestoreFocus={()=>!discardCommitted.current} className={css.paymentDiscardConfirmation} aria-label={text.discardEdit}>
+      <h2>{text.discardEdit}</h2>
+      <NativeActionGroup>
+        <NativeButton autoFocus onClick={()=>setDecisionExit(undefined)}>{text.keepEditing}</NativeButton>
+        <NativeButton variant="destructive" onClick={()=>{
+          const exit=decisionExit;
+          if(!exit||flight.current)return;
+          discardCommitted.current=true;setDecisionExit(undefined);
+          if(exit==="close")close();else router.push(exit.href);
+        }}>{text.discardChanges}</NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
   </div>;
 }

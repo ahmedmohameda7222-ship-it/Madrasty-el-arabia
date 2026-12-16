@@ -6,7 +6,7 @@ import {useSearchParams} from "next/navigation";
 import {billingMonth,type Locale} from "@madrasty/contracts";
 import css from "./FinanceWorkspace.module.css";
 
-export function FinanceNavigation({locale,section,read,post,issue,bank}:{locale:Locale;section:"overview"|"invoices"|"cash"|"settings";read:boolean;post:boolean;issue:boolean;bank:boolean}){
+export function FinanceNavigation({locale,section,read,post,issue,bank,subsection=false}:{locale:Locale;section:"overview"|"invoices"|"cash"|"settings";read:boolean;post:boolean;issue:boolean;bank:boolean;subsection?:boolean}){
   const ar=locale==="ar",root=`/${locale}/school/more`,params=useSearchParams();
   const mode=useScreenMode();
   if(mode!=="browse"&&mode!=="root")return null;
@@ -15,7 +15,7 @@ export function FinanceNavigation({locale,section,read,post,issue,bank}:{locale:
   return <nav className={css.financeNav} aria-label={ar?"الحسابات":"Buchhaltung"}>
     {(read||post)&&<Link aria-current={section==="overview"?"page":undefined} href={root+"/finance-reports"+month}>{section==="overview"&&<Icon name="check"/>}{ar?"نظرة عامة":"Übersicht"}</Link>}
     {(read||post||issue)&&<Link aria-current={section==="invoices"?"page":undefined} href={root+"/invoices"+month}>{section==="invoices"&&<Icon name="check"/>}{ar?"الفواتير":"Rechnungen"}</Link>}
-    {(read||post)&&<Link aria-current={section==="cash"?"page":undefined} href={root+"/receipts?view=cashbook"+(period?"&month="+period:"")}>{section==="cash"&&<Icon name="check"/>}{ar?"الخزنة والبنك":"Kasse & Bank"}</Link>}
+    {(read||post)&&<Link aria-current={section==="cash"?(subsection?"location":"page"):undefined} href={root+"/receipts?view=cashbook"+(period?"&month="+period:"")}>{section==="cash"&&<Icon name="check"/>}{ar?"الخزنة والبنك":"Kasse & Bank"}</Link>}
     {(issue||bank)&&<Link className={css.settingsNav} style={section==="settings"?{boxShadow:"inset 0 -2px currentColor"}:undefined} aria-current={section==="settings"?"page":undefined} href={root+"/fee-settings"} aria-label={ar?"إعدادات الحسابات":"Buchhaltungseinstellungen"} title={ar?"إعدادات الحسابات":"Buchhaltungseinstellungen"}><Icon name="settings"/></Link>}
   </nav>;
 }
@@ -34,5 +34,14 @@ export function ParentFinanceTabs({locale,section,student,period}:{locale:Locale
   return <nav className={css.financeNav} aria-label={ar?"الرسوم والمدفوعات":"Finanzen"}>
     <Link aria-current={section==="overview"?"page":undefined} href={root+"/finance-reports"+suffix}>{section==="overview"&&<Icon name="check"/>}{ar?"نظرة عامة":"Übersicht"}</Link>
     <Link aria-current={section==="invoices"?"page":undefined} href={root+"/invoices"+suffix}>{section==="invoices"&&<Icon name="check"/>}{ar?"الفواتير":"Rechnungen"}</Link>
+  </nav>;
+}
+
+export function CashBrowseTabs({locale,cash}:{locale:Locale;cash:boolean}){
+  const mode=useScreenMode(),root=`/${locale}/school/more/receipts`,ar=locale==="ar";
+  if(mode!=="browse"&&mode!=="root")return null;
+  return <nav className={css.tabs} aria-label={ar?"الخزنة والبنك":"Kasse & Bank"}>
+    <Link className="plain-button" aria-current={!cash?"page":undefined} href={root}>{ar?"سجل المدفوعات":"Zahlungsverlauf"}</Link>
+    <Link className="plain-button" aria-current={cash?"page":undefined} href={root+"?view=cashbook"}>{ar?"الخزنة":"Kasse"}</Link>
   </nav>;
 }

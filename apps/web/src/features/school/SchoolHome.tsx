@@ -1,22 +1,23 @@
 "use client";
 
 import { AsyncRegion } from "@/ui/AsyncSurface";
-import Link from "next/link";
-import { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
-  childSummarySchema, teachingViewSchema, timetableTodaySchema, type Locale,
+  childSummarySchema, schoolDateSchema, teachingViewSchema, timetableTodaySchema, type Locale,
 } from "@madrasty/contracts";
 import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
 import { SchoolRefreshRevision } from "@/ui/PullToRefresh";
-import { AsyncSurface } from "@/ui/AsyncSurface";
+import { AsyncSurface, type AsyncState } from "@/ui/AsyncSurface";
 import { RoleHero } from "@/ui/RoleHero";
+import { SchoolLink } from "@/ui/SchoolLink";
+import { ApiResponseError, requestApi } from "@/api/client";
 import { GuardianChildMenu } from "./GuardianChildMenu";
 import { HomeUpdates } from "../comms/HomeUpdates";
 import { NotificationOnboarding } from "../comms/NotificationCenter";
 import { Icon } from "@/ui/Icon";
 import { AdminWork } from "./WorkQueues";
 import { collectChildPages } from "./child-list";
-import { minutes, TimetableRead, useTimetableRead } from "./timetable/shared";
+import { minutes, TimetableRead, timetableError, useTimetableRead } from "./timetable/shared";
 
 const copy={
   ar:{today:"دروس اليوم",schedule:"افتح الجدول",attendance:"افتح الحضور",assignments:"تكليفاتي الحالية",
@@ -50,80 +51,208 @@ function useHomeRefresh(){
   return refresh + workspaceRefresh;
 }
 
-function TeacherHome({locale}:{locale:Locale}){
-  const text=copy[locale], refresh=useHomeRefresh(), base=`/${locale}/school`;
-  const assignments=useTimetableRead("/me/teaching",myTeaching,refresh,undefined,true);
+type TeacherAssignment=ReturnType<typeof teachingViewSchema.parse>;
+type TodayProjection=ReturnType<typeof timetableTodaySchema.parse>;
+type TeacherAssignments={rows:TeacherAssignment[];onSchoolDayChange:()=>void};
 
+function teacherMayOpenAttendance(row:TeacherAssignment,day?:string){
+  return row.kind==="primary"&&!row.revoked
+    &&row.capabilities.some(capability=>capability==="attendance.read"||capability==="attendance.mark"||capability==="attendance.approve")
+    &&(!day||row.from<=day&&day<row.untilExclusive);
+}
+
+function validateHomeToday(projected:TodayProjection){
+  if((projected.date===null&&projected.slots.length>0)
+    ||projected.slots.some(row=>row.date!==projected.date)
+    ||new Set(projected.slots.map(row=>row.id)).size!==projected.slots.length){
+    throw new ApiResponseError(400,"unavailable","error.unavailable");
+  }
+  return projected;
+}
+
+function readSchoolHomeClock(timezone:string,now:number){
+  try{
+    const parts=new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit",
+      hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
+    const take=(type:Intl.DateTimeFormatPartTypes)=>parts.find(part=>part.type===type)?.value;
+    const day=`${take("year")}-${take("month")}-${take("day")}`;
+    const hour=Number(take("hour")),minute=Number(take("minute"));
+    if(schoolDateSchema.safeParse(day).success&&Number.isInteger(hour)&&hour>=0&&hour<24&&Number.isInteger(minute)&&minute>=0&&minute<60)
+      return {day,minutes:hour*60+minute,timezone};
+  }catch{/* A malformed zone cannot define a fake next lesson. */}
+  return undefined;
+}
+
+function TeacherHome({locale}:{locale:Locale}){
+  const text=copy[locale],scope=useAccountScope(),base=`/${locale}/school`;
+  const [dayRevision,setDayRevision]=useState(0);
+  const refresh=useHomeRefresh()+dayRevision;
+  const onSchoolDayChange=useCallback(()=>setDayRevision(value=>value+1),[]);
+  const load=useCallback(async(path:`/${string}`,read:(path:`/${string}`)=>ReturnType<typeof requestApi<TeacherAssignment[]>>)=>{
+    const {data}=await read(path);
+    if(data.some(row=>row.revoked||row.from>=row.untilExclusive)||new Set(data.map(row=>row.id)).size!==data.length)
+      throw new ApiResponseError(400,"unavailable","error.unavailable");
+    return data;
+  },[]);
+  const assignments=useTimetableRead(scope.persona==="teacher"?"/me/teaching":null,myTeaching,refresh,load,true);
+  const current=assignments.value?.readRevision===refresh&&!assignments.pending&&!assignments.value?.error&&scope.persona==="teacher";
+  if(scope.persona!=="teacher")return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
   return <>
-    <TodayLessons locale={locale} refresh={refresh} attendanceClasses={assignments.value?.data
-      ?.filter(item=>item.kind==="primary").map(item=>item.classId) ?? []} />
-    <AsyncRegion shape="directory"><TimetableRead locale={locale} result={assignments}>{(rows)=><section className="auth-card teacher-home-section">
+    <TodayLessons locale={locale} refresh={refresh} teacherAssignments={{rows:current?assignments.value?.data??[]:[],onSchoolDayChange}}/>
+    <AsyncRegion shape="directory"><TimetableRead locale={locale} result={assignments} showRefresh>{rows=><section className="teacher-home-section">
       <h2>{text.assignments}</h2>
-      {rows.length===0&&<p>{text.noAssignment}</p>}
-      <ul className="group-list">{rows.map((row)=><li key={row.id}>
-        <Link className="group-row teacher-home-assignment" href={row.kind==="primary"?`${base}/attendance?class=${row.classId}`:`${base}/more/timetable`}>
-          <Icon name={row.kind === "primary" ? "attendance" : "calendar"} />
-          <span><bdi>{locale==="ar"?row.classNameAr:row.classNameDe}</bdi>
-            <small>{row.substitute?text.substitute:text.teacher}</small></span>
-          <Icon name="chevron" />
-        </Link>
-      </li>)}</ul>
+      {rows.length===0&&current?<AsyncSurface locale={locale} state={{kind:"empty",message:text.noAssignment}}/>:null}
+      {rows.length>0?<ul className="group-list">{rows.map(row=>{
+        const reviewable=teacherMayOpenAttendance(row);
+        const content=<><Icon name={reviewable?"attendance":"calendar"}/>
+          <span dir="auto"><bdi>{locale==="ar"?row.classNameAr:row.classNameDe}</bdi>
+            <small>{row.substitute?text.substitute:text.teacher}</small></span>{current?<Icon name="chevron"/>:null}</>;
+        return <li key={row.id}>{current?<SchoolLink id={`teacher-home-assignment-${row.id}`} className="group-row teacher-home-assignment"
+          href={reviewable?`${base}/attendance?class=${row.classId}`:`${base}/more/timetable`}>{content}</SchoolLink>
+          :<div className="group-row teacher-home-assignment" aria-disabled="true">{content}</div>}</li>;
+      })}</ul>:null}
     </section>}</TimetableRead></AsyncRegion>
-    <HomeUpdates locale={locale} refresh={refresh}/>
+    <HomeUpdates locale={locale} refresh={refresh} showReadStates/>
   </>;
 }
 
+type GuardianHomeChild=ReturnType<typeof childSummarySchema.parse>;
+
+function selectGuardianHomeChild(rows:GuardianHomeChild[]|undefined,requested:string|undefined,confirmed:string|undefined,current:boolean){
+  if(!rows)return {status:"pending"} as const;
+  if(current){
+    const child=requested===undefined?rows[0]:rows.find(row=>row.id===requested);
+    if(child)return {status:"ready",child} as const;
+    return requested!==undefined?{status:"refused"} as const:{status:"empty"} as const;
+  }
+  const child=confirmed&&(requested===undefined||requested===confirmed)?rows.find(row=>row.id===confirmed):undefined;
+  return child?{status:"readOnly",child} as const:{status:"pending"} as const;
+}
+
 function GuardianHome({locale}:{locale:Locale}){
-  const text=copy[locale],refresh=useHomeRefresh(),base=`/${locale}/school`;
-  const { ready, childId, rememberChild } = useGuardianSelection();
-  const children=useTimetableRead("/me/children?limit=100",myChildren,refresh,collectChildPages,true);
-  const authorized = children.value?.error ? undefined : children.value?.data;
-  const selected = authorized?.find(row => row.id === childId) ?? authorized?.[0];
-  useEffect(() => {
-    if (ready && authorized && childId !== selected?.id) rememberChild(selected?.id);
-  }, [ready, authorized, childId, selected?.id, rememberChild]);
-  if (!ready) return <AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"home"}}/>;
-  return <AsyncRegion shape="home"><TimetableRead locale={locale} result={children}>{(rows)=>{
-    const child=rows.find(row=>row.id===childId)??rows[0];
-    if(!child)return <AsyncSurface locale={locale} state={{kind:"empty"}}/>;
+  const text=copy[locale],base=`/${locale}/school`,actor=useAccountScope();
+  const baseRefresh=useHomeRefresh();
+  const [reload,setReload]=useState(0);
+  const refresh=baseRefresh+reload;
+  const retry=useCallback(()=>setReload(value=>value+1),[]);
+  const {ready,childId,rememberChild}=useGuardianSelection();
+  const children=useTimetableRead(actor.persona==="guardian"?"/me/children?limit=100":null,myChildren,refresh,collectChildPages,true);
+  const rows=children.value?.data;
+  const error=children.value?.error;
+  const denied=actor.persona!=="guardian"||error instanceof ApiResponseError&&[401,403,404].includes(error.status);
+  const pending=children.pending||!!children.value&&children.value.readRevision!==refresh;
+  const current=ready&&!denied&&!error&&!pending&&children.value?.readRevision===refresh&&!!rows;
+  const confirmedChild=useRef<string|undefined>(undefined);
+  const shown=selectGuardianHomeChild(rows,childId,confirmedChild.current,current);
+  const confirmedChoice=shown.status==="ready"?shown.child.id:undefined;
+  useEffect(()=>{
+    if(denied||current&&!confirmedChoice){confirmedChild.current=undefined;return;}
+    if(confirmedChoice){
+      confirmedChild.current=confirmedChoice;
+      if(childId===undefined)rememberChild(confirmedChoice);
+    }
+  },[childId,confirmedChoice,current,denied,rememberChild]);
+  function choose(id:string){
+    if(current&&rows?.some(child=>child.id===id))rememberChild(id);
+  }
+  function visibleSelected(){
+    if(shown.status==="refused")return <section className="guardian-home-recovery">
+      <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>
+      {current&&rows?.length?<GuardianChildMenu locale={locale} choices={rows??[]} onSelect={choose}/>:null}
+    </section>;
+    if(shown.status==="empty")return <AsyncSurface locale={locale} state={{kind:"empty"}}/>;
+    if(shown.status!=="ready"&&shown.status!=="readOnly")return null;
+    const child=shown.child;
+    const readOnly=shown.status==="readOnly";
     const classroom=child.currentClass&&(locale==="ar"?child.currentClass.nameAr:child.currentClass.nameDe);
     return <>
       <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
-        titleContent={<GuardianChildMenu locale={locale} choices={rows} selected={child} onSelect={rememberChild}/>}
-        action={{href:`${base}/children?child=${child.id}`,label:text.profile}} />
-      <HomeUpdates locale={locale} refresh={refresh}/>
+        titleContent={<GuardianChildMenu locale={locale} choices={rows??[]} selected={child} onSelect={choose} enabled={!readOnly}/>}
+        action={{href:`${base}/children?child=${encodeURIComponent(child.id)}`,label:text.profile,disabled:readOnly}}/>
+      <HomeUpdates locale={locale} refresh={refresh} readOnly={readOnly} showReadStates/>
       <section aria-label={`${text.today} · ${child.displayName}`}>
-        <TodayLessons key={child.id} locale={locale} refresh={refresh} child={child.id}/>
+        <TodayLessons key={child.id} locale={locale} refresh={refresh} child={child.id} guardianFresh={!readOnly} guardianOnSchoolDayChange={retry}/>
       </section>
     </>;
-  }}</TimetableRead></AsyncRegion>;
+  }
+  const content=visibleSelected();
+  const offline=typeof navigator!=="undefined"&&navigator.onLine===false;
+  const state:AsyncState=denied?{kind:"forbidden"}
+    :!ready?{kind:"initialLoading",shape:"home"}
+    :pending?content?{kind:"refreshing",content,lastConfirmed:children.value?.confirmedAt}:{kind:"initialLoading",shape:"home"}
+    :error?content&&children.value?.confirmedAt?{kind:"stale",content,lastConfirmed:children.value.confirmedAt,retry}
+      :{kind:offline?"offline":"error",retry,message:offline?undefined:timetableError(locale,error)}
+    :rows?{kind:"ready",content}:{kind:"initialLoading",shape:"home"};
+  return <AsyncRegion shape="home"><AsyncSurface locale={locale} state={state}/></AsyncRegion>;
 }
 
-function TodayLessons({locale,refresh,child,attendanceClasses}:{locale:Locale;refresh:number;child?:string;attendanceClasses?:string[]}){
-  const text=copy[locale], suffix=child?`?child=${child}`:"";
-  const result=useTimetableRead(`/school/timetable?view=today${child?`&childId=${child}`:""}`,timetableTodaySchema,refresh,undefined,true);
-  return <AsyncRegion shape="calendar"><TimetableRead locale={locale} result={result}>{(week)=>{
+function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=true,guardianOnSchoolDayChange}:{
+  locale:Locale;refresh:number;child?:string;teacherAssignments?:TeacherAssignments;guardianFresh?:boolean;guardianOnSchoolDayChange?:()=>void;
+}){
+  const text=copy[locale],suffix=child?`?child=${child}`:"",scope=useAccountScope();
+  const teacher=teacherAssignments!==undefined;
+  const invalidActor=teacher?scope.persona!=="teacher"||!!child:scope.persona!=="guardian"||!child;
+  const path=invalidActor?null:`/school/timetable?view=today${child?`&childId=${encodeURIComponent(child)}`:""}` as const;
+  const load=useCallback(async(path:`/${string}`,read:(path:`/${string}`)=>ReturnType<typeof requestApi<TodayProjection>>)=>{
+    const {data}=await read(path);
+    return validateHomeToday(data);
+  },[]);
+  const result=useTimetableRead(path,timetableTodaySchema,refresh,load,true,guardianFresh===false);
+  const zone=result.value?.data?.timezone;
+  const onSchoolDayChange=teacherAssignments?.onSchoolDayChange??guardianOnSchoolDayChange;
+  const verifiedDay=result.value?.data?.date;
+  const [clock,setClock]=useState<ReturnType<typeof readSchoolHomeClock>>();
+  const lastDayRefresh=useRef<string|undefined>(undefined);
+  useEffect(()=>{
+    if(!zone)return;
+    const update=()=>setClock(readSchoolHomeClock(zone,Date.now()));
+    update();
+    const interval=window.setInterval(update,30_000);
+    window.addEventListener("focus",update);
+    return ()=>{window.clearInterval(interval);window.removeEventListener("focus",update);};
+  },[zone]);
+  useEffect(()=>{
+    if(!onSchoolDayChange||guardianFresh===false||!zone||!clock||clock.timezone!==zone||!verifiedDay||clock.day===verifiedDay)return;
+    const key=JSON.stringify([scope.accountId,scope.sessionId,scope.persona,zone,clock.day]);
+    if(lastDayRefresh.current===key)return;
+    lastDayRefresh.current=key;
+    onSchoolDayChange();
+  },[onSchoolDayChange,guardianFresh,zone,clock,verifiedDay,scope.accountId,scope.sessionId,scope.persona]);
+  const current=guardianFresh&&!invalidActor&&result.value?.readRevision===refresh&&!result.pending&&!result.value?.error;
+  if(invalidActor)return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
+  return <AsyncRegion shape="calendar"><TimetableRead locale={locale} result={result} showRefresh={teacher||!!child}>{week=>{
     const day=week.date;
     if(!day||!week.timezone)return <p>{locale==="ar"?"هيظهر الجدول بعد ما إدارة المدرسة تكمّل الإعدادات.":"Der Stundenplan erscheint nach der Schuleinrichtung."}</p>;
     const lessons=week.slots.filter((row)=>row.date===day&&row.teaching).sort((a,b)=>a.start-b.start);
-    const time = new Intl.DateTimeFormat("en-GB",{timeZone:week.timezone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
-    const [hours, minute] = time.split(":").map(Number);
-    const next = attendanceClasses && lessons.find(row => row.start >= hours * 60 + minute);
+    const next=teacher&&clock&&clock.timezone===week.timezone&&clock.day===day?lessons.find(row=>row.start>=clock.minutes):undefined;
+    const attendanceRoute=next&&teacherAssignments?.rows.some(row=>row.classId===next.classId&&teacherMayOpenAttendance(row,day));
+    const schoolDate=new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
+    const scheduleHref=`/${locale}/school/more/timetable${suffix}`;
     return <>
-    {next && <RoleHero persona="teacher" title={text.next}
-      detail={`${minutes(next.start)} · ${locale==="ar"?next.classNameAr:next.classNameDe} · ${locale==="ar"?next.subjectNameAr:next.subjectNameDe}`}
-      action={attendanceClasses?.includes(next.classId)
-        ? {href:`/${locale}/school/attendance?class=${next.classId}&date=${day}`,label:text.attendance}
-        : {href:`/${locale}/school/more/timetable`,label:text.schedule}} />}
-    <section className={child ? "auth-card guardian-home-day" : "auth-card teacher-home-section"}>
-      <h2>{text.today}</h2>
-      {lessons.length ? <ul className="group-list">{lessons.map((row)=><li className="timetable-session" key={row.id}>
-        <bdi dir="ltr">{minutes(row.start)} – {minutes(row.end)}</bdi>
-        <bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
-        <small><bdi>{child?[row.teacherName,locale==="ar"?row.roomNameAr:row.roomNameDe].filter(Boolean).join(" · "):`${row.classCode} · ${row.roomCode}`}</bdi></small>
-        {row.substitute&&<small>{text.substitute}</small>}
-      </li>)}</ul> : <p>{text.noLessons}</p>}
-      <Link className="plain-button" href={`/${locale}/school/more/timetable${suffix}`}>{text.schedule}</Link>
-    </section></>;
+      {next?<RoleHero persona="teacher" title={text.next}
+        detail={`⁦${minutes(next.start)}⁩ · ${locale==="ar"?next.classNameAr:next.classNameDe} · ${locale==="ar"?next.subjectNameAr:next.subjectNameDe}`}
+        action={attendanceRoute?{href:`/${locale}/school/attendance?class=${next.classId}&date=${day}`,label:text.attendance,disabled:!current}
+          :{href:scheduleHref,label:text.schedule,disabled:!current}}/>:null}
+      <section className={child?"auth-card guardian-home-day":"teacher-home-section"}>
+        <h2>{text.today}</h2>
+        {teacher||child?<time className="home-lesson-date" dateTime={day}>{schoolDate}</time>:null}
+        {lessons.length?<ul className="group-list">{lessons.map(row=>{
+          if(child)return <li className="timetable-session" key={row.id}>
+            <bdi dir="ltr">{minutes(row.start)} – {minutes(row.end)}</bdi>
+            <bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
+            <small><bdi>{[row.teacherName,locale==="ar"?row.roomNameAr:row.roomNameDe].filter(Boolean).join(" · ")}</bdi></small>
+            {row.substitute&&<small>{text.substitute}</small>}
+          </li>;
+          return <li className="teacher-home-lesson" key={row.id}>
+            <bdi dir="ltr" className="confirmed-number">{minutes(row.start)} – {minutes(row.end)}</bdi>
+            <span><bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
+              <small><bdi>{[locale==="ar"?row.classNameAr:row.classNameDe,locale==="ar"?row.roomNameAr:row.roomNameDe,row.roomCode].filter(Boolean).join(" · ")}</bdi></small>
+              {row.substitute?<small>{text.substitute}</small>:null}
+            </span>
+          </li>;
+        })}</ul>:current?<AsyncSurface locale={locale} state={{kind:"empty",message:text.noLessons}}/>:null}
+        {current?<SchoolLink className="plain-button" href={scheduleHref}>{text.schedule}</SchoolLink>
+          :<span className="plain-button" aria-disabled="true">{text.schedule}</span>}
+      </section></>;
   }}</TimetableRead></AsyncRegion>;
 }

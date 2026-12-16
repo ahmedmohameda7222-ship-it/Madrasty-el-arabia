@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, type DialogHTMLAttributes, type Ref, type RefObject } from "react";
-import { gestureAxis, recentGestureSamples, releaseHorizontal, type GestureSample } from "./NativeMotion";
+import { gestureAxis, recentGestureSamples, sheetRelease, type GestureSample, type SheetDetent } from "./NativeMotion";
 
 const sheetGestureVerified=process.env.NEXT_PUBLIC_MADRASTY_G6_COMPACT_NAV==="verified";
 const sheetMotionVerified=process.env.NEXT_PUBLIC_MADRASTY_G3_MOTION==="verified";
@@ -39,7 +39,7 @@ type NativeOverlayProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, "open" |
   restoreFallback?: boolean;
   dismissOutside?: boolean;
   /** Opt-in only for an existing clean, dismissible sheet. All content is essential. */
-  sheet?: { closeLabel: string; blocked: boolean };
+  sheet?: { closeLabel: string; blocked: boolean; scrollChoices?: boolean };
 };
 
 export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldRestoreFocus, restoreFallback, dismissOutside, sheet, children, onClick, ...props }: NativeOverlayProps) {
@@ -47,7 +47,7 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldR
   const sheetBlocked=useRef(false); sheetBlocked.current=!!sheet?.blocked;
   const dismiss=useRef(onDismiss); dismiss.current=onDismiss;
   const restoreFocus=useRef(shouldRestoreFocus); restoreFocus.current=shouldRestoreFocus;
-  const sheetEnabled=!!sheet;
+  const sheetEnabled=!!sheet, scrollChoices=!!sheet?.scrollChoices;
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!open || !dialog) return;
@@ -80,30 +80,66 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldR
     if(!open||!sheetEnabled||!current)return;
     const dialog=current;
     const viewport=window.visualViewport;
-    type Drag={id:number;x:number;y:number;height:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[];distance:number};
+    type Drag={id:number;x:number;y:number;height:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[];distance:number;detent:SheetDetent;fromHandle:boolean};
     let drag:Drag|undefined;
-    let suppressClick=false;
+    let suppressClick=false, mediumAvailable=false, expandedDistinct=false, detentGap=0;
+    let settled:SheetDetent|undefined, settleFrame:number|undefined;
+    function show(detent:SheetDetent){dialog.dataset.sheetDetent=detent;}
     function reset(){
+      if(settleFrame!==undefined){cancelAnimationFrame(settleFrame);settleFrame=undefined;}
       drag=undefined;
       dialog.removeAttribute("data-sheet-dragging");
       dialog.style.removeProperty("--sheet-drag-offset");
+      if(settled)show(settled);
     }
+    function settleSheet(next:SheetDetent){
+      const fromTop=dialog.getBoundingClientRect().top;
+      settled=next;
+      reset();
+      if(!sheetMotionVerified||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+      dialog.setAttribute("data-sheet-dragging","");
+      const offset=fromTop-dialog.getBoundingClientRect().top;
+      if(Math.abs(offset)<1){dialog.removeAttribute("data-sheet-dragging");return;}
+      dialog.style.setProperty("--sheet-drag-offset",`${offset}px`);
+      // Resolve the compensated position before enabling the optional transform transition.
+      dialog.getBoundingClientRect();
+      settleFrame=requestAnimationFrame(()=>{
+        settleFrame=undefined;
+        dialog.removeAttribute("data-sheet-dragging");
+        dialog.style.removeProperty("--sheet-drag-offset");
+      });
+    }
+    function cancelDrag(){if(drag)reset();}
     function measure(){
       reset();
       dialog.style.setProperty("--sheet-viewport-height",`${viewport?.height??window.innerHeight}px`);
       dialog.style.setProperty("--sheet-viewport-bottom",`${Math.max(0,window.innerHeight-(viewport?.offsetTop??0)-(viewport?.height??window.innerHeight))}px`);
-      dialog.dataset.sheetDetent = "medium";
-      if(dialog.scrollHeight > dialog.clientHeight + 1)dialog.dataset.sheetDetent = "expanded";
+      const previousScroll=dialog.scrollTop;
+      dialog.scrollTop=0;
+      show("medium");
+      const mediumHeight=dialog.getBoundingClientRect().height;
+      const paddingEnd=Number.parseFloat(getComputedStyle(dialog).paddingBottom)||0;
+      const viewportTop=dialog.getBoundingClientRect().top;
+      const essentials=scrollChoices?dialog.querySelectorAll<HTMLElement>("[data-sheet-essential]"):[];
+      const essentialsFit=essentials.length>0&&Array.from(essentials).every(node=>
+        node.getBoundingClientRect().bottom-viewportTop+paddingEnd<=mediumHeight+1);
+      mediumAvailable=dialog.scrollHeight<=dialog.clientHeight+1||essentialsFit;
+      show("expanded");
+      detentGap=Math.max(0,dialog.getBoundingClientRect().height-mediumHeight);
+      expandedDistinct=detentGap>1;
+      settled=mediumAvailable&&(settled!=="expanded"||!expandedDistinct)?"medium":"expanded";
+      show(settled);
+      dialog.scrollTop=previousScroll;
     }
     const blocked=()=>sheetBlocked.current||!dialog.matches(":modal")||
       !!document.querySelector("dialog:modal dialog:modal")||!!(viewport&&viewport.scale!==1);
     function begin(id:number,x:number,y:number,time:number,target:EventTarget|null){
       reset();suppressClick=false;
-      if(!sheetGestureVerified||blocked()||dialog.scrollTop > 1||!(target instanceof Element))return;
+      if(!sheetGestureVerified||blocked()||dialog.scrollTop > 1||!(target instanceof Element)||!settled)return;
       const handle=target.closest(".native-sheet-handle");
       // Do not steal input, selection, links or the normal scroll of long content.
       if(!handle&&target.closest("button,a,input,select,textarea,label,summary,[contenteditable],[role=button]"))return;
-      drag={id,x,y,height:dialog.getBoundingClientRect().height,samples:[{x:y,time}],distance:0};
+      drag={id,x,y,height:dialog.getBoundingClientRect().height,samples:[{x:y,time}],distance:0,detent:settled,fromHandle:!!handle};
     }
     function move(id:number,x:number,y:number,time:number,event:Event){
       if(!drag||drag.id!==id)return;
@@ -111,26 +147,36 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldR
       const dy=y-drag.y;
       drag.axis??=gestureAxis(x-drag.x,dy);
       if(drag.axis==="horizontal"){suppressClick=true;reset();return;}
-      if(drag.axis==="vertical"&&dy<0&&drag.distance===0){suppressClick=true;reset();return;}
+      const contentScrolls=dialog.scrollHeight>dialog.clientHeight+1;
+      if(drag.axis==="vertical"&&dy<0&&drag.distance===0&&
+        (drag.detent!=="medium"||!expandedDistinct||!drag.fromHandle&&contentScrolls)){
+        if(drag.fromHandle)suppressClick=true;
+        reset();return;
+      }
       if(drag.axis!=="vertical")return;
-      if(!event.cancelable){reset();return;}
+      if(!event.cancelable){if(drag.fromHandle)suppressClick=true;reset();return;}
       event.preventDefault();
       drag.samples=recentGestureSamples(drag.samples,{x:y,time});
-      drag.distance=Math.min(drag.height,Math.max(0,dy));
+      drag.distance=Math.max(-detentGap,Math.min(drag.height,dy));
       suppressClick=true;
       dialog.setAttribute("data-sheet-dragging","");
-      dialog.style.setProperty("--sheet-drag-offset",`${drag.distance}px`);
+      const expanding=drag.detent==="medium"&&drag.distance<0;
+      show(expanding?"expanded":drag.detent);
+      dialog.style.setProperty("--sheet-drag-offset",`${expanding?detentGap+drag.distance:Math.max(0,drag.distance)}px`);
     }
     function finish(id:number,y:number,time:number){
       if(!drag||drag.id!==id){reset();return;}
       const distance=y-drag.y;
       const samples=recentGestureSamples(drag.samples,{x:y,time});
-      const close=drag.axis==="vertical"&&distance>0&&!blocked()&&dialog.scrollTop<=1&&
-        releaseHorizontal(distance,samples,drag.height*.25,10);
-      reset();
-      // Medium and expanded are content-fit alternatives for this essential-only sheet.
-      // Expanded is selected only when medium cannot contain the actual content.
-      if(close)dismiss.current();
+      const next=drag.axis==="vertical"&&!blocked()&&dialog.scrollTop<=1?
+        sheetRelease(drag.detent,distance,drag.height,samples,mediumAvailable,expandedDistinct):drag.detent;
+      if(next==="dismiss"){reset();dismiss.current();}else settleSheet(next);
+    }
+    function keyboard(event:KeyboardEvent){
+      if(blocked()||event.defaultPrevented||!(event.target instanceof Element)||!event.target.closest(".native-sheet-handle"))return;
+      const next=event.key==="ArrowUp"&&settled==="medium"&&expandedDistinct?"expanded":
+        event.key==="ArrowDown"&&settled==="expanded"&&mediumAvailable&&dialog.scrollTop<=1?"medium":undefined;
+      if(next){event.preventDefault();settleSheet(next);}
     }
     function pointerDown(event:PointerEvent){
       if(!event.isPrimary){reset();return;}
@@ -171,26 +217,28 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldR
     dialog.addEventListener("pointermove",pointerMove);
     dialog.addEventListener("pointerup",pointerUp);
     dialog.addEventListener("pointercancel",reset);
-    dialog.addEventListener("lostpointercapture",reset);
+    dialog.addEventListener("lostpointercapture",cancelDrag);
     dialog.addEventListener("touchstart",touchStart,{passive:true});
     dialog.addEventListener("touchmove",touchMove,{passive:false});
     dialog.addEventListener("touchend",touchEnd);
     dialog.addEventListener("touchcancel",reset);
     dialog.addEventListener("click",cancelClick,true);
     dialog.addEventListener("scroll",scroll,{passive:true});
+    dialog.addEventListener("keydown",keyboard);
     return()=>{
       reset();observer?.disconnect();
       viewport?.removeEventListener("resize",measure);viewport?.removeEventListener("scroll",measure);
       window.removeEventListener("resize",measure);window.removeEventListener("blur",reset);
       dialog.removeEventListener("pointerdown",pointerDown);dialog.removeEventListener("pointermove",pointerMove);dialog.removeEventListener("pointerup",pointerUp);
-      dialog.removeEventListener("pointercancel",reset);dialog.removeEventListener("lostpointercapture",reset);
+      dialog.removeEventListener("pointercancel",reset);dialog.removeEventListener("lostpointercapture",cancelDrag);
       dialog.removeEventListener("touchstart",touchStart);dialog.removeEventListener("touchmove",touchMove);dialog.removeEventListener("touchend",touchEnd);dialog.removeEventListener("touchcancel",reset);
-      dialog.removeEventListener("click",cancelClick,true);dialog.removeEventListener("scroll",scroll);
+      dialog.removeEventListener("click",cancelClick,true);dialog.removeEventListener("scroll",scroll);dialog.removeEventListener("keydown",keyboard);
       dialog.style.removeProperty("--sheet-viewport-height");dialog.style.removeProperty("--sheet-viewport-bottom");
       delete dialog.dataset.sheetDetent;
     };
-  },[open,sheetEnabled,sheet?.blocked]);
+  },[open,sheetEnabled,scrollChoices,sheet?.blocked]);
   return <NativeOverlaySurface {...props} refTarget={ref}
+    data-native-sheet={sheetEnabled||undefined}
     data-sheet-gesture={sheetEnabled&&sheetGestureVerified||undefined}
     data-sheet-motion={sheetEnabled&&sheetMotionVerified||undefined}
     onCancel={event => { event.preventDefault(); if(!sheet?.blocked)onDismiss(); }}
@@ -200,7 +248,7 @@ export function NativeOverlay({ open, onDismiss, trigger, focusSelected, shouldR
       const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onDismiss();
     }}>
-    {sheet&&<button type="button" className="native-sheet-handle" aria-label={sheet.closeLabel} disabled={sheet.blocked} onClick={onDismiss}><span aria-hidden="true"/></button>}
+    {sheet&&<button type="button" className="native-sheet-handle" aria-label={sheet.closeLabel} aria-keyshortcuts="ArrowUp ArrowDown" disabled={sheet.blocked} onClick={onDismiss}><span aria-hidden="true"/></button>}
     {children}
   </NativeOverlaySurface>;
 }

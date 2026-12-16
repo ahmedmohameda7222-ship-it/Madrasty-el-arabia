@@ -43,16 +43,19 @@ export function timetableError(locale: Locale, error: unknown) {
 }
 
 type ReadPage<T>=(path:`/${string}`)=>ReturnType<typeof requestApi<T>>;
-export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T>, refresh=0, load?:(path:`/${string}`,read:ReadPage<T>)=>Promise<T>, homeRefresh=false) {
+export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T>, refresh=0, load?:(path:`/${string}`,read:ReadPage<T>)=>Promise<T>, homeRefresh=false,paused=false) {
   const { accountId,sessionId,persona }=useAccountScope();
   const scope=JSON.stringify([accountId,sessionId,persona,path]);
   const rootRevision=useContext(SchoolRefreshRevision),startRootRead=useContext(StartSchoolRefreshRead);
   const settledRoot=useRef<{scope:string;revision:number}|undefined>(undefined);
-  const [value,setValue]=useState<{ scope: string; data?:T; confirmedAt?:string; error?:unknown }>();
+  const [value,setValue]=useState<{ scope: string; data?:T; confirmedAt?:string; error?:unknown; readRevision:number }>();
   const [attempt,setAttempt]=useState(0);
+  const [pendingScope,setPendingScope]=useState<string>();
   useEffect(()=>{
+    if(paused){setPendingScope(undefined);return;}
     if(!path)return;
     const abort=new AbortController();
+    setPendingScope(scope);
     // The route transition can finish before Home's existing client reads.
     // An unsettled pull revision is still busy; focus-only reads don't start a pull.
     const track=homeRefresh&&rootRevision>0&&(settledRoot.current?.scope!==scope||settledRoot.current.revision!==rootRevision);
@@ -60,23 +63,24 @@ export function useTimetableRead<T>(path: `/${string}` | null, schema: ZodType<T
     const readPage:ReadPage<T>=path=>requestScopedRead(scope,path,schema,persona,abort.signal,refresh===0&&attempt===0);
     const read=load?load(path,readPage):readPage(path).then(({data})=>data);
     read.then(
-      (data)=>{if(!abort.signal.aborted)setValue({scope,data,confirmedAt:new Date().toISOString()});},
+      (data)=>{if(!abort.signal.aborted)setValue({scope,data,confirmedAt:new Date().toISOString(),readRevision:refresh});},
       (error)=>{
         if(abort.signal.aborted)return;
         const transient = !(error instanceof ApiResponseError) || error.status >= 500;
-        setValue(previous=>transient && previous?.scope===scope ? {...previous,error} : {scope,error});
+        setValue(previous=>transient && previous?.scope===scope ? {...previous,error,readRevision:refresh} : {scope,error,readRevision:refresh});
       },
     ).finally(()=>{
+      if(!abort.signal.aborted)setPendingScope(undefined);
       if(track&&!abort.signal.aborted)settledRoot.current={scope,revision:rootRevision};
       finish?.();
     });
     return ()=>{abort.abort();finish?.();};
-  },[attempt,path,persona,refresh,schema,scope,load,homeRefresh,homeRefresh?rootRevision:0,homeRefresh?startRootRead:null]);
-  return {value:value?.scope===scope?value:undefined,retry:()=>setAttempt((count)=>count+1)};
+  },[attempt,path,persona,refresh,schema,scope,load,homeRefresh,paused,homeRefresh?rootRevision:0,homeRefresh?startRootRead:null]);
+  return {value:value?.scope===scope?value:undefined,pending:pendingScope===scope,retry:()=>setAttempt((count)=>count+1)};
 }
 
-export function TimetableRead<T>({locale,result,children,shape}:{
-  locale:Locale;result:ReturnType<typeof useTimetableRead<T>>;children:(data:T)=>ReactNode;shape?:AsyncShape;
+export function TimetableRead<T>({locale,result,children,shape,showRefresh=false}:{
+  locale:Locale;result:ReturnType<typeof useTimetableRead<T>>;children:(data:T)=>ReactNode;shape?:AsyncShape;showRefresh?:boolean;
 }) {
   const resultError=result.value?.error;
   const data=result.value?.data;
@@ -85,7 +89,10 @@ export function TimetableRead<T>({locale,result,children,shape}:{
       ? {kind:"forbidden"} : data!==undefined && result.value?.confirmedAt
         ? {kind:"stale",content:children(data),lastConfirmed:result.value.confirmedAt,retry:result.retry}
         : {kind:"error",message:timetableError(locale,resultError),retry:result.retry}
-    : data === undefined ? {kind:"initialLoading",shape} : {kind:"ready",content:children(data)} }/>;
+    : data === undefined ? {kind:"initialLoading",shape}
+      : showRefresh&&result.pending&&result.value?.confirmedAt
+        ? {kind:"refreshing",content:children(data),lastConfirmed:result.value.confirmedAt}
+        : {kind:"ready",content:children(data)} }/>;
 }
 
 export function minutes(value: number) {

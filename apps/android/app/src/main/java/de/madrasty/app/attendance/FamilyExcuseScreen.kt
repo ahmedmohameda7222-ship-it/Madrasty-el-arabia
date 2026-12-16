@@ -1,12 +1,32 @@
 package de.madrasty.app.attendance
 
 import de.madrasty.app.ui.ActiveTask
-import de.madrasty.app.ui.SchoolMultiline
+import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.SchoolButtonVariant
+import de.madrasty.app.ui.SchoolInputShape
+import de.madrasty.app.ui.SchoolInputColors
+import de.madrasty.app.ui.SkeletonShape
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.key
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import de.madrasty.app.ui.PolishDetailHeader
 import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -37,7 +57,6 @@ import de.madrasty.app.R
 import de.madrasty.app.api.decodeData
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.scheduleRead
 import de.madrasty.app.school.schoolCommand
@@ -47,6 +66,7 @@ import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.isolate
 import de.madrasty.app.ui.formatSchoolDate
 import kotlinx.coroutines.launch
@@ -69,10 +89,50 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
     var records by remember(child){mutableStateOf(emptyMap<String,JSONObject>())}
     var storageFailed by remember(child){mutableStateOf(false)}
     var withdraw by remember(child,day){mutableStateOf<JSONObject?>(null)}
+    var withdrawPending by remember(child,day){mutableStateOf(false)}
+    var sendPending by remember(child,day){mutableStateOf(false)}
+    var cachedExcusePending by remember(child,day){mutableStateOf(false)}
+    var cachedExcuseFailed by remember(child,day){mutableStateOf(false)}
+    var discardCachedExcuse by remember(child,day){mutableStateOf(false)}
+    val writePending=sendPending||withdrawPending||cachedExcusePending
+    fun leaveCached(action:()->Unit){
+        if(writePending)return
+        if(cachedExcuseFailed){discardCachedExcuse=true;return}
+        action()
+    }
+    var withdrawReturn by remember(child,day){mutableStateOf<String?>(null)}
+    val withdrawOpener=remember(child,day){FocusRequester()}
+    val historyFocus=remember(child,day){FocusRequester()}
+    val childHeadingFocus=remember(child,day){FocusRequester()}
+    val dateFocus=remember(child,day){FocusRequester()}
+    val windowFocused=LocalWindowInfo.current.isWindowFocused
+    var sendError by remember(child,day){mutableStateOf<Int?>(null)}
+    var reasonError by remember(child,day){mutableStateOf(false)}
+    var reasonErrorSequence by remember(child,day){mutableStateOf(0)}
+    val reasonFocus=remember(child,day){FocusRequester()}
     var refresh by remember(child){mutableStateOf(0)}
     val base="/children/$child/attendance/excuses"
-    val result=scheduleRead(base+if(day.isEmpty())"" else "?date=$day",refresh+model.attendanceNetworkRevision,model::timetableObject)
+    val result=scheduleRead(base+if(day.isEmpty())"" else "?date=$day",refresh+model.attendanceNetworkRevision,model::timetableObject,retainConfirmed=true,retainedScope=model.session?.actor)
     val confirmed=(result as? AsyncState.Ready)?.content
+    val ready=result is AsyncState.Ready
+    val visibleData=(result as? AsyncState.WithContent)?.content
+    val visibleReceipts=visibleData?.getJSONArray("receipts")?.tableRows().orEmpty()
+    fun closeWithdraw(id:String){
+        withdrawReturn=id
+        withdraw=null
+    }
+    LaunchedEffect(withdrawReturn,withdraw,writePending,ready,windowFocused){
+        val id=withdrawReturn?:return@LaunchedEffect
+        if(ready&&windowFocused&&withdraw==null&&!writePending){
+            val requester=when{
+                visibleReceipts.any{it.getString("id")==id&&it.getBoolean("withdrawable")}->withdrawOpener
+                visibleReceipts.isNotEmpty()->historyFocus
+                else->childHeadingFocus
+            }
+            withFrameNanos{}
+            if(runCatching{requester.requestFocus()}.getOrDefault(false))withdrawReturn=null
+        }
+    }
     val uiLocale=androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val language=uiLocale.language
     suspend fun persist(record:JSONObject){
@@ -95,13 +155,19 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
             persist(value)
         }
     }
+    var fallback by remember(child,day,model.session?.actor){mutableStateOf<JSONObject?>(null)}
     LaunchedEffect(result is AsyncState.Forbidden) {
         if(result is AsyncState.Forbidden){
+            cachedExcusePending=false;cachedExcuseFailed=false;discardCachedExcuse=false
+            fallback=null
             records=emptyMap()
+            sendError=null
+            reasonError=false
+            withdraw=null
+            withdrawReturn=null
             writes.withLock{model.purgeAttendanceDrafts("excuse/$child/")}
         }
     }
-    var fallback by remember(child,day){mutableStateOf<JSONObject?>(null)}
     LaunchedEffect(result is AsyncState.Error,day){
         if(result is AsyncState.Error){
             fallback=if(day.isNotEmpty())model.readAttendanceDraft(familyDraftSlot(child,day))
@@ -113,34 +179,73 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    BackHandler(onBack=close)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        PolishDetailHeader(R.string.excuse_title,close)
-        PolishDateField(R.string.excuse_date, input) { input = it }
-        TextButton(enabled=timetableDate(input)&&day!=input,onClick={day=input}) {Text(stringResource(R.string.attendance_day_action))}
+    BackHandler{leaveCached(close)}
+    if(discardCachedExcuse){
+        val focus=remember{FocusRequester()}
+        LaunchedEffect(focus){withFrameNanos{};runCatching{focus.requestFocus()}}
+        AlertDialog(onDismissRequest={discardCachedExcuse=false},title={Text(stringResource(R.string.publish_unsaved_changes))},
+            confirmButton={TextButton(onClick={discardCachedExcuse=false;close()}){Text(stringResource(R.string.publish_discard_changes))}},
+            dismissButton={TextButton(modifier=Modifier.focusRequester(focus),onClick={discardCachedExcuse=false}){Text(stringResource(R.string.cancel))}})
+    }
+    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter){
+    Column(Modifier.widthIn(max=760.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement=Arrangement.spacedBy(24.dp)) {
+        PolishDetailHeader(R.string.excuse_title,{leaveCached(close)},backEnabled=!writePending)
+        PolishGroup {
+            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                PolishDateField(R.string.excuse_date,input,enabled=!writePending,adaptiveDialog=true,modifier=Modifier.focusRequester(dateFocus),restoreFocus=dateFocus){input=it}
+                TextButton(enabled=!writePending&&!cachedExcuseFailed&&timetableDate(input)&&day!=input,onClick={day=input},
+                    modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp),
+                    contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp)) {Text(stringResource(R.string.attendance_day_action))}
+            }
+        }
         val cached=fallback
-        if(result is AsyncState.Error&&cached!=null){
+        if(cached!=null&&result !is AsyncState.Forbidden&&(result is AsyncState.Error||result is AsyncState.InitialLoading||cachedExcusePending||cachedExcuseFailed)){
             val date=cached.getString("schoolDate")
-            CachedAttendanceEditor(model,familyDraftSlot(child,date),cached,language){updated->records=records+(date to updated)}
-        }else AsyncSurface(result){ data->
+            CachedAttendanceEditor(model,familyDraftSlot(child,date),cached,language,onStorageStatus={pending,failed->
+                cachedExcusePending=pending;cachedExcuseFailed=failed
+            }){updated->records=records+(date to updated)}
+            val retryCached=(result as? AsyncState.Error)?.retry
+            SchoolButton(stringResource(R.string.retry),onClick={retryCached?.invoke()},enabled=retryCached!=null&&!cachedExcusePending&&!cachedExcuseFailed,
+                busy=result is AsyncState.InitialLoading,reserveBusy=true,busyLabel=stringResource(R.string.loading))
+        }else AsyncSurface(result,shape=SkeletonShape.Excuse){ data->
             val date=data.getString("schoolDate")
             val current=records[date]
             val reason=current?.optString("reason").orEmpty()
             val receipts=data.getJSONArray("receipts").tableRows()
             val teaching=data.getBoolean("teachingDay")
-            Text(isolate(data.getJSONObject("child").getString("displayName")),style=MaterialTheme.typography.titleLarge)
-            Text(isolate(formatSchoolDate(date,uiLocale)))
-            if(storageFailed)Text(stringResource(R.string.offline_storage_failed))
-            if(!teaching)Text(stringResource(R.string.excuse_closed))
+            PolishGroup {
+                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text(isolate(data.getJSONObject("child").getString("displayName")),Modifier.focusRequester(childHeadingFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                    Text(isolate(formatSchoolDate(date,uiLocale)),style=MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings="tnum"),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if(storageFailed)ExcuseNotice(R.string.offline_storage_failed,error=true)
+            if(!teaching)ExcuseNotice(R.string.excuse_closed)
             if(current!=null && teaching && receipts.none {it.getString("state")=="pending"}){
                 ActiveTask()
-                SchoolMultiline(stringResource(R.string.excuse_reason),reason){ updated ->
-                    coroutine.launch{persist(JSONObject(current.toString()).put("reason",updated.take(500)))}
-                }
-                if(reason.isNotEmpty())Text(stringResource(R.string.excuse_draft))
-                Submit(reason.isNotBlank(),R.string.excuse_send,success=null,
-                    modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                PolishGroup {
+                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            OutlinedTextField(reason,{ updated ->
+                                if(reasonError){reasonError=false;sendError=null}
+                                coroutine.launch{persist(JSONObject(current.toString()).put("reason",updated.take(500)))}
+                            },Modifier.fillMaxWidth().heightIn(min=112.dp).focusRequester(reasonFocus),
+                                label={Text(stringResource(R.string.excuse_reason))},enabled=ready&&!writePending,minLines=3,maxLines=5,
+                                shape=SchoolInputShape(),colors=SchoolInputColors(),textStyle=MaterialTheme.typography.bodyLarge,
+                                isError=reasonError,supportingText=if(reasonError){{ExcuseNotice(R.string.generic_error,error=true)}}else null)
+                            if(reason.isNotEmpty())ExcuseNotice(R.string.excuse_draft)
+                        }
+                        LaunchedEffect(reasonError,reasonErrorSequence,writePending,ready){if(reasonError&&ready&&!writePending)reasonFocus.requestFocus()}
+                        Submit(ready&&!writePending&&reason.isNotBlank(),R.string.excuse_send,success=null,onPendingChange={sendPending=it},
+                            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onHttpFailure={error->
+                                reasonError=error.code=="validation"&&"reason" in error.fields
+                                sendError=if(error.status==409)R.string.conflict else R.string.generic_error
+                                if(reasonError)reasonErrorSequence++
+                                true
+                            }){
+                    reasonError=false
+                    sendError=null
                     val sentReason=reason.trim()
                     val previous=current.optJSONObject("inFlight")
                     val candidate=previous?.takeIf{it.getString("reason")==sentReason}
@@ -156,27 +261,66 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
                         if(error.status<500)refresh++
                         throw error
                     }
+                        }
+                    }
                 }
             }
-            if(receipts.isNotEmpty())Text(stringResource(R.string.excuse_history),style=MaterialTheme.typography.titleLarge)
-            receipts.forEach{ row->
-                HorizontalDivider()
-                Text(stringResource(outcomes.getValue(row.getString("state"))),style=MaterialTheme.typography.titleMedium)
-                Text(isolate(row.getString("reason")))
-                if(row.getBoolean("withdrawable"))TextButton(onClick={withdraw=row}){Text(stringResource(R.string.excuse_withdraw))}
+            if(receipts.isNotEmpty())Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.excuse_history),Modifier.focusRequester(historyFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                PolishGroup {
+                    receipts.forEachIndexed{ index,row->
+                        key(row.getString("id")) {
+                            if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
+                            Column(Modifier.fillMaxWidth().heightIn(min=88.dp).padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Text(stringResource(outcomes.getValue(row.getString("state"))),style=MaterialTheme.typography.titleMedium)
+                                Text(isolate(row.getString("reason")),style=MaterialTheme.typography.bodyLarge)
+                                if(row.getBoolean("withdrawable"))TextButton(enabled=ready&&!writePending,onClick={withdraw=row},
+                                    modifier=(if(withdrawReturn==row.getString("id"))Modifier.focusRequester(withdrawOpener) else Modifier).sizeIn(minWidth=48.dp,minHeight=48.dp),
+                                    contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp),
+                                    colors=androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)){
+                                    Text(stringResource(R.string.excuse_withdraw))
+                                }
+                            }
+                        }
+                    }
+                }
             }
             withdraw?.let { item->
-                AlertDialog(onDismissRequest={withdraw=null},title={Text(stringResource(R.string.excuse_withdraw_confirm))},
+                val canWithdraw=receipts.any{it.getString("id")==item.getString("id")&&it.getInt("revision")==item.getInt("revision")&&it.getBoolean("withdrawable")}
+                val cancelFocus=remember { FocusRequester() }
+                AlertDialog(onDismissRequest={if(!withdrawPending)closeWithdraw(item.getString("id"))},
+                    shape=MaterialTheme.shapes.extraLarge,title={Text(stringResource(R.string.excuse_withdraw_confirm))},
+                    text={if(ready&&!canWithdraw)ExcuseNotice(R.string.conflict,error=true)},
                     confirmButton={
-                        Submit(true,R.string.excuse_withdraw_confirm,success=null){
-                            model.schoolCommand(attempts,"$base/${item.getString("id")}/withdraw","POST",
-                                JSONObject().put("revision",item.getInt("revision")))
-                            withdraw=null
-                            refresh++
+                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalAlignment=Alignment.End) {
+                            val windowFocused=LocalWindowInfo.current.isWindowFocused
+                            var defaultAssigned by remember{mutableStateOf(false)}
+                            TextButton(onClick={closeWithdraw(item.getString("id"))},enabled=!withdrawPending,
+                                modifier=Modifier.focusRequester(cancelFocus).sizeIn(minWidth=48.dp,minHeight=48.dp),
+                                contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp)) {Text(stringResource(R.string.cancel))}
+                            LaunchedEffect(windowFocused,withdrawPending){
+                                if(windowFocused&&!withdrawPending&&!defaultAssigned){withFrameNanos{};defaultAssigned=cancelFocus.requestFocus()}
+                            }
+                            Submit(ready&&!sendPending&&canWithdraw,R.string.excuse_withdraw_confirm,success=null,modifier=Modifier.fillMaxWidth(),
+                                variant=SchoolButtonVariant.Destructive,onPendingChange={withdrawPending=it}){
+                                model.schoolCommand(attempts,"$base/${item.getString("id")}/withdraw","POST",
+                                    JSONObject().put("revision",item.getInt("revision")))
+                                withdraw=null;withdrawReturn="after-confirmed-withdraw"
+                                refresh++
+                            }
                         }
-                    },
-                    dismissButton={TextButton(onClick={withdraw=null}){Text(stringResource(R.string.cancel))}})
+                    })
             }
         }
+        val fieldVisible=visibleData?.let{data->records[data.getString("schoolDate")]!=null&&data.getBoolean("teachingDay")&&
+            data.getJSONArray("receipts").tableRows().none{it.getString("state")=="pending"}}==true
+        sendError?.let{if(result !is AsyncState.Forbidden&&(!reasonError||!fieldVisible))ExcuseNotice(it,error=true)}
     }
+    }
+}
+
+@Composable
+private fun ExcuseNotice(message:Int,error:Boolean=false){
+    Text(stringResource(message),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,
+        color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
 }

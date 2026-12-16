@@ -458,6 +458,7 @@ class NativePolishShellTest {
     fun uiT0405SystemBackDoesNotLeaveBankChangeWhileSaveIsPending() {
         val held = CompletableDeferred<Unit>()
         var attempts = 0
+        var committed = false
         var exits = 0
         var keyboard: SoftwareKeyboardController? = null
         var imeVisible = false
@@ -471,13 +472,19 @@ class NativePolishShellTest {
                     SideEffect { keyboard=controller; imeVisible=imeBottom>0 }
                     BankSettings(close = { exits++ }, request = { path, _, method, _ ->
                         when (path to method) {
-                            "/finance/bank" to "GET" -> JSONObject().put("revision", 1)
+                            "/finance/bank" to "GET" -> JSONObject().put("revision",if(committed)2 else 1).also{settings->
+                                if(committed)settings.put("active",JSONObject().put("beneficiary","QA School Example")
+                                    .put("iban","DE00000000000000000000").put("versionId","8b6c983f-f121-4795-9eb5-aaff7ccb52fd")
+                                    .put("effectiveAt",java.time.Instant.now().toString()))
+                            }
                             "/finance/bank/preview" to "POST" -> proposal
-                            "/finance/bank/step-up" to "POST" -> JSONObject().put("stepUpProof", "isolated-qa-proof")
+                            "/finance/bank/step-up" to "POST" -> JSONObject().put("stepUpProof","B".repeat(43)).put("expiresAt",java.time.Instant.now().plusSeconds(600).toString())
                             "/finance/bank" to "PUT" -> {
                                 attempts++
                                 held.await()
-                                JSONObject().put("maskedIban", "DE••0000")
+                                committed=true
+                                JSONObject().put("maskedIban","DE •••• 0000").put("versionId","8b6c983f-f121-4795-9eb5-aaff7ccb52fd")
+                                    .put("previousVersionId",JSONObject.NULL).put("revision",2).put("effectiveAt",java.time.Instant.now().toString())
                             }
                             else -> error("Unexpected synthetic bank operation")
                         }

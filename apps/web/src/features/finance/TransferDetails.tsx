@@ -22,15 +22,20 @@ function plainAmount(amount:number,currency:string){
   return (value/divisor).toString()+"."+(value%divisor).toString().padStart(digits,"0");
 }
 
-export function TransferDetails({locale,details,showTitle=true,guidance=true}:{locale:Locale;details:TransferInstructions;showTitle?:boolean;guidance?:boolean}){
+export function TransferDetails({locale,details,showTitle=true,guidance=true,copyAllowed=true}:{locale:Locale;details:TransferInstructions;showTitle?:boolean;guidance?:boolean;copyAllowed?:boolean}){
   const text=transferCopy[locale],amount=plainAmount(details.amountMinor,details.currency);
   return <section className={css.transferRows}>
     {showTitle&&<h2>{text.title}</h2>}
     {details.bankChanged&&<p className="notice" role="status">{text.changed}</p>}
-    <CopyValue compact locale={locale} label={text.beneficiary} value={details.beneficiary}/>
+    {copyAllowed?<><CopyValue compact locale={locale} label={text.beneficiary} value={details.beneficiary}/>
     <CopyValue compact locale={locale} label={text.iban} value={details.iban} display={displayIban(details.iban)}/>
     <CopyValue compact locale={locale} label={text.amount} value={amount} display={formatMoney(details.amountMinor,details.currency,locale)}/>
-    <CopyValue compact locale={locale} label={text.reference} value={details.reference}/>
+    <CopyValue compact locale={locale} label={text.reference} value={details.reference}/></>:<dl className={css.valueRows}>
+      <div><dt>{text.beneficiary}</dt><dd><bdi>{details.beneficiary}</bdi></dd></div>
+      <div><dt>{text.iban}</dt><dd><bdi dir="ltr">{displayIban(details.iban)}</bdi></dd></div>
+      <div><dt>{text.amount}</dt><dd><bdi dir="ltr">{formatMoney(details.amountMinor,details.currency,locale)}</bdi></dd></div>
+      <div><dt>{text.reference}</dt><dd><bdi>{details.reference}</bdi></dd></div>
+    </dl>}
     {guidance&&<p className={css.secondary}>{text.external}</p>}
   </section>;
 }

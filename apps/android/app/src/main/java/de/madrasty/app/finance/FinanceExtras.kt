@@ -12,8 +12,29 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import de.madrasty.app.identity.HttpFailure
+import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.SchoolSearchField
+import de.madrasty.app.ui.SchoolButtonVariant
+import de.madrasty.app.ui.SkeletonRegion
+import de.madrasty.app.ui.formatSchoolDate
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import de.madrasty.app.ui.AsyncState
+import de.madrasty.app.ui.SkeletonShape
+import de.madrasty.app.school.scheduleRead
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
@@ -30,9 +51,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
 import de.madrasty.app.academics.academicRead
+import de.madrasty.app.academics.string
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
@@ -74,161 +98,360 @@ internal fun FinancePdfButton(model:IdentityViewModel,kind:String,id:String,numb
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AutomaticIssueTimePicker(value:String,onChange:(String)->Unit){
+private fun AutomaticIssueTimePicker(value:String,enabled:Boolean,onChange:(String)->Unit){
+    val focus=remember{FocusRequester()}
     var visible by remember{mutableStateOf(false)}
     val timeLabel=stringResource(R.string.finance_auto_issue_time)
     val chooseLabel=stringResource(R.string.choose)
     val cancelLabel=stringResource(R.string.cancel)
-    OutlinedButton(onClick={visible=true},modifier=Modifier.fillMaxWidth().testTag("automatic-issue-time")){
+    OutlinedButton(enabled=enabled,onClick={visible=true},modifier=Modifier.fillMaxWidth().focusRequester(focus).testTag("automatic-issue-time")){
         Text(timeLabel+" · "+isolate(value))
     }
-    if(visible){
-        val initial=java.time.LocalTime.parse(value)
+    var returning by remember { mutableStateOf(false) }
+    fun closeTime(){visible=false;returning=true}
+    LaunchedEffect(enabled){if(!enabled)visible=false}
+    LaunchedEffect(returning,enabled){if(returning&&enabled){withFrameNanos{};runCatching{focus.requestFocus()};returning=false}}
+    if(visible&&enabled){
+        val initial=runCatching{java.time.LocalTime.parse(value)}.getOrDefault(java.time.LocalTime.MIDNIGHT)
         val state=rememberTimePickerState(initialHour=initial.hour,initialMinute=initial.minute,is24Hour=true)
-        AlertDialog(onDismissRequest={visible=false},title={Text(timeLabel)},
+        AlertDialog(onDismissRequest={closeTime()},title={Text(timeLabel)},
             text={TimePicker(state=state)},
             confirmButton={TextButton(onClick={
-                onChange(String.format(java.util.Locale.ROOT,"%02d:%02d",state.hour,state.minute));visible=false
+                onChange(String.format(java.util.Locale.ROOT,"%02d:%02d",state.hour,state.minute));closeTime()
             },modifier=Modifier.testTag("automatic-issue-time-confirm")){Text(chooseLabel)}},
-            dismissButton={TextButton(onClick={visible=false}){Text(cancelLabel)}})
+            dismissButton={TextButton(onClick={closeTime()}){Text(cancelLabel)}})
     }
 }
 
+private data class AutomaticBillingSnapshot(val value:JSONObject,val version:Int)
+
 @Composable
-internal fun AutomaticBillingPanel(model:IdentityViewModel){
-    var refresh by remember{mutableIntStateOf(0)}
-    val state=academicRead("/finance/automatic-billing",refresh){model.financeObject(it)}
-    Text(stringResource(R.string.finance_auto),style=MaterialTheme.typography.titleMedium)
-    AsyncSurface(state){data->
-        key(data.getInt("revision")){
-            val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
-            val current=data.getString("schoolMonth")
-            var enabled by remember{mutableStateOf(data.getBoolean("enabled"))}
-            val storedStart=data.getString("startMonth")
-            var start by remember{mutableStateOf(storedStart)}
-            val storedDay=data.getInt("issueDay")
-            val storedTime=data.getString("issueTime")
-            var issueDay by remember{mutableStateOf(storedDay.toString())}
-            var issueTime by remember{mutableStateOf(storedTime)}
-            val validDay=issueDay.toIntOrNull()?.let{it in 1..31}==true
-            val validTime=Regex("^(?:[01][0-9]|2[0-3]):[0-5][0-9]$").matches(issueTime)
-            val zone=data.getString("timezone")
-            SchoolToggleRow(stringResource(R.string.finance_auto_enabled),enabled,asSwitch=true){enabled=it}
-            Field(R.string.finance_auto_start,start){start=financeDigits(it).take(7)}
-            Field(R.string.finance_auto_issue_day,issueDay){issueDay=financeDigits(it).take(2)}
-            AutomaticIssueTimePicker(issueTime){issueTime=it}
-            Text(stringResource(R.string.finance_auto_timezone,isolate(zone)))
-            if(!data.isNull("nextIssueAt")){
-                val locale=LocalConfiguration.current.locales[0]
-                val date=java.time.Instant.parse(data.getString("nextIssueAt")).atZone(java.time.ZoneId.of(zone))
-                val formatted=date.format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM,java.time.format.FormatStyle.SHORT).withLocale(locale))
-                Text(stringResource(R.string.finance_auto_next,isolate(formatted)))
-            }
-            if(enabled&&start<=current)Text(stringResource(R.string.finance_auto_catchup))
-            if(!data.isNull("dueDay")){
-                val due=data.getInt("dueDay")
-                Text(stringResource(if((issueDay.toIntOrNull()?:0)>due) R.string.finance_auto_due_next else R.string.finance_auto_due,due))
-            }
-            if(data.getInt("missingPayers")>0)Text(stringResource(R.string.finance_auto_missing,data.getInt("missingPayers")))
+internal fun AutomaticBillingPanel(model:IdentityViewModel,editing:Boolean,refresh:Int,accountCurrent:()->Boolean,
+    browseLatest:Boolean,editFocus:FocusRequester,restoreFocus:Boolean,onFocusRestored:()->Unit,open:()->Unit,
+    dirty:(Boolean)->Unit,pending:(Boolean)->Unit,saved:()->Unit){
+    val state=scheduleRead("/finance/automatic-billing",refresh,{AutomaticBillingSnapshot(model.financeObject(it),refresh)},
+        retainConfirmed=true,retainedScope=model.session?.actor)
+    val ready=accountCurrent()&&browseLatest&&(state as? AsyncState.Ready)?.content?.version==refresh
+    if(!editing)Text(stringResource(R.string.finance_auto),style=MaterialTheme.typography.titleMedium)
+    LaunchedEffect(restoreFocus,ready,editing){
+        if(restoreFocus&&ready&&!editing){withFrameNanos{};if(runCatching{editFocus.requestFocus()}.getOrDefault(false))onFocusRestored()}
+    }
+    AsyncSurface(state,SkeletonShape.Settings){snapshot->
+        val data=snapshot.value
+        if(editing)AutomaticBillingEditor(model,data,ready,accountCurrent,dirty,pending,saved)
+        else FinanceDocumentGroup {
+            val locale=LocalConfiguration.current.locales[0]
+            val start=java.time.YearMonth.parse(data.getString("startMonth")).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",locale))
+            Text(stringResource(if(data.getBoolean("enabled"))R.string.finance_auto_enabled else R.string.fee_auto_off))
+            Text(stringResource(R.string.finance_auto_start)+" · "+isolate(start))
+            Text(stringResource(R.string.finance_auto_issue_day)+" · "+isolate(data.getString("issueDay")))
+            Text(stringResource(R.string.finance_auto_issue_time)+" · "+isolate(data.getString("issueTime")))
+            AutomaticBillingTerms(data,data.getInt("issueDay"),catchup=false)
             val issues=data.optJSONArray("payerIssues")
+            if(data.getInt("missingPayers")>0)Text(stringResource(R.string.finance_auto_missing,data.getInt("missingPayers")))
             if(issues!=null&&issues.length()>0){
                 var showIssues by remember { mutableStateOf(false) }
-                TextButton(onClick={showIssues=!showIssues}) {Text(stringResource(R.string.finance_payer_issues,issues.length()))}
+                val disclosureState=stringResource(if(showIssues)R.string.fee_expanded else R.string.fee_collapsed)
+                SchoolButton(stringResource(R.string.finance_payer_issues,issues.length()),onClick={showIssues=!showIssues},
+                    modifier=Modifier.semantics{stateDescription=disclosureState})
                 if(showIssues){
                     Text(stringResource(R.string.finance_payer_issue_hint))
                     for(index in 0 until issues.length()){
                         val issue=issues.getJSONObject(index)
                         Text(isolate(issue.getString("studentName"))+" · "+isolate(issue.getString("studentNumber")))
-                        Text(stringResource(if(issue.getString("reason")=="payer_missing") R.string.finance_payer_missing else R.string.finance_payer_unreachable))
+                        Text(stringResource(if(issue.getString("reason")=="payer_missing")R.string.finance_payer_missing else R.string.finance_payer_unreachable))
                     }
                 }
             }
-            Submit(validBillingMonth(start)&&(start==storedStart||start>=current)&&validDay&&validTime&&(enabled!=data.getBoolean("enabled")||start!=storedStart||issueDay.toIntOrNull()!=storedDay||issueTime!=storedTime),modifier=Modifier.testTag("automatic-billing-save")){
-                model.schoolCommand(attempts,"/finance/automatic-billing","PUT",JSONObject().put("enabled",enabled).put("startMonth",start).put("issueDay",issueDay.toInt()).put("issueTime",issueTime).put("revision",data.getInt("revision")))
-                refresh++
-            }
+            SchoolButton(stringResource(R.string.fee_edit_billing),onClick=open,enabled=ready,
+                modifier=Modifier.focusRequester(editFocus).testTag("automatic-billing-edit"))
         }
     }
-    HorizontalDivider()
 }
 
 @Composable
-internal fun CashbookPanel(model:IdentityViewModel){
-    var month by remember{mutableStateOf("")}
-    var refresh by remember{mutableIntStateOf(0)}
-    Field(R.string.cashbook_month,month){month=financeDigits(it).take(7)}
-    val read=academicRead("/finance/cashbook"+if(validBillingMonth(month))"?month=$month" else "",refresh){model.financeObject(it)}
-    AsyncSurface(read){data->
+private fun AutomaticBillingTerms(data:JSONObject,selectedDay:Int,catchup:Boolean){
+    val zone=data.getString("timezone")
+    Text(stringResource(R.string.finance_auto_timezone,isolate(zone)))
+    if(!data.isNull("nextIssueAt")){
+        val locale=LocalConfiguration.current.locales[0]
+        val instant=data.getString("nextIssueAt")
+        val local=runCatching{java.time.Instant.parse(instant).atZone(java.time.ZoneId.of(zone))
+            .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM,java.time.format.FormatStyle.SHORT).withLocale(locale))}
+            .getOrDefault(instant)
+        Text(stringResource(R.string.finance_auto_next,isolate(local)))
+    }
+    if(catchup)Text(stringResource(R.string.finance_auto_catchup))
+    if(!data.isNull("dueDay")){
+        val due=data.getInt("dueDay")
+        Text(stringResource(if(selectedDay>due)R.string.finance_auto_due_next else R.string.finance_auto_due,due))
+    }
+}
+
+@Composable
+private fun AutomaticBillingEditor(model:IdentityViewModel,data:JSONObject,current:Boolean,accountCurrent:()->Boolean,
+    dirty:(Boolean)->Unit,pending:(Boolean)->Unit,saved:()->Unit){
+    val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
+    val schoolMonth=data.getString("schoolMonth")
+    val revision=data.getInt("revision")
+    val initialRevision=remember{revision}
+    val initialEnabled=remember{data.getBoolean("enabled")}
+    val initialStart=remember{data.getString("startMonth")}
+    val initialDay=remember{data.getInt("issueDay")}
+    val initialTime=remember{data.getString("issueTime")}
+    var enabled by remember{mutableStateOf(initialEnabled)}
+    var start by remember{mutableStateOf(initialStart)}
+    var issueDay by remember{mutableStateOf(initialDay.toString())}
+    var issueTime by remember{mutableStateOf(initialTime)}
+    var busy by remember{mutableStateOf(false)}
+    val editable=current&&!busy&&revision==initialRevision
+    val changed=enabled!=initialEnabled||start!=initialStart||issueDay!=initialDay.toString()||issueTime!=initialTime
+    val validDay=issueDay.toIntOrNull()?.let{it in 1..31}==true
+    val validTime=Regex("^(?:[01][0-9]|2[0-3]):[0-5][0-9]$").matches(issueTime)
+    SideEffect{dirty(changed)}
+    FinanceDocumentGroup {
+        if(revision!=initialRevision)Text(stringResource(R.string.conflict))
+        SchoolToggleRow(stringResource(R.string.finance_auto_enabled),enabled,asSwitch=true,enabled=editable){enabled=it}
+        FinanceMonthPicker(start,defaultPeriod=schoolMonth,enabled=editable,label=R.string.finance_auto_start,
+            allowed={it==initialStart||it>=schoolMonth}){start=it}
+        FeeNumericField(R.string.finance_auto_issue_day,issueDay,editable=editable,errorMessage=if(!validDay)stringResource(R.string.fee_day_invalid) else null){issueDay=financeDigits(it).take(2)}
+        AutomaticIssueTimePicker(issueTime,enabled=editable){issueTime=it}
+        AutomaticBillingTerms(data,issueDay.toIntOrNull()?:initialDay,catchup=enabled&&start<=schoolMonth)
+        val valid=editable&&changed&&validBillingMonth(start)&&(start==initialStart||start>=schoolMonth)&&validDay&&validTime
+        Submit(valid,success=null,modifier=Modifier.testTag("automatic-billing-save"),failureLabel=R.string.fee_save_failed,onPendingChange={busy=it;pending(it)}){
+            check(accountCurrent())
+            val input=JSONObject().put("enabled",enabled).put("startMonth",start)
+                .put("issueDay",issueDay.toInt()).put("issueTime",issueTime).put("revision",revision)
+            model.schoolCommand(attempts,"/finance/automatic-billing","PUT",input){receipt->
+                check(accountCurrent()&&receipt.getInt("revision")==revision+1&&receipt.getBoolean("enabled")==input.getBoolean("enabled")&&
+                    receipt.getString("startMonth")==input.getString("startMonth")&&receipt.getInt("issueDay")==input.getInt("issueDay")&&
+                    receipt.getString("issueTime")==input.getString("issueTime"))
+            }
+            saved()
+        }
+    }
+}
+
+internal data class NativeCashbookGate(val busy:Boolean,val exit:(()->Unit)->Unit)
+private data class NativeCashbookSnapshot(val body:JSONObject,val version:Int)
+private data class NativeCashClaim(val input:JSONObject,val path:String,val actorId:String,val currency:String,val kind:String,
+    val signedMinor:Long,val description:String,val month:String,val date:String?=null,val reversalOf:String?=null)
+private data class NativeCashProof(val id:String,val claim:NativeCashClaim)
+
+private fun nativeCashLedgerMatches(rows:List<JSONObject>,month:String,channel:String)=
+    rows.map{it.optString("id")}.toSet().size==rows.size&&rows.all{entry->
+        entry.optString("id").isNotBlank()&&entry.optString("date").startsWith(month+"-")&&
+            entry.optString("channel") in setOf("cash","bank","transfer")&&(channel.isEmpty()||entry.optString("channel")==channel)
+    }
+private fun nativeCashEntryMatches(row:JSONObject,proof:NativeCashProof):Boolean{
+    val claim=proof.claim
+    return row.optString("id")==proof.id&&row.optString("actorId")==claim.actorId&&row.optString("kind")==claim.kind&&
+        row.optLong("signedMinor")==claim.signedMinor&&(claim.date==null||row.optString("date")==claim.date)&&
+        row.string("reversalOf")==claim.reversalOf&&row.optString("description")==claim.description
+}
+
+@Composable
+internal fun CashbookPanel(model:IdentityViewModel,onTaskGate:(NativeCashbookGate?)->Unit){
+    val actor=model.session?.actor?:return
+    var month by remember(actor){mutableStateOf("")}
+    var refresh by remember(actor){mutableIntStateOf(0)}
+    var activeEditor by remember(actor){mutableStateOf<String?>(null)}
+    var selectedMovement by remember(actor){mutableStateOf<JSONObject?>(null)}
+    var restore by remember(actor){mutableStateOf<String?>(null)}
+    var confirmed by remember(actor){mutableStateOf(false)}
+    val editorOrigin=remember{FocusRequester()}
+    val headingFocus=remember{FocusRequester()}
+    val read=scheduleRead("/finance/cashbook"+if(validBillingMonth(month))"?month=$month" else "",refresh,{path->
+        NativeCashbookSnapshot(model.financeObject(path),refresh)
+    },retainConfirmed=true,retainedScope=actor)
+    val cashbookCurrent=(read as? AsyncState.Ready)?.content?.version==refresh&&model.session?.actor==actor
+    AsyncSurface(read,SkeletonShape.Finance){snapshot->
+        val data=snapshot.body
         val currency=data.getString("currency")
-        FinanceBalanceCard(stringResource(R.string.cashbook_balance),financeMoney(data.getLong("balanceMinor"),currency), primaryMetric = true)
-        PolishGroup {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(isolate(data.getString("month")))
-                for((field,label) in listOf("incomeMinor" to R.string.cashbook_income,"expenseMinor" to R.string.cashbook_expense,"depositsMinor" to R.string.cashbook_deposit)) {
-                    Text(stringResource(label)+" · "+financeMoney(data.getLong(field),currency))
+        val shownMonth=data.getString("month")
+        if(month.isNotBlank()&&month!=shownMonth){AsyncSurface<JSONObject>(AsyncState.Error({refresh++}),SkeletonShape.Finance){};return@AsyncSurface}
+        val schoolDate=data.getString("schoolDate")
+        val locale=LocalConfiguration.current.locales[0]
+        val maxMonth=schoolDate.take(7)
+        FinanceMonthPicker(shownMonth,defaultPeriod=maxMonth,enabled=activeEditor==null,label=R.string.cashbook_month,allowed={it<=maxMonth}){month=it}
+        FinanceBalanceCard(stringResource(R.string.cashbook_balance),financeMoney(data.getLong("balanceMinor"),currency),primaryMetric=true)
+        FinanceDocumentGroup{
+            Text(isolate(YearMonth.parse(shownMonth).format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))),
+                Modifier.focusRequester(headingFocus).focusable().semantics{heading()})
+            for((field,label) in listOf("incomeMinor" to R.string.cashbook_income,"expenseMinor" to R.string.cashbook_expense,"depositsMinor" to R.string.cashbook_deposit)){
+                Text(stringResource(label)+" · "+financeMoney(data.getLong(field),currency))
+            }
+        }
+        if(confirmed)Text(stringResource(R.string.cashbook_saved_verified),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        val editor=activeEditor
+        if(data.getBoolean("canPost")&&editor==null)SchoolButton(stringResource(R.string.finance_new_movement),
+            enabled=cashbookCurrent,variant=SchoolButtonVariant.Primary,
+            modifier=if(restore=="new")Modifier.focusRequester(editorOrigin) else Modifier,
+            onClick={selectedMovement=null;activeEditor="new";confirmed=false})
+        if(editor!=null)key(editor){
+            NativeCashbookEditor(model,data,selectedMovement,cashbookCurrent&&data.getBoolean("canPost"),{model.session?.actor==actor},
+                onTaskGate=onTaskGate,closed={saved->
+                    restore=editor;activeEditor=null;selectedMovement=null
+                    if(saved){confirmed=true;refresh++}
+                })
+        }
+        var search by remember(actor,shownMonth){mutableStateOf("")}
+        var channel by remember(actor,shownMonth){mutableStateOf("")}
+        SchoolSearchField(R.string.finance_ledger_search,search,{search=it.take(100)},enabled=editor==null)
+        val channels=mapOf("" to R.string.fee_all_states,"cash" to R.string.finance_ledger_cash,"bank" to R.string.finance_ledger_bank,"transfer" to R.string.finance_ledger_transfer)
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){for((wire,label) in channels)FilterChip(channel==wire,{channel=wire},
+            enabled=editor==null,label={Text(stringResource(label))})}
+        val filter=if(channel.isEmpty())"" else "&channel=$channel"
+        val empty=if(search.isNotBlank()||channel.isNotEmpty())stringResource(R.string.cashbook_filtered_empty) else null
+        SkeletonRegion(SkeletonShape.Records){
+            val rows=academicPages(model,"/finance/ledger?limit=25&month=$shownMonth&q=${Uri.encode(search.trim())}$filter",refresh,
+                emptyMessage=empty,preservePagination=true){items->
+                if(!nativeCashLedgerMatches(items,shownMonth,channel)){
+                    Text(stringResource(R.string.generic_error));SchoolButton(stringResource(R.string.retry),onClick={refresh++})
+                }else if(items.isNotEmpty())PolishGroup{
+                    Column{
+                        items.forEachIndexed{index,entry->
+                            val id=entry.getString("id")
+                            key(id){
+                                if(index>0)HorizontalDivider()
+                                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                    if(!entry.isNull("reversalOf"))Text(stringResource(R.string.cashbook_correction),style=MaterialTheme.typography.titleMedium)
+                                    Text(isolate(entry.getString("description"))+" · "+isolate(formatSchoolDate(entry.getString("date"),locale)))
+                                    Text(stringResource(channels.getValue(entry.getString("channel")))+" · "+financeMoney(entry.getLong("signedMinor"),entry.getString("currency")))
+                                    if(editor==null&&data.getBoolean("canPost")&&entry.optBoolean("canReverse")){
+                                        TextButton(enabled=cashbookCurrent,modifier=if(restore==id)Modifier.focusRequester(editorOrigin) else Modifier,
+                                            onClick={selectedMovement=entry;activeEditor=id;confirmed=false}){Text(stringResource(R.string.cashbook_correct))}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            LaunchedEffect(restore,rows,cashbookCurrent){
+                val target=restore
+                if(target!=null&&cashbookCurrent&&(target=="new"||rows!=null)){
+                    withFrameNanos{}
+                    val canRestore=target=="new"||rows?.any{it.optString("id")==target&&it.optBoolean("canReverse")}==true
+                    runCatching{(if(canRestore)editorOrigin else headingFocus).requestFocus()}
+                    restore=null
                 }
             }
         }
-        if(data.getBoolean("canPost")){
-            val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
-            val kinds=mapOf("income" to R.string.cashbook_income,"donation" to R.string.cashbook_donation,"expense" to R.string.cashbook_expense,"bank_deposit" to R.string.cashbook_deposit)
-            var kind by remember{mutableStateOf("expense")}
-            var day by remember{mutableStateOf(data.getString("schoolDate"))}
-            var amount by remember{mutableStateOf("")}
-            var reason by remember{mutableStateOf("")}
-            var addMovement by remember{mutableStateOf(false)}
-            Button(onClick={addMovement=!addMovement}){Text(stringResource(if(addMovement) R.string.fee_edit else R.string.finance_new_movement))}
-            if (addMovement) {
-            ActiveTask()
-            PolishGroup {
-                for((wire,label) in kinds) PolishRow(title=stringResource(label),selected=kind==wire,onClick={kind=wire})
-            }
-            Field(R.string.receipt_date,day){day=financeDigits(it).take(10)}
-            Field(R.string.finance_amount,amount){amount=it.take(24)}
-            Field(R.string.cashbook_description,reason){reason=it.take(500)}
-            val minor=financeMinor(amount,currency,100_000_000_000_000)
-            val outgoing=kind=="expense"||kind=="bank_deposit"
-            if(outgoing) Text(stringResource(R.string.cashbook_balance)+" · "+financeMoney(data.getLong("balanceMinor"),currency))
-            Submit(minor!=null&&(!outgoing||minor<=data.getLong("balanceMinor"))&&validFinanceDate(day)&&day<=data.getString("schoolDate")&&reason.trim().length>=3){
-                model.schoolCommand(attempts,"/finance/cashbook","POST",JSONObject().put("date",day).put("kind",kind).put("amountMinor",minor).put("description",reason.trim()))
-                amount="";reason="";addMovement=false;refresh++
-            }
-            }
-        }
-        var search by remember { mutableStateOf("") }
-        var channel by remember { mutableStateOf("") }
-        Field(R.string.finance_ledger_search,search){search=it.take(100)}
-        val channels=mapOf("" to R.string.fee_all_states,"cash" to R.string.finance_ledger_cash,"bank" to R.string.finance_ledger_bank,"transfer" to R.string.finance_ledger_transfer)
-        FlowRow { for((wire,label) in channels) FilterChip(channel==wire,{channel=wire},label={Text(stringResource(label))}) }
-        val filter=if(channel.isEmpty()) "" else "&channel=$channel"
-        academicPages(model,"/finance/ledger?limit=25&month=${data.getString("month")}&q=${Uri.encode(search.trim())}$filter",refresh){rows->
-        for(entry in rows) key(entry.getString("id")){
-            HorizontalDivider()
-            if(!entry.isNull("reversalOf"))Text(stringResource(R.string.cashbook_correction))
-            Text(isolate(entry.getString("description"))+" · "+isolate(entry.getString("date")))
-            val entryCurrency=entry.getString("currency")
-            Text(stringResource(channels.getValue(entry.getString("channel")))+" · "+financeMoney(entry.getLong("signedMinor"),entryCurrency))
-            if(data.getBoolean("canPost")&&entry.optBoolean("canReverse"))CashMovementCorrection(model,entry,entryCurrency){refresh++}
-        }
-        }
     }
 }
 
 @Composable
-private fun CashMovementCorrection(model:IdentityViewModel,entry:JSONObject,currency:String,changed:()->Unit){
-    var open by remember{mutableStateOf(false)}
-    var reason by remember{mutableStateOf("")}
+private fun NativeCashbookEditor(model:IdentityViewModel,data:JSONObject,entry:JSONObject?,current:Boolean,accountCurrent:()->Boolean,
+    onTaskGate:(NativeCashbookGate?)->Unit,closed:(Boolean)->Unit){
+    val actor=model.session?.actor?:return
+    val kinds=linkedMapOf("income" to R.string.cashbook_income,"donation" to R.string.cashbook_donation,"expense" to R.string.cashbook_expense,"bank_deposit" to R.string.cashbook_deposit)
+    val currency=data.getString("currency")
+    val initialDay=remember{data.getString("schoolDate")}
+    var kind by remember{mutableStateOf("expense")}
+    var date by remember{mutableStateOf(initialDay)}
+    var amount by remember{mutableStateOf("")}
+    var description by remember{mutableStateOf("")}
+    var busy by remember{mutableStateOf(false)}
+    var cashProof by remember{mutableStateOf<NativeCashProof?>(null)}
+    var frozenCashAction by remember{mutableStateOf<NativeCashClaim?>(null)}
+    var mismatch by remember{mutableStateOf(false)}
+    var error by remember{mutableStateOf<Int?>(null)}
+    var discardCashDestination by remember{mutableStateOf<(() -> Unit)?>(null)}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
-    if(!open)TextButton(onClick={open=true}){Text(stringResource(R.string.cashbook_correct))}
-    else{
-        ActiveTask()
-        Text(stringResource(R.string.cashbook_correction_hint))
-        Text(financeMoney(-entry.getLong("signedMinor"),currency))
-        Field(R.string.cashbook_correction_reason,reason){reason=it.take(500)}
-        Submit(reason.trim().length>=3,R.string.cashbook_correction_confirm){
-            model.schoolCommand(attempts,"/finance/cashbook/reversals","POST",JSONObject().put("movementId",entry.getString("id")).put("reason",reason.trim()))
-            open=false;reason="";changed()
+    val cashEditorFocus=remember{FocusRequester()}
+    val keepEditFocus=remember{FocusRequester()}
+    val dirty=description.isNotBlank()||amount.isNotBlank()||kind!="expense"||date!=initialDay||cashProof!=null||frozenCashAction!=null||mismatch
+    val wait=rememberUpdatedState(busy)
+    val incomplete=rememberUpdatedState(dirty)
+    val gate:(()->Unit)->Unit={destination->if(!wait.value){if(incomplete.value)discardCashDestination=destination else destination()}}
+    DisposableEffect(busy){
+        onTaskGate(NativeCashbookGate(busy,gate))
+        onDispose{onTaskGate(null)}
+    }
+    ActiveTask(preventBack=busy)
+    LaunchedEffect(cashEditorFocus){withFrameNanos{};runCatching{cashEditorFocus.requestFocus()}}
+    if(discardCashDestination!=null){
+        LaunchedEffect(keepEditFocus){withFrameNanos{};runCatching{keepEditFocus.requestFocus()}}
+        AlertDialog(onDismissRequest={discardCashDestination=null},text={Text(stringResource(R.string.publish_unsaved_changes))},
+            confirmButton={TextButton(enabled=!busy,onClick={if(!busy){val leave=discardCashDestination;discardCashDestination=null;leave?.invoke()}}){Text(stringResource(R.string.publish_discard_changes))}},
+            dismissButton={TextButton(modifier=Modifier.focusRequester(keepEditFocus),onClick={discardCashDestination=null}){Text(stringResource(R.string.cancel))}})
+    }
+    suspend fun verifyNativeCash(proof:NativeCashProof){
+        val claim=proof.claim
+        try{
+            var snapshot=model.financeObject("/finance/cashbook?month="+claim.month)
+            if(!accountCurrent())return
+            var match=snapshot.financeRows("entries").firstOrNull{it.optString("id")==proof.id}
+            if(match==null&&claim.reversalOf!=null&&snapshot.optString("schoolDate").take(7)!=claim.month){
+                snapshot=model.financeObject("/finance/cashbook")
+                if(!accountCurrent())return
+                match=snapshot.financeRows("entries").firstOrNull{it.optString("id")==proof.id}
+            }
+            if(match==null){error=R.string.cashbook_proof_pending;return}
+            if(snapshot.optString("currency")!=claim.currency||!nativeCashEntryMatches(match,proof)){
+                mismatch=true;cashProof=null;error=R.string.cashbook_proof_mismatch;return
+            }
+            cashProof=null;frozenCashAction=null;closed(true)
+        }catch(c:CancellationException){throw c}
+        catch(_:Exception){if(accountCurrent())error=R.string.cashbook_proof_pending}
+    }
+    FinanceDocumentGroup{
+        Text(stringResource(if(entry==null)R.string.finance_new_movement else R.string.cashbook_correct),
+            Modifier.focusRequester(cashEditorFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+        error?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}
+        val proof=cashProof
+        if(proof!=null||mismatch){
+            if(proof!=null)Submit(!busy,R.string.cashbook_proof_retry,success=null,onPendingChange={busy=it}){verifyNativeCash(proof)}
+            TextButton(enabled=!busy,onClick={gate{closed(false)}}){Text(stringResource(R.string.back))}
+        }else{
+            val editable=current&&!busy&&frozenCashAction==null
+            val minor=financeMinor(amount,currency,100_000_000_000_000L)
+            val outgoing=kind=="expense"||kind=="bank_deposit"
+            if(entry==null){
+                PolishGroup{for((wire,label) in kinds)PolishRow(title=stringResource(label),selected=kind==wire,enabled=editable,onClick={kind=wire})}
+                val today=LocalDate.parse(data.getString("schoolDate"))
+                PolishDateField(R.string.receipt_date,date,initialMonth=today,enabled=editable,clearable=false,adaptiveDialog=true,
+                    allowedDate={it>=LocalDate.of(1900,1,1)&&it<=today}){date=it}
+                FeeNumericField(R.string.finance_amount,amount,editable=editable,decimal=true){amount=it.take(24)}
+                if(outgoing)Text(stringResource(R.string.cashbook_balance)+" · "+financeMoney(data.getLong("balanceMinor"),currency))
+            }else{
+                Text(stringResource(R.string.cashbook_correction_hint))
+                Text(financeMoney(-entry.getLong("signedMinor"),entry.getString("currency")))
+            }
+            Field(if(entry==null)R.string.cashbook_description else R.string.cashbook_correction_reason,description,editable=editable){description=it.take(500)}
+            val validMovement=validFinanceDate(date)&&date>="1900-01-01"&&date<=data.getString("schoolDate")&&minor!=null&&(!outgoing||minor<=data.getLong("balanceMinor"))
+            val allowed=current&&!busy&&(frozenCashAction!=null||description.trim().length>=3&&(if(entry==null)validMovement else entry.optBoolean("canReverse")))
+            Submit(allowed,if(entry==null)R.string.school_save else R.string.cashbook_correction_confirm,success=null,
+                onPendingChange={busy=it},failureLabel=R.string.fee_save_failed){
+                if(!accountCurrent())return@Submit
+                val claim=frozenCashAction?:if(entry==null){
+                    val value=requireNotNull(minor)
+                    NativeCashClaim(JSONObject().put("date",date).put("kind",kind).put("amountMinor",value).put("description",description.trim()),
+                        "/finance/cashbook",actor.accountId,currency,kind,if(outgoing)-value else value,description.trim(),date.take(7),date)
+                }else NativeCashClaim(JSONObject().put("movementId",entry.getString("id")).put("reason",description.trim()),
+                    "/finance/cashbook/reversals",actor.accountId,entry.getString("currency"),"void",-entry.getLong("signedMinor"),
+                    description.trim(),data.getString("schoolDate").take(7),reversalOf=entry.getString("id"))
+                error=null
+                try{
+                    val receipt=model.schoolCommand(attempts,claim.path,"POST",claim.input)
+                    if(accountCurrent()){
+                        val id=receipt.optString("id")
+                        frozenCashAction=null
+                        if(id.isBlank()){mismatch=true;error=R.string.cashbook_proof_mismatch}
+                        else{
+                            val confirmation=NativeCashProof(id,claim);cashProof=confirmation;verifyNativeCash(confirmation)
+                        }
+                    }
+                }catch(c:CancellationException){throw c}
+                catch(failure:HttpFailure){
+                    if(accountCurrent()){
+                        if(failure.status>=500||failure.status in setOf(408,429)){frozenCashAction=claim;error=R.string.cashbook_uncertain}
+                        else{frozenCashAction=null;error=R.string.fee_save_failed}
+                    }
+                }catch(_:Exception){if(accountCurrent()){frozenCashAction=claim;error=R.string.cashbook_uncertain}}
+            }
+            TextButton(enabled=!busy,onClick={gate{closed(false)}}){Text(stringResource(R.string.cancel))}
         }
-        TextButton(onClick={open=false;reason=""}){Text(stringResource(R.string.cashbook_cancel_correction))}
     }
 }

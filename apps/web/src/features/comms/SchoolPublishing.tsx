@@ -1,13 +1,13 @@
 "use client";
 
 import calendarStyles from "../school/Calendar.module.css";
-import { AsyncRegion } from "@/ui/AsyncSurface";
+import { AsyncRegion,type AsyncState } from "@/ui/AsyncSurface";
 import { ActiveTask } from "../../ui/ScreenMode";
-import { NativeActionGroup, NativeButton, NativeIconButton } from "../../ui/NativeControls";
+import { NativeActionGroup, NativeButton, NativeIconButton,NativeScopeSelect,NativeChoiceRow } from "../../ui/NativeControls";
 import Link from "next/link";
 import {z} from "zod";
 import {useRouter,useSearchParams} from "next/navigation";
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from "react";
 import {NativeOverlay} from "@/ui/NativeOverlays";
 import confirmationStyles from "./PublishingConfirmation.module.css";
 import {guardHistoryExit} from "@/ui/history-exit";
@@ -23,6 +23,7 @@ import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/t
 import {useAccountScope} from "@/ui/AccountScope";
 import {AsyncSurface} from "@/ui/AsyncSurface";
 import {Icon} from "@/ui/Icon";
+import {useNewsBrowse} from "@/ui/Shell";
 import {asExclusiveEnd,asInclusiveEnd,publicationCalendarLocation,calendarMonthCells} from "@/features/school/calendar-model";
 
 const words={
@@ -70,7 +71,7 @@ function activeOn(entry:PublishingEntry,day:string){
 }
 
 type PublishingProps={locale:Locale;kind:Kind;selected?:string;create?:boolean;embedded?:boolean};
-type WorkspaceRead={data?:CalendarWorkspace;error?:unknown;retry:()=>void;reload:()=>void};
+type WorkspaceRead={data?:CalendarWorkspace;error?:unknown;pending:boolean;confirmedAt?:string;retry:()=>void;reload:()=>void};
 
 function calendarFilters(params:Pick<URLSearchParams,"get">){
   return {
@@ -93,33 +94,52 @@ function CalendarPublishing({locale,embedded}:{locale:Locale;embedded?:boolean})
   for(const [key,value] of Object.entries(requested))if(value)query.set(key,value);
   const [refresh,setRefresh]=useState(0);
   const result=useTimetableRead(`/comms/calendar?${query}`,calendarWorkspaceSchema,refresh);
-  const data=result.value?.error===undefined?result.value?.data:undefined;
+  const data=result.value?.data;
+  const pending=result.pending||result.value===undefined;
   const [lastOptions,setLastOptions]=useState<PublishingOptions>();
   // The account-scoped provider remounts on account/session/persona changes.
   // Keep only controls while a different month/day is loading, never its records.
-  useEffect(()=>{if(data)setLastOptions(data.options);},[data]);
+  useEffect(()=>{
+    if(data&&!result.pending&&result.value?.error===undefined)setLastOptions(data.options);
+    else if(result.value?.error instanceof ApiResponseError&&[401,403,404].includes(result.value.error.status))setLastOptions(undefined);
+  },[data,result.pending,result.value?.error]);
   const options=data?.options??lastOptions;
   const error=result.value?.error;
   if(error instanceof ApiResponseError&&[401,403,404].includes(error.status))
-    return <AcademicReadError locale={locale} error={error} retry={result.retry}/>;
-  if(!options)return error!==undefined?<AcademicReadError locale={locale} error={error} retry={result.retry}/>:<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"settings"}}/>;
+    return <section data-events-state="denied"><AcademicReadError locale={locale} error={error} retry={result.retry}/></section>;
+  if(!options)return <section data-events-state={error!==undefined?"unavailable":"loading"}><AsyncSurface locale={locale} state={
+    error!==undefined?{kind:typeof navigator!=="undefined"&&!navigator.onLine?"offline":"error",retry:result.retry}:{kind:"initialLoading",shape:"month"}
+  }/></section>;
   return <PublishingPanel locale={locale} kind="event" embedded={embedded} options={options}
-    workspace={{data,error,retry:result.retry,reload:()=>setRefresh(value=>value+1)}}/>;
+    workspace={{data,error,pending,confirmedAt:result.value?.confirmedAt,retry:result.retry,reload:()=>setRefresh(value=>value+1)}}/>;
 }
 
 function PublishingWithOptions({locale,kind,selected,create,embedded}:PublishingProps){
   const options=useTimetableRead("/school/publishing-options",publishingOptions);
   return <TimetableRead locale={locale} result={options}>{(value)=><PublishingPanel key={`${kind}:${selected}:${create}`}
-    locale={locale} kind={kind} selected={selected} create={create} options={value} embedded={embedded}/>}</TimetableRead>;
+    locale={locale} kind={kind} selected={selected} create={create} options={value} embedded={embedded} allowCreate={!options.pending&&!options.value?.error}
+    optionsProblem={options.value?.error}/>}</TimetableRead>;
 }
-function PublishingPanel({locale,kind,selected,create,options,embedded,workspace}:PublishingProps&{options:PublishingOptions;workspace?:WorkspaceRead}){
-  const text=words[locale],url=endpoint(kind);
+function PublishingPanel({locale,kind,selected,create,options,embedded,workspace,allowCreate=true,optionsProblem}:PublishingProps&{options:PublishingOptions;workspace?:WorkspaceRead;allowCreate?:boolean;optionsProblem?:unknown}){
+  const text=words[locale],url=endpoint(kind),actor=useAccountScope();
   const canWrite=options.schoolWide||options.classes.some((item)=>item.canWrite);
+  const readyWorkspace=!workspace||!!workspace.data&&!workspace.pending&&workspace.error===undefined;
+  const canManage=canWrite&&readyWorkspace&&allowCreate;
   const params=useSearchParams();
   const filters=resolveCalendarFilters(options,calendarFilters(params));
   const {view,month,day}=filters,classId=filters.classId??"";
   const [refresh,setRefresh]=useState(0);
+  const [restoreNewsCreate,setRestoreNewsCreate]=useState(false);
   const [editor,setEditor]=useState<"new"|"edit"|undefined>(create&&!selected&&canWrite?"new":undefined);
+  const actualNewsRoot=kind==="news"&&!selected&&!create&&!editor;
+  const newsOptionsConfirmed=actualNewsRoot&&allowCreate;
+  const newsOptionsFailed=actualNewsRoot&&optionsProblem!==undefined;
+  const newsBrowse=useNewsBrowse();
+  const source=params.get("from");
+  const fromHub=kind==="news"&&(source==="updates"||source==="hub");
+  const returnChild=z.uuid().safeParse(params.get("returnChild")).data;
+  const newsScope=JSON.stringify(["school-news",view,classId,fromHub?source:null,returnChild??null]);
+  const [initialNewsDepth]=useState(()=>({scope:newsScope,depth:newsBrowse?.peek(newsScope)?.loadedCount??0}));
   function patch(changes:Record<string,string|undefined>){
     const next=publicationCalendarLocation(window.location.href,changes);
     if(next)window.history.replaceState(null,"",next);
@@ -129,57 +149,123 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
   const setDay=(value?:string)=>patch({day:value});
   const query=`${url}?limit=60&view=${view}${classId?"&classId="+classId:""}${kind==="event"?"&month="+month+(day?"&day="+day:""):""}` as const;
   const days=useTimetableRead(kind==="event"&&!workspace&&!selected&&!editor?`/comms/calendar?month=${month}&view=${view}${classId?"&classId="+classId:""}`:null,calendarDays,refresh);
-  const page=useAcademicPage(!selected&&!editor?query:null,records,refresh,false,false,workspace?workspace.data??null:undefined);
+  const page=useAcademicPage(!selected&&!editor&&(!actualNewsRoot||newsOptionsConfirmed)?query:null,records,refresh,
+    actualNewsRoot,actualNewsRoot,workspace?workspace.data??null:undefined,actualNewsRoot&&initialNewsDepth.scope===newsScope?initialNewsDepth.depth:0);
+  const newsRecord=page.visible;
+  const newsIssue=newsRecord?.error??page.notice;
+  const newsDenied=actualNewsRoot&&newsIssue instanceof ApiResponseError&&[401,403,404].includes(newsIssue.status);
+  const newsReady=newsOptionsConfirmed&&!!newsRecord?.items&&!page.refreshing&&!newsIssue&&newsRecord.refresh===refresh;
+  useLayoutEffect(()=>{
+    if(!actualNewsRoot)return;
+    if(newsDenied){newsBrowse?.forget(newsScope);return;}
+    if(newsReady&&newsRecord?.items)newsBrowse?.remember(newsScope,{status:view,loadedCount:newsRecord.items.length});
+  },[actualNewsRoot,newsBrowse,newsDenied,newsReady,newsRecord,newsScope,view]);
   const detail=useTimetableRead(selected?`${url}/${selected}`:null,schoolPublishingEntry,refresh);
+  useLayoutEffect(()=>{
+    if(restoreNewsCreate&&actualNewsRoot&&canManage&&!newsDenied){
+      document.getElementById("news-new-publication")?.focus({preventScroll:true});
+      setRestoreNewsCreate(false);
+    }
+  },[actualNewsRoot,canManage,newsDenied,restoreNewsCreate]);
+  const [newsEditReadAt,setNewsEditReadAt]=useState<string>();
+  const [restoreNewsEdit,setRestoreNewsEdit]=useState(false);
+  function currentNewsEditor(record:PublishingEntry){
+    return kind==="news"&&record.kind==="news"&&record.id===selected&&record.canEdit&&canManage
+      &&!detail.pending&&detail.value?.error===undefined&&detail.value?.confirmedAt!==newsEditReadAt;
+  }
+  function finishArticleEditor(){
+    if(kind==="news")setNewsEditReadAt(detail.value?.confirmedAt);
+    setEditor(undefined);setRefresh(value=>value+1);
+  }
+  function currentEventEditor(record:PublishingEntry){
+    return kind==="event"&&record.kind==="event"&&record.id===selected&&record.canEdit&&!detail.pending&&detail.value?.error===undefined;
+  }
   function goMonth(next:string){patch({month:next,day:undefined});}
   const selectToday=()=>patch({month:options.schoolDate.slice(0,7),day:options.schoolDate});
   const base=href(locale,kind);
   const context=new URLSearchParams();
-  const returnChild=z.uuid().safeParse(params.get("returnChild")).data;
-  if(kind==="news"&&returnChild)context.set("returnChild",returnChild);
+  if(returnChild&&(kind==="news"||actor.persona==="guardian"))context.set("returnChild",returnChild);
   if(kind==="event"){context.set("month",month);if(day)context.set("day",day);}
   if(classId)context.set("classId",classId);
   if(view==="managed")context.set("view",view);
-  const fromHub=kind==="news"&&params.get("from")==="hub";
   const returnParams=new URLSearchParams(context);
-  if(fromHub)returnParams.set("from","hub");
+  if(fromHub&&source)returnParams.set("from",source);
   const returnBase=base;
   const returnHref=returnParams.size?`${returnBase}?${returnParams}`:returnBase;
-  function detailHref(id:string){const next=new URLSearchParams(context);next.set("item",id);if(fromHub)next.set("from","hub");return `${base}?${next}`;}
-  return <section className={`auth-card auth-form comms-publications${kind==="event"?" comms-calendar":""}`}>
-    {!embedded&&<h1>{kind==="event"&&locale==="de"?"Kalender":text[kind]}</h1>}
-    {editor==="new"&&<PublishingEditor locale={locale} kind={kind} options={options}
-      dismiss={()=>{setEditor(undefined);patch({view:"managed",add:undefined,create:undefined});setRefresh((value)=>value+1);workspace?.reload();}}/>}
-    {selected&&<><Link className="plain-button" href={returnHref}>{kind==="event"?(locale==="ar"?"العودة إلى التقويم":"Zurück zum Kalender"):text.back}</Link>
-      <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail}>{(record)=>editor==="edit"?
-        <PublishingEditor locale={locale} kind={kind} options={options} record={record} dismiss={()=>{setEditor(undefined);setRefresh((value)=>value+1);}}/>:
-        <>
-          <ContentCard locale={locale} record={record} detail/>
-          {record.canEdit&&<button className="plain-button" type="button" onClick={()=>setEditor("edit")}>{text.edit}</button>}
-        </>}
-      </TimetableRead></AsyncRegion>
+  function detailHref(id:string){const next=new URLSearchParams(context);next.set("item",id);if(fromHub&&source)next.set("from",source);return `${base}?${next}`;}
+  const actualEventsRoot=kind==="event"&&!selected&&!editor&&!!workspace;
+  const stateLabel=workspace?.error!==undefined&&!workspace.data?"unavailable":readyWorkspace?"ready":workspace?.pending?"loading":"unavailable";
+  const agendaStatus:AsyncState=workspace?.pending&&workspace.data?{kind:"refreshing",content:null,lastConfirmed:workspace.confirmedAt}
+    :workspace?.error!==undefined&&workspace.data&&workspace.confirmedAt?{kind:"stale",content:null,lastConfirmed:workspace.confirmedAt,retry:workspace.retry}
+    :workspace?.error!==undefined?{kind:typeof navigator!=="undefined"&&!navigator.onLine?"offline":"error",retry:workspace.retry}
+    :{kind:"ready",content:null};
+  const newsEntries=newsRecord?.items?.filter((record)=>record.kind==="news");
+  const newsContent=<>
+    {newsEntries?.length?<ul className="comms-news-list">
+      {newsEntries.map(record=><li key={record.id}>
+        <ContentCard locale={locale} record={record} actions={newsReady?<Link id={`news-card-${record.id}`} className="plain-button"
+          aria-label={`${text.open}: ${localized(record,locale).title}`} href={detailHref(record.id)}>{text.open}</Link>:undefined}/>
+      </li>)}
+    </ul>:<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!classId||view==="managed",message:view==="managed"
+      ?locale==="ar"?"لا توجد منشورات لإدارتها هنا.":"Hier gibt es keine Beiträge zu verwalten."
+      :locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten.",
+      action:classId?<NativeButton onClick={()=>setClass("")}>{text.allClasses}</NativeButton>:undefined}}/>}
+    {newsRecord?.cursor&&<NativeButton busy={page.busy} busyLabel={text.busy} disabled={!newsReady}
+      onClick={()=>void page.more()}>{locale==="ar"?"عرض المزيد":"Weitere anzeigen"}</NativeButton>}
+  </>;
+  const newsState:AsyncState=newsDenied?{kind:"forbidden"}:newsOptionsFailed?{kind:"ready",content:null}:!newsOptionsConfirmed?{kind:"initialLoading",shape:"card"}:
+    newsIssue&&newsRecord?.items&&newsRecord.confirmedAt?{kind:"stale",content:newsContent,lastConfirmed:newsRecord.confirmedAt,retry:page.retry}:
+    newsIssue?typeof navigator!=="undefined"&&!navigator.onLine?{kind:"offline",retry:page.retry}:{kind:"error",message:timetableError(locale,newsIssue),retry:page.retry}:
+    !newsRecord?.items?{kind:"initialLoading",shape:"card"}:page.refreshing?{kind:"refreshing",content:newsContent,lastConfirmed:newsRecord.confirmedAt}:
+    {kind:"ready",content:newsContent};
+  return <section className={`${actualNewsRoot?"comms-news-workspace":"auth-card"} auth-form comms-publications${kind==="event"?" comms-calendar":""}`}
+    data-events-state={actualEventsRoot?stateLabel:undefined}
+    data-events-ready={actualEventsRoot&&readyWorkspace||undefined}
+    data-events-scope={actualEventsRoot&&readyWorkspace?JSON.stringify([month,day??"",classId,view,returnChild??""]):undefined}
+    data-events-back-href={actualEventsRoot&&readyWorkspace?returnHref:undefined}
+    data-news-state={actualNewsRoot?newsDenied?"denied":newsReady?"ready":newsIssue||newsOptionsFailed?"error":"loading":undefined}
+    data-news-scope={newsReady?newsScope:undefined}>
+    {!embedded&&<h1 id={actualNewsRoot?"news-heading":undefined} tabIndex={actualNewsRoot?-1:undefined}>{kind==="event"&&locale==="de"?"Kalender":text[kind]}</h1>}
+    {editor==="new"&&<PublishingEditor locale={locale} kind={kind} options={options} allowCreate={canManage}
+      dismiss={(saved)=>{if(kind==="news")setRestoreNewsCreate(true);setEditor(undefined);patch({...((kind!=="event"||saved)?{view:"managed"}:{}),add:undefined,create:undefined});setRefresh((value)=>value+1);workspace?.reload();}}/>}
+    {create&&!selected&&!editor&&!canWrite&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {selected&&<>{(kind!=="news"||editor!=="edit")&&<Link className="plain-button" id={kind==="news"?"news-detail-back":undefined} href={returnHref}>{kind==="event"
+      ?(locale==="ar"?"العودة إلى التقويم":"Zurück zum Kalender")
+      :(locale==="ar"?"العودة إلى الأخبار":"Zurück zu den Nachrichten")}</Link>}
+      {editor!=="edit"?kind==="event"?<EventDetailRegion locale={locale} selected={selected} result={detail} edit={()=>setEditor("edit")}/>
+        :<NewsDetailRegion locale={locale} selected={selected} result={detail} currentNewsEditor={currentNewsEditor}
+          newsDetailBack={returnHref} restoreNewsEdit={restoreNewsEdit} restorationComplete={()=>setRestoreNewsEdit(false)}
+          settled={!detail.pending&&(!!detail.value?.error||detail.value?.confirmedAt!==newsEditReadAt)}
+          edit={()=>{setRestoreNewsEdit(true);setEditor("edit");}}/>
+      :<AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail}>{(record)=>
+        (record.id!==selected||record.kind!==kind)?<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>:
+        <PublishingEditor locale={locale} kind={kind} options={options} record={record}
+          allowEdit={kind==="news"?currentNewsEditor(record):currentEventEditor(record)} dismiss={finishArticleEditor}/>}
+      </TimetableRead></AsyncRegion>}
     </>}
     {!selected&&!editor&&<>
-      {canWrite&&(kind==="event"?<div className="comms-calendar-actions">
+      {canWrite&&(!actualNewsRoot||!newsDenied)&&(kind==="event"?<div className="comms-calendar-actions">
         <div className="comms-segments" role="group" aria-label={text.managed}>
-          <button type="button" aria-label={text.feed} aria-pressed={view==="feed"} onClick={()=>setView("feed")}>{locale==="ar"?"الأحداث":"Termine"}</button>
-          <button type="button" aria-label={text.managed} aria-pressed={view==="managed"} onClick={()=>setView("managed")}>{locale==="ar"?"إدارة":"Verwalten"}</button>
+          <button type="button" aria-label={text.feed} aria-pressed={view==="feed"} disabled={!canManage} onClick={()=>setView("feed")}>{locale==="ar"?"الأحداث":"Termine"}</button>
+          <button type="button" aria-label={text.managed} aria-pressed={view==="managed"} disabled={!canManage} onClick={()=>setView("managed")}>{locale==="ar"?"إدارة":"Verwalten"}</button>
         </div>
-        <button className="comms-icon-button comms-calendar-add" type="button" aria-label={text.writeEvent} onClick={()=>setEditor("new")}><Icon name="plus"/></button>
+        <button className="comms-icon-button comms-calendar-add" type="button" aria-label={text.writeEvent} disabled={!canManage} onClick={()=>setEditor("new")}><Icon name="plus"/></button>
       </div>:<><div className="comms-segments" role="group" aria-label={text.managed}>
-        <button type="button" aria-label={text.feed} aria-pressed={view==="feed"} onClick={()=>setView("feed")}>{locale==="ar"?"المنشورة":"Beiträge"}</button>
-        <button type="button" aria-label={text.managed} aria-pressed={view==="managed"} onClick={()=>setView("managed")}>{locale==="ar"?"إدارة":"Verwalten"}</button>
-      </div><button className="primary-button" type="button" onClick={()=>setEditor("new")}>{text.write}</button></>)}
-      {options.classes.length>0&&<label className={kind==="event"?"comms-calendar-class":undefined}>{text.class}<select value={classId} onChange={(event)=>setClass(event.target.value)}>
+        <button type="button" aria-label={text.feed} aria-pressed={view==="feed"} disabled={!canManage||newsDenied} onClick={()=>setView("feed")}>{locale==="ar"?"المنشورة":"Beiträge"}</button>
+        <button type="button" aria-label={text.managed} aria-pressed={view==="managed"} disabled={!canManage||newsDenied} onClick={()=>setView("managed")}>{locale==="ar"?"إدارة":"Verwalten"}</button>
+      </div><NativeButton id="news-new-publication" variant="primary" disabled={!canManage||newsDenied} onClick={()=>setEditor("new")}>{text.write}</NativeButton></>)}
+      {options.classes.length>0&&(!actualNewsRoot||!newsDenied)&&<label className={kind==="event"?"comms-calendar-class":undefined}>{text.class}<NativeScopeSelect
+        id={actualNewsRoot?"news-class-filter":undefined} disabled={actualNewsRoot&&(!newsOptionsConfirmed||newsDenied)} value={classId} onChange={(event)=>setClass(event.target.value)}>
         <option value="">{text.allClasses}</option>
         {options.classes.map((choice)=><option key={choice.id} value={choice.id}>{choice.code} · {locale==="ar"?choice.nameAr:choice.nameDe}</option>)}
-      </select></label>}
+      </NativeScopeSelect></label>}
       {kind==="event"&&<MonthPicker locale={locale} month={month} go={goMonth} day={day} choose={setDay}
-        today={options.schoolDate} selectToday={selectToday} loading={workspace?!workspace.data:days.value===undefined} summary={workspace?workspace.data?.days:days.value?.data}/>}
+        today={options.schoolDate} selectToday={selectToday} loading={workspace?workspace.pending:days.value===undefined} summary={workspace?workspace.data?.days:days.value?.data}/>}
       {kind==="event"&&days.value?.error!==undefined&&<AcademicReadError locale={locale} error={days.value.error} retry={days.retry}/>}
-      {workspace?.error!==undefined&&<AcademicReadError locale={locale} error={workspace.error} retry={workspace.retry}/>}
-      {kind==="event"&&<h2 className="calendar-agenda-title">{day?shortDate(locale,day):text.month}</h2>}
-      {workspace?.error===undefined&&<AsyncRegion shape="card"><AcademicPageItems locale={locale} page={page} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
+      {workspace&&<AsyncSurface locale={locale} state={agendaStatus}/>}
+      {kind==="event"&&<h2 id="event-agenda-heading" tabIndex={-1} className="calendar-agenda-title">{day?shortDate(locale,day):text.month}</h2>}
+      {actualNewsRoot&&<AsyncSurface locale={locale} state={newsState}/>}
+      {!actualNewsRoot&&(workspace?.error===undefined||!!workspace?.data)&&<AsyncRegion shape="card"><AcademicPageItems locale={locale} page={page} moreDisabled={!readyWorkspace} emptyMessage={kind==="event"?(day?text.emptyDay:(locale==="ar"?"لا توجد أحداث في هذا الشهر.":"In diesem Monat gibt es keine Veranstaltungen.")):(locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten.")}>{(entries)=>{
         const visible=kind==="event"&&day?entries.filter((entry)=>activeOn(entry,day)):entries;
         if(!visible.length)return <p>{kind==="event"?text.emptyDay:locale==="ar"?"لا توجد أخبار منشورة.":"Keine Neuigkeiten."}</p>;
         if(kind==="event"){
@@ -193,7 +279,10 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
             const timing=record.timing,end=timing.end,final=end?(timing.allDay?asInclusiveEnd(end.date):end.date):timing.start.date;
             const range=timing.start.date!==final?shortDate(locale,timing.start.date)+" – "+shortDate(locale,final):"";
             const time=timing.allDay?text.allDayLabel:[timing.start.time,end?.time].filter(Boolean).join(" – ");
-            return <li key={record.id}><Link className="group-row calendar-agenda-row" href={detailHref(record.id)}><span><strong dir="auto">{localized(record,locale).title}</strong><small>{record.audience.kind==="school"?text.school:<bdi>{locale==="ar"?record.classAr:record.classDe}</bdi>} · <bdi>{[range,time].filter(Boolean).join(" · ")}</bdi></small>{record.state!=="published"&&<small>{text[record.state]}</small>}</span><Icon name="chevron"/></Link></li>;
+            const row=<span><strong dir="auto">{localized(record,locale).title}</strong><small>{record.audience.kind==="school"?text.school:<bdi>{locale==="ar"?record.classAr:record.classDe}</bdi>} · <bdi>{[range,time].filter(Boolean).join(" · ")}</bdi></small>{record.state!=="published"&&<small>{text[record.state]}</small>}</span>;
+            return <li key={record.id}>{readyWorkspace
+              ?<Link id={`event-agenda-${record.id}`} className="group-row calendar-agenda-row" href={detailHref(record.id)}>{row}<Icon name="chevron"/></Link>
+              :<span className="group-row calendar-agenda-row" aria-disabled="true">{row}</span>}</li>;
           })}</ul></section>)}</div>;
         }
         return <ul className="group-list">
@@ -215,6 +304,13 @@ function MonthPicker({locale,month,go,day,choose,today,selectToday,loading,summa
   const weekday=new Intl.DateTimeFormat(intl(locale),{weekday:"long",timeZone:"UTC"});
   const compactWeekdays=locale==="ar"?["اثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت","أحد"]:["Mo","Di","Mi","Do","Fr","Sa","So"];
   const number=new Intl.NumberFormat(locale);
+  const grid=useRef<HTMLDivElement>(null),eventFocus=useRef(false);
+  useLayoutEffect(()=>{
+    if(eventFocus.current){
+      eventFocus.current=false;
+      grid.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true});
+    }
+  },[day]);
   return <div className={`auth-form comms-month-picker ${calendarStyles.publicationMonth}`}>
     <div className="comms-month-heading">
       <NativeIconButton disabled={month==="0001-01"} aria-label={text.previous} onClick={()=>go(shiftMonth(month,-1))}><span aria-hidden="true">{locale==="ar"?"›":"‹"}</span></NativeIconButton>
@@ -228,7 +324,18 @@ function MonthPicker({locale,month,go,day,choose,today,selectToday,loading,summa
           if(date?.startsWith(month+"-"))choose(date);
         }}/>
     </label>
-    <div className={`school-month-grid ${calendarStyles.publicationGrid}`} data-calendar-ready={summary!==undefined} aria-busy={loading} data-month={month} role="group" aria-label={text.event}>
+    <div ref={grid} className={`school-month-grid ${calendarStyles.publicationGrid}`} data-calendar-ready={summary!==undefined} aria-busy={loading} data-month={month}
+      role="group" aria-label={text.event} onKeyDown={event=>{
+        if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||!(event.target instanceof HTMLButtonElement))return;
+        const dayCell=event.target.dataset.dayCell;
+        if(!dayCell)return;
+        const shift=event.key==="ArrowRight"?(locale==="ar"?-1:1):event.key==="ArrowLeft"?(locale==="ar"?1:-1)
+          :event.key==="ArrowDown"?7:event.key==="ArrowUp"?-7:0;
+        if(!shift)return;
+        event.preventDefault();
+        const target=cells[cells.indexOf(dayCell)+shift];
+        if(target)grid.current?.querySelector<HTMLButtonElement>(`[data-day-cell="${target}"]`)?.focus();
+      }}>
       {compactWeekdays.map((name,index)=><small key={index} className="comms-weekday" aria-label={weekday.format(new Date(Date.UTC(2024,0,index+1,12)))}>{name}</small>)}
       {cells.map((dayId,index)=>{
         if(!dayId)return <span key={`blank-${index}`} aria-hidden="true"/>;
@@ -236,7 +343,8 @@ function MonthPicker({locale,month,go,day,choose,today,selectToday,loading,summa
         const total=info?.events;
         const teaching=info?.teaching;
         return <button type="button" key={dayId} className="plain-button" aria-pressed={day===dayId} aria-current={dayId===today?"date":undefined}
-          data-teaching={teaching===true?"yes":teaching===false?"no":undefined} aria-label={shortDate(locale,dayId)+(teaching===true?(locale==="ar"?" · يوم دراسي":" · Unterricht"):teaching===false?(locale==="ar"?" · عطلة":" · Unterrichtsfrei"):"")+(total?` · ${number.format(total)}`:"")} onClick={()=>choose(dayId)}>
+          data-day-cell={dayId} data-today-marker={dayId===today||undefined}
+          data-teaching={teaching===true?"yes":teaching===false?"no":undefined} aria-label={shortDate(locale,dayId)+(teaching===true?(locale==="ar"?" · يوم دراسي":" · Unterricht"):teaching===false?(locale==="ar"?" · عطلة":" · Unterrichtsfrei"):"")+(total?` · ${number.format(total)}`:"")} onClick={event=>{eventFocus.current=event.detail===0&&day!==dayId;choose(dayId);}}>
           {number.format(Number(dayId.slice(-2)))}{(total??0)>0&&<span aria-hidden="true" className="school-month-dot">●</span>}
         </button>;
       })}
@@ -249,15 +357,78 @@ function MonthPicker({locale,month,go,day,choose,today,selectToday,loading,summa
   </div>;
 }
 
-function ContentCard({locale,record,detail=false}:{locale:Locale;record:PublishingEntry;detail?:boolean}){
+function EventDetailRegion({locale,selected,result,edit}:{
+  locale:Locale;selected:string;result:ReturnType<typeof useTimetableRead<PublishingEntry>>;edit:()=>void;
+}){
+  const entry=result.value?.data;
+  const record=entry?.id===selected&&entry.kind==="event"?entry:undefined;
+  const error=result.value?.error;
+  const refused=(error instanceof ApiResponseError&&[401,403,404].includes(error.status))||!!entry&&!record;
+  const ready=!!record&&!result.pending&&!error&&!refused;
+  const heading=useRef<HTMLHeadingElement>(null),lastFocused=useRef<string|undefined>(undefined);
+  useLayoutEffect(()=>{
+    if(!ready||!record||lastFocused.current===record.id)return;
+    lastFocused.current=record.id;
+    heading.current?.focus({preventScroll:true});
+  },[ready,record?.id]);
+  const content=record?<div className="comms-event-detail" data-event-detail-ready={ready||undefined}>
+    <ContentCard locale={locale} record={record} detail heading={heading}/>
+    {ready&&record.canEdit&&<NativeButton onClick={edit}>{words[locale].edit}</NativeButton>}
+  </div>:null;
+  const state:AsyncState=refused?{kind:"forbidden"}
+    :error&&record&&result.value?.confirmedAt?{kind:"stale",content,lastConfirmed:result.value.confirmedAt,retry:result.retry}
+    :error?{kind:typeof navigator!=="undefined"&&!navigator.onLine?"offline":"error",retry:result.retry}
+    :result.pending&&record?{kind:"refreshing",content,lastConfirmed:result.value?.confirmedAt}
+    :!record?{kind:"initialLoading",shape:"detail"}
+    :{kind:"ready",content};
+  return <AsyncSurface locale={locale} state={state}/>;
+}
+
+function NewsDetailRegion({locale,selected,result,currentNewsEditor,edit,newsDetailBack,restoreNewsEdit,restorationComplete,settled}:{
+  locale:Locale;selected:string;result:ReturnType<typeof useTimetableRead<PublishingEntry>>;
+  currentNewsEditor:(entry:PublishingEntry)=>boolean;edit:()=>void;newsDetailBack:string;
+  restoreNewsEdit:boolean;restorationComplete:()=>void;settled:boolean;
+}){
+  const entry=result.value?.data;
+  const record=entry?.id===selected&&entry.kind==="news"?entry:undefined;
+  const error=result.value?.error;
+  const refused=(error instanceof ApiResponseError&&[401,403,404].includes(error.status))||!!entry&&!record;
+  const ready=!!record&&!result.pending&&!error&&!refused;
+  const canEdit=!!record&&ready&&currentNewsEditor(record);
+  const heading=useRef<HTMLHeadingElement>(null),lastFocused=useRef<string|undefined>(undefined);
+  useLayoutEffect(()=>{
+    if(!record||refused)return;
+    if(restoreNewsEdit&&settled){
+      (canEdit?document.getElementById("news-detail-edit")??heading.current:heading.current)?.focus({preventScroll:true});
+      lastFocused.current=record.id;
+      restorationComplete();
+    }else if(ready&&!restoreNewsEdit&&lastFocused.current!==record.id){
+      lastFocused.current=record.id;heading.current?.focus({preventScroll:true});
+    }
+  },[canEdit,ready,record?.id,refused,restorationComplete,restoreNewsEdit,settled]);
+  const content=record?<section className="comms-news-detail" data-news-detail-ready={ready||undefined}>
+    <ContentCard locale={locale} record={record} detail heading={heading}/>
+    {canEdit&&<NativeButton id="news-detail-edit" onClick={()=>{if(currentNewsEditor(record))edit();}}>{words[locale].edit}</NativeButton>}
+  </section>:null;
+  const state:AsyncState=refused?{kind:"forbidden"}
+    :error&&record&&result.value?.confirmedAt?{kind:"stale",content,lastConfirmed:result.value.confirmedAt,retry:result.retry}
+    :error?{kind:typeof navigator!=="undefined"&&!navigator.onLine?"offline":"error",retry:result.retry}
+    :result.pending&&record?{kind:"refreshing",content,lastConfirmed:result.value?.confirmedAt}
+    :!record?{kind:"initialLoading",shape:"detail"}
+    :{kind:"ready",content};
+  return <section data-news-detail-caller={newsDetailBack}><AsyncSurface locale={locale} state={state}/></section>;
+}
+
+function ContentCard({locale,record,detail=false,heading,actions}:{locale:Locale;record:PublishingEntry;detail?:boolean;heading?:React.RefObject<HTMLHeadingElement|null>;actions?:React.ReactNode}){
   const text=words[locale],body=localized(record,locale);
   return <article className="timetable-day native-surface comms-publication-card" data-surface="content">
-    <h2 dir="auto">{body.title}</h2>
+    <h2 dir="auto" id={heading?(record.kind==="news"?"news-detail-heading":"event-detail-heading"):undefined} tabIndex={heading?-1:undefined} ref={heading}>{body.title}</h2>
     <p>{record.audience.kind==="school"?text.school:<bdi>{locale==="ar"?record.classAr:record.classDe}</bdi>}
-      {record.state!=="published"&&<> · <span className="comms-publication-state" data-state={record.state}>{text[record.state]}</span></>}</p>
+      {(record.state!=="published"||detail&&record.kind==="news")&&<> · <span className="comms-publication-state" data-state={record.state}>{text[record.state]}</span></>}</p>
     {record.kind==="event"&&<EventDate locale={locale} timing={record.timing} zone={record.timezone}/>}
     {record.kind==="news"&&record.publishedAt&&<small><bdi>{new Date(record.publishedAt).toLocaleDateString(intl(locale))}</bdi></small>}
     {detail&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{body.body}</p>}
+    {actions&&<div className="comms-news-actions">{actions}</div>}
   </article>;
 }
 function EventDate({locale,timing,zone}:{locale:Locale;timing:Extract<PublishingContent,{timing:unknown}>["timing"];zone:string}){
@@ -267,13 +438,25 @@ function EventDate({locale,timing,zone}:{locale:Locale;timing:Extract<Publishing
 }
 
 
-function PublishingEditor({locale,kind,options,record,dismiss}:{
-  locale:Locale;kind:Kind;options:PublishingOptions;record?:PublishingEntry;dismiss:()=>void;
+function PublishingEditor({locale,kind,options,record,dismiss,allowCreate=true,allowEdit=true}:{
+  locale:Locale;kind:Kind;options:PublishingOptions;record?:PublishingEntry;dismiss:(saved?:boolean)=>void;allowCreate?:boolean;allowEdit?:boolean;
 }){
   const {persona}=useAccountScope(),command=useSchoolCommand(persona),text=words[locale],url=endpoint(kind);
-  const router=useRouter();
+  const router=useRouter(),creatingEvent=kind==="event"&&!record,eventEditor=kind==="event";
+  const creatingNews=kind==="news"&&!record;
+  const editingNews=kind==="news"&&!!record;
+  const newsEditor=creatingNews||editingNews;
+  const guidedTask=eventEditor||newsEditor;
+  const newsReviewSnapshot=useRef<string|undefined>(undefined);
+  const newsTitleFocus=useRef<HTMLInputElement>(null),newsBodyFocus=useRef<HTMLTextAreaElement>(null);
+  const [newsFieldError,setNewsFieldError]=useState<{locale:Locale;field:"title"|"body"}>();
+  const [newsAuthorDenied,setNewsAuthorDenied]=useState(false),[newsAuthorConflict,setNewsAuthorConflict]=useState(false);
+  const flight=useRef(false),active=useRef(true),focusPreview=useRef<HTMLHeadingElement>(null);
+  const formHeading=useRef<HTMLHeadingElement>(null),publicationReceipt=useRef<HTMLParagraphElement>(null),publicationError=useRef<HTMLParagraphElement>(null);
+  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
   const backButton=useRef<HTMLButtonElement>(null);
-  const discardTrigger=useRef<HTMLElement>(null);
+  const discardTrigger=useRef<HTMLElement>(null),withdrawTrigger=useRef<HTMLButtonElement>(null);
+  const [withdrawOpen,setWithdrawOpen]=useState(false);
   const [discardAction,setDiscardAction]=useState<"editor"|{href:string}>();
   const [selected,setSelected]=useState<PublishingEntry|undefined>(record);
   const [language,setLanguage]=useState<Locale>(record?.sourceLocale??locale);
@@ -292,24 +475,54 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
   const [hasEnd,setHasEnd]=useState(!!originalTiming?.end);
   const [review,setReview]=useState<PublishingContent>(),[signed,setSigned]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+  const existingAudience=!!record?.canEdit&&(record.audience.kind==="school"?classId==="school":classId===record.audience.classId);
+  const audienceAllowed=(classId==="school"?options.schoolWide:classes.some(choice=>choice.id===classId))||(eventEditor||editingNews)&&existingAudience;
+  const newsRevisionChanged=editingNews&&!!record&&!!selected&&record.revision>selected.revision;
+  const authority=eventEditor?(creatingEvent?allowCreate:allowEdit&&selected?.canEdit===true)
+    :creatingNews?allowCreate&&!newsAuthorDenied&&!newsAuthorConflict&&(!selected||selected.canEdit)
+    :allowEdit&&selected?.canEdit===true&&!newsRevisionChanged&&!newsAuthorDenied&&!newsAuthorConflict;
+  const authoringAllowed=authority&&(!guidedTask||audienceAllowed);
+  const authoringLocked=busy||newsEditor&&!authority;
+  const editConflict=locale==="ar"?"تغيّر الحدث من مكان آخر. احتفظ بتعديلاتك، أو عُد وافتح أحدث نسخة قبل الحفظ.":"Die Veranstaltung wurde geändert. Behalten Sie Ihre Eingaben oder öffnen Sie vor dem Speichern die aktuelle Version.";
+  const writeProblem=(problem:unknown)=>eventEditor&&problem instanceof ApiResponseError&&problem.status===409?editConflict:timetableError(locale,problem);
+  const newsConflictText=locale==="ar"?"تغيّر المنشور. احتفظ بتعديلاتك، أو عُد وافتح أحدث نسخة قبل الحفظ.":"Der Beitrag wurde geändert. Behalte deine Eingaben oder öffne vor dem Speichern die aktuelle Version.";
+  const effectiveError=editingNews&&(newsRevisionChanged||newsAuthorConflict)?newsConflictText:error;
+  function newsWriteProblem(problem:unknown){
+    if(newsEditor&&problem instanceof ApiResponseError){
+      if([401,403,404].includes(problem.status)){setNewsAuthorDenied(true);return text.noAudience;}
+      if(problem.status===409)setNewsAuthorConflict(true);
+      if(problem.status===409)return newsConflictText;
+    }
+    return writeProblem(problem);
+  }
   const candidate={
     audience:classId==="school"?{kind:"school"}:{kind:"class",classId},sourceLocale:language,
     copy:Object.fromEntries(originalLocales.filter((key)=>copy[key].title.trim()||copy[key].body.trim()).map((key)=>[key,copy[key]])),
   };
   const timing=kind==="event"?{start:{date:startDate,time:allDay?null:startTime},
-    end:hasEnd?{date:allDay&&/^\d{4}-\d{2}-\d{2}$/.test(endDate)?asExclusiveEnd(endDate):endDate,time:allDay?null:endTime}:null,
+    end:hasEnd?{date:allDay&&schoolDateSchema.safeParse(endDate).success?asExclusiveEnd(endDate):endDate,time:allDay?null:endTime}:null,
     allDay,reminderEnabled}:undefined;
   const draft=kind==="news"?newsDraft.safeParse(candidate):eventDraft.safeParse({...candidate,timing});
   const editorState=JSON.stringify([classId,language,copy,timing]);
   const savedState=useRef(editorState);
   const dirty=savedState.current!==editorState;
 
+  useLayoutEffect(()=>{if(guidedTask)(review?focusPreview.current:formHeading.current)?.focus({preventScroll:true});},[guidedTask,review]);
+  useLayoutEffect(()=>{
+    if(guidedTask&&!busy){
+      if(newsEditor&&newsFieldError&&newsFieldError.locale===editingLanguage)
+        (newsFieldError.field==="title"?newsTitleFocus.current:newsBodyFocus.current)?.focus();
+      else if(effectiveError)publicationError.current?.focus();
+      else if(notice)publicationReceipt.current?.focus({preventScroll:true});
+    }
+  },[guidedTask,busy,effectiveError,notice,newsEditor,newsFieldError,editingLanguage]);
   function requestExit(){
-    if(busy)return;
-    if(!dirty){dismiss();return;}
+    if(flight.current||busy)return;
+    if(!dirty){dismiss(!!selected);return;}
     discardTrigger.current=backButton.current;
     setDiscardAction("editor");
   }
+  function reloadNewsVersion(){requestExit();}
   useEffect(()=>{
     if(!dirty&&!busy)return;
     const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
@@ -320,12 +533,12 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
       const target=new URL(anchor.href);
       if(target.origin!==window.location.origin)return;
       event.preventDefault();event.stopPropagation();
-      if(busy)return;
+      if(busy||flight.current)return;
       discardTrigger.current=anchor;
       setDiscardAction({href:target.pathname+target.search+target.hash});
     };
     const stopHistory=guardHistoryExit((window as Window&{navigation?:EventTarget}).navigation,()=>{
-      if(busy)return;
+      if(busy||flight.current)return;
       discardTrigger.current=backButton.current;
       setDiscardAction("editor");
     });
@@ -335,40 +548,74 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
   },[dirty,busy]);
   function preview(event:FormEvent){
     event.preventDefault();
-    if(!draft.success||busy)return;
+    if(flight.current||busy)return;
+    if(newsEditor&&!authoringAllowed){setNewsFieldError(undefined);setError(text.noAudience);return;}
+    if(newsEditor&&!draft.success){
+      const missing=[language,...originalLocales.filter(key=>key!==language)].find(key=>
+        (key===language||copy[key].title.trim()||copy[key].body.trim())&&(!copy[key].title.trim()||!copy[key].body.trim()));
+      if(missing){
+        setEditingLanguage(missing);
+        setNewsFieldError({locale:missing,field:copy[missing].title.trim()?"body":"title"});
+      }
+      setError(locale==="ar"?"راجع العنوان والنص لكل لغة استخدمتها.":"Prüfe Titel und Text für jede verwendete Sprache.");
+      return;
+    }
+    if(eventEditor&&(!authoringAllowed||!draft.success)){
+      if(!authoringAllowed)setError(text.noAudience);
+      else if(!copy[language].title.trim()||!copy[language].body.trim()){
+        setEditingLanguage(language);
+        setError(locale==="ar"?"اكتب العنوان والنص باللغة الأصلية.":"Geben Sie Titel und Text in der Originalsprache ein.");
+      }else setError(locale==="ar"?"راجع النص وتوقيت البداية والنهاية.":"Prüfen Sie den Text und Beginn und Ende.");
+      return;
+    }
+    if(!draft.success)return;
+    if(newsEditor){newsReviewSnapshot.current=editorState;setNewsFieldError(undefined);}
     setReview(draft.data);setError("");setNotice("");setSigned(false);
   }
   async function save(){
-    if(!review||busy)return;
-    setBusy(true);setError("");
+    if(!review||busy||flight.current||!authoringAllowed)return;
+    if(newsEditor&&newsReviewSnapshot.current!==editorState)return;
+    flight.current=true;setBusy(true);setError("");
     try{
       const result=selected
         ?await command(`${url}/${selected.id}`,"PATCH",{...review,revision:selected.revision,action:"save"},schoolPublishingEntry)
         :await command(url,"POST",review,schoolPublishingEntry);
+      if(!active.current)return;
+      if(newsEditor&&(result.kind!=="news"||(!selected&&result.state!=="draft")||
+        (selected&&(result.id!==selected.id||result.revision<=selected.revision))))throw new Error("Invalid News draft receipt");
       savedState.current=editorState;
       setSelected(result);setSigned(true);setNotice(text.saved);
-    }catch(problem){setError(timetableError(locale,problem));}
-    finally{setBusy(false);}
+    }catch(problem){if(active.current)setError(newsWriteProblem(problem));}
+    finally{flight.current=false;if(active.current)setBusy(false);}
   }
-  async function lifecycle(action:"publish"|"withdraw"){
-    if(!selected||busy||action==="publish"&&!signed)return;
-    if(action==="withdraw"&&!window.confirm(text.withdrawQuestion))return;
-    setBusy(true);setError("");
+  async function lifecycle(action:"publish"|"withdraw",confirmedWithdraw=false){
+    if(!selected||busy||flight.current||action==="publish"&&!signed||!authoringAllowed)return;
+    if(newsEditor&&(selected.kind!=="news"||action==="publish"&&newsReviewSnapshot.current!==editorState||action==="withdraw"&&selected.state!=="published"))return;
+    if(action==="withdraw"&&!confirmedWithdraw){setWithdrawOpen(true);return;}
+    setWithdrawOpen(false);
+    flight.current=true;setBusy(true);setError("");
     try{
       const record=await command(`${url}/${selected.id}`,"PATCH",{revision:selected.revision,action},schoolPublishingEntry);
+      if(!active.current)return;
+      const expected=action==="publish"?"published":"withdrawn";
+      if(newsEditor&&(record.kind!=="news"||record.id!==selected.id||record.state!==expected||record.revision<=selected.revision))
+        throw new Error("Invalid News lifecycle receipt");
       setSelected(record);setNotice(action==="publish"?text.publishedDone:text.withdrawnDone);
-    }catch(problem){setError(timetableError(locale,problem));}
-    finally{setBusy(false);}
+    }catch(problem){if(active.current)setError(newsWriteProblem(problem));}
+    finally{flight.current=false;if(active.current)setBusy(false);}
   }
   const choice=classes.find((item)=>item.id===classId);
   const reviewName=choice?(locale==="ar"?choice.nameAr:choice.nameDe):(locale==="ar"?record?.classAr:record?.classDe);
-  return <div className="auth-form">
-    {error&&<p role="alert">{error}</p>}
-    {notice&&<p role="status">{notice}</p>}
+  return <div className={`auth-form${eventEditor?" comms-event-editor":newsEditor?" comms-news-editor":""}`} aria-busy={busy}>
+    {effectiveError&&<p id={editingNews&&(newsRevisionChanged||newsAuthorConflict)?"news-edit-conflict":newsEditor?"news-publishing-error":undefined}
+      ref={publicationError} tabIndex={-1} role="alert">{effectiveError}</p>}
+    {editingNews&&(newsAuthorConflict||newsRevisionChanged)&&<NativeButton onClick={reloadNewsVersion}>{locale==="ar"?"اعرض آخر نسخة":"Aktuelle Version anzeigen"}</NativeButton>}
+    {notice&&!(editingNews&&(newsAuthorConflict||newsRevisionChanged))&&<p ref={publicationReceipt} tabIndex={-1} role="status">{notice}</p>}
     <ActiveTask/>
+    {guidedTask&&!review&&<h2 ref={formHeading} tabIndex={-1}>{creatingNews?text.write:creatingEvent?text.writeEvent:text.edit}</h2>}
     {selected&&<p>{text[selected.state]}</p>}
     {review?<section className="notice auth-form">
-      <h2>{text.preview}</h2>
+      <h2 ref={focusPreview} tabIndex={guidedTask?-1:undefined}>{text.preview}</h2>
       <p>{review.audience.kind==="school"?text.school:<bdi>{reviewName}</bdi>}</p>
       {"timing" in review&&<EventDate locale={locale} timing={review.timing} zone={options.timezone}/>}
       {originalLocales.map((key)=>{
@@ -379,46 +626,57 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
         </article>;
       })}
       <NativeActionGroup>
-        {!signed&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} onClick={()=>void save()}>{text.save}</NativeButton>}
-        {signed&&selected?.state!=="published"&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} onClick={()=>void lifecycle("publish")}>{text.publish}</NativeButton>}
+        {!signed&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} disabled={!authoringAllowed} onClick={()=>void save()}>{text.save}</NativeButton>}
+        {signed&&selected?.state!=="published"&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} disabled={!authoringAllowed} onClick={()=>void lifecycle("publish")}>{text.publish}</NativeButton>}
         <NativeButton disabled={busy} onClick={()=>setReview(undefined)}>{text.edit}</NativeButton>
       </NativeActionGroup>
-    </section>:<form className="auth-form" onSubmit={preview}>
-      <label>{text.audience}<select value={classId} onChange={(event)=>setClassId(event.target.value)} disabled={busy}>
+    </section>:<form className="auth-form" onSubmit={preview} noValidate={guidedTask}>
+      <label>{text.audience}<select value={classId} onChange={(event)=>{setClassId(event.target.value);if(newsEditor)setError("");}} disabled={authoringLocked}>
         <option value="">{locale==="ar"?"اختر المستلمين":"Empfänger auswählen"}</option>
-        {options.schoolWide&&<option value="school">{text.school}</option>}
+        {(options.schoolWide||(eventEditor||editingNews)&&record?.canEdit&&record.audience.kind==="school")&&<option value="school">{text.school}</option>}
         {existingClass&&!classes.some((item)=>item.id===existingClass)&&<option value={existingClass}>{reviewName}</option>}
         {classes.map((item)=><option key={item.id} value={item.id}>{item.code} · {locale==="ar"?item.nameAr:item.nameDe}</option>)}
       </select></label>
-      <label>{text.original}<select value={language} onChange={(event)=>setLanguage(event.target.value as Locale)} disabled={busy}>
+      <label>{text.original}<select value={language} onChange={(event)=>{setLanguage(event.target.value as Locale);if(newsEditor){setNewsFieldError(undefined);setError("");}}} disabled={authoringLocked}>
         {originalLocales.map((key)=><option key={key} value={key}>{text[key]}</option>)}
       </select></label>
-      <div className="comms-segments" role="group" aria-label={locale==="ar"?"لغة النص":"Textsprache"}>{originalLocales.map(key=><button type="button" key={key} aria-pressed={editingLanguage===key} disabled={busy} onClick={()=>setEditingLanguage(key)}>{text[key]}{copy[key].title.trim()&&copy[key].body.trim()?" ✓":""}</button>)}</div>
-      {[editingLanguage].map((key)=><fieldset className="auth-form" key={key} disabled={busy}>
+      <div className="comms-segments" role="group" aria-label={locale==="ar"?"لغة النص":"Textsprache"}>{originalLocales.map(key=><button type="button" key={key} aria-pressed={editingLanguage===key} disabled={authoringLocked} onClick={()=>setEditingLanguage(key)}>{text[key]}{copy[key].title.trim()&&copy[key].body.trim()?" ✓":""}</button>)}</div>
+      {[editingLanguage].map((key)=><fieldset className="auth-form" key={key} lang={key} disabled={authoringLocked}>
         <legend>{text[key]}</legend>
-        <label>{text.title}<input dir={key==="ar"?"rtl":"ltr"} required={key===language} value={copy[key].title} maxLength={180}
-          onChange={(event)=>setCopy({...copy,[key]:{...copy[key],title:event.target.value}})}/></label>
-        <label>{text.body}<textarea dir={key==="ar"?"rtl":"ltr"} required={key===language} value={copy[key].body} maxLength={4000} rows={4}
-          onChange={(event)=>setCopy({...copy,[key]:{...copy[key],body:event.target.value}})}/></label>
+        <label>{text.title}<input dir={key==="ar"?"rtl":"ltr"} required={language===key} value={copy[key].title} maxLength={180}
+          ref={newsEditor?newsTitleFocus:undefined}
+          aria-invalid={newsEditor&&newsFieldError?.locale===key&&newsFieldError.field==="title"||undefined}
+          aria-describedby={newsEditor&&newsFieldError?.locale===key&&newsFieldError.field==="title"?"news-publishing-error":undefined}
+          onChange={event=>{setCopy({...copy,[key]:{...copy[key],title:event.target.value}});if(newsEditor&&newsFieldError){setNewsFieldError(undefined);setError("");}}}/></label>
+        <label>{text.body}<textarea dir={key==="ar"?"rtl":"ltr"} required={language===key} value={copy[key].body} maxLength={4000} rows={4}
+          ref={newsEditor?newsBodyFocus:undefined}
+          aria-invalid={newsEditor&&newsFieldError?.locale===key&&newsFieldError.field==="body"||undefined}
+          aria-describedby={newsEditor&&newsFieldError?.locale===key&&newsFieldError.field==="body"?"news-publishing-error":undefined}
+          onChange={event=>{setCopy({...copy,[key]:{...copy[key],body:event.target.value}});if(newsEditor&&newsFieldError){setNewsFieldError(undefined);setError("");}}}/></label>
       </fieldset>)}
       {kind==="event"&&<fieldset className="auth-form" disabled={busy}>
         <legend>{options.timezone}</legend>
-        <label><input type="checkbox" checked={allDay} onChange={(event)=>setAllDay(event.target.checked)}/>{text.allDay}</label>
-        <label><input type="checkbox" checked={reminderEnabled} onChange={(event)=>setReminderEnabled(event.target.checked)}/>{text.reminder}</label>
+        <NativeChoiceRow checked={allDay} onChange={event=>setAllDay(event.target.checked)}>{text.allDay}</NativeChoiceRow>
+        <NativeChoiceRow checked={reminderEnabled} onChange={event=>setReminderEnabled(event.target.checked)}>{text.reminder}</NativeChoiceRow>
         <label>{text.start}<input dir="ltr" type="date" required value={startDate} onChange={(event)=>setStartDate(event.target.value)}/></label>
         {!allDay&&<label>{text.start}<input dir="ltr" type="time" required value={startTime} onChange={(event)=>setStartTime(event.target.value)}/></label>}
-        <label><input type="checkbox" checked={hasEnd} onChange={(event)=>{setHasEnd(event.target.checked);
-          if(event.target.checked&&!endDate)setEndDate(startDate);}}/>{text.endOptional}</label>
+        <NativeChoiceRow checked={hasEnd} onChange={event=>{setHasEnd(event.target.checked);
+          if(event.target.checked&&!endDate)setEndDate(startDate);}}>{text.endOptional}</NativeChoiceRow>
         {hasEnd&&<label>{allDay?text.endDate:text.end}<input dir="ltr" type="date" required value={endDate}
           onChange={(event)=>setEndDate(event.target.value)}/></label>}
         {hasEnd&&!allDay&&<label>{text.end}<input dir="ltr" type="time" required value={endTime} onChange={(event)=>setEndTime(event.target.value)}/></label>}
       </fieldset>}
-      <button type="submit" className="primary-button" disabled={!draft.success||busy}>{text.preview}</button>
+      <button type="submit" className="primary-button" disabled={busy||(!guidedTask&&!draft.success)||guidedTask&&!authority}>{text.preview}</button>
     </form>}
     <div className="header-actions">
-      {selected?.state==="published"&&<button type="button" className="plain-button" disabled={busy} onClick={()=>void lifecycle("withdraw")}>{text.withdraw}</button>}
+      {selected?.state==="published"&&<button ref={withdrawTrigger} type="button" className="plain-button" disabled={busy||!authority} onClick={()=>void lifecycle("withdraw")}>{text.withdraw}</button>}
       <button ref={backButton} type="button" className="plain-button" disabled={busy} onClick={requestExit}>{text.back}</button>
     </div>
+    <NativeOverlay open={withdrawOpen} trigger={withdrawTrigger} aria-label={text.withdrawQuestion} onDismiss={()=>setWithdrawOpen(false)}>
+      <h2>{text.withdrawQuestion}</h2>
+      <NativeActionGroup><NativeButton autoFocus onClick={()=>setWithdrawOpen(false)}>{text.keepDraft}</NativeButton>
+        <NativeButton variant="destructive" disabled={busy} onClick={()=>void lifecycle("withdraw",true)}>{text.withdraw}</NativeButton></NativeActionGroup>
+    </NativeOverlay>
     <NativeOverlay open={!!discardAction} trigger={discardTrigger} className={kind==="news"?confirmationStyles.discardConfirmation:"scope-sheet"} aria-label={text.discardQuestion} onDismiss={()=>setDiscardAction(undefined)}>
       <h2>{text.discardQuestion}</h2>
       <NativeActionGroup>
@@ -427,7 +685,7 @@ function PublishingEditor({locale,kind,options,record,dismiss}:{
           if(!discardAction||busy)return;
           savedState.current=editorState;
           setDiscardAction(undefined);
-          if(discardAction==="editor")dismiss();
+          if(discardAction==="editor")dismiss(!!selected);
           else router.push(discardAction.href);
         }}>{text.discardDraft}</NativeButton>
       </NativeActionGroup>

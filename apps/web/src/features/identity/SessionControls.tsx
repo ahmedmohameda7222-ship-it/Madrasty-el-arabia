@@ -131,6 +131,8 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
   const text = labels[locale];
   const [pending, setPending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [revoking,setRevoking]=useState(false);
+  const signOutActive=useRef(false),revocationActive=useRef(false);
   // SSR renders before React can handle a sign-out click; explicitly gate
   // actions until mounted, as the adjacent preferences form already does.
   const [hydrated,setHydrated]=useState(false);
@@ -164,13 +166,16 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
   }
 
   async function completeSignOut(allDevices: boolean) {
+    if(revocationActive.current)return;
+    revocationActive.current=true;
+    setRevoking(true);setError("");
     try {
       await revokeWebSession(allDevices);
       clearTabSession(allDevices);
       window.location.replace(`/${locale}/account/sign-in`);
     } catch {
       setError(text.revoked);
-    }
+    } finally {revocationActive.current=false;setRevoking(false);}
   }
 
   useEffect(() => {
@@ -180,8 +185,13 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
     return () => window.removeEventListener("online", retry);
   });
 
+  useEffect(()=>{
+    if(signingOut&&error&&!revoking)document.getElementById("session-revoke-retry")?.focus();
+  },[signingOut,error,revoking]);
+
   const signOut = (allDevices: boolean) => {
-    if(signingOut||pending)return;
+    if(signOutActive.current||signingOut||pending)return;
+    signOutActive.current=true;
     const secure = window.location.protocol === "https:";
     document.cookie = `${secure ? "__Host-" : ""}madrasty-locked=${allDevices ? "all" : "current"}; Path=/; SameSite=Strict; Max-Age=2592000${secure ? "; Secure" : ""}`;
     chatDrafts.clear();
@@ -212,7 +222,7 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
         </div>
       )}
       {signingOut && revocation !== null && (
-        <button type="button" className="plain-button" onClick={() => void completeSignOut(revocation)}>{dictionary(locale).retry}</button>
+        <NativeButton id="session-revoke-retry" type="button" busy={revoking||!error} busyLabel={dictionary(locale).loading} onClick={() => void completeSignOut(revocation)}>{dictionary(locale).retry}</NativeButton>
       )}
       <NativeOverlay open={!!confirmation} trigger={confirmationOpener} onDismiss={()=>setConfirmation(undefined)} className="scope-sheet auth-form" aria-label={confirmText}>
         <p>{confirmText}</p>

@@ -2,9 +2,11 @@
 
 import {type EnrollmentStop,type Locale} from "@madrasty/contracts";
 import {ConfirmedAt} from "@/ui/RecordValues";
+import css from "./FinanceWorkspace.module.css";
 
 export const stopCopy={
   ar:{
+    filterStatus:"حالة الطلب",allStudents:"كل الطلاب",loading:"جارٍ التحميل",more:"عرض المزيد",discardEdit:"تجاهل التعديل؟",keepEditing:"متابعة التعديل",discardChanges:"تجاهل التعديل",childUnavailable:"اختار طالب من القائمة المتاحة.",
     title:"وقف القيد",staffTitle:"فترات التوقف",newRequest:"تسجيل توقف مؤقت",child:"الطالب",last:"آخر شهر حضور",
     start:"يبدأ الوقف من",end:"القيد يستأنف من",indefinite:"لأجل غير محدد",one_month:"شهر واحد",duration:"مدة الوقف",
     reason:"سبب الطلب",note:"ملاحظة القرار",preview:"مراجعة",edit:"تعديل",submit:"تأكيد التوقف",withdraw:"سحب الطلب",
@@ -21,6 +23,7 @@ export const stopCopy={
     refundSaved:"تم تسجيل رد المبلغ خارجيًا",dismiss:"إغلاق",missingEvidence:"راجع كل إيصال وأضف إثبات للمبلغ المخصص منه بالكامل.",
   },
   de:{
+    filterStatus:"Antragsstatus",allStudents:"Alle Schüler",loading:"Wird geladen",more:"Weitere anzeigen",discardEdit:"Änderung verwerfen?",keepEditing:"Weiter bearbeiten",discardChanges:"Änderung verwerfen",childUnavailable:"Wähle einen Schüler aus der verfügbaren Liste.",
     title:"Teilnahmepause",staffTitle:"Teilnahmepausen",newRequest:"Teilnahme pausieren",child:"Schüler",
     last:"Letzter Teilnahmemonat",start:"Beginn der Pause",end:"Wiederaufnahme ab",indefinite:"Unbefristet",one_month:"Ein Monat",
     duration:"Dauer der Pause",reason:"Begründung",note:"Vermerk zur Entscheidung",preview:"Prüfen",edit:"Bearbeiten",
@@ -66,7 +69,11 @@ export function StopMonths({locale,last,start,end,grouped=false}:{locale:Locale;
 export function StopFacts({locale,item,grouped=false}:{locale:Locale;item:EnrollmentStop;grouped?:boolean}){
   const text=stopCopy[locale];
   return <>
-    {grouped?<div className="guardian-stop-identity"><h2><bdi>{item.studentName}</bdi></h2><small><bdi>{item.studentNumber}</bdi></small><strong>{text[item.state]}</strong></div>:<><h2><bdi>{item.studentName}</bdi> · <bdi>{item.studentNumber}</bdi></h2><p>{text[item.state]}</p></>}
+    <header className={css.stopDetailIdentity}>
+      <h2 id="stop-detail-student" tabIndex={-1}><bdi>{item.studentName}</bdi></h2>
+      <small><bdi>{item.studentNumber}</bdi></small>
+      <span className={css.stopQueueStatus}>{text[item.state]}</span>
+    </header>
     <StopMonths locale={locale} last={item.lastAttendanceMonth} start={item.startMonth} end={item.endMonthExclusive} grouped={grouped}/>
     <p>{text.reason} · <bdi>{item.reason}</bdi></p>
     {item.note&&<p>{text.note} · <bdi>{item.note}</bdi></p>}

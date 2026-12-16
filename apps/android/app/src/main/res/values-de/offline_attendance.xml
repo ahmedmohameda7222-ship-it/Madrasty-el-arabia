@@ -9,4 +9,7 @@
     <string name="offline_storage_failed">Der Entwurf konnte auf dem Gerät nicht gespeichert werden.</string>
     <string name="offline_queued">Der Entwurf wurde auf dem Gerät gespeichert und wartet auf Abgleich.</string>
     <string name="offline_closed_drafts">Die Liste ist geschlossen. Ungesendete Änderungen werden nicht bei der Schule gespeichert.</string>
+    <string name="attendance_keep_draft_title">Anwesenheitsentwurf noch offen</string>
+    <string name="attendance_keep_draft_text">Sie können das Anwesenheitsblatt wechseln und den auf dem Gerät gespeicherten Entwurf behalten.</string>
+    <string name="attendance_keep_draft_action">Wechseln und Entwurf behalten</string>
 </resources>

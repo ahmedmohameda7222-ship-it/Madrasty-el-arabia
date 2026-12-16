@@ -52,13 +52,13 @@ import de.madrasty.app.R
 
 /** Flexible Material header: grows for long localized titles rather than clipping at large font scales. */
 @Composable
-internal fun PolishDetailHeader(title: Int, onBack: () -> Unit) {
+internal fun PolishDetailHeader(title: Int, onBack: () -> Unit, backEnabled:Boolean=true,backModifier:Modifier=Modifier) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SchoolButton(stringResource(R.string.back), onClick = onBack)
+        SchoolButton(stringResource(R.string.back), modifier=backModifier,onClick = onBack, enabled=backEnabled)
         Text(stringResource(title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     }
 }
@@ -93,25 +93,26 @@ internal fun PolishRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val interaction = if (selected == null) Modifier.clickable(role = Role.Button, onClick = onClick)
-        else Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+    val interaction = if (selected == null) Modifier.clickable(role = Role.Button, enabled=enabled, onClick = onClick)
+        else Modifier.selectable(selected = selected, role = Role.RadioButton, enabled=enabled, onClick = onClick)
     // Keep text, selection and click semantics on the same ListItem node.
     // Nesting a selectable Surface around ListItem creates two merging boundaries.
     val scheme = MaterialTheme.colorScheme
     val selectedContent = if (selected == true) scheme.onSecondaryContainer else scheme.onSurface
     val secondaryContent = if (selected == true) scheme.onSecondaryContainer else scheme.onSurfaceVariant
     ListItem(
-        headlineContent = { Text(title) },
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
         modifier = modifier.then(interaction).heightIn(min = if (subtitle == null) 56.dp else 72.dp),
-        supportingContent = subtitle?.let { { Text(it) } },
+        supportingContent = subtitle?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
         leadingContent = leading,
         trailingContent = if (selected == null) trailing else {
             {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     trailing?.invoke()
-                    RadioButton(selected = selected, onClick = null)
+                    RadioButton(selected = selected, onClick = null, enabled=enabled)
                 }
             }
         },

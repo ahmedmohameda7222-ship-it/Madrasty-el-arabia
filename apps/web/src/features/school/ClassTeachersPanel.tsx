@@ -3,7 +3,8 @@ import {AsyncSurface} from "@/ui/AsyncSurface";
 import {ActiveTask} from "@/ui/ScreenMode";
 import {NativeActionGroup,NativeButton} from "@/ui/NativeControls";
 import {NativeOverlay} from "@/ui/NativeOverlays";
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from "react";
+import type {ClassExitState,ClassExitStatus} from "./Enrollments";
 import type {z} from "zod";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -35,8 +36,8 @@ const copy={
 function problem(locale:Locale,error:unknown){
  return error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"];
 }
-export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
- locale:Locale;schoolClass:SchoolClass;year:SchoolYear;canManage?:boolean;
+export function ClassTeachersPanel({locale,schoolClass,year,canManage=true,exitState,onExitStatus}:{
+ locale:Locale;schoolClass:SchoolClass;year:SchoolYear;canManage?:boolean;exitState?:ClassExitState;onExitStatus?:(status:ClassExitStatus)=>void;
 }){
  const t=copy[locale],cmd=useAdminCommand(),router=useRouter();
  const [assignments,setAssignments]=useState<Assignment[]>([]),[teachers,setTeachers]=useState<Teacher[]>([]);
@@ -46,10 +47,25 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
  const [start,setStart]=useState(year.startsOn),[end,setEnd]=useState(year.endsExclusive);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[reload,setReload]=useState(0);
  const [loading,setLoading]=useState(true);
- const [advancedExit,setAdvancedExit]=useState(false);
- const advancedTrigger=useRef<HTMLAnchorElement|null>(null);
+ const [advancedExit,setAdvancedExit]=useState<{leave:boolean}>();
+ const advancedTrigger=useRef<HTMLElement|null>(null),exitAccepted=useRef(false);
+ const busyRef=useRef(false),retryFocus=useRef(false);
+ const [readProblem,setReadProblem]=useState<unknown>();
+ const [retrying,setRetrying]=useState(false),[hasRead,setHasRead]=useState(false),[writeDenied,setWriteDenied]=useState(false);
+ const [invalid,setInvalid]=useState<string>();
+ const readDenied=readProblem instanceof ApiResponseError&&[401,403].includes(readProblem.status);
  const exitTitle=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
- const hasDraft=teacherId!==""||(open&&(start!==year.startsOn||end!==year.endsExclusive));
+ const hasDraft=open&&!writeDenied&&!readDenied&&(teacherId!==""||start!==year.startsOn||end!==year.endsExclusive);
+ useLayoutEffect(()=>{
+  const inspect=():ClassExitStatus=>busyRef.current?"pending":hasDraft?"dirty":"clean";
+  if(exitState)exitState.current=inspect;onExitStatus?.(inspect());
+  return()=>{if(exitState?.current===inspect)exitState.current=null;};
+ },[exitState,onExitStatus,busy,hasDraft]);
+ useEffect(()=>()=>onExitStatus?.("clean"),[onExitStatus]);
+ useLayoutEffect(()=>{if(open)document.getElementById("classes-teacher-select")?.focus({preventScroll:true});},[open]);
+ useLayoutEffect(()=>{if(!loading&&retryFocus.current){retryFocus.current=false;requestAnimationFrame(()=>document.getElementById(readProblem?"classes-teacher-retry":"classes-teacher-heading")?.focus({preventScroll:true}));}},[loading,readProblem]);
+ function resetEditor(){setOpen(false);setTeacherId("");setStart(year.startsOn);setEnd(year.endsExclusive);setError("");setInvalid(undefined);}
+ function requestClose(origin:HTMLElement,leave=false){if(busyRef.current)return;if(hasDraft){exitAccepted.current=false;advancedTrigger.current=origin;setAdvancedExit({leave});}else{resetEditor();if(leave)router.push(detailUrl);else requestAnimationFrame(()=>document.getElementById("classes-teacher-add")?.focus({preventScroll:true}));}}
  useEffect(()=>{
   const controller=new AbortController();
   setLoading(true);
@@ -61,8 +77,8 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
     if(controller.signal.aborted)return;
     setToday(c.data.schoolDate);
     setAssignments(a.data);setTeachers(b.data.filter(p=>p.role==="teacher"&&p.accountId&&!p.disabled));
-    setLoading(false);
-  }).catch(e=>{if(!controller.signal.aborted){setError(problem(locale,e));setLoading(false);}});
+    setHasRead(true);setReadProblem(undefined);
+  }).catch(e=>{if(!controller.signal.aborted){setReadProblem(e);if(e instanceof ApiResponseError&&[401,403].includes(e.status)){setAssignments([]);setTeachers([]);resetEditor();}}}).finally(()=>{if(!controller.signal.aborted){setLoading(false);setRetrying(false);}});
   return()=>controller.abort();
  },[schoolClass.id,locale,reload]);
  const available=assignments.filter(a=>!a.revoked&&a.untilExclusive>today);
@@ -73,32 +89,35 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
  const chosen=assignable.find(p=>p.id===teacherId);
  const bounds=chosen?assignmentWindow(year,chosen,year.startsOn):null;
  function chooseTeacher(id:string){
-  setTeacherId(id);
+  setInvalid(undefined);setError("");setTeacherId(id);
   const teacher=assignable.find(p=>p.id===id);
   const range=teacher&&assignmentWindow(year,teacher,today);
   if(range){setStart(range.from);setEnd(range.untilExclusive);}
  }
  const onSubmit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
-  if(!teacherId||!bounds||start<bounds.from||end>bounds.untilExclusive||start>=end){setError(dictionary(locale)["error.validation"]);return;}
-  setBusy(true);setError("");setSuccess("");
+  if(busyRef.current||loading||!canManage||year.state==="closed"||readDenied||writeDenied)return;
+  if(!teacherId||!bounds||start<bounds.from||end>bounds.untilExclusive||start>=end){const id=!teacherId||!bounds?"classes-teacher-select":start<bounds.from||start>=end?"classes-teacher-start":"classes-teacher-end";setInvalid(id);setError(dictionary(locale)["error.validation"]);const field=document.getElementById(id);if(field?.closest("details"))field.closest("details")!.open=true;field?.focus();return;}
+  busyRef.current=true;setBusy(true);setInvalid(undefined);setError("");setSuccess("");
   const permissions=hasLeader?assignmentActions.filter(a=>a!=="attendance.mark"&&a!=="attendance.approve"):[...assignmentActions];
   void cmd(`/school/classes/${schoolClass.id}/assignments`,"POST",{
     staffId:teacherId,kind:hasLeader?"support":"primary",subjectId:null,
     from:start,untilExclusive:end,capabilities:permissions,
   },assignmentSchema).then(()=>{
-    setReload(v=>v+1);setOpen(false);setTeacherId("");
-    setSuccess(dictionary(locale).saved);
-  }).catch(e=>setError(problem(locale,e))).finally(()=>setBusy(false));
+    setReload(v=>v+1);resetEditor();
+    setSuccess(dictionary(locale).saved);requestAnimationFrame(()=>document.getElementById("classes-teacher-heading")?.focus({preventScroll:true}));
+  }).catch(e=>{if(e instanceof ApiResponseError&&[401,403].includes(e.status)){setWriteDenied(true);resetEditor();}else setError(problem(locale,e));}).finally(()=>{busyRef.current=false;setBusy(false);});
  };
  const detailUrl=`/${locale}/school/more/assignments?advanced=1&year=${year.id}&class=${schoolClass.id}`;
- return <section className={css.card} aria-label={t.title}>
+ if(readDenied||writeDenied)return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
+ return <section className={`${css.card} class-teachers-surface`} aria-label={t.title} data-classes-restoring={loading&&!hasRead&&!readProblem?"true":undefined}>
   <div className={css.cardHeader}>
-    <h2 className={css.cardTitle}>{t.title}</h2>
-    {canManage&&!loading&&year.state!=="closed"&&assignable.length>0&&<button type="button" className={css.primary}
-      onClick={()=>{setOpen(current=>!current);setError("");}}>{t.add}</button>}
+    <h2 id="classes-teacher-heading" tabIndex={-1} className={css.cardTitle}>{t.title}</h2>
+    {canManage&&hasRead&&year.state!=="closed"&&assignable.length>0&&<NativeButton id="classes-teacher-add" variant="secondary" disabled={busy||loading} aria-expanded={open}
+      onClick={event=>{if(open)requestClose(event.currentTarget);else{resetEditor();setOpen(true);}}}>{t.add}</NativeButton>}
   </div>
-  {loading?<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>:<div className={css.assignmentList}>
+  {readProblem!=null&&<div role="group"><p role="alert" className={css.error}>{problem(locale,readProblem)}</p><NativeButton id="classes-teacher-retry" busy={retrying} busyLabel={dictionary(locale).pending} disabled={busy} onClick={()=>{retryFocus.current=true;setRetrying(true);setReload(v=>v+1);}}>{locale==="ar"?"إعادة المحاولة":"Erneut versuchen"}</NativeButton></div>}
+  {loading&&!hasRead&&!readProblem?<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>:hasRead?<div className={css.assignmentList}>
     {visibleTeachers.length===0&&<p className={css.muted}>{t.empty}</p>}
     {visibleTeachers.map(a=><div key={a.id} className={css.assignmentRow}>
       <div className={css.assignmentIdentity}>
@@ -106,47 +125,46 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true}:{
       </div>
       <span className={css.role}>{t.active}</span>
     </div>)}
-  </div>}
-  {open&&<form className={css.stack} onSubmit={onSubmit}>
+  </div>:null}
+  {open&&<form className={css.stack} onSubmit={onSubmit} onInvalid={event=>{if(event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement){const id=event.target.id;setInvalid(previous=>previous??id);setError(dictionary(locale)["error.validation"]);}}}>
     <ActiveTask/>
     <hr className={css.rule}/>
-    <label className={css.field}>{t.name}<select className={css.select} required value={teacherId} onChange={e=>chooseTeacher(e.target.value)}>
+    <label className={css.field}>{t.name}<select id="classes-teacher-select" className={css.select} required disabled={busy} aria-invalid={invalid==="classes-teacher-select"||undefined} aria-describedby={invalid==="classes-teacher-select"?"classes-teacher-select-error":undefined} value={teacherId} onChange={e=>chooseTeacher(e.target.value)}>
       <option value="">{t.choose}</option>{assignable.map(p=><option key={p.id} value={p.id}>{p.displayName}</option>)}
-    </select></label>
+    </select>{invalid==="classes-teacher-select"&&<span id="classes-teacher-select-error" role="alert" className={css.error}>{error}</span>}</label>
     {teachers.length===0&&<p className={css.muted}>{t.cannot}</p>}
     <details className={css.details}><summary>{t.advanced}</summary>
       <div className={css.twoCols}>
-        <label className={css.field}>{t.start}<input className={css.input} type="date" value={start}
-          min={bounds?.from??year.startsOn} max={bounds?.untilExclusive??year.endsExclusive} onChange={e=>setStart(e.target.value)}/></label>
-        <label className={css.field}>{t.end}<input className={css.input} type="date" value={end}
-          min={start} max={bounds?.untilExclusive??year.endsExclusive} onChange={e=>setEnd(e.target.value)}/></label>
+        <label className={css.field}>{t.start}<input id="classes-teacher-start" className={css.input} type="date" dir="ltr" disabled={busy} aria-invalid={invalid==="classes-teacher-start"||undefined} aria-describedby={invalid==="classes-teacher-start"?"classes-teacher-start-error":undefined} value={start}
+          min={bounds?.from??year.startsOn} max={bounds?.untilExclusive??year.endsExclusive} onChange={e=>{setStart(e.target.value);setInvalid(undefined);setError("");}}/>{invalid==="classes-teacher-start"&&<span id="classes-teacher-start-error" role="alert" className={css.error}>{error}</span>}</label>
+        <label className={css.field}>{t.end}<input id="classes-teacher-end" className={css.input} type="date" dir="ltr" disabled={busy} aria-invalid={invalid==="classes-teacher-end"||undefined} aria-describedby={invalid==="classes-teacher-end"?"classes-teacher-end-error":undefined} value={end}
+          min={start} max={bounds?.untilExclusive??year.endsExclusive} onChange={e=>{setEnd(e.target.value);setInvalid(undefined);setError("");}}/>{invalid==="classes-teacher-end"&&<span id="classes-teacher-end-error" role="alert" className={css.error}>{error}</span>}</label>
       </div>
     </details>
     <div className={css.actions}>
-      <button className={css.primary} disabled={busy||!bounds||start<bounds.from||end>bounds.untilExclusive||start>=end||year.state==="closed"}>{t.save}</button>
-      <button className={css.secondary} type="button" onClick={()=>setOpen(false)}>{t.cancel}</button>
+      <NativeButton type="submit" variant="primary" disabled={busy||loading||!bounds||start<bounds.from||end>bounds.untilExclusive||start>=end||year.state==="closed"} busy={busy} busyLabel={dictionary(locale).pending}>{t.save}</NativeButton>
+      <NativeButton type="button" disabled={busy} onClick={event=>requestClose(event.currentTarget)}>{t.cancel}</NativeButton>
     </div>
   </form>}
-  {error&&<p role="alert" className={css.error}>{error}</p>}
+  {error&&!invalid&&<p id="classes-teacher-error" role="alert" className={css.error}>{error}</p>}
   {success&&<p role="status" className={css.success}>{success}</p>}
   {canManage&&<div className={css.actions}>
-    <Link className={css.smallButton} href={detailUrl} aria-disabled={busy||undefined} onClick={event=>{
+    <Link id="classes-teacher-advanced" data-class-teacher-exit className={css.smallButton} href={detailUrl} aria-disabled={busy||undefined} onClick={event=>{
       if(event.defaultPrevented||event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-      if(busy){event.preventDefault();return;}
+      if(busyRef.current){event.preventDefault();return;}
       if(!hasDraft)return;
       event.preventDefault();
-      advancedTrigger.current=event.currentTarget;
-      setAdvancedExit(true);
+      requestClose(event.currentTarget,true);
     }}>{t.details}</Link>
   </div>}
-  <NativeOverlay open={advancedExit} trigger={advancedTrigger} className="scope-sheet auth-form" aria-label={exitTitle} onDismiss={()=>setAdvancedExit(false)}>
+  <NativeOverlay open={!!advancedExit} trigger={advancedTrigger} restoreFallback shouldRestoreFocus={()=>!exitAccepted.current} className="scope-sheet auth-form" aria-label={exitTitle} onDismiss={()=>setAdvancedExit(undefined)}>
     <h2>{exitTitle}</h2>
     <NativeActionGroup>
-      <NativeButton autoFocus onClick={()=>setAdvancedExit(false)}>{t.cancel}</NativeButton>
+      <NativeButton autoFocus onClick={()=>setAdvancedExit(undefined)}>{t.cancel}</NativeButton>
       <NativeButton variant="destructive" disabled={busy} onClick={()=>{
-        if(busy)return;
-        setAdvancedExit(false);setOpen(false);setTeacherId("");setStart(year.startsOn);setEnd(year.endsExclusive);
-        router.push(detailUrl);
+        if(busyRef.current)return;
+        const leave=advancedExit?.leave;exitAccepted.current=true;setAdvancedExit(undefined);resetEditor();
+        if(leave)router.push(detailUrl);else requestAnimationFrame(()=>document.getElementById("classes-teacher-add")?.focus({preventScroll:true}));
       }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
     </NativeActionGroup>
   </NativeOverlay>

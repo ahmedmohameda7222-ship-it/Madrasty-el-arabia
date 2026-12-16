@@ -1,8 +1,14 @@
 "use client";
 
-import { NativeButton } from "@/ui/NativeControls";
+import {NativeActionGroup,NativeButton,NativeChoiceRow} from "@/ui/NativeControls";
+import {useRouter} from "next/navigation";
+import {useAccountScope} from "@/ui/AccountScope";
+import {AsyncSurface,type AsyncState} from "@/ui/AsyncSurface";
+import {ActiveTask} from "@/ui/ScreenMode";
+import {NativeOverlay} from "@/ui/NativeOverlays";
+import type {ZodType} from "zod";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import {
   activatedInvitationSchema, batchChoiceSchema, batchOutputSchema, invitationSchema, invitationToken,
   newPasswordMinimum, newPasswordMaximum, newPasswordSchema, providerInviteProof, type Invitation, type Locale,
@@ -126,103 +132,271 @@ export function InvitationLanding({ locale }: { locale: Locale }) {
 const list = invitationSchema.array();
 const choices = batchChoiceSchema.array();
 
-export function InviteWorkspace({ locale, guardians, batchId, invitationId }: {
-  locale: Locale; guardians: boolean; batchId?: string; invitationId?: string;
-}) {
-  const text = names[locale], command = useAdminCommand();
-  const [rows, setRows] = useState<Invitation[]>([]);
-  const [available, setAvailable] = useState<import("zod").infer<typeof choices>>([]);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [next, setNext] = useState<string>();
-  const [recipientNext, setRecipientNext] = useState<string>();
-  const [filter, setFilter] = useState("");
-  const [generation, setGeneration] = useState(0);
-  const [pending, setPending] = useState(false);
-  const [pendingAction, setPendingAction] = useState<"recipients" | "batch" | "list" | "reissue">();
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
-  const [change, setChange] = useState<Invitation>();
+type InvitePath=`/${string}`;
+type InviteRecipient=import("zod").infer<typeof batchChoiceSchema>;
+type InviteRead<T>={key:string;rows?:T[];next?:string;state:"ready"|"forbidden"|"offline"|"error"};
+type InviteOperation={controller:AbortController;kind:"recipients"|"batch"|"list"|"reissue"};
+type WorkspaceInvitationProps={locale:Locale;guardians:boolean;batchId?:string;invitationId?:string;registerExit?:(guard:InvitationExit|undefined)=>void};
+export type InvitationExit=(origin:HTMLElement|null,commit:()=>void)=>void;
+type InvitationTraverse=Event&{navigationType?:string;destination?:{sameDocument?:boolean;key?:string}};
+type InvitationNavigation=EventTarget&{traverseTo:(key:string)=>{committed:Promise<unknown>;finished:Promise<unknown>}};
 
-  const endpoint = `/invitations?limit=25${invitationId ? `&id=${invitationId}` : ""}${filter ? `&status=${filter}` : ""}${batchId ? `&batchId=${batchId}` : ""}` as const;
-  useEffect(() => {
-    const cancel = new AbortController();
-    requestApi(endpoint, list, { signal: cancel.signal }).then(({ data, meta }) => { setRows(data); setNext(meta?.nextCursor); })
-      .catch((error) => { if (!cancel.signal.aborted) setError(failure(locale,error)); });
-    if (batchId && guardians) requestApi(`/invitations/batches/${batchId}?limit=50`, choices, { signal: cancel.signal })
-      .then(({ data, meta }) => { setAvailable(data); setRecipientNext(meta?.nextCursor); })
-      .catch((error) => { if (!cancel.signal.aborted) setError(failure(locale,error)); });
-    return () => cancel.abort();
-  }, [batchId, endpoint, guardians, generation]);
+function useInviteRegion<T extends {id:string}>(path:InvitePath|null,schema:ZodType<T[]>,epoch:number,filtered:boolean,locale:Locale){
+  const [record,setRecord]=useState<InviteRead<T>>();
+  const [reload,retry]=useState(0);
+  const loaded=useRef<{path:InvitePath;pages:number}|undefined>(undefined);
+  const key=JSON.stringify([path,epoch,reload]);
+  const visible=record?.key===key?record:undefined;
+  useEffect(()=>{
+    if(!path)return;
+    const controller=new AbortController();
+    const depth=loaded.current?.path===path?loaded.current.pages:1;
+    void (async()=>{
+      try{
+        const first=await requestApi(path,schema,{signal:controller.signal});
+        let rows=first.data,next=first.meta?.nextCursor,pages=1;
+        while(next&&pages<depth&&!controller.signal.aborted){
+          const more=await requestApi(`${path}&cursor=${encodeURIComponent(next)}`,schema,{signal:controller.signal});
+          const previous=rows;
+          rows=[...previous,...more.data.filter(row=>!previous.some(old=>old.id===row.id))];
+          pages++;
+          if(next===more.meta?.nextCursor){next=undefined;break;}
+          next=more.meta?.nextCursor;
+        }
+        if(controller.signal.aborted)return;
+        loaded.current={path,pages};
+        setRecord({key,state:"ready",rows,next});
+      }catch(error){
+        if(controller.signal.aborted)return;
+        if(error instanceof ApiResponseError&&[401,403,404].includes(error.status))setRecord({key,state:"forbidden"});
+        else setRecord({key,state:navigator.onLine?"error":"offline"});
+      }
+    })();
+    return()=>controller.abort();
+  },[key,path,schema]);
+  const status:AsyncState|undefined=!path?undefined:!visible?{kind:"initialLoading",shape:"directory"}
+    :visible.state==="forbidden"?{kind:"forbidden"}
+    :visible.state==="error"?{kind:"error",message:dictionary(locale).error,retry:()=>retry(value=>value+1)}
+    :visible.state==="offline"?{kind:"offline",retry:()=>retry(value=>value+1)}
+    :visible.rows?.length?undefined:{kind:"empty",filtered};
+  return {rows:visible?.rows??[],next:visible?.next,ready:visible?.state==="ready",status,
+    refuse:()=>setRecord({key,state:"forbidden"}),
+    append:(page:T[],next?:string)=>{
+      if(loaded.current?.path===path)loaded.current.pages++;
+      setRecord(current=>{
+        if(current?.key!==key||!current.rows||current.state!=="ready")return current;
+        const previous=current.rows;
+        return {...current,rows:[...previous,...page.filter(row=>!previous.some(old=>old.id===row.id))],next:current.next===next?undefined:next};
+      });
+    }};
+}
+export function InviteWorkspace(props:WorkspaceInvitationProps){
+  const actor=useAccountScope();
+  return <ScopedInviteWorkspace key={JSON.stringify([actor.accountId,actor.sessionId,actor.persona,props.batchId,props.invitationId,props.guardians])} {...props}/>;
+}
+function ScopedInviteWorkspace({locale,guardians,batchId,invitationId,registerExit}:WorkspaceInvitationProps){
+  const text=names[locale],t=dictionary(locale),command=useAdminCommand(),router=useRouter();
+  const ar=locale==="ar",tr=(de:string,arabic:string)=>ar?arabic:de;
+  const [selected,setSelected]=useState<string[]>([]),[filter,setFilter]=useState(""),[generation,reload]=useState(0);
+  const [pendingAction,setPendingAction]=useState<InviteOperation["kind"]>();
+  const [error,setError]=useState(""),[saved,setSaved]=useState("");
+  const [change,setChange]=useState<Invitation>(),[correction,setCorrection]=useState(""),[reissueStale,setReissueStale]=useState(false);
+  const [discard,setDiscard]=useState<{commit:()=>void}>();
+  const mounted=useRef(false),flight=useRef<InviteOperation|null>(null),discardOpener=useRef<HTMLElement>(null),didDiscard=useRef(false);
+  const reissueOpener=useRef<HTMLButtonElement>(null),editor=useRef<HTMLInputElement>(null);
+  const draft=useRef({all:false,editor:false,selection:false});
+  const selection=selected,selectionRef=useRef(selected);selectionRef.current=selection;
+  draft.current={all:selection.length>0||correction.length>0,editor:!!change&&correction.length>0,selection:selection.length>0};
+  const pending=!!pendingAction,writing=pendingAction==="batch"||pendingAction==="reissue";
+  const endpoint=`/invitations?limit=25${invitationId?`&id=${invitationId}`:""}${filter?`&status=${filter}`:""}${batchId?`&batchId=${batchId}`:""}` as const;
+  const batchPath=batchId&&guardians?`/invitations/batches/${batchId}?limit=50` as const:null;
+  const invitationRead=useInviteRegion(endpoint,list,generation,!!(filter||invitationId||batchId),locale);
+  const recipientRead=useInviteRegion<InviteRecipient>(batchPath,choices,generation,!!batchId,locale);
+  const discardLabel=tr("Nicht gespeicherte Änderungen verwerfen?","تجاهل التعديلات غير المحفوظة؟");
+  useEffect(()=>{
+    mounted.current=true;
+    return()=>{mounted.current=false;flight.current?.controller.abort();flight.current=null;};
+  },[]);
+  useEffect(()=>{
+    if(invitationRead.status?.kind==="forbidden"){setChange(undefined);setCorrection("");}
+    if(recipientRead.status?.kind==="forbidden")setSelected([]);
+  },[invitationRead.status?.kind,recipientRead.status?.kind]);
+  useLayoutEffect(()=>{if(change)editor.current?.focus({preventScroll:true});},[change]);
+  useLayoutEffect(()=>{
+    if(!pending){
+      if(error)document.getElementById("family-invite-error")?.focus();
+      else if(saved)document.getElementById("family-invite-receipt")?.focus({preventScroll:true});
+    }
+  },[pending,error,saved]);
+  function requestExit(origin:HTMLElement|null,commit:()=>void,part:"all"|"editor"|"selection"="all"){
+    if(flight.current?.kind==="batch"||flight.current?.kind==="reissue")return;
+    if(!draft.current[part]){commit();return;}
+    didDiscard.current=false;discardOpener.current=origin;
+    setDiscard(value=>value??{commit:()=>{
+      if(part!=="editor")setSelected([]);
+      if(part!=="selection")setCorrection("");
+      const keepEditor=part==="selection"&&draft.current.editor,keepSelection=part==="editor"&&selectionRef.current.length>0;
+      draft.current={editor:keepEditor,selection:keepSelection,all:keepEditor||keepSelection};commit();
+    }});
+  }
+  useEffect(()=>{
+    registerExit?.(requestExit);
+    const guarded=()=>draft.current.all||flight.current?.kind==="batch"||flight.current?.kind==="reissue";
+    const unload=(event:BeforeUnloadEvent)=>{if(guarded()){event.preventDefault();event.returnValue="";}};
+    const link=(event:MouseEvent)=>{
+      if(!guarded()||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||!(event.target instanceof Element))return;
+      const anchor=event.target.closest<HTMLAnchorElement>("a[href]");
+      if(!anchor||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download")||anchor.getAttribute("href")?.startsWith("#"))return;
+      const url=new URL(anchor.href);
+      if(url.origin!==window.location.origin||url.href===window.location.href)return;
+      event.preventDefault();event.stopPropagation();
+      requestExit(anchor,()=>router.push(url.pathname+url.search+url.hash));
+    };
+    const nav=(window as Window&{navigation?:InvitationNavigation}).navigation;
+    const traverse=(raw:Event)=>{
+      const event=raw as InvitationTraverse;
+      if(!guarded()||event.navigationType!=="traverse"||!event.cancelable||!event.destination?.sameDocument||!event.destination.key)return;
+      const key=event.destination.key;
+      event.preventDefault();
+      requestExit(document.activeElement instanceof HTMLElement?document.activeElement:null,()=>{
+        const move=nav?.traverseTo(key);void move?.committed.catch(()=>undefined);void move?.finished.catch(()=>undefined);
+      });
+    };
+    window.addEventListener("beforeunload",unload);document.addEventListener("click",link,true);nav?.addEventListener("navigate",traverse);
+    return()=>{
+      registerExit?.(undefined);
+      window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true);nav?.removeEventListener("navigate",traverse);
+    };
+  },[router,registerExit]);
 
-  async function run(kind: NonNullable<typeof pendingAction>, action: () => Promise<void>) {
-    setPendingAction(kind); setPending(true); setError(""); setSaved("");
-    try { await action(); }
-    catch (cause) { setError(failure(locale, cause)); }
-    finally { setPending(false); setPendingAction(undefined); }
+  function stillCurrent(operation:InviteOperation){return mounted.current&&flight.current===operation&&!operation.controller.signal.aborted;}
+  async function run(kind:InviteOperation["kind"],action:(operation:InviteOperation)=>Promise<void>){
+    if(flight.current)return;
+    const operation={controller:new AbortController(),kind};
+    flight.current=operation;setPendingAction(kind);setError("");setSaved("");
+    try{await action(operation);}
+    catch(cause){
+      if(!stillCurrent(operation))return;
+      if(cause instanceof ApiResponseError){
+        if([401,403,404].includes(cause.status)&&kind==="list")invitationRead.refuse();
+        if([401,403,404].includes(cause.status)&&kind==="recipients")recipientRead.refuse();
+        if(kind==="reissue"&&(cause.code==="stale_revision"||[401,403,404].includes(cause.status)))setReissueStale(true);
+      }
+      setError(failure(locale,cause));
+    }finally{if(stillCurrent(operation)){flight.current=null;setPendingAction(undefined);}}
   }
 
+  const status=(row:Invitation)=>row.validity==="expired"?text.expiredState:text[row.validity];
+  const recipientEligible=recipientRead.ready&&selected.length>0&&selected.length<=100&&
+    selected.every(id=>recipientRead.rows.some(option=>option.id===id));
+  const canReissue=!!change&&!reissueStale&&invitationRead.ready&&invitationRead.rows.some(row=>
+    row.id===change.id&&row.revision===change.revision&&["pending","expired"].includes(row.validity));
+  function submitBatch(){
+    if(!batchId||!recipientEligible||flight.current)return;
+    const chosen=[...selected];
+    void run("batch",async operation=>{
+      const receipt=await command("/invitations/batches","POST",{committedBatchId:batchId,recipientIds:chosen},batchOutputSchema);
+      if(!stillCurrent(operation))return;
+      setSelected([]);reload(value=>value+1);
+      setSaved(`${text.batchQueued} ${receipt.issued} · ${text.alreadyPending} ${receipt.alreadyPending}`);
+    });
+  }
 
-  const status = (row: Invitation) => row.validity === "expired" ? text.expiredState : text[row.validity];
-
-  return <>
-    <h1>{text.title}</h1>
-    {batchId && guardians && <section className="auth-card">
-      <h2>{text.batch}</h2><p>{text.select}</p>
-      <div className="auth-form">{available.map((option) => <label key={option.id} className="access-check">
-        <input type="checkbox" checked={selected.includes(option.id)} disabled={pending}
-          onChange={(event) => setSelected(event.target.checked ? [...selected, option.id] : selected.filter((id) => id !== option.id))} />
-        <bdi>{option.name}</bdi><bdi dir="ltr">{option.email}</bdi><bdi>{option.locale}</bdi>
-      </label>)}</div>
-      {recipientNext && <NativeButton disabled={pending} busy={pending && pendingAction === "recipients"} busyLabel={dictionary(locale).loading} onClick={() => void run("recipients", async () => {
-        const page = await requestApi(`/invitations/batches/${batchId}?cursor=${recipientNext}&limit=50`, choices);
-        setAvailable([...available, ...page.data]); setRecipientNext(page.meta?.nextCursor);
+  return <section className="family-inline-invitations" aria-labelledby="family-invite-heading">
+    {(writing||change||selected.length>0)&&<ActiveTask/>}
+    <h2 id="family-invite-heading">{text.title}</h2>
+    {batchPath&&<section className="auth-card" aria-busy={pendingAction==="batch"}>
+      <h3>{text.batch}</h3><p>{text.select}</p>
+      {recipientRead.status&&<AsyncSurface locale={locale} state={recipientRead.status}/>}
+      {recipientRead.rows.length>0&&<div className="auth-form family-invite-candidates">{recipientRead.rows.map(option=>
+        <NativeChoiceRow key={option.id} checked={selected.includes(option.id)} disabled={pending||!recipientRead.ready}
+          onChange={event=>{const checked=event.currentTarget.checked;
+            setSelected(current=>checked?[...new Set([...current,option.id])]:current.filter(id=>id!==option.id));
+          }}>
+          <bdi>{option.name}</bdi> · <bdi dir="ltr">{option.email}</bdi> · <bdi>{option.locale==="ar"?"العربية":"Deutsch"}</bdi>
+        </NativeChoiceRow>)}</div>}
+      {recipientRead.next&&<NativeButton disabled={pending} busy={pendingAction==="recipients"} busyLabel={t.loading} onClick={()=>void run("recipients",async operation=>{
+        const page=await requestApi(`${batchPath}&cursor=${encodeURIComponent(recipientRead.next??"")}`,choices,{signal:operation.controller.signal});
+        if(stillCurrent(operation))recipientRead.append(page.data,page.meta?.nextCursor);
       })}>{text.more}</NativeButton>}
-      <NativeButton variant="primary" disabled={pending || selected.length === 0 || selected.length > 100} busy={pending && pendingAction === "batch"} busyLabel={dictionary(locale).pending} onClick={() => void run("batch", async () => {
-        const receipt = await command("/invitations/batches", "POST", { committedBatchId: batchId, recipientIds: selected }, batchOutputSchema);
-        setSelected([]); setGeneration(generation + 1);
-        setSaved(`${text.batchQueued} ${receipt.issued} · ${text.alreadyPending} ${receipt.alreadyPending}`);
-      })}>{text.send} · {selected.length}</NativeButton>
+      {selected.length>0&&!recipientEligible&&recipientRead.ready&&<p role="status">{selected.length>100
+        ?tr("Wählen Sie höchstens 100 Empfänger aus.","اختَر ١٠٠ مستلم بحد أقصى.")
+        :tr("Einige ausgewählte Empfänger sind nicht mehr verfügbar.","بعض المستلمين المختارين لم يعودوا متاحين.")}</p>}
+      <NativeActionGroup>
+        <NativeButton variant="primary" disabled={!recipientEligible||pending} busy={pendingAction==="batch"} busyLabel={t.pending} onClick={submitBatch}>
+          {text.send} · {selected.length}
+        </NativeButton>
+        {selected.length>0&&<NativeButton disabled={pending} onClick={event=>
+          requestExit(event.currentTarget,()=>setSelected([]),"selection")}>{tr("Auswahl aufheben","إلغاء التحديد")}</NativeButton>}
+      </NativeActionGroup>
     </section>}
 
-
-    <section className="auth-card">
+    <section className="auth-card" aria-busy={pendingAction==="list"||pendingAction==="reissue"}>
       <div className="auth-form">
-        <label>{dictionary(locale).more}<select aria-label={text.title} value={filter} onChange={(event) => {
-          setRows([]); setFilter(event.target.value); setChange(undefined);
-        }}>
+        <label>{tr("Status","الحالة")}<select aria-label={tr("Einladungsstatus","حالة الدعوة")} value={filter} disabled={writing}
+          onChange={event=>{
+            const trigger=event.currentTarget,value=trigger.value;
+            requestExit(trigger,()=>{setFilter(value);setChange(undefined);setCorrection("");setReissueStale(false);},"editor");
+          }}>
           <option value="">{text.any}</option>
-          {(["pending","expired","replaced","revoked","activated"] as const).map((value) =>
-            <option key={value} value={value}>{value === "expired" ? text.expiredState : text[value]}</option>)}
+          {(["pending","expired","replaced","revoked","activated"] as const).map(value=>
+            <option key={value} value={value}>{value==="expired"?text.expiredState:text[value]}</option>)}
         </select></label>
-        {rows.length === 0 && <p>{dictionary(locale).empty}</p>}
-        <ul className="group-list">{rows.map((row) => <li key={row.id} className="group-row">
-          <bdi dir="ltr">{row.email}</bdi><span>{text[row.kind]} · {status(row)} · {text[row.delivery]}</span>
-          {["pending","expired"].includes(row.validity) && <button className="plain-button" disabled={pending} onClick={() => setChange(row)}>{text.reissue}</button>}
+        {invitationRead.status&&<AsyncSurface locale={locale} state={invitationRead.status}/>}
+        <ul className="group-list family-invite-list">{invitationRead.rows.map(row=><li key={row.id} className="group-row">
+          <div className="family-invite-identity"><bdi dir="ltr">{row.email}</bdi><span>{text[row.kind]} · {status(row)} · {text[row.delivery]}</span></div>
+          {["pending","expired"].includes(row.validity)&&<NativeButton disabled={pending} onClick={event=>{
+            const opener=event.currentTarget;
+            requestExit(opener,()=>{
+              reissueOpener.current=opener;setChange(row);setCorrection("");setReissueStale(false);setError("");
+            },"editor");
+          }}>{text.reissue}</NativeButton>}
         </li>)}</ul>
-        {next && <NativeButton disabled={pending} busy={pending && pendingAction === "list"} busyLabel={dictionary(locale).loading} onClick={() => void run("list", async () => {
-          const page = await requestApi(`${endpoint}&cursor=${next}`, list);
-          setRows([...rows, ...page.data]); setNext(page.meta?.nextCursor);
+        {invitationRead.next&&<NativeButton disabled={pending} busy={pendingAction==="list"} busyLabel={t.loading} onClick={()=>void run("list",async operation=>{
+          const page=await requestApi(`${endpoint}&cursor=${encodeURIComponent(invitationRead.next??"")}`,list,{signal:operation.controller.signal});
+          if(stillCurrent(operation))invitationRead.append(page.data,page.meta?.nextCursor);
         })}>{text.more}</NativeButton>}
       </div>
-      {change && <form className="auth-form" key={change.id} onSubmit={(event) => {
+      {change&&invitationRead.status?.kind!=="forbidden"&&<form className="auth-form family-invite-editor" key={change.id} onSubmit={event=>{
         event.preventDefault();
-        const input = new FormData(event.currentTarget).get("email");
-        void run("reissue", async () => {
-          await command(`/invitations/${change.id}/reissue`, "POST",
-            { revision: change.revision, ...(input && { correctedEmail: input }) }, invitationSchema);
-          setChange(undefined); setSaved(text.done); setGeneration(generation + 1);
+        if(!canReissue||flight.current)return;
+        const input=correction.trim().length?correction:undefined;
+        void run("reissue",async operation=>{
+          await command(`/invitations/${change.id}/reissue`,"POST",
+            {revision:change.revision,...(input&&{correctedEmail:input})},invitationSchema);
+          if(!stillCurrent(operation))return;
+          setChange(undefined);setCorrection("");setSaved(text.done);reload(value=>value+1);
         });
       }}>
-        <h2>{text.reissue}</h2>
+        <h3>{text.reissue}</h3>
         <p><bdi dir="ltr">{change.email}</bdi></p>
-        <label>{text.correct}<input name="email" type="email" dir="ltr" /></label>
-        <NativeButton type="submit" variant="primary" disabled={pending} busy={pending && pendingAction === "reissue"} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
-        <button type="button" className="plain-button" onClick={() => setChange(undefined)}>{dictionary(locale).close}</button>
+        <label>{text.correct}<input ref={editor} name="email" type="email" dir="ltr" maxLength={254} value={correction} disabled={writing}
+          onChange={event=>setCorrection(event.target.value)}/></label>
+        {reissueStale&&<NativeButton disabled={pending} onClick={event=>requestExit(event.currentTarget,()=>{
+          setChange(undefined);setCorrection("");setReissueStale(false);setError("");reload(value=>value+1);
+        },"editor")}>{tr("Einladung neu laden","إعادة تحميل الدعوة")}</NativeButton>}
+        <NativeActionGroup>
+          <NativeButton type="submit" variant="primary" disabled={pending||!canReissue} busy={pendingAction==="reissue"} busyLabel={t.pending}>{text.save}</NativeButton>
+          <NativeButton disabled={writing} onClick={event=>requestExit(event.currentTarget,()=>{
+            setChange(undefined);setCorrection("");setError("");
+            requestAnimationFrame(()=>reissueOpener.current?.focus());
+          },"editor")}>{t.close}</NativeButton>
+        </NativeActionGroup>
       </form>}
     </section>
-    {error && <p role="alert">{error}</p>}
-    {saved && <p role="status">{saved}</p>}
-  </>;
+    {error&&<p id="family-invite-error" role="alert" tabIndex={-1} className="notice">{error}</p>}
+    {saved&&<p id="family-invite-receipt" role="status" tabIndex={-1} className="notice">{saved}</p>}
+    <NativeOverlay open={!!discard} trigger={discardOpener} restoreFallback shouldRestoreFocus={()=>!didDiscard.current}
+      onDismiss={()=>setDiscard(undefined)} className="family-invite-discard" aria-label={discardLabel}>
+      <h3>{discardLabel}</h3>
+      <NativeActionGroup>
+        <NativeButton autoFocus onClick={()=>setDiscard(undefined)}>{tr("Weiter bearbeiten","متابعة التعديل")}</NativeButton>
+        <NativeButton variant="destructive" onClick={()=>{if(!discard)return;didDiscard.current=true;setDiscard(undefined);discard.commit();}}>
+          {tr("Änderungen verwerfen","تجاهل التعديلات")}
+        </NativeButton>
+      </NativeActionGroup>
+    </NativeOverlay>
+  </section>;
 }
 
 export function InviteGuardianButton({ locale, id, correspondenceLocale }: { locale: Locale; id: string; correspondenceLocale: Locale }) {

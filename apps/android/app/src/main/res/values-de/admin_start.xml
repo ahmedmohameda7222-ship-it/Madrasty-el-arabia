@@ -11,6 +11,7 @@
     <string name="admin_start_present">Anwesend</string>
     <string name="admin_start_late">Verspätet</string>
     <string name="admin_start_absent">Abwesend</string>
+    <string name="admin_start_attendance_rate">Anwesenheitsquote</string>
     <string name="admin_start_no_attendance">Noch keine bestätigte Anwesenheit.</string>
     <string name="admin_start_coverage">Bestätigte Klassen: %1$s / %2$s</string>
     <string name="admin_start_open_attendance">Anwesenheit ansehen</string>

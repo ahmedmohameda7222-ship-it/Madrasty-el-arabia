@@ -1,11 +1,36 @@
 package de.madrasty.app.comms
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import de.madrasty.app.ui.ConfirmedAt
 import de.madrasty.app.ui.SkeletonShape
 import android.icu.lang.UCharacter
 import android.icu.lang.UProperty
 import android.icu.text.BreakIterator
-import android.os.SystemClock
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import de.madrasty.app.ui.releaseSchoolDrag
 import android.net.Uri
 import android.content.ClipData
@@ -13,7 +38,6 @@ import android.content.ClipboardManager
 import android.os.PersistableBundle
 import android.os.Build
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,11 +49,15 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
@@ -113,16 +141,26 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
+private fun nativeMessageReceipt(value:JSONObject,thread:String,request:String)=
+    value.optString("threadId")==thread&&value.optString("clientMessageId")==request&&
+        value.optBoolean("own")&&value.optString("source")=="human"
+
+private fun nativeThreadRows(values:List<JSONObject>,thread:String):List<JSONObject>{
+    if(values.any{it.optString("threadId")!=thread}||values.map{it.getString("id")}.toSet().size!=values.size)
+        throw HttpFailure(404,"not_found")
+    return values
+}
+
 internal data class Outgoing(val id:String,val body:String,val replyTo:String?,val media:String?,val pending:Boolean)
 
 internal data class NativeChatDraft(val body:String,val quote:JSONObject?=null,val requestId:String?=null,val retry:Outgoing?=null,val openMedia:Boolean=false)
 // In-memory only; the owning SchoolNavigation is keyed by account/session/persona.
 internal class NativeChatDrafts {
     private val drafts=mutableMapOf<String,NativeChatDraft>()
-    private val activeComposer = mutableSetOf<String>()
+    private val activeComposer = mutableStateMapOf<String,Unit>()
     fun canLeave(id: String) = id !in activeComposer
     fun composerActive(id: String, active: Boolean) {
-        if (active) activeComposer.add(id) else activeComposer.remove(id)
+        if (active) activeComposer[id]=Unit else activeComposer.remove(id)
     }
     fun read(id:String)=drafts[id]
     fun write(id:String,value:NativeChatDraft){
@@ -133,7 +171,8 @@ internal class NativeChatDrafts {
     fun acknowledge(id:String,requestId:String){if(drafts[id]?.requestId==requestId)drafts.remove(id)}
 }
 @Composable
-internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Modifier=Modifier,drafts:NativeChatDrafts,optionsOpen:Boolean=false,closeOptions:()->Unit={},changed:()->Unit){
+internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Modifier=Modifier,drafts:NativeChatDrafts,
+    optionsOpen:Boolean=false,closeOptions:()->Unit={},readable:Boolean=true,onDenied:()->Unit={},changed:()->Unit){
     val id=thread.getString("id")
     val path="/threads/$id"
     val restored=remember(id){drafts.read(id)}
@@ -149,7 +188,10 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     var consumed by remember(id){mutableStateOf<String?>(null)}
     var preparing by remember(id){mutableStateOf(false)}
     var forbidden by remember(id){mutableStateOf(false)}
-    val protectComposer = !forbidden && (preparing || attachment != null || outgoing?.pending == true)
+    var sendingInFlight by remember(id){mutableStateOf(false)}
+    val canSend=readable&&thread.optBoolean("canReply")&&!forbidden
+    val latestCanSend by rememberUpdatedState(canSend)
+    val protectComposer = !forbidden && (preparing || attachment != null || sendingInFlight || outgoing?.pending == true)
     DisposableEffect(drafts, id, protectComposer) {
         drafts.composerActive(id, protectComposer)
         onDispose { drafts.composerActive(id, false) }
@@ -158,20 +200,21 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     var pinned by remember(id,thread.optBoolean("pinned")){mutableStateOf(thread.optBoolean("pinned"))}
     var muted by remember(id,thread.optBoolean("muted")){mutableStateOf(thread.optBoolean("muted"))}
     val scope=rememberCoroutineScope()
-    fun deny(){drafts.remove(id);forbidden=true;typed="";quote=null;outgoing=null;acknowledged=null;attachment=null;changed()}
+    fun deny(){drafts.remove(id);forbidden=true;typed="";quote=null;outgoing=null;acknowledged=null;attachment=null;onDenied()}
     fun clearSent(message:Outgoing){
         drafts.acknowledge(id,message.id)
+        if(outgoing?.id!=message.id)return
         outgoing=null;typed="";quote=null
         if(message.media!=null){consumed=message.media;attachment=null}
     }
     fun recognize(rows:List<JSONObject>){
         val pending=outgoing?:return
-        if(rows.any{it.string("clientMessageId")==pending.id})clearSent(pending)
+        if(rows.any{nativeMessageReceipt(it,id,pending.id)})clearSent(pending)
     }
     fun send(media:String?){
-        if(outgoing?.pending==true||forbidden||!thread.optBoolean("canReply"))return
+        if(sendingInFlight||outgoing?.pending==true||!latestCanSend)return
         val sending=outgoing?.copy(pending=true)?:Outgoing(UUID.randomUUID().toString(),typed.trim(),quote?.getString("id"),media,true)
-        outgoing=sending
+        sendingInFlight=true;outgoing=sending
         drafts.write(id,NativeChatDraft(typed,quote,sending.id,sending.takeIf{it.media==null}))
         scope.launch{
             try{
@@ -180,6 +223,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
                 sending.media?.let{body.put("attachmentIds",JSONArray(listOf(it)))}
                 sending.replyTo?.let{body.put("replyToId",it)}
                 val result=model.chatCommand("$path/messages",body,"POST",sending.id)
+                check(nativeMessageReceipt(result,id,sending.id))
                 drafts.acknowledge(id,sending.id)
                 if(!forbidden){
                     acknowledged=result
@@ -191,6 +235,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
                 else if(outgoing?.id==sending.id){outgoing=sending.copy(pending=false);if(error.status==409)changed()}
             }
             catch(_:Exception){if(outgoing?.id==sending.id)outgoing=sending.copy(pending=false)}
+            finally{sendingInFlight=false}
         }
     }
     if(forbidden){
@@ -199,7 +244,8 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     }
     val failed=outgoing?.pending==false
     var mediaOpen by remember(id){mutableStateOf(false)}
-    if (mediaOpen) {
+    LaunchedEffect(readable){if(!readable)mediaOpen=false}
+    if (mediaOpen&&readable) {
         val mediaMode = remember(id) { ScreenMode(ScreenKind.Media) }
         key(model.session?.actor,id){
             CompositionLocalProvider(LocalScreenMode provides mediaMode) {
@@ -208,52 +254,69 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
         }
     }
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-    if(optionsOpen){
-    Column(Modifier.heightIn(max=150.dp).verticalScroll(rememberScrollState())){
-    Submit(true,if(archived)R.string.chat_restore else R.string.chat_archive,success=null){
+    var preferencePending by remember(id){mutableStateOf(false)}
+    var preferenceFailure by remember(id){mutableStateOf(false)}
+    suspend fun writePreference(key:String,next:Boolean){
+        if(!readable||preferencePending)return
+        preferencePending=true;preferenceFailure=false
         try{
-            val output=model.chatCommand("$path/state",JSONObject().put("archived",!archived),"PATCH")
-            archived=output.getBoolean("archived")
+            val result=model.chatCommand("$path/state",JSONObject().put(key,next),"PATCH")
+            check(result.getBoolean(key)==next)
+            archived=result.getBoolean("archived");pinned=result.getBoolean("pinned");muted=result.getBoolean("muted")
             changed()
-        }catch(error:HttpFailure){
-            if(error.denied)deny()
-            throw error
+        }catch(error:CancellationException){throw error}
+        catch(error:HttpFailure){if(error.denied)deny()else preferenceFailure=true}
+        catch(_:Exception){preferenceFailure=true}
+        finally{preferencePending=false}
+    }
+    var retryTimeline by remember(id){mutableStateOf(0)}
+    if(optionsOpen&&readable)PolishModalSheet(onDismiss=closeOptions) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Text(stringResource(R.string.chat_actions),Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                TextButton(onClick=closeOptions,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.close))}
+            }
+            if(preferenceFailure)Text(stringResource(R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+            Submit(!preferencePending,if(archived)R.string.chat_restore else R.string.chat_archive,success=null){writePreference("archived",!archived)}
+            Submit(!preferencePending,if(pinned)R.string.chat_unpin else R.string.chat_pin,success=null){writePreference("pinned",!pinned)}
+            Submit(!preferencePending,if(muted)R.string.chat_unmute else R.string.chat_mute,success=null){writePreference("muted",!muted)}
+            TextButton(onClick={retryTimeline++;changed()}){Text(stringResource(R.string.retry))}
+            TextButton(onClick={mediaOpen=true;closeOptions()}){Text(stringResource(R.string.chat_shared_media))}
+            if(archived)Text(stringResource(R.string.chat_archived))
+            Field(R.string.chat_search_thread,search){search=it.take(120)}
+            TextButton(onClick={term=search.trim();closeOptions()}){Text(stringResource(R.string.staff_search))}
+            if(term.isNotEmpty())TextButton(onClick={term="";search="";closeOptions()}){Text(stringResource(R.string.clear_filter))}
         }
     }
-    Submit(true,if(pinned)R.string.chat_unpin else R.string.chat_pin,success=null){
-        try{
-            val result=model.chatCommand("$path/state",JSONObject().put("pinned",!pinned),"PATCH")
-            pinned=result.getBoolean("pinned");muted=result.getBoolean("muted");changed()
-        }catch(error:HttpFailure){if(error.denied)deny();throw error}
+    val cleanScroll=rememberScrollState()
+    val filteredScroll=key(term){rememberScrollState()}
+    val timelineScroll=if(term.isEmpty())cleanScroll else filteredScroll
+    val timelineAnchors=remember(id,term){NativeChatAnchors()}
+    var prepend by remember(id,term){mutableStateOf<NativeChatAnchor?>(null)}
+    LaunchedEffect(prepend,timelineScroll.maxValue){
+        val anchor=prepend?:return@LaunchedEffect
+        withFrameNanos{}
+        timelineAnchors.restoreAnchor(anchor,timelineScroll)
+        prepend=null
     }
-    Submit(true,if(muted)R.string.chat_unmute else R.string.chat_mute,success=null){
-        try{
-            val result=model.chatCommand("$path/state",JSONObject().put("muted",!muted),"PATCH")
-            pinned=result.getBoolean("pinned");muted=result.getBoolean("muted");changed()
-        }catch(error:HttpFailure){if(error.denied)deny();throw error}
-    }
-    TextButton(onClick={mediaOpen=true;closeOptions()}){Text(stringResource(R.string.chat_shared_media))}
-    if(archived)Text(stringResource(R.string.chat_archived))
-    Field(R.string.chat_search_thread,search){search=it.take(120)}
-    TextButton(onClick={term=search.trim()}){Text(stringResource(R.string.staff_search))}
-    if(term.isNotEmpty())TextButton(onClick={term="";search=""}){Text(stringResource(R.string.clear_filter))}
-    }
-    }
-    val timelineScroll=rememberScrollState()
     var previousExtent by remember(id,term){mutableStateOf(0)}
     val followThreshold=with(androidx.compose.ui.platform.LocalDensity.current){80.dp.roundToPx()}
-    LaunchedEffect(id,term,timelineScroll.maxValue){
+    LaunchedEffect(id,term,timelineScroll.maxValue,prepend){
         val extent=timelineScroll.maxValue
         if(extent!=Int.MAX_VALUE){
+            val changedExtent=extent!=previousExtent
             val follow=previousExtent==0||previousExtent-timelineScroll.value<=followThreshold
             previousExtent=extent
-            if(follow&&term.isEmpty()&&!timelineScroll.isScrollInProgress)timelineScroll.scrollTo(extent)
+            if(changedExtent&&prepend==null&&follow&&term.isEmpty()&&!timelineScroll.isScrollInProgress)timelineScroll.scrollTo(extent)
         }
     }
     val motif=remember{PathParser().parsePathString(SchoolChatMotif).toPath()}
     val motifColor=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.12f)
     val wallpaper=MaterialTheme.colorScheme.surface
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().testTag("chat-timeline-viewport").drawBehind{
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().testTag("chat-timeline-viewport")
+        .onGloballyPositioned{
+            timelineAnchors.top=it.positionInRoot().y;timelineAnchors.bottom=timelineAnchors.top+it.size.height
+        }.drawBehind{
         drawRect(wallpaper)
         val unit=1.dp.toPx()
         val tile=170.dp.toPx()
@@ -273,8 +336,9 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     // viewport. Bottom arrangement only consumes spare space for short chats.
     Column(Modifier.fillMaxWidth().verticalScroll(timelineScroll).testTag("chat-timeline-scroll").heightIn(min=maxHeight),verticalArrangement=Arrangement.spacedBy(8.dp,Alignment.Bottom)){
     key(id,term){
-        MessageTimeline(model,thread,term,acknowledged,::deny,::recognize,{archived=it}){message->
-            if(outgoing?.pending!=true){editDraft(typed,message);outgoing=null}
+        MessageTimeline(model,thread,term,acknowledged,::deny,::recognize,readable=readable,retryTimeline=retryTimeline,
+            anchors=timelineAnchors,onPrepend={prepend=timelineAnchors.captureAnchor()}){message->
+            if(latestCanSend&&!sendingInFlight){editDraft(typed,message);outgoing=null}
         }
     }
     outgoing?.let{message->
@@ -282,7 +346,8 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
             Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.primaryContainer){
                 Column(Modifier.padding(12.dp)){
                     if(message.body.isNotEmpty())Text(isolate(message.body))
-                    Text(stringResource(if(message.pending)R.string.chat_sending else R.string.chat_failed),style=MaterialTheme.typography.labelSmall)
+                    Text(stringResource(if(message.pending)R.string.chat_sending else R.string.chat_failed),
+                        Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -303,19 +368,20 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
             Text(stringResource(R.string.chat_reply)+" · "+chatAuthor(quoted))
             quoted.string("body")?.let{Text(isolate(it.take(140)),maxLines=2,overflow=TextOverflow.Ellipsis)}
         }
-        TextButton(enabled=outgoing?.pending!=true,onClick={editDraft(typed,null);outgoing=null}){Text(stringResource(R.string.chat_cancel_reply))}
+        TextButton(enabled=canSend&&!sendingInFlight,onClick={editDraft(typed,null);outgoing=null}){Text(stringResource(R.string.chat_cancel_reply))}
     }
-    MediaComposer(model,id,locked=outgoing?.pending==true,consumed=consumed,initialMenuOpen=restored?.openMedia==true,onReady={
+    MediaComposer(model,id,locked=!canSend||sendingInFlight,consumed=consumed,initialMenuOpen=restored?.openMedia==true,onReady={
         if(attachment!=it&&outgoing?.pending!=true)outgoing=null
         attachment=it
     },onBusy={preparing=it},onSendReady={send(it)}){recordVoice->
     val persona = model.session?.actor?.persona
-    ChatInputField(typed, outgoing?.pending != true, persona == Persona.Guardian || persona == Persona.Teacher) {
+    ChatInputField(typed, canSend&&!sendingInFlight, persona == Persona.Guardian || persona == Persona.Teacher) {
         editDraft(it)
         outgoing = null
     }
-    ChatSendAction(enabled=(typed.isNotBlank()||attachment!=null)&&!preparing&&outgoing?.pending!=true,failed=failed,
-        onRecord=recordVoice.takeIf{typed.isBlank()&&attachment==null&&outgoing==null&&!preparing},onClick={
+    ChatSendAction(enabled=canSend&&(typed.isNotBlank()||attachment!=null)&&!preparing&&!sendingInFlight,failed=failed,
+        onRecord=recordVoice.takeIf{canSend&&typed.isBlank()&&attachment==null&&outgoing==null&&!preparing},
+        busy=sendingInFlight,busyLabel=stringResource(R.string.chat_sending),onClick={
         send(attachment)
     })
     }
@@ -336,19 +402,42 @@ internal fun RowScope.ChatInputField(value:String,enabled:Boolean,tonal:Boolean 
 }
 
 @Composable
-internal fun ChatSendAction(enabled:Boolean,failed:Boolean,onRecord:(()->Unit)?=null,onClick:()->Unit){
-    val voice=onRecord!=null&&!failed
-    FilledIconButton(enabled=enabled||voice,onClick=if(voice)requireNotNull(onRecord) else onClick,
-        modifier=Modifier.size(48.dp).testTag(if(voice)"chat-voice-action" else "chat-send-action")){
-        Icon(painterResource(if(voice)R.drawable.ic_comms_mic else if(failed)R.drawable.ic_comms_retry else R.drawable.ic_comms_send),
-            contentDescription=stringResource(if(voice)R.string.chat_voice_action else if(failed)R.string.chat_retry else R.string.chat_send))
+internal fun ChatSendAction(enabled:Boolean,failed:Boolean,onRecord:(()->Unit)?=null,voiceMode:Boolean?=null,busy:Boolean=false,busyLabel:String?=null,modifier:Modifier=Modifier,onClick:()->Unit){
+    val voice=(voiceMode?: (onRecord!=null))&&!failed
+    val label=stringResource(if(voice)R.string.chat_voice_action else if(failed)R.string.chat_retry else R.string.chat_send)
+    val pending=busyLabel?:stringResource(R.string.pending)
+    FilledIconButton(enabled=(enabled||(voice&&onRecord!=null))&&!busy,onClick=if(voice)onRecord?:{} else onClick,
+        modifier=modifier.size(48.dp).testTag(if(voice)"chat-voice-action" else "chat-send-action").semantics {
+            contentDescription=label
+            if(busy)stateDescription=pending
+        }){
+        if(busy)CircularProgressIndicator(Modifier.size(20.dp).clearAndSetSemantics {},strokeWidth=2.dp)
+        else Icon(painterResource(if(voice)R.drawable.ic_comms_mic else if(failed)R.drawable.ic_comms_retry else R.drawable.ic_comms_send),contentDescription=null)
+    }
+}
+
+private data class NativeChatAnchor(val id:String,val offset:Float)
+private class NativeChatAnchors {
+    private val rows=linkedMapOf<String,Pair<Float,Int>>()
+    var top=0f
+    var bottom=Float.POSITIVE_INFINITY
+    fun measure(id:String,top:Float,size:Int){rows[id]=top to size}
+    fun remove(id:String){rows.remove(id)}
+    fun captureAnchor():NativeChatAnchor? {
+        val row=rows.entries.filter{(_,geometry)->geometry.first+geometry.second>top&&geometry.first<bottom}.minByOrNull{it.value.first}?:return null
+        return NativeChatAnchor(row.key,row.value.first-top)
+    }
+    suspend fun restoreAnchor(anchor:NativeChatAnchor,scroll:ScrollState){
+        val row=rows[anchor.id]?:return
+        val delta=kotlin.math.round(row.first-top-anchor.offset).toInt()
+        if(delta!=0)scroll.scrollTo((scroll.value+delta).coerceIn(0,scroll.maxValue))
     }
 }
 
 @Composable
 private fun MessageTimeline(
     model:IdentityViewModel,thread:JSONObject,term:String,ack:JSONObject?,deny:()->Unit,recognize:(List<JSONObject>)->Unit,
-    updateArchive:(Boolean)->Unit,reply:(JSONObject)->Unit,
+    readable:Boolean,retryTimeline:Int,anchors:NativeChatAnchors,onPrepend:()->Unit,reply:(JSONObject)->Unit,
 ){
     val id=thread.getString("id")
     val path="/threads/$id/messages?limit=30&timeline=true"+if(term.isEmpty())"" else "&q=${Uri.encode(term)}"
@@ -356,12 +445,18 @@ private fun MessageTimeline(
     val coroutine=rememberCoroutineScope()
     val denied by rememberUpdatedState(deny)
     val recognizeLatest by rememberUpdatedState(recognize)
-    val archiveChanged by rememberUpdatedState(updateArchive)
+    val latestReadable by rememberUpdatedState(readable)
     var records by remember{mutableStateOf<List<JSONObject>?>(null)}
     var before by remember{mutableStateOf<String?>(null)}
     var read by remember{mutableStateOf(thread.getString("readThroughSeq").toLong())}
     var expanded by remember{mutableStateOf(false)}
     var needsRetry by remember{mutableStateOf(false)}
+    var retainedOffline by remember{mutableStateOf(false)}
+    var readCurrent by remember{mutableStateOf(false)}
+    var olderCurrent by remember{mutableStateOf(false)}
+    var quoteCurrent by remember{mutableStateOf(false)}
+    var quoteMissing by remember{mutableStateOf(false)}
+    var confirmedAt by remember{mutableStateOf<String?>(null)}
     var retry by remember{mutableStateOf(0)}
     var focus by remember{mutableStateOf<String?>(null)}
     var highest by remember{mutableStateOf<Long?>(null)}
@@ -369,11 +464,12 @@ private fun MessageTimeline(
     val actor=model.session?.actor
     val deliveredIds=remember(actor,id){mutableSetOf<String>()}
     // Only merged messages obtained from the authenticated, parsed response.
-    LaunchedEffect(records,actor,id){
+    LaunchedEffect(records,actor,id,readable){
+        if(!readable)return@LaunchedEffect
         val ids=records.orEmpty().filter{it.getString("source")=="human"&&!it.optBoolean("own")}
             .map{it.getString("id")}.distinct().filter{it !in deliveredIds}
         for(batch in ids.chunked(100)){
-            if(model.session?.actor!=actor)break
+            if(model.session?.actor!=actor||!latestReadable)break
             try{
                 model.chatCommand("/threads/$id/delivery-acks",JSONObject().put("messageIds",JSONArray(batch)),"POST")
                 if(model.session?.actor==actor)deliveredIds.addAll(batch)
@@ -382,72 +478,86 @@ private fun MessageTimeline(
         }
     }
     LaunchedEffect(ack){
-        if(ack!=null&&term.isEmpty())records=mergeChat(records.orEmpty(),listOf(ack))
+        if(ack!=null&&ack.optString("threadId")==id&&term.isEmpty())records=mergeChat(records.orEmpty(),listOf(ack))
     }
     val push by schoolPushRevision.collectAsState()
-    LaunchedEffect(path,retry,model.attendanceNetworkRevision,push){
+    LaunchedEffect(path,retry,retryTimeline,model.attendanceNetworkRevision,push,actor,readable){
+        if(!readable)return@LaunchedEffect
         do{
             if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){
+                readCurrent=true
                 try{
                     val page=model.chatPage(path)
-                    val newest=page.data.maxOfOrNull { it.getString("sequence").toLong() }
-                    var readVisible=page.data.filterNot { it.optBoolean("broadcastHistorical") }.maxOfOrNull { it.getString("sequence").toLong() }
+                    if(model.session?.actor!=actor||!latestReadable)return@LaunchedEffect
+                    val received=nativeThreadRows(page.data,id)
+                    val newest=received.maxOfOrNull { it.getString("sequence").toLong() }
+                    var readVisible=received.filterNot { it.optBoolean("broadcastHistorical") }.maxOfOrNull { it.getString("sequence").toLong() }
                     val previous=highest
                     if(term.isEmpty()&&previous!=null&&newest!=null&&newest>previous){
                         var after:Long=previous
                         while(after<newest){
                             val gap=model.chatPage("/threads/$id/messages?limit=100&timeline=true&after=$after")
-                            val last=gap.data.lastOrNull()?.getString("sequence")?.toLong()?:break
-                            if(last<=after)break
-                            records=mergeChat(records.orEmpty(),gap.data)
-                            recognizeLatest(gap.data)
-                            readVisible=maxOf(readVisible?:0L,last)
-                            after=last
+                            if(model.session?.actor!=actor||!latestReadable)return@LaunchedEffect
+                            val covered=nativeThreadRows(gap.data,id)
+                            val last=covered.maxOfOrNull{it.getString("sequence").toLong()}?:error("Missing conversation gap")
+                            check(last>after)
+                            records=mergeChat(records.orEmpty(),covered)
+                            recognizeLatest(covered)
+                            val shown=covered.filterNot{it.optBoolean("broadcastHistorical")}.maxOfOrNull{it.getString("sequence").toLong()}
+                            if(shown!=null)readVisible=maxOf(readVisible?:0L,shown)
+                            after=last;highest=last
                         }
                     }
-                    if(newest!=null&&(previous==null||newest>previous))highest=newest
-                    records=mergeChat(records.orEmpty(),page.data)
-                    recognizeLatest(page.data)
+                    if(newest!=null&&(highest?.let{newest>it}!=false))highest=newest
+                    records=mergeChat(records.orEmpty(),received)
+                    recognizeLatest(received)
                     if(!expanded)before=page.nextCursor
-                    needsRetry=false
+                    needsRetry=false;retainedOffline=false;confirmedAt=Instant.now().toString()
                     val through=readVisible
-                    if(term.isEmpty()&&through!=null&&through>read){
+                    if(term.isEmpty()&&through!=null&&through>read&&latestReadable){
                         val result=model.chatCommand("/threads/$id/state",JSONObject().put("readThroughSeq",through.toString()),"PATCH")
-                        read=result.getString("readThroughSeq").toLong()
-                        archiveChanged(result.getBoolean("archived"))
+                        if(model.session?.actor==actor)read=result.getString("readThroughSeq").toLong()
                     }
                 }catch(error:CancellationException){throw error}
                 catch(error:HttpFailure){
                     if(error.denied){records=null;denied();return@LaunchedEffect}
-                    needsRetry=true
-                }catch(_:Exception){needsRetry=true}
+                    needsRetry=true;retainedOffline=false
+                }catch(_:Exception){needsRetry=true;retainedOffline=!model.hasValidatedNetwork()}
+                finally{readCurrent=false}
             }
             delay(5000)
         }while(true)
     }
-    if(needsRetry){
-        Text(stringResource(R.string.generic_error))
-        TextButton(onClick={retry++}){Text(stringResource(R.string.retry))}
-    }
     val rows=records
     if(rows==null){
-        if(!needsRetry)AsyncSurface<Unit>(AsyncState.InitialLoading(SkeletonShape.Timeline)){}
+        when{
+            retainedOffline->AsyncSurface<Nothing>(AsyncState.Offline{if(!readCurrent)retry++}){}
+            needsRetry->AsyncSurface<Nothing>(AsyncState.Error({if(!readCurrent)retry++})){}
+            else->AsyncSurface<Nothing>(AsyncState.InitialLoading(SkeletonShape.Timeline)){}
+        }
         return
     }
     val cursor=before
-    if(cursor!=null)Submit(true,R.string.chat_older,success=null){
+    if(cursor!=null)Submit(readable&&!olderCurrent,R.string.chat_older,success=null){
+        if(olderCurrent||!latestReadable)return@Submit
+        olderCurrent=true
         try{
-            val page=model.chatPage("$path&before=$cursor")
-            records=mergeChat(records.orEmpty(),page.data);before=page.nextCursor;expanded=true;needsRetry=false
+            val page=model.chatPage("$path&before=${Uri.encode(cursor)}")
+            if(model.session?.actor!=actor||!latestReadable)return@Submit
+            val earlier=nativeThreadRows(page.data,id)
+            check(page.nextCursor!=cursor)
+            onPrepend()
+            records=mergeChat(records.orEmpty(),earlier);before=page.nextCursor;expanded=true
+            needsRetry=false;retainedOffline=false;confirmedAt=Instant.now().toString()
         }catch(error:HttpFailure){
-            if(error.denied)deny()
+            if(error.denied)denied()
             throw error
-        }
+        }finally{olderCurrent=false}
     }
-    if(rows.isEmpty())Text(stringResource(R.string.empty))
+    if(rows.isEmpty())AsyncSurface<Nothing>(AsyncState.Empty(filtered=term.isNotEmpty())){}
     val dateLocale=LocalConfiguration.current.locales[0]
     val zone=ZoneId.systemDefault()
-    val ordered=rows.sortedBy { it.getString("createdAt") }
+    val ordered=rows.sortedWith(compareBy<JSONObject>{it.getString("createdAt")}.thenBy{it.getString("sequence").toLong()})
     val days=ordered.map{Instant.parse(it.getString("createdAt")).atZone(zone).toLocalDate()}
     val direct=thread.optString("kind")=="direct"
     Column(Modifier.fillMaxWidth()){
@@ -463,25 +573,42 @@ private fun MessageTimeline(
             Text(day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(dateLocale)),modifier=Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))
         }else Spacer(Modifier.height(if(samePrevious)4.dp else 12.dp))
+            DisposableEffect(messageId){onDispose{anchors.remove(messageId)}}
             ChatMessageItem(model,thread,message,messageId==focus,reply,{target->
+                if(!latestReadable||quoteCurrent)return@ChatMessageItem
+                quoteCurrent=true;quoteMissing=false
                 coroutine.launch{
                     try{
                         val quoted=target.getString("id")
                         if(records.orEmpty().none{it.getString("id")==quoted}){
                             val seq=target.getString("sequence").toLong()
                             val page=model.chatPage("/threads/$id/messages?limit=20&timeline=true&at=$seq")
-                            records=mergeChat(records.orEmpty(),page.data)
+                            if(model.session?.actor!=actor||!latestReadable)return@launch
+                            val nearby=nativeThreadRows(page.data,id)
+                            if(nearby.none{it.getString("id")==quoted}){quoteMissing=true;return@launch}
+                            records=mergeChat(records.orEmpty(),nearby)
                         }
+                        focus=null
+                        withFrameNanos{}
                         focus=quoted
                     }catch(error:CancellationException){throw error}
-                    catch(error:HttpFailure){if(error.denied)deny() else needsRetry=true}
+                    catch(error:HttpFailure){if(error.denied)denied() else needsRetry=true}
                     catch(_:Exception){needsRetry=true}
+                    finally{quoteCurrent=false}
                 }
             },deny,replaceReactions={latest->
                 records=records?.map{if(it.getString("id")==messageId)JSONObject(it.toString()).put("reactions",latest) else it}
-            },samePrevious=samePrevious,sameNext=sameNext)
+            },samePrevious=samePrevious,sameNext=sameNext,readable=readable,
+                measure=Modifier.onGloballyPositioned{anchors.measure(messageId,it.positionInRoot().y,it.size.height)})
+
         }
     }
+    }
+    if(needsRetry||quoteMissing)Column(Modifier.fillMaxWidth().semantics{liveRegion=LiveRegionMode.Polite}){
+        val label=if(quoteMissing)R.string.chat_quote_unavailable else if(retainedOffline)R.string.offline else R.string.generic_error
+        Text(stringResource(label))
+        confirmedAt?.let{ConfirmedAt(it)}
+        if(needsRetry)TextButton(enabled=readable&&!readCurrent,onClick={retry++}){Text(stringResource(R.string.retry))}
     }
 }
 
@@ -524,28 +651,109 @@ private fun chatQuoteAccent():Modifier {
     }.padding(start=8.dp)
 }
 
+private fun nativeReplyDirection(delta:Float)=when{
+    delta>0f->1
+    delta<0f->-1
+    else->0
+}
+
+private fun Modifier.nativeReplyDrag(messageId:String,enabled:Boolean,replyEligible:Boolean,
+    screenOriginX:()->Float,screenWidth:()->Int,onMove:(Float)->Unit,allowHold:(Boolean)->Unit,onReply:()->Unit):Modifier=
+    if(!enabled)this else pointerInput(messageId,enabled,replyEligible){
+        awaitEachGesture {
+            val first=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Main)
+            val samples=mutableListOf(first.uptimeMillis to first.position.x)
+            var horizontal=false
+            var surrendered=false
+            val protectedEdge=20.dp.toPx()
+            val windowDown=screenOriginX()+first.position.x
+            try{
+                while(true){
+                    val event=awaitPointerEvent(PointerEventPass.Main)
+                    val change=event.changes.firstOrNull{it.id==first.id}?:break
+                    if(event.changes.count{it.pressed}>1){surrendered=true;allowHold(false)}
+                    if(surrendered){
+                        onMove(0f)
+                        if(!change.pressed)break
+                        continue
+                    }
+                    val dx=change.position.x-first.position.x
+                    val dy=change.position.y-first.position.y
+                    if(kotlin.math.hypot(dx,dy)>10.dp.toPx())allowHold(false)
+                    if(!change.pressed){
+                        if(horizontal&&!change.isConsumed){
+                            val v=inboxRecentVelocity(samples,change.uptimeMillis,change.position.x)
+                            if(releaseSchoolDrag(dx,64.dp.toPx(),32.dp.toPx(),v,800.dp.toPx()))onReply()
+                            change.consume()
+                        }
+                        break
+                    }
+                    if(!horizontal){
+                        if(change.isConsumed&&change.positionChanged()){surrendered=true;allowHold(false);continue}
+                        when(classifyInboxMotion(dx,dy,10.dp.toPx())){
+                            -1->{surrendered=true;allowHold(false);continue}
+                            1->horizontal=replyEligible&&windowDown>=protectedEdge&&windowDown<=screenWidth()-protectedEdge
+                        }
+                    }
+                    if(change.positionChanged()){
+                        while(samples.isNotEmpty()&&change.uptimeMillis-samples.first().first>80L)samples.removeAt(0)
+                        if(samples.lastOrNull()?.first?.let{change.uptimeMillis>it}!=false)samples+=change.uptimeMillis to change.position.x
+                    }
+                    if(horizontal){
+                        change.consume();onMove(nativeReplyDirection(dx)*kotlin.math.abs(dx).coerceAtMost(24.dp.toPx()))
+                    }else if(awaitPointerEvent(PointerEventPass.Final).changes.any{it.id==first.id&&it.isConsumed&&it.positionChanged()}){
+                        surrendered=true;allowHold(false)
+                    }
+                }
+            }finally{onMove(0f);allowHold(true)}
+        }
+    }
+
 @Composable
 internal fun ChatMessageItem(
     model:IdentityViewModel,thread:JSONObject,message:JSONObject,focused:Boolean,reply:(JSONObject)->Unit,jump:(JSONObject)->Unit,
     deny:()->Unit,replaceReactions:(JSONArray)->Unit,samePrevious:Boolean=false,sameNext:Boolean=false,
+    readable:Boolean=true,measure:Modifier=Modifier,
 ){
     val location=remember{BringIntoViewRequester()}
-    LaunchedEffect(focused){if(focused)location.bringIntoView()}
+    val rowFocus=remember{FocusRequester()}
+    LaunchedEffect(focused){
+        if(focused){location.bringIntoView();withFrameNanos{};runCatching{rowFocus.requestFocus()}}
+    }
     val own=message.optBoolean("own")
     var actions by remember(message.getString("id")){mutableStateOf(false)}
     var showReactions by remember(message.getString("id")){mutableStateOf(false)}
     var showReport by remember(message.getString("id")){mutableStateOf(false)}
     val context=LocalContext.current
     var copyFailed by remember(message.getString("id")){mutableStateOf(false)}
+    var replyShift by remember(message.getString("id")){mutableFloatStateOf(0f)}
+    var windowX by remember(message.getString("id")){mutableFloatStateOf(0f)}
+    var copyVersion by remember(message.getString("id")){mutableStateOf(0)}
+    var copied by remember(message.getString("id")){mutableStateOf(false)}
+    val wholeWindow=LocalView.current.rootView
+    var holdAllowed by remember(message.getString("id")){mutableStateOf(true)}
+    val menuFocus=remember(message.getString("id")){FocusRequester()}
+    var menuFocused by remember(message.getString("id")){mutableStateOf(false)}
+    var returnMenuFocus by remember(message.getString("id")){mutableStateOf(false)}
+    val windowFocused=LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(readable){if(!readable){actions=false;showReactions=false;showReport=false}}
+    LaunchedEffect(copyVersion){if(copied){delay(3000);copied=false}}
+    LaunchedEffect(actions,showReport,windowFocused,returnMenuFocus){
+        if(!actions&&!showReport&&windowFocused&&returnMenuFocus){
+            withFrameNanos{};returnMenuFocus=false;runCatching{menuFocus.requestFocus()}
+        }
+    }
     val media=message.getJSONArray("attachments")
     BoxWithConstraints(Modifier.fillMaxWidth()){
     val bubbleLimit=minOf(maxWidth*0.84f,if(media.length()>0)360.dp else 480.dp)
-    Row(Modifier.fillMaxWidth().bringIntoViewRequester(location).testTag("chat-bubble-"+message.getString("id")),
+    Row(Modifier.fillMaxWidth().then(measure).bringIntoViewRequester(location)
+        .then(if(focused)Modifier.focusRequester(rowFocus).focusable() else Modifier)
+        .testTag("chat-bubble-"+message.getString("id")),
         horizontalArrangement=if(own)Arrangement.End else Arrangement.Start){
     CommunicationBubble(own,bubbleLimit,samePrevious,sameNext){
     if(!own&&(thread.optString("kind")!="direct"||message.optString("source")=="system"))Text(chatAuthor(message),style=MaterialTheme.typography.labelMedium)
     message.optJSONObject("reply")?.let{quote->
-        TextButton(onClick={jump(quote)},modifier=Modifier.heightIn(min=48.dp),contentPadding=PaddingValues(0.dp)){
+        TextButton(enabled=readable,onClick={jump(quote)},modifier=Modifier.heightIn(min=48.dp),contentPadding=PaddingValues(0.dp)){
             Column(chatQuoteAccent()){
                 Text(chatAuthor(quote),style=MaterialTheme.typography.labelMedium)
                 quote.string("preview")?.let{Text(isolate(it),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)}
@@ -556,27 +764,26 @@ internal fun ChatMessageItem(
     message.string("body")?.let{body->
         val shortEmoji=media.length()==0&&remember(body){isShortChatEmoji(body)}
         val style=MaterialTheme.typography.bodyMedium
-        Text(isolate(body),style=if(shortEmoji)style.copy(fontSize=28.sp,lineHeight=34.sp) else style,modifier=Modifier.then(if(message.optBoolean("replyable")&&thread.optBoolean("canReply"))Modifier.pointerInput(message.getString("id")){
-            var dx=0f
-            var lastMotion=0L
-            val velocity=VelocityTracker()
-            detectHorizontalDragGestures(
-                onDragStart={dx=0f;lastMotion=0L;velocity.resetTracking()},
-                onDragCancel={dx=0f},
-                onDragEnd={
-                    val speed=if(SystemClock.uptimeMillis()-lastMotion in 0L..80L)velocity.calculateVelocity().x else 0f
-                    if(releaseSchoolDrag(dx,64.dp.toPx(),32.dp.toPx(),speed,800.dp.toPx()))reply(message)
-                },
-                onHorizontalDrag={change,amount->
-                    change.consume();dx+=amount;lastMotion=change.uptimeMillis
-                    velocity.addPosition(change.uptimeMillis,change.position)
-                },
-            )
-        }else Modifier).combinedClickable(onClick={},onLongClick={actions=true}))
+        val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
+        val replyable=readable&&message.optBoolean("replyable")&&thread.optBoolean("canReply")
+        val holdLabel=stringResource(R.string.chat_actions)
+        Box(Modifier.clipToBounds().onGloballyPositioned{windowX=it.positionInWindow().x}
+            .nativeReplyDrag(message.getString("id"),true,replyable,{windowX},{wholeWindow.width},{replyShift=it},{holdAllowed=it}){reply(message)}){
+            if(replyShift!=0f)Icon(painterResource(R.drawable.ic_comms_back),contentDescription=null,
+                modifier=Modifier.align(if((replyShift>0f)!=rtl)Alignment.CenterStart else Alignment.CenterEnd).size(18.dp)
+                    .graphicsLayer{scaleX=if(replyShift>0f)1f else -1f},
+                tint=MaterialTheme.colorScheme.primary)
+            Text(isolate(body),style=if(shortEmoji)style.copy(fontSize=28.sp,lineHeight=34.sp) else style,
+                modifier=Modifier.clearAndSetSemantics{
+                    text=AnnotatedString(isolate(body))
+                    onLongClick(label=holdLabel){actions=true;true}
+                }.combinedClickable(onClick={},onLongClick={if(holdAllowed)actions=true})
+                    .graphicsLayer{translationX=replyShift})
+        }
     }
     if(message.string("broadcastId")!=null)Text(stringResource(R.string.chat_broadcast_marker),style=MaterialTheme.typography.labelSmall)
     val threadId=thread.getString("id")
-    for(index in 0 until media.length()){
+    if(readable)for(index in 0 until media.length()){
         val attachment=media.getJSONObject(index)
         val attachmentId=attachment.getString("id")
         key(attachmentId){PrivateChatMedia(model,"/threads/$threadId/media/$attachmentId",ChatMediaKind.read(attachment.getString("kind")))}
@@ -592,7 +799,9 @@ internal fun ChatMessageItem(
     val reportLabel=stringResource(R.string.chat_report_message)
     val stamp=isolate(Instant.parse(message.getString("createdAt")).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0])))
     Box{
-    TextButton(onClick={actions=!actions},modifier=Modifier.heightIn(min=48.dp).testTag("chat-message-timestamp-actions").semantics{contentDescription=actionLabel},
+    TextButton(onClick={returnMenuFocus=menuFocused;actions=!actions},
+        modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).focusRequester(menuFocus).onFocusChanged{menuFocused=it.isFocused}
+            .testTag("chat-message-timestamp-actions").semantics{contentDescription=actionLabel},
         contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp),colors=ButtonDefaults.textButtonColors(contentColor=LocalContentColor.current)){
         Text(stamp,style=MaterialTheme.typography.labelSmall)
         if(own){
@@ -607,7 +816,7 @@ internal fun ChatMessageItem(
         }
     }
     DropdownMenu(expanded=actions,onDismissRequest={actions=false}){
-    if(message.optBoolean("replyable")&&thread.optBoolean("canReply")){
+    if(readable&&message.optBoolean("replyable")&&thread.optBoolean("canReply")){
         DropdownMenuItem(modifier=Modifier.testTag("chat-action-reply"),text={Text(replyLabel)},onClick={actions=false;reply(message)})
     }
     message.string("body")?.let{body->
@@ -618,22 +827,23 @@ internal fun ChatMessageItem(
                 val clipboard=requireNotNull(context.getSystemService(ClipboardManager::class.java))
                 clipboard.setPrimaryClip(clip)
             }.isFailure
-            if(!copyFailed)actions=false
+            if(!copyFailed){actions=false;copied=true;copyVersion++}
         })
         if(copyFailed)Text(copyError)
     }
-    if(hasContent||message.getString("source")=="system")DropdownMenuItem(
+    if(readable&&(hasContent||message.getString("source")=="system"))DropdownMenuItem(
         text={Text(actionLabel)},
         onClick={actions=false;showReactions=!showReactions},
     )
-    if(hasContent)DropdownMenuItem(
+    if(readable&&hasContent)DropdownMenuItem(
         text={Text(reportLabel)},
         onClick={actions=false;showReport=true},
     )
     }
     }
-    if(hasContent&&showReport)ReportChatMessage(model,threadId,message.getString("id"),initiallyOpen=true)
-    if(hasContent||message.getString("source")=="system")ChatReactions(model,threadId,message,deny,replaceReactions,showPicker=showReactions)
+    if(copied)Text(stringResource(R.string.copied),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.labelSmall)
+    if(readable&&hasContent&&showReport)ReportChatMessage(model,threadId,message.getString("id"),initiallyOpen=true)
+    if(hasContent||message.getString("source")=="system")ChatReactions(model,threadId,message,deny,replaceReactions,showPicker=showReactions,readable=readable)
     }
     }
     }
@@ -662,8 +872,8 @@ private const val SchoolChatMotif="M13 18q10-6 22 0v23q-12-5-22 0zm22 0q11-6 21 
 private val availableEmojis=listOf("👍","❤️","😂","😮","😢","🙏")
 
 @Composable
-private fun ChatReactions(model:IdentityViewModel,thread:String,message:JSONObject,deny:()->Unit,received:(JSONArray)->Unit,showPicker:Boolean){
-    val expanded=showPicker
+private fun ChatReactions(model:IdentityViewModel,thread:String,message:JSONObject,deny:()->Unit,received:(JSONArray)->Unit,showPicker:Boolean,readable:Boolean){
+    val expanded=showPicker&&readable
     var busy by remember{mutableStateOf(false)}
     var error by remember{mutableStateOf(false)}
     val reactions=message.getJSONArray("reactions")
@@ -686,7 +896,8 @@ private fun ChatReactions(model:IdentityViewModel,thread:String,message:JSONObje
             val reaction=projected[emoji]
             val mine=reaction?.optBoolean("mine")==true
             val amount=reaction?.getInt("count")
-            FilterChip(selected=mine,enabled=!busy,onClick={
+            FilterChip(selected=mine,enabled=!busy&&readable,onClick={
+                if(busy||!readable)return@FilterChip
                 val choice=if(mine)null else emoji
                 optimisticChoice=choice;busy=true;error=false
                 scope.launch{

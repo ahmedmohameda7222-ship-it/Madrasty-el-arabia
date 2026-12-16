@@ -2,6 +2,7 @@ package de.madrasty.app.finance
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,8 +46,8 @@ import java.time.YearMonth
 import java.util.Currency
 
 @Composable
-internal fun FinancePage(label: Int, back: () -> Unit, compact: Boolean = false, content: @Composable () -> Unit) {
-    BackHandler(onBack = back)
+internal fun FinancePage(label:Int,back:()->Unit,compact:Boolean=false,contentScroll:ScrollState?=null,backEnabled:Boolean=true,headingModifier:Modifier=Modifier,content:@Composable ()->Unit) {
+    BackHandler(onBack = { if(backEnabled)back() })
     val compactHeader = compact || LocalScreenMode.current?.showsNavigation == false
     Column(
         Modifier.fillMaxSize().testTag("finance-page-viewport").safeDrawingPadding().imePadding().padding(16.dp),
@@ -54,15 +55,15 @@ internal fun FinancePage(label: Int, back: () -> Unit, compact: Boolean = false,
     ) {
         if (compactHeader) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = back) { Text(stringResource(R.string.back)) }
-                Text(stringResource(label), modifier = Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = back,enabled=backEnabled) { Text(stringResource(R.string.back)) }
+                Text(stringResource(label), modifier = headingModifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             }
         } else {
-            TextButton(onClick = back) { Text(stringResource(R.string.back)) }
-            Text(stringResource(label), modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+            TextButton(onClick = back,enabled=backEnabled) { Text(stringResource(R.string.back)) }
+            Text(stringResource(label), modifier = headingModifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(contentScroll?:rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) { content() }
     }

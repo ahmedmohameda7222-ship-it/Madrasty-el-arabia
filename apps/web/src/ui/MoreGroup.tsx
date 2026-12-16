@@ -1,4 +1,6 @@
 import { NativeSurface } from "./NativeControls";
+import { SchoolLink } from "./SchoolLink";
+import { Icon } from "./Icon";
 import type { ReactNode } from "react";
 
 export function MoreGroup({ group, title, children }: { group: string; title: ReactNode; children: ReactNode }) {
@@ -9,4 +11,8 @@ export function MoreGroup({ group, title, children }: { group: string; title: Re
       <NativeSurface>{children}</NativeSurface>
     </section>
   );
+}
+
+export function MoreLink({ href, children }: { href: string; children: ReactNode }) {
+  return <SchoolLink className="more-row" href={href}><span>{children}</span><Icon name="chevron"/></SchoolLink>;
 }

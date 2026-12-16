@@ -27,4 +27,16 @@
     <string name="enrollment_no_target">الفصل المستهدف غير محدد</string>
     <string name="enrollment_class_full">الفصل ممتلئ</string>
     <string name="whole_school">المدرسة كلها</string>
+    <string name="enrollment_edit_class">تعديل بيانات الفصل</string>
+    <string name="enrollment_invalid_date">أدخل تاريخًا صحيحًا بصيغة YYYY-MM-DD.</string>
+    <string name="enrollment_invalid_code">استخدم من 1 إلى 24 حرفًا لاتينيًا كبيرًا أو رقمًا أو شرطة أو شرطة سفلية، وابدأ بحرف أو رقم.</string>
+    <string name="enrollment_invalid_capacity">أدخل عددًا من 1 إلى 1000 أو اترك الحقل فارغًا.</string>
+    <string name="enrollment_invalid_reason">أدخل سببًا من 1 إلى 400 حرف.</string>
+    <string name="enrollment_invalid_name">أدخل اسمًا من 1 إلى 120 حرفًا.</string>
+    <string name="enrollment_invalid_date_scope">اختر تاريخًا صحيحًا ضمن النطاق المسموح.</string>
+    <string name="enrollment_invalid_students">تحقق من اختيار طالب واحد على الأقل وحتى 100 طالب.</string>
+    <string name="enrollment_invalid_target">اختر فصلًا مستهدفًا صالحًا.</string>
+    <string name="enrollment_invalid_rollover">تحقق من السنة المستهدفة وتعيينات الفصول والاستثناءات.</string>
+    <string name="enrollment_write_failed">تعذّر حفظ التغييرات. حاول مرة أخرى.</string>
+    <string name="enrollment_roster_refresh_failed">تم حفظ التغييرات، لكن تعذّر تحديث القائمة. حاول تحديثها مرة أخرى.</string>
 </resources>

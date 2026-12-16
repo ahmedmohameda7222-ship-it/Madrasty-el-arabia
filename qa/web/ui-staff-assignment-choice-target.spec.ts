@@ -82,8 +82,7 @@ test("UI-T02-05 signed Staff Assignment capability toggles once from label and o
       const yearField=page.getByRole("combobox",{name:label.year,exact:true}),classField=page.getByRole("combobox",{name:label.classroom,exact:true});
       await expect(yearField).toHaveValue(year.id);
       await expect(classField).toHaveValue(apple.id);
-      const assignment=page.locator("section.auth-card").filter({has:page.getByRole("heading",{
-        name:caller!.staffName+" · "+label.staffRole,level:3,exact:true})});
+      const assignment=page.getByRole("region",{name:caller!.staffName+" · "+label.staffRole,exact:true});
       await expect(assignment).toHaveCount(1);
       const opener=assignment.getByRole("button",{name:label.substitute,exact:true});
       const activate=(control:typeof opener)=>adapter==="web"?control.click():control.tap();
@@ -147,8 +146,20 @@ test("UI-T02-05 signed Staff Assignment capability toggles once from label and o
         captures.push({path,sha256:createHash("sha256").update(image).digest("hex"),height:hit.height});
       }
       expect(captures[0].sha256).not.toBe(captures[1].sha256);
-      await activate(panel.getByRole("button",{name:label.close,exact:true}));
+      const close=panel.getByRole("button",{name:label.close,exact:true});
+      const leave=page.getByRole("dialog",{name:locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+      const keep=leave.getByRole("button",{name:locale==="ar"?"إلغاء":"Abbrechen",exact:true});
+      await activate(close);
+      await expect(keep).toBeFocused();
+      await activate(keep);
+      await expect(close).toBeFocused();
+      await expect(staff).toHaveValue(eligible!.id);
+      await expect(panel.getByLabel(label.from,{exact:true})).toHaveValue(schoolClock.day);
+      expect(await readDraft()).toEqual([]);
+      await activate(close);
+      await activate(leave.getByRole("button",{name:locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen",exact:true}));
       await expect(panel).toHaveCount(0);
+      await expect(opener).toBeFocused();
       await expect(opener).toBeVisible();
       await expect(classField).toHaveValue(apple.id);
       expect(writes).toBe(0);

@@ -27,4 +27,7 @@
     <string name="school_week_5">Freitag</string>
     <string name="school_week_6">Samstag</string>
     <string name="school_week_7">Sonntag</string>
+    <string name="school_class_exception">Klassenbezogene Ausnahme</string>
+    <string name="school_invalid_date">Geben Sie ein gültiges Datum im zulässigen Bereich ein.</string>
+    <string name="school_required_reason">Geben Sie einen Grund für die Ausnahme ein.</string>
 </resources>

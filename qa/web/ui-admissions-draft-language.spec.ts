@@ -97,7 +97,22 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
       await imports.screenshot({path:"qa-artifacts/ui-after/import-draft-language-"+adapter+"-320.png",animations:"disabled"});
     }
     expect(writes).toBe(0);
-    await imports.goBack({waitUntil:"domcontentloaded"});
+    const canGuardHistory=await imports.evaluate(()=>typeof (window as Window&{navigation?:{traverseTo?:unknown}}).navigation?.traverseTo==="function");
+    const back=imports.locator(".family-import .family-back");
+    const leave=imports.getByRole("dialog",{name:"تجاهل التعديلات غير المحفوظة؟",exact:true});
+    const requestLeave=async()=>{
+      if(canGuardHistory)await imports.evaluate(()=>history.back());
+      else await back.click();
+      await expect(leave).toBeVisible();
+    };
+    await requestLeave();
+    await expect(leave.getByRole("button",{name:"متابعة التعديل",exact:true})).toBeFocused();
+    await leave.getByRole("button",{name:"متابعة التعديل",exact:true}).click();
+    await expect(imports.locator(".family-file-name")).toHaveText(filename);
+    expect(await file.evaluate(el=>Array.from((el as HTMLInputElement).files??[]).map(f=>[f.name,f.size]))).toEqual([[filename,data.length]]);
+    expect(writes).toBe(0);
+    await requestLeave();
+    await leave.getByRole("button",{name:"تجاهل التعديلات",exact:true}).click();
     await expect(imports).toHaveURL(/\/school\/students$/);
     await expect(imports.locator(".school-shell")).toHaveAttribute("data-persona","admin");
     expect(writes).toBe(0);

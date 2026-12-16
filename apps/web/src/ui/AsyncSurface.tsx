@@ -1,14 +1,15 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { dictionary } from "@/i18n";
 import type { Locale } from "@madrasty/contracts";
 import { NativeButton } from "./NativeControls";
+import { useRouter } from "next/navigation";
 import { Icon } from "./Icon";
 import { ConfirmedAt } from "./RecordValues";
 
 export type AsyncShape = "generic" | "list" | "card" | "detail" | "home" | "queue" | "directory" |
-  "homework" | "finance" | "records" | "roster" | "calendar" | "month" | "timeline" | "inbox" | "media" | "settings" | "excuse";
+  "homework" | "finance" | "records" | "roster" | "calendar" | "month" | "timeline" | "inbox" | "media" | "settings" | "excuse" | "notifications";
 const Region = createContext<AsyncShape>("generic");
 
 export function AsyncRegion({ shape, children }: { shape: AsyncShape; children: ReactNode }) {
@@ -25,6 +26,24 @@ export type AsyncState =
   | { kind: "offlineDraft"; content: ReactNode; lastConfirmed?: string }
   | { kind: "conflict" | "readOnly"; content: ReactNode; message?: string }
   | { kind: "forbidden"; action?: ReactNode };
+
+// A failed server setup read must not fabricate a ready shell or authorize
+// a destination. Retry re-reads the exact current route with its own session.
+export function RouteReadFailure({locale,denied}:{locale:Locale;denied:boolean}){
+  const router=useRouter(), labels=dictionary(locale);
+  const [pending,startRetry]=useTransition();
+  const active=useRef(false);
+  useEffect(()=>{if(!pending)active.current=false},[pending]);
+  if(denied)return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
+  return <section className="notice" data-async-state="error">
+    <p role="alert"><Icon name="warning"/>{labels.error}</p>
+    <NativeButton busy={pending} busyLabel={labels.loading} onClick={()=>{
+      if(active.current)return;
+      active.current=true;
+      startRetry(()=>router.refresh());
+    }}>{labels.retry}</NativeButton>
+  </section>;
+}
 
 export function AsyncSurface({ locale, state }: { locale: Locale; state: AsyncState }) {
   const text = dictionary(locale);
@@ -63,7 +82,7 @@ export function AsyncSurface({ locale, state }: { locale: Locale; state: AsyncSt
 
 const skeletonDelay = 180, slowDelay = 2500;
 
-function usePendingTiming() {
+export function usePendingTiming() {
   const [delayed,setDelayed]=useState(false),[slow,setSlow]=useState(false);
   useEffect(()=>{
     const reveal=setTimeout(()=>setDelayed(true),skeletonDelay);
@@ -82,7 +101,7 @@ function ColdLoad({ locale, shape }: { locale: Locale; shape: AsyncShape }) {
   </>;
 }
 
-function SkeletonLayout({shape}:{shape:AsyncShape}) {
+export function SkeletonLayout({shape}:{shape:AsyncShape}) {
   // The actual excuse read resolves child/date and either a reason form or receipt history.
   if(shape==="excuse")return <div className="skeleton skeleton-excuse" aria-hidden="true">
     <div className="skeleton-excuse-context"><span/><span/></div>
@@ -90,7 +109,7 @@ function SkeletonLayout({shape}:{shape:AsyncShape}) {
   </div>;
   const tiles=shape==="media"?6:shape==="month"?35:shape==="calendar"?7:0;
   const rows=shape==="card"?2:shape==="generic"||shape==="month"?3:shape==="home"||shape==="finance"?3:5;
-  const avatar=shape==="directory"||shape==="roster"||shape==="inbox";
+  const avatar=shape==="directory"||shape==="roster"||shape==="inbox"||shape==="notifications";
   const trailing=shape==="queue"||shape==="records"||shape==="roster"||shape==="inbox"||shape==="homework";
   return <div className={`skeleton skeleton-${shape}`} aria-hidden="true">
     {(shape==="home"||shape==="finance"||shape==="detail")&&<div className="skeleton-summary"><span/><span/></div>}

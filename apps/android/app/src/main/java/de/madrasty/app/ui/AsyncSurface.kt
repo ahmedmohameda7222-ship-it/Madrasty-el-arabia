@@ -60,7 +60,7 @@ enum class SkeletonShape(val rows: Int, val rowHeight: Int) {
     Home(3, 64), Queue(5, 56), Directory(5, 68), Homework(5, 64), Finance(3, 64),
     Records(5, 64), Roster(5, 64), Calendar(4, 56), Timeline(5, 54), Inbox(5, 80),
     Media(3, 90), Settings(5, 56), Profile(4, 76),
-    OfflineRecords(5, 88), OfflineRoster(5, 88), OfflineExcuse(1, 112)
+    OfflineRecords(5, 88), OfflineRoster(5, 88), OfflineExcuse(1, 112), Excuse(1, 112), Notifications(5, 88)
 }
 
 private val LocalSkeletonShape = compositionLocalOf { SkeletonShape.Generic }
@@ -127,6 +127,24 @@ private fun ColdLoad(shape: SkeletonShape) {
 
 @Composable
 private fun SkeletonLayout(shape: SkeletonShape) {
+    val tone = MaterialTheme.colorScheme.schoolSkeletonBase
+    if (shape == SkeletonShape.Excuse) {
+        Column(Modifier.fillMaxWidth().clearAndSetSemantics {},verticalArrangement=Arrangement.spacedBy(24.dp)) {
+            PolishGroup {
+                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    SkeletonBar(.55f,22)
+                    SkeletonBar(.4f,14)
+                }
+            }
+            PolishGroup {
+                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    Box(Modifier.fillMaxWidth().height(112.dp).background(tone,MaterialTheme.shapes.small))
+                    Box(Modifier.fillMaxWidth().height(48.dp).background(tone,CircleShape))
+                }
+            }
+        }
+        return
+    }
     if (shape in setOf(SkeletonShape.OfflineRecords, SkeletonShape.OfflineRoster, SkeletonShape.OfflineExcuse)) {
         OfflineAttendanceSkeleton(shape)
         return
@@ -135,9 +153,8 @@ private fun SkeletonLayout(shape: SkeletonShape) {
         ProfileSkeleton(shape)
         return
     }
-    val avatar = shape in setOf(SkeletonShape.Directory, SkeletonShape.Inbox, SkeletonShape.Roster)
+    val avatar = shape in setOf(SkeletonShape.Directory, SkeletonShape.Inbox, SkeletonShape.Roster, SkeletonShape.Notifications)
     val value = shape in setOf(SkeletonShape.Inbox, SkeletonShape.Records, SkeletonShape.Queue, SkeletonShape.Roster, SkeletonShape.Homework)
-    val tone = MaterialTheme.colorScheme.schoolSkeletonBase
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
             .padding(horizontal = 16.dp, vertical = 6.dp).clearAndSetSemantics {},
@@ -168,8 +185,8 @@ private fun SkeletonLayout(shape: SkeletonShape) {
                     Box(Modifier.fillMaxWidth(if (index % 3 == 0) .52f else .66f).height(40.dp).background(tone,RoundedCornerShape(16.dp)))
                 }
                 else -> Row(Modifier.fillMaxWidth().height(shape.rowHeight.dp),
-                    verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    if (avatar) Box(Modifier.size(if (shape == SkeletonShape.Inbox) 48.dp else 40.dp).background(tone, CircleShape))
+                    verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(if(shape==SkeletonShape.Notifications)12.dp else 10.dp)) {
+                    if (avatar) Box(Modifier.size(when(shape){SkeletonShape.Inbox -> 48.dp; SkeletonShape.Notifications -> 24.dp; else -> 40.dp}).background(tone, CircleShape))
                     Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         SkeletonBar(.55f,13)
                         SkeletonBar(.34f,10)

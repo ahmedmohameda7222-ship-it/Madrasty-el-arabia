@@ -403,14 +403,14 @@ test("Android cached-record list groups the existing navigable records with actu
   assert.match(list,/Icon\(painterResource\(R\.drawable\.ic_chevron_end\),null,Modifier\.size\(16\.dp\)/);
 });
 test("Android offline recovery keeps authorized back/retry actions and actual loading branches on shared presentation",()=>{
-  assert.match(nativeOfflineSource,/SchoolButton\(stringResource\(R\.string\.back\),onClick=\{if\(target!=null\)select\(null\) else close\?\.invoke\(\)\},modifier=Modifier\.focusRequester\(backFocus\)\)/);
-  assert.match(nativeOfflineSource,/SchoolButton\(stringResource\(R\.string\.retry\),onClick=model::reconnectAttendance,variant=SchoolButtonVariant\.Primary\)/);
+  assert.match(nativeOfflineSource,/SchoolButton\(stringResource\(R\.string\.back\),enabled=!cachedStoragePending,onClick=\{if\(target!=null\)exitSelection\(\) else close\?\.invoke\(\)\},modifier=Modifier\.focusRequester\(backFocus\)\)/);
+  assert.match(nativeOfflineSource,/SchoolButton\(stringResource\(R\.string\.retry\),enabled=!cachedStoragePending&&!cachedStorageFailed,onClick=model::reconnectAttendance,variant=SchoolButtonVariant\.Primary\)/);
   assert.match(nativeOfflineSource,/if\(items==null\)AsyncSurface<Unit>\(AsyncState\.InitialLoading\(SkeletonShape\.OfflineRecords\)\)\{\}/);
   assert.match(nativeOfflineSource,/if\(target!=null&&checked!=target\.first\)AsyncSurface<Unit>\(AsyncState\.InitialLoading\(/);
 });
 test("Android offline purge uses original warning, explicit destructive action and actor-scoped confirmation",()=>{
   assert.match(nativeOfflineSource,/var confirm by remember\(session\.actor\)\{mutableStateOf\(false\)\}/);
-  assert.match(nativeOfflineSource,/SchoolButton\(stringResource\(R\.string\.sign_out\),onClick=\{restoreSignOutFocus=signOutFocused;confirm=true\},\s*modifier=Modifier\.focusRequester\(signOutFocus\)\.onFocusChanged\{signOutFocused=it\.isFocused\},variant=SchoolButtonVariant\.Destructive\)/);
+  assert.match(nativeOfflineSource,/SchoolButton\(stringResource\(R\.string\.sign_out\),enabled=!cachedStoragePending,onClick=\{restoreSignOutFocus=signOutFocused;confirm=true\},\s*modifier=Modifier\.focusRequester\(signOutFocus\)\.onFocusChanged\{signOutFocused=it\.isFocused\},variant=SchoolButtonVariant\.Destructive\)/);
   assert.match(nativeOfflineSource,/title=\{Text\(stringResource\(R\.string\.offline_purge_confirm\)\)\}/);
   assert.match(nativeOfflineSource,/confirmButton=\{SchoolButton\(stringResource\(R\.string\.sign_out\),onClick=\{restoreSignOutFocus=false;confirm=false;model\.signOut\(false\)\},variant=SchoolButtonVariant\.Destructive\)\}/);
   assert.match(nativeOfflineSource,/dismissButton=\{\s*SchoolButton\(stringResource\(R\.string\.cancel\),onClick=\{confirm=false\}/);
@@ -423,28 +423,34 @@ test("Android cached roster preserves editable and locked rows in one group with
   assert.match(editor,/if\(index>0\)HorizontalDivider\(Modifier\.padding\(start=16\.dp\)\)/);
   assert.match(editor,/Text\(isolate\(row\.getString\("displayName"\)\),style=MaterialTheme\.typography\.titleMedium\)/);
   assert.match(editor,/\\u2066\$\{row\.getString\("studentNumber"\)\}\\u2069/);
-  assert.match(editor,/if\(readOnly\|\|row\.getBoolean\("locked"\)\|\|row\.getBoolean\("arrival"\)\)\{/);
+  assert.match(editor,/val canEdit=allowCachedRosterEdit\(initial,initialRows\[id\],row,!readOnly\)\s*if\(!canEdit\)\{/);
+  assert.match(nativeOfflineSource,/prior\.optInt\("revision",-1\)==row\.optInt\("revision",-2\)&&!prior\.optBoolean\("locked",true\)&&!prior\.optBoolean\("arrival",true\)/);
+  assert.match(editor,/enabled=!writing&&!failed&&canEdit/);
   assert.match(editor,/val next=if\(value==status\)drafts-id else drafts\+\(id to DraftChange\(value,row\.getInt\("revision"\)\)\)/);
   assert.match(editor,/FlowRow\(horizontalArrangement=Arrangement\.spacedBy\(8\.dp\),verticalArrangement=Arrangement\.spacedBy\(4\.dp\)\)/);
 });
 test("Android cached editor announces pending and only actual latest local-write outcome next to existing summary or reason",()=>{
   const editor=nativeOfflineSource.slice(nativeOfflineSource.indexOf("internal fun CachedAttendanceEditor"));
-  assert.match(editor,/val version=\+\+saveVersion\s*saveFeedback=R\.string\.pending/);
-  assert.match(editor,/writes\.withLock\s*\{\s*val saved=model\.saveAttendanceDraft\(slot,value\)\s*if\(version==saveVersion\)saveFeedback=/);
+  assert.match(editor,/val version=\+\+saveVersion\s*writing=true;failed=false;saveFeedback=R\.string\.pending/);
+  assert.match(editor,/writes\.withLock\s*\{\s*if\(!allowed\(value\)\|\|value\.optString\("kind"\)=="excuse"&&!allowCachedExcuseEdit\(currentInitial,value,true\)\)/);
+  assert.match(editor,/val saved=model\.saveAttendanceDraft\(slot,value\)&&allowed\(value\)[\s\S]*?if\(version==saveVersion&&model\.session\?\.actor==actor\)\{[\s\S]*?if\(saved\)changed\(value\)/);
+  assert.match(nativeOfflineSource,/fun exitSelection\(\)\{\s*if\(cachedStoragePending\)return\s*if\(cachedStorageFailed\)\{offlineFailedExit=true;return\}/);
   assert.match(editor,/R\.string\.offline_storage_failed/);
   assert.match(editor,/if\(value\.getString\("kind"\)=="sheet"\)R\.string\.offline_queued else R\.string\.saved/);
   assert.match(editor,/val writeFeedback: @Composable \(\) -> Unit = \{/);
   assert.match(editor,/liveRegion = LiveRegionMode\.Polite/);
   assert.match(editor,/R\.string\.offline_storage_failed\)MaterialTheme\.colorScheme\.error/);
-  assert.match(editor,/else Text\(stringResource\(R\.string\.excuse_closed\)\)\s*writeFeedback\(\)/);
+  assert.match(editor,/else if\(!initial\.optBoolean\("teachingDay"\)\)Text\(stringResource\(R\.string\.excuse_closed\)\)\s*else Text\(stringResource\(R\.string\.read_only\)\)\s*writeFeedback\(\)/);
   assert.match(editor,/R\.string\.offline_unsent,drafts\.size\)[\s\S]*?style=MaterialTheme\.typography\.bodyMedium\.copy\(fontFeatureSettings="tnum"\)\)\s*writeFeedback\(\)/);
 });
 test("Android cached excuse retains its original 500-character limit and closed state with frozen multiline field minimum",()=>{
   const editor=nativeOfflineSource.slice(nativeOfflineSource.indexOf("internal fun CachedAttendanceEditor"));
-  assert.match(editor,/if\(entry\.getBoolean\("teachingDay"\)\)\{/);
-  assert.match(editor,/change\(JSONObject\(entry\.toString\(\)\)\.put\("reason",reason\.take\(500\)\)\)/);
-  assert.match(editor,/Modifier\.fillMaxWidth\(\)\.heightIn\(min=112\.dp\),label=\{Text\(stringResource\(R\.string\.excuse_reason\)\)\},minLines=3,maxLines=5,shape=SchoolInputShape\(\)/);
-  assert.match(editor,/else Text\(stringResource\(R\.string\.excuse_closed\)\)\s*writeFeedback\(\)\s*return/);
+  assert.match(editor,/val canEdit=allowCachedExcuseEdit\(initial,entry,allowed\(entry\)\)\s*if\(canEdit\)\{/);
+  assert.match(nativeOfflineSource,/initial\.optBoolean\("teachingDay"\)&&entry\.optBoolean\("teachingDay"\)/);
+  assert.match(nativeOfflineSource,/val bounded=raw\.take\(500\)[\s\S]*?isHighSurrogate\(\)/);
+  assert.match(editor,/change\(JSONObject\(entry\.toString\(\)\)\.put\("reason",boundedCachedExcuseReason\(text\)\)\)/);
+  assert.match(editor,/Modifier\.fillMaxWidth\(\)\.heightIn\(min=112\.dp\),label=\{Text\(stringResource\(R\.string\.excuse_reason\)\)\},\s*minLines=3,maxLines=5,shape=SchoolInputShape\(\)[\s\S]*?supportingText=\{Text\(cachedExcuseCount\)\}/);
+  assert.match(editor,/else if\(!initial\.optBoolean\("teachingDay"\)\)Text\(stringResource\(R\.string\.excuse_closed\)\)\s*else Text\(stringResource\(R\.string\.read_only\)\)\s*writeFeedback\(\)\s*return/);
 });
 
 test("Android cached records disappear at their nearest known expiry, before the existing selected-record refresh",()=>{
@@ -454,9 +460,11 @@ test("Android cached records disappear at their nearest known expiry, before the
   assert.match(screen,/val expiredThrough=maxOf\(currentExpiry,System\.currentTimeMillis\(\)\)\s*if\(expiredThrough<deadline\)/);
   assert.match(screen,/LaunchedEffect\(session\.actor,currentExpiry,offlineOnly\)/);
   assert.match(screen,/val expiredSelection=records\?\.any\s*\{\(slot,record\)->slot==selected&&record\.optLong\("validUntil",deadline\)<=expiredThrough\}==true/);
-  assert.match(screen,/records=records\?\.filter\s*\{\(_,record\)->record\.optLong\("validUntil",deadline\)>expiredThrough\}\s*if\(expiredSelection\)\{\s*select\(null\)\s*records=model\.listAttendanceDrafts\(\)/);
-  assert.match(screen,/else\{\s*restoreSignOutFocus=false;confirm=false\s*records=emptyList\(\)\s*if\(offlineOnly\)model\.endExpiredAttendance\(\)/);
-  assert.match(screen,/LaunchedEffect\(session\.actor,selected,model\.attendanceNetworkRevision,offlineOnly\)/);
+  assert.match(screen,/records=records\?\.let\{visibleOfflineAttendance\(it,session\.actor\.persona,deadline,expiredThrough\)\}\s*if\(expiredSelection\)\{\s*select\(null\)\s*records=visibleOfflineAttendance\(model\.listAttendanceDrafts\(\),session\.actor\.persona,deadline,\s*maxOf\(expiredThrough,System\.currentTimeMillis\(\)\)\)/);
+  assert.match(screen,/if\(now>=deadline\)return emptyList\(\)/);
+  assert.match(screen,/record\.optLong\("validUntil",deadline\)>now/);
+  assert.match(screen,/else\{\s*restoreSignOutFocus=false;confirm=false;offlineFailedExit=false\s*records=emptyList\(\)\s*if\(offlineOnly\)model\.endExpiredAttendance\(\)/);
+  assert.match(screen,/LaunchedEffect\(session\.actor,authorizedSlot,model\.attendanceNetworkRevision,offlineOnly\)\{\s*val slot=authorizedSlot\?:return@LaunchedEffect/);
 });
 test("Android cached record keyboard focus stays scoped and returns to a still-valid row or heading",()=>{
   const screen=nativeOfflineSource.slice(0,nativeOfflineSource.indexOf("private val localMarks"));

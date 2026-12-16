@@ -1,12 +1,12 @@
 "use client";
 
-import { AsyncRegion } from "@/ui/AsyncSurface";
+import { AsyncRegion, AsyncSurface } from "@/ui/AsyncSurface";
 import {gestureAxis,inboxReveal,recentGestureSamples,releaseHorizontal,type GestureSample} from "../../ui/NativeMotion";
 import {NativeAnchoredMenu,NativeOverlay} from "../../ui/NativeOverlays";
-import { NativeAvatar, NativeSearchField } from "@/ui/NativeControls";
+import { NativeAvatar, NativeButton, NativeSearchField } from "@/ui/NativeControls";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useContext,useEffect,useRef,useState,type ReactNode,type PointerEvent } from "react";
+import { useCallback,useContext,useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode,type PointerEvent,type MouseEvent } from "react";
 import { ChatThreadCountsContext } from "./useChatUnreadCount";
 import {
   threadDetail,threadSummary,threadReaderState,type Locale,type ThreadSummary,type ThreadContact,
@@ -17,8 +17,11 @@ import { useAccountScope } from "@/ui/AccountScope";
 import { AcademicPageItems,useAcademicPage } from "@/features/academics/shared";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
 import { Conversation } from "./Conversation";
+import { chatDrafts } from "./chat-drafts";
 import { PullToRefresh } from "@/ui/PullToRefresh";
 import { Icon } from "@/ui/Icon";
+import { ConfirmedAt } from "@/ui/RecordValues";
+import { dictionary } from "@/i18n";
 import { readInboxContext, writeInboxContext, withInboxThread, type InboxContext } from "./inbox-context";
 
 const copy={
@@ -29,6 +32,7 @@ const copy={
 } as const;
 const options=threadSummary.array();
 const filters=["all","unread"] as const;
+const inboxFilters=[...filters,"office","office-unread","direct","direct-unread"] as const;
 function title(locale:Locale,item:ThreadSummary){
   return item.contactName??(item.inbox?copy[locale][item.inbox]:copy[locale].direct);
 }
@@ -36,11 +40,18 @@ function title(locale:Locale,item:ThreadSummary){
 export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:string;compose?:ReactNode}){
   const text=copy[locale],actor=useAccountScope();
   const [openActions,setOpenActions]=useState<string>();
-  const [mode,setMode]=useState<"all"|"office"|"direct">("all");
   const {archivedThreads}=useContext(ChatThreadCountsContext);
   const routeParams=useSearchParams();
-  const {filter:selected,search:term,archived}=readInboxContext(routeParams,filters);
+  const {filter,search:term,archived}=readInboxContext(routeParams,inboxFilters);
+  const {selected,mode}=readInboxKind(filter,actor.persona==="admin");
   const [version,setVersion]=useState(0);
+  const [detailVersion,setDetailVersion]=useState(0);
+  const pendingRefresh=useRef<{path:string;revision:number}|null>(null);
+  const deferredReload=useRef<string|null>(null);
+  const returnAnchor=useRef<{id:string;offset:number;keyboard:boolean}|null>(null);
+  const lastThread=useRef<string|undefined>(thread);
+  const [restore,setRestore]=useState<{id:string;offset:number;keyboard:boolean}>();
+  const [restoreListFocus,setRestoreListFocus]=useState(false);
   const [wide,setWide]=useState(false),split=useRef<HTMLDivElement>(null);
   const showingThread=!!thread;
   useEffect(()=>{
@@ -75,44 +86,121 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
       if((url.searchParams.get("q")??"")===query)return;
       localQueryWrite.current=query;
       url.search=writeInboxContext(url.searchParams,{search:query}).toString();
+      // Let Next copy its own history metadata and synchronize search parameters.
       window.history.replaceState(null,"",url);
     },250);
     return ()=>window.clearTimeout(timer);
   },[search,term,thread,wide]);
-  const reload=()=>setVersion((n)=>n+1);
+  const active=!thread||wide;
+  const listPath=active?buildInboxPath(selected,archived,mode,term):null;
+  const listScope=useRef(listPath);
+  const list=useAcademicPage(listPath,options,version,true,true);
+  const canShowRefresh=!!list.visible?.items&&list.refreshing&&!pulling;
+  const settledInbox=list.visible?.refresh===version&&!list.busy;
+  const currentRows=settledInbox&&list.notice===undefined&&!list.visible?.error&&search.trim()===term;
+  const rows=uniqueInboxRows(list.visible?.items??[]);
+  const refreshInbox=useCallback((pull=false,afterWrite=false)=>{
+    if(!listPath||listScope.current!==listPath||openActions!==undefined&&!afterWrite)return;
+    if(pendingRefresh.current?.path===listPath||!settledInbox){
+      if(afterWrite)deferredReload.current=listPath;
+      return;
+    }
+    const revision=version+1;
+    pendingRefresh.current={path:listPath,revision};
+    if(pull)setPulling(true);
+    setVersion(revision);
+  },[listPath,settledInbox,version,openActions]);
   useEffect(()=>{
-    const focus=()=>{if(!pulling&&!document.hidden&&navigator.onLine)setVersion((n)=>n+1);};
-    const timer=thread&&!wide?undefined:window.setInterval(focus,15000);
+    const operation=pendingRefresh.current;
+    if(operation&&(operation.path!==listPath||list.visible?.refresh===operation.revision&&!list.busy)){
+      pendingRefresh.current=null;setPulling(false);
+    }
+    if(deferredReload.current&&deferredReload.current!==listPath)deferredReload.current=null;
+    if(deferredReload.current&&settledInbox&&!pendingRefresh.current){
+      deferredReload.current=null;refreshInbox();
+    }
+  },[listPath,list.visible?.refresh,list.busy,settledInbox,refreshInbox]);
+  useEffect(()=>{
+    const focus=()=>{
+      if(document.hidden||!navigator.onLine)return;
+      refreshInbox();
+      if(thread)setDetailVersion(n=>n+1);
+    };
+    const timer=active?window.setInterval(focus,15000):undefined;
     document.addEventListener("visibilitychange",focus);
     window.addEventListener("focus",focus);
     window.addEventListener("online",focus);window.addEventListener("madrasty-communication-wake",focus);
-    return ()=>{if(timer!==undefined)window.clearInterval(timer);document.removeEventListener("visibilitychange",focus);window.removeEventListener("focus",focus);window.removeEventListener("online",focus);window.removeEventListener("madrasty-communication-wake",focus);};
-  },[thread,wide,pulling]);
-  const query=selected==="unread"?"&unread=true":"";
-  const list=useAcademicPage(thread&&!wide?null:`/threads?limit=30&includeEmpty=false${query}&archived=${archived}${actor.persona==="admin"&&mode!=="all"?"&kind="+mode:""}${term?`&q=${encodeURIComponent(term)}`:""}`,options,version,true);
-  useEffect(()=>{if(pulling&&list.visible?.refresh===version)setPulling(false);},[pulling,list.visible?.refresh,version]);
-  const detail=useTimetableRead(thread?`/threads/${thread}`:null,threadDetail,version);
+    return ()=>{
+      if(timer!==undefined)window.clearInterval(timer);
+      document.removeEventListener("visibilitychange",focus);window.removeEventListener("focus",focus);
+      window.removeEventListener("online",focus);window.removeEventListener("madrasty-communication-wake",focus);
+    };
+  },[active,thread,refreshInbox]);
+  useLayoutEffect(()=>{
+    if(listScope.current!==listPath){listScope.current=listPath;setOpenActions(undefined);}
+  },[listPath]);
+  useLayoutEffect(()=>{
+    if(!thread&&lastThread.current&&returnAnchor.current?.id===lastThread.current){
+      setRestore(returnAnchor.current);returnAnchor.current=null;
+    }
+    lastThread.current=thread;
+  },[thread]);
+  useLayoutEffect(()=>{
+    if(!restore||!settledInbox||thread)return;
+    const host=document.getElementById("school-content");
+    if(host)host.scrollTop=restore.offset;
+    if(restore.keyboard)focusInboxRow(restore.id);
+    setRestore(undefined);
+  },[restore,settledInbox,thread]);
+  useLayoutEffect(()=>{
+    if(restoreListFocus&&settledInbox){
+      const active=document.activeElement;
+      if(!active||active===document.body||!active.isConnected)focusInboxRow(rows[0]?.id);
+      setRestoreListFocus(false);
+    }
+  },[restoreListFocus,settledInbox,rows]);
+  const loadThread=useCallback(async(path:`/${string}`,read:(path:`/${string}`)=>ReturnType<typeof requestApi<ReturnType<typeof threadDetail.parse>>>)=>{
+    const {data:confirmed}=await read(path);
+    if(confirmed.id!==thread)throw new ApiResponseError(404,"not_found","error.notFound");
+    return confirmed;
+  },[thread]);
+  const detail=useTimetableRead(thread?`/threads/${thread}`:null,threadDetail,detailVersion,loadThread);
+  const readable=detail.value?.data?.id===thread&&!!thread&&!detail.value?.error;
+  const failure=detail.value?.error;
+  useLayoutEffect(()=>{
+    if(thread&&failure instanceof ApiResponseError&&[401,403,404].includes(failure.status))chatDrafts.remove(actor,thread);
+  },[thread,failure,actor]);
+  const reload=()=>{setDetailVersion(n=>n+1);refreshInbox();};
   const root=`/${locale}/school/messages`;
   const backParams=withInboxThread(routeParams).toString();
   const backHref=backParams?`${root}?${backParams}`:root;
-  const patch=(changes:Partial<InboxContext>)=>{
+  const patch=(changes:Partial<InboxContext>,kind?:InboxKind)=>{
     const url=new URL(window.location.href);
     if(changes.search!==undefined&&(url.searchParams.get("q")??"")!==changes.search.trim())localQueryWrite.current=changes.search.trim();
-    url.search=writeInboxContext(url.searchParams,changes).toString();
-    window.history.replaceState(null,"",url);
+    const nextFilter=kind!==undefined||changes.filter!==undefined
+      ?encodeInboxFilter(changes.filter??selected,kind??mode)
+      :undefined;
+    url.search=writeInboxContext(url.searchParams,{...changes,filter:nextFilter}).toString();
+    if(url.href!==window.location.href)window.history.replaceState(null,"",url);
   };
+  const visibleFilter=selected;
+  const filtered=!!term||visibleFilter==="unread"||mode!=="all";
+  const toolbar=<InboxActions locale={locale} compose={compose} archived={archived} selected={visibleFilter}
+    canRefresh={settledInbox} choose={filter=>patch({filter,archived:false,search})} refresh={()=>refreshInbox()}/>;
+  const backControl=<Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>;
   const screen=thread?<>
-    {!detail.value?.data&&<Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>}
-    <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail}>{(value)=><section className="auth-card auth-form comms-thread-screen">
-      <Conversation key={value.id} locale={locale} thread={value} changed={reload} toolbar={<>
-        <Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>
+    {!detail.value?.data&&backControl}
+    <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail} showRefresh>{(value)=><section className="auth-card auth-form comms-thread-screen">
+      <Conversation key={value.id} locale={locale} thread={value} readable={readable} changed={reload} back={backControl} toolbar={<>
         <NativeAvatar name={title(locale,value)} locale={locale} size={48}/>
-        <ContactProfile key={value.id} locale={locale} name={title(locale,value)} contact={value.contact} threadId={value.id} staff={actor.persona==="admin"}/>
+        <ContactProfile key={value.id} locale={locale} name={title(locale,value)} contact={value.contact} threadId={value.id}
+          staff={actor.persona==="admin"} enabled={readable}/>
       </>} context={<>
       {actor.persona==="admin"&&<p>{value.kind==="office"?(locale==="ar"?"إرسال باسم إدارة المدرسة":"Senden als Schulverwaltung"):(locale==="ar"?"محادثة خاصة باسمك":"Privat unter deinem Namen")}</p>}
       </>}/>
     </section>}</TimetableRead></AsyncRegion>
   </>:null;
+  const initialOffline=!!list.visible?.error&&!(list.visible.error instanceof ApiResponseError)&&typeof navigator!=="undefined"&&!navigator.onLine;
   const inbox=<section className="auth-card auth-form inbox-panel">
     <div className="comms-inbox-searchbar"><form className="auth-form inbox-search" role="search" onSubmit={(event)=>{event.preventDefault();patch({search});}}>
       <NativeSearchField locale={locale} label={text.search} placeholder={locale==="ar"?"ابحث عن محادثة":"Chats suchen"}
@@ -120,30 +208,100 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
         clear={()=>{setSearch("");patch({search:""});}}/>
     </form></div>
     {actor.persona==="admin"&&<div className="comms-segments" role="group" aria-label={locale==="ar"?"نوع المحادثة":"Unterhaltungstyp"}>
-      {(["all","office","direct"] as const).map(key=><button type="button" className="plain-button" key={key} aria-pressed={mode===key} onClick={()=>setMode(key)}>{key==="all"?text.all:key==="office"?(locale==="ar"?"المدرسة":"Schule"):text.direct}</button>)}
+      {(["all","office","direct"] as const).map(key=><button type="button" className="plain-button" key={key} aria-pressed={mode===key} onClick={()=>patch({search},key)}>{key==="all"?text.all:key==="office"?(locale==="ar"?"المدرسة":"Schule"):text.direct}</button>)}
     </div>}
     <div className="inbox-filter-strip" role="group" aria-label={text.archived}>
-      <button className="plain-button" type="button" aria-label={text.archived} aria-pressed={archived} onClick={()=>patch({archived:!archived,filter:"all"})}>{text.archived}{archivedThreads!==undefined&&<span className="notice-count" data-archive-count={archivedThreads}>{new Intl.NumberFormat(locale).format(archivedThreads)}</span>}</button>
+      <button className="plain-button" type="button" aria-label={text.archived} aria-pressed={archived} onClick={()=>patch({archived:!archived,filter:"all",search})}>{text.archived}{archivedThreads!==undefined&&<span className="notice-count" data-archive-count={archivedThreads}>{new Intl.NumberFormat(locale).format(archivedThreads)}</span>}</button>
 
     </div>
-    <AsyncRegion shape="inbox"><AcademicPageItems locale={locale} page={list} emptyMessage={term ? undefined : archived ? (locale==="ar"?"لا توجد محادثات في الأرشيف.":"Keine archivierten Unterhaltungen.") : (locale==="ar"?"لا توجد محادثات هنا. افتح دليل التواصل لبدء محادثة.":"Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.")}>{(rows)=><ul className="group-list">{rows.map(item=><ThreadRow key={item.id} locale={locale} item={item} current={thread===item.id} open={openActions===item.id} setOpen={value=>setOpenActions(old=>value?item.id:old===item.id?undefined:old)} href={`${root}?${withInboxThread(routeParams,item.id).toString()}`} changed={reload}/>)}</ul>}</AcademicPageItems></AsyncRegion>
+    <div className="screen-reader-only">
+      {canShowRefresh&&<AsyncSurface locale={locale} state={{kind:"refreshing",content:null,lastConfirmed:list.visible?.confirmedAt}}/>}
+      {list.notice!==undefined&&list.visible?.confirmedAt&&<ConfirmedAt locale={locale} value={list.visible.confirmedAt}/>}
+    </div>
+    <AsyncRegion shape="inbox">{initialOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:list.retry}}/>
+      :<AcademicPageItems locale={locale} page={list} filteredEmpty={filtered}
+      emptyMessage={filtered?undefined:archived?(locale==="ar"?"لا توجد محادثات في الأرشيف.":"Keine archivierten Unterhaltungen.")
+        :(locale==="ar"?"لا توجد محادثات هنا. افتح دليل التواصل لبدء محادثة.":"Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.")}>{()=>(
+      <ul className="group-list">{rows.map(item=><ThreadRow key={item.id} locale={locale} item={item} current={thread===item.id}
+        allowed={currentRows} open={openActions===item.id}
+        setOpen={value=>setOpenActions(old=>value?item.id:old===item.id?undefined:old)}
+        href={`${root}?${withInboxThread(routeParams,item.id).toString()}`}
+        onOpen={event=>{returnAnchor.current={id:item.id,offset:document.getElementById("school-content")?.scrollTop??0,keyboard:event.detail===0};}}
+        changed={removed=>{if(listScope.current!==listPath)return;if(removed)setRestoreListFocus(true);refreshInbox(false,true);}}/>)}</ul>
+    )}</AcademicPageItems>}
+    {filtered&&settledInbox&&list.visible?.items?.length===0&&list.notice===undefined&&
+      <NativeButton onClick={()=>{setSearch("");patch({search:"",filter:"all"},"all");}}>{dictionary(locale).clearFilter}</NativeButton>}
+    </AsyncRegion>
   </section>;
-  return thread?<div className="comms-split" ref={split} data-wide={wide}>{wide&&<aside className="comms-split-sidebar"><div className="comms-hub-heading"><h2>{locale==="ar"?"المحادثات":"Chats"}</h2><Link className="comms-icon-button" href={`/${locale}/directory`} aria-label={text.directory}><Icon name="compose"/></Link></div>{inbox}</aside>}<div className="comms-split-thread">{screen}</div></div>:<PullToRefresh locale={locale} refreshing={pulling} onRefresh={()=>{setPulling(true);reload();}}>
+  return thread?<div className="comms-split" ref={split} data-wide={wide}>{wide&&<aside className="comms-split-sidebar">
+    <div className="comms-hub-heading"><h2 tabIndex={-1} id="inbox-heading">{locale==="ar"?"المحادثات":"Chats"}</h2>{toolbar}</div>{inbox}
+  </aside>}<div className="comms-split-thread">{screen}</div></div>:<PullToRefresh locale={locale} refreshing={pulling}
+    disabled={!settledInbox&&!pulling} onRefresh={()=>refreshInbox(true)}>
     <header className="comms-hub-heading">
-      <h1>{locale==="ar"?"التواصل":"Kontakt"}</h1>
-      <div className="comms-inbox-actions">{compose}
-      <details className="comms-publish-menu"><summary className="comms-icon-button" aria-label={locale==="ar"?"تصفية المحادثات":"Unterhaltungen filtern"}><Icon name="more"/></summary><div className="comms-publish-menu-items">
-        {filters.map(filter=><button className="plain-button" type="button" key={filter} aria-pressed={!archived&&selected===filter} onClick={event=>{patch({filter,archived:false});event.currentTarget.closest("details")?.removeAttribute("open");}}>{filter==="unread"?(locale==="ar"?"غير مقروءة":"Ungelesen"):text.all}</button>)}
-        <button type="button" className="plain-button" onClick={event=>{reload();event.currentTarget.closest("details")?.removeAttribute("open");}}>{text.refresh}</button>
-      </div></details>
-      </div>
+      <h1 tabIndex={-1} id="inbox-heading">{locale==="ar"?"التواصل":"Kontakt"}</h1>
+      {toolbar}
     </header>
     {inbox}
   </PullToRefresh>;
 }
-function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Locale;item:ThreadSummary;current:boolean;href:string;changed:()=>void;open:boolean;setOpen:(value:boolean)=>void}){
+
+type InboxKind="all"|"office"|"direct";
+function readInboxKind(filter:string,isAdministrator:boolean):{mode:InboxKind;selected:typeof filters[number]} {
+  const root=filter.split("-")[0];
+  const mode=isAdministrator&&(root==="office"||root==="direct")?root:"all";
+  return {mode,selected:filter==="unread"||mode!=="all"&&filter===`${mode}-unread`?"unread":"all"};
+}
+function encodeInboxFilter(selected:string,mode:InboxKind){
+  return mode==="all"?selected==="unread"?"unread":"all":selected==="unread"?`${mode}-unread`:mode;
+}
+function buildInboxPath(filter:string,archived:boolean,kind:InboxKind,term:string):`/${string}` {
+  const query=new URLSearchParams({limit:"30",includeEmpty:"false"});
+  if(filter==="unread")query.set("unread","true");
+  query.set("archived",String(archived));
+  if(kind!=="all")query.set("kind",kind);
+  if(term.trim())query.set("q",term.trim().slice(0,120));
+  return `/threads?${query}`;
+}
+function uniqueInboxRows<T extends {id:string}>(items:readonly T[]):T[]{
+  const seen=new Set<string>();
+  return items.filter(item=>{if(seen.has(item.id))return false;seen.add(item.id);return true;});
+}
+function focusInboxRow(id?:string){
+  (id&&document.getElementById(`inbox-thread-${id}`)||document.getElementById("inbox-heading"))?.focus({preventScroll:true});
+}
+function InboxActions({locale,compose,archived,selected,canRefresh,choose,refresh}:{
+  locale:Locale;compose?:ReactNode;archived:boolean;selected:string;canRefresh:boolean;choose:(filter:typeof filters[number])=>void;refresh:()=>void;
+}){
+  const text=copy[locale],ar=locale==="ar";
+  const label=ar?"تصفية المحادثات":"Unterhaltungen filtern";
+  const [open,setOpen]=useState(false);
+  const opener=useRef<HTMLButtonElement>(null);
+  function apply(action:()=>void){
+    setOpen(false);opener.current?.focus({preventScroll:true});action();
+  }
+  return <div className="comms-inbox-actions">{compose}
+    <button type="button" ref={opener} className="comms-icon-button" aria-label={label} aria-expanded={open}
+      onClick={()=>setOpen(value=>!value)}><Icon name="more"/></button>
+    <NativeAnchoredMenu open={open} opener={opener} onDismiss={()=>setOpen(false)} label={label}>
+      <div className="native-menu-actions">
+        {filters.map(filter=><NativeButton key={filter} aria-pressed={!archived&&selected===filter} onClick={()=>apply(()=>choose(filter))}>
+          {filter==="unread"?(ar?"غير مقروءة":"Ungelesen"):text.all}
+        </NativeButton>)}
+        <NativeButton disabled={!canRefresh} onClick={()=>apply(refresh)}>{text.refresh}</NativeButton>
+      </div>
+    </NativeAnchoredMenu>
+  </div>;
+}
+
+function ThreadRow({locale,item,current,href,changed,open,setOpen,allowed,onOpen}:{
+  locale:Locale;item:ThreadSummary;current:boolean;href:string;changed:(removed:boolean)=>void;
+  open:boolean;setOpen:(value:boolean)=>void;allowed:boolean;onOpen:(event:MouseEvent<HTMLAnchorElement>)=>void;
+}){
   const text=copy[locale],actor=useAccountScope(),ar=locale==="ar";
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const inFlight=useRef(false);
+  const permitted=useRef(allowed);
+  permitted.current=allowed;
   const [swipeOpened,setSwipeOpened]=useState(false);
   const menuOpener=useRef<HTMLButtonElement>(null);
   const origin=useRef<{id:number;x:number;y:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[]}|null>(null);
@@ -162,24 +320,32 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Local
   }
   useEffect(()=>{
     const cancelExtraPointer=(event:globalThis.PointerEvent)=>{if(!event.isPrimary)reset();};
+    const cancelOnScroll=()=>{if(origin.current)reset();};
+    const scrollOwner=surface.current?.closest(".comms-split-sidebar,#school-content");
+    scrollOwner?.addEventListener("scroll",cancelOnScroll,{passive:true});
     window.addEventListener("blur",reset);
     window.addEventListener("pointerdown",cancelExtraPointer,true);
-    return()=>{window.removeEventListener("blur",reset);window.removeEventListener("pointerdown",cancelExtraPointer,true);reset();};
+    return()=>{
+      scrollOwner?.removeEventListener("scroll",cancelOnScroll);
+      window.removeEventListener("blur",reset);window.removeEventListener("pointerdown",cancelExtraPointer,true);reset();
+    };
   },[]);
+  useEffect(()=>{if(!allowed)reset();},[allowed]);
   function start(event:PointerEvent<HTMLLIElement>){
     reset();
-    if(!event.isPrimary||event.button!==0||event.pointerType==="mouse"||open||busy||
+    if(!event.isPrimary||event.button!==0||event.pointerType==="mouse"||open||busy||!permitted.current||window.getSelection()?.isCollapsed===false||
         event.clientX<20||event.clientX>innerWidth-20||
         (event.target instanceof Element&&event.target.closest("button,input,textarea,select,[contenteditable=true]")))return;
     const {pointerId:id,clientX:x,clientY:y,timeStamp}=event;
     origin.current={id,x,y,samples:[{x,time:timeStamp}]};
-    hold.current=window.setTimeout(()=>{if(!origin.current)return;reset();swiped.current=Date.now();setSwipeOpened(false);setOpen(true);},450);
+    hold.current=window.setTimeout(()=>{if(!origin.current||!permitted.current||window.getSelection()?.isCollapsed===false)return;reset();swiped.current=Date.now();setSwipeOpened(false);setOpen(true);},450);
   }
   function move(event:PointerEvent<HTMLLIElement>){
     const from=origin.current;
     if(!from||event.pointerId!==from.id)return;
+    if(window.getSelection()?.isCollapsed===false){reset();return;}
     const x=event.clientX-from.x,y=event.clientY-from.y;
-    if(Math.hypot(x,y)>=10)clearHold();
+    if(Math.hypot(x,y)>10)clearHold();
     from.axis??=gestureAxis(x,y);
     if(from.axis==="vertical"){reset();return;}
     if(from.axis!=="horizontal")return;
@@ -194,19 +360,36 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Local
   function end(event:PointerEvent<HTMLLIElement>){
     const from=origin.current;
     reset();
-    if(!from||event.pointerId!==from.id||from.axis!=="horizontal")return;
+    if(!from||event.pointerId!==from.id||from.axis!=="horizontal"||window.getSelection()?.isCollapsed===false)return;
     swiped.current=Date.now();
     const x=event.clientX-from.x;
     const final=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
     if((ar?x:-x)>0&&releaseHorizontal(x,final,actionWidth/2,10)){setSwipeOpened(true);setOpen(true);}
     else closeActions();
   }
-  async function change(field:"pinned"|"archived"|"muted",next:boolean){if(busy)return;setBusy(true);setError("");try{await requestApi(`/threads/${item.id}/state`,threadReaderState,{method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next})});closeActions();menuOpener.current?.focus({preventScroll:true});changed();window.dispatchEvent(new Event("madrasty-notices-changed"));}catch(problem){setError(timetableError(locale,problem));if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status))changed();}finally{setBusy(false);}}
+  async function change(field:"pinned"|"archived"|"muted",next:boolean){
+    if(inFlight.current||!permitted.current)return;
+    inFlight.current=true;setBusy(true);setError("");
+    try{
+      const {data:confirmed}=await requestApi(`/threads/${item.id}/state`,threadReaderState,{
+        method:"PATCH",headers:webHeaders(actor.persona),body:JSON.stringify({[field]:next}),
+      });
+      if(confirmed[field]!==next)throw new ApiResponseError(422,"unavailable","error.unavailable");
+      closeActions();menuOpener.current?.focus({preventScroll:true});changed(field==="archived");
+      window.dispatchEvent(new Event("madrasty-notices-changed"));
+    }catch(problem){
+      setError(timetableError(locale,problem));
+      if(problem instanceof ApiResponseError&&[401,403,404].includes(problem.status)){closeActions();changed(true);}
+    }finally{inFlight.current=false;setBusy(false);}
+  }
   return <li ref={surface} className="comms-swipe-row" data-current={current} data-swipe-open={open&&swipeOpened||undefined} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={reset}
     onLostPointerCapture={event=>{if(event.target===event.currentTarget)reset();}}
-    onContextMenu={event=>{event.preventDefault();reset();setSwipeOpened(false);setOpen(true);}}>
+    onContextMenu={event=>{if(!allowed||busy||(event.target instanceof Element&&event.target.closest("button")))return;event.preventDefault();reset();setSwipeOpened(false);setOpen(true);}}>
     <div className="comms-swipe-preview" aria-hidden="true"><Icon name="more"/></div>
-    <div ref={foreground} className="comms-row-main"><Link className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{if(Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;}}}>
+    <div ref={foreground} className="comms-row-main"><Link id={`inbox-thread-${item.id}`} className="comms-person-row comms-thread-row" href={href} aria-current={current?"page":undefined} onClick={event=>{
+      if(event.detail!==0&&Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;return;}
+      if(!event.defaultPrevented&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)onOpen(event);
+    }}>
         <NativeAvatar name={title(locale,item)} locale={locale} size={48}/>
         <span className="comms-thread-info"><span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong><small dir="auto">{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
         <span className="comms-thread-meta">
@@ -219,24 +402,26 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen}:{locale:Local
           {item.unread>0&&<span className="notice-count" role="img" aria-label={`${text.unread}: ${new Intl.NumberFormat(locale).format(item.unread)}`}>{item.unread>99?"99+":new Intl.NumberFormat(locale).format(item.unread)}</span>}
         </span></span>
 
-    </Link><button type="button" ref={menuOpener} className="comms-icon-button comms-row-menu" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"} aria-expanded={open} onClick={()=>{setSwipeOpened(false);setOpen(!open);}}><Icon name="more"/></button></div>
+    </Link><button type="button" ref={menuOpener} className="comms-icon-button comms-row-menu" aria-label={ar?"خيارات المحادثة":"Chat-Aktionen"} aria-expanded={open} disabled={!allowed||busy} onClick={()=>{setSwipeOpened(false);setOpen(!open);}}><Icon name="more"/></button></div>
     <NativeAnchoredMenu opener={menuOpener} open={open} onDismiss={closeActions} label={ar?"خيارات المحادثة":"Chat-Aktionen"}>
-      <div className="native-menu-actions">
-      <button type="button" className="plain-button" disabled={busy} onClick={()=>void change("pinned",!item.pinned)}>{item.pinned?(ar?"إلغاء التثبيت":"Nicht mehr anheften"):(ar?"تثبيت":"Anheften")}</button>
-      <button type="button" className="plain-button" disabled={busy} onClick={()=>void change("muted",!item.muted)}>{item.muted?(ar?"إلغاء الكتم":"Ton einschalten"):(ar?"كتم":"Stumm")}</button>
-      <button type="button" className="plain-button" disabled={busy} onClick={()=>void change("archived",!item.archived)}>{item.archived?(ar?"إرجاع":"Zurückholen"):(ar?"أرشفة":"Archivieren")}</button>
+      <div className="native-menu-actions" aria-busy={busy}>
+      <button type="button" className="plain-button" disabled={busy||!allowed} onClick={()=>void change("pinned",!item.pinned)}>{item.pinned?(ar?"إلغاء التثبيت":"Nicht mehr anheften"):(ar?"تثبيت":"Anheften")}</button>
+      <button type="button" className="plain-button" disabled={busy||!allowed} onClick={()=>void change("muted",!item.muted)}>{item.muted?(ar?"إلغاء الكتم":"Ton einschalten"):(ar?"كتم":"Stumm")}</button>
+      <button type="button" className="plain-button" disabled={busy||!allowed} onClick={()=>void change("archived",!item.archived)}>{item.archived?(ar?"إرجاع":"Zurückholen"):(ar?"أرشفة":"Archivieren")}</button>
       </div>
-    </NativeAnchoredMenu>{error&&<p role="alert">{error}</p>}
+    </NativeAnchoredMenu>{busy&&<span className="screen-reader-only" role="status">{ar?"جاري الحفظ":"Wird gespeichert"}</span>}{error&&<p role="alert">{error}</p>}
   </li>;
 }
 
-function ContactProfile({locale,name,contact,threadId,staff}:{locale:Locale;name:string;contact?:ThreadContact|null;threadId:string;staff:boolean}){
+function ContactProfile({locale,name,contact,threadId,staff,enabled}:{locale:Locale;name:string;contact?:ThreadContact|null;threadId:string;staff:boolean;enabled:boolean}){
   const ar=locale==="ar",trigger=useRef<HTMLButtonElement>(null);
   const [open,setOpen]=useState(false);
   const label=ar?"بيانات جهة الاتصال":"Kontaktinformationen";
+  const personId=useId();
+  useEffect(()=>{if(!enabled)setOpen(false);},[enabled]);
   return <div className="comms-contact-title">
-    <h2><button ref={trigger} type="button" className="comms-contact-trigger" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}><bdi>{name}</bdi><span>{contact?(ar?contact.titleAr:contact.titleDe):(ar?"عرض البيانات":"Kontakt ansehen")}</span></button></h2>
-    <NativeOverlay open={open} trigger={trigger} className="scope-sheet comms-contact-sheet" aria-label={label} onDismiss={()=>setOpen(false)}>
+    <h2 aria-label={name}><button ref={trigger} type="button" className="comms-contact-trigger" disabled={!enabled} aria-label={label} aria-describedby={personId} aria-haspopup="dialog" aria-expanded={open&&enabled} onClick={()=>setOpen(true)}><bdi id={personId}>{name}</bdi><span>{contact?(ar?contact.titleAr:contact.titleDe):(ar?"عرض البيانات":"Kontakt ansehen")}</span></button></h2>
+    <NativeOverlay open={open&&enabled} trigger={trigger} restoreFallback className="scope-sheet comms-contact-sheet" aria-label={label} onDismiss={()=>setOpen(false)}>
       <div className="sheet-header"><h2>{label}</h2><button type="button" className="plain-button" onClick={()=>setOpen(false)}>{ar?"إغلاق":"Schließen"}</button></div>
       <div className="comms-contact-identity"><NativeAvatar name={name} locale={locale} size={48}/><strong><bdi>{name}</bdi></strong>{contact&&<small>{ar?contact.titleAr:contact.titleDe}</small>}</div>
       {contact?.contexts.length? <section><h3>{ar?"الفصول المرتبطة":"Zugehörige Klassen"}</h3><ul>{contact.contexts.map(context=><li key={context.id}>{ar?context.nameAr:context.nameDe}</li>)}</ul></section>:null}

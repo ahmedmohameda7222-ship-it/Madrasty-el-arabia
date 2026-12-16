@@ -7,38 +7,22 @@
   .teacher-attendance-links { display:flex; flex-wrap:wrap; gap:12px; }
 }
 
+.teacher-home-section { display:grid; gap:12px; padding:16px; border-radius:24px; min-inline-size:0; background:var(--card); border:1px solid var(--rule); }
+.teacher-home-section h2 { margin:0; }
+.teacher-home-section > .plain-button { justify-self:start; border-radius:24px; }
+.teacher-home-assignment { display:grid; grid-template-columns:20px minmax(0,1fr) 18px; gap:10px;
+  align-items:center; text-decoration:none; min-block-size:56px; }
+.teacher-home-assignment > span { min-inline-size:0; overflow-wrap:anywhere; }
+.teacher-home-section :is(.teacher-home-assignment,.teacher-home-lesson) small { display:block; color:var(--muted); }
+.teacher-home-assignment svg { inline-size:100%; color:var(--primary); }
+.teacher-home-lesson { display:grid; grid-template-columns:minmax(0,1fr); gap:4px 12px; min-block-size:56px; padding:12px 16px;
+  align-items:baseline; min-inline-size:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.home-lesson-date { color:var(--muted); }
+@media(min-width:40rem) {
+  .teacher-home-lesson { grid-template-columns:minmax(76px,6.5rem) minmax(0,1fr); }
+}
+
 @media (max-width: 959px) {
-  .teacher-home-section {
-    display: grid;
-    gap: 12px;
-    padding: 16px;
-    border-radius: 24px;
-  }
-
-  .teacher-home-assignment {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr) 18px;
-    gap: 10px;
-    align-items: center;
-    text-decoration: none;
-    min-block-size: 56px;
-  }
-
-  .teacher-home-assignment small {
-    display: block;
-    color: var(--muted);
-  }
-
-  .teacher-home-assignment svg {
-    inline-size: 100%;
-    color: var(--primary);
-  }
-
-  .teacher-home-section > .plain-button {
-    justify-self: start;
-    border-radius: 24px;
-  }
-
   .teacher-attendance-controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -140,3 +124,11 @@
 .attendance-approval-actions{column-gap:12px;row-gap:8px}
 @media (max-width:359px){.teacher-attendance-links{grid-template-columns:minmax(0,1fr)}}
 @media (max-height:430px){.teacher-attendance-sheet .attendance-save-actions{position:static}}
+
+/* Existing attendance controls keep the real row and its outcome in the dense surface. */
+.attendance-inplace-confirm { display:grid; gap:8px; min-inline-size:0; margin:0;
+  padding:12px; border:1px solid var(--rule); border-radius:16px; background:var(--card); }
+.attendance-inplace-confirm legend { font-weight:600; overflow-wrap:anywhere; }
+.attendance-inplace-confirm p,.attendance-row-detail p { margin:0; overflow-wrap:anywhere; }
+.attendance-row-detail { min-inline-size:0; padding:12px; border:1px solid var(--rule); border-radius:16px; }
+.attendance-row-detail h4,.attendance-row-detail h5 { margin:0; }

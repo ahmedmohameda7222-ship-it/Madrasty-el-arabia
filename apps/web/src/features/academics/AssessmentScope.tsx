@@ -1,56 +1,96 @@
 "use client";
 
 import { NativeScopeSelect } from "../../ui/NativeControls";
-import { useEffect,useState,type ReactNode } from "react";
+import { useEffect,useLayoutEffect,useRef,useState,type ReactNode,type RefObject } from "react";
 import { childSummarySchema,curriculumOffering,curriculumSubject,type CurriculumOffering,type Locale } from "@madrasty/contracts";
+import { useSearchParams } from "next/navigation";
+import { z } from "zod";
+import { ApiResponseError } from "@/api/client";
 import { dictionary } from "@/i18n";
-import { useAccountScope } from "@/ui/AccountScope";
-import { useAuthorizedGuardianChild } from "@/features/school/useAuthorizedGuardianChild";
+import { useAccountScope,useGuardianSelection } from "@/ui/AccountScope";
+import { authorizedChild,guardianSelectionLocation } from "@/features/school/guardian-selection";
 import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,useTimetableRead } from "@/features/school/timetable/shared";
-import { AcademicOfferingScope, AcademicScopeValue, offeringText } from "./shared";
+import { AcademicScopeValue,loadAcademicGuardianChildren,offeringText,type AcademicDraftExitGate } from "./shared";
 
 const children=childSummarySchema.array(),offerings=curriculumOffering.array(),subjects=curriculumSubject.array();
-export type AssessmentContext={child?:string;offering?:CurriculumOffering;version:number;initial?:string};
-export function AssessmentScope({locale,initialChild,initial,allow,children:render,staffEmptyMessage}:{
-  locale:Locale;initialChild?:string;initial?:string;allow:(offering:CurriculumOffering)=>boolean;staffEmptyMessage?:string;
-  children:(scope:AssessmentContext)=>ReactNode;
+const denied=(problem:unknown)=>problem instanceof ApiResponseError&&[401,403,404].includes(problem.status);
+function assessmentStaffChoice(items:CurriculumOffering[],allowed:(item:CurriculumOffering)=>boolean,requested:string){
+  const eligible=items.filter(allowed);
+  return requested?eligible.find(item=>item.id===requested):eligible[0];
+}
+export type AssessmentContext={child?:string;offering?:CurriculumOffering;version:number;initial?:string;scopeReady:boolean;refresh:()=>void};
+export function AssessmentScope({locale,allow,children:render,staffEmptyMessage,gate}:{
+  locale:Locale;allow:(offering:CurriculumOffering)=>boolean;staffEmptyMessage?:string;
+  children:(scope:AssessmentContext)=>ReactNode;gate:RefObject<AcademicDraftExitGate|null>;
 }){
-  const {persona}=useAccountScope();
-  const guardian=persona==="guardian";
-  const [selected,setSelected]=useState(guardian?initialChild??"":"");
+  const {persona}=useAccountScope(),route=useSearchParams(),selection=useGuardianSelection();
+  const guardian=persona==="guardian",teacher=persona==="teacher";
+  const rawChild=route.get("child"),explicitChild=z.uuid().safeParse(rawChild).data;
+  const invalidChild=rawChild!==null&&!explicitChild;
+  const initial=z.uuid().safeParse(route.get("evaluation")).data;
+  const [selected,setSelected]=useState(""),prior=useRef<CurriculumOffering|undefined>(undefined);
   const [version,setVersion]=useState(0);
+  const refresh=()=>setVersion(n=>n+1);
   useEffect(()=>{
-    const reload=()=>setVersion((n)=>n+1);
-    window.addEventListener("focus",reload);
-    return ()=>window.removeEventListener("focus",reload);
-  },[]);
-  const pupils=useTimetableRead(guardian?"/me/children?limit=100":null,children,version);
-  const courses=useTimetableRead(guardian?null:"/academics/offerings",offerings,version);
-  const catalog=useTimetableRead(guardian?null:"/academics/subjects?limit=100",subjects,version);
-  const childScope=useAuthorizedGuardianChild(pupils.value?.data,initialChild,guardian);
-  if(guardian){
-    const linked=childScope.selected;
-    return <>
-      <TimetableRead locale={locale} result={pupils}>{(items)=>items.length?<div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={items} selected={linked} onSelect={childScope.choose}/></div>:<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا يوجد أطفال مرتبطون بحسابك حاليًا.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft."}}/>}</TimetableRead>
-      {linked&&render({child:linked.id,version,initial:childScope.allowInitial?initial:undefined})}
-    </>;
+    const reload=()=>{if(!gate.current?.pending&&!gate.current?.dirty)setVersion(n=>n+1);};
+    window.addEventListener("focus",reload);window.addEventListener("online",reload);
+    return ()=>{window.removeEventListener("focus",reload);window.removeEventListener("online",reload);};
+  },[gate]);
+  const pupils=useTimetableRead(guardian?"/me/children?limit=100":null,children,version,loadAcademicGuardianChildren);
+  const courses=useTimetableRead(teacher?"/academics/offerings":null,offerings,version);
+  const catalog=useTimetableRead(teacher?"/academics/subjects?limit=100":null,subjects,version);
+  const childrenReady=guardian&&selection.ready&&!!pupils.value?.data&&!pupils.pending&&!pupils.value.error&&pupils.value.readRevision===version;
+  const activeChild=guardian&&selection.ready&&!invalidChild?(explicitChild?pupils.value?.data?.find(item=>item.id===explicitChild):
+    authorizedChild(pupils.value?.data,undefined,selection.childId)):undefined;
+  const childRefused=childrenReady&&(invalidChild||!!explicitChild&&!activeChild);
+  useLayoutEffect(()=>{
+    if(childrenReady&&activeChild?.id&&selection.childId!==activeChild.id)selection.rememberChild(activeChild.id);
+  },[childrenReady,activeChild?.id,selection.childId,selection.rememberChild]);
+  function chooseChild(id:string){
+    if(!childrenReady||activeChild?.id===id||!pupils.value?.data?.some(item=>item.id===id))return;
+    const here=window.location.pathname+window.location.search+window.location.hash;
+    const next=guardianSelectionLocation(here,id);
+    if(next&&next!==here)window.history.replaceState(null,"",next);
   }
-  const options=courses.value?.data?.filter(item=>persona==="admin"||allow(item))??[];
-  const picked=options.find((item)=>item.id===selected)??options[0];
-  const subjectName = (offering: CurriculumOffering) => {
-    const subject = catalog.value?.data?.find(entry => entry.id === offering.subjectId);
-    return subject ? (locale === "ar" ? subject.nameAr : subject.nameDe) : "";
+  const offeringsReady=teacher&&!!courses.value?.data&&!courses.pending&&!courses.value.error&&courses.value.readRevision===version;
+  const choices=courses.value?.data?.filter(allow)??[];
+  const requested=selected||prior.current?.id||"";
+  const offering=assessmentStaffChoice(choices,allow,requested);
+  const retained=offering??(gate.current?.dirty||gate.current?.pending?prior.current:undefined);
+  useLayoutEffect(()=>{if(offeringsReady&&offering)prior.current=offering;},[offeringsReady,offering?.id]);
+  const subjectName=(row:CurriculumOffering)=>{
+    const subject=catalog.value?.data?.find(item=>item.id===row.subjectId);
+    return (locale==="ar"?row.subjectNameAr??subject?.nameAr:row.subjectNameDe??subject?.nameDe)??"";
   };
+  const label=(row:CurriculumOffering)=>[subjectName(row),offeringText(row,locale)].filter(Boolean).join(" · ");
+  const chosen=guardian?pupils:courses,offline=!chosen.value?.data&&!!chosen.value?.error&&typeof navigator!=="undefined"&&!navigator.onLine&&!denied(chosen.value.error);
+  if(guardian)return <>
+    {offline?<AsyncSurface locale={locale} state={{kind:"offline",retry:pupils.retry}}/>:
+      <TimetableRead locale={locale} result={pupils} shape="roster" showRefresh>{items=>items.length?
+        <div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={items} selected={activeChild} enabled={childrenReady} onSelect={chooseChild}/></div>:
+        childrenReady&&!childRefused?<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا يوجد أطفال مرتبطون بحسابك حاليًا.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft."}}/>:null}</TimetableRead>}
+    {childRefused&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {activeChild&&!childRefused&&render({child:activeChild.id,version,initial,scopeReady:childrenReady,refresh})}
+  </>;
+  if(!teacher)return null;
   return <>
-    <TimetableRead locale={locale} result={courses}>{()=>options.length?<label className="auth-card academic-course-scope">
-      {locale==="ar"?"المادة والفصل والسنة":"Fach, Klasse und Schuljahr"}
-      <NativeScopeSelect value={picked?.id??""} onChange={(event)=>setSelected(event.target.value)}>
-        {options.map(item => <option value={item.id} key={item.id}>{[subjectName(item), offeringText(item, locale)].filter(Boolean).join(" · ")}</option>)}
-      </NativeScopeSelect>
-      {persona === "teacher" && picked && <AcademicOfferingScope offering={picked} locale={locale} subject={subjectName(picked)}/>}
-    </label>:!initial&&<AsyncSurface locale={locale} state={{kind:"empty",message:staffEmptyMessage}}/>}</TimetableRead>
-    {(picked||initial)&&render({offering:picked,version,initial:selected?undefined:initial})}
+    {offline?<AsyncSurface locale={locale} state={{kind:"offline",retry:courses.retry}}/>:
+      <TimetableRead locale={locale} result={courses} shape="roster" showRefresh>{()=>choices.length?<label className="auth-card academic-course-scope">
+        {locale==="ar"?"المادة والفصل والسنة":"Fach, Klasse und Schuljahr"}
+        <NativeScopeSelect value={offering?.id??""} disabled={!offeringsReady} onChange={event=>{
+          const id=event.target.value;if(!offeringsReady||offering?.id===id||!choices.some(row=>row.id===id))return;
+          const action=()=>setSelected(id),guard=gate.current;
+          if(guard)guard.requestExit(action,event.currentTarget);else action();
+        }}>
+          {!offering&&<option value="">{dictionary(locale).choose}</option>}
+          {choices.map(row=><option value={row.id} key={row.id}>{label(row)}</option>)}
+        </NativeScopeSelect>
+        {offering&&<AcademicScopeValue>{label(offering)}</AcademicScopeValue>}
+      </label>:offeringsReady&&!requested&&!initial?<AsyncSurface locale={locale} state={{kind:"empty",message:staffEmptyMessage}}/>:null}</TimetableRead>}
+    {offeringsReady&&!!requested&&!offering&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {(retained||!selected&&initial)&&render({offering:retained,version,initial:selected?undefined:initial,
+      scopeReady:offeringsReady&&(!retained||offering?.id===retained.id),refresh})}
   </>;
 }

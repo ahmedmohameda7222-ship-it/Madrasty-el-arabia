@@ -59,6 +59,10 @@ internal val ColorScheme.schoolDisabledContainer: Color
 internal val ColorScheme.schoolOnDisabled: Color
     get() = if (background == dark.background) Color(0xFFA1A1AA) else Color(0xFF62636C)
 
+/** Frozen conversation canvas distinct from regular grouped surfaces. */
+internal val ColorScheme.schoolChatCanvas: Color
+    get() = if (background == dark.background) Color(0xFF111B18) else Color(0xFFF2F2F7)
+
 /** Loading silhouettes use their own frozen semantic pair, not inset controls. */
 internal val ColorScheme.schoolSkeletonBase: Color
     get() = if (background == dark.background) Color(0xFF2C2C2E) else Color(0xFFE9E9EE)

@@ -24,8 +24,14 @@ test("invoice and payment lists group rows with amount and accessible links", ()
 test("Android finance lists use Material list items and advanced report filters are optional", () => {
   const android=new URL("../apps/android/app/src/main/java/de/madrasty/app/finance/", import.meta.url);
   for(const file of ["InvoiceDetails.kt","Reconciliation.kt"]) assert.match(readFileSync(new URL(file,android),"utf8"), /FinanceRecordRow\(/);
-  assert.match(readFileSync(new URL("FinanceReports.kt",android),"utf8"), /if \(showFilters\)/);
-  assert.match(readFileSync(new URL("FinanceExtras.kt",android),"utf8"), /if \(addMovement\)/);
+  const reports=readFileSync(new URL("FinanceReports.kt",android),"utf8");
+  assert.match(reports,/showFilters by remember\(actor\) \{ mutableStateOf\(false\) \}/);
+  assert.match(reports,/onClick=\{draft=filters;showFilters=true\}/);
+  assert.match(reports,/if\(staff&&showFilters\)\{[\s\S]*?PolishModalSheet\([\s\S]*?ReportForm\(/);
+  const cashbook=readFileSync(new URL("FinanceExtras.kt",android),"utf8");
+  assert.match(cashbook,/activeEditor by remember\(actor\)\{mutableStateOf<String\?>\(null\)\}/);
+  assert.match(cashbook,/if\(data.getBoolean\("canPost"\)&&editor==null\)SchoolButton/);
+  assert.match(cashbook,/if\(editor!=null\)key\(editor\)\{[\s\S]*?NativeCashbookEditor\(/);
 });
 test("overview payment action is capability-gated", () => {
   assert.match(source("FinanceOverview.tsx"), /canPost&&<Link[^>]*invoices/);
@@ -34,7 +40,14 @@ test("overview payment action is capability-gated", () => {
 test("monthly billing has one owner and one page heading", () => {
   const route=readFileSync(new URL("../apps/web/src/app/[locale]/school/more/fee-settings/page.tsx",import.meta.url),"utf8");
   assert.equal((route.match(/<AutomaticBilling\b/g)||[]).length+(source("FeeSettings.tsx").match(/<AutomaticBilling\b/g)||[]).length,1);
-  assert.doesNotMatch(source("FeeSettings.tsx"), /<h1>/);
+  const fees=source("FeeSettings.tsx"), billing=source("AutomaticBilling.tsx");
+  assert.match(route,/<FeeSettingsHeading locale=\{locale\} bank=\{bank\}\/>/);
+  assert.doesNotMatch(route,/<h1\b/);
+  assert.match(fees,/function FeeSettingsHeading[\s\S]*?if\(mode==="task"\)return null;[\s\S]*?<h1>/);
+  assert.match(fees,/feeEditor!=="tariff"&&<section id="automatic-invoices">/);
+  assert.match(fees,/feeEditor!=="billing"&&<section[\s\S]*?feeEditor==="tariff"\?<h1/);
+  assert.match(billing,/editing&&<ActiveTask\/>[\s\S]*?!editing&&<h2>[\s\S]*?editing\?<BillingForm/);
+  assert.equal((billing.match(/<h1\b/g)||[]).length,1);
 });
 test("guardian invoice search is not an administrative search", () => {
   assert.match(source("InvoiceDetails.tsx"), /staff&&<form className=\{css\.search\}/);
@@ -59,7 +72,7 @@ test("monthly billing configuration lives inside the fee tab, never over the pay
   assert.doesNotMatch(route, /<AutomaticBilling\b/);
   assert.match(source("FeeSettings.tsx"), /tab==="tariffs"\?<\>[\s\S]*?<AutomaticBilling\b/);
   const native=readFileSync(new URL("../apps/android/app/src/main/java/de/madrasty/app/finance/FeeSettings.kt",import.meta.url),"utf8");
-  assert.match(native,/if \(!payerTab\)\s*\{[\s\S]*?AutomaticBillingPanel\(model\)/);
+  assert.match(native,/if\(!payerTab\)\s*\{\s*if\(editor!=FeeEditorMode.Tariff\)AutomaticBillingPanel\(model,editing=editor==FeeEditorMode.Billing,/);
 });
 
 test("payer readiness on the overview is limited to authorized billing staff",()=>{
@@ -73,7 +86,7 @@ test("payer readiness on the overview is limited to authorized billing staff",()
 });
 
 test("combined payment picker supports stable same-payer invoice scope on both clients",()=>{
-  assert.match(source("RecordPayment.tsx"), /payerInvoice=\{payerAnchor\}/);
+  assert.match(source("RecordPayment.tsx"), /picker&&payerAnchor===samePayerAnchor&&<InvoicePicker[^>]*payerInvoice=\{samePayerAnchor\}/);
   assert.match(source("receipt-ui.tsx"), /&payerInvoice=/);
   const native=readFileSync(new URL("../apps/android/app/src/main/java/de/madrasty/app/finance/RecordPayment.kt",import.meta.url),"utf8");
   assert.match(native,/&payerInvoice=/);

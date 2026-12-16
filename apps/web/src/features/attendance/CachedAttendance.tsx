@@ -1,8 +1,9 @@
 "use client";
 
-import { NativeScopeSelect } from "../../ui/NativeControls";
+import { NativeButton, NativeScopeSelect } from "../../ui/NativeControls";
 import { attendanceStatus, type AttendanceStatus, type Locale } from "@madrasty/contracts";
 import type { CachedSheet, CachedAttendanceRow } from "./draft-store";
+import { dictionary } from "@/i18n";
 
 const copy={
   ar:{last:"آخر تأكيد من المدرسة",pending:"تعديلات غير مُرسلة",saved:"نسخة محفوظة على الجهاز",readonly:"الكشف للعرض فقط.",
@@ -13,8 +14,8 @@ const copy={
     locked:"Status gesperrt",arrival:"Ankunft bestätigt",error:"Auf diesem Gerät konnte nicht gespeichert werden."},
 } as const;
 
-export function CachedAttendance({locale,entry,edit,error}:{locale:Locale;entry:CachedSheet;
-  edit:(row:CachedAttendanceRow,status:AttendanceStatus|null)=>void;error:boolean}){
+export function CachedAttendance({locale,entry,edit,error,blocked=false,retry}:{locale:Locale;entry:CachedSheet;
+  edit:(row:CachedAttendanceRow,status:AttendanceStatus|null)=>void;error:boolean;blocked?:boolean;retry?:()=>void}){
   const text=copy[locale];
   return <section className="auth-card auth-form" data-async-state="offline-draft">
     <h2><bdi>{locale==="ar"?entry.classroom.nameAr:entry.classroom.nameDe}</bdi></h2>
@@ -26,6 +27,7 @@ export function CachedAttendance({locale,entry,edit,error}:{locale:Locale;entry:
     </div>
     {error&&<p role="alert">{text.error}</p>}
     {entry.readonly&&<p>{text.readonly}</p>}
+    {retry&&<NativeButton disabled={blocked} onClick={retry}>{dictionary(locale).retry}</NativeButton>}
     <ul className="group-list attendance-roster">{entry.rows.map((row)=>{
       const pending=entry.drafts[row.id];
       const value=pending?pending.status:row.status;
@@ -33,7 +35,7 @@ export function CachedAttendance({locale,entry,edit,error}:{locale:Locale;entry:
         <strong><bdi>{row.displayName}</bdi></strong> <bdi dir="ltr">{row.studentNumber}</bdi>
         {entry.readonly||row.locked||row.arrival?<p>{text[row.status??"unmarked"]}</p>:<label>
           <span className="screen-reader-only">{row.displayName}</span>
-          <NativeScopeSelect value={value??""} onChange={(event)=>edit(row,event.target.value?attendanceStatus.parse(event.target.value):null)}>
+          <NativeScopeSelect disabled={blocked} value={value??""} onChange={(event)=>edit(row,event.target.value?attendanceStatus.parse(event.target.value):null)}>
             <option value="">{text.unmarked}</option>
             {attendanceStatus.options.map((status)=><option key={status} value={status}>{text[status]}</option>)}
           </NativeScopeSelect>

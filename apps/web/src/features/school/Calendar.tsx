@@ -6,7 +6,9 @@ import { NativeButton } from "../../ui/NativeControls";
 import {NativeOverlay} from "../../ui/NativeOverlays";
 import { NativeIconButton } from "@/ui/NativeControls";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import {useRouter} from "next/navigation";
+import {useCalendarBrowse} from "@/ui/Shell";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { z } from "zod";
 import {
   dayExceptionSchema, daysSchema, schoolClassSchema, settingsSchema, yearChangeInput, yearInput, yearSchema,
@@ -25,6 +27,9 @@ import styles from "./Calendar.module.css";
 
 type SchoolClass = z.infer<typeof schoolClassSchema>;
 type ModalName = "years" | "new" | "days" | "editPeriod" | "closeYear" | "activate" | "remove" | null;
+type ReadRegion="settings"|"years"|"calendar";
+type CalendarNavigation=EventTarget&{traverseTo:(key:string)=>{committed:Promise<unknown>;finished:Promise<unknown>}};
+type CalendarHistoryEvent=Event&{navigationType?:string;destination?:{sameDocument?:boolean;key?:string}};
 
 const lexicon = {
   de: {
@@ -145,45 +150,68 @@ function Icon({ name, size = 17 }: { name: "calendar" | "users" | "clock" | "edi
     stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
     aria-hidden="true">{path[name]}</svg>;
 }
-function Notice({ error, success }: { error: string; success: string }) {
+function Notice({ error, success, id }: { error: string; success: string; id?: string }) {
   if (!error && !success) return null;
-  return <p role={error ? "alert" : "status"} className={error ? styles.noticeError : styles.noticeGood}>
+  return <p id={id} role={error ? "alert" : "status"} className={error ? styles.noticeError : styles.noticeGood}>
     {error || success}
   </p>;
 }
-function Modal({ locale, title, sub, children, close, busy, trigger, removal = false }: { locale: Locale; title: string; sub?: string; children: ReactNode; close: () => void; busy: boolean; trigger: RefObject<HTMLElement | null>; removal?: boolean }) {
+function Modal({ locale, title, sub, children, close, busy, trigger, removal = false, selection = false, wizard = false }: { locale: Locale; title: string; sub?: string; children: ReactNode; close: () => void; busy: boolean; trigger: RefObject<HTMLElement | null>; removal?: boolean; selection?: boolean; wizard?:boolean }) {
   const dismiss = () => { if (!busy) close(); };
-  return <NativeOverlay open onDismiss={dismiss} trigger={trigger} dismissOutside className={removal ? styles.modal + " " + styles.removeConfirmation : styles.modal} aria-label={title}>
+  return <NativeOverlay open onDismiss={dismiss} trigger={trigger} focusSelected={selection} restoreFallback shouldRestoreFocus={()=>!document.querySelector("dialog:modal")} dismissOutside={!wizard} sheet={selection?{closeLabel:dictionary(locale).close,blocked:busy}:undefined} className={selection?"scope-sheet app-settings-sheet":wizard?`${styles.modal} ${styles.wizard}`:removal ? styles.modal + " " + styles.removeConfirmation : styles.modal} aria-label={title}>
       <div className={styles.modalHeader}><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>
         <NativeIconButton className={styles.iconButton} disabled={busy} onClick={dismiss} aria-label={dictionary(locale).close}>×</NativeIconButton>
       </div>
       {children}
   </NativeOverlay>;
 }
-function WeekSelector({ locale, selected, change }: { locale: Locale; selected: number[]; change: (value: number[]) => void }) {
-  return <div className={styles.weekSelector} role="group" aria-label={lexicon[locale].weekdayCaption}>
+function WeekSelector({ locale, selected, change, disabled, invalid }: { locale: Locale; selected: number[]; disabled?: boolean; invalid?: boolean; change: (value: number[]) => void }) {
+  return <div id="calendar-weekdays" className={styles.weekSelector} role="group" aria-invalid={invalid} aria-describedby={invalid?"calendar-modal-notice":undefined} aria-label={lexicon[locale].weekdayCaption}>
     {lexicon[locale].mon.map((label, i) => {
       const day = i + 1, active = selected.includes(day);
       return <button type="button" key={day} className={active ? styles.weekActive : styles.weekIdle}
-        aria-pressed={active} title={lexicon[locale].weekdays[i]} onClick={() => change(active ? selected.filter((d) => d !== day) : [...selected, day].sort())}>
-        {label}{active && <span>✓</span>}
+        disabled={disabled} aria-pressed={active} aria-label={lexicon[locale].weekdays[i]} title={lexicon[locale].weekdays[i]} onClick={() => change(active ? selected.filter((d) => d !== day) : [...selected, day].sort())}>
+        {label}{active && <span aria-hidden="true">✓</span>}
       </button>;
     })}
   </div>;
 }
 
+function CalendarReadRetry({locale,region,problem,busy,retry}:{locale:Locale;region:ReadRegion;problem:unknown;busy:boolean;retry:()=>void}){
+  return <div className={styles.card} data-async-state="error">
+    <p role="alert">{errorMessage(locale,problem)}</p>
+    <NativeButton id={`calendar-read-retry-${region}`} className={styles.secondary} busy={busy} busyLabel={dictionary(locale).loading} onClick={retry}>{lexicon[locale].retry}</NativeButton>
+  </div>;
+}
+
 export function SchoolCalendar({ locale }: { locale: Locale }) {
-  const t = lexicon[locale], command = useAdminCommand();
+  const t = lexicon[locale], command = useAdminCommand(),router=useRouter();
+  const browse=useCalendarBrowse();
+  const [initialBrowse]=useState(()=>browse?.peek());
+  const resumeBrowse=useRef(initialBrowse);
+  const dayDigits = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "de-DE", {useGrouping:false});
+  const calendarSavingLabel=locale==="ar"?"جارٍ الحفظ":"Wird gespeichert";
   const [settings, setSettings] = useState<Settings | null>();
   const [years, setYears] = useState<SchoolYear[]>();
   const [settingsError, setSettingsError] = useState<unknown>();
   const [yearsError, setYearsError] = useState<unknown>();
   const [settingsRetry, setSettingsRetry] = useState(0);
   const [yearsRetry, setYearsRetry] = useState(0);
-  const [yearId, setYearId] = useState("");
-  const [rows, setRows] = useState<CalendarException[]>();
-  const [classes, setClasses] = useState<SchoolClass[]>([]);
-  const [calendarError, setCalendarError] = useState<unknown>();
+  const [yearId, setYearId] = useState(initialBrowse?.yearId??"");
+  const [retryRegion,setRetryRegion]=useState<ReadRegion>();
+  const retryFocus=useRef<ReadRegion|undefined>(undefined);
+  function retryRead(region:ReadRegion){
+    if(retryRegion)return;
+    retryFocus.current=region;
+    setRetryRegion(region);
+    if(region==="settings")setSettingsRetry(n=>n+1);
+    else if(region==="years")setYearsRetry(n=>n+1);
+    else setCalendarRetry(n=>n+1);
+  }
+  const [loadedRows, setRows] = useState<CalendarException[]>();
+  const [loadedClasses, setClasses] = useState<SchoolClass[]>([]);
+  const [loadedYearId, setLoadedYearId] = useState<string>();
+  const [calendarFailure, setCalendarFailure] = useState<{yearId:string;cause:unknown}>();
   const [calendarRetry, setCalendarRetry] = useState(0);
   const [view, setView] = useState({ y: 2026, m: 11 });
   const [selectedDate, setSelectedDate] = useState("");
@@ -224,13 +252,19 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const [modalDirty, setModalDirty] = useState(false);
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const discardReturnFocus = useRef<HTMLElement | null>(null);
+  const discardAccepted=useRef(false);
+  const [dayExit,setDayExit]=useState<{run:()=>void;leave:boolean}>();
+  const dayExitOrigin=useRef<HTMLElement|null>(null);
+  const dayExitAccepted=useRef(false);
+  const detachDirtyExit=useRef<(()=>void)|null>(null);
   const [submitBusy, setSubmitBusy] = useState(false);
   const mutationPending = useRef(false);
   const [pendingExit, setPendingExit] = useState(false);
   const [error, setError] = useState("");
   // An authorized write can finish after the presentation language changes.
   // Keep the outcome, and render its existing label in the current locale.
-  const [success, setSuccess] = useState<""|"saved"|"created"|"removed">("");
+  const [success, setSuccess] = useState<""|"saved"|"removed">("");
+  const [yearReceipt,setYearReceipt]=useState<{id:string;kind:"saved"|"created"}>();
   const [modalError, setModalError] = useState("");
   const [yearStart, setYearStart] = useState("2027-09-01");
   const [yearEnd, setYearEnd] = useState("2028-06-30");
@@ -240,7 +274,15 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const today = schoolNow(settings?.timezone ?? "Europe/Berlin");
   const chosen = years?.find(y => y.id === yearId) ?? chooseCalendarYear(years ?? [], today);
   const chosenId = chosen?.id;
+  const rows = loadedYearId===chosenId ? loadedRows : undefined;
+  const classes = loadedYearId===chosenId ? loadedClasses : [];
+  const calendarError = calendarFailure?.yearId===chosenId ? calendarFailure?.cause : undefined;
   useEffect(() => { setModalDirty(false); setDiscardPrompt(false); discardReturnFocus.current = null; }, [modal]);
+  useLayoutEffect(()=>{
+    if(modal!=="new")return;
+    const field=document.getElementById(yearStep===1?"calendar-year-start":"calendar-weekdays");
+    (yearStep===1?field:field?.querySelector<HTMLElement>("button"))?.focus({preventScroll:true});
+  },[modal,yearStep]);
   useEffect(()=>{
     // Calendar task mode hides tabs, but the normal shell Back remains an
     // anchor. Prevent its real activation while a school write is in flight.
@@ -267,68 +309,83 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   },[submitBusy,dialogBusy]);
   function dismissModal() {
     if (dialogBusy) return;
+    if(discardPrompt){keepModalDraft();return;}
     if (modalDirty) {
       if (!discardPrompt) {
         const current = document.activeElement;
         discardReturnFocus.current = current instanceof HTMLElement && current.closest("dialog[open]") ? current : null;
+        discardAccepted.current=false;
       }
       setDiscardPrompt(true);
     } else setModal(null);
   }
-  function keepModalDraft() {
-    const focus = discardReturnFocus.current;
-    discardReturnFocus.current = null;
-    setDiscardPrompt(false);
-    if (focus?.isConnected) focus.focus({preventScroll:true});
-  }
-  const discardNotice = discardPrompt && <div className={styles.modalActions} role="group"
-    aria-label={locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
-    <p role="status">{locale==="ar"?"لم تُحفَظ التعديلات بعد.":"Die Änderungen sind noch nicht gespeichert."}</p>
-    <button className={styles.secondary} type="button" onClick={keepModalDraft}>{t.back}</button>
-    <button className={styles.secondary} type="button" onClick={()=>setModal(null)}>
-      {locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}
-    </button>
-  </div>;
+  function keepModalDraft() {setDiscardPrompt(false);}
+  const discardLabel=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const discardAction=locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen";
+  const discardNotice = <NativeOverlay open={discardPrompt} trigger={discardReturnFocus} onDismiss={keepModalDraft}
+    shouldRestoreFocus={()=>!discardAccepted.current} className={styles.modal} aria-label={discardLabel}>
+    <h2>{discardLabel}</h2>
+    <p>{locale==="ar"?"لم تُحفَظ التعديلات بعد.":"Die Änderungen sind noch nicht gespeichert."}</p>
+    <div className={styles.modalActions}>
+      <button className={styles.secondary} autoFocus type="button" onClick={keepModalDraft}>{t.back}</button>
+      <NativeButton variant="destructive" className={styles.dangerButton} onClick={()=>{discardAccepted.current=true;setModal(null);}}>{discardAction}</NativeButton>
+    </div>
+  </NativeOverlay>;
 
   useEffect(() => {
     const controller = new AbortController();
     requestApi("/school/settings", settingsSchema.nullable(), { signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setSettings(data); })
-      .catch((cause) => { if (!controller.signal.aborted) setSettingsError(cause); });
+      .then(({ data }) => { if (!controller.signal.aborted) {setSettings(data);setSettingsError(undefined);} })
+      .catch((cause) => { if (!controller.signal.aborted) setSettingsError(cause); })
+      .finally(()=>{if(!controller.signal.aborted)setRetryRegion(current=>current==="settings"?undefined:current);});
     return () => controller.abort();
   }, [settingsRetry]);
   useEffect(() => {
     if (!settings) return;
     const controller = new AbortController();
     requestApi("/school/years", yearSchema.array(), { signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setYears(data); })
-      .catch((cause) => { if (!controller.signal.aborted) setYearsError(cause); });
+      .then(({ data }) => { if (!controller.signal.aborted) {setYears(data);setYearsError(undefined);} })
+      .catch((cause) => { if (!controller.signal.aborted) setYearsError(cause); })
+      .finally(()=>{if(!controller.signal.aborted)setRetryRegion(current=>current==="years"?undefined:current);});
     return () => controller.abort();
   }, [settings, yearsRetry]);
   useEffect(() => {
     if (!chosenId) return;
     const controller = new AbortController();
-    setRows(undefined); setCalendarError(undefined); setClasses([]);
+    setRows(undefined); setCalendarFailure(current=>current?.yearId===chosenId?current:undefined); setClasses([]); setLoadedYearId(undefined);
     Promise.all([
       requestApi(apiPath("/school/years/" + chosenId + "/days"), daysSchema, { signal: controller.signal }),
       requestApi(apiPath("/school/classes?yearId=" + chosenId + "&limit=100"), schoolClassSchema.array(), { signal: controller.signal }),
     ]).then(([days, schoolClasses]) => {
-      if (!controller.signal.aborted) { setRows(days.data); setClasses(schoolClasses.data); }
-    }).catch((cause) => { if (!controller.signal.aborted) setCalendarError(cause); });
+      if (!controller.signal.aborted) { setLoadedYearId(chosenId); setRows(days.data); setClasses(schoolClasses.data); setCalendarFailure(undefined); }
+    }).catch((cause) => { if (!controller.signal.aborted) setCalendarFailure({yearId:chosenId,cause}); })
+      .finally(()=>{if(!controller.signal.aborted)setRetryRegion(current=>current==="calendar"?undefined:current);});
     return () => controller.abort();
   }, [chosenId, calendarRetry]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!chosenId || !chosen) return;
-    const date = withinCalendarYear(today, chosen) ? today : chosen.startsOn;
-    setView({ y: Number(date.slice(0, 4)), m: Number(date.slice(5, 7)) });
+    const saved=resumeBrowse.current;
+    resumeBrowse.current=undefined;
+    const valid=saved?.yearId===chosenId&&withinCalendarYear(saved.date,chosen);
+    const date=valid?saved.date:withinCalendarYear(today,chosen)?today:chosen.startsOn;
+    setView(valid?saved.view:{y:Number(date.slice(0,4)),m:Number(date.slice(5,7))});
     setSelectedDate(date);
-    setScope("");
-    // selected year changes reset the editor to a concrete day.
+    setScope(valid?saved.scope:"");
+    // Fresh selections still reset to a concrete day; only a valid clean return resumes.
   }, [chosenId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(()=>{
+    if(rows&&scope&&!classes.some(item=>item.id===scope))setScope("");
+  },[rows,classes,scope]);
+  useLayoutEffect(()=>{
+    if(settingsError||yearsError||calendarError||dayEditorTouched||modalDirty||submitBusy||dialogBusy||settings===null||years?.length===0){browse?.forget();return;}
+    if(!chosen||!chosenId||!rows||!withinCalendarYear(selectedDate,chosen)||scope&&!classes.some(item=>item.id===scope))return;
+    browse?.remember({yearId:chosenId,view,date:selectedDate,scope});
+  },[browse,settings,years,settingsError,yearsError,calendarError,dayEditorTouched,modalDirty,submitBusy,dialogBusy,chosen,chosenId,rows,view,selectedDate,scope,classes]);
 
   const direct = rows && selectedDate ? directCalendarException(selectedDate, rows, scope) : undefined;
   const selectedState = chosen && selectedDate ? calendarDayState(selectedDate, chosen, rows ?? [], scope) : undefined;
   const dayExceptions = rows?.filter(e => e.schoolDate === selectedDate) ?? [];
+  const scopeClass=scope?classes.find(c=>c.id===scope):undefined;
   useEffect(() => {
     if (!selectedState) return;
     setDraftTeaching(selectedState.teaching);
@@ -340,24 +397,90 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   }, [selectedDate, scope]);
 
   function chooseYear(year: SchoolYear) {
-    setYearId(year.id); setModal(null); setModalError(""); setError(""); setSuccess("");
+    resumeBrowse.current=undefined;
+    setRetryRegion(undefined);
+    setYearId(year.id); setModal(null); setModalError(""); setError(""); setSuccess(""); setYearReceipt(undefined);
     const date = withinCalendarYear(today, year) ? today : year.startsOn;
     setView({ y: Number(date.slice(0, 4)), m: Number(date.slice(5, 7)) });
     setSelectedDate(date); setScope("");
   }
-  function pickDay(date: string) { setSelectedDate(date); setError(""); setSuccess(""); }
+  function pickDay(date: string) { if (mutationPending.current) return; setSelectedDate(date); setError(""); setSuccess(""); }
+  function requestDayChange(run:()=>void,leave=false,origin?:HTMLElement){
+    if(mutationPending.current)return;
+    if(dayEditorTouched){
+      const focused=document.activeElement;
+      dayExitOrigin.current=focused instanceof HTMLElement&&focused!==document.body?focused:origin??null;
+      dayExitAccepted.current=false;
+      setDayExit(current=>current??{run,leave});
+    }else if(modalDirty&&leave){
+      const focused=document.activeElement;
+      dayExitOrigin.current=focused instanceof HTMLElement?focused:origin??null;
+      dayExitAccepted.current=false;
+      setDayExit(current=>current??{run,leave});
+    }else run();
+  }
+  function cancelDayExit(){setDayExit(undefined);}
+  function confirmDayExit(){
+    if(!dayExit||mutationPending.current)return;
+    if(dayExit.leave)detachDirtyExit.current?.();
+    dayExitAccepted.current=true;
+    setDayExit(undefined);
+    setDayEditorTouched(false);setDraftTeaching(selectedState?.teaching??false);setDraftReason(direct?.reason??"");
+    setError("");setSuccess("");
+    if(dayExit.leave){setModalDirty(false);setModal(null);browse?.forget();}
+    dayExit.run();
+  }
+  useLayoutEffect(()=>{
+    if(!dayEditorTouched&&!modalDirty)return;
+    const unload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    const link=(event:MouseEvent)=>{
+      if(mutationPending.current||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+      const anchor=event.target.closest<HTMLAnchorElement>("a[href]");
+      if(!anchor||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download")||anchor.getAttribute("href")?.startsWith("#"))return;
+      const target=new URL(anchor.href);
+      if(target.origin!==window.location.origin||target.href===window.location.href)return;
+      event.preventDefault();event.stopPropagation();
+      const href=target.pathname+target.search+target.hash;
+      requestDayChange(()=>{if(anchor.classList.contains("more-back-link"))router.replace(href);else router.push(href);},true,anchor);
+    };
+    const navigation=(window as Window&{navigation?:CalendarNavigation}).navigation;
+    const traverse=(event:Event)=>{
+      const {navigationType,destination}=event as CalendarHistoryEvent;
+      if(mutationPending.current||!navigation||!event.cancelable||navigationType!=="traverse"||!destination?.sameDocument||!destination.key)return;
+      const key=destination.key;event.preventDefault();
+      requestDayChange(()=>{const {committed,finished}=navigation.traverseTo(key);void Promise.all([committed,finished]).catch(()=>{});},true);
+    };
+    navigation?.addEventListener("navigate",traverse);
+    window.addEventListener("beforeunload",unload);
+    document.addEventListener("click",link,true);
+    const detach=()=>{navigation?.removeEventListener("navigate",traverse);window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true);};
+    detachDirtyExit.current=detach;
+    return ()=>{detach();detachDirtyExit.current=null;};
+  },[dayEditorTouched,modalDirty,router]); // handlers capture only the current dirty policy and navigation intent
   function saveYear(year: SchoolYear) {
     setYears(current => [year, ...(current ?? []).filter(entry => entry.id !== year.id)]
       .sort((a, b) => b.startsOn.localeCompare(a.startsOn)));
-    chooseYear(year);
+    if(year.id!==chosenId)chooseYear(year);
+    else {
+      setModal(null);setModalError("");
+      if(!withinCalendarYear(selectedDate,year)){
+        const date=withinCalendarYear(today,year)?today:year.startsOn;
+        setSelectedDate(date);setView({y:Number(date.slice(0,4)),m:Number(date.slice(5,7))});
+      }
+    }
   }
   async function execute(action: () => Promise<void>, dialog = false) {
     if(mutationPending.current)return;
     mutationPending.current=true;
     setError(""); setSuccess(""); setModalError("");
     if (dialog) setDialogBusy(true); else setSubmitBusy(true);
-    try { await action(); if (!dialog) setSuccess("saved"); }
-    catch (cause) { if (dialog) setModalError(errorMessage(locale, cause)); else setError(errorMessage(locale, cause)); }
+    try { await action(); if (!dialog) {setSuccess("saved");setDayEditorTouched(false);} }
+    catch (cause) {
+      if (cause instanceof ApiResponseError && [401,403].includes(cause.status)) {
+        setSettingsError(cause);setModal(null);setRows(undefined);setClasses([]);setLoadedYearId(undefined);
+        setDraftReason("");setDayEditorTouched(false);
+      } else if (dialog) setModalError(errorMessage(locale, cause)); else setError(errorMessage(locale, cause));
+    }
     finally {
       mutationPending.current=false;setPendingExit(false);
       if (dialog) setDialogBusy(false); else setSubmitBusy(false);
@@ -367,7 +490,7 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   async function saveDay(event: FormEvent) {
     event.preventDefault();
     if (!chosen || !selectedDate || !selectedState?.valid || chosen.state === "closed" || !rows) return;
-    if (!draftReason.trim()) { setError(t.chooseReason); return; }
+    if (!draftReason.trim()) { setError(t.chooseReason); document.getElementById("calendar-day-reason")?.focus(); return; }
     await execute(async () => {
       const saved = await command(apiPath("/school/years/" + chosen.id + "/days/" + selectedDate), "PUT", {
         classId: scope || null, revision: direct?.revision ?? 0, teaching: draftTeaching, reason: draftReason.trim(),
@@ -386,7 +509,8 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
       setModal(null); setSuccess("removed");
     }, true);
   }
-  function showNewYear() {
+  function showNewYear() {requestDayChange(()=>openNewYear());}
+  function openNewYear() {
     if (chosen) {
       const next = Number(chosen.startsOn.slice(0, 4)) + 1;
       setYearStart(next + chosen.startsOn.slice(4));
@@ -399,25 +523,35 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
     }
     setYearStep(1); setModalError(""); setModal("new");
   }
+  function invalidYearDates() {
+    setModalError(t.invalidDates);
+    document.getElementById(!yearStart?"calendar-year-start":"calendar-year-end")?.focus();
+  }
+  function invalidWeekdays() {
+    setModalError(t.chooseDays);
+    document.getElementById("calendar-weekdays")?.querySelector<HTMLButtonElement>("button")?.focus();
+  }
   async function createNewYear() {
-    if (!yearStart || !yearEnd || yearEnd <= yearStart) { setModalError(t.invalidDates); return; }
+    if (!yearStart || !yearEnd || yearEnd <= yearStart) { invalidYearDates(); return; }
     const payload = { startsOn: yearStart, endsExclusive: asExclusiveEnd(yearEnd), teachingWeekdays: weekdays, state: "draft" as const };
-    if (!yearInput.safeParse(payload).success) { setModalError(t.invalidDates); return; }
+    if (!yearInput.safeParse(payload).success) { invalidYearDates(); return; }
+    setYearReceipt(undefined);
     await execute(async () => {
       const saved = await command("/school/years", "POST", payload, yearSchema);
-      saveYear(saved); setSuccess("created");
+      saveYear(saved); setYearReceipt({id:saved.id,kind:"created"});
     }, true);
   }
   async function updateYear(changes: Partial<Pick<SchoolYear, "startsOn" | "endsExclusive" | "teachingWeekdays" | "state">>) {
     if (!chosen || chosen.state === "closed") return;
-    if (changes.endsExclusive !== undefined && (!yearEnd || yearEnd <= yearStart)) { setModalError(t.invalidDates); return; }
+    if (changes.endsExclusive !== undefined && (!yearEnd || yearEnd <= yearStart)) { invalidYearDates(); return; }
     const payload = { startsOn: changes.startsOn ?? chosen.startsOn, endsExclusive: changes.endsExclusive ?? chosen.endsExclusive,
       teachingWeekdays: changes.teachingWeekdays ?? chosen.teachingWeekdays, state: changes.state ?? chosen.state,
       revision: chosen.revision };
-    if (!yearChangeInput.safeParse(payload).success) { setModalError(t.invalidDates); return; }
+    if (!yearChangeInput.safeParse(payload).success) { invalidYearDates(); return; }
+    setYearReceipt(undefined);
     await execute(async () => {
       const saved = await command(apiPath("/school/years/" + chosen.id), "PATCH", payload, yearSchema);
-      saveYear(saved); setSuccess("saved");
+      saveYear(saved); setYearReceipt({id:saved.id,kind:"saved"});
     }, true);
   }
   const isEditable = chosen?.state !== "closed";
@@ -428,22 +562,40 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
   const upcoming = [...(rows ?? [])].filter(entry => entry.schoolDate >= today)
     .sort((a, b) => a.schoolDate.localeCompare(b.schoolDate)).slice(0, 5);
 
-  const forbidden = settingsError instanceof ApiResponseError && [401, 403].includes(settingsError.status);
+  const forbidden = [settingsError,yearsError,calendarError].some(cause => cause instanceof ApiResponseError && [401, 403].includes(cause.status));
+  useLayoutEffect(()=>{
+    const region=retryFocus.current;
+    if(!region||retryRegion)return;
+    if(forbidden){retryFocus.current=undefined;return;}
+    if(!settingsError&&!yearsError&&settings!==null&&(!years||chosen&&!rows&&!calendarError))return;
+    const active=document.activeElement;
+    retryFocus.current=undefined;
+    if(active!==document.body&&active instanceof HTMLElement&&active.isConnected&&!active.id.startsWith("calendar-read-retry-"))return;
+    const failure=settingsError?"settings":yearsError?"years":calendarError?"calendar":undefined;
+    const target=document.getElementById(failure?`calendar-read-retry-${failure}`:region==="calendar"?"calendar-month-heading":"calendar-heading");
+    target?.focus({preventScroll:true});
+  },[retryRegion,forbidden,settingsError,yearsError,calendarError,settings,years,chosen,rows]);
   if (forbidden) return <AsyncSurface locale={locale} state={{ kind: "forbidden" }} />;
-  if (settingsError) return <AsyncSurface locale={locale} state={{ kind: "error",
-    message: errorMessage(locale, settingsError), retry: () => { setSettingsError(undefined); setSettingsRetry(n => n + 1); } }} />;
+  if (settingsError) return <div className={styles.root} dir={locale==="ar"?"rtl":"ltr"}><h1 id="calendar-heading" tabIndex={-1}>{t.title}</h1><CalendarReadRetry locale={locale} region="settings" problem={settingsError} busy={retryRegion==="settings"} retry={()=>retryRead("settings")}/></div>;
   if (settings === undefined) return <AsyncSurface locale={locale} state={{ kind: "initialLoading", shape: "month" }} />;
-  if (!settings) return <div className={styles.root}><h1>{t.title}</h1><p role="status">{t.noConfig}</p></div>;
-  if (yearsError) return <AsyncSurface locale={locale} state={{ kind: "error",
-    message: errorMessage(locale, yearsError), retry: () => { setYearsError(undefined); setYearsRetry(n => n + 1); } }} />;
+  if (!settings) return <div className={styles.root} data-calendar-ready="true" dir={locale==="ar"?"rtl":"ltr"}><h1 id="calendar-heading" tabIndex={-1}>{t.title}</h1><p role="status">{t.noConfig}</p></div>;
+  if (yearsError) return <div className={styles.root} dir={locale==="ar"?"rtl":"ltr"}><h1 id="calendar-heading" tabIndex={-1}>{t.title}</h1><CalendarReadRetry locale={locale} region="years" problem={yearsError} busy={retryRegion==="years"} retry={()=>retryRead("years")}/></div>;
   if (!years) return <AsyncSurface locale={locale} state={{ kind: "initialLoading", shape: "month" }} />;
 
-  return <div className={styles.root} dir={locale === "ar" ? "rtl" : "ltr"} onClickCapture={event=>{
-    if(modal||!(event.target instanceof Element))return;
+  return <div className={styles.root} data-calendar-ready={!chosen||!!rows||undefined} dir={locale === "ar" ? "rtl" : "ltr"} onClickCapture={event=>{
+    if(modal||dayExit||!(event.target instanceof Element))return;
     const control=event.target.closest<HTMLElement>("button, a, summary");
     if(control)modalOpener.current=control;
   }}>
-    {((modal!==null&&modal!=="years")||submitBusy||dayEditorTouched)&&<ActiveTask/>}
+    {((modal!==null&&modal!=="years")||submitBusy||dayEditorTouched||!!dayExit)&&<ActiveTask/>}
+    <NativeOverlay open={!!dayExit} trigger={dayExitOrigin} onDismiss={cancelDayExit} shouldRestoreFocus={()=>!dayExitAccepted.current} restoreFallback className={styles.modal} aria-label={discardLabel}>
+      <h2>{discardLabel}</h2>
+      <p>{locale==="ar"?"لم تُحفَظ التعديلات بعد.":"Die Änderungen sind noch nicht gespeichert."}</p>
+      <div className={styles.modalActions}>
+        <button className={styles.secondary} autoFocus type="button" onClick={cancelDayExit}>{t.cancel}</button>
+        <NativeButton variant="destructive" className={styles.dangerButton} onClick={confirmDayExit}>{discardAction}</NativeButton>
+      </div>
+    </NativeOverlay>
     {pendingExit&&<p role="status" className={styles.warning}>{locale==="ar"
       ?"انتظر حتى يكتمل حفظ تعديل التقويم قبل المغادرة."
       :"Warte, bis die Kalenderänderung gespeichert ist, bevor du die Seite verlässt."}</p>}
@@ -451,16 +603,16 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
       <div className={styles.headline}><div className={styles.eyebrow}>{locale==="de"
         ? <>{t.eyebrow.slice(0,5)}<wbr/>{t.eyebrow.slice(5)}</>
         : t.eyebrow}</div>
-        <h1>{t.title}</h1><p>{t.intro}</p></div>
+        <h1 id="calendar-heading" tabIndex={-1}>{t.title}</h1><p>{t.intro}</p></div>
       <div className={styles.headActions}>
-        <button className={styles.secondary} type="button" onClick={() => { setModalError(""); setModal("years"); }}>
+        <button id="calendar-years" className={styles.secondary} type="button" disabled={submitBusy||!!retryRegion} onClick={() => requestDayChange(()=>{ setModalError(""); setModal("years"); })}>
           {t.years} <span aria-hidden="true">⌄</span></button>
-        <button className={styles.primary} type="button" onClick={showNewYear}><span aria-hidden="true">＋</span>{t.newYear}</button>
+        <button id="calendar-new-year" className={styles.primary} type="button" disabled={submitBusy} onClick={showNewYear}><span aria-hidden="true">＋</span>{t.newYear}</button>
       </div>
     </div>
 
     {!chosen ? <section className={styles.card}><p>{t.emptyYears}</p>
-      <button className={styles.primary} type="button" onClick={showNewYear}>＋ {t.newYear}</button></section>
+      <button className={styles.primary} type="button" disabled={submitBusy} onClick={showNewYear}>＋ {t.newYear}</button></section>
       : <>
         <section className={styles.summary} aria-label={t.selectedYear}>
           <div className={styles.yearCard}>
@@ -468,10 +620,11 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
             <h2>{yearTitle(chosen)} <span className={styles["tag" + chosen.state]}>{t[chosen.state]}</span></h2>
             <p className={styles.yearRange}>{formatDate(chosen.startsOn, locale)} – {formatDate(asInclusiveEnd(chosen.endsExclusive), locale)}</p>
             <div className={styles.yearFooter}><span>{t.weekdayCaption}: <strong>{chosen.teachingWeekdays.map(i => t.mon[i - 1]).join(" · ")}</strong></span>
-              {isEditable && <button type="button" className={styles.textAction} onClick={() => {
+              {isEditable && <button id="calendar-edit-weekdays" type="button" className={styles.textAction} disabled={submitBusy||!!retryRegion} onClick={() => requestDayChange(()=>{
                 setWeekdays([...chosen.teachingWeekdays]); setModal("days"); setModalError("");
-              }}><Icon name="edit" size={14}/>{t.editWeekdays}</button>}
+              })}><Icon name="edit" size={14}/>{t.editWeekdays}</button>}
             </div>
+            {yearReceipt&&yearReceipt.id===chosen.id&&<Notice id="calendar-year-receipt" error="" success={t[yearReceipt.kind]}/>}
           </div>
           <div className={styles.statCard}><span className={styles.iconGreen}><Icon name="calendar"/></span>
             <strong>{rows ? teachingDays : "—"}</strong><span>{t.thisMonth}</span></div>
@@ -481,32 +634,30 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
             <strong>{rows ? classes.length : "—"}</strong><span>{t.classes}</span></div>
         </section>
 
-        {calendarError ? <div className={styles.card}><p role="alert">{errorMessage(locale, calendarError)}</p>
-          <button className={styles.secondary} onClick={() => { setCalendarError(undefined); setCalendarRetry(n => n + 1); }}>{t.retry}</button></div>
+        {calendarError ? <CalendarReadRetry locale={locale} region="calendar" problem={calendarError} busy={retryRegion==="calendar"} retry={()=>retryRead("calendar")}/>
           : rows === undefined ? <AsyncSurface locale={locale} state={{ kind: "initialLoading", shape: "month" }} />
           : <div className={styles.columns}>
             <section className={styles.calendarCard} aria-label={t.title}>
               <div className={styles.monthHead}>
-                <div><h2>{monthName(view.y, view.m, locale)}</h2>
+                <div><h2 id="calendar-month-heading" tabIndex={-1}>{monthName(view.y, view.m, locale)}</h2>
                   <p>{yearTitle(chosen)} · {t.weekdayCaption}: {chosen.teachingWeekdays.map(i => t.mon[i - 1]).join(", ")}</p></div>
                 <div className={styles.monthActions}>
-                  <button className={styles.smallButton} onClick={() => {
+                  <button id="calendar-today" className={styles.smallButton} disabled={submitBusy} onClick={() => requestDayChange(()=>{
                     const day = withinCalendarYear(today, chosen) ? today : chosen.startsOn;
                     setView({ y: Number(day.slice(0, 4)), m: Number(day.slice(5, 7)) }); pickDay(day);
-                  }}>{t.today}</button>
-                  <NativeIconButton className={styles.arrowButton} aria-label={locale === "de" ? "Vorheriger Monat" : "الشهر السابق"}
-                    onClick={() => setView(v => shiftMonth(v.y, v.m, -1))}>{locale==="ar"?"›":"‹"}</NativeIconButton>
-                  <NativeIconButton className={styles.arrowButton} aria-label={locale === "de" ? "Nächster Monat" : "الشهر التالي"}
-                    onClick={() => setView(v => shiftMonth(v.y, v.m, 1))}>{locale==="ar"?"‹":"›"}</NativeIconButton>
+                  })}>{t.today}</button>
+                  <NativeIconButton id="calendar-previous-month" className={styles.arrowButton} aria-label={locale === "de" ? "Vorheriger Monat" : "الشهر السابق"}
+                    disabled={submitBusy} onClick={() => setView(v => shiftMonth(v.y, v.m, -1))}>{locale==="ar"?"›":"‹"}</NativeIconButton>
+                  <NativeIconButton id="calendar-next-month" className={styles.arrowButton} aria-label={locale === "de" ? "Nächster Monat" : "الشهر التالي"}
+                    disabled={submitBusy} onClick={() => setView(v => shiftMonth(v.y, v.m, 1))}>{locale==="ar"?"‹":"›"}</NativeIconButton>
                 </div>
               </div>
               <label className={styles.calendarDateFallback}>{t.selectedDay}
-                <input className={styles.field} type="date" dir="ltr" min={chosen.startsOn} max={asInclusiveEnd(chosen.endsExclusive)} value={selectedDate}
+                <input id="calendar-date-picker" className={styles.field} type="date" dir="ltr" min={chosen.startsOn} max={asInclusiveEnd(chosen.endsExclusive)} value={selectedDate} disabled={submitBusy}
                   onChange={event => {
                     const value = event.target.value;
                     if (!value || !withinCalendarYear(value, chosen)) return;
-                    setView({ y: Number(value.slice(0, 4)), m: Number(value.slice(5, 7)) });
-                    pickDay(value);
+                    requestDayChange(()=>{setView({ y: Number(value.slice(0, 4)), m: Number(value.slice(5, 7)) });pickDay(value);});
                   }}/>
               </label>
               <div className={styles.weekHead}>{t.mon.map((label, index) => <span key={index}>{label}</span>)}</div>
@@ -519,11 +670,11 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
                   const stateClass = !day.valid ? styles.outOfYear : day.exception && !day.teaching ? styles.dayHoliday
                     : day.exception && day.teaching ? styles.dayExtra : day.teaching ? styles.dayRegular : styles.dayOff;
                   const label=[formatDate(date,locale), day.valid?(day.exception?(day.teaching?t.additional:t.closedDay):(day.teaching?t.teaching:t.free)):undefined,hasClass?t.scoped:undefined].filter(Boolean).join(" · ");
-                  return <button type="button" key={date} className={[styles.day, stateClass, selected ? styles.daySelected : ""].join(" ")}
+                  return <button type="button" key={date} id={`calendar-day-${date}`} className={[styles.day, stateClass, selected ? styles.daySelected : ""].join(" ")}
                     aria-current={currentDay ? "date" : undefined} aria-pressed={selected}
-                    disabled={!day.valid} onClick={() => pickDay(date)}
+                    disabled={!day.valid||submitBusy} onClick={() => {if(date!==selectedDate)requestDayChange(()=>pickDay(date));}}
                     aria-label={label}>
-                    <span className={currentDay ? styles.todayNumber : styles.number}>{Number(date.slice(8))}</span>
+                    <span className={styles.dayNumberLine}><span className={currentDay ? styles.todayNumber : styles.number}>{dayDigits.format(Number(date.slice(8)))}</span>{selected&&<Icon name="check" size={14}/>}</span>
                     <span className={styles.dayBottom} aria-hidden="true">
                       {day.valid && <span className={[styles.dot,
                         day.exception ? (day.teaching ? styles.dotExtra : styles.dotHoliday) : (day.teaching ? styles.dotRegular : styles.dotOff)].join(" ")}/>}
@@ -557,38 +708,39 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
                   <form onSubmit={saveDay} className={styles.dayForm} onPointerDownCapture={captureDayActionTouch}
                     onPointerUpCapture={captureDayActionEnd} onPointerCancelCapture={()=>{dayActionTouch.current=null;}}
                     onClickCapture={guardDayActionClick}>
-                    <label>{t.scope}<select className={styles.field} value={scope} disabled={!isEditable || submitBusy}
-                      onChange={(event) => setScope(event.target.value)}>
+                    {isEditable?<label>{t.scope}<select id="calendar-scope" className={styles.field} value={scope} disabled={submitBusy}
+                      onChange={(event) => {const value=event.target.value;requestDayChange(()=>setScope(value));}}>
                       <option value="">{t.school}</option>
                       {classes.map(c => <option key={c.id} value={c.id}>{c.code} · {locale === "ar" ? c.nameAr : c.nameDe}</option>)}
-                    </select></label>
+                    </select></label>:<div className={styles.readonlyScope}><strong>{t.scope}</strong><span>{scopeClass?`${scopeClass.code} · ${locale==="ar"?scopeClass.nameAr:scopeClass.nameDe}`:t.school}</span></div>}
                     {isEditable ? <>
                       <fieldset disabled={submitBusy} className={styles.dayChoices}><legend>{t.action}</legend>
                         <div className={styles.actionGrid}>
-                          <button type="button" aria-pressed={!draftTeaching} className={!draftTeaching ? styles.actionRedActive : styles.actionRed}
-                            onClick={() => {setDraftTeaching(false);setDayEditorTouched(true);}}><span>×</span>{t.free}</button>
-                          <button type="button" aria-pressed={draftTeaching} className={draftTeaching ? styles.actionGreenActive : styles.actionGreen}
-                            onClick={() => {setDraftTeaching(true);setDayEditorTouched(true);}}><Icon name="check"/>{t.teaching}</button>
+                          <button id="calendar-closed-day" type="button" aria-pressed={!draftTeaching} className={!draftTeaching ? styles.actionRedActive : styles.actionRed}
+                            onClick={() => {setDraftTeaching(false);setDayEditorTouched(true);}}><span aria-hidden="true">×</span>{t.free}{!draftTeaching&&<span aria-hidden="true">✓</span>}</button>
+                          <button id="calendar-teaching-day" type="button" aria-pressed={draftTeaching} className={draftTeaching ? styles.actionGreenActive : styles.actionGreen}
+                            onClick={() => {setDraftTeaching(true);setDayEditorTouched(true);}}><Icon name="check"/>{t.teaching}{draftTeaching&&<span aria-hidden="true">✓</span>}</button>
                         </div>
                       </fieldset>
-                      <label>{t.reason}<input className={styles.field} value={draftReason} maxLength={400}
-                        onChange={e => {setDraftReason(e.target.value);setDayEditorTouched(true);}} placeholder={t.reasonPlaceholder} disabled={submitBusy}/></label>
-                      <NativeButton type="submit" variant="primary" busy={submitBusy}
-                        busyLabel={locale==="ar"?"جارٍ الحفظ":"Wird gespeichert"} disabled={!draftReason.trim()}
-                        className={styles.saveButton} data-calendar-day-write="save"><Icon name="check"/>{t.saveChange}</NativeButton>
-                      {direct && <button type="button" className={styles.removeButton} data-calendar-day-write="remove"
+                      <label>{t.reason}<input id="calendar-day-reason" className={styles.field} aria-invalid={error===t.chooseReason} aria-describedby={error===t.chooseReason?"calendar-day-notice":undefined} value={draftReason} maxLength={400}
+                        onChange={e => {setDraftReason(e.target.value);setDayEditorTouched(true);if(error===t.chooseReason)setError("");}} placeholder={t.reasonPlaceholder} disabled={submitBusy}/></label>
+                      {error===t.chooseReason&&<Notice id="calendar-day-notice" error={error} success=""/>}
+                      <NativeButton id="calendar-save-day" type="submit" variant="primary" busy={submitBusy}
+                        busyLabel={calendarSavingLabel} disabled={!draftReason.trim()}
+                        className={styles.saveButton} data-calendar-day-write="save">{t.saveChange}</NativeButton>
+                      {direct && <button id="calendar-remove-day" type="button" className={styles.removeButton} disabled={submitBusy} data-calendar-day-write="remove"
                         onClick={() => { setModalError(""); setModal("remove"); }}><Icon name="trash" size={15}/>{t.remove}</button>}
                       <p className={styles.softNote}><Icon name="info" size={14}/>{t.changeNote}</p>
                     </> : <p className={styles.softNote}>{t.readonly}</p>}
-                    <Notice error={error} success={success?t[success]:""}/>
+                    <Notice id="calendar-day-notice" error={error===t.chooseReason?"":error} success={success?t[success]:""}/>
                   </form>
                   {dayExceptions.length > 0 && <div className={styles.savedDay}>
                     <h3>{t.savedExceptions}</h3>
-                    {dayExceptions.map(x => <button className={styles.savedException} type="button" key={x.id}
-                      onClick={() => { setScope(x.classId ?? ""); pickDay(x.schoolDate); }}>
+                    {dayExceptions.map(x => <button className={styles.savedException} type="button" key={x.id} disabled={submitBusy}
+                      id={`calendar-saved-${x.id}`} aria-pressed={(x.classId??"")===scope} onClick={() => requestDayChange(()=>{ setScope(x.classId ?? ""); pickDay(x.schoolDate); })}>
                       <span><strong>{x.classId ? classes.find(c => c.id === x.classId)?.code ?? t.scope : t.school}
                         {" · "}{x.teaching ? t.additional : t.closedDay}</strong>
-                        <small>{x.reason}</small></span><b>{t.edit}</b>
+                        <small>{x.reason}</small></span>{(x.classId??"")===scope&&<span aria-hidden="true">✓</span>}{isEditable&&<b>{t.edit}</b>}
                     </button>)}
                   </div>}
                 </> : <p className={styles.softNote}>{t.outsideYear}</p>}
@@ -596,26 +748,26 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
               <section className={styles.upcomingPanel}>
                 <h3>{t.upcoming}</h3>
                 {upcoming.length === 0 ? <p className={styles.softNote}>{t.noExceptions}</p> :
-                  upcoming.map(entry => <button key={entry.id} type="button" className={styles.upcomingItem}
-                    onClick={() => { setView({ y: Number(entry.schoolDate.slice(0, 4)), m: Number(entry.schoolDate.slice(5, 7)) });
-                      setSelectedDate(entry.schoolDate); setScope(entry.classId ?? ""); }}>
-                    <span className={styles.dateBadge}><strong>{Number(entry.schoolDate.slice(8))}</strong>
+                  upcoming.map(entry => <button key={entry.id} type="button" className={styles.upcomingItem} disabled={submitBusy}
+                    id={`calendar-upcoming-${entry.id}`} onClick={() => requestDayChange(()=>{ setView({ y: Number(entry.schoolDate.slice(0, 4)), m: Number(entry.schoolDate.slice(5, 7)) });
+                      setSelectedDate(entry.schoolDate); setScope(entry.classId ?? ""); })}>
+                    <span className={styles.dateBadge}><strong>{dayDigits.format(Number(entry.schoolDate.slice(8)))}</strong>
                       <small>{new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "de-DE", { month: "short", timeZone: "UTC" })
                         .format(schoolDateUTC(entry.schoolDate))}</small></span>
                     <span className={styles.upcomingDetail}><strong>{entry.teaching ? t.additional : t.closedDay}</strong>
                       <small>{entry.classId ? classes.find(c => c.id === entry.classId)?.code ?? t.scope : t.school} · {entry.reason}</small>
-                    </span><Icon name="edit" size={15}/>
+                    </span>{isEditable&&<Icon name="edit" size={15}/>}
                   </button>)}
               </section>
             </div>
           </div>}
       </>}
 
-    {modal === "years" && <Modal locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.years} close={() => setModal(null)}>
-      <div className={styles.yearList}>{years.map(y => <button key={y.id} type="button" className={styles.yearChoice}
-        onClick={() => chooseYear(y)}>
+    {modal === "years" && <Modal selection locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.years} close={() => setModal(null)}>
+      <div className={styles.yearList}>{years.map(y => <button key={y.id} type="button" className={styles.yearChoice} aria-pressed={y.id===chosenId}
+        onClick={() => {if(y.id===chosenId)setModal(null);else chooseYear(y);}}>
         <span><strong>{yearTitle(y)}</strong><small>{formatDate(y.startsOn, locale)} – {formatDate(asInclusiveEnd(y.endsExclusive), locale)}</small></span>
-        <span className={styles["tag" + y.state]}>{t[y.state]}</span>
+        <span className={styles["tag" + y.state]}>{t[y.state]} {y.id===chosenId&&<span aria-hidden="true">✓</span>}</span>
       </button>)}</div>
       {chosen && <div className={styles.modalActions}>
         {chosen.state !== "closed" && <button className={styles.secondary} onClick={() => {
@@ -631,71 +783,75 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
 
     {modal === "days" && chosen && <Modal locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.editWeekdays} sub={t.editDaysInfo} close={dismissModal}>
       {discardNotice}
-      <WeekSelector locale={locale} selected={weekdays} change={next=>{setWeekdays(next);setModalDirty(true);}}/>
+      <WeekSelector locale={locale} selected={weekdays} disabled={dialogBusy} invalid={modalError===t.chooseDays} change={next=>{setWeekdays(next);setModalDirty(true);if(modalError===t.chooseDays)setModalError("");}}/>
+      {modalError===t.chooseDays&&<Notice id="calendar-modal-notice" error={modalError} success=""/>}
       <p className={styles.warning}><Icon name="info"/>{t.changeNote}</p>
-      <Notice error={modalError} success=""/>
+      <Notice id="calendar-modal-notice" error={modalError===t.invalidDates||modalError===t.chooseDays?"":modalError} success=""/>
       <div className={styles.modalActions}><button className={styles.secondary} disabled={dialogBusy} onClick={dismissModal}>{t.cancel}</button>
-        <button className={styles.primary} disabled={dialogBusy} onClick={() => {
-          if (!weekdays.length) { setModalError(t.chooseDays); return; }
+        <NativeButton className={styles.primary} variant="primary" busy={dialogBusy} busyLabel={calendarSavingLabel} onClick={() => {
+          if (!weekdays.length) { invalidWeekdays(); return; }
           void updateYear({ teachingWeekdays: weekdays });
-        }}>{t.save}</button></div>
+        }}>{t.save}</NativeButton></div>
     </Modal>}
 
-    {modal === "new" && <Modal locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.newYear} sub={t.newIntro} close={dismissModal}>
+    {modal === "new" && <Modal wizard locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.newYear} sub={t.newIntro} close={dismissModal}>
       {discardNotice}
       <p className={styles.stepLabel}>{yearStep === 1 ? t.periodStep : t.daysStep}</p>
       {yearStep === 1 ? <div className={styles.formFields}>
-        <label>{t.from}<input type="date" className={styles.field} value={yearStart} onChange={e => { setYearStart(e.target.value); setModalDirty(true); }} /></label>
-        <label>{t.to}<input type="date" className={styles.field} value={yearEnd} onChange={e => { setYearEnd(e.target.value); setModalDirty(true); }}/></label>
-      </div> : <><WeekSelector locale={locale} selected={weekdays} change={next=>{setWeekdays(next);setModalDirty(true);}}/>
+        <label>{t.from}<input id="calendar-year-start" type="date" dir="ltr" className={styles.field} aria-invalid={modalError===t.invalidDates} aria-describedby={modalError===t.invalidDates?"calendar-modal-notice":undefined} value={yearStart} disabled={dialogBusy} onChange={e => { setYearStart(e.target.value); setModalDirty(true); if(modalError===t.invalidDates)setModalError(""); }} /></label>
+        <label>{t.to}<input id="calendar-year-end" type="date" dir="ltr" className={styles.field} aria-invalid={modalError===t.invalidDates} aria-describedby={modalError===t.invalidDates?"calendar-modal-notice":undefined} value={yearEnd} disabled={dialogBusy} onChange={e => { setYearEnd(e.target.value); setModalDirty(true); if(modalError===t.invalidDates)setModalError(""); }}/></label>
+        {modalError===t.invalidDates&&<Notice id="calendar-modal-notice" error={modalError} success=""/>}
+      </div> : <><WeekSelector locale={locale} selected={weekdays} disabled={dialogBusy} invalid={modalError===t.chooseDays} change={next=>{setWeekdays(next);setModalDirty(true);if(modalError===t.chooseDays)setModalError("");}}/>
+      {modalError===t.chooseDays&&<Notice id="calendar-modal-notice" error={modalError} success=""/>}
         <p className={styles.softNote}>{t.editDaysInfo}</p></>}
-      <Notice error={modalError} success=""/>
+      <Notice id="calendar-modal-notice" error={modalError===t.invalidDates||modalError===t.chooseDays?"":modalError} success=""/>
       <div className={styles.modalActions}>
         <button className={styles.secondary} disabled={dialogBusy} onClick={() => { if (yearStep === 2) setYearStep(1); else dismissModal(); }}>{yearStep === 2 ? t.back : t.cancel}</button>
         {yearStep === 1 ? <button className={styles.primary} onClick={() => {
-          if (!yearStart || !yearEnd || yearEnd <= yearStart) { setModalError(t.invalidDates); return; }
+          if (!yearStart || !yearEnd || yearEnd <= yearStart) { invalidYearDates(); return; }
           setModalError(""); setYearStep(2);
-        }}>{t.continue}</button> : <button className={styles.primary} disabled={dialogBusy} onClick={() => {
-          if (!weekdays.length) { setModalError(t.chooseDays); return; }
+        }}>{t.continue}</button> : <NativeButton className={styles.primary} variant="primary" busy={dialogBusy} busyLabel={calendarSavingLabel} onClick={() => {
+          if (!weekdays.length) { invalidWeekdays(); return; }
           void createNewYear();
-        }}>{t.create}</button>}
+        }}>{t.create}</NativeButton>}
       </div>
     </Modal>}
 
     {modal === "editPeriod" && chosen && <Modal locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.editPeriod} sub={t.editPeriodInfo} close={dismissModal}>
       {discardNotice}
       <div className={styles.formFields}>
-        <label>{t.from}<input type="date" className={styles.field} value={yearStart} onChange={e => { setYearStart(e.target.value); setModalDirty(true); }}/></label>
-        <label>{t.to}<input type="date" className={styles.field} value={yearEnd} onChange={e => { setYearEnd(e.target.value); setModalDirty(true); }}/></label>
+        <label>{t.from}<input id="calendar-year-start" type="date" dir="ltr" className={styles.field} aria-invalid={modalError===t.invalidDates} aria-describedby={modalError===t.invalidDates?"calendar-modal-notice":undefined} value={yearStart} disabled={dialogBusy} onChange={e => { setYearStart(e.target.value); setModalDirty(true); if(modalError===t.invalidDates)setModalError(""); }}/></label>
+        <label>{t.to}<input id="calendar-year-end" type="date" dir="ltr" className={styles.field} aria-invalid={modalError===t.invalidDates} aria-describedby={modalError===t.invalidDates?"calendar-modal-notice":undefined} value={yearEnd} disabled={dialogBusy} onChange={e => { setYearEnd(e.target.value); setModalDirty(true); if(modalError===t.invalidDates)setModalError(""); }}/></label>
+        {modalError===t.invalidDates&&<Notice id="calendar-modal-notice" error={modalError} success=""/>}
       </div>
-      <Notice error={modalError} success=""/>
+      <Notice id="calendar-modal-notice" error={modalError===t.invalidDates||modalError===t.chooseDays?"":modalError} success=""/>
       <div className={styles.modalActions}><button className={styles.secondary} disabled={dialogBusy} onClick={dismissModal}>{t.cancel}</button>
-        <button className={styles.primary} disabled={dialogBusy} onClick={() => { if (!yearStart || !yearEnd || yearEnd <= yearStart) { setModalError(t.invalidDates); return; } void updateYear({ startsOn: yearStart, endsExclusive: asExclusiveEnd(yearEnd) }); }}>{t.save}</button></div>
+        <NativeButton className={styles.primary} variant="primary" busy={dialogBusy} busyLabel={calendarSavingLabel} onClick={() => { if (!yearStart || !yearEnd || yearEnd <= yearStart) { invalidYearDates(); return; } void updateYear({ startsOn: yearStart, endsExclusive: asExclusiveEnd(yearEnd) }); }}>{t.save}</NativeButton></div>
     </Modal>}
 
     {modal === "activate" && chosen && <Modal locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.activate} sub={t.activateInfo} close={() => setModal(null)}>
       {years.some(y => y.id !== chosen.id && y.state === "active") && <p className={styles.warning}>{t.activeExists}</p>}
-      <Notice error={modalError} success=""/>
+      <Notice id="calendar-modal-notice" error={modalError} success=""/>
       <div className={styles.modalActions}><button className={styles.secondary} disabled={dialogBusy} onClick={() => setModal(null)}>{t.cancel}</button>
-        <button className={styles.primary} disabled={dialogBusy || years.some(y => y.id !== chosen.id && y.state === "active")}
-          onClick={() => void updateYear({ state: "active" })}>{t.activate}</button></div>
+        <NativeButton className={styles.primary} variant="primary" busy={dialogBusy} busyLabel={calendarSavingLabel} disabled={years.some(y => y.id !== chosen.id && y.state === "active")}
+          onClick={() => void updateYear({ state: "active" })}>{t.activate}</NativeButton></div>
     </Modal>}
 
     {modal === "closeYear" && chosen && <Modal locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.closeTitle} sub={t.closeInfo} close={() => setModal(null)}>
       <p className={styles.warning}>{yearTitle(chosen)} · {formatDate(chosen.startsOn, locale)} – {formatDate(asInclusiveEnd(chosen.endsExclusive), locale)}</p>
-      <label className={styles.confirm}><input type="checkbox" checked={closeConfirmed}
+      <label className={styles.confirm}><input type="checkbox" checked={closeConfirmed} disabled={dialogBusy}
         onChange={e => setCloseConfirmed(e.target.checked)}/>{t.closeCheck}</label>
-      <Notice error={modalError} success=""/>
-      <div className={styles.modalActions}><button className={styles.secondary} disabled={dialogBusy} onClick={() => setModal(null)}>{t.cancel}</button>
-        <button className={styles.dangerButton} disabled={!closeConfirmed || dialogBusy}
-          onClick={() => void updateYear({ state: "closed" })}>{t.closeYear}</button></div>
+      <Notice id="calendar-modal-notice" error={modalError} success=""/>
+      <div className={styles.modalActions}><button className={styles.secondary} autoFocus disabled={dialogBusy} onClick={() => setModal(null)}>{t.cancel}</button>
+        <NativeButton className={styles.dangerButton} variant="destructive" busy={dialogBusy} busyLabel={calendarSavingLabel} disabled={!closeConfirmed}
+          onClick={() => void updateYear({ state: "closed" })}>{t.closeYear}</NativeButton></div>
     </Modal>}
 
     {modal === "remove" && direct && <Modal removal locale={locale} busy={dialogBusy} trigger={modalOpener} title={t.removeConfirm} sub={t.removeBody} close={() => setModal(null)}>
       <p className={styles.warning}>{formatDate(selectedDate, locale)} · {direct.classId ? classes.find(c => c.id === direct.classId)?.code : t.school} · {direct.reason}</p>
-      <Notice error={modalError} success=""/>
-      <div className={styles.modalActions}><button className={styles.secondary} disabled={dialogBusy} onClick={() => setModal(null)}>{t.cancel}</button>
-        <button className={styles.dangerButton} disabled={dialogBusy} onClick={removeDay}><Icon name="trash"/>{t.confirmRemove}</button></div>
+      <Notice id="calendar-modal-notice" error={modalError} success=""/>
+      <div className={styles.modalActions}><button className={styles.secondary} autoFocus disabled={dialogBusy} onClick={() => setModal(null)}>{t.cancel}</button>
+        <NativeButton className={styles.dangerButton} variant="destructive" busy={dialogBusy} busyLabel={calendarSavingLabel} onClick={removeDay}>{t.confirmRemove}</NativeButton></div>
     </Modal>}
   </div>;
 }

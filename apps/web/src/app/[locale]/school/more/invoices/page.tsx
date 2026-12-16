@@ -10,7 +10,7 @@ import { mayUseMany} from "@/server/access/capabilities";
 import {webSchoolSession} from "@/server/identity/web-session";
 
 export default async function InvoicesPage({params,searchParams}:{
-  params:Promise<{locale:Locale}>;searchParams:Promise<{invoice?:string;student?:string;period?:string;state?:string;q?:string;family?:string;view?:string}>;
+  params:Promise<{locale:Locale}>;searchParams:Promise<{invoice?:string;student?:string;period?:string;state?:string;q?:string;family?:string;view?:string;childCursor?:string}>;
 }){
   const [{locale},query,session]=await Promise.all([presentationParams(params),searchParams,webSchoolSession()]);
   if(!session)redirect(`/${locale}/account/sign-in`);
@@ -25,6 +25,6 @@ export default async function InvoicesPage({params,searchParams}:{
     return row?.month??null;
   }):null);
   if(defaultFamily&&!schoolMonth)notFound();
-  return <>{session.activePersona!=="guardian"&&<FinanceNavigation locale={locale} section="invoices" read={read} post={canPost} issue={canIssue} bank={bank}/>}{defaultFamily?<FamilyFinance key={family??"families"} locale={locale} family={family} period={period} schoolMonth={schoolMonth!} canIssue={canIssue} canPost={canPost} initialState={query.state} initialQuery={typeof query.q==="string"?query.q:""}/>:<InvoiceDetails family={staff?family:undefined} key={JSON.stringify([query.invoice,query.student,query.period,query.state,query.q])} locale={locale} staff={session.activePersona!=="guardian"} canPost={canPost} canIssue={canIssue} invoice={z.uuid().safeParse(query.invoice).data}
+  return <>{session.activePersona!=="guardian"&&<FinanceNavigation locale={locale} section="invoices" read={read} post={canPost} issue={canIssue} bank={bank}/>}{defaultFamily?<FamilyFinance key={family??"families"} locale={locale} family={family} period={period} schoolMonth={schoolMonth!} canIssue={canIssue} canPost={canPost} initialChildCursor={z.uuid().safeParse(query.childCursor).data} initialState={query.state} initialQuery={typeof query.q==="string"?query.q:""}/>:<InvoiceDetails family={staff?family:undefined} key={JSON.stringify([query.invoice,query.student,query.period,query.state,query.q])} locale={locale} staff={session.activePersona!=="guardian"} canPost={canPost} canIssue={canIssue} invoice={z.uuid().safeParse(query.invoice).data}
     student={z.uuid().safeParse(query.student).data} period={billingMonth.safeParse(query.period).data} initialState={query.state} initialQuery={typeof query.q==="string"?query.q:""}/>}</>;
 }

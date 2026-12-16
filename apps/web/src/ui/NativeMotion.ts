@@ -95,3 +95,13 @@ export function inboxReveal(delta: number, width: number) {
   const trailing = Math.max(0, delta);
   return Math.min(width, trailing) + Math.min(24, Math.max(0, trailing - width) * .2);
 }
+
+export type SheetDetent = "medium" | "expanded";
+
+/** Uses existing CR-04 measured release thresholds; never skips a reachable detent. */
+export function sheetRelease(current: SheetDetent, delta: number, height: number, samples: GestureSample[],
+  mediumAvailable: boolean, expandedDistinct: boolean): SheetDetent | "dismiss" {
+  if (height <= 0 || !delta || !releaseHorizontal(delta, samples, height * .25, 10)) return current;
+  if (delta < 0) return current === "medium" && expandedDistinct ? "expanded" : current;
+  return current === "expanded" && mediumAvailable ? "medium" : "dismiss";
+}

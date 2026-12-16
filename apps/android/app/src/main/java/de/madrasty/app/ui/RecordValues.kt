@@ -62,7 +62,7 @@ internal fun ConfirmedAt(value: String) {
     val locale = Locale.forLanguageTag(if (locales[0].language == "de") "de" else "ar")
     val formatted = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale)
         .withZone(ZoneId.systemDefault()).format(Instant.parse(value))
-    Text("${stringResource(R.string.confirmed_at)} ${isolate(formatted)}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings="tnum"))
+    Text("${stringResource(R.string.confirmed_at)} ${isolate(formatted)}", style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings="tnum"))
 }
 
 @Composable

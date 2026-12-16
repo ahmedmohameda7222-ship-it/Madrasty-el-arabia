@@ -26,23 +26,25 @@ import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 
 @Composable
-fun RoleHero(persona: Persona, title: String, detail: String, action: String, onAction: () -> Unit) =
-    RoleHeroContent(persona,title,detail,action,emptyList(),false,onAction)
+fun RoleHero(persona: Persona, title: String, detail: String, action: String, actionEnabled:Boolean=true,onAction: () -> Unit) =
+    RoleHeroContent(persona,title,detail,action,emptyList(),false,onAction,actionEnabled=actionEnabled)
 
 @Composable
-fun AdminRoleHero(title:String,detail:String,action:String,highlights:List<String>,onAction:()->Unit) =
-    RoleHeroContent(Persona.Admin,title,detail,action,highlights,true,onAction)
+fun AdminRoleHero(title:String,detail:String,action:String,highlights:List<String>,onAction:()->Unit,
+    actionModifier:Modifier=Modifier,actionEnabled:Boolean=true,primaryMetric:Boolean=false) =
+    RoleHeroContent(Persona.Admin,title,detail,action,highlights,true,onAction,
+        actionModifier=actionModifier,actionEnabled=actionEnabled,primaryMetric=primaryMetric)
 
 @Composable
 internal fun GuardianRoleHero(title: String, detail: String, action: String, choices: List<ScopeOption>, selectedId: String,
-    choose: (String) -> Unit, onAction: () -> Unit) =
-    RoleHeroContent(Persona.Guardian,title,detail,action,emptyList(),false,onAction) {
-        GuardianHomeChildPicker(choices,selectedId,title,choose)
+    choose:(String)->Unit,actionEnabled:Boolean=true,pickerEnabled:Boolean=true,onAction:()->Unit) =
+    RoleHeroContent(Persona.Guardian,title,detail,action,emptyList(),false,onAction,actionEnabled=actionEnabled) {
+        GuardianHomeChildPicker(choices,selectedId,title,enabled=pickerEnabled,choose=choose)
     }
 
 @Composable
 private fun RoleHeroContent(persona: Persona, title: String, detail: String, action: String,
-    highlights:List<String>, emphasizeDetail:Boolean,onAction: () -> Unit, titleContent: (@Composable () -> Unit)? = null) {
+    highlights:List<String>, emphasizeDetail:Boolean,onAction: () -> Unit,actionModifier:Modifier=Modifier,actionEnabled:Boolean=true,primaryMetric:Boolean=false,titleContent: (@Composable () -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val artwork = when (persona) {
         Persona.Admin -> R.drawable.notebook_admin
@@ -57,10 +59,16 @@ private fun RoleHeroContent(persona: Persona, title: String, detail: String, act
         CompositionLocalProvider(LocalContentColor provides colors.onPrimary) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (titleContent != null) titleContent() else Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                Text(detail,style=if(emphasizeDetail)MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
+                Text(detail,style=when{
+                    primaryMetric->MaterialTheme.typography.displaySmall.copy(fontFeatureSettings="tnum")
+                    emphasizeDetail->MaterialTheme.typography.titleLarge
+                    else->MaterialTheme.typography.bodyLarge
+                })
                 highlights.forEach{Text(it,style=MaterialTheme.typography.bodyMedium)}
                 Button(
                     onClick = onAction,
+                    modifier=actionModifier,
+                    enabled=actionEnabled,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.surface,
                         contentColor = colors.onSurface,

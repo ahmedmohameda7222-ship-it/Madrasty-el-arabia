@@ -1,28 +1,5 @@
 @media (max-width: 959px) {
   .school-shell {
-    .more-group {
-      border-radius: 24px;
-    }
-
-    .more-group-title {
-      display: grid;
-      grid-template-columns: 24px minmax(0, 1fr);
-      gap: 12px;
-      min-block-size: 56px;
-      overflow-wrap: anywhere;
-    }
-
-    .more-group-title > svg {
-      inline-size: 22px;
-      color: var(--primary);
-    }
-
-    .more-row {
-      min-block-size: 52px;
-      padding-inline-start: 52px;
-      overflow-wrap: anywhere;
-    }
-
     .app-settings-sheet .sheet-header button {
       border-radius: 24px;
     }
@@ -46,34 +23,62 @@
 .password-field > .password-eye svg { width:24px; height:24px; }
 .password-field > .password-eye:disabled { color:var(--on-disabled); background:transparent; }
 
-.account-profile { max-inline-size: 46rem; margin-inline:auto; display:grid; gap:16px; }
+/* Profile sections are headings above related record surfaces, not nested cards. */
+.profile-route-recovery { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:24px; min-inline-size:0; }
+.profile-route-recovery > :is(header,.notice) { inline-size:100%; max-inline-size:420px; margin-inline:auto; min-inline-size:0; overflow-wrap:anywhere; }
+.profile-route-recovery .security-task-header { flex-wrap:wrap; }
+.profile-route-recovery .security-task-header h1 { flex:1 1 8rem; }
+.profile-route-recovery .notice { display:grid; gap:12px; }
+.profile-route-recovery :is(button,a) { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; }
+.account-profile { --profile-group-radius:20px; --profile-row-min:52px; --profile-two-line:68px; max-inline-size:760px; margin-inline:auto; display:grid; grid-template-columns:minmax(0,1fr); gap:24px; }
+.account-profile > h1 { font-size:var(--compact-title-size); line-height:var(--compact-title-line); font-weight:600; overflow-wrap:anywhere; }
+.school-shell[data-platform="android"] .account-profile { --profile-group-radius:16px; --profile-row-min:56px; --profile-two-line:72px; }
 .account-profile-action { display:grid; place-items:center; min-inline-size:44px; min-block-size:44px; padding:0; }
-.profile-identity { display:flex; align-items:center; gap:16px; padding:12px 4px; min-inline-size:0; }
-.profile-identity > svg { flex:none; width:48px; height:48px; color:var(--primary); }
+.profile-identity { display:flex; flex-wrap:wrap; align-items:center; gap:12px; min-inline-size:0; }
+.profile-identity > div { flex:1 1 8rem; min-inline-size:0; }
 .profile-identity h2 { overflow-wrap:anywhere; }
-.profile-identity p { color:var(--muted); font-size:.9rem; }
-.account-profile .profile-card { margin:0; padding:16px; min-inline-size:0; }
+.profile-identity p { color:var(--muted); font-size:var(--supporting-size); line-height:var(--supporting-line); margin-block-start:4px; }
+.account-profile .profile-card { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin:0; min-inline-size:0; }
 .profile-section-title { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
-.profile-section-title .plain-button { min-block-size:44px; }
-.profile-card dl { margin:12px 0 0; }
-.profile-data-row { display:grid; gap:4px; padding-block:12px; border-block-end:1px solid var(--rule); min-inline-size:0; }
-.profile-data-row:last-child { border:0; }
-.profile-data-row dt { font-size:.82rem; color:var(--muted); }
+.profile-section-title h2 { flex:1 1 8rem; margin:0; min-inline-size:0; overflow-wrap:anywhere; }
+.profile-section-title .plain-button { flex:0 1 auto; inline-size:auto; min-inline-size:44px; min-block-size:44px; max-inline-size:100%; padding-inline:16px; white-space:normal; overflow-wrap:anywhere; }
+.school-shell[data-platform="android"] .profile-section-title .plain-button { min-inline-size:48px; min-block-size:48px; }
+.profile-card > .plain-button { min-inline-size:44px; min-block-size:44px; max-inline-size:100%; justify-self:start; white-space:normal; overflow-wrap:anywhere; }
+.school-shell[data-platform="android"] .profile-card > .plain-button { min-inline-size:48px; min-block-size:48px; }
+.profile-card dl,.profile-card .group-list,.profile-security-links { margin:0; padding:0; border:0; border-radius:var(--profile-group-radius); background:var(--card); color:var(--ink); min-inline-size:0; }
+.profile-data-row { position:relative; display:grid; align-content:center; gap:4px; min-block-size:var(--profile-two-line); padding:8px 16px; min-inline-size:0; }
+.profile-data-row dt { font-size:var(--supporting-size); line-height:var(--supporting-line); color:var(--muted); overflow-wrap:anywhere; }
 .profile-data-row dd { margin:0; overflow-wrap:anywhere; }
-.profile-security-links { display:grid; gap:8px; margin-block-start:12px; }
-.profile-security-links .group-row,.profile-child-row { display:flex; align-items:center; justify-content:space-between; min-block-size:48px; }
-.profile-child-row small { display:block; color:var(--muted); }
-.school-nav[data-columns="5"] a { min-inline-size:0; }
+.profile-card .group-list li + li { position:relative; border:0; }
+.profile-security-links { display:grid; }
+.profile-security-links .group-row,.profile-child-row { position:relative; display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:8px; min-block-size:var(--profile-row-min); padding:8px 16px; font-size:var(--row-title-size); line-height:var(--row-title-line); font-weight:600; text-decoration:none; }
+.profile-child-row:has(small) { min-block-size:var(--profile-two-line); }
+.profile-card .group-row > span { flex:1; min-inline-size:0; overflow-wrap:anywhere; }
+.profile-card .group-row > svg { flex:none; inline-size:16px; block-size:16px; }
+.profile-child-row small { display:block; margin-block-start:4px; overflow-wrap:anywhere; }
+.profile-data-row + .profile-data-row::before,.profile-card .group-list li + li::before,.profile-security-links .group-row + .group-row::before { content:""; position:absolute; inset-inline:16px; inset-block-start:0; block-size:1px; background:var(--rule); pointer-events:none; }
+.profile-card > .auth-form { --public-form-gap:16px; --public-label-gap:8px; --public-field-padding:14px; max-inline-size:640px; inline-size:100%; grid-template-columns:minmax(0,1fr); margin:0; }
+.school-shell[data-platform="android"] .profile-card > .auth-form { --public-field-padding:16px; }
+.profile-card textarea { min-block-size:112px; inline-size:100%; min-inline-size:0; border-radius:12px; padding:8px var(--public-field-padding); background:var(--canvas); color:var(--ink); border:1px solid var(--control-outline); resize:vertical; }
+.profile-form-actions > .primary-button { margin-block-start:0; }
+.profile-field { display:grid; gap:4px; min-inline-size:0; }
+.profile-field :is(input,textarea) { box-sizing:border-box; inline-size:100%; min-inline-size:0; max-inline-size:100%; }
+.profile-card textarea[aria-invalid="true"] { border-color:var(--error); }
+.profile-read-indicator { display:block; min-block-size:calc(var(--supporting-size) * var(--supporting-line)); color:var(--muted); font-size:var(--supporting-size); line-height:var(--supporting-line); overflow-wrap:anywhere; }
+.profile-error { color:var(--error); overflow-wrap:anywhere; }
+.profile-read-recovery { display:grid; gap:8px; min-inline-size:0; justify-items:start; }
+/* Only the actual profile confirmation mounts this bottom layout row. The main
+   pane remains the sole record/editor scroll owner; there is no covering toast. */
+.school-shell:has(> .school-body > .profile-snackbar) { --ios-tab-clearance:12px; }
+.school-shell:has(> .school-body > .profile-snackbar) > .school-body { display:grid; grid-template:minmax(0,1fr) auto / minmax(0,1fr); }
+.school-shell:has(> .school-body > .profile-snackbar) > .school-body > .school-content { grid-area:1/1; }
+.profile-snackbar { grid-area:2/1; display:flex; justify-content:center; align-items:start; min-inline-size:0; max-block-size:30vh; max-block-size:min(30dvh,8rem); overflow:auto; padding:4px var(--page-inset) max(12px,env(safe-area-inset-bottom)); }
+.profile-saved { max-inline-size:100%; margin:0; justify-self:center; padding:8px 16px; border-radius:12px; background:var(--success-container); color:var(--success); overflow-wrap:anywhere; }
 
 .account-preference-field { display:grid; gap:6px; min-inline-size:0; }
 .account-preference-field select { inline-size:100%; min-inline-size:0; }
 .guardian-family-action { min-block-size:48px; }
 
-/* Keep the title/action in one row even at 320px and align the LTR password
-   padding with the logical trailing eye in Arabic. */
-.profile-card .profile-section-title { display:grid; grid-template-columns:minmax(0,1fr) minmax(44px,auto); align-items:center; gap:8px; }
-.profile-card .profile-section-title h2 { margin:0; min-inline-size:0; overflow-wrap:anywhere; }
-.profile-card .profile-section-title .plain-button { inline-size:auto; min-inline-size:44px; min-block-size:44px; max-inline-size:100%; padding-inline:10px; white-space:normal; overflow-wrap:anywhere; font-size:.875rem; }
 .password-field:dir(rtl)>input { padding-left:52px; padding-right:var(--public-field-padding,12px); }
 
 /* Keep the secure text clear of the actual 48px Android reveal target. */
@@ -84,9 +89,3 @@
   .password-field > .password-eye:not(:disabled):not(:focus-visible):active { transform:translateY(-50%) scale(.97); }
 }
 @media (prefers-reduced-motion: reduce) { .password-field > .password-eye:active { transform:translateY(-50%); transition:none; } }
-
-.profile-section-title > .plain-button { min-inline-size:44px; }
-.school-shell[data-platform="android"] .profile-section-title > .plain-button { min-inline-size:48px; min-block-size:48px; }
-
-@media (max-width:359px){.profile-card .profile-section-title{grid-template-columns:minmax(0,1fr)}.profile-card .profile-section-title .plain-button{justify-self:start}}
-[data-platform=android] .profile-card .profile-section-title .plain-button{min-inline-size:48px;min-block-size:48px}

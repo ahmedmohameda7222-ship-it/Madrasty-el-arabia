@@ -14,6 +14,10 @@
 .smallButton {background:var(--card);color:var(--primary);border-color:var(--control-outline);font-size:.86rem;min-block-size:48px;min-inline-size:44px;padding:6px 11px;}
 .search {display:flex;align-items:center;gap:10px;min-width:min(100%,260px);flex:1;max-width:550px;}
 .input,.select {width:100%;min-height:48px;border:1px solid var(--control-outline);background:var(--canvas);color:var(--ink);padding:10px 13px;border-radius:12px;font:inherit; }
+:is(.input,.select)[aria-invalid="true"] {border-color:var(--error)}
+:global(.school-shell[data-platform="android"]) .input { min-block-size:56px; }
+.confirmation { position:fixed; inset: max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)); margin:auto; inline-size:min(calc(100% - 32px),480px); block-size:fit-content; max-block-size:calc(100dvh - 32px); overflow:auto; background:var(--card); color:var(--ink); border:1px solid var(--rule); border-radius:var(--public-dialog-radius,24px); padding:24px; }
+.confirmation h2 { font-size:1.375rem; line-height:calc(28 / 22); font-weight:600; overflow-wrap:anywhere; }
 .input:focus-visible,.select:focus-visible,.primary:focus-visible,.secondary:focus-visible,.smallButton:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
 .grid {display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
 @container staff-workspace (min-width:704px) {
@@ -21,14 +25,19 @@
 }
 .card {background:var(--card);border:1px solid var(--rule);border-radius:19px;padding:20px;min-width:0;}
 .cardHeader {display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-.cardTitle {font-size:1.03rem;font-weight:680;margin:0;letter-spacing:0}
+.cardTitle {font-size:1.375rem;line-height:calc(28 / 22);font-weight:600;margin:0;letter-spacing:0;overflow-wrap:anywhere}
 .counts {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .counter {background:var(--inset);border:1px solid var(--rule);border-radius:999px;padding:7px 11px;font-size:.82rem;color:var(--muted);}
 .counter strong {font-size:.95rem;color:var(--ink);margin-inline-end:5px}
 .list {list-style:none;padding:0;margin:0;display:grid;}
-.person {display:flex;align-items:center;text-align:start;gap:12px;width:100%;min-height:72px;padding:12px 8px;background:transparent;border:0;border-bottom:1px solid var(--rule);color:var(--ink);cursor:pointer;font:inherit;}
-.person:last-child {border-bottom:0}
-.person:hover,.person[aria-pressed="true"] {background:var(--selected-container);color:var(--on-selected-container);border-radius:12px}
+.person {display:flex;align-items:center;text-align:start;gap:12px;width:100%;min-height:72px;padding:12px 8px;background:transparent;border:0;color:var(--ink);cursor:pointer;font:inherit;}
+.list > li {position:relative;}
+.list > li + li::before {content:"";position:absolute;inset-block-start:0;inset-inline-start:68px;inset-inline-end:16px;border-block-start:1px solid var(--rule);pointer-events:none;}
+.person[aria-pressed="true"] {background:var(--selected-container);color:var(--on-selected-container);border-radius:12px}
+.person[aria-pressed="true"] :is(.personMeta,.role) {color:var(--on-selected-container)}
+.person:disabled {background:var(--disabled-container);color:var(--on-disabled);cursor:default;border-radius:12px}
+.person:disabled :is(.personMeta,.role) {color:var(--on-disabled)}
+@media (hover:hover) and (pointer:fine) {.person:not(:disabled):hover {background:var(--selected-container);color:var(--on-selected-container);border-radius:12px}}
 .avatar {flex:none;display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:var(--selected-container);border:1px solid var(--rule);color:var(--on-selected-container);font-weight:700;overflow:hidden;}
 .personInfo {display:grid;gap:3px;min-width:0;flex:1;}
 .personName {font-weight:670;overflow-wrap:anywhere;}
@@ -37,8 +46,13 @@
 .empty {padding:30px 8px;color:var(--muted);text-align:center}
 .info {display:grid;gap:13px}
 .muted {color:var(--muted);font-size:.875rem;line-height:1.6;margin:0}
-.field {display:grid;gap:7px;font-size:.88rem;font-weight:570;color:var(--ink);min-width:0}
+.field {display:grid;gap:8px;font-size:.88rem;font-weight:570;color:var(--ink);min-width:0}
 .stack {display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
+.provisionTitle {font-size:var(--compact-title-size);line-height:var(--compact-title-line);font-weight:600;overflow-wrap:anywhere;margin:0;}
+.provisionForm {inline-size:100%;max-inline-size:640px;min-inline-size:0;}
+.provisionFields :is(.input,.select) {min-block-size:50px;min-inline-size:0;box-sizing:border-box;}
+:global(.school-shell[data-platform="android"]) .provisionFields :is(.input,.select) {min-block-size:56px;}
+.provisionFields { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; border:0; margin:0; padding:0; min-inline-size:0; }
 .detailName {display:block;min-inline-size:0;overflow-wrap:break-word}
 .detailName:lang(ar) {line-height:1.55}
 .workIdentifier {overflow-wrap:anywhere}
@@ -69,3 +83,23 @@
     overflow-wrap:break-word;
   }
 }
+
+/* Class workspace uses the same native group geometry as its roster. */
+.card:global(.class-teachers-surface){border:0;border-radius:20px;padding:16px;min-inline-size:0}
+.card:global(.class-teachers-surface) .cardTitle{font-size:1.375rem;font-weight:600;line-height:1.5}
+.card:global(.class-teachers-surface) .assignmentList{gap:0;border-radius:20px;background:var(--inset);overflow:hidden}
+.card:global(.class-teachers-surface) .assignmentRow{position:relative;border:0;border-radius:0;background:transparent;min-block-size:52px;padding:12px 16px;font-size:1.0625rem;line-height:1.5;overflow-wrap:anywhere}
+.card:global(.class-teachers-surface) .assignmentRow+.assignmentRow::before{content:"";position:absolute;inset-block-start:0;inset-inline:16px;border-block-start:1px solid var(--rule);pointer-events:none}
+.card:global(.class-teachers-surface) .field{font-size:.875rem;line-height:1.5;gap:8px}
+.card:global(.class-teachers-surface) :is(.input,.select){min-block-size:52px;font-size:1.0625rem;line-height:1.5;min-inline-size:0;max-inline-size:100%}
+.card:global(.class-teachers-surface) .details summary{display:flex;align-items:center;min-block-size:44px;overflow-wrap:anywhere}
+:global(.school-shell[data-platform="android"]) .card:global(.class-teachers-surface){border-radius:16px}
+:global(.school-shell[data-platform="android"]) .card:global(.class-teachers-surface) .assignmentRow{min-block-size:56px;font-size:1rem}
+:global(.school-shell[data-platform="android"]) .card:global(.class-teachers-surface) :is(.input,.select){min-block-size:56px;font-size:1rem}
+:global(.school-shell[data-platform="android"]) .card:global(.class-teachers-surface) .details summary{min-block-size:48px}
+
+.card:global(.class-teachers-surface){container:class-teacher-card / inline-size}
+@container class-teacher-card (inline-size < 30rem){.card:global(.class-teachers-surface) .twoCols{grid-template-columns:minmax(0,1fr)}}
+.card:global(.class-teachers-surface) .role{min-block-size:28px;align-items:center}
+.card:global(.class-teachers-surface) :is(.input,.select)[aria-invalid="true"]{border-color:var(--error)}
+.card:global(.class-teachers-surface) .smallButton{white-space:normal;overflow-wrap:anywhere;max-inline-size:100%}
