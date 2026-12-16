@@ -135,9 +135,10 @@ class AuthenticatedJourneyTest {
         // The real Profile owner uses LazyColumn. An off-screen node may not
         // exist yet, so scroll its owner instead of addressing it prematurely.
         if(!button.isDisplayed()){
-            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToNode(target)
-            // Lazy discovery and focus restoration are separate layout steps.
-            // Reveal the actual composed control if it is still clipped.
+            // The profile stores email and password in one keyed lazy item.
+            // Ask the owning list to reveal that item before scrolling to its child.
+            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToKey("profile-security")
+            compose.waitUntil(15_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
             if(!button.isDisplayed())button.performScrollTo()
         }
         return button.assertIsDisplayed().assertIsEnabled()
@@ -4256,22 +4257,13 @@ class AuthenticatedJourneyTest {
             captureProfile("guardian-de-light-excuse-edit")
             val reasonField=compose.onNode(hasSetTextAction() and hasText("Grund der Abwesenheit",substring=false))
             reasonField.performScrollTo().performTextInput(reason)
-            // Close the editor keyboard just as a user would before scrolling to submit.
-            // IME animation can invalidate the scroll target's bounds on a compact window.
-            if(android.os.Build.VERSION.SDK_INT>=30){
-                compose.runOnIdle{
-                    android.view.inspector.WindowInspector.getGlobalWindowViews()
-                        .firstOrNull{it.hasWindowFocus()}?.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
-                }
-                compose.waitUntil(30_000){
-                    var ready=false
-                    instrumentation.runOnMainSync{
-                        val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.hasWindowFocus()}
-                        ready=focused?.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
-                    }
-                    ready
-                }
-            }else androidx.test.espresso.Espresso.closeSoftKeyboard()
+            // Finish IME dismissal on the live editor window before the
+            // submit scroll; do not make a one-shot request to a transient root.
+            try{awaitFocusedImeHidden()}
+            catch(failure:AssertionError){
+                runCatching{captureProfile("guardian-de-light-excuse-ime-failure",fullWindow=true)}
+                throw failure
+            }
             reasonField.assertTextContains(reason)
             try{
                 click("Entschuldigung an die Schule senden")
@@ -6443,27 +6435,24 @@ class AuthenticatedJourneyTest {
             dueChooser.assertIsDisplayed().assertIsEnabled().performClick()
             val inPicker=hasAnyAncestor(isDialog())
             val dueInput=inPicker and hasSetTextAction()
-            // Material3 clears the grid numeral semantics and gives the
-            // enabled day surface the full localized date description.
-            val verboseDay=android.icu.text.DateFormat.getInstanceForSkeleton("yMMMMEEEEd",java.util.Locale.GERMAN).apply{
-                timeZone=android.icu.util.TimeZone.getTimeZone("UTC")
-            }.format(java.util.Date(dueDay.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()))
-            val dueDayButton=inPicker and hasClickAction() and isEnabled() and hasContentDescription(verboseDay,substring=true)
+            val modeToggle=inPicker and hasClickAction() and isEnabled() and hasContentDescription("In den Texteingabemodus wechseln")
             try{
                 compose.waitUntil(30_000){
                     compose.onAllNodes(dueInput).fetchSemanticsNodes().size==1||
-                        compose.onAllNodes(dueDayButton).fetchSemanticsNodes().size==1
+                        compose.onAllNodes(modeToggle).fetchSemanticsNodes().size==1
                 }
-            }catch(failure:ComposeTimeoutException){
-                runCatching{captureProfile("admin-family-custom-due-selector-failure",fullWindow=true)}
-                throw failure
-            }
-            if(compose.onAllNodes(dueInput).fetchSemanticsNodes().size==1){
+                if(compose.onAllNodes(dueInput).fetchSemanticsNodes().isEmpty()){
+                    // On wide screens open the real Material3 text-entry mode
+                    // from the visible calendar; do not guess hidden grid semantics.
+                    compose.onNode(modeToggle).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                    compose.waitUntil(30_000){compose.onAllNodes(dueInput).fetchSemanticsNodes().size==1}
+                }
                 val digits=dueDay.format(java.time.format.DateTimeFormatter.ofPattern("ddMMyyyy",java.util.Locale.GERMAN))
                 compose.onNode(dueInput).performTextReplacement(digits)
                 awaitFocusedImeHidden()
-            }else{
-                compose.onNode(dueDayButton).assertIsEnabled().performClick()
+            }catch(failure:Throwable){
+                runCatching{captureProfile("admin-family-custom-due-selector-failure",fullWindow=true)}
+                throw failure
             }
             val dueConfirm=inPicker and hasClickAction() and hasText("Auswählen",substring=false) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(dueConfirm).fetchSemanticsNodes().size==1}
@@ -6744,8 +6733,14 @@ class AuthenticatedJourneyTest {
                 val message="Synthetische Mitteilung $kind"
                 fill("Titel",title)
                 fill("Text der Mitteilung",message)
-                click("Vorschau erstellen")
-                waitForText("Veröffentlichung bestätigen")
+                val preview=compose.onNode(hasClickAction() and hasText("Vorschau erstellen",substring=false))
+                if(!preview.isDisplayed())preview.performScrollTo()
+                preview.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                try{waitForText("Veröffentlichung bestätigen")}
+                catch(failure:ComposeTimeoutException){
+                    runCatching{captureProfile("admin-broadcast-$kind-preview-failure",fullWindow=true)}
+                    throw failure
+                }
                 captureWorkflowMatrix("admin-broadcast-$kind-preview",language,dark,"Veröffentlichung bestätigen","تأكيد النشر",scroll=true,exactMarker=true)
                 click("Veröffentlichung bestätigen")
                 compose.waitUntil(30_000){compose.onAllNodesWithText("Mitteilung veröffentlicht",substring=true).fetchSemanticsNodes().isNotEmpty()}
