@@ -105,8 +105,11 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
           const current=new URL(page.url()),caller=current.pathname+current.search;
           expect(current.searchParams.get("invoice")).toBe(partial.id);
           expect(current.searchParams.get("returnFinanceOverview")).toBe("1");
-          for(const [selector,path] of [[".account-profile-action","/de/account/profile"],[".notice-link","/de/school/more/notifications"]]){
-            const link=page.locator(".school-header "+selector);
+          const header=page.locator(".school-header");
+          for(const path of ["/de/account/profile","/de/school/more/notifications"]){
+            const profile=path==="/de/account/profile";
+            if(profile)await header.getByRole("button",{name:"Profil",exact:true}).click();
+            const link=profile?header.getByRole("dialog",{name:"Profil",exact:true}).getByRole("link",{name:"Profil",exact:true}):header.locator(".notice-link");
             await expect(link).toBeVisible();
             expect(new URL((await link.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(caller);
             await link.click();

@@ -129,6 +129,17 @@ class AuthenticatedJourneyTest {
     // Dialogs and localized CompositionLocals can replace the original
     // Compose root. Resolve the real focused window on every poll instead of
     // retaining a view captured before the dialog was opened.
+    private fun profilePasswordButton(label:String):SemanticsNodeInteraction {
+        val target=hasClickAction() and hasText(label,substring=false)
+        val button=compose.onNode(target)
+        // The real Profile owner uses LazyColumn. An off-screen node may not
+        // exist yet, so scroll its owner instead of addressing it prematurely.
+        if(!button.isDisplayed()){
+            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToNode(target)
+        }
+        return button.assertIsDisplayed().assertIsEnabled()
+    }
+
     private fun awaitFocusedImeHidden(){
         if(android.os.Build.VERSION.SDK_INT<30){
             androidx.test.espresso.Espresso.closeSoftKeyboard()
@@ -2947,9 +2958,7 @@ class AuthenticatedJourneyTest {
                     val signoutAll=if(ar)"تسجيل الخروج من كل الأجهزة" else "Von allen Geräten abmelden"
                     compose.onNodeWithText(signout,substring=false).assertDoesNotExist()
                     compose.onNodeWithText(signoutAll,substring=false).assertDoesNotExist()
-                    val bottom=compose.onNodeWithText(if(ar)"تغيير كلمة السر" else "Passwort ändern",substring=false)
-                    if(!bottom.isDisplayed())bottom.performScrollTo()
-                    bottom.assertIsDisplayed()
+                    profilePasswordButton(if(ar)"تغيير كلمة السر" else "Passwort ändern").assertIsDisplayed()
                     captureProfile(prefix+"-bottom")
                     if(persona==Persona.Guardian){
                         val child=before.getJSONArray("children").getJSONObject(0).getString("displayName")
@@ -2995,7 +3004,8 @@ class AuthenticatedJourneyTest {
                         if(!row.isDisplayed())row.performScrollTo()
                         row.assertIsEnabled().performClick()
                         compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().size==1}
-                        compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled().assertTextContains(if(ar)"متابعة" else "Fortfahren")
+                        val destructiveLabel=if(tag=="settings-sign-out-all")signoutAll else signout
+                        compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled().assertTextContains(destructiveLabel,substring=false)
                         compose.onNodeWithTag("settings-sign-out-cancel").assertIsDisplayed().assertTextContains(cancel).performClick()
                         compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().isEmpty()}
                         assertEquals(currentActor,model.session?.actor)
@@ -3303,7 +3313,7 @@ class AuthenticatedJourneyTest {
             val restored=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian")}
             assertTrue("Authoritative Profile must contain the restored original phone",
                 (if(restored.isNull("phone"))"" else restored.getString("phone"))==original)
-            compose.onNodeWithText("Passwort ändern",substring=false).performScrollTo().performClick()
+            profilePasswordButton("Passwort ändern").performClick()
             waitForText("Aktuelles Passwort")
             captureProfile("guardian-de-light-password")
             val eyes=compose.onAllNodesWithContentDescription("Passwort anzeigen")

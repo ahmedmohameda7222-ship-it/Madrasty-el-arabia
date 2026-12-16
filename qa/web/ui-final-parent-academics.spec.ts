@@ -59,7 +59,10 @@ for(const section of academicSections.filter(section=>!selectedSection||section=
       await subject.click();
       await expect(page.getByRole("heading",{name:"QA-Fall Fiqh",exact:true})).toBeVisible();
       await expect(page.locator("main")).toContainText("QA_CURRICULUM");
-      await page.getByRole("button",{name:"Zurück zum Unterricht",exact:true}).click();
+      const curriculumBack=page.locator('button[data-academic-back="curriculum"]:visible');
+      await expect(curriculumBack).toHaveAccessibleName("Zurück");
+      await curriculumBack.click();
+      await expect(subject).toBeVisible();
       await page.locator(".reference-curriculum-group").filter({has:subject}).getByRole("button",{name:"Unterrichtsverlauf",exact:true}).click();
       const lesson=page.getByRole("button",{name:/QA-Fall Fiqh/});
       await expect(lesson).toContainText("QA_CURRICULUM");
@@ -258,7 +261,9 @@ for(const section of academicSections.filter(section=>!selectedSection||section=
       await assertAttendance();
       const caller=new URL(page.url()).pathname+new URL(page.url()).search;
       expect(new URL(page.url()).searchParams.get("yearId")).toBe(year.id);
-      const profile=page.locator(".school-header .account-profile-action");
+      const header=page.locator(".school-header");
+      await header.getByRole("button",{name:"Profil",exact:true}).click();
+      const profile=header.getByRole("dialog",{name:"Profil",exact:true}).getByRole("link",{name:"Profil",exact:true});
       await expect(profile).toBeVisible();
       expect(new URL((await profile.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(caller);
       await profile.click();
