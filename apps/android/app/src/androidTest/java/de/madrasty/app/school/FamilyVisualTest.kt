@@ -54,7 +54,7 @@ class FamilyVisualTest {
                     SchoolTheme(darkMode=dark){
                         Surface(color=MaterialTheme.colorScheme.background){
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                FamilyWizard(model,false,remember{mutableMapOf<String,Pair<String,String>>()}){error("Synthetic visual fixture must not submit")}
+                                FamilyWizard(model,false,remember{mutableMapOf<String,Pair<String,String>>()},gate=remember{NativeStudentEditGate()}){error("Synthetic visual fixture must not submit")}
                             }
                         }
                     }

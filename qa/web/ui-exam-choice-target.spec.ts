@@ -65,9 +65,10 @@ test("UI-T02-05 signed ExamMarks selection toggles once from the label and once 
         const words=labels[locale],marksButton=page.getByRole("button",{name:words.marks,exact:true});
         const activate=async(button:typeof marksButton)=>adapter==="web"?await button.click():await button.tap();
         await activate(marksButton);
-        const roster=page.locator(".teacher-academic-work .group-list > li").filter({hasText:rows.find(row=>row.studentId===ids.ahmed)!.studentNumber});
+        const pupil=rows.find(row=>row.studentId===ids.ahmed)!;
+        const roster=page.locator(".teacher-academic-work .group-list > li").filter({hasText:pupil.studentNumber});
         await expect(roster).toHaveCount(1);
-        const checkbox=roster.getByRole("checkbox",{name:words.checkbox,exact:true});
+        const checkbox=roster.getByRole("checkbox",{name:`${words.checkbox} · ${pupil.studentName}`,exact:true});
         const label=checkbox.locator("..");
         const review=page.getByRole("button",{name:new RegExp("^"+words.review)});
         await expect(checkbox).toBeVisible();await expect(checkbox).toBeEnabled();await expect(checkbox).not.toBeChecked();

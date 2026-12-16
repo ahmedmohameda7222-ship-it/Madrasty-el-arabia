@@ -174,16 +174,18 @@ class NativeTimetableDayReturnTest {
                 compose.waitUntil(20_000){nav.page is WorkspacePage.Timetable}
                 val className=klass.getString(if(locale=="de")"nameDe" else "nameAr")
                 phase="scoped-class-picker"
-                tap(exact(button(isolate(klass.getString("code"))+" · "+isolate(className)+" ›")))
+                tap(exact(button("\u2066${klass.getString("code")}\u2069 · ${isolate(className)}")))
                 phase="next-week-button-ready"
                 val nextButton=hasContentDescription(label(R.string.timetable_next)) and hasClickAction()
                 tap(exact(nextButton and isEnabled()))
                 phase="non-current-week-rendered"
-                val weekLabel=next.format(DateTimeFormatter.ofPattern("d MMM",loc))+" – "+next.plusDays(6).format(DateTimeFormatter.ofPattern("d MMM",loc))
+                val rangeDate=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc)
+                val weekLabel=isolate(next.format(rangeDate)+" – "+next.plusDays(6).format(rangeDate))
                 exact(text(weekLabel)).assertExists()
                 phase="selected-day-and-date"
                 val formatter=DateTimeFormatter.ofPattern("EEEE, d MMMM",loc)
                 val dayButton=exact(hasContentDescription(day.format(formatter)) and hasClickAction())
+                dayButton.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,label(R.string.timetable_has_lessons)))
                 tap(dayButton)
                 dayButton.assertIsSelected()
                 val dateValue=next // week picker tracks date used for fetch; weekday is separate chip
@@ -242,6 +244,7 @@ class NativeTimetableDayReturnTest {
                 }
                 phase="empty-teaching-day"
                 val emptyChip=exact(hasContentDescription(next.format(formatter)) and hasClickAction())
+                emptyChip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,label(R.string.school_teaching)))
                 tap(emptyChip)
                 emptyChip.assertIsSelected()
                 val emptyLabel=exact(text(label(R.string.timetable_empty)))

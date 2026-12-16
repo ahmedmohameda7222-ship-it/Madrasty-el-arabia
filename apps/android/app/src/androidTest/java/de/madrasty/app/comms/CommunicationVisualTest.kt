@@ -30,6 +30,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.FirstContactMessage
+import de.madrasty.app.identity.FirstContactViewport
 import androidx.compose.ui.platform.testTag
 import org.json.JSONArray
 import org.json.JSONObject
@@ -245,8 +246,10 @@ class CommunicationVisualTest {
                 attachLabel=stringResource(R.string.comms_first_media)
                 SchoolTheme(darkMode=false){
                     Surface(Modifier.fillMaxSize()){
-                        Column(Modifier.fillMaxWidth().then(if(reduced)Modifier.height(260.dp) else Modifier.fillMaxHeight()).testTag("first-contact-viewport")){
-                            FirstContactMessage(model,contact,"de",{},{_,_,_->},{})
+                        Box(Modifier.fillMaxWidth().then(if(reduced)Modifier.height(260.dp) else Modifier.fillMaxHeight())){
+                            FirstContactViewport {
+                                FirstContactMessage(model,contact,"de",{},{_,_,_->},{})
+                            }
                         }
                     }
                 }
@@ -259,7 +262,7 @@ class CommunicationVisualTest {
             compose.onNodeWithTag("chat-voice-action").assertIsDisplayed()
             for(short in listOf(false,true)){
                 compose.runOnIdle{reduced=short}
-                val viewport=compose.onNodeWithTag("first-contact-viewport").fetchSemanticsNode().boundsInRoot
+                val viewport=compose.onNodeWithTag("directory-viewport").fetchSemanticsNode().boundsInRoot
                 val attach=compose.onNodeWithContentDescription(attachLabel).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
                 assertTrue("First-message attachment control must remain at the bottom",viewport.bottom-attach.bottom in 0f..(viewport.height*.2f))
             }

@@ -106,17 +106,28 @@ test("public compile cache is restored for ordinary Android build and exact nati
 });
 
 test("native calendar Back and broadcast use the current focused Android window, not a stale Compose view",()=>{
- const helper=source.split("private fun awaitFocusedImeHidden(){")[1]?.split("private fun captureProfile")[0];
+ const helper=source.split("private fun awaitFocusedImeHidden(stableMillis:Long=0){")[1]?.split("private fun captureProfile")[0];
  assert.ok(helper);
  assert.match(helper,/WindowInspector\.getGlobalWindowViews\(\)/);
  assert.match(helper,/getGlobalWindowViews\(\)\.filter\{it\.hasWindowFocus\(\)\}/);
  assert.match(helper,/focused\.filter\{it\.rootWindowInsets!=null\}/);
  assert.match(helper,/owners\.isNotEmpty\(\)&&owners\.none\{it\.rootWindowInsets\?\.isVisible\(ime\)==true\}/);
- assert.match(helper,/focused\.forEach\{it\.windowInsetsController\?\.hide\(ime\)\}/);
+ const hideOnly=helper.split("private fun focusedImeVisible")[0];
+ assert.match(hideOnly,/visible=owners\.filter\{it\.rootWindowInsets\?\.isVisible\(ime\)==true\}/);
+ assert.match(hideOnly,/for\(owner in visible\)/);
+ assert.match(hideOnly,/requests\[owner\]=now\s+owner\.windowInsetsController\?\.hide\(ime\)/);
+ assert.match(hideOnly,/now-first>=500&&fallbacks\.add\(owner\)/);
+ assert.match(hideOnly,/hideSoftInputFromWindow\(owner\.windowToken,0\)/);
+ assert.match(hideOnly,/if\(!ready\)\{hiddenSince=null;hiddenOwners=emptySet\(\)\}/);
+ assert.match(hideOnly,/identity!=hiddenOwners/);
+ assert.match(hideOnly,/now-it>=stableMillis/);
+ assert.doesNotMatch(hideOnly,/pressBack|KEYCODE_BACK/);
  const calendar=source.split("@Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){")[1].split("@Test fun ")[0];
  const broadcast=source.split("@Test fun nativeAdminContactBroadcastBothCohorts(){")[1].split("@Test fun ")[0];
- assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*click\("Zurück"\)/);
- assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*phase="system Back draft guard"\n\s*assertFalse\(focusedImeVisible\(\)\)\n\s*instrumentation\.sendKeyDownUpSync\(android\.view\.KeyEvent\.KEYCODE_BACK\)/);
+ assert.match(calendar,/try\{awaitFocusedImeHidden\(\)\}catch\(failure:AssertionError\)\{[\s\S]*?captureProfile\("calendar-draft-ime-failure",fullWindow=true\)[\s\S]*?throw failure\s*\}\s*click\("Zurück"\)/);
+ const systemBack=calendar.split('phase="wait for focused window and IME"')[1]?.split('try{waitForText')[0];
+ assert.ok(systemBack);
+ assert.match(systemBack,/awaitFocusedImeHidden\(\)[\s\S]*field\("Titel"\)\.assertIsNotFocused\(\)[\s\S]*onNode\(hasClickAction\(\) and hasText\("Zurück",substring=false\)\)\.assertIsDisplayed\(\)[\s\S]*awaitFocusedImeHidden\(stableMillis=350\)[\s\S]*assertFalse\(focusedImeVisible\(\)\)[\s\S]*instrumentation\.sendKeyDownUpSync\(android\.view\.KeyEvent\.KEYCODE_BACK\)/);
  assert.match(calendar,/waitForText\("Ungespeicherte Änderungen verwerfen\?"\)/);
  assert.match(broadcast,/awaitFocusedImeHidden\(\)/);
  assert.doesNotMatch(calendar,/contentView\.hasWindowFocus/);
@@ -146,4 +157,21 @@ test('only the exact Inbox method may use the separate authenticated class',()=>
  assert.deepEqual(verifyNativeXml(xml,[method]),[method]);
  assert.throws(()=>verifyNativeXml(xml.replace(klass,'de.madrasty.app.qa.AuthenticatedJourneyTest'),[method]),/wrong class/);
  assert.throws(()=>verifyNativeXml(xml.replace('</testsuite>','<testcase name="irrelevant" classname="example.Fake"/></testsuite>'),[method]),/case count/);
+});
+
+test("the native billing journey opens the live schedule editor before entering its day",()=>{
+ const journey=source.split('click("Automatische Monatsrechnungen")\n            compose.waitUntil(30_000){nav.value.page is WorkspacePage.FeeSettings}')[1]?.split('captureWorkflowMatrix("admin-automatic-schedule"')[0];
+ assert.ok(journey);
+ assert.match(journey,/clickWorkflowControl\("automatic-billing-edit","Automatische Rechnungsausstellung bearbeiten",scroll=true\)[\s\S]*fill\("Ausstellungstag","20"\)/);
+ assert.match(journey,/assertEquals\(20,configured.getInt\("issueDay"\)\)/);
+});
+
+test("the German signed guardian journey reopens the current enabled Profile editor after saving",()=>{
+ const profile=readFileSync("apps/android/app/src/main/java/de/madrasty/app/identity/ProfileScreen.kt","utf8");
+ assert.match(profile,/state=AsyncState\.Refreshing\(profile,confirmedAt\);dirty=false;finishEdit\(\);refreshing=true;reload\+\+/);
+ assert.match(profile,/TextButton\(onClick=onEdit,enabled=editEnabled/);
+ const guardian=source.split("@Test fun germanLoginChildReportBackAndLogoutUseRealApis(){")[1]?.split("@Test fun ")[0];
+ assert.ok(guardian);
+ assert.match(guardian,/fun openConfirmedProfileEditor\(\)\{\s*val target=hasClickAction\(\) and hasText\("Bearbeiten",substring=false\) and isEnabled\(\)[\s\S]*assertIsDisplayed\(\)\.assertIsEnabled\(\)\.performClick\(\)/);
+ assert.match(guardian,/assertEquals\("\+491700000043",[\s\S]*?openConfirmedProfileEditor\(\)[\s\S]*?Reopened Profile editor must contain the confirmed update/);
 });

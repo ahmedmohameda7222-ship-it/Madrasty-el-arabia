@@ -2,9 +2,9 @@
 
 import { ActiveTask } from "../../ui/ScreenMode";
 import { NativeButton, NativeChoiceRow, NativeSurface } from "../../ui/NativeControls";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { attendanceRowDetail, type AttendanceRow, type Locale } from "@madrasty/contracts";
-import { ApiResponseError } from "@/api/client";
+import { ApiResponseError, requestApi } from "@/api/client";
 import { useSchoolCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
@@ -19,8 +19,11 @@ const words={
     recorded:"Die tatsächliche Ankunft wurde erfasst.",protected:"Der Grund ist für die zuständige Person sichtbar."},
 } as const;
 
-export function RowDetails({locale,id,markable,changed,revision}:{
-  locale:Locale;id:string;markable:boolean;changed:(row:AttendanceRow)=>void;revision:number;
+type RowSnapshot=ReturnType<typeof attendanceRowDetail.parse>;
+
+export function RowDetails({locale,id,sheetId,markable,changed,revision,authority,canOpen,inheritedBusy=false,dispatch}:{
+  locale:Locale;id:string;sheetId:string;markable:boolean;changed:(row:AttendanceRow)=>void;revision:number;
+  authority:boolean;canOpen:boolean;inheritedBusy?:boolean;dispatch:(run:()=>Promise<void>)=>Promise<void>;
 }){
   const text=words[locale],common=dictionary(locale),{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const [open,setOpen]=useState(false);
@@ -29,52 +32,83 @@ export function RowDetails({locale,id,markable,changed,revision}:{
   const [refresh,setRefresh]=useState(0);
   const [pending,setPending]=useState(false);
   const [message,setMessage]=useState<{text:string;error:boolean}>();
+  const [restoreFocus,setRestoreFocus]=useState(false);
+  const openedFrom=useRef<HTMLButtonElement|null>(null);
+  const heading=useRef<HTMLHeadingElement>(null);
+  const pin=useRef(false);
   const path=`/attendance/rows/${id}` as const;
-  const details=useTimetableRead(open?`${path}?detail=private`:null,attendanceRowDetail,refresh);
+  const load=useCallback(async(path:`/${string}`,read:(path:`/${string}`)=>ReturnType<typeof requestApi<RowSnapshot>>)=>{
+    const {data}=await read(path);
+    if(data.row.id!==id||data.sheetId!==sheetId)throw new ApiResponseError(404,"not_found","error.notFound");
+    return data;
+  },[id,sheetId]);
+  const details=useTimetableRead(open?`${path}?detail=private`:null,attendanceRowDetail,refresh,load,false,!authority);
+  const current=authority&&details.value?.readRevision===refresh&&!details.pending&&!details.value?.error;
+  const live=useRef({current,markable,revision});
+  live.current={current,markable,revision};
   useEffect(()=>{
-    if(open){setReview(undefined);setRefresh((count)=>count+1);}
+    if(open){setReview(undefined);setRefresh(count=>count+1);}
   },[open,revision]);
+  useLayoutEffect(()=>{if(open)heading.current?.focus({preventScroll:true});},[open]);
+  useLayoutEffect(()=>{
+    if(restoreFocus&&!open){
+      if(openedFrom.current?.isConnected&&!openedFrom.current.disabled)openedFrom.current.focus({preventScroll:true});
+      else document.getElementById("daily-attendance-sheet-heading")?.focus({preventScroll:true});
+      setRestoreFocus(false);
+    }
+  },[open,restoreFocus]);
 
   function close(){
-    setOpen(false);setReview(undefined);setPicked(undefined);setMessage(undefined);
+    if(pin.current||pending)return;
+    setOpen(false);setReview(undefined);setPicked(undefined);setMessage(undefined);setRestoreFocus(true);
   }
   async function submit(status:"present"|"late",expected:number){
-    setPending(true);
-    setMessage(undefined);
-    try{
-      const updated=await command(`${path}/confirm-arrival`,"POST",{status,revision:expected,confirm:true},attendanceRowDetail);
-      changed(updated.row);
-      setMessage({text:text.recorded,error:false});
-      setRefresh((count)=>count+1);
-    }catch(error){
-      const stale=error instanceof ApiResponseError&&error.code==="stale_revision";
-      setMessage({text:stale?text.changed:error instanceof ApiResponseError
-        ?localizedError(locale,error.messageKey):common["error.unavailable"],error:true});
-      if(error instanceof ApiResponseError&&[401,403,404,409].includes(error.status))setRefresh((count)=>count+1);
-    }finally{setPending(false);setReview(undefined);}
+    if(pin.current||inheritedBusy||!live.current.current||!live.current.markable||live.current.revision!==expected)return;
+    await dispatch(async()=>{
+      if(pin.current||!live.current.current||!live.current.markable||live.current.revision!==expected)return;
+      pin.current=true;setPending(true);setMessage(undefined);
+      try{
+        const updated=await command(`${path}/confirm-arrival`,"POST",{status,revision:expected,confirm:true},attendanceRowDetail);
+        if(updated.row.id!==id||updated.sheetId!==sheetId||updated.row.status!==status||!updated.row.confirmedArrivalAt)
+          throw new ApiResponseError(422,"unavailable","error.unavailable");
+        changed(updated.row);
+        setMessage({text:text.recorded,error:false});
+        setRefresh(count=>count+1);
+      }catch(error){
+        const stale=error instanceof ApiResponseError&&error.code==="stale_revision";
+        setMessage({text:stale?text.changed:error instanceof ApiResponseError
+          ?localizedError(locale,error.messageKey):common["error.unavailable"],error:true});
+        if(error instanceof ApiResponseError&&[401,403,404,409].includes(error.status))setRefresh(count=>count+1);
+      }finally{pin.current=false;setPending(false);setReview(undefined);}
+    });
   }
 
-  if(!open)return <button className="plain-button" type="button" onClick={()=>setOpen(true)}>{text.details}</button>;
-  return <section className="auth-card auth-form">
-    <button type="button" className="plain-button" disabled={pending} onClick={close}>{common.close}</button>
-    <TimetableRead locale={locale} result={details} shape="detail">{({row,excuseReason})=><>
-      {(excuseReason||row.locked)&&<NativeSurface>
-        {excuseReason?<><h4>{text.reason}</h4><p><bdi>{excuseReason}</bdi></p></>:<p>{text.protected}</p>}
+  if(!open)return canOpen?<NativeButton disabled={!authority||inheritedBusy} onClick={event=>{
+    openedFrom.current=event.currentTarget;setOpen(true);
+  }}>{text.details}</NativeButton>:null;
+  return <section className="attendance-row-detail auth-form">
+    <h4 ref={heading} tabIndex={-1}>{text.details}</h4>
+    <NativeButton disabled={pending} onClick={close}>{common.close}</NativeButton>
+    {message&&<p role={message.error?"alert":"status"}>{message.text}</p>}
+    {!authority&&!pending&&<p role="status">{common.loading}</p>}
+    {authority&&<TimetableRead locale={locale} result={details} shape="detail" showRefresh>{({row,excuseReason})=><>
+      {(authority&&current&&(excuseReason||row.locked))&&<NativeSurface>
+        {excuseReason?<><h5>{text.reason}</h5><p><bdi>{excuseReason}</bdi></p></>:<p>{text.protected}</p>}
       </NativeSurface>}
       {markable&&!row.confirmedArrivalAt&&<>
-        {picked&&<ActiveTask/>}
-        <fieldset disabled={pending}>
+        {(picked||pending)&&<ActiveTask/>}
+        {current&&row.revision!==revision?<p role="alert">{text.changed}</p>:null}
+        <fieldset disabled={pending||inheritedBusy||!current||row.revision!==revision}>
           <legend>{text.arrival}</legend>
-          {(["present","late"] as const).map((status)=><NativeChoiceRow key={status} kind="radio" name={`arrival-${id}`} checked={picked===status}
+          {(["present","late"] as const).map(status=><NativeChoiceRow key={status} kind="radio" name={`arrival-${id}`} checked={picked===status}
             onChange={()=>{setPicked(status);setReview(undefined);}}>{text[status]}</NativeChoiceRow>)}
         </fieldset>
-        {picked&&review!==row.revision&&<button type="button" className="plain-button" disabled={pending}
-          onClick={()=>setReview(row.revision)}>{text.arrival}</button>}
+        {picked&&review!==row.revision&&<NativeButton disabled={pending||inheritedBusy||!current||row.revision!==revision}
+          onClick={()=>setReview(row.revision)}>{text.arrival}</NativeButton>}
         {picked&&review===row.revision&&<NativeButton variant="primary" busy={pending} busyLabel={common.pending}
-          onClick={()=>void submit(picked,review)}>{text.confirm}</NativeButton>}
+          disabled={!current||row.revision!==revision||inheritedBusy} onClick={()=>void submit(picked,review)}>{text.confirm}</NativeButton>}
       </>}
       {row.confirmedArrivalAt&&<p>{text.recorded}</p>}
-      {message&&<p role={message.error?"alert":"status"}>{message.text}</p>}
-    </>}</TimetableRead>
+    </>}</TimetableRead>}
   </section>;
 }

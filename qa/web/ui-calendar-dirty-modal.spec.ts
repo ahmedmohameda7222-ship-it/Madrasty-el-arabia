@@ -38,9 +38,11 @@ test("UI-T04-04 exact Calendar weekdays modal cancel keeps stage and focus witho
     await expect(sunday).toHaveAttribute("aria-pressed","false");
     await expect(sunday).toBeFocused();
     await page.keyboard.press("Escape");
-    const prompt=dialog.getByRole("group",{name:"Nicht gespeicherte Änderungen verwerfen?"});
+    const prompt=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     await expect(prompt).toBeVisible();
-    await prompt.getByRole("button",{name:"Zurück",exact:true}).click();
+    const keep=prompt.getByRole("button",{name:"Zurück",exact:true});
+    await expect(keep).toBeFocused();
+    await keep.click();
     await expect(prompt).toHaveCount(0);
     await expect(sunday).toHaveAttribute("aria-pressed","false");
     await mkdir("qa-artifacts/ui-after",{recursive:true});

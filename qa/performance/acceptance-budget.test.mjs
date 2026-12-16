@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {runInNewContext} from "node:vm";
 import { assessLatency } from "./acceptance-budget.mjs";
 
 test("nearest-rank P95 requires 20 independent observations",()=>{
@@ -24,6 +25,53 @@ test("Guardian More readiness measures the real embedded preferences, not anothe
   assert.equal(primarySelector("guardian","more"),'.reference-preferences .reference-preference-form select[name="theme"]');
   assert.equal(primarySelector("admin","more"),".more-row");
   assert.equal(primarySelector("teacher","more"),".more-row");
+});
+
+test("navigation readiness recognizes only the committed implicit child canonicalization",async()=>{
+  const {installNavigationProbe}=await import("./navigation-probe.mjs");
+  const origin="https://qa.example",children="/ar/school/children";
+  const child="1d5cdab3-8825-4db4-b78a-c2a3dfe2a9fa",other="2d5cdab3-8825-4db4-b78a-c2a3dfe2a9fa";
+  function fixture({target,current,anchor=current,isActive=true,blocked=false}){
+    let frame,start,href=target,tick=0;
+    const visible={getClientRects:()=>[1]};
+    const main={...visible,querySelectorAll:()=>[visible],querySelector:()=>blocked?{}:null};
+    const link={
+      getAttribute:name=>name==="href"?href:isActive?"page":null,
+      querySelector:()=>null,addEventListener:(_name,fn)=>{start=fn;},removeEventListener:()=>{},
+    };
+    const root={querySelectorAll:()=>[link],querySelector:()=>main};
+    const window={},context={
+      window,URL,location:new URL(origin+"/ar/school/home"),
+      document:{querySelector:()=>root},performance:{now:()=>++tick},getComputedStyle:()=>({visibility:"visible"}),
+      requestAnimationFrame:fn=>{frame=fn;return tick;},cancelAnimationFrame:()=>{},
+      MutationObserver:class {observe(){} disconnect(){}},
+    };
+    runInNewContext(`(${installNavigationProbe.toString()})(target,options)`,{
+      ...context,target:link,options:{primarySelector:".guardian-child-panel a"},
+    });
+    start();
+    function destination(path,linkPath=path){
+      context.location.href=new URL(path,origin).href;href=linkPath;
+      frame();frame();
+    }
+    destination(current,anchor);
+    return {probe:window.qaNavProbe,destination};
+  }
+  const exact=fixture({target:children,current:children+"?child="+child});
+  assert.equal(exact.probe.readyFrames,2);
+  assert.notEqual(exact.probe.routeCommit,null);
+  assert.equal(exact.probe.rollbacks,0);
+  exact.destination("/ar/school/home");
+  assert.equal(exact.probe.readyFrames,0);
+  assert.ok(exact.probe.rollbacks>0);
+  for(const sample of [
+    {target:children+"?child="+other,current:children+"?child="+child},
+    {target:children+"?scope=one",current:children+"?scope=two&child="+child},
+    {target:children,current:children+"?child="+child+"&child="+other},
+    {target:children,current:children+"?child="+child,anchor:children+"?child="+other},
+    {target:children,current:children+"?child="+child,isActive:false},
+    {target:children,current:children+"?child="+child,blocked:true},
+  ])assert.equal(fixture(sample).probe.readyFrames,0,JSON.stringify(sample));
 });
 
 test("critical production journeys require twenty independent passes and no retry credit",async()=>{

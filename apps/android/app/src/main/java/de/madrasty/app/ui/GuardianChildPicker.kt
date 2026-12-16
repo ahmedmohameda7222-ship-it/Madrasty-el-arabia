@@ -29,12 +29,18 @@ internal fun GuardianChildPicker(choices: List<ScopeOption>, selectedId: String?
     GuardianChildPickerContent(choices, selectedId, fallbackTitle, homeHero = false, choose = choose)
 
 @Composable
-internal fun GuardianHomeChildPicker(choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String, choose: (String) -> Unit) =
-    GuardianChildPickerContent(choices, selectedId, fallbackTitle, homeHero = true, choose = choose)
+internal fun GuardianChildPicker(choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String,
+    enabled:Boolean,choose:(String)->Unit) =
+    GuardianChildPickerContent(choices,selectedId,fallbackTitle,homeHero=false,enabled=enabled,choose=choose)
+
+@Composable
+internal fun GuardianHomeChildPicker(choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String,
+    enabled:Boolean=true,choose:(String)->Unit) =
+    GuardianChildPickerContent(choices, selectedId, fallbackTitle, homeHero=true,enabled=enabled,choose=choose)
 
 @Composable
 private fun GuardianChildPickerContent(
-    choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String, homeHero: Boolean, choose: (String) -> Unit,
+    choices: List<ScopeOption>, selectedId: String?, fallbackTitle: String, homeHero: Boolean, enabled:Boolean=true,choose: (String) -> Unit,
 ) {
     val selected = choices.firstOrNull { it.id == selectedId }
     val title = selected?.label ?: fallbackTitle
@@ -42,9 +48,10 @@ private fun GuardianChildPickerContent(
         Text(isolate(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         return
     }
-    var expanded by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
+    LaunchedEffect(enabled){if(!enabled)open=false}
     Box {
-        TextButton(onClick = { expanded = true }, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+        TextButton(onClick = { if(enabled)open=true },enabled=enabled, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
             // A tall zero-inset pill clips first/last glyphs against its curved ends.
             shape = if (homeHero) RoundedCornerShape(8.dp) else ButtonDefaults.textShape,
             contentPadding = if (homeHero) PaddingValues(horizontal = 8.dp, vertical = 6.dp) else PaddingValues(0.dp),
@@ -54,7 +61,7 @@ private fun GuardianChildPickerContent(
                 Text("⌄")
             }
         }
-        if (expanded) PolishScopeSheet(choices, selectedId, onDismiss = { expanded = false }, onSelect = choose)
+        if(open&&enabled)PolishScopeSheet(choices,selectedId,onDismiss={open=false},onSelect={if(enabled)choose(it)})
     }
 }
 

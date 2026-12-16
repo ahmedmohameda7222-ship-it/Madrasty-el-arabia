@@ -27,4 +27,7 @@
     <string name="school_week_5">الجمعة</string>
     <string name="school_week_6">السبت</string>
     <string name="school_week_7">الأحد</string>
+    <string name="school_class_exception">استثناء لفصل معين</string>
+    <string name="school_invalid_date">أدخل تاريخًا صحيحًا ضمن النطاق المطلوب.</string>
+    <string name="school_required_reason">أدخل سبب الاستثناء.</string>
 </resources>

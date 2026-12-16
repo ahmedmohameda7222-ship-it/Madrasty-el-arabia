@@ -5,7 +5,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -63,19 +64,27 @@ internal fun ReleaseVersionGate(model: IdentityViewModel, content: @Composable (
     Column(Modifier.fillMaxSize(),horizontalAlignment=if(mandatory)Alignment.CenterHorizontally else Alignment.Start) {
         val inset = if (mandatory) Modifier.safeDrawingPadding().widthIn(max=420.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp) else Modifier.safeDrawingPadding().padding(horizontal = 12.dp)
         val download={failed=runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.downloadUrl))) }.isFailure}
-        Column(inset, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(inset, verticalArrangement = Arrangement.spacedBy(if(mandatory)12.dp else 4.dp)) {
             Text(
                 stringResource(if (mandatory) R.string.android_upgrade_required else R.string.android_upgrade_available) +
                     " · " + isolate(release.suggestedVersionName),
                 modifier=if(mandatory)Modifier.semantics{heading()} else Modifier,
-                style = MaterialTheme.typography.titleMedium,
+                style = if(mandatory)MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
             )
-            if(mandatory)Button(onClick=download,modifier=Modifier.heightIn(min=50.dp)){
-                Text(stringResource(R.string.android_upgrade_download))
-            }else TextButton(onClick=download,modifier=Modifier.heightIn(min=48.dp)){
+            if(mandatory)SchoolButton(
+                label=stringResource(R.string.android_upgrade_download),
+                onClick=download,
+                modifier=Modifier.fillMaxWidth().heightIn(min=50.dp),
+                variant=SchoolButtonVariant.Primary,
+            )else TextButton(onClick=download,modifier=Modifier.heightIn(min=48.dp)){
                 Text(stringResource(R.string.android_upgrade_download))
             }
-            if (failed) Text(stringResource(R.string.android_upgrade_browser),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+            if (failed) Text(
+                stringResource(R.string.android_upgrade_browser),
+                Modifier.semantics{liveRegion=LiveRegionMode.Polite},
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         if (!mandatory) content()
     }

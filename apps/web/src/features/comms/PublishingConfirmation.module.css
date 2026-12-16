@@ -20,3 +20,7 @@
   margin-block: 0 16px;
   overflow-wrap: anywhere;
 }
+
+:global(.school-shell[data-platform="android"]) .discardConfirmation {
+  border-radius: 28px;
+}

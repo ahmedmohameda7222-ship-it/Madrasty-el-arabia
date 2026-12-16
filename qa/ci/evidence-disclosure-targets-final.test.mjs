@@ -19,16 +19,25 @@ test('exact source matrix covers the existing disclosures with no invented More'
 test('bilingual Invoice History witness binds six exact opens, no writes and the original crops',()=>{
   const source=disclosureSources().find(row=>row.key==='invoice-history-disclosure-android');
   const captures=source.screenshots.map((path,index)=>({path,sha256:String(index).repeat(64)}));
+  const disclosure=(locale,open)=>({nativeOpen:open,nativeSummary:true,
+    accessibleName:locale==='ar'?'حركات كشف الحساب':'Buchungsvorgänge',chromiumExpanded:open});
   const baseline={caseId:'UI-T02-03',scope:'F15 Guardian web invoice HISTORY only',adapter:'android',requests:6,writes:[],captures,
     samples:['de','ar'].flatMap(locale=>['label','center','keyboard'].map(input=>({
       locale,input,width:324,height:56,labelAndCenterDistinct:true,oneToggle:true,authorizedSameInvoice:true,hiddenSibling:true,
-      callerUnchanged:true,initialExpanded:'false',openExpanded:'true',normalizedCollapsedButton:true,normalizedExpandedButton:true,
+      callerUnchanged:true,collapsed:disclosure(locale,false),expanded:disclosure(locale,true),
     })))};
   exactInvoiceDisclosureWitness(source,baseline,captures);
   assert.throws(()=>exactInvoiceDisclosureWitness(source,{...baseline,requests:7},captures));
   assert.throws(()=>exactInvoiceDisclosureWitness(source,{...baseline,writes:['PUT']},captures));
   assert.throws(()=>exactInvoiceDisclosureWitness(source,{...baseline,samples:baseline.samples.map(x=>({...x,height:55}))},captures),/hit rectangle/);
   assert.throws(()=>exactInvoiceDisclosureWitness(source,baseline,captures.toReversed()),/runtime witness/);
+  assert.throws(()=>exactInvoiceDisclosureWitness(source,{...baseline,samples:baseline.samples.map(x=>({...x,expanded:{...x.expanded,chromiumExpanded:false}}))},captures));
+  const safari=disclosureSources().find(row=>row.key==='invoice-history-disclosure-ios');
+  const safariCaptures=safari.screenshots.map((path,index)=>({path,sha256:String(index).repeat(64)}));
+  const safariWitness={...baseline,adapter:'ios',captures:safariCaptures,samples:baseline.samples.map(x=>({...x,
+    collapsed:{...x.collapsed,chromiumExpanded:null},expanded:{...x.expanded,chromiumExpanded:null}}))};
+  exactInvoiceDisclosureWitness(safari,safariWitness,safariCaptures);
+  assert.throws(()=>exactInvoiceDisclosureWitness(safari,{...safariWitness,samples:safariWitness.samples.map(x=>({...x,expanded:{...x.expanded,nativeSummary:false}}))},safariCaptures));
 });
 test('Native Invoice requires its exact signed route/no-write observation and selected method',()=>{
   const source=disclosureSources().find(row=>row.key==='native-invoice-320');

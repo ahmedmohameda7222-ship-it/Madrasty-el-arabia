@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
 import {monitorNavigation,monitorAttendanceRows,monitorDefaultYear} from '../../apps/web/src/features/school/monitor-context.ts';
 
 test('monitor navigation preserves the requested attendance day without carrying stale student or return-class context',()=>{
@@ -21,4 +23,29 @@ test('attendance deep link chooses the year containing its requested date before
   assert.equal(monitorDefaultYear(years,'2026-08-31')?.id,'old');
   assert.equal(monitorDefaultYear(years,'2026-09-01')?.id,'active');
   assert.equal(monitorDefaultYear(years,undefined)?.id,'active');
+});
+
+
+// Keep the implementation in the original screen owner, separate from frozen AX-026.
+const owner=readFileSync(new URL('../../apps/web/src/features/school/AdminClassMonitor.tsx',import.meta.url),'utf8');
+const start=owner.indexOf("function monitorClearAttendanceDate(");
+const end=owner.indexOf("const readMonitorPanel",start);
+assert.ok(start>=0&&end>start);
+const {monitorClearAttendanceDate,monitorUserHistoryState}=new Function(
+  stripTypeScriptTypes(owner.slice(start,end))+"\nreturn {monitorClearAttendanceDate,monitorUserHistoryState};",
+)();
+
+test('clear attendance day keeps the active tab and exact class, year and existing caller metadata',()=>{
+  const before=new URLSearchParams('year=year-1&class=class-1&date=2026-11-22&monitorCaller=classes');
+  const after=monitorClearAttendanceDate(before,'attendance');
+  assert.equal(after.toString(),'year=year-1&class=class-1&monitorCaller=classes&panel=attendance');
+  assert.equal(before.get('date'),'2026-11-22');
+  assert.equal(monitorClearAttendanceDate(new URLSearchParams('date=2026-11-22')).toString(),'');
+});
+
+test('monitor user query replacement keeps app history state without compiler-private router markers',()=>{
+  const before={__NA:true,_N:true,__PRIVATE_NEXTJS_INTERNALS_TREE:{old:true},monitorListClass:'c1',monitorPupil:'p1',existing:{top:12}};
+  assert.deepEqual(monitorUserHistoryState(before),{monitorListClass:'c1',monitorPupil:'p1',existing:{top:12}});
+  assert.equal(before.__NA,true);
+  assert.equal(monitorUserHistoryState(null),null);
 });

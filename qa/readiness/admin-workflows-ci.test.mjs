@@ -62,13 +62,25 @@ test("populated report acceptance uses its own seeded fixture and exact candidat
 test("parent report year control has an explicit accessible name and full touch target",()=>{
  const page=readFileSync("apps/web/src/features/academics/AcademicReport.tsx","utf8");
  const css=readFileSync("apps/web/src/app/native-polish.css","utf8");
- assert.match(page,/select[^>]*aria-label=\{ar\?"السنة الدراسية":"Schuljahr"\}/);
+ const select=readFileSync("apps/web/src/ui/NativeControls.tsx","utf8");
+ const base=readFileSync("apps/web/src/app/school.css","utf8");
+ assert.match(page,/<label className="reference-report-row">\{ar\?"السنة الدراسية":"Schuljahr"\}<NativeScopeSelect className="report-year-select"[\s\S]*?<\/NativeScopeSelect><\/label>/);
+ assert.match(select,/function NativeScopeSelect[\s\S]*?return <select \{\.\.\.props\}/);
  assert.match(css,/\.report-year-select\s*\{[^}]*min-height:\s*44px/);
+ assert.match(base,/\.school-shell\[data-platform="android"\] select\.native-scope-select[^{}]*\{min-block-size:56px\}/);
 });
 test("native reference secondary text retains 4.5:1 contrast on all light surfaces",()=>{
  const css=readFileSync("apps/web/src/app/native-polish.css","utf8");
  const body=css.match(/\.school-shell\[data-platform="ios"\]\s*\{([^}]+)\}/)[1];
- const col=key=>body.match(new RegExp("--"+key+":\\s*(#[a-f0-9]{6})"))[1];
+ const root=css.match(/(?:^|\n):root \{([^}]*--ios-canvas:[^}]+)\}/)?.[1];
+ assert.ok(root,"actual light iOS token owner");
+ const col=key=>{
+  const alias=body.match(new RegExp("--"+key+":\\s*var\\(--(ios-[a-z]+)\\)"))?.[1];
+  assert.ok(alias,`iOS ${key} maps to a named token`);
+  const hex=root.match(new RegExp("--"+alias+":\\s*(#[a-f0-9]{6})"))?.[1];
+  assert.ok(hex,`resolved color for ${alias}`);
+  return hex;
+ };
  const lum=hex=>hex.slice(1).match(/../g).map(c=>parseInt(c,16)/255).map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4).reduce((s,c,i)=>s+c*[.2126,.7152,.0722][i],0);
  for(const bg of [col("canvas"),col("inset"),"#ffffff"])assert.ok((lum(bg)+.05)/(lum(col("muted"))+.05)>=4.5);
 });
@@ -90,7 +102,8 @@ test("dual-role workspace switch stays in the header",()=>{
  const shell=readFileSync("apps/web/src/ui/Shell.tsx","utf8");
  const native=readFileSync("apps/android/app/src/main/java/de/madrasty/app/ui/SchoolShell.kt","utf8");
  assert.match(shell,/<SchoolHeader[^\n]*roleAction=\{roleAction\}/);
- assert.match(shell,/<dialog[^>]+account-actions[\s\S]*?\{roleAction\}[\s\S]*?<\/dialog>/);
+ assert.match(shell,/<NativeOverlay[^>]+account-actions[\s\S]*?\{roleAction\?\.\(closeAccount\)\}[\s\S]*?<\/NativeOverlay>/);
+ assert.match(shell,/aria-haspopup="dialog" aria-expanded=\{accountOpen\}/);
  assert.doesNotMatch(shell,/<nav[\s\S]*?className="account-role-action"/);
  assert.match(native,/val headerActions:[\s\S]*?workspace-role-switch[\s\S]*?actions = headerActions/);
  assert.doesNotMatch(native,/NavigationBarItem[^\n]*workspace-role-switch/);
@@ -287,7 +300,11 @@ test("offline reconciliation and installed service worker have independent brows
  const source=readFileSync("qa/web/attendance-offline.spec.ts","utf8");
  assert.match(source,/test\.describe\("live attendance reconciliation",/);
  assert.match(source,/test\.use\(\{serviceWorkers:"block"\}\)/);
- assert.match(source,/waitForEvent\("requestfailed",[^;\n]+timeout:15_000/);
+ assert.match(source,/page\.routeWebSocket\([^\n]+webpack-hmr/);
+ assert.match(source,/page\.on\("request",observeFocusRead\)[\s\S]*?dispatchEvent\(new Event\("focus"\)\)[\s\S]*?page\.off\("request",observeFocusRead\)/);
+ assert.match(source,/expect\(triggeredReads,"dirty offline draft blocks automatic focus refresh"\)\.toHaveLength\(0\)/);
+ assert.match(source,/await context\.setOffline\(false\);[\s\S]*?await expect\.poll[\s\S]*?\.toBe\("present"\)/);
+ assert.match(source,/toBe\("absent_excused"\)/);
  assert.match(source,/installed service worker separates Home/);
  assert.match(source,/navigator\.serviceWorker\.controller/);
 });

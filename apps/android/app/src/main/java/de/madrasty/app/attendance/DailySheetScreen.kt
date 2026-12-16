@@ -1,5 +1,21 @@
 package de.madrasty.app.attendance
 
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalWindowInfo
+import java.text.NumberFormat
+import java.util.Locale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import de.madrasty.app.ui.SkeletonShape
+import java.time.Instant
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.window.DialogProperties
 import de.madrasty.app.ui.ActiveTask
@@ -16,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,7 +58,6 @@ import de.madrasty.app.R
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.identity.loadAccountSurface
-import de.madrasty.app.school.Field
 import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.classLabel
 import de.madrasty.app.school.schoolCommand
@@ -73,97 +89,149 @@ private val conflictLabels = mapOf(
     "arrival_confirmed" to R.string.attendance_arrival,"outside_roster" to R.string.attendance_outside,
 )
 
-private data class Confirmation(val approval:Boolean,val rows:JSONArray,val approvalRevision:Int?=null)
+private data class Confirmation(val approval:Boolean,val sheetId:String,val rows:JSONArray,val approvalRevision:Int?=null)
+private data class DailyScopeEdit(val dirty:Boolean=false,val busy:Boolean=false,val unsafe:Boolean=false,val recover:Boolean=false)
+private data class DailyRead(val refresh:Int,val retry:Int,val network:Int)
+
+private fun dailyCatalogMatches(value:JSONObject, day:String):Boolean {
+    val date=value.optString("date")
+    val rows=value.optJSONArray("classes")?:return false
+    val ids=List(rows.length()){rows.optJSONObject(it)?.optString("id").orEmpty()}
+    return timetableDate(date)&&(day.isEmpty()||day==date)&&ids.all{it.isNotBlank()}&&ids.toSet().size==ids.size
+}
+
+private fun dailyRosterMatches(value:JSONObject,classId:String,day:String):Boolean {
+    val rows=value.optJSONArray("rows")?:return false
+    val ids=List(rows.length()){rows.optJSONObject(it)?.optString("id").orEmpty()}
+    return value.optJSONObject("classroom")?.optString("id")==classId&&value.optString("schoolDate")==day&&
+        value.optString("state") in setOf("open","approved","unstarted")&&
+        (value.optString("state")=="unstarted"||value.optString("id").isNotBlank())&&
+        ids.all{it.isNotBlank()}&&ids.toSet().size==ids.size
+}
+
+private fun dailyReviewIsCurrent(review:Confirmation,sheet:JSONObject,rows:List<JSONObject>,drafts:Set<String>):Boolean {
+    if(review.sheetId!=sheet.optString("id")||sheet.optString("state")!="open"||!sheet.optBoolean("teachingDay"))return false
+    val expected=review.rows.tableRows()
+    if(expected.map{it.getString("rowId")}.toSet().size!=expected.size)return false
+    if(review.approval&&(!sheet.optBoolean("canApprove")||review.approvalRevision!=sheet.optInt("approvalRevision")||
+            drafts.isNotEmpty()||expected.size!=rows.size))return false
+    if(!review.approval&&(!sheet.optBoolean("canMark")||expected.isEmpty()))return false
+    return expected.all{ old->
+        val rowId=old.getString("rowId")
+        val row=rows.firstOrNull{it.getString("id")==rowId}?:return@all false
+        row.getInt("revision")==old.getInt("revision")&&if(review.approval)row.status()!=null
+        else row.status()==null&&row.isNull("confirmedArrivalAt")&&rowId !in drafts
+    }
+}
 
 @Composable
-fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},reselection:Int=0,openHistory:(String?,String?)->Unit) {
+fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},reselection:Int=0,onHistoryContext:(String?,String?)->Unit={_,_->},openHistory:(String?,String?)->Unit) {
+    val actor=model.session?.actor ?: return
+    if(actor.persona!=Persona.Teacher)return
     val language=if (LocalConfiguration.current.locales[0].language=="de") "de" else "ar"
-    var chosen by remember(initialClass) { mutableStateOf(initialClass.orEmpty()) }
-    var day by remember(initialDate) { mutableStateOf(initialDate.orEmpty()) }
-    var input by remember(initialDate) { mutableStateOf(initialDate.orEmpty()) }
-    var refresh by remember { mutableStateOf(0) }
-    var retry by remember(day) { mutableStateOf(0) }
-    var classes by remember(day) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
+    var chosen by remember(actor,initialClass) { mutableStateOf(initialClass.orEmpty()) }
+    var day by remember(actor,initialDate) { mutableStateOf(initialDate?.takeIf(::timetableDate).orEmpty()) }
+    var input by remember(actor,initialDate) { mutableStateOf(initialDate?.takeIf(::timetableDate).orEmpty()) }
+    var edit by remember(actor,chosen,day) { mutableStateOf(DailyScopeEdit()) }
+    var proposed by remember(actor,chosen,day) { mutableStateOf<(() -> Unit)?>(null) }
+    var previouslyAuthorized by remember(actor,chosen,day) { mutableStateOf<String?>(null) }
+    var refresh by remember(actor) { mutableStateOf(0) }
+    var retry by remember(actor,day) { mutableStateOf(0) }
+    var observedNetwork by remember(actor) { mutableStateOf(model.attendanceNetworkRevision) }
+    var classes by remember(actor,day) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
+    var confirmedAt by remember(actor,day) { mutableStateOf<String?>(null) }
+    var catalogLease by remember(actor,day) { mutableStateOf<DailyRead?>(null) }
+    val currentCatalog=DailyRead(refresh,retry,observedNetwork)
+    val catalogReady=classes is AsyncState.Ready&&catalogLease==currentCatalog
+    fun guardedRefresh(force:Boolean=false) {
+        if(force || !edit.dirty && !edit.busy)refresh++
+    }
+    fun requestScope(action:()->Unit) {
+        if(edit.busy)return
+        if(edit.dirty)proposed=action else action()
+    }
+    val resume by rememberUpdatedState(newValue={guardedRefresh(!edit.busy&&edit.recover)})
     val lifecycle=LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) {
-        val observer=LifecycleEventObserver { _,event -> if (event==Lifecycle.Event.ON_RESUME) refresh++ }
+    DisposableEffect(lifecycle,actor) {
+        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_RESUME)resume() }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(day,refresh,retry,model.attendanceNetworkRevision) {
-        val path="/attendance/classes" + if (day.isNotEmpty()) "?date=$day" else ""
-        classes=loadAccountSurface({retry++}) {model.timetableObject(path)}
+    LaunchedEffect(model.attendanceNetworkRevision,edit.busy,edit.recover) {
+        if(observedNetwork!=model.attendanceNetworkRevision&&!edit.busy&&(!edit.dirty||edit.recover))
+            observedNetwork=model.attendanceNetworkRevision
     }
-    val known=(classes as? AsyncState.Ready)?.content?.getString("date")
-    val polished = model.session?.actor?.persona == Persona.Teacher
-    val viewportScroll = rememberScrollState()
+    LaunchedEffect(actor,day,currentCatalog) {
+        val previous=(classes as? AsyncState.WithContent)?.content
+        classes=if(previous!=null)AsyncState.Refreshing(previous,confirmedAt) else AsyncState.InitialLoading(SkeletonShape.Roster)
+        val path="/attendance/classes" + if (day.isNotEmpty()) "?date=$day" else ""
+        classes=when(val read=loadAccountSurface({retry++}) {model.timetableObject(path)}) {
+            is AsyncState.Ready -> if(dailyCatalogMatches(read.content,day)){
+                catalogLease=currentCatalog;confirmedAt=Instant.now().toString();read
+            }else AsyncState.Forbidden()
+            is AsyncState.Error -> if(previous!=null&&confirmedAt!=null)AsyncState.Stale(previous,confirmedAt.orEmpty()){retry++} else read
+            else -> read
+        }
+    }
+    val snapshot=(classes as? AsyncState.WithContent)?.content
+    val known=snapshot?.getString("date")
+    val authorized=snapshot?.getJSONArray("classes")?.tableRows()?.any { it.getString("id")==chosen }==true
+    SideEffect { if(catalogReady&&authorized&&known!=null)previouslyAuthorized=known }
+    val denied=classes is AsyncState.Forbidden||catalogReady&&!authorized&&previouslyAuthorized==known
+    // Keep only an already established exact scope mounted long enough to purge its revoked cache.
+    val shownDay=if(authorized)known else previouslyAuthorized?.takeIf{denied}
+    fun moveToHistory(classId:String?,rowId:String?,schoolDay:String?) {
+        onHistoryContext(classId,schoolDay)
+        openHistory(classId,rowId)
+    }
+    val viewportScroll=rememberScrollState()
     var handledReselection by remember { mutableStateOf(reselection) }
     LaunchedEffect(reselection) {
-        if (handledReselection != reselection) {
-            handledReselection = reselection
+        if(handledReselection!=reselection) {
+            handledReselection=reselection
             viewportScroll.scrollTo(0)
         }
     }
-    val controls: @Composable () -> Unit = {
-        if (polished) {
-            PolishDateField(R.string.attendance_date, input) { input = it }
-            Button(enabled = timetableDate(input) && input != day, onClick = { day = input }) {
-                Text(stringResource(R.string.attendance_day_action))
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = openOffline) { Text(stringResource(R.string.drafts_on_device)) }
-                TextButton(onClick = { openHistory(chosen.ifEmpty { null }, null) }) { Text(stringResource(R.string.history_title)) }
-            }
-        } else {
-            TextButton(onClick=openOffline){Text(stringResource(R.string.drafts_on_device))}
-            TextButton(onClick={openHistory(chosen.ifEmpty{null},null)}){Text(stringResource(R.string.history_title))}
-            Field(R.string.attendance_date,input) { input=it.take(10) }
-            TextButton(enabled=timetableDate(input)&&input!=day,onClick={day=input}) { Text(stringResource(R.string.attendance_day_action)) }
+    val controls:@Composable ()->Unit={
+        PolishDateField(R.string.attendance_date,input) { if(!edit.busy)input=it }
+        Button(enabled=timetableDate(input)&&input!=day&&!edit.busy,onClick={
+            val next=input;requestScope {day=next}
+        }) { Text(stringResource(R.string.attendance_day_action)) }
+        if(day.isNotEmpty())TextButton(enabled=!edit.busy,onClick={requestScope {day="";input=""}}) {
+            Text(stringResource(R.string.timetable_current))
         }
-        if (day.isNotEmpty()) TextButton(onClick={day="";input=""}) { Text(stringResource(R.string.timetable_current)) }
-        if (known != null) Text(isolate(known))
-        AsyncSurface(classes) { collection ->
-            val date=collection.getString("date")
+        if(known!=null)Text(isolate(known))
+        AsyncSurface(classes,SkeletonShape.Roster) { collection->
             val options=collection.getJSONArray("classes").tableRows()
-            if (options.isEmpty()) Text(stringResource(R.string.empty))
-            else Text(stringResource(R.string.choose_class))
-            if (polished) {
-                if (options.isNotEmpty()) {
-                    options.find { it.getString("id") == chosen }?.let {
-                        Text(classLabel(it, language), style = MaterialTheme.typography.titleMedium)
-                    }
-                    PolishScopeSelector(options.map { ScopeOption(it.getString("id"), classLabel(it, language)) }, chosen) {
-                        chosen = it
-                    }
+            if(options.isEmpty())AsyncSurface<Nothing>(AsyncState.Empty()){}
+            else {
+                Text(stringResource(R.string.choose_class),Modifier.semantics { heading() })
+                options.find{it.getString("id")==chosen}?.let {
+                    Text(classLabel(it,language),style=MaterialTheme.typography.titleMedium)
                 }
-            } else {
-                options.forEach { row ->
-                    val id=row.getString("id")
-                    FilterChip(chosen==id,onClick={chosen=id},label={Text(classLabel(row,language))})
+                if(catalogReady&&!edit.busy)PolishScopeSelector(options.map { ScopeOption(it.getString("id"),classLabel(it,language)) },chosen){
+                    if(it!=chosen)requestScope {chosen=it}
                 }
-            }
-            if (!polished && options.any { it.getString("id")==chosen }) key(chosen,date) {
-                ActiveSheet(model,chosen,date,language,refresh,{row->openHistory(chosen,row)}) {refresh++}
             }
         }
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            TextButton(enabled=!edit.busy,onClick={requestScope(openOffline)}) {Text(stringResource(R.string.drafts_on_device))}
+            TextButton(enabled=!edit.busy,onClick={requestScope {
+                moveToHistory(chosen.takeIf{authorized&&catalogReady},null,known?.takeIf{catalogReady}?:day.takeIf(::timetableDate))
+            }}) {Text(stringResource(R.string.history_title))}
+        }
     }
-    if (!polished) {
-        controls()
-        return
-    }
-
-    val canOpenSheet = (classes as? AsyncState.Ready)?.content
-        ?.getJSONArray("classes")?.tableRows()?.any { it.getString("id") == chosen } == true
-    if (known != null && canOpenSheet) {
-        key(chosen, known) {
-            ActiveSheet(model, chosen, known, language, refresh, { row -> openHistory(chosen, row) }, controls, viewportScroll) {
-                refresh++
-            }
+    if(shownDay!=null&&chosen.isNotEmpty()) {
+        key(actor,chosen,shownDay) {
+            ActiveSheet(model,chosen,shownDay,language,refresh,observedNetwork,catalogReady&&authorized,denied,
+                {row->requestScope{moveToHistory(chosen,row,shownDay)}},controls,viewportScroll,
+                onEdit={edit=it},reload=::guardedRefresh)
         }
     } else {
-        Column(Modifier.fillMaxSize().verticalScroll(viewportScroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            controls()
-        }
+        Column(Modifier.fillMaxSize().verticalScroll(viewportScroll),verticalArrangement=Arrangement.spacedBy(8.dp)) {controls()}
+    }
+    proposed?.let{action->
+        AttendanceScopeDialog(edit.unsafe,{proposed=null},{proposed=null;action()})
     }
 }
 
@@ -175,10 +243,14 @@ private fun ActiveSheet(
     day: String,
     language: String,
     refresh: Int,
+    network:Int,
+    catalogReady:Boolean,
+    catalogDenied:Boolean,
     openHistory: (String) -> Unit,
     viewportHeader: (@Composable () -> Unit)? = null,
     viewportScroll: ScrollState? = null,
-    reload: () -> Unit,
+    onEdit:(DailyScopeEdit)->Unit,
+    reload:(Boolean)->Unit,
 ) {
     val path="/attendance/classes/$classId/days/$day"
     val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
@@ -194,21 +266,55 @@ private fun ActiveSheet(
     var sheet by remember(path) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     var patches by remember(path) { mutableStateOf(emptyMap<String,JSONObject>()) }
     var retry by remember(path) { mutableStateOf(0) }
+    var confirmedAt by remember(path) { mutableStateOf<String?>(null) }
+    var sheetLease by remember(path) { mutableStateOf<DailyRead?>(null) }
+    val currentSheet=DailyRead(refresh,retry,network)
+    val denied=catalogDenied||sheet is AsyncState.Forbidden
+    val authoritative=catalogReady&&!denied&&sheet is AsyncState.Ready&&sheetLease==currentSheet
+    val latestAuthority by rememberUpdatedState(authoritative)
+    val latestEdit by rememberUpdatedState(onEdit)
+    val heading=remember(path){FocusRequester()}
+    val bulkOpener=remember(path){FocusRequester()}
+    val approvalOpener=remember(path){FocusRequester()}
+    var restoreReviewFocus by remember(path){mutableStateOf<Boolean?>(null)}
+    val windowFocused=LocalWindowInfo.current.isWindowFocused
+    val number=remember(language){NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))}
+    var saving by remember(path){mutableStateOf(false)}
+    var reviewFocused by remember(path){mutableStateOf(false)}
+    var bulkFocused by remember(path){mutableStateOf(false)}
+    var approvalFocused by remember(path){mutableStateOf(false)}
+    var offlinePending by remember(path){mutableStateOf(false)}
+    var offlineFailed by remember(path){mutableStateOf(false)}
+    val recovering=!denied&&local.cached!=null&&(local.cached?.optBoolean("sync")==true||!authoritative&&(sheet is AsyncState.Error||sheet is AsyncState.Stale))
+    SideEffect { latestEdit(DailyScopeEdit(drafts.isNotEmpty(),busy||offlinePending,local.failed||offlineFailed,recovering)) }
+    LaunchedEffect(restoreReviewFocus,windowFocused,denied) {
+        val approval=restoreReviewFocus?:return@LaunchedEffect
+        if(!windowFocused)return@LaunchedEffect
+        withFrameNanos{}
+        restoreReviewFocus=null
+        val focus=if(approval)approvalOpener else bulkOpener
+        if(!runCatching{focus.requestFocus()}.getOrDefault(false))runCatching{heading.requestFocus()}
+    }
+    fun closeReview(){
+        if(reviewFocused)restoreReviewFocus=confirmation?.approval
+        reviewFocused=false
+        confirmation=null
+    }
     fun patch(rows:List<JSONObject>){
-        val known=(sheet as? AsyncState.Ready)?.content?.getJSONArray("rows")?.tableRows()?.map{it.getString("id")}?.toSet()
-        if(known==null||rows.any{it.getString("id") !in known}){reload();return}
+        val known=(sheet as? AsyncState.WithContent)?.content?.getJSONArray("rows")?.tableRows()?.map{it.getString("id")}?.toSet()
+        if(known==null||rows.any{it.getString("id") !in known}){reload(false);return}
         val updates=rows.filter{(patches[it.getString("id")]?.getInt("revision")?:0)<it.getInt("revision")}
         patches=patches+updates.associateBy{it.getString("id")}
     }
-    val openSheet=(sheet as? AsyncState.Ready)?.content?.takeIf{it.getString("state")=="open"}
+    val openSheet=(sheet as? AsyncState.WithContent)?.content?.takeIf{it.getString("state")=="open"&&!denied}
     val editTask=openSheet?.optBoolean("canMark")==true
     if(editTask||busy||confirmation!=null||drafts.isNotEmpty()){
         ActiveTask(preventBack=busy||drafts.isNotEmpty())
     }
     val opened=openSheet?.getString("id")
-    WatchAttendance(model,path,opened,::patch,reload)
-    LaunchedEffect(sheet is AsyncState.Forbidden) {
-        if (sheet is AsyncState.Forbidden) { local.purge();patches=emptyMap();conflicts=emptyMap();confirmation=null }
+    WatchAttendance(model,path,opened,::patch,{reload(false)})
+    LaunchedEffect(denied,local.ready) {
+        if(denied&&local.ready){local.purge();patches=emptyMap();conflicts=emptyMap();closeReview()}
     }
     fun discard(id:String) { coroutine.launch{local.edit{it-id}};conflicts=conflicts-id }
     fun select(row:JSONObject,status:String?) {
@@ -219,14 +325,15 @@ private fun ActiveSheet(
             conflicts=conflicts-id
         }
     }
-    suspend fun submit(action:suspend ()->Unit) {
-        if (busy) return
-        busy=true
+    suspend fun submit(save:Boolean=false,action:suspend ()->Unit) {
+        if (busy||!latestAuthority) return
+        busy=true;saving=save
+        latestEdit(DailyScopeEdit(drafts.isNotEmpty(),true,local.failed))
         feedback=null
         try { action() }
         catch (error:CancellationException) { throw error }
         catch (error:HttpFailure) {
-            if (error.status in listOf(401,403,404,409)) reload()
+            if (error.status in listOf(401,403,404,409)) reload(true)
             feedback=AttendanceFeedback(when(error.code){
                 "closed_day" -> R.string.attendance_closed
                 "attendance_incomplete" -> R.string.attendance_incomplete
@@ -235,7 +342,7 @@ private fun ActiveSheet(
             })
         }
         catch (_:Exception) { feedback=AttendanceFeedback(R.string.generic_error) }
-        finally {confirmation=null;busy=false}
+        finally {closeReview();busy=false;saving=false;latestEdit(DailyScopeEdit(local.drafts.isNotEmpty(),false,local.failed,recovering))}
     }
     fun apply(response:JSONObject){
         conflicts=response.getJSONArray("conflicts").tableRows().associate{it.getString("rowId") to it.getString("reason")}
@@ -245,44 +352,65 @@ private fun ActiveSheet(
             locked>0->AttendanceFeedback(R.string.attendance_skipped,locked)
             else->AttendanceFeedback(R.string.saved)
         }
-        reload()
+        reload(true)
     }
 
-    LaunchedEffect(path,refresh,retry,local.ready,model.attendanceNetworkRevision){
-        if(!local.ready)return@LaunchedEffect
+    LaunchedEffect(path,currentSheet,local.ready,catalogDenied) {
+        if(!local.ready||catalogDenied)return@LaunchedEffect
+        val previous=(sheet as? AsyncState.WithContent)?.content
+        sheet=if(previous!=null)AsyncState.Refreshing(previous,confirmedAt) else AsyncState.InitialLoading(SkeletonShape.Roster)
         val read=loadAccountSurface({retry++}) {model.timetableObject(path)}
-        sheet=read
-        if(read is AsyncState.Ready){
-            local.baseline(read.content)
-            if(local.cached?.optBoolean("sync")==true&&!busy){
-                submit {
-                    val delivered=local.send(read.content,true)
+        sheet=when(read){
+            is AsyncState.Ready -> if(dailyRosterMatches(read.content,classId,day)){
+                confirmedAt=Instant.now().toString();sheetLease=currentSheet;read
+            }else AsyncState.Forbidden()
+            is AsyncState.Error->if(previous!=null&&confirmedAt!=null)AsyncState.Stale(previous,confirmedAt.orEmpty()){retry++} else read
+            else->read
+        }
+    }
+    // Priming the unchanged scoped draft can follow a confirmed read, but only the
+    // exact current lease authorizes a network replay or an explicit edit.
+    LaunchedEffect(authoritative,sheetLease,local.ready){
+        val read=(sheet as? AsyncState.Ready)?.content?:return@LaunchedEffect
+        if(!authoritative||!local.ready||!dailyRosterMatches(read,classId,day))return@LaunchedEffect
+        local.baseline(read)
+        if(local.cached?.optBoolean("sync")==true){
+            // Recompose the new authority before trying the original send owner.
+            submit {
+                val delivered=local.send(read,true)
+                delivered.changes?.let(::apply)
+                if(delivered.queued)feedback=AttendanceFeedback(R.string.offline_queued)
+            }
+        }
+    }
+    val saveAction:@Composable (JSONObject)->Unit={value->
+        SchoolButton(stringResource(R.string.attendance_save),modifier=Modifier.fillMaxWidth(),
+            variant=SchoolButtonVariant.Primary,busy=saving,reserveBusy=true,
+            enabled=authoritative&&!busy&&drafts.isNotEmpty()&&local.ready,onClick={coroutine.launch{
+                submit(save=true) {
+                    val delivered=local.send(value,false)
                     delivered.changes?.let(::apply)
                     if(delivered.queued)feedback=AttendanceFeedback(R.string.offline_queued)
                 }
-            }
-        }
-    }
-
-    val saveAction: @Composable (JSONObject) -> Unit = { value ->
-        SchoolSubmit(!busy && drafts.isNotEmpty(), R.string.attendance_save, success = null) {
-            submit {
-                val delivered = local.send(value, false)
-                delivered.changes?.let(::apply)
-                if (delivered.queued) feedback = AttendanceFeedback(R.string.offline_queued)
-            }
-        }
+            }})
     }
     val sheetContent: @Composable () -> Unit = {
         val cached=local.cached
-        if(sheet is AsyncState.Error && cached!=null){
-            CachedAttendanceEditor(model,slot,cached,language,local::updatedOffline)
-        } else AsyncSurface(sheet) { value ->
+        if(denied){
+            AsyncSurface<Nothing>(AsyncState.Forbidden(),SkeletonShape.Roster){}
+        } else if((sheet is AsyncState.Error||sheet is AsyncState.Stale)&&cached!=null&&
+            cached.optString("schoolDate")==day&&cached.optJSONObject("classroom")?.optString("id")==classId){
+            AsyncSurface<Nothing>(AsyncState.Offline{if(!offlinePending&&!busy)reload(true)},SkeletonShape.OfflineRoster){}
+            CachedAttendanceEditor(model,slot,cached,language,onStorageStatus={pending,failed->
+                offlinePending=pending;offlineFailed=failed
+                latestEdit(DailyScopeEdit(local.drafts.isNotEmpty(),pending,failed,true))
+            }){local.updatedOffline(it)}
+        } else AsyncSurface(sheet,SkeletonShape.Roster) { value ->
             val room=value.getJSONObject("classroom")
             HorizontalDivider()
-            Text(classLabel(room,language),style=MaterialTheme.typography.titleLarge)
+            Text(classLabel(room,language),Modifier.focusRequester(heading).focusable().semantics { heading() },style=MaterialTheme.typography.titleLarge)
             Text(isolate(day))
-            TextButton(enabled=!busy&&drafts.isEmpty(),onClick=reload) { Text(stringResource(R.string.attendance_refresh)) }
+            TextButton(enabled=!busy&&drafts.isEmpty(),onClick={reload(false)}) { Text(stringResource(R.string.attendance_refresh)) }
             val state=value.getString("state")
             val teaching=value.getBoolean("teachingDay")
             val canMark=value.getBoolean("canMark")
@@ -293,13 +421,18 @@ private fun ActiveSheet(
             }
             if (state=="unstarted") {
                 Text(stringResource(R.string.attendance_unstarted))
-                if (canMark||canApprove) SchoolSubmit(!busy,R.string.attendance_open,success=null) {
-                    submit { model.schoolCommand(attempts,"$path/open","POST",JSONObject());reload() }
+                if (canMark||canApprove) SchoolSubmit(authoritative&&!busy,R.string.attendance_open,success=null) {
+                    submit {
+                        model.schoolCommand(attempts,"$path/open","POST",JSONObject()) { receipt->
+                            check(dailyRosterMatches(receipt,classId,day)&&receipt.optString("state") in setOf("open","approved"))
+                        }
+                        reload(true)
+                    }
                 }
             }
             if (state!="unstarted") {
                 val id=value.getString("id")
-                val editable=state=="open"&&canMark
+                val editable=state=="open"&&teaching&&canMark
                 Text(stringResource(if(state=="approved")R.string.attendance_approved else R.string.attendance_draft),style=MaterialTheme.typography.titleLarge)
                 if(!editable&&drafts.isNotEmpty())Text(stringResource(R.string.offline_closed_drafts))
                 if(local.failed)Text(stringResource(R.string.offline_storage_failed))
@@ -314,7 +447,7 @@ private fun ActiveSheet(
                     PolishGroup {
                         FlowRow(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             marks.forEach { (status, label) ->
-                                Text("${stringResource(label)} · ${counts[status] ?: 0}", style = MaterialTheme.typography.bodySmall)
+                                Text("${stringResource(label)} · ${number.format(counts[status] ?: 0)}", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -335,27 +468,28 @@ private fun ActiveSheet(
                             val selected=if(draft==null)row.status() else draft.status
                             val choices: @Composable () -> Unit = { marks.forEach { (status,label) ->
                                 val requested=status.takeIf(String::isNotEmpty)
-                                FilterChip(selected==requested,enabled=!busy&&local.ready,onClick={select(row,requested)},
+                                FilterChip(selected==requested,enabled=authoritative&&!busy&&local.ready,onClick={select(row,requested)},
                                     modifier=Modifier.heightIn(min=48.dp).testTag("attendance-mark-$rowId-$status"),label={Text(stringResource(label))})
                             } }
                             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 choices()
                             }
                         }else Text(stringResource(marks.getValue(row.status().orEmpty())))
-                        if(state=="approved")TextButton(onClick={openHistory(rowId)}){Text(stringResource(R.string.history_detail))}
+                        if(state=="approved")TextButton(enabled=authoritative&&!busy,onClick={openHistory(rowId)}){Text(stringResource(R.string.history_detail))}
                         if(locked)Text(stringResource(R.string.attendance_locked))
                         if(arrived)Text(stringResource(R.string.attendance_arrival))
-                        if(locked||editable&&!arrived)key(rowId) {
-                            AttendanceRowDetails(model,rowId,editable,row.getInt("revision")) { changed ->
+                        if(locked||editable)key(rowId) {
+                            AttendanceRowDetails(model,rowId,id,editable&&!arrived,row.getInt("revision"),
+                                scopeReady=authoritative,canOpen=locked||!arrived,inheritedBusy=busy,onDispatch={run->submit(action=run)}) { changed ->
                                 discard(rowId)
                                 patch(listOf(changed))
-                                reload()
+                                reload(true)
                             }
                         }
                         if(reason!=null){
                             Text(stringResource(conflictLabels.getValue(reason))+" · "+stringResource(marks.getValue(row.status().orEmpty())))
-                            TextButton(enabled=!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
-                            if(draft!=null&&editable&&!locked&&!arrived)TextButton(enabled=!busy,onClick={select(row,draft.status)}) {
+                            TextButton(enabled=authoritative&&!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
+                            if(draft!=null&&editable&&!locked&&!arrived)TextButton(enabled=authoritative&&!busy,onClick={select(row,draft.status)}) {
                                 Text(stringResource(R.string.attendance_reapply))
                             }
                         }
@@ -363,31 +497,37 @@ private fun ActiveSheet(
                 }
                 missing.forEach { rowId ->
                     Text(stringResource(R.string.attendance_outside))
-                    TextButton(enabled=!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
+                    TextButton(enabled=authoritative&&!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
                 }
                 if(editable){
                     if (viewportHeader == null) saveAction(value)
-                    TextButton(enabled=!busy&&bulk.isNotEmpty(),onClick={confirmation=Confirmation(false,reviewedRows(bulk))}) {
+                    TextButton(enabled=authoritative&&!busy&&bulk.isNotEmpty(),modifier=Modifier.focusRequester(bulkOpener).onFocusChanged{bulkFocused=it.isFocused},onClick={reviewFocused=bulkFocused;confirmation=Confirmation(false,id,reviewedRows(bulk))}) {
                         Text(stringResource(R.string.attendance_mark_all))
                     }
                 }
                 if(canApprove){
-                    TextButton(enabled=!busy&&(counts[""]?:0)==0&&drafts.isEmpty(),onClick={
-                        confirmation=Confirmation(true,reviewedRows(rows),value.getInt("approvalRevision"))
+                    TextButton(enabled=authoritative&&!busy&&(counts[""]?:0)==0&&drafts.isEmpty(),modifier=Modifier.focusRequester(approvalOpener).onFocusChanged{approvalFocused=it.isFocused},onClick={
+                        reviewFocused=approvalFocused;confirmation=Confirmation(true,id,reviewedRows(rows),value.getInt("approvalRevision"))
                     }) {Text(stringResource(R.string.attendance_approve))}
                 }
                 confirmation?.let { request ->
+                    val reviewReady=authoritative&&dailyReviewIsCurrent(request,value,rows,drafts.keys)
                     AttendanceConfirmationDialog(
                         approval=request.approval,
                         busy=busy,
-                        onDismiss={confirmation=null},
+                        canConfirm=reviewReady,
+                        onDismiss=::closeReview,
                         onConfirm={coroutine.launch {
+                            val effective=rows.map{row->patches[row.getString("id")]?.takeIf{it.getInt("revision")>row.getInt("revision")}?:row}
+                            if(!latestAuthority||!dailyReviewIsCurrent(request,value,effective,local.drafts.keys))return@launch
                             submit {
                                 if(request.approval){
                                     val payload=JSONObject().put("approvalRevision",request.approvalRevision).put("expectedRows",request.rows)
-                                    model.schoolCommand(attempts,"/attendance/sheets/$id/approve","POST",payload)
+                                    model.schoolCommand(attempts,"/attendance/sheets/$id/approve","POST",payload) { receipt->
+                                        check(dailyRosterMatches(receipt,classId,day)&&receipt.optString("id")==id&&receipt.optString("state")=="approved")
+                                    }
                                     feedback=AttendanceFeedback(R.string.attendance_approved)
-                                    reload()
+                                    reload(true)
                                 }else{
                                     val payload=JSONObject().put("rows",request.rows)
                                     apply(model.schoolCommand(attempts,"/attendance/sheets/$id/mark-present","POST",payload))
@@ -408,8 +548,8 @@ private fun ActiveSheet(
                 viewportHeader()
                 sheetContent()
             }
-            val value = (sheet as? AsyncState.Ready)?.content
-            if (value?.optString("state") == "open" && value.optBoolean("canMark")) saveAction(value)
+            val value = (sheet as? AsyncState.WithContent)?.content
+            if (!denied&&value?.optString("state") == "open" && value.optBoolean("teachingDay") && value.optBoolean("canMark")) saveAction(value)
             feedback?.let { AttendanceStatus(it) }
         }
     }
@@ -417,7 +557,8 @@ private fun ActiveSheet(
 
 @Composable
 private fun AttendanceStatus(result: AttendanceFeedback) {
-    Text(result.count?.let { stringResource(result.label, it) } ?: stringResource(result.label))
+    Text(result.count?.let { stringResource(result.label, it) } ?: stringResource(result.label),
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 private data class AttendanceFeedback(val label:Int,val count:Int?=null)
@@ -434,6 +575,7 @@ internal fun AttendanceConfirmationDialog(
     busy:Boolean,
     onDismiss:()->Unit,
     onConfirm:()->Unit,
+    canConfirm:Boolean=true,
 ){
     val label=stringResource(if(approval)R.string.attendance_confirm_approval else R.string.attendance_confirm_bulk)
     val cancel=stringResource(R.string.cancel)
@@ -441,7 +583,20 @@ internal fun AttendanceConfirmationDialog(
         onDismissRequest={if(!busy)onDismiss()},
         properties=DialogProperties(dismissOnBackPress=!busy,dismissOnClickOutside=!busy),
         title={Text(label)},
-        confirmButton={SchoolButton(label,onClick=onConfirm,variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true)},
+        text=if(!canConfirm&&!busy) {{Text(stringResource(R.string.conflict))}} else null,
+        confirmButton={SchoolButton(label,onClick=onConfirm,variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true,enabled=canConfirm)},
         dismissButton={TextButton(enabled=!busy,onClick=onDismiss){Text(cancel)}},
+    )
+}
+
+
+@Composable
+private fun AttendanceScopeDialog(unsafe:Boolean,cancel:()->Unit,apply:()->Unit){
+    AlertDialog(
+        onDismissRequest=cancel,
+        title={Text(stringResource(R.string.attendance_keep_draft_title))},
+        text={Text(stringResource(if(unsafe)R.string.offline_storage_failed else R.string.attendance_keep_draft_text))},
+        dismissButton={TextButton(onClick=cancel){Text(stringResource(R.string.publish_keep_editing))}},
+        confirmButton={if(!unsafe)TextButton(onClick=apply){Text(stringResource(R.string.attendance_keep_draft_action))}},
     )
 }

@@ -53,7 +53,10 @@ test("F15 actual Guardian Homework subject row toggles through label, full row a
       const work=titles.map(title=>region.getByRole("button",{name:new RegExp(title)}));
       const assertOpen=async(open:boolean)=>{
         await expect(region).toHaveJSProperty("open",open);
-        await expect(summary).toHaveAccessibleName(`${subject} · 2`);
+        // The Playwright Node driver and Safari may use different CLDR defaults.
+        // Match the declared locale in the engine that owns the accessibility tree.
+        const countLabel=await page.evaluate(({language,count})=>new Intl.NumberFormat(language).format(count),{language:locale,count:titles.length});
+        await expect(summary).toHaveAccessibleName(`${subject} · ${countLabel}`);
         for(const row of work){
           if(open)await expect(row).toBeVisible();else await expect(row).toBeHidden();
         }

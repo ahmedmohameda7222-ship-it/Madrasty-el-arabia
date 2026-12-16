@@ -45,8 +45,17 @@ test("capture authenticated Kinder reference evidence",async({browser},info)=>{
             }));
             for(const height of multiLineRows)expect(height).toBeGreaterThanOrEqual(68);
             await expect(page.locator(".guardian-child-group h3").first()).toHaveCSS("font-size","14px");
-            await expect(page.locator(".school-nav")).toHaveCSS("border-radius","33px");
-            const pill=(await page.locator(".school-nav").boundingBox())!;
+            const nav=page.locator(".school-nav");
+            await expect(nav).toHaveAttribute("data-nav-fit","pill");
+            const pill=(await nav.boundingBox())!;
+            const shape=await nav.evaluate(node=>{
+              const css=getComputedStyle(node);
+              const corners=[css.borderTopLeftRadius,css.borderTopRightRadius,css.borderBottomLeftRadius,css.borderBottomRightRadius];
+              const full=css.getPropertyValue("--reference-nav-radius").trim();
+              const height=node.getBoundingClientRect().height;
+              return {tokenAligned:corners.every(radius=>radius===full),fullyRounded:corners.every(radius=>radius.endsWith("px")&&Number.parseFloat(radius)>=height/2)};
+            });
+            expect(shape).toEqual({tokenAligned:true,fullyRounded:true});
             expect(pill.height).toBeGreaterThanOrEqual(64);
             expect(pill.x).toBeGreaterThanOrEqual(12);
             expect(width-pill.x-pill.width).toBeGreaterThanOrEqual(12);

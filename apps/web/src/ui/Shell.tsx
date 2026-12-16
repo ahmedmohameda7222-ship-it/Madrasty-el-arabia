@@ -6,13 +6,14 @@ import {ScreenModeProvider, useScreenMode} from "./ScreenMode";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
 import { z } from "zod";
 import { dictionary } from "@/i18n";
 import { displayPath } from "@/i18n/presentation";
 import { PullRefreshIndicator, SchoolRefreshRevision, StartSchoolRefreshRead, usePullToRefresh } from "./PullToRefresh";
 import { AppSettingsSheet } from "./AppSettingsSheet";
-import { sessionSchema } from "@madrasty/contracts";
+import { presentationPlatform } from "./PresentationLanguage";
+import { schoolDateSchema,sessionSchema } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { webHeaders } from "@/api/client-headers";
 import { chatDrafts } from "@/features/comms/chat-drafts";
@@ -32,9 +33,27 @@ import { NotificationLink } from "@/features/comms/NotificationCenter";
 const roleTab: Record<Persona, Destination> = { admin: "students", teacher: "attendance", guardian: "children" };
 const childScope = z.uuid();
 
-export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, compactTitle, taskMode = false, partitionHidden = false }: { partitionHidden?:boolean; taskMode?:boolean; compactTitle?:string; roleAction?:ReactNode; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
+type AcademicBack=(origin:HTMLElement)=>void;
+type AcademicNest="activity"|"curriculum"|"homework"|"exams"|"evaluations"|"grading";
+const AcademicBackContext=createContext<((kind:AcademicNest,back:AcademicBack)=>()=>void)|null>(null);
+
+export function useAcademicBack(kind:AcademicNest,active:boolean,back:AcademicBack){
+  const claim=useContext(AcademicBackContext);
+  const latest=useRef(back);
+  latest.current=back;
+  useLayoutEffect(()=>{
+    if(!active||!claim)return;
+    return claim(kind,origin=>latest.current(origin));
+  },[kind,active,claim]);
+  return !!claim;
+}
+
+export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, accountTrigger, compactTitle, taskMode = false, partitionHidden = false }: { partitionHidden?:boolean; taskMode?:boolean; compactTitle?:string; roleAction?:(closeAccount:()=>void)=>ReactNode; accountTrigger?:RefObject<HTMLButtonElement|null>; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
   const text = dictionary(locale);
-  const account = useRef<HTMLDialogElement>(null);
+  const localAccountTrigger=useRef<HTMLButtonElement>(null);
+  const trigger=accountTrigger??localAccountTrigger;
+  const [accountOpen,setAccountOpen]=useState(false);
+  const closeAccount=()=>setAccountOpen(false);
   const [accountMenuReady,setAccountMenuReady]=useState(false);
   useLayoutEffect(()=>{setAccountMenuReady(true);},[]);
   const profileLabel = locale==="ar"?"الملف الشخصي":"Profil";
@@ -42,7 +61,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
   const pathname=usePathname();
   const settingsCurrent=displayPath(pathname,locale)===`/${locale}/account/preferences`;
   const accountMenu=Boolean(profileHref && (settingsHref || roleAction));
-  useLayoutEffect(()=>{account.current?.close();},[pathname]);
+  useLayoutEffect(()=>{setAccountOpen(false);},[pathname,partitionHidden,taskMode,accountMenu]);
   return (
     <header className="school-header" inert={partitionHidden} aria-hidden={partitionHidden||undefined}
       style={partitionHidden?{visibility:"hidden"}:undefined}>
@@ -55,31 +74,94 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
       <div className="header-actions">
         {children}
         {!taskMode && (profileHref ? accountMenu ? <button type="button" className="plain-button account-profile-action" aria-label={profileLabel}
-          aria-haspopup="dialog" disabled={!accountMenuReady} onClick={()=>account.current?.showModal()}><AccountIcon name="user"/></button>
+          ref={trigger} aria-haspopup="dialog" aria-expanded={accountOpen} disabled={!accountMenuReady} onClick={()=>setAccountOpen(true)}><AccountIcon name="user"/></button>
           : <SchoolLink href={profileHref} className="plain-button account-profile-action" aria-label={profileLabel}><AccountIcon name="user"/></SchoolLink>
           : settingsHref ? <SchoolLink href={settingsHref} className="plain-button app-settings-trigger account-settings-action" aria-current={settingsCurrent?"page":undefined} aria-label={settingsLabel}><AccountIcon name="settings"/></SchoolLink>
           : <AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>)}
       </div>
-      {!taskMode && accountMenu && profileHref && <dialog ref={account} className="scope-sheet account-actions" aria-label={profileLabel}>
+      {!taskMode && accountMenu && profileHref && <NativeOverlay open={accountOpen&&!partitionHidden&&!taskMode} onDismiss={closeAccount} trigger={trigger}
+        sheet={{blocked:false}} className="scope-sheet app-settings-sheet account-actions" aria-label={profileLabel}>
         <div className="sheet-header">
-          <button type="button" className="plain-button" onClick={()=>account.current?.close()}>{text.close}</button>
+          <button type="button" className="plain-button" data-sheet-close aria-keyshortcuts="ArrowUp ArrowDown" onClick={closeAccount}>{text.close}</button>
         </div>
-        <SchoolLink href={profileHref} className="group-row" onNavigate={()=>account.current?.close()}>
+        <SchoolLink href={profileHref} className="group-row" onNavigate={closeAccount}>
           <AccountIcon name="user"/>{profileLabel}
         </SchoolLink>
         {settingsHref && <SchoolLink href={settingsHref} className="group-row" aria-current={settingsCurrent?"page":undefined}
-          onNavigate={()=>account.current?.close()}><AccountIcon name="settings"/>{settingsLabel}</SchoolLink>}
-        {roleAction}
-      </dialog>}
+          onNavigate={closeAccount}><AccountIcon name="settings"/>{settingsLabel}</SchoolLink>}
+        {roleAction?.(closeAccount)}
+      </NativeOverlay>}
     </header>
   );
 }
 
 // Keep navigation positions across protected page-shell remounts in this document.
 // Never share them between account/session/persona partitions or across reloads.
-let navigationMemory: { partition:string; positions:Map<string,{top:number;focus:string|null}>; tabs:Map<Destination,string> } | undefined;
+export type ReportBrowseAnchor={selected?:string;loadedCount:number;returnAnchor:{id:string;top:number}|null;top:number;focus:string|null;listKey?:string;listOffset?:number};
+type ReportBrowseBridge={setLocalDetail:(detail:boolean)=>void;peek:()=>ReportBrowseAnchor|undefined;consume:()=>void;register:(capture:()=>ReportBrowseAnchor|undefined)=>()=>void};
+const ReportBrowseContext=createContext<ReportBrowseBridge|null>(null);
+export function useReportBrowse(){return useContext(ReportBrowseContext);}
+// Calendar browse metadata is transient and contains no fetched records or draft values.
+export type CalendarBrowseAnchor={yearId:string;view:{y:number;m:number};date:string;scope:string};
+type CalendarBrowseBridge={peek:()=>CalendarBrowseAnchor|undefined;remember:(anchor:CalendarBrowseAnchor)=>void;forget:()=>void};
+const CalendarBrowseContext=createContext<CalendarBrowseBridge|null>(null);
+export function useCalendarBrowse(){return useContext(CalendarBrowseContext);}
+export type ClassRosterAnchor={date:string;pages:number;historyStudent?:string;search?:string};
+export type ClassBrowseAnchor={yearId:string;classId:string;student?:string;roster?:ClassRosterAnchor};
+type ClassBrowseBridge={peek:()=>ClassBrowseAnchor|undefined;remember:(anchor:ClassBrowseAnchor)=>void;forget:()=>void};
+const ClassBrowseContext=createContext<ClassBrowseBridge|null>(null);
+export function useClassBrowse(){return useContext(ClassBrowseContext);}
+export type BroadcastBrowseAnchor={loadedCount:number;expandedIds:string[]};
+type BroadcastBrowseBridge={peek:()=>BroadcastBrowseAnchor|undefined;remember:(anchor:BroadcastBrowseAnchor)=>void;forget:()=>void};
+const BroadcastBrowseContext=createContext<BroadcastBrowseBridge|null>(null);
+export function useBroadcastBrowse(){return useContext(BroadcastBrowseContext);}
+export type NotificationBrowseAnchor={caller:string;onlyUnread:boolean;loadedCount:number};
+type NotificationBrowseBridge={peek:(caller:string)=>NotificationBrowseAnchor|undefined;remember:(anchor:NotificationBrowseAnchor)=>void;forget:()=>void;captureNoticeFocus:(id:string)=>void};
+const NotificationBrowseContext=createContext<NotificationBrowseBridge|null>(null);
+export function useNotificationBrowse(){return useContext(NotificationBrowseContext);}
+export type StopQueueBrowseAnchor={status:string;loadedCount:number};
+type StopQueueBrowseBridge={peek:(scope:string)=>StopQueueBrowseAnchor|undefined;remember:(scope:string,anchor:StopQueueBrowseAnchor)=>void;forget:(scope:string)=>void};
+const StopQueueBrowseContext=createContext<StopQueueBrowseBridge|null>(null);
+export function useStopQueueBrowse(){return useContext(StopQueueBrowseContext);}
+// Both protected lanes store only namespaced filter/depth metadata in the current actor partition.
+export function useNewsBrowse(){return useContext(StopQueueBrowseContext);}
+type BrowsePosition={top:number;focus:string|null;anchorId?:string;anchorOffset?:number;childrenScope?:string;eventsScope?:string;stopQueueScope?:string;newsScope?:string;oversightScope?:string;taskBrowseDay?:string};
+function noticePosition(area:HTMLElement,focus:string|null):BrowsePosition{
+  const bounds=area.getBoundingClientRect();
+  const anchor=[...area.querySelectorAll<HTMLElement>(".comms-notice-row[id]")].find(node=>{const box=node.getBoundingClientRect();return box.bottom>bounds.top&&box.top<bounds.bottom;});
+  return {top:area.scrollTop,focus,anchorId:anchor?.id,anchorOffset:anchor?anchor.getBoundingClientRect().top-bounds.top:undefined};
+}
+let navigationMemory: { partition:string; positions:Map<string,BrowsePosition>; tabs:Map<Destination,string>;reportBrowse?:ReportBrowseAnchor;resumeReports?:boolean;calendarBrowse?:CalendarBrowseAnchor;classBrowse?:ClassBrowseAnchor;broadcastBrowse?:BroadcastBrowseAnchor;notificationBrowse?:NotificationBrowseAnchor;stopQueueBrowse?:Map<string,StopQueueBrowseAnchor> } | undefined;
 // A presentation-language change does not create another history/scroll partition.
 const navigationPositionKey = (href:string) => href.replace(/^\/(ar|de)(?=\/|$)/, "");
+const isTaskQueueRoute=(href:string)=>navigationPositionKey(href).split("?")[0].startsWith("/school/home/queues/");
+const isReportRoute=(href:string)=>navigationPositionKey(href).split("?")[0]==="/school/more/message-reports";
+const isCalendarRoute=(href:string)=>navigationPositionKey(href).split("?")[0]==="/school/more/calendar";
+
+const isBroadcastRoute=(href:string)=>navigationPositionKey(href).split("?")[0]==="/school/more/broadcasts";
+const isNotificationRoute=(href:string)=>navigationPositionKey(href).split("?")[0]==="/school/more/notifications";
+const isClassesRoute=(href:string)=>navigationPositionKey(href).split("?")[0]==="/school/more/classes";
+const isChildrenRootRoute=(href:string)=>navigationPositionKey(href).split("?")[0]==="/school/children";
+const isStopQueueRoute=(href:string)=>{
+  const [path,query]=navigationPositionKey(href).split("?");
+  const params=new URLSearchParams(query);
+  return path==="/school/more/enrollment-stops"&&!params.has("request")||path==="/school/more/stop-reviews"&&!params.has("review");
+};
+const isNewsRootRoute=(href:string)=>{
+  const [path,query]=navigationPositionKey(href).split("?");
+  const params=new URLSearchParams(query);
+  return path==="/school/more/news"&&!params.has("item")&&params.get("create")!=="1";
+};
+const isOversightRootRoute=(href:string)=>{
+  const [path,query]=navigationPositionKey(href).split("?");
+  const params=new URLSearchParams(query);
+  return path==="/school/more/oversight"&&!params.has("class")&&!params.has("student");
+};
+const isEventsRootRoute=(href:string)=>{
+  const [path,query]=navigationPositionKey(href).split("?");
+  const params=new URLSearchParams(query);
+  return path==="/school/calendar"&&!params.has("item")&&params.get("add")!=="1";
+};
 
 export function SchoolShell(props: {
   actor: AccountPartition & {expiresAt: string};
@@ -100,6 +182,31 @@ export function SchoolShell(props: {
 }
 
 const NO_PERSONAS: Persona[] = [];
+
+// Presentation-only caller metadata. The protected return sanitizer and actual
+// resource destination resolution remain the authority for permitted routes.
+export function noticeListHref(locale:Locale,returnTo?:string,notice?:string,fromPreferences=false){
+  const params=new URLSearchParams();
+  if(returnTo){
+    const safe=profileReturn(locale,returnTo);
+    try{const source=new URL(returnTo,"https://school.invalid");if(source.origin==="https://school.invalid"&&source.pathname.replace(/^\/(ar|de)\//,`/${locale}/`)===new URL(safe,"https://school.invalid").pathname&&!isNotificationRoute(safe))params.set("returnTo",safe);}catch{/* Invalid caller is standalone. */}
+  }
+  if(notice)params.set("notice",notice);
+  if(fromPreferences)params.set("from","preferences");
+  return `/${locale}/school/more/notifications`+(params.size?"?"+params:"");
+}
+export function notificationPreferenceReturn(locale:Locale,raw:string|null){
+  const safe=profileReturn(locale,raw);
+  if(!raw||!isNotificationRoute(safe))return safe;
+  const query=new URL(raw,"https://school.invalid").searchParams;
+  const nested=query.get("returnTo");
+  return noticeListHref(locale,nested??undefined,childScope.safeParse(query.get("notice")).data,query.get("from")==="preferences");
+}
+export function noticePreferencesHref(locale:Locale,caller?:string,fromPreferences=false){
+  const fallback=profileReturn(locale,caller??null);
+  const target=fromPreferences?(isNotificationRoute(fallback)?`/${locale}/school/home`:fallback):noticeListHref(locale,caller);
+  return `/${locale}/account/preferences?returnTo=${encodeURIComponent(target)}`;
+}
 
 // A return URL is navigation context only, never a capability grant.
 // Do not turn profileReturn's fallback into evidence of a tab caller.
@@ -133,10 +240,13 @@ function ScopedShell(props:Parameters<typeof SchoolShell>[0]) {
     || (route==="/calendar" && query.get("add")==="1")
     || (route==="/more/grading" && childScope.safeParse(query.get("work")).success)
     || /^\/children\/[^/]+\/excuse$/.test(route);
+  const standaloneMonitorDetail=route==="/more/oversight"&&childScope.safeParse(query.get("class")).success&&
+    (props.actor.persona!=="admin"||query.get("monitorCaller")!=="classes"||!childScope.safeParse(query.get("year")).success);
   const mode = path.startsWith(`/${props.locale}/account/`) ? "account"
     : route==="/messages" && childScope.safeParse(query.get("thread")).success ? "thread"
     : task ? "task"
-    : route==="/more/notifications"&&!notificationTabCaller(props.locale,query.get("returnTo"),props.actor.persona,props.mayManageStudents) ? "account"
+    : standaloneMonitorDetail ? "account"
+    : route==="/more/notifications"&&(query.get("from")==="preferences"||!notificationTabCaller(props.locale,query.get("returnTo"),props.actor.persona,props.mayManageStudents)) ? "account"
     : /^\/(home|students|attendance|children|messages|calendar|more)$/.test(route) ? "root" : "browse";
   return <ScreenModeProvider mode={mode}><WorkspaceShell {...props}/></ScreenModeProvider>;
 }
@@ -156,14 +266,53 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const [workspaceReady,setWorkspaceReady]=useState(false);
   useLayoutEffect(()=>{
     const node=shell.current;if(!node)return;
-    const ua=navigator.userAgent;
-    node.dataset.platform=/Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)?"ios":"web";
+    node.dataset.platform=presentationPlatform(navigator.userAgent,navigator.maxTouchPoints);
     setWorkspaceReady(true);
   },[]);
-  const positions = useRef(new Map<string, { top: number; focus: string | null }>());
+  const positions = useRef(new Map<string,BrowsePosition>());
   const tabs = useRef(new Map<Destination, string>());
+  const partition=JSON.stringify([actor.accountId,actor.sessionId,actor.persona]);
+  const [academicBackClaim,setAcademicBackClaim]=useState<{partition:string;kind:AcademicNest;back:AcademicBack}|null>(null);
+  const claimAcademicBack=useCallback((kind:AcademicNest,back:AcademicBack)=>{
+    const claim={partition,kind,back};
+    setAcademicBackClaim(claim);
+    return ()=>setAcademicBackClaim(previous=>previous===claim?null:previous);
+  },[partition]);
+  const [reportDetailPartition,setReportDetailPartition]=useState<string|null>(null);
+  const reportCapture=useRef<(()=>ReportBrowseAnchor|undefined)|null>(null);
+  const reportBridge=useMemo<ReportBrowseBridge>(()=>({
+    setLocalDetail:detail=>setReportDetailPartition(detail?partition:null),
+    peek:()=>navigationMemory?.partition===partition&&navigationMemory.resumeReports?navigationMemory.reportBrowse:undefined,
+    consume:()=>{const memory=navigationMemory;if(memory?.partition===partition){memory.resumeReports=false;memory.reportBrowse=undefined;}},
+    register:capture=>{reportCapture.current=capture;return ()=>{if(reportCapture.current===capture)reportCapture.current=null;};},
+  }),[partition]);
+  const calendarBridge=useMemo<CalendarBrowseBridge>(()=>({
+    peek:()=>navigationMemory?.partition===partition?navigationMemory.calendarBrowse:undefined,
+    remember:anchor=>{const memory=navigationMemory;if(memory?.partition===partition)memory.calendarBrowse=anchor;},
+    forget:()=>{const memory=navigationMemory;if(memory?.partition===partition)memory.calendarBrowse=undefined;},
+  }),[partition]);
+  const classBridge=useMemo<ClassBrowseBridge>(()=>({
+    peek:()=>navigationMemory?.partition===partition?navigationMemory.classBrowse:undefined,
+    remember:anchor=>{const memory=navigationMemory;if(memory?.partition===partition)memory.classBrowse=anchor;},
+    forget:()=>{const memory=navigationMemory;if(memory?.partition===partition)memory.classBrowse=undefined;},
+  }),[partition]);
+  const broadcastBridge=useMemo<BroadcastBrowseBridge>(()=>({
+    peek:()=>navigationMemory?.partition===partition?navigationMemory.broadcastBrowse:undefined,
+    remember:anchor=>{const memory=navigationMemory;if(memory?.partition===partition){memory.broadcastBrowse=anchor;const href=window.location.pathname+window.location.search;if(isBroadcastRoute(href))memory.tabs.set("home",href);}},
+    forget:()=>{const memory=navigationMemory;if(memory?.partition===partition){memory.broadcastBrowse=undefined;const parked=memory.tabs.get("home");if(parked&&isBroadcastRoute(parked))memory.tabs.delete("home");for(const route of memory.positions.keys())if(isBroadcastRoute(route))memory.positions.delete(route);}},
+  }),[partition]);
+  const notificationBridge=useMemo<NotificationBrowseBridge>(()=>({
+    peek:caller=>navigationMemory?.partition===partition&&navigationMemory.notificationBrowse?.caller===caller?navigationMemory.notificationBrowse:undefined,
+    remember:anchor=>{const memory=navigationMemory;if(memory?.partition===partition)memory.notificationBrowse=anchor;},
+    forget:()=>{const memory=navigationMemory;if(memory?.partition===partition){memory.notificationBrowse=undefined;for(const route of memory.positions.keys())if(isNotificationRoute(route))memory.positions.delete(route);}},
+    captureNoticeFocus:id=>{const memory=navigationMemory;const area=main.current;const route=navigationPositionKey(window.location.pathname+window.location.search);if(memory?.partition===partition&&area&&isNotificationRoute(route))memory.positions.set(route,noticePosition(area,id));},
+  }),[partition]);
+  const stopQueueBridge=useMemo<StopQueueBrowseBridge>(()=>({
+    peek:scope=>navigationMemory?.partition===partition?navigationMemory.stopQueueBrowse?.get(scope):undefined,
+    remember:(scope,anchor)=>{const memory=navigationMemory;if(memory?.partition===partition)(memory.stopQueueBrowse??=new Map()).set(scope,anchor);},
+    forget:scope=>{const memory=navigationMemory;if(memory?.partition===partition)memory.stopQueueBrowse?.delete(scope);},
+  }),[partition]);
   useLayoutEffect(()=>{
-    const partition=JSON.stringify([actor.accountId,actor.sessionId,actor.persona]);
     if(navigationMemory?.partition!==partition) navigationMemory={partition,positions:new Map(),tabs:new Map()};
     positions.current=navigationMemory.positions;
     tabs.current=navigationMemory.tabs;
@@ -215,10 +364,11 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
     : pathname===root+"/more" ? "more" : undefined
     : (screenMode==="browse"||screenMode==="account")&&pathname===root+"/more/notifications"&&!routeParams.has("notice") ? "notifications"
     : screenMode==="browse"&&pathname===root+"/more/finance-reports" ? "finance"
+    : screenMode==="browse"&&pathname===root+"/more/updates" ? "updates"
     : undefined;
   const collapseSelector=collapseKind?{
     home:":scope > h1.home-timed-greeting",students:".family-workspace-heading h1",messages:".comms-hub-heading h1",more:":scope > h1",
-    notifications:".comms-notifications h1",finance:"[data-finance-audience] h1, section.auth-form > h1",
+    notifications:".comms-notifications h1",finance:"[data-finance-audience] h1, section.auth-form > h1",updates:".comms-feed-toolbar h1",
   }[collapseKind]:undefined;
   useLayoutEffect(()=>{
     const area=main.current,node=shell.current;
@@ -248,27 +398,33 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const onProfile=pathname===`/${locale}/account/profile`;
   const onPreferences=pathname===`/${locale}/account/preferences`;
   const onNotifications=pathname===`${root}/more/notifications`;
-  const returnTo=profileReturn(locale,routeParams.get("returnTo"));
-  const noticeCaller=onNotifications?notificationTabCaller(locale,routeParams.get("returnTo"),actor.persona,mayManageStudents):null;
-  const noticeBack=onNotifications&&(actor.persona==="guardian"||!!noticeCaller);
-  const settingsHref=`/${locale}/account/preferences?returnTo=${encodeURIComponent(onProfile||onNotifications||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:"")))}`;
+  const rawReturn=routeParams.get("returnTo");
+  const returnTo=onPreferences?notificationPreferenceReturn(locale,rawReturn):profileReturn(locale,rawReturn);
+  const noticeFromPreferences=onNotifications&&routeParams.get("from")==="preferences";
+  const noticeDetail=onNotifications&&childScope.safeParse(routeParams.get("notice")).success;
+  const noticeCaller=onNotifications&&!noticeFromPreferences?notificationTabCaller(locale,rawReturn,actor.persona,mayManageStudents):null;
+  const noticeBack=onNotifications&&(noticeDetail||noticeFromPreferences||actor.persona==="guardian"||!!noticeCaller);
+  const noticeBackHref=noticeDetail?noticeListHref(locale,rawReturn??undefined,undefined,noticeFromPreferences):noticeFromPreferences?noticePreferencesHref(locale,rawReturn??undefined,true):returnTo;
+  const settingsHref=onNotifications?noticePreferencesHref(locale,rawReturn??undefined,noticeFromPreferences):`/${locale}/account/preferences?returnTo=${encodeURIComponent(onProfile||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:"")))}`;
   const profileHref=`/${locale}/account/profile`+((onProfile||onNotifications||onPreferences)?`?returnTo=${encodeURIComponent(returnTo)}`:`?returnTo=${encodeURIComponent(profileReturn(locale,pathname+(search?"?"+search:"")))}`);
   const guardian=actor.persona==="guardian";
   const parentFinance=guardian&&[root+"/more/invoices",root+"/more/finance-reports"].includes(pathname);
   const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
   const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{routeParams.get("returnFinanceOverview")==="1"?(locale==="ar"?"نظرة عامة":"Übersicht"):(locale==="ar"?"الفواتير":"Rechnungen")}</SchoolLink>:null;
-  const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`;
+  const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`||pathname===`${root}/more/classes`;
   const taskLanguage=preserveDraftLanguage&&screenMode==="task";
   const draftLanguageAction=preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>;
   const moreLabel=actor.persona==="admin"?(locale==="ar"?"الإدارة":"Admin"):text.more;
   const [availablePersonas, setAvailablePersonas] = useState(personas);
   const [changingTo, setChangingTo] = useState<Persona>();
-  const roleDialog = useRef<HTMLDialogElement>(null);
+  const [rolePickerOpen,setRolePickerOpen]=useState(false);
+  const accountTrigger=useRef<HTMLButtonElement>(null);
   const [switchError, setSwitchError] = useState(false);
   const switchingRef = useRef(false);
   const switchRequest = useRef<AbortController|null>(null);
   const [leavingPartition,setLeavingPartition] = useState(false);
   const hidePrivate = !!changingTo || leavingPartition;
+  useLayoutEffect(()=>{setRolePickerOpen(false);},[pathname,hidePrivate,actor.accountId,actor.sessionId,actor.persona]);
   useLayoutEffect(()=>()=>switchRequest.current?.abort(),[]);
   useEffect(() => setAvailablePersonas(personas), [personas]);
   useEffect(() => {
@@ -374,7 +530,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       if(switchRequest.current===controller)switchRequest.current=null;
     }
   }
-  const profileBack=<SchoolLink className="plain-button more-back-link" href={returnTo} replace><Icon name="back"/>{text.back}</SchoolLink>;
+  const profileBack=<SchoolLink className="plain-button more-back-link" href={onNotifications?noticeBackHref:returnTo} replace><Icon name="back"/>{noticeDetail?(locale==="ar"?"العودة إلى الإشعارات":"Zurück zu den Benachrichtigungen"):text.back}</SchoolLink>;
   const childPath = pathname.startsWith(`${root}/children/`) ? pathname.slice(`${root}/children/`.length).split("/")[0] : undefined;
   const returnChild = actor.persona === "guardian" ? childScope.safeParse(routeParams.get("returnChild")).data ?? childScope.safeParse(childPath).data : undefined;
   const year = childScope.safeParse(routeParams.get("year")).data;
@@ -385,18 +541,74 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   if (actor.persona !== "admin" || mayManageStudents) destinations.splice(1,0,roleTab[actor.persona]);
   const visibleDestinations = guardian ? destinations.filter(tab => tab !== "more") : destinations;
   const commSection=pathname===`/${locale}/directory`?"chat":pathname===`${root}/more/updates`?"home":[`${root}/more/news`,`${root}/more/broadcasts`].includes(pathname)?"feed":undefined;
-  const showBack = pathname!==root+"/more/record-payment" && !(pathname===root+"/more/grading" && screenMode==="task") && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
-  const compactBack = pathname !== `/${locale}/directory` && showBack;
+  const reportLocalBack=isReportRoute(pathname)&&reportDetailPartition===partition;
+  const stopTaskOwnsBack=screenMode==="task"&&pathname===root+"/more/enrollment-stops"&&isStopQueueRoute(pathname+"?"+routeParams.toString());
+  const stopDetailOwnsBack=pathname===`${root}/more/enrollment-stops`&&!!childScope.safeParse(routeParams.get("request")).data;
+  const stopReviewDetailOwnsBack=pathname===`${root}/more/stop-reviews`&&!!childScope.safeParse(routeParams.get("review")).data;
+  const newsDetailOwnsBack=pathname===`${root}/more/news`&&!!childScope.safeParse(routeParams.get("item")).data;
+  const newsAuthorOwnsBack=pathname===`${root}/more/news`&&screenMode==="task";
+  const staffHistoryCaller=actor.persona==="teacher"&&pathname===`${root}/more/attendance/history`&&routeParams.get("historyCaller")==="attendance";
+  const attendanceCallerQuery=new URLSearchParams();
+  if(staffHistoryCaller){
+    const rawClass=childScope.safeParse(routeParams.get("class")).data;
+    const rawDay=schoolDateSchema.safeParse(routeParams.get("returnDate")).data;
+    if(rawClass)attendanceCallerQuery.set("class",rawClass);
+    if(rawDay)attendanceCallerQuery.set("date",rawDay);
+  }
+  const attendanceBack=staffHistoryCaller?<SchoolLink className="plain-button more-back-link" href={`${root}/attendance${attendanceCallerQuery.size?`?${attendanceCallerQuery}`:""}`} replace>
+    <Icon name="back"/>{locale==="ar"?"العودة للحضور اليومي":"Zurück zur Tagesanwesenheit"}
+  </SchoolLink>:null;
+  const staffHistoryOwnsBack=actor.persona==="teacher"&&pathname===`${root}/more/attendance/history`&&!!childScope.safeParse(routeParams.get("row")).data;
+  const monitorClassOwnsBack=actor.persona==="admin"&&pathname===root+"/more/oversight"&&childScope.safeParse(routeParams.get("class")).success&&!childScope.safeParse(routeParams.get("student")).success;
+  const monitorPupilOwnsBack=actor.persona==="admin"&&pathname===root+"/more/oversight"&&childScope.safeParse(routeParams.get("class")).success&&childScope.safeParse(routeParams.get("student")).success;
+  const timetableWeekOwnsBack=actor.persona==="admin"&&pathname===root+"/more/timetable"&&childScope.safeParse(routeParams.get("class")).success;
+  const assessedDetailOwnsBack=pathname===`${root}/more/academics`&&academicBackClaim?.kind==="activity"&&academicBackClaim.partition===partition;
+  const curriculumOwnsBack=pathname===`${root}/more/curriculum`&&academicBackClaim?.kind==="curriculum"&&academicBackClaim.partition===partition;
+  const homeworkOwnsBack=pathname===`${root}/more/homework`&&academicBackClaim?.kind==="homework"&&academicBackClaim.partition===partition;
+  const examOwnsBack=pathname===`${root}/more/exams`&&academicBackClaim?.kind==="exams"&&academicBackClaim.partition===partition;
+  const evaluationOwnsBack=pathname===`${root}/more/evaluations`&&academicBackClaim?.kind==="evaluations"&&academicBackClaim.partition===partition;
+  const gradingOwnsBack=pathname===`${root}/more/grading`&&academicBackClaim?.kind==="grading"&&academicBackClaim.partition===partition;
+  const localAcademicOwnsBack=assessedDetailOwnsBack||curriculumOwnsBack||homeworkOwnsBack||examOwnsBack||evaluationOwnsBack||gradingOwnsBack;
+  const showBack = !reportLocalBack && !localAcademicOwnsBack && !timetableWeekOwnsBack && !monitorClassOwnsBack && !monitorPupilOwnsBack && !staffHistoryOwnsBack && !newsAuthorOwnsBack && !stopTaskOwnsBack && !stopDetailOwnsBack && !stopReviewDetailOwnsBack && !newsDetailOwnsBack && pathname!==root+"/more/record-payment" && !(pathname===root+"/more/grading" && screenMode==="task") && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
+  const compactBack = pathname !== `/${locale}/directory` && (showBack||localAcademicOwnsBack);
+  const academicBack=localAcademicOwnsBack&&academicBackClaim?<button type="button" className="plain-button more-back-link" data-academic-back={academicBackClaim.kind}
+    onClick={event=>academicBackClaim.back(event.currentTarget)}><Icon name="back"/>{text.back}</button>:null;
   const callerSection=noticeCaller?.pathname===`/${locale}/directory`?"chat":noticeCaller?.pathname===root+"/more/updates"?"home":noticeCaller&&[root+"/more/news",root+"/more/broadcasts"].includes(noticeCaller.pathname)?"feed":undefined;
-  const active = resolveSchoolTab({persona:actor.persona,pathname:noticeCaller?.pathname??pathname,root,destinations,commSection:noticeCaller?callerSection:commSection,returnChild:noticeCaller?childScope.safeParse(noticeCaller.searchParams.get("returnChild")).data:returnChild,overlayCaller:guardian&&(onProfile||onPreferences)?returnTo:undefined});
+  const active = resolveSchoolTab({persona:actor.persona,pathname:staffHistoryCaller?root+"/attendance":noticeCaller?.pathname??pathname,root,destinations,commSection:noticeCaller?callerSection:commSection,returnChild:noticeCaller?childScope.safeParse(noticeCaller.searchParams.get("returnChild")).data:returnChild,overlayCaller:guardian&&(onProfile||onPreferences)?returnTo:undefined});
   // G6 is a release capability, not inferred from a browser name or user agent.
   const compactCapability=process.env.NEXT_PUBLIC_MADRASTY_G6_COMPACT_NAV === "verified";
   const listRoute=[`${root}/students`,`${root}/more/staff`,`${root}/more/invoices`,
-    `${root}/more/homework`,`${root}/more/notifications`,`${root}/more/publications`].includes(pathname)
+    `${root}/more/homework`,`${root}/more/notifications`,`${root}/more/publications`,`${root}/more/updates`].includes(pathname)
     && !["work","invoice","notice","staff","student","compose","edit"].some(key=>routeParams.has(key));
   const [compactNav,setCompactNav]=useState(false);
   const pillProgress=useRef({top:0,down:0,up:0,compact:false});
   const compactOpener=useRef<HTMLButtonElement>(null);
+  useLayoutEffect(()=>{
+    const node=shell.current;
+    const nav=node?.querySelector<HTMLElement>(".school-nav");
+    if(!node||!nav||node.dataset.platform!=="ios"||!showTabs)return;
+    if(compactNav)return; // Retain the last expanded clearance while minimized.
+    const mobile=window.matchMedia("(max-width: 959px)");
+    const fits=(allowWrapped:boolean)=>nav.scrollWidth<=nav.clientWidth&&[...nav.querySelectorAll<HTMLElement>(":scope > a")].every(link=>{
+      const label=[...link.querySelectorAll<HTMLElement>(":scope > span:not(.chat-nav-icon,.school-link-pending)")].find(el=>el.getClientRects().length>0);
+      if(!label||link.offsetWidth<44||link.scrollWidth>link.clientWidth)return false;
+      const range=document.createRange();range.selectNodeContents(label);
+      return (allowWrapped||range.getClientRects().length<=1)&&range.getBoundingClientRect().width<=link.clientWidth&&link.scrollHeight<=link.clientHeight;
+    });
+    const measure=()=>{
+      if(!mobile.matches){delete nav.dataset.navFit;node.style.removeProperty("--nav-expanded-height");return;}
+      nav.dataset.navFit="pill";
+      if(!fits(false))nav.dataset.navFit="full";
+      if(!fits(true))nav.dataset.navFit="scroll";
+      node.style.setProperty("--nav-expanded-height",`${Math.ceil(nav.getBoundingClientRect().height)}px`);
+    };
+    measure();
+    const resize=typeof ResizeObserver==="function"?new ResizeObserver(measure):undefined;
+    resize?.observe(node);resize?.observe(nav);
+    window.addEventListener("resize",measure);mobile.addEventListener("change",measure);
+    document.fonts?.addEventListener("loadingdone",measure);
+    return()=>{resize?.disconnect();window.removeEventListener("resize",measure);mobile.removeEventListener("change",measure);document.fonts?.removeEventListener("loadingdone",measure);};
+  },[workspaceReady,showTabs,compactNav,visibleDestinations.length,locale,pathname]);
   useEffect(()=>{
     const area=main.current,node=shell.current;
     const nav=node?.querySelector<HTMLElement>(".school-nav");
@@ -417,7 +629,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
     const excluded=()=>{
       const focused=document.activeElement;
       return reduced.matches||pointerDown||viewport.scale!==1||viewport.width>959||innerHeight-viewport.height>90||
-        area.scrollHeight-area.clientHeight<144||!linksFit||
+        area.scrollHeight-area.clientHeight<144||!linksFit||nav.dataset.navFit!=="pill"||
         !!document.querySelector("dialog[open]")||
         (CSS.supports("selector(:popover-open)")&&!!document.querySelector("[popover]:popover-open"))||
         (focused!==compactOpener.current&&!!focused?.closest("input,textarea,select,[contenteditable=true],.school-nav"));
@@ -432,7 +644,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
     const beforeTouch=()=>{pointerDown=true;};
     const endTouch=()=>{pointerDown=false;};
     const focusCheck=()=>{if(excluded())expand();};
-    const geometry=()=>{if(nav.querySelector(":scope > a"))linksFit=fits();focusCheck();};
+    const geometry=()=>{if(nav.querySelector(":scope > a"))linksFit=fits();else {expand();return;}focusCheck();};
     const resize=new ResizeObserver(geometry);
     resize.observe(node);
     const overlayObserver=new MutationObserver(focusCheck);
@@ -481,41 +693,170 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
 
   useLayoutEffect(() => {
     const ownedBrowseRoute = showTabs && !onNotifications && (pathname === root + "/" + active || pathname.startsWith(root + "/" + active + "/"));
-    if (ownedBrowseRoute && !commSection) tabs.current.set(active, search ? routePathname + "?" + search : routePathname);
+    const href=search ? routePathname + "?" + search : routePathname;
+    if (ownedBrowseRoute && !commSection && (pathname!==root+"/more/oversight"||isOversightRootRoute(href))) tabs.current.set(active,href);
   }, [routePathname, search, active, commSection, actor.accountId, actor.sessionId, actor.persona, showTabs, onNotifications, pathname, root]);
 
   useLayoutEffect(() => {
     const area = main.current;
     if (!area) return;
     const route = navigationPositionKey(search ? routePathname + "?" + search : routePathname);
-    const previous = positions.current.get(route);
-    area.scrollTop = previous?.top ?? 0;
+    const reportResume=isReportRoute(route)&&navigationMemory?.partition===partition&&navigationMemory.resumeReports;
+    const previous=reportResume?undefined:positions.current.get(route);
+    const calendarRoute=isCalendarRoute(route);
+    const calendarReady=()=>!!area.querySelector('[data-calendar-ready="true"]');
+    const classesRoute=isClassesRoute(route);
+    const classesReady=()=>!!area.querySelector('[data-classes-ready="true"]')&&!area.querySelector('[data-classes-restoring="true"]');
+    const broadcastRoute=isBroadcastRoute(route);
+    const broadcastReady=()=>!!area.querySelector('[data-broadcast-ready="true"]');
+    const notificationRoute=isNotificationRoute(route);
+    const noticeReady=()=>!!area.querySelector('[data-notice-ready="true"]');
+    const childrenRoute=isChildrenRootRoute(route);
+    const childrenPanel=()=>area.querySelector<HTMLElement>("[data-children-state]");
+    const childrenStatus=()=>childrenPanel()?.dataset.childrenState??"loading";
+    const childrenScope=()=>childrenPanel()?.getAttribute("data-children-scope")??undefined;
+    const childrenReady=()=>!childrenRoute||["ready","denied","empty"].includes(childrenStatus());
+    const matchingChildren=()=>!childrenRoute||!!previous?.childrenScope&&
+      !!childrenPanel()?.hasAttribute("data-is-children-ready")&&previous.childrenScope===childrenScope();
+    const eventsRootRoute=isEventsRootRoute(route);
+    const eventsPanel=()=>area.querySelector<HTMLElement>("[data-events-state]");
+    const eventsState=()=>eventsPanel()?.dataset.eventsState??"loading";
+    const eventsScope=()=>eventsPanel()?.dataset.eventsScope;
+    const eventsBackHref=()=>eventsPanel()?.dataset.eventsBackHref;
+    const eventsReady=()=>!eventsRootRoute||["ready","denied"].includes(eventsState());
+    const matchingEvents=()=>!eventsRootRoute||!!previous?.eventsScope&&eventsState()==="ready"&&previous.eventsScope===eventsScope();
+    const stopRoute=isStopQueueRoute(route);
+    const stopPanel=()=>area.querySelector<HTMLElement>("[data-stop-queue-state]");
+    const stopState=()=>stopPanel()?.dataset.stopQueueState??"loading";
+    const stopScope=()=>stopPanel()?.dataset.stopQueueScope;
+    const stopReady=()=>!stopRoute||["ready","denied","error"].includes(stopState());
+    const matchingStop=()=>!stopRoute||!!previous?.stopQueueScope&&stopState()==="ready"&&previous.stopQueueScope===stopScope();
+    const newsRoute=isNewsRootRoute(route);
+    const newsPanel=()=>area.querySelector<HTMLElement>("[data-news-state]");
+    const newsState=()=>newsPanel()?.dataset.newsState??"loading";
+    const newsScope=()=>newsPanel()?.dataset.newsScope;
+    const newsReady=()=>!newsRoute||["ready","denied","error"].includes(newsState());
+    const matchingNews=()=>!newsRoute||!!previous?.newsScope&&newsState()==="ready"&&previous.newsScope===newsScope();
+    const oversightRoute=isOversightRootRoute(route);
+    const oversightPanel=()=>area.querySelector<HTMLElement>("[data-oversight-state]");
+    const oversightState=()=>oversightPanel()?.dataset.oversightState??"loading";
+    const oversightScope=()=>oversightPanel()?.dataset.oversightScope;
+    const oversightReady=()=>!oversightRoute||["ready","denied","error"].includes(oversightState());
+    const matchingOversight=()=>!oversightRoute||!!previous?.oversightScope&&oversightState()==="ready"&&previous.oversightScope===oversightScope();
+    const taskQueueRoute=isTaskQueueRoute(route);
+    const taskListRoute=route.split("?")[0]==="/school/home/tasks"||taskQueueRoute;
+    const taskListPanel=()=>area.querySelector<HTMLElement>(taskQueueRoute?"[data-work-queue-state]":"[data-task-state]");
+    const taskListState=()=>((taskQueueRoute?taskListPanel()?.dataset.workQueueState:taskListPanel()?.dataset.taskState)??"pending");
+    const taskListDay=()=>taskQueueRoute?taskListPanel()?.dataset.workQueueDay:taskListPanel()?.dataset.taskDay;
+    const taskListReady=()=>!taskListRoute||["ready","denied","error"].includes(taskListState());
+    const matchingTasks=()=>!taskListRoute||taskListState()==="ready"&&previous?.taskBrowseDay===taskListDay();
     const restoreFocus = () => {
       if (!previous?.focus) return true;
-      const target = document.getElementById(previous.focus);
-      if (!target || !area.contains(target) || !target.getClientRects().length ||
-          target.closest("[inert], [hidden], [aria-hidden=true]") || target.matches(":disabled")) return false;
+      if(!childrenReady()||!eventsReady()||!stopReady()||!newsReady()||!oversightReady()||!taskListReady())return false;
+      if(!matchingChildren()||!matchingEvents()||!matchingStop()||!matchingNews()||!matchingOversight())return true;
+      const visible=(target:HTMLElement|null):target is HTMLElement=>!!target&&area.contains(target)&&!!target.getClientRects().length&&
+        !target.closest("[inert], [hidden], [aria-hidden=true]")&&!target.matches(":disabled");
+      let target = document.getElementById(previous.focus);
+      if(calendarRoute&&!calendarReady()||classesRoute&&!classesReady()||broadcastRoute&&!broadcastReady()||notificationRoute&&!noticeReady())return false;
+      if(!visible(target)&&calendarRoute&&previous.focus.startsWith("calendar-")){
+        target=["calendar-date-picker","calendar-month-heading","calendar-heading"].map(id=>document.getElementById(id)).find(visible)??null;
+      }
+      if(!visible(target)&&classesRoute&&previous.focus.startsWith("classes-")){
+        target=["classes-roster-date","classes-class","classes-year","classes-heading"].map(id=>document.getElementById(id)).find(visible)??null;
+      }
+      if(!visible(target)&&broadcastRoute&&previous.focus.startsWith("broadcast-"))target=document.getElementById("broadcast-heading");
+      if(!visible(target)&&notificationRoute&&previous.focus.startsWith("notice-")){
+        target=area.querySelector<HTMLElement>('.comms-notice-controls button[aria-pressed="true"]')??document.getElementById("notice-heading");
+        if(visible(target)){target.focus({preventScroll:true});target.scrollIntoView({block:"nearest"});return true;}
+      }
+      if(taskListRoute&&(!visible(target)||!matchingTasks())&&(previous.focus.startsWith("admin-task-")||previous.focus.startsWith("admin-queue-")))
+        target=taskQueueRoute?document.getElementById("admin-queue-back"):document.getElementById("admin-task-back");
+      if(!visible(target)&&oversightRoute&&previous.focus.startsWith("monitor-"))target=document.getElementById("monitor-classes-heading");
+      if(!visible(target)&&newsRoute&&previous.focus.startsWith("news-"))target=document.getElementById("news-heading");
+      if(!visible(target)&&stopRoute&&previous.focus.startsWith("stop-"))target=document.getElementById("stop-queue-heading");
+      if(!visible(target))return false;
       target.focus({ preventScroll: true });
+      if(notificationRoute)target.scrollIntoView({block:"nearest"});
       return true;
     };
+    const restoreScroll=()=>{
+      if(reportResume)return true;
+      if(previous&&(!childrenReady()||!eventsReady()||!stopReady()||!newsReady()||!oversightReady()||!taskListReady()))return false;
+      if(oversightRoute&&previous&&!matchingOversight()){
+        if(oversightState()==="denied")positions.current.delete(route);
+        area.scrollTop=0;return true;
+      }
+      if(newsRoute&&previous&&!matchingNews()){
+        if(newsState()==="denied")positions.current.delete(route);
+        area.scrollTop=0;return true;
+      }
+      if(stopRoute&&previous&&!matchingStop()){
+        if(stopState()==="denied")positions.current.delete(route);
+        area.scrollTop=0;return true;
+      }
+      if(eventsRootRoute&&previous&&!matchingEvents()){
+        if(eventsState()==="denied")positions.current.delete(route);
+        area.scrollTop=0;return true;
+      }
+      if(childrenRoute&&previous&&!matchingChildren()){
+        if(childrenStatus()==="denied"||childrenStatus()==="empty")positions.current.delete(route);
+        area.scrollTop=0;return true;
+      }
+      if(taskListRoute&&previous&&!matchingTasks()){area.scrollTop=0;return true;}
+      let top=previous?((calendarRoute&&calendarReady()||classesRoute&&classesReady()||broadcastRoute&&broadcastReady()||notificationRoute&&noticeReady()||childrenRoute&&childrenReady()||eventsRootRoute&&eventsReady()||stopRoute&&stopReady()||newsRoute&&newsReady())?Math.min(previous.top,Math.max(0,area.scrollHeight-area.clientHeight)):previous.top):0;
+      if(notificationRoute&&noticeReady()&&previous?.anchorId){
+        const anchor=document.getElementById(previous.anchorId);
+        if(anchor&&area.contains(anchor)&&anchor.getClientRects().length)top=Math.max(0,Math.min(area.scrollTop+anchor.getBoundingClientRect().top-area.getBoundingClientRect().top-(previous.anchorOffset??0),area.scrollHeight-area.clientHeight));
+      }
+      area.scrollTop=top;
+      return Math.abs(area.scrollTop-top)<=1;
+    };
+    const scrollRestored=restoreScroll();
     const focusRestored = restoreFocus();
     // A mobile tab can render a loading surface before its scroll range and focus target exist.
-    let restoring = !!previous &&
-      (Math.abs(area.scrollTop - previous.top) > 1 || !focusRestored);
+    let restoring = !!previous && (!scrollRestored || !focusRestored || calendarRoute&&!calendarReady()||classesRoute&&!classesReady()||broadcastRoute&&!broadcastReady()||notificationRoute&&!noticeReady()||!childrenReady()||!eventsReady()||!stopReady()||!newsReady()||!oversightReady()||!taskListReady());
     const observer = restoring && previous ? new MutationObserver(() => {
-      area.scrollTop = previous.top;
-      if (Math.abs(area.scrollTop - previous.top) <= 1 && restoreFocus()) finishRestore();
+      if (restoreScroll() && restoreFocus() && (!calendarRoute||calendarReady())&&(!classesRoute||classesReady())&&(!broadcastRoute||broadcastReady())&&(!notificationRoute||noticeReady())&&childrenReady()&&eventsReady()&&stopReady()&&newsReady()&&oversightReady()&&taskListReady()) finishRestore();
     }) : null;
     function finishRestore() {
       restoring = false;
       observer?.disconnect();
     }
-    observer?.observe(area, { childList: true, subtree: true });
+    observer?.observe(area, { childList: true, subtree: true, ...(calendarRoute?{attributes:true,attributeFilter:["data-calendar-ready"]}:classesRoute?{attributes:true,attributeFilter:["data-classes-ready","data-classes-restoring"]}:broadcastRoute?{attributes:true,attributeFilter:["data-broadcast-ready"]}:notificationRoute?{attributes:true,attributeFilter:["data-notice-ready"]}:childrenRoute?{attributes:true,attributeFilter:["data-children-state","data-children-scope","data-is-children-ready"]}:eventsRootRoute?{attributes:true,attributeFilter:["data-events-state","data-events-scope","data-events-ready"]}:stopRoute?{attributes:true,attributeFilter:["data-stop-queue-state","data-stop-queue-scope"]}:newsRoute?{attributes:true,attributeFilter:["data-news-state","data-news-scope"]}:oversightRoute?{attributes:true,attributeFilter:["data-oversight-state","data-oversight-scope"]}:taskListRoute?{attributes:true,attributeFilter:["data-task-state","data-task-day","data-work-queue-state","data-work-queue-day","open"]}:{}) });
     const save = () => {
-      if (!restoring) positions.current.set(route, {
-        top: area.scrollTop,
-        focus: area.contains(document.activeElement) ? document.activeElement?.id || null : null,
-      });
+      if(eventsRootRoute&&eventsState()==="denied"){
+        for(const key of positions.current.keys())if(isEventsRootRoute(key))positions.current.delete(key);
+        return;
+      }
+      if(eventsRootRoute&&(eventsState()!=="ready"||!eventsScope()))return;
+      if(childrenRoute&&["denied","empty"].includes(childrenStatus())){positions.current.delete(route);return;}
+      if(childrenRoute&&(childrenStatus()!=="ready"||!childrenScope()))return;
+      if(broadcastRoute&&area.querySelector('[data-broadcast-denied="true"]')){positions.current.delete(route);return;}
+      if(notificationRoute&&area.querySelector('[data-notice-denied="true"]')){positions.current.delete(route);return;}
+      if(oversightRoute&&(oversightState()!=="ready"||!oversightScope())){
+        if(oversightState()==="denied")positions.current.delete(route);
+        return;
+      }
+      if(newsRoute&&(newsState()!=="ready"||!newsScope())){
+        if(newsState()==="denied")positions.current.delete(route);
+        return;
+      }
+      if(stopRoute&&(stopState()!=="ready"||!stopScope())){
+        if(stopState()==="denied")positions.current.delete(route);
+        return;
+      }
+      if(taskListRoute&&taskListState()!=="ready"){
+        if(taskListState()==="denied")positions.current.delete(route);
+        return;
+      }
+      if (!restoring) {
+        const focus=area.contains(document.activeElement)?document.activeElement?.id||null:null;
+        const position=notificationRoute?noticePosition(area,focus):{top:area.scrollTop,focus,
+          ...(childrenRoute?{childrenScope:childrenScope()}:{}),...(eventsRootRoute?{eventsScope:eventsScope()}:{}),...(stopRoute?{stopQueueScope:stopScope()}:{}),...(newsRoute?{newsScope:newsScope()}:{}),...(oversightRoute?{oversightScope:oversightScope()}:{}),...(taskListRoute?{taskBrowseDay:taskListDay()}:{})};
+        positions.current.set(route,position);
+        const eventCaller=eventsRootRoute?eventsBackHref():undefined;
+        if(eventCaller&&isEventsRootRoute(eventCaller))positions.current.set(navigationPositionKey(eventCaller),position);
+      }
     };
     for (const event of ["pointerdown", "wheel", "keydown"]) area.addEventListener(event, finishRestore);
     area.addEventListener("scroll", save, { passive: true });
@@ -528,26 +869,26 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
     };
   }, [routePathname, search, actor.accountId, actor.sessionId, actor.persona]);
 
-  const roleAction = roleTargets.length > 0 && (
+  const roleAction = roleTargets.length > 0 ? (closeAccount:()=>void) => (
     <button type="button" className="group-row account-role-action"
       aria-label={switchLabel} title={switchLabel} aria-haspopup={directRole ? undefined : "dialog"}
-      disabled={!workspaceReady || !!changingTo} onClick={event => {
-        event.currentTarget.closest("dialog")?.close();
+      disabled={!workspaceReady || !!changingTo} onClick={() => {
+        closeAccount();
         if (directRole) void switchWorkspace(directRole);
-        else roleDialog.current?.showModal();
+        else setRolePickerOpen(true);
       }}><Icon name="switchRole"/>{switchLabel}</button>
-  );
+  ) : undefined;
   const rolePicker = roleTargets.length > 0 && !directRole && (
-    <dialog ref={roleDialog} className="scope-sheet" aria-label={switchLabel}
-      onClose={()=>shell.current?.querySelector<HTMLButtonElement>(".account-profile-action")?.focus({preventScroll:true})}>
-      <div className="sheet-header"><h2>{switchLabel}</h2><button className="plain-button" type="button" onClick={() => roleDialog.current?.close()}>{text.close}</button></div>
+    <NativeOverlay open={rolePickerOpen&&!hidePrivate} onDismiss={()=>setRolePickerOpen(false)} trigger={accountTrigger}
+      sheet={{blocked:false}} className="scope-sheet app-settings-sheet" aria-label={switchLabel}>
+      <div className="sheet-header"><h2>{switchLabel}</h2><button className="plain-button" type="button" onClick={() => setRolePickerOpen(false)}>{text.close}</button></div>
       {roleTargets.map(role => <button key={role} type="button" className="plain-button" onClick={() => {
-        roleDialog.current?.close();
+        setRolePickerOpen(false);
         void switchWorkspace(role);
       }}>{roleName(role)}</button>)}
-    </dialog>
+    </NativeOverlay>
   );
-  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined}>
+  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} accountTrigger={accountTrigger} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={academicBack??(compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined)}>
     {showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}
     {taskLanguage&&draftLanguageAction}
   </SchoolHeader>;
@@ -580,6 +921,20 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
             return (
             <SchoolLink key={tab} href={reselectRoot ? currentHref : selected ? tabRoot : storedHref ? displayPath(storedHref, locale) : tabRoot}
               scroll={false} replace={selected && !reselectRoot} onNavigate={event => {
+                const memory=navigationMemory;
+                if(memory?.partition===partition){
+                  if(!selected){
+                    if(isReportRoute(currentHref))memory.reportBrowse=reportCapture.current?.();
+                    memory.resumeReports=!!storedHref&&isReportRoute(storedHref)&&!!memory.reportBrowse;
+                  }else{
+                    memory.resumeReports=false;
+                    if(isReportRoute(currentHref))memory.reportBrowse=undefined;
+                    if(isCalendarRoute(currentHref)){memory.calendarBrowse=undefined;positions.current.delete(navigationPositionKey(currentHref));}
+                    if(isClassesRoute(currentHref)){memory.classBrowse=undefined;positions.current.delete(navigationPositionKey(currentHref));}
+                    if(isBroadcastRoute(currentHref)){memory.broadcastBrowse=undefined;positions.current.delete(navigationPositionKey(currentHref));}
+                    if(isNotificationRoute(currentHref)){memory.notificationBrowse=undefined;for(const route of memory.positions.keys())if(isNotificationRoute(route))memory.positions.delete(route);}
+                  }
+                }
                 if (!selected) return;
                 if (reselectRoot) {
                   event.preventDefault();
@@ -612,12 +967,13 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
         <main id="school-content" ref={main} className="school-content" data-pull-refresh={canPullRefresh||undefined} data-shell-title-kind={collapseKind} tabIndex={-1} inert={!!changingTo}>
           {canPullRefresh && <PullRefreshIndicator locale={locale} offset={refreshOffset} refreshing={refreshing}/>}
           {switchError && <p role="alert">{locale === "ar" ? "تعذر تغيير الواجهة. حاول مرة أخرى." : "Die Ansicht konnte nicht gewechselt werden. Bitte erneut versuchen."}</p>}
-          {showBack && (onProfile||onPreferences||noticeBack||invoiceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
+          {academicBack&&<div className="shell-context-back">{academicBack}</div>}
+          {showBack && (onProfile||onPreferences||noticeBack||invoiceBack||attendanceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
           {scopePicker && <div className="shell-scope-row">{scopePicker}</div>}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {!taskLanguage&&draftLanguageAction}
           <ChatThreadCountsContext.Provider value={threadCounts}><SchoolRefreshRevision.Provider value={refreshRevision}>
-            <StartSchoolRefreshRead.Provider value={canPullRefresh&&pathname===`${root}/home`?startRootRefreshRead:null}>{children}</StartSchoolRefreshRead.Provider>
+            <StartSchoolRefreshRead.Provider value={canPullRefresh&&pathname===`${root}/home`?startRootRefreshRead:null}><ReportBrowseContext.Provider value={reportBridge}><CalendarBrowseContext.Provider value={calendarBridge}><ClassBrowseContext.Provider value={classBridge}><BroadcastBrowseContext.Provider value={broadcastBridge}><NotificationBrowseContext.Provider value={notificationBridge}><StopQueueBrowseContext.Provider value={stopQueueBridge}><AcademicBackContext.Provider value={claimAcademicBack}>{children}</AcademicBackContext.Provider></StopQueueBrowseContext.Provider></NotificationBrowseContext.Provider></BroadcastBrowseContext.Provider></ClassBrowseContext.Provider></CalendarBrowseContext.Provider></ReportBrowseContext.Provider></StartSchoolRefreshRead.Provider>
           </SchoolRefreshRevision.Provider></ChatThreadCountsContext.Provider>
         </main>
       </div>

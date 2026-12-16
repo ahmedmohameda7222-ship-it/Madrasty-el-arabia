@@ -70,7 +70,7 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
     const back=page.getByRole("link",{name:"Zurück",exact:true}).and(page.locator('a[href="'+listHref+'"]'));
     const reason=page.getByRole("textbox",{name:"Stornogrund",exact:true});
     const correction=page.locator("form").filter({has:reason});
-    const disclosure=page.locator("summary").filter({hasText:/^Rechnung korrigieren$/});
+    const disclosure=page.getByRole("button",{name:"Rechnung korrigieren",exact:true});
     const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     const fullList=new URL(listHref,localOrigin).href;
     async function assertList(){
@@ -93,7 +93,9 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
           await expect(pane).toHaveCount(1);
           await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
           await expect(shell).toHaveAttribute("data-platform",adapter);
-          await expect(record).toBeVisible();await expect(pdf).toBeVisible();
+          await expect(record).toBeVisible();
+          if(mode==="correction")await expect(pdf).toHaveCount(0);
+          else await expect(pdf).toBeVisible();
           await expect(page.locator(`a[href^="/${locale}/school/more/invoices?invoice=${id}"]`)).toHaveCount(0);
           await expect(page.locator(".comms-split-sidebar")).toHaveCount(0);
           if(mode==="correction"){
@@ -140,7 +142,9 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
       await expect(page).toHaveURL(url=>url.pathname===root&&url.searchParams.get("invoice")===id&&url.searchParams.get("view")==="all"&&url.searchParams.get("state")==="open"&&url.searchParams.get("period")===period);
       await expect(page.getByText(before.invoiceNumber,{exact:true})).toBeVisible();
       if(measureDocument)await measureAdaptive("de","document",disclosure,reason);
+      await expect(disclosure).toBeEnabled();
       await disclosure.click();
+      await expect(disclosure).toHaveAttribute("aria-expanded","true");
       await expect(reason).toHaveValue("");
       await expect(shell).toHaveAttribute("data-screen-mode","task");
     }
@@ -184,7 +188,7 @@ test("UI-T04-04 invoice correction reason guards contextual Back to the filtered
       const arRow=page.locator(`a[href^="${arRoot}?invoice=${id}"]`);
       await expect(arRow).toBeVisible();await arRow.click();
       await expect(page).toHaveURL(url=>url.pathname===arRoot&&url.searchParams.get("invoice")===id&&url.searchParams.get("state")==="open"&&url.searchParams.get("period")===period);
-      const arDisclosure=page.locator("summary").filter({hasText:/^تصحيح الفاتورة$/});
+      const arDisclosure=page.getByRole("button",{name:"تصحيح الفاتورة",exact:true});
       const arReason=page.getByRole("textbox",{name:"سبب الإلغاء",exact:true});
       await measureAdaptive("ar","document",arDisclosure,arReason);
       await arDisclosure.click();

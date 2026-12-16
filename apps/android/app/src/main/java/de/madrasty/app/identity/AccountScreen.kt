@@ -8,20 +8,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -31,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -49,16 +53,26 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import de.madrasty.app.R
 import de.madrasty.app.comms.DeviceNotificationSettings
 import de.madrasty.app.api.decodeData
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.LocalChangeInterfaceLanguage
+import de.madrasty.app.ui.LocalSettingsOperation
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.SkeletonShape
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
+import de.madrasty.app.ui.schoolDisabledContainer
+import de.madrasty.app.ui.schoolOnDisabled
 import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
@@ -96,12 +110,17 @@ fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurit
     var reload by remember { mutableStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
     var refreshError by remember { mutableStateOf(false) }
-    var state by remember { mutableStateOf<AsyncState<AccountPreference>>(AsyncState.InitialLoading()) }
+    var state by remember { mutableStateOf<AsyncState<AccountPreference>>(AsyncState.InitialLoading(SkeletonShape.Settings)) }
     val pullState=rememberPullToRefreshState()
     var editorBlocksPull by remember { mutableStateOf(false) }
-    val gestureEligible=state is AsyncState.Ready&&!editorBlocksPull
+    var editorSaving by remember { mutableStateOf(false) }
+    var deviceOperation by remember{mutableStateOf<State<Boolean>?>(null)}
+    val devicePending=deviceOperation?.value==true
+    val allowActions=!devicePending&&!editorSaving
+    val registerDeviceOperation=remember{ { operation:State<Boolean>? -> deviceOperation=operation } }
+    val gestureEligible=state is AsyncState.Ready&&!editorBlocksPull&&allowActions
     fun refresh() {
-        if (refreshing) return
+        if (refreshing||!allowActions) return
         refreshing = true
         model.refreshSessionOnResume()
         reload++
@@ -116,34 +135,34 @@ fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurit
         }
     }
 
-    BackHandler(onBack=close)
+    BackHandler{if(allowActions)close()}
     Scaffold(topBar={TopAppBar(
-        title={Text(stringResource(R.string.app_settings))},
-        navigationIcon={IconButton(onClick=close){Icon(painterResource(R.drawable.ic_comms_back),stringResource(R.string.back))}},
-        actions={if(roleAction!=null)IconButton(onClick=roleAction){Icon(painterResource(R.drawable.ic_role_switch),stringResource(R.string.nav_role_switch))}},
+        title={Text(stringResource(R.string.app_settings),Modifier.semantics { heading() },style=MaterialTheme.typography.titleLarge)},
+        navigationIcon={IconButton(onClick={if(allowActions)close()},enabled=allowActions){Icon(painterResource(R.drawable.ic_comms_back),stringResource(R.string.back))}},
+        actions={if(roleAction!=null)IconButton(onClick=roleAction,enabled=allowActions){Icon(painterResource(R.drawable.ic_role_switch),stringResource(R.string.nav_role_switch))}},
     )}){ insets ->
         Box(Modifier.fillMaxSize().padding(insets).pullToRefresh(
             state=pullState,isRefreshing=refreshing,enabled=gestureEligible,
             onRefresh={if(gestureEligible)refresh()},
-        )){
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        ),contentAlignment=Alignment.TopCenter){
+            Column(Modifier.widthIn(max=760.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(24.dp)){
                 AsyncSurface(state){preferences->
-                    PreferencesEditor(model,preferences,save={state=AsyncState.Ready(it)},reload=::refresh,
-                        onPullBlocked={editorBlocksPull=it})
+                    PreferencesEditor(model,preferences,save={state=AsyncState.Ready(it)},reload=::refresh,reloading=refreshing,
+                        onPullBlocked={editorBlocksPull=it},onSavingChange={editorSaving=it})
                 }
                 if(refreshError){
-                    Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
-                    TextButton(onClick=::refresh){Text(stringResource(R.string.retry))}
+                    Text(stringResource(R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)
+                    SchoolButton(stringResource(R.string.retry),onClick=::refresh,enabled=!refreshing,busy=refreshing,reserveBusy=true,busyLabel=stringResource(R.string.loading))
                 }
-                AppDeviceNotificationPreferences(model,locale)
+                CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){AppDeviceNotificationPreferences(model,locale)}
                 PolishGroup {
-                    PolishRow(title=stringResource(R.string.profile_title),onClick=openProfile)
-                    HorizontalDivider()
-                    PolishRow(title=stringResource(R.string.security),onClick=openSecurity)
-                    HorizontalDivider()
-                    PolishRow(title=stringResource(R.string.account_device_settings),onClick=openNotifications)
-                    HorizontalDivider()
-                    SignOutRows(model)
+                    PolishRow(title=stringResource(R.string.profile_title),onClick=openProfile,enabled=allowActions)
+                    HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                    PolishRow(title=stringResource(R.string.security),onClick=openSecurity,enabled=allowActions)
+                    HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                    PolishRow(title=stringResource(R.string.account_device_settings),onClick=openNotifications,enabled=allowActions)
+                    HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                    SignOutRows(model,controlsEnabled=allowActions)
                 }
             }
             if(gestureEligible||refreshing)PullToRefreshDefaults.Indicator(
@@ -154,18 +173,20 @@ fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurit
 }
 
 @Composable
-internal fun SignOutRows(model:IdentityViewModel) {
+internal fun SignOutRows(model:IdentityViewModel,controlsEnabled:Boolean=true) {
+    val enabled=controlsEnabled&&!model.pending
     var revoke by remember { mutableStateOf<Boolean?>(null) }
     for (all in listOf(false,true)) {
-        if(all)HorizontalDivider()
+        if(all)HorizontalDivider(Modifier.padding(horizontal=16.dp))
         ListItem(
-            modifier=Modifier.heightIn(min=48.dp).testTag(if(all)"settings-sign-out-all" else "settings-sign-out").clickable(enabled=!model.pending){revoke=all},
-            headlineContent={Text(stringResource(if(all)R.string.sign_out_all else R.string.sign_out),color=MaterialTheme.colorScheme.error)},
+            modifier=Modifier.heightIn(min=56.dp).testTag(if(all)"settings-sign-out-all" else "settings-sign-out").clickable(enabled=enabled){revoke=all},
+            colors=ListItemDefaults.colors(containerColor=if(enabled)MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.schoolDisabledContainer),
+            headlineContent={Text(stringResource(if(all)R.string.sign_out_all else R.string.sign_out),style=MaterialTheme.typography.titleMedium,color=if(enabled)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.schoolOnDisabled)},
         )
     }
     revoke?.let{all ->
         AccountSignOutConfirmation(
-            all=all,enabled=!model.pending,onDismiss={revoke=null},
+            all=all,enabled=enabled,onDismiss={revoke=null},
             onConfirm={revoke=null;model.signOut(all)},
         )
     }
@@ -179,22 +200,19 @@ private fun AccountSignOutConfirmation(all:Boolean,enabled:Boolean,onDismiss:()-
     val cancel=stringResource(R.string.cancel)
     val safeFocus=remember{FocusRequester()}
     AlertDialog(
-        shape=RoundedCornerShape(24.dp),
+        shape=MaterialTheme.shapes.extraLarge,
         onDismissRequest={if(enabled)onDismiss()},
-        text={Text(prompt)},
+        text={Text(prompt,style=MaterialTheme.typography.bodyLarge)},
         confirmButton={
             val windowFocused=LocalWindowInfo.current.isWindowFocused
             var defaultAssigned by remember{mutableStateOf(false)}
             FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.End),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick=onDismiss,enabled=enabled,
+                SchoolButton(label=cancel,onClick=onDismiss,enabled=enabled,
                     modifier=Modifier.focusRequester(safeFocus).focusProperties{canFocus=enabled}
-                        .testTag("settings-sign-out-cancel").heightIn(min=48.dp)) {Text(cancel)}
-                TextButton(onClick=onConfirm,enabled=enabled,
-                    modifier=Modifier.testTag("settings-sign-out-confirm").heightIn(min=48.dp),
-                    colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)) {
-                    Text(action)
-                }
+                        .testTag("settings-sign-out-cancel").sizeIn(minWidth=48.dp,minHeight=48.dp))
+                SchoolButton(label=action,onClick=onConfirm,enabled=enabled,variant=SchoolButtonVariant.Destructive,
+                    modifier=Modifier.testTag("settings-sign-out-confirm").sizeIn(minWidth=48.dp,minHeight=48.dp))
             }
             LaunchedEffect(enabled,windowFocused){
                 if(enabled&&windowFocused&&!defaultAssigned){
@@ -209,16 +227,19 @@ private fun AccountSignOutConfirmation(all:Boolean,enabled:Boolean,onDismiss:()-
 @Composable
 internal fun AppDeviceNotificationPreferences(model:IdentityViewModel,locale:String){
     val context=LocalContext.current
-    DeviceNotificationSettings(model,locale)
-    TextButton(onClick={
+    val parentOperation=LocalSettingsOperation.current
+    var deviceOperation by remember{mutableStateOf<State<Boolean>?>(null)}
+    val registerDeviceOperation=remember(parentOperation){ { operation:State<Boolean>? -> deviceOperation=operation;parentOperation?.invoke(operation);Unit } }
+    CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){DeviceNotificationSettings(model,locale)}
+    TextButton(enabled=deviceOperation?.value!=true,onClick={
         val intent=Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName)
         context.startActivity(intent)
-    }){Text(stringResource(R.string.account_device_settings))}
+    },modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp),contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp)){Text(stringResource(R.string.account_device_settings))}
 }
 
 @Composable
-private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreference, save: (AccountPreference) -> Unit, reload: () -> Unit,
-    onPullBlocked:(Boolean)->Unit) {
+private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreference, save: (AccountPreference) -> Unit, reload: () -> Unit,reloading:Boolean,
+    onPullBlocked:(Boolean)->Unit,onSavingChange:(Boolean)->Unit) {
     val attempts = remember { mutableMapOf<String, Pair<String, String>>() }
     var value by remember { mutableStateOf(initial) }
     val interfaceLanguage=LocalConfiguration.current.locales[0].language
@@ -226,6 +247,15 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
     var confirmed by remember { mutableStateOf(initial) }
     var conflict by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    val themeFocus=remember{FocusRequester()}
+    var restoreConflictFocus by remember{mutableStateOf(false)}
+    val windowFocused=LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(restoreConflictFocus,reloading,conflict,windowFocused){
+        if(restoreConflictFocus&&!reloading&&!conflict&&windowFocused){
+            withFrameNanos{}
+            if(themeFocus.requestFocus())restoreConflictFocus=false
+        }
+    }
     // The local presentation language isn't an unsubmitted school preference.
     // Keep this editor mounted while enabling/disabling nested pull ownership.
     SideEffect { onPullBlocked(saving||value.theme!=confirmed.theme||value.correspondenceLocale!=confirmed.correspondenceLocale) }
@@ -242,15 +272,17 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
     val themes=mapOf("system" to stringResource(R.string.account_theme_system),
         "light" to stringResource(R.string.account_theme_light),"dark" to stringResource(R.string.account_theme_dark))
     PolishGroup {
-        PreferenceMenu(stringResource(R.string.account_ui_language),interfaceLanguage,languages){changeInterfaceLanguage?.invoke(it)}
-        HorizontalDivider()
-        PreferenceMenu(stringResource(R.string.account_mail_language),value.correspondenceLocale,languages){value=value.copy(correspondenceLocale=it)}
-        HorizontalDivider()
-        PreferenceMenu(stringResource(R.string.account_appearance),value.theme,themes){value=value.copy(theme=it)}
+        PreferenceMenu(stringResource(R.string.account_ui_language),interfaceLanguage,languages,enabled=!saving&&!reloading){changeInterfaceLanguage?.invoke(it)}
+        HorizontalDivider(Modifier.padding(horizontal=16.dp))
+        PreferenceMenu(stringResource(R.string.account_mail_language),value.correspondenceLocale,languages,enabled=!saving&&!reloading){value=value.copy(correspondenceLocale=it)}
+        HorizontalDivider(Modifier.padding(horizontal=16.dp))
+        PreferenceMenu(stringResource(R.string.account_appearance),value.theme,themes,enabled=!saving&&!reloading,modifier=Modifier.focusRequester(themeFocus)){value=value.copy(theme=it)}
     }
-    Submit(!conflict && value != initial,R.string.account_save) {
+    Submit(!conflict && !reloading && !saving && value != initial,R.string.account_save,onHttpFailure={error->
+        if(error.code=="stale_revision"){conflict=true;true}else false
+    }) {
         val account = model.session?.actor?.accountId
-        saving=true
+        saving=true;onSavingChange(true)
         try {
             val updated = AccountPreference.read(model.schoolCommand(attempts,"/account/preferences","PATCH",value.copy(uiLocale=interfaceLanguage).body()))
             if (account != null && account == model.session?.actor?.accountId) {
@@ -260,23 +292,21 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
                 confirmed = updated
                 save(updated)
             }
-        } catch (error: HttpFailure) {
-            if (error.code == "stale_revision") conflict = true
-            else throw error
-        } finally { saving=false }
+        } finally {saving=false;onSavingChange(false)}
     }
     if (conflict) {
-        Text(stringResource(R.string.conflict))
-        TextButton(onClick = reload) { Text(stringResource(R.string.account_reload)) }
+        Text(stringResource(R.string.conflict),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)
+        SchoolButton(stringResource(R.string.account_reload),onClick={restoreConflictFocus=true;reload()},enabled=!reloading,busy=reloading,reserveBusy=true,busyLabel=stringResource(R.string.loading))
     }
 }
 
 @Composable
-private fun PreferenceMenu(label:String,selected:String,choices:Map<String,String>,choose:(String)->Unit) {
+private fun PreferenceMenu(label:String,selected:String,choices:Map<String,String>,enabled:Boolean,modifier:Modifier=Modifier,choose:(String)->Unit) {
     var open by remember{mutableStateOf(false)}
+    LaunchedEffect(enabled){if(!enabled)open=false}
     Box {
-        PolishRow(title=label,trailing={Text(choices[selected].orEmpty())},onClick={open=true})
-        DropdownMenu(expanded=open,onDismissRequest={open=false}){
+        PolishRow(title=label,subtitle=choices[selected].orEmpty(),modifier=modifier,enabled=enabled,onClick={open=true})
+        DropdownMenu(expanded=open&&enabled,onDismissRequest={open=false}){
             choices.forEach{(key,value)->PolishRow(title=value,selected=key==selected,onClick={open=false;choose(key)})}
         }
     }

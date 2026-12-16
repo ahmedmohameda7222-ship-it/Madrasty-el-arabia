@@ -38,15 +38,16 @@ test(adapter==="ios"?"UI-T04-04 Bank beneficiary keeps its draft on the supporte
     const caller=page.url();
     const bankLink=page.getByRole("link",{name:"Zahlungskonto",exact:true})
       .and(page.locator('a[href="/de/school/more/bank"]'));
-    const feeAmount=page.getByRole("textbox",{name:/^Monatsbeitrag pro Schüler/});
+    const feeEditorAction=page.getByRole("button",{name:"Monatsbeitrag bearbeiten",exact:true});
     const heading=page.getByRole("heading",{name:"Zahlungskonto",exact:true,level:1});
     const beneficiary=page.getByRole("textbox",{name:"Name des Zahlungsempfängers",exact:true});
     const proposal=page.locator("form").filter({has:beneficiary});
     const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     async function enter(){
       // The server-rendered link can appear before client navigation has
-      // hydrated. Wait for the real billing-options-backed fee editor.
-      await expect(feeAmount).toBeEditable({timeout:25_000});
+      // hydrated. The actual billing-options-backed action becomes enabled
+      // before the separate tariff task opens; stay on the original caller.
+      await expect(feeEditorAction).toBeEnabled({timeout:25_000});
       await bankLink.click();
       await expect(page).toHaveURL(/\/de\/school\/more\/bank$/,{timeout:15_000});
       await expect(heading).toBeVisible();

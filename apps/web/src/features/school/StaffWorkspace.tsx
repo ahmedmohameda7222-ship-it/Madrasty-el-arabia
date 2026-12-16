@@ -1,11 +1,15 @@
 "use client";
 import { AsyncSurface } from "@/ui/AsyncSurface";
-import { NativeAvatar,NativeSearchField } from "@/ui/NativeControls";
+import { NativeActionGroup,NativeAvatar,NativeButton,NativeSearchField } from "@/ui/NativeControls";
+import { NativeOverlay } from "@/ui/NativeOverlays";
+import { Icon } from "@/ui/Icon";
 import { ActiveTask } from "@/ui/ScreenMode";
-import {useEffect,useState,type FormEvent} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {adminMembershipResult,staffMembershipSchema,staffSchema,type StaffProfile,type Locale} from "@madrasty/contracts";
 import {requestApi,ApiResponseError} from "@/api/client";
+import {useAccountScope} from "@/ui/AccountScope";
 import {useAdminCommand} from "@/api/commands";
 import {dictionary,localizedError} from "@/i18n";
 import {ExistingAdminAccount} from "./ExistingAdminAccount";
@@ -39,34 +43,142 @@ const lifecycleLabels={
 } as const;
 type Action="adminOff"|"adminOn"|"deactivate"|"reactivate"|"delete";
 function err(locale:Locale,error:unknown){return error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"];}
-const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join("").toUpperCase();
+type StaffField="name"|"email"|"phone";
+type StaffNavigation=EventTarget&{traverseTo:(key:string)=>{committed:Promise<unknown>;finished:Promise<unknown>}};
+type StaffNavigate=Event&{navigationType?:string;destination?:{sameDocument?:boolean;key?:string}};
 export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateAdmin:boolean}){
- const t=labels[locale], life=lifecycleLabels[locale], cmd=useAdminCommand();
+ const t=labels[locale], life=lifecycleLabels[locale], cmd=useAdminCommand(), actor=useAccountScope(),router=useRouter();
  const [pendingAction,setPendingAction]=useState<{kind:Action;accountId:string;revision:number}>();
  const [safeLink,setSafeLink]=useState(false);
  const [people,setPeople]=useState<StaffProfile[]>([]),[query,setQuery]=useState(""),[selected,setSelected]=useState<string|null>(null);
  const [cursor,setCursor]=useState<string|undefined>(),[reload,setReload]=useState(0);
  const [newRole,setNewRole]=useState<"teacher"|"admin"|"choose"|"existing"|null>(null),[editing,setEditing]=useState(false);
+ const [provisionReceipt,setProvisionReceipt]=useState("");
+ const provisionOpener=useRef<HTMLButtonElement>(null),receiptPending=useRef(false),entryFocus=useRef(false);
+ const creatingStaff=newRole==="teacher"||(newRole==="admin"&&canCreateAdmin);
+ const grantingAdmin=newRole==="existing"&&canCreateAdmin;
+ useLayoutEffect(()=>{
+   if(newRole==="choose"&&entryFocus.current){
+     document.getElementById("staff-admin-new")?.focus();entryFocus.current=false;
+   }else if(creatingStaff){
+     document.getElementById("staff-provision-title")?.focus();
+   }else if(newRole===null&&receiptPending.current){
+     document.getElementById("staff-created-feedback")?.focus();receiptPending.current=false;
+   }
+ },[creatingStaff,newRole,provisionReceipt]);
+ function cancelProvision(){
+   entryFocus.current=false;setNewRole(null);
+   requestAnimationFrame(()=>provisionOpener.current?.focus());
+ }
  const [busy,setBusy]=useState(false),[problem,setProblem]=useState(""),[feedback,setFeedback]=useState("");
+ const [problemField,setProblemField]=useState<StaffField>();
+ const [discard,setDiscard]=useState<{commit:()=>void}>();
+ const accountOpener=useRef<HTMLElement>(null),discardOpener=useRef<HTMLElement>(null);
+ const operationActive=useRef(false),dirtyRef=useRef(false),discardCommitted=useRef(false);
+ const detachGuard=useRef<(()=>void)|undefined>(undefined);
+ const discardLabel=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+ function closeEditor(){dirtyRef.current=false;setEditing(false);setProblem("");setProblemField(undefined);}
+ function requestExit(commit:()=>void,origin:HTMLElement|null){
+   if(operationActive.current)return;
+   if(!dirtyRef.current){commit();return;}
+   discardCommitted.current=false;
+   discardOpener.current=origin;
+   setDiscard(current=>current??{commit});
+ }
+ useLayoutEffect(()=>{
+   if(!editing&&!busy)return;
+   const guarded=()=>dirtyRef.current||operationActive.current;
+   const unload=(event:BeforeUnloadEvent)=>{if(guarded()){event.preventDefault();event.returnValue="";}};
+   const link=(event:MouseEvent)=>{
+     if(!guarded()||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey||!(event.target instanceof Element))return;
+     const anchor=event.target.closest<HTMLAnchorElement>("a[href]");
+     if(!anchor||anchor.target&&anchor.target!=="_self"||anchor.hasAttribute("download")||anchor.getAttribute("href")?.startsWith("#"))return;
+     const target=new URL(anchor.href);
+     if(target.origin!==window.location.origin||target.href===window.location.href)return;
+     event.preventDefault();event.stopPropagation();
+     const href=target.pathname+target.search+target.hash;
+     requestExit(()=>{if(anchor.classList.contains("more-back-link"))router.replace(href);else router.push(href)},anchor);
+   };
+   const navigation=(window as Window&{navigation?:StaffNavigation}).navigation;
+   const traverse=(raw:Event)=>{
+     const event=raw as StaffNavigate;
+     if(!guarded()||event.navigationType!=="traverse"||!event.cancelable||!event.destination?.sameDocument||!event.destination.key)return;
+     const key=event.destination.key;
+     event.preventDefault();
+     requestExit(()=>{const move=navigation?.traverseTo(key);void move?.committed.catch(()=>undefined);void move?.finished.catch(()=>undefined)},document.activeElement instanceof HTMLElement?document.activeElement:null);
+   };
+   window.addEventListener("beforeunload",unload);
+   document.addEventListener("click",link,true);
+   navigation?.addEventListener("navigate",traverse);
+   const clear=()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true);navigation?.removeEventListener("navigate",traverse)};
+   detachGuard.current=clear;
+   return()=>{clear();detachGuard.current=undefined;};
+ },[editing,busy,router]);
+ const previousEditing=useRef(false);
+ useLayoutEffect(()=>{
+   const wasEditing=previousEditing.current;
+   previousEditing.current=editing;
+   if(editing&&!wasEditing)document.getElementById("staff-edit-name")?.focus({preventScroll:true});
+   else if(!editing&&wasEditing)(document.getElementById("staff-open-editor")??document.getElementById("staff-details-heading"))?.focus({preventScroll:true});
+ },[editing]);
+ useLayoutEffect(()=>{
+   if(!busy&&problem){(document.getElementById("staff-lifecycle-error")??document.getElementById(problemField?`staff-edit-${problemField}`:"staff-edit-error"))?.focus({preventScroll:true});}
+ },[problem,problemField,busy]);
  const [readStatus,setReadStatus]=useState<"reading"|"ready"|"error"|"forbidden">("reading");
  const [hasConfirmed,setHasConfirmed]=useState(false),[readError,setReadError]=useState("");
+ const viewKey=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,query.trim()]);
+ const [renderedKey,setRenderedKey]=useState<string>();
+ const confirmed=useRef<{key:string;at:string}|undefined>(undefined);
+ const moreRequest=useRef<AbortController|null>(null);
+ const [gettingMore,setGettingMore]=useState(false),[moreError,setMoreError]=useState("");
+ const sameView=renderedKey===viewKey;
+ const visiblePeople=sameView?people:[];
+ const viewStatus=sameView?readStatus:"reading";
  useEffect(()=>{
   const ctrl=new AbortController();
-  setReadStatus("reading");setReadError("");
+  const retain=confirmed.current?.key===viewKey;
+  setRenderedKey(viewKey);setReadStatus("reading");setReadError("");setMoreError("");setGettingMore(false);
+  if(!retain){confirmed.current=undefined;setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);}
   requestApi(`/school/staff?${new URLSearchParams({limit:"50",query:query.trim()})}`,list,{signal:ctrl.signal})
-   .then(({data,meta})=>{if(ctrl.signal.aborted)return;setPeople(data);setCursor(meta?.nextCursor);setHasConfirmed(true);setReadStatus("ready");setSelected(current=>data.some(person=>person.id===current)?current:data[0]?.id??null);})
-   .catch(e=>{
+   .then(({data,meta})=>{
     if(ctrl.signal.aborted)return;
-    if(e instanceof ApiResponseError&&[401,403,404].includes(e.status)){
-      setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);setReadStatus("forbidden");
-    } else {setReadError(err(locale,e));setReadStatus("error");}
+    confirmed.current={key:viewKey,at:new Date().toISOString()};
+    setPeople(data);setCursor(meta?.nextCursor);setHasConfirmed(true);setReadStatus("ready");
+    setSelected(current=>data.some(person=>person.id===current)?current:data[0]?.id??null);
+   })
+   .catch(error=>{
+    if(ctrl.signal.aborted)return;
+    if(error instanceof ApiResponseError&&[401,403,404].includes(error.status)){
+      confirmed.current=undefined;setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);setReadStatus("forbidden");
+      setPendingAction(undefined);closeEditor();setDiscard(undefined);setNewRole(null);setFeedback("");setProvisionReceipt("");setSafeLink(false);
+    }else{
+      if(error instanceof ApiResponseError&&error.status<500){
+        confirmed.current=undefined;setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);
+      }
+      setReadError(err(locale,error));setReadStatus("error");
+    }
    });
-  return()=>ctrl.abort();
- },[query,reload,locale]);
- const chosen=people.find(person=>person.id===selected);
+  return()=>{ctrl.abort();moreRequest.current?.abort();moreRequest.current=null;};
+ },[viewKey,reload,locale]);
+ async function loadMore(){
+  if(!cursor||readStatus!=="ready"||moreRequest.current)return;
+  const operation=new AbortController();moreRequest.current=operation;setGettingMore(true);setMoreError("");
+  try{
+   const {data,meta}=await requestApi(`/school/staff?${new URLSearchParams({limit:"50",query:query.trim(),cursor})}`,list,{signal:operation.signal});
+   if(!operation.signal.aborted&&moreRequest.current===operation){
+    setPeople(current=>[...current,...data.filter(person=>!current.some(old=>old.id===person.id))]);setCursor(meta?.nextCursor);
+   }
+  }catch(error){if(!operation.signal.aborted&&moreRequest.current===operation)setMoreError(err(locale,error));}
+  finally{if(moreRequest.current===operation){moreRequest.current=null;setGettingMore(false);}}
+ }
+ const chosen=visiblePeople.find(person=>person.id===selected);
  const action=pendingAction&&chosen?.accountId===pendingAction.accountId&&chosen.membership?.revision===pendingAction.revision&&chosen.membership.canManage?pendingAction.kind:undefined;
- function setAction(kind:Action|undefined){
+ const securityHref=`/${locale}/account/security?returnTo=${encodeURIComponent(`/${locale}/school/more/assignments`)}`;
+ const destructiveAction=action==="delete"||action==="deactivate"||action==="adminOff";
+ function setAction(kind:Action|undefined,origin?:HTMLElement){
   if(!kind){setPendingAction(undefined);return;}
+  if(operationActive.current||viewStatus!=="ready")return;
+  if(origin)accountOpener.current=origin;
   if(chosen?.accountId&&chosen.membership?.canManage)setPendingAction({kind,accountId:chosen.accountId,revision:chosen.membership.revision});
  }
  const roles=(person:StaffProfile)=>{
@@ -77,9 +189,10 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
  const status=(person:StaffProfile)=>person.membership?.status==="deleted"?life.deleted:
   person.membership?.status==="pending"?life.pending:person.disabled||person.membership?.status==="disabled"||person.membership?.personas.length===0?t.inactive:t.active;
  async function changeAccount(){
-  if(!pendingAction||!action||busy)return;
+  if(operationActive.current||!pendingAction||!action||busy||viewStatus!=="ready")return;
+  operationActive.current=true;
   const {accountId,revision}=pendingAction;
-  setBusy(true);setProblem("");setFeedback("");setSafeLink(false);
+  setBusy(true);setProblem("");setProblemField(undefined);setFeedback("");setSafeLink(false);
   try{
    if(action==="adminOff"||action==="adminOn"){
     await cmd(`/staff/${accountId}/admin-membership`,"PATCH",{revision,enabled:action==="adminOn"},adminMembershipResult);
@@ -93,118 +206,152 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     if(error.status===403)setSafeLink(true);
    }
    setProblem(err(locale,error));
-  }finally{setBusy(false);}
+  }finally{operationActive.current=false;setBusy(false);}
  }
  const onSave=(event:FormEvent<HTMLFormElement>)=>{
-  event.preventDefault();if(!chosen)return;
+  event.preventDefault();if(operationActive.current||!chosen||viewStatus!=="ready")return;
+  operationActive.current=true;
   const form=new FormData(event.currentTarget);
-  setBusy(true);setProblem("");setFeedback("");
+  setBusy(true);setProblem("");setProblemField(undefined);setFeedback("");
   void cmd(`/school/staff/${chosen.id}`,"PATCH",{
     displayName:form.get("name"),role:chosen.role,titleAr:chosen.titleAr,titleDe:chosen.titleDe,
     workEmail:form.get("email")||null,workPhone:form.get("phone")||null,
     activeFrom:chosen.activeFrom,activeUntil:chosen.activeUntil,accountId:chosen.accountId,revision:chosen.revision,
   },staffSchema).then(updated=>{
     setPeople(prev=>prev.map(item=>item.id===updated.id?updated:item));
-    setEditing(false);setFeedback(t.saved);
-  }).catch(e=>setProblem(err(locale,e))).finally(()=>setBusy(false));
+    closeEditor();setFeedback(t.saved);
+  }).catch(error=>{
+    if(error instanceof ApiResponseError&&error.code==="validation"){
+      const fields=Object.keys(error.fields??{});
+      setProblemField(fields.includes("displayName")?"name":fields.includes("workEmail")?"email":fields.includes("workPhone")?"phone":undefined);
+    }
+    setProblem(err(locale,error));
+  }).finally(()=>{operationActive.current=false;setBusy(false);});
  };
- if(readStatus==="forbidden")return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
+ const field=(name:StaffField)=>({id:`staff-edit-${name}`,disabled:busy,"aria-invalid":problemField===name,"aria-describedby":problemField===name?"staff-field-error":undefined});
+ const fieldProblem=(name:StaffField)=>problem&&problemField===name?<span className={css.error} id="staff-field-error" role="alert">{problem}</span>:null;
+ if(viewStatus==="forbidden")return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
  return <main className={css.root}>
-  {(newRole!==null || editing) && <ActiveTask/>}
+  {(newRole!==null || editing || !!action) && <ActiveTask/>}
   <div className={css.heading}>
     <h1 className={css.title}>{t.heading}</h1>
     <div className={css.actions}>
-      <button className={css.primary} onClick={()=>{setNewRole("teacher");setEditing(false);}}>{t.addTeacher}</button>
-      {canCreateAdmin&&<button className={css.secondary} onClick={()=>{setNewRole("choose");setEditing(false);}}>{t.addAdmin}</button>}
+      <NativeButton className={css.primary} variant="primary" disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;setProvisionReceipt("");setNewRole("teacher");closeEditor();}}>{t.addTeacher}</NativeButton>
+      {canCreateAdmin&&<NativeButton className={css.secondary} disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;entryFocus.current=true;setProvisionReceipt("");setNewRole("choose");closeEditor();}}>{t.addAdmin}</NativeButton>}
     </div>
   </div>
   <div className={css.toolbar}>
-    {hasConfirmed&&<div className={css.counts}>
-      <span className={css.counter}><strong>{people.filter(x=>x.membership?x.membership.personas.includes("teacher"):x.role==="teacher").length}</strong>{t.teachers}</span>
-      <span className={css.counter}><strong>{people.filter(x=>x.membership?.personas.includes("admin")).length}</strong>{t.admins}</span>
-      <span className={css.counter}><strong>{people.length}</strong>{t.all}</span>
+    {sameView&&hasConfirmed&&<div className={css.counts}>
+      <span className={css.counter}><strong>{visiblePeople.filter(x=>x.membership?x.membership.personas.includes("teacher"):x.role==="teacher").length}</strong>{t.teachers}</span>
+      <span className={css.counter}><strong>{visiblePeople.filter(x=>x.membership?.personas.includes("admin")).length}</strong>{t.admins}</span>
+      <span className={css.counter}><strong>{visiblePeople.length}</strong>{t.all}</span>
     </div>}
   </div>
-  {newRole==="choose"&&<div className={css.actions}>
-    <button type="button" className={css.secondary} onClick={()=>setNewRole("existing")}>{locale==="ar"?"حساب موجود":"Bestehendes Konto"}</button>
-    <button type="button" className={css.secondary} onClick={()=>setNewRole("admin")}>{locale==="ar"?"إنشاء حساب جديد":"Neues Konto erstellen"}</button>
-    <button type="button" className={css.secondary} onClick={()=>setNewRole(null)}>{t.cancel}</button>
-  </div>}
-  {newRole==="existing"&&<ExistingAdminAccount locale={locale} cancel={()=>setNewRole(null)} saved={()=>{
-    setNewRole(null);setReload(value=>value+1);setFeedback(locale==="ar"?"تم منح دور الإدارة":"Admin-Rolle gespeichert");
+  {newRole==="choose"&&canCreateAdmin&&<section className={css.card} aria-labelledby="staff-admin-choice">
+    <div className={css.cardHeader}><h2 className={css.cardTitle} id="staff-admin-choice">{t.addAdmin}</h2></div>
+    <NativeActionGroup className={css.actions}>
+      <NativeButton id="staff-admin-new" className={css.primary} variant="primary" onClick={()=>setNewRole("admin")}>{locale==="ar"?"إنشاء حساب جديد":"Neues Konto erstellen"}</NativeButton>
+      <NativeButton className={css.secondary} onClick={()=>setNewRole("existing")}>{locale==="ar"?"حساب موجود":"Bestehendes Konto"}</NativeButton>
+      <NativeButton className={css.secondary} onClick={cancelProvision}>{t.cancel}</NativeButton>
+    </NativeActionGroup>
+  </section>}
+  {grantingAdmin&&<ExistingAdminAccount key={JSON.stringify([actor.accountId,actor.sessionId,actor.persona])} locale={locale} cancel={cancelProvision} saved={()=>{
+    receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم منح دور الإدارة":"Admin-Rolle gespeichert");setNewRole(null);setReload(value=>value+1);
   }}/>}
-  {(newRole==="teacher"||newRole==="admin")&&<DirectStaffForm locale={locale} role={newRole} canCreateAdmin={canCreateAdmin}
-    saved={()=>{setNewRole(null);setReload(value=>value+1);}} cancel={()=>setNewRole(null)}/>}
-  <div className={css.grid}>
+  {creatingStaff&&<DirectStaffForm key={newRole} locale={locale} role={newRole==="admin"?"admin":"teacher"} canCreateAdmin={canCreateAdmin}
+    saved={()=>{receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم إنشاء الحساب":"Konto erstellt");setNewRole(null);setReload(value=>value+1);}}
+    cancel={cancelProvision}/>}
+  {provisionReceipt&&<p id="staff-created-feedback" className={css.success} role="status" tabIndex={-1}>{provisionReceipt}</p>}
+  <div className={css.grid} inert={creatingStaff||grantingAdmin||newRole==="choose"||undefined}>
     <section className={css.card}>
       <div className={css.cardHeader}><h2 className={css.cardTitle}>{t.list}</h2></div>
-      <NativeSearchField locale={locale} label={t.search} value={query} maxLength={120}
+      <NativeSearchField locale={locale} label={t.search} value={query} maxLength={120} disabled={busy||editing}
         onValueChange={value=>{setAction(undefined);setEditing(false);setQuery(value.slice(0,120));}}/>
-      {readStatus==="reading"&&!hasConfirmed&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"directory"}}/>}
-      {readStatus==="error"&&<AsyncSurface locale={locale} state={{kind:"error",message:readError,retry:()=>setReload(n=>n+1)}}/>}
-      <ul className={css.list}>{people.map(person=><li key={person.id}>
-        <button type="button" className={css.person} aria-pressed={selected===person.id}
+      {viewStatus==="reading"&&(sameView&&hasConfirmed&&confirmed.current?.key===viewKey
+        ?<AsyncSurface locale={locale} state={{kind:"refreshing",content:null,lastConfirmed:confirmed.current.at}}/>
+        :<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"directory"}}/>)}
+      {viewStatus==="error"&&(confirmed.current?.key===viewKey
+        ?<AsyncSurface locale={locale} state={{kind:"stale",content:null,lastConfirmed:confirmed.current.at,retry:()=>setReload(n=>n+1)}}/>
+        :<AsyncSurface locale={locale} state={{kind:"error",message:readError,retry:()=>setReload(n=>n+1)}}/>)}
+      <ul className={css.list}>{visiblePeople.map(person=><li key={person.id}>
+        <button type="button" className={css.person} disabled={busy||editing} aria-pressed={selected===person.id}
           onClick={()=>{setSelected(person.id);setEditing(false);setAction(undefined);setFeedback("");setProblem("");setSafeLink(false);}}>
           <NativeAvatar name={person.displayName} locale={locale}/>
           <span className={css.personInfo}>
             <bdi className={css.personName}>{person.displayName}</bdi>
             <span className={css.personMeta}>{person.workEmail??person.membership?.email??(person.accountId?"":t.notLinked)}</span>
           </span>
-          <span className={css.role}>{roles(person)}</span>
+          <span className={css.role}>{roles(person)}{selected===person.id&&<Icon name="check" density="dense"/>}</span>
         </button>
       </li>)}</ul>
-      {readStatus==="ready"&&hasConfirmed&&people.length===0&&<p className={css.empty}>{t.noResults}</p>}
-      {cursor&&<button type="button" className={css.secondary} disabled={readStatus!=="ready"} onClick={()=>{
-        void requestApi(`/school/staff?${new URLSearchParams({limit:"50",query:query.trim(),cursor})}`,list).then(({data,meta})=>{
-          setPeople(current=>[...current,...data]);setCursor(meta?.nextCursor);
-        }).catch(e=>setProblem(err(locale,e)));
-      }}>{t.more}</button>}
+      {viewStatus==="ready"&&hasConfirmed&&visiblePeople.length===0&&<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!query.trim(),message:query.trim()?t.noResults:undefined}}/>}
+      {sameView&&cursor&&<NativeButton type="button" className={css.secondary} busy={gettingMore} busyLabel={dictionary(locale).loading} disabled={viewStatus!=="ready"} onClick={()=>void loadMore()}>{t.more}</NativeButton>}
+      {moreError&&sameView&&<p className={css.error} role="alert">{moreError}</p>}
     </section>
     <aside className={css.card}>
-      <div className={css.cardHeader}><h2 className={css.cardTitle}>{t.details}</h2></div>
+      <div className={css.cardHeader}><h2 className={css.cardTitle} id="staff-details-heading" tabIndex={-1}>{t.details}</h2></div>
       {chosen&&<div className={css.stack}>
-        <div className={css.actions}><span className={css.avatar}>{initials(chosen.displayName)}</span>
+        <div className={css.actions}><NativeAvatar name={chosen.displayName} locale={locale} size={80}/>
           <div className={css.personInfo}><strong className={css.detailName}><bdi>{chosen.displayName}</bdi></strong>
             <span className={css.smallLabel}>{roles(chosen)} · {status(chosen)}</span>
           </div></div>
-        {editing?<form className={css.stack} onSubmit={onSave}>
-          <label className={css.field}>{t.name}<input name="name" className={css.input} defaultValue={chosen.displayName} required maxLength={200}/></label>
-          <label className={css.field}>{t.email}<input name="email" className={css.input} type="email" defaultValue={chosen.workEmail??""}/></label>
-          <label className={css.field}>{t.phone}<input name="phone" className={css.input} type="tel" defaultValue={chosen.workPhone??""}/></label>
+        {editing?<form key={chosen.id} className={css.stack} aria-busy={busy} onSubmit={onSave} onChange={()=>{dirtyRef.current=true;setProblem("");setProblemField(undefined);}}>
+          <label className={css.field}>{t.name}<input {...field("name")} name="name" className={css.input} defaultValue={chosen.displayName} required maxLength={200}/>{fieldProblem("name")}</label>
+          <label className={css.field}>{t.email}<input {...field("email")} name="email" className={css.input} type="email" dir="ltr" defaultValue={chosen.workEmail??""}/>{fieldProblem("email")}</label>
+          <label className={css.field}>{t.phone}<input {...field("phone")} name="phone" className={css.input} type="tel" dir="ltr" defaultValue={chosen.workPhone??""}/>{fieldProblem("phone")}</label>
+          {problem&&!problemField&&<p className={css.error} id="staff-edit-error" tabIndex={-1} role="alert">{problem}</p>}
           <div className={css.actions}>
-            <button className={css.primary} disabled={busy}>{t.save}</button>
-            <button type="button" className={css.secondary} onClick={()=>setEditing(false)}>{t.cancel}</button>
+            <NativeButton type="submit" variant="primary" className={css.primary} disabled={viewStatus!=="ready"} busy={busy} busyLabel={dictionary(locale).pending}>{t.save}</NativeButton>
+            <NativeButton disabled={busy} onClick={event=>requestExit(closeEditor,event.currentTarget)}>{t.cancel}</NativeButton>
           </div>
         </form>:<>
           {(chosen.workEmail||chosen.membership?.email)&&<p className={`${css.muted} ${css.workIdentifier}`}><bdi>{chosen.workEmail??chosen.membership?.email}</bdi></p>}
           {chosen.workPhone&&<p className={css.muted}><bdi>{chosen.workPhone}</bdi></p>}
           <p className={css.muted}>{t.activeFrom}: <bdi>{chosen.activeFrom}</bdi></p>
           {chosen.activeUntil&&<p className={css.muted}>{t.activeUntil}: <bdi>{chosen.activeUntil}</bdi></p>}
-          {(chosen.membership?.status!=="deleted"&&(chosen.membership?.wasAdmin?canCreateAdmin:chosen.role==="teacher"||canCreateAdmin))&&<button type="button" className={css.secondary} onClick={()=>setEditing(true)}>{t.edit}</button>}
+          {(chosen.membership?.status!=="deleted"&&(chosen.membership?.wasAdmin?canCreateAdmin:chosen.role==="teacher"||canCreateAdmin))&&<button type="button" id="staff-open-editor" className={css.secondary} disabled={busy||viewStatus!=="ready"} onClick={()=>{dirtyRef.current=false;setEditing(true);}}>{t.edit}</button>}
           {chosen.role==="teacher"&&<Link className={css.smallButton} href={`/${locale}/school/more/classes`}>{t.classLink}</Link>}
-          {chosen.membership?.canManage&&chosen.membership.status!=="deleted"&&!action&&<div className={css.actions}>
+          {chosen.membership?.canManage&&chosen.membership.status!=="deleted"&&<div className={css.actions}>
             {canCreateAdmin&&chosen.membership.status==="active"&&chosen.membership.wasAdmin&&(()=>{
               const next=chosen.membership.personas.includes("admin")?"adminOff":"adminOn";
-              return <button type="button" className={css.secondary} onClick={()=>setAction(next)}>{life[next]}</button>;
+              return <button type="button" className={css.secondary} disabled={busy||viewStatus!=="ready"} onClick={event=>setAction(next,event.currentTarget)}>{life[next]}</button>;
             })()}
-            {chosen.membership.status==="active"&&<button type="button" className={css.secondary} onClick={()=>setAction("deactivate")}>{life.deactivate}</button>}
-            {chosen.membership.canReactivate&&<button type="button" className={css.secondary} onClick={()=>setAction("reactivate")}>{life.reactivate}</button>}
-            <button type="button" className={css.secondary} onClick={()=>setAction("delete")}>{life.delete}</button>
+            {chosen.membership.status==="active"&&<button type="button" className={css.secondary} disabled={busy||viewStatus!=="ready"} onClick={event=>setAction("deactivate",event.currentTarget)}>{life.deactivate}</button>}
+            {chosen.membership.canReactivate&&<button type="button" className={css.secondary} disabled={busy||viewStatus!=="ready"} onClick={event=>setAction("reactivate",event.currentTarget)}>{life.reactivate}</button>}
+            <button type="button" className={css.secondary} disabled={busy||viewStatus!=="ready"} onClick={event=>setAction("delete",event.currentTarget)}>{life.delete}</button>
           </div>}
-          {action&&<section aria-label={life[action]}>
-            <p>{life[action]} · <bdi>{chosen.displayName}</bdi></p>
-            {action==="delete"&&<p>{life.deleteDetail}</p>}
-            <div className={css.actions}>
-              <button type="button" className={css.primary} disabled={busy} onClick={()=>void changeAccount()}>{life.confirm}</button>
-              <button type="button" className={css.secondary} disabled={busy} onClick={()=>setAction(undefined)}>{t.cancel}</button>
-            </div>
-          </section>}
+          <NativeOverlay open={!!action} trigger={accountOpener} restoreFallback
+            onDismiss={()=>{if(!operationActive.current)setAction(undefined)}} className={css.confirmation} aria-label={action?life[action]:undefined}>
+            {action&&<>
+              <h2>{life[action]} · <bdi>{chosen.displayName}</bdi></h2>
+              {action==="delete"&&<p>{life.deleteDetail}</p>}
+              {problem&&<p className={css.error} id="staff-lifecycle-error" tabIndex={-1} role="alert">{problem}</p>}
+              {safeLink&&<Link className={css.smallButton} href={securityHref}>{life.security}</Link>}
+              <NativeActionGroup>
+                <NativeButton autoFocus disabled={busy} onClick={()=>setAction(undefined)}>{t.cancel}</NativeButton>
+                <NativeButton type="button" variant={destructiveAction?"destructive":"primary"} busy={busy}
+                  busyLabel={dictionary(locale).pending} disabled={viewStatus!=="ready"} onClick={()=>void changeAccount()}>{life.confirm}</NativeButton>
+              </NativeActionGroup>
+            </>}
+          </NativeOverlay>
         </>}
       </div>}
       {feedback&&<p className={css.success} role="status">{feedback}</p>}
-      {problem&&<p className={css.error} role="alert">{problem}</p>}
-      {safeLink&&<Link className={css.smallButton} href={`/${locale}/account/security?returnTo=${encodeURIComponent(`/${locale}/school/more/assignments`)}`}>{life.security}</Link>}
+      {problem&&!problemField&&!editing&&!action&&<p className={css.error} id="staff-edit-error" tabIndex={-1} role="alert">{problem}</p>}
+      {safeLink&&!action&&<Link className={css.smallButton} href={securityHref}>{life.security}</Link>}
     </aside>
   </div>
+  <NativeOverlay open={!!discard} trigger={discardOpener} restoreFallback shouldRestoreFocus={()=>!discardCommitted.current}
+    onDismiss={()=>setDiscard(undefined)} className={css.confirmation} aria-label={discardLabel}>
+    <h2>{discardLabel}</h2>
+    <NativeActionGroup>
+      <NativeButton autoFocus onClick={()=>setDiscard(undefined)}>{t.cancel}</NativeButton>
+      <NativeButton variant="destructive" onClick={()=>{
+        if(!discard)return;
+        discardCommitted.current=true;dirtyRef.current=false;detachGuard.current?.();
+        setDiscard(undefined);closeEditor();discard.commit();
+      }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+    </NativeActionGroup>
+  </NativeOverlay>
  </main>;
 }

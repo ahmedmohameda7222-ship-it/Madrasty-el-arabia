@@ -10,13 +10,13 @@ import {localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_NEWS_WITHDRAW_ADAPTER??"android";
 const labels={
-  de:{menu:"Veröffentlichen & verwalten",managed:"Neuigkeiten und Entwürfe",details:"Details öffnen",edit:"Bearbeiten",withdraw:"Zurückziehen",
+  de:{menu:"Veröffentlichen & verwalten",managed:"Neuigkeiten und Entwürfe",details:"Details öffnen",keep:"Weiter bearbeiten",edit:"Bearbeiten",withdraw:"Zurückziehen",
     question:"Soll der Beitrag zurückgezogen werden?",done:"Zurückgezogen."},
-  ar:{menu:"نشر وإدارة",managed:"إدارة الأخبار والمسودات",details:"عرض التفاصيل",edit:"تعديل",withdraw:"سحب من العرض",
+  ar:{menu:"نشر وإدارة",managed:"إدارة الأخبار والمسودات",details:"عرض التفاصيل",keep:"متابعة التعديل",edit:"تعديل",withdraw:"سحب من العرض",
     question:"تحب تسحب المنشور من العرض؟",done:"أُزيل من العرض."},
 } as const;
 
-test("UI-T07-07 signed News Withdraw browser prompt cancels without a write then withdraws exactly once",async({browser,browserName})=>{
+test("UI-T07-07 signed News Withdraw confirmation cancels without a write then withdraws exactly once",async({browser,browserName})=>{
   test.setTimeout(150_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   const school=schoolFixtures(),screenshots:{path:string;sha256:string}[]=[],observations:unknown[]=[];
@@ -77,9 +77,9 @@ test("UI-T07-07 signed News Withdraw browser prompt cancels without a write then
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
         await activate(page.getByLabel(label.menu,{exact:true}));
         await activate(page.getByRole("link",{name:label.managed,exact:true}));
-        const row=page.locator(".group-list > li").filter({hasText:title});
+        const row=page.locator(".comms-news-list > li").filter({hasText:title});
         await expect(row).toHaveCount(1);
-        await activate(row.getByRole("link",{name:label.details,exact:true}));
+        await activate(row.getByRole("link",{name:label.details+": "+title,exact:true}));
         await activate(page.getByRole("button",{name:label.edit,exact:true}));
         const target=page.getByRole("button",{name:label.withdraw,exact:true});
         await expect(target).toBeVisible();
@@ -87,18 +87,29 @@ test("UI-T07-07 signed News Withdraw browser prompt cancels without a write then
         const section=page.locator(".comms-publications").filter({has:target});
         const capture=async(tag:string)=>{
           const path="qa-artifacts/ui-after/news-withdraw-confirm-"+adapter+"-"+locale+"-"+tag+".png";
-          // Browser-owned confirmation is not in page DOM and is not captured.
           const bytes=await page.locator(".comms-publications").screenshot({path,animations:"disabled",timeout:8000});
           screenshots.push({path,sha256:createHash("sha256").update(bytes).digest("hex")});
         };
+        const confirmation=page.getByRole("dialog",{name:label.question,exact:true});
         const openPrompt=async(confirmed:boolean)=>{
-          const observed=page.waitForEvent("dialog").then(async dialog=>{
-            const proof={type:dialog.type(),message:dialog.message()};
-            if(confirmed){allow=true;await dialog.accept();}else await dialog.dismiss();
-            return proof;
-          });
           await activate(target);
-          expect(await observed).toEqual({type:"confirm",message:label.question});
+          await expect(confirmation).toBeVisible();
+          await expect(confirmation.getByRole("heading",{name:label.question,exact:true})).toBeVisible();
+          const keep=confirmation.getByRole("button",{name:label.keep,exact:true});
+          await expect(keep).toBeFocused();
+          const confirm=confirmation.getByRole("button",{name:label.withdraw,exact:true});
+          await expect(confirmation).toHaveCSS("border-top-left-radius",adapter==="android"?"28px":"24px");
+          const [a,b]=await Promise.all([keep.boundingBox(),confirm.boundingBox()]);
+          expect(a).toBeTruthy();expect(b).toBeTruthy();
+          expect(Math.max(a!.x-b!.x-b!.width,b!.x-a!.x-a!.width,
+            a!.y-b!.y-b!.height,b!.y-a!.y-a!.height)).toBeGreaterThanOrEqual(12-.05);
+          expect(attempts).toEqual([]);
+          if(confirmed)allow=true;
+          await activate(confirmed?confirm:keep);
+          if(!confirmed){
+            await expect(confirmation).toBeHidden();
+            await expect(target).toBeFocused();
+          }
         };
         await openPrompt(false);
         await expect(page).toHaveURL(at);
@@ -123,7 +134,7 @@ test("UI-T07-07 signed News Withdraw browser prompt cancels without a write then
         expect(attempts).toEqual([{exact:true,allowed:true,key:true}]);
         expect(successfulForwards).toBe(1);
         await capture("withdrawn");
-        observations.push({locale,promptKind:"browser-confirm",explicitLocalizedQuestion:true,nativePromptGeometryObservable:false,
+        observations.push({locale,promptKind:"app-modal",explicitLocalizedQuestion:true,initialFocusOnCancel:true,cancelRestoredOpener:true,
           cancelWrites:0,cancelledAuthorityUnchanged:true,confirmedWrites:1,bodyMatchedExactTargetRevision:true,
           providerStatus:200,revisionDelta:1,signedAudiencePreserved:true,guardianFeedBeforeAndAfter:[1,0]});
       }finally{await ctx.close();}

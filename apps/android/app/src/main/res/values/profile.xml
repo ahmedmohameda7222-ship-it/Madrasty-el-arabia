@@ -22,4 +22,5 @@
     <string name="profile_discard">تجاهل التعديلات غير المحفوظة؟</string>
     <string name="profile_teaching">الفصول والمواد</string>
     <string name="profile_no_teaching">لا توجد تكليفات تدريس حالية.</string>
+    <string name="profile_invalid">راجع البيانات المدخلة.</string>
 </resources>

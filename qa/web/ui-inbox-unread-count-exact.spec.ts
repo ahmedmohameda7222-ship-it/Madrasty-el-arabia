@@ -90,6 +90,9 @@ test("UI-T01-08 signed Inbox row and Contact tab expose real unread 0 1 99 and 1
       expect(detail.readThroughSeq).toBe(before);
       expect(await total()).toBe(count);
       for(const {locale,page} of pages){
+        // Isolate this document's authoritative count: bringing a prior Inbox
+        // forward can start its focus revalidation just before navigation.
+        await page.goto("about:blank");
         await page.bringToFront();
         const t=labels[locale],authority=page.waitForResponse(r=>{
           const u=new URL(r.url());

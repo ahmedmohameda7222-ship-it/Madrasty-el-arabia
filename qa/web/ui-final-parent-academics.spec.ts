@@ -40,7 +40,10 @@ for(const section of academicSections.filter(section=>!selectedSection||section=
       const homework=page.locator(".homework-subject-group").filter({hasText:"QA homework"});
       await expect(homework).toHaveCount(1,{timeout:30000});
       const work=homework.getByRole("button",{name:/QA homework/});
-      await expect(work).toContainText("0/20");
+      await expect(work).toBeVisible();
+      const score=work.locator(".reference-homework-score");
+      await expect(score).toHaveText("0 / 20");
+      await expect(score).not.toContainText("Unbewertet");
       await capture(page,"homework-de-dark-320");await page.close();
 
       }
@@ -56,7 +59,10 @@ for(const section of academicSections.filter(section=>!selectedSection||section=
       await subject.click();
       await expect(page.getByRole("heading",{name:"QA-Fall Fiqh",exact:true})).toBeVisible();
       await expect(page.locator("main")).toContainText("QA_CURRICULUM");
-      await page.getByRole("button",{name:"Zurück zum Unterricht",exact:true}).click();
+      const curriculumBack=page.locator('button[data-academic-back="curriculum"]:visible');
+      await expect(curriculumBack).toHaveAccessibleName("Zurück");
+      await curriculumBack.click();
+      await expect(subject).toBeVisible();
       await page.locator(".reference-curriculum-group").filter({has:subject}).getByRole("button",{name:"Unterrichtsverlauf",exact:true}).click();
       const lesson=page.getByRole("button",{name:/QA-Fall Fiqh/});
       await expect(lesson).toContainText("QA_CURRICULUM");
@@ -242,6 +248,8 @@ for(const section of academicSections.filter(section=>!selectedSection||section=
       expect(examHref.searchParams.get("returnReportChild")).toBe(child);
       await examSource.click();
       await expect(page).toHaveURL(examHref.href,{timeout:30000});
+      // Verify the fully mounted detail, not the shell link before exam ownership settles.
+      await expect(page.locator("[data-exam-detail]").getByRole("heading",{level:2})).toBeVisible({timeout:30000});
       const reportBack=page.locator('a.more-back-link:visible').filter({hasText:/Lernbericht|Bericht/});
       await expect(reportBack).toHaveAttribute("href",`/de/school/more/reports?child=${child}&yearId=${year.id}`);
       await reportBack.click();
@@ -253,17 +261,22 @@ for(const section of academicSections.filter(section=>!selectedSection||section=
       await assertAttendance();
       const caller=new URL(page.url()).pathname+new URL(page.url()).search;
       expect(new URL(page.url()).searchParams.get("yearId")).toBe(year.id);
-      const profile=page.locator(".school-header .account-profile-action");
+      const header=page.locator(".school-header");
+      await header.getByRole("button",{name:"Profil",exact:true}).click();
+      const profile=header.getByRole("dialog",{name:"Profil",exact:true}).getByRole("link",{name:"Profil",exact:true});
       await expect(profile).toBeVisible();
       expect(new URL((await profile.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(caller);
       await profile.click();
       await expect(page).toHaveURL(url=>url.pathname==="/de/account/profile",{timeout:30000});
-      await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+      // WR-002: Profile is an account detail, not a tab destination.
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","account");
+      await expect(page.locator(".school-nav")).toHaveCount(0);
       const back=page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible");
       await expect(back).toHaveCount(1);
       await expect(back).toHaveAttribute("href",caller);
       await back.click();
       await expect(page).toHaveURL(new URL(caller,localOrigin).href,{timeout:30000});
+      await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
       await expect(attendance).toBeVisible({timeout:30000});
       await assertAttendance();
       await narrow(page);
@@ -297,8 +310,10 @@ for(const locale of (["de","ar"] as const).filter(locale=>!selectedLocale||local
         await expect(row).toBeVisible({timeout:30000});
         await expect(row).toContainText(locale==="de"?evaluation!.subjectNameDe:evaluation!.subjectNameAr);
         await expect(row).not.toContainText(evaluation!.studentName);
-        await expect(page.locator(".reference-assessment-section").filter({has:row}).locator("h2")).not.toContainText(evaluation!.periodStart);
-        await expect(page.locator(".reference-assessment-section").filter({has:row}).locator("h2")).toContainText(date(evaluation!.periodEnd));
+        const periodHeading=page.locator(".reference-assessment-section").filter({has:row}).getByRole("heading",{level:3});
+        await expect(periodHeading).toBeVisible();
+        await expect(periodHeading).not.toContainText(evaluation!.periodStart);
+        await expect(periodHeading).toContainText(date(evaluation!.periodEnd));
         await expect(page.locator(".school-nav [aria-current=page]")).toHaveCount(1);
         expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
         await page.screenshot({path:info.outputPath("evaluations-"+locale+"-dark-320.png"),animations:"disabled"});

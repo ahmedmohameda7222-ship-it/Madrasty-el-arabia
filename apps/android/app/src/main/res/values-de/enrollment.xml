@@ -27,4 +27,16 @@
     <string name="enrollment_no_target">Zielklasse fehlt</string>
     <string name="enrollment_class_full">Klasse ausgelastet</string>
     <string name="whole_school">Ganze Schule</string>
+    <string name="enrollment_edit_class">Klassendaten bearbeiten</string>
+    <string name="enrollment_invalid_date">Gib ein gültiges Datum im Format JJJJ-MM-TT ein.</string>
+    <string name="enrollment_invalid_code">1 bis 24 Großbuchstaben, Ziffern, Bindestriche oder Unterstriche; beginne mit einem Buchstaben oder einer Ziffer.</string>
+    <string name="enrollment_invalid_capacity">Gib 1 bis 1000 ein oder lass das Feld leer.</string>
+    <string name="enrollment_invalid_reason">Gib einen Grund mit 1 bis 400 Zeichen ein.</string>
+    <string name="enrollment_invalid_name">Gib einen Namen mit 1 bis 120 Zeichen ein.</string>
+    <string name="enrollment_invalid_date_scope">Wähle ein gültiges Datum im zulässigen Zeitraum.</string>
+    <string name="enrollment_invalid_students">Prüfe die Auswahl von 1 bis 100 Schülern.</string>
+    <string name="enrollment_invalid_target">Wähle eine gültige Zielklasse.</string>
+    <string name="enrollment_invalid_rollover">Prüfe das Zielschuljahr, die Klassenzuordnungen und Ausnahmen.</string>
+    <string name="enrollment_write_failed">Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen.</string>
+    <string name="enrollment_roster_refresh_failed">Änderungen gespeichert. Die Liste konnte nicht aktualisiert werden. Bitte erneut versuchen.</string>
 </resources>

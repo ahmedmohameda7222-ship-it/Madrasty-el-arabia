@@ -1325,6 +1325,9 @@ try{
     });
   }
   appEnv.NODE_EXTRA_CA_CERTS=certificates.ca;
+  // The Next dev badge overlaps the real compact voice discard control.
+  // Disable only that badge in the isolated signed browser fixture.
+  if(process.env.QA_NATIVE_VOICE_BROWSER)appEnv.QA_SCREENSHOTS_ONLY="1";
   // Actual CLI Auth and actual Next API; TLS terminates only on runner loopback.
   // The backend verifies the provider's real issuer and signature normally.
   authProxy=loopbackProxy({...certificates.web,origin:authOrigin,upstreamPort:55421,beforeForward:browserVoiceGate?.beforeForward??(guardedOperation==="voice"?pendingGate.beforeForward:undefined)??forbidCredentialWrites??forbidAccountSignOutConfirmation,observeStatus:observeCredentialAuth??observeExpiryStatus});

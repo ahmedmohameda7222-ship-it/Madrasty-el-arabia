@@ -34,7 +34,11 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toBeVisible();
   await expect(page.getByText("Nur ansehen")).toBeVisible();
   await expect(page.getByRole("button",{name:"Prüfung hinzufügen"})).toHaveCount(0);
-  await page.getByRole("button",{name:"Schüler",exact:true}).click();
+  const pupils=page.getByRole("tab",{name:"Schüler",exact:true});
+  await pupils.click();
+  await expect(pupils).toHaveAttribute("aria-selected","true");
+  const pupilPanel=page.getByRole("tabpanel",{name:"Schüler",exact:true});
+  await expect(pupilPanel).toBeVisible();
   const studentReads:string[]=[];
   const started=performance.now();
   const record=(url:string,event:string)=>{
@@ -45,7 +49,9 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   page.on("request",request=>record(request.url(),"request"));
   page.on("response",response=>record(response.url(),"response "+response.status()));
   page.on("requestfailed",request=>record(request.url(),"failed "+request.failure()?.errorText));
-  await page.getByRole("button",{name:"Schülerprofil ansehen"}).first().click();
+  const pupilButton=pupilPanel.getByRole("button",{name:"Schülerprofil ansehen",exact:true})
+    .and(pupilPanel.locator(`#monitor-pupil-roster-${ids.ahmed}`));
+  await pupilButton.click();
   try{
    await expect(page.getByRole("heading",{name:"Schülerprofil",exact:true})).toBeVisible();
   }finally{console.log("Admin student profile browser lifecycle",studentReads);}
@@ -107,10 +113,13 @@ test("Admin sees only announced exams for selected class; another class and teac
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/oversight");
   await page.getByRole("button",{name:new RegExp(berry.code)}).click();
-  await page.getByRole("button",{name:"Prüfungen und Noten"}).click();
-  await expect(page.getByText("BERRY CLASS PUBLIC EXAM")).toBeVisible();
-  await expect(page.getByText("APPLE CLASS PUBLIC EXAM")).toHaveCount(0);
-  await expect(page.getByText("PRIVATE BERRY DRAFT EXAM")).toHaveCount(0);
+  const exams=page.getByRole("tab",{name:"Prüfungen und Noten",exact:true});
+  await exams.click();
+  await expect(exams).toHaveAttribute("aria-selected","true");
+  const examPanel=page.getByRole("tabpanel",{name:"Prüfungen und Noten",exact:true});
+  await expect(examPanel.getByText("BERRY CLASS PUBLIC EXAM")).toBeVisible();
+  await expect(examPanel.getByText("APPLE CLASS PUBLIC EXAM")).toHaveCount(0);
+  await expect(examPanel.getByText("PRIVATE BERRY DRAFT EXAM")).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Prüfung hinzufügen"})).toHaveCount(0);
  }finally{await school.close();}
 });
@@ -139,7 +148,8 @@ test("Administrator attendance shortcut keeps its day through class selection, r
   await expect(page).toHaveURL("/de/school/more/oversight?date="+day);
   await page.getByRole("button",{name:new RegExp(apple.code)}).click();
   const dateLabel=(date:string)=>new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z"));
-  const section=page.locator('section[aria-live="polite"]').filter({has:page.getByRole("heading",{name:"Anwesenheit",exact:true})});
+  const section=page.getByRole("tabpanel",{name:"Anwesenheit",exact:true});
+  await expect(page.getByRole("tab",{name:"Anwesenheit",exact:true})).toHaveAttribute("aria-selected","true");
   await expect(section).toBeVisible();
   await expect(section.locator("article").filter({hasText:dateLabel(day)})).toHaveCount(2);
   await expect(section.locator("article").filter({hasText:dateLabel(otherDay)})).toHaveCount(0);
@@ -153,8 +163,10 @@ test("Administrator attendance shortcut keeps its day through class selection, r
   await page.getByRole("button",{name:new RegExp(apple.code)}).click();
   await expect(section.locator("article").filter({hasText:dateLabel(day)})).toHaveCount(2);
   await section.getByRole("button",{name:"Alle Tage"}).click();
+  await expect(page).toHaveURL(url=>!url.searchParams.has("date")&&url.searchParams.get("class")===apple.id&&url.searchParams.get("panel")==="attendance");
+  await expect(section.getByRole("button",{name:"Alle Tage"})).toHaveCount(0);
+  await expect(section.locator("article").filter({hasText:dateLabel(day)})).toHaveCount(2);
   await expect(section.locator("article").filter({hasText:dateLabel(otherDay)})).toHaveCount(2);
-  await expect(page).toHaveURL(url=>!url.searchParams.has("date")&&url.searchParams.get("class")===apple.id);
  }finally{await school.close();}
 });
 

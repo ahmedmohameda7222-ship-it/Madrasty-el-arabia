@@ -134,6 +134,12 @@ test("UI-T12-13 actual Admin FinanceOverview renders authorized cash and bank ba
         const assertChart=async(rows:Row[],motion:"no-preference"|"reduce")=>{
           const chart=detail.getByRole("list");
           await expect(chart.getByRole("listitem")).toHaveCount(6);
+          if(motion==="no-preference"){
+            // This lane checks the final magnitude. The separate D14 lane
+            // checks intermediate paints and actual duration without waiting.
+            await expect.poll(()=>chart.evaluate(el=>el.getAnimations({subtree:true})
+              .filter(animation=>animation.pending||animation.playState==="running").length)).toBe(0);
+          }
           const trackWidths:number[][]=[];
           for(const [index,row] of rows.entries()){
             const item=chart.getByRole("listitem").nth(index);
@@ -167,13 +173,17 @@ test("UI-T12-13 actual Admin FinanceOverview renders authorized cash and bank ba
         const reduced=await assertChart(expected(current,true),"reduce");
         expect(reduced).toEqual(normal);
         await capture("populated-reduced");
-        const filter=page.locator("main details").filter({has:page.locator("summary").getByText(labels.filters,{exact:true})});
-        await filter.locator(":scope > summary").click();
+        const filter=page.getByRole("dialog",{name:labels.filters,exact:true});
+        const openFilter=page.getByRole("button",{name:labels.filters,exact:true});
+        await expect(openFilter).toBeVisible();
+        await openFilter.click();
+        await expect(filter).toBeVisible();
         const field=filter.getByLabel(labels.month,{exact:true});
         await field.fill(previous);
         await expect(field).toHaveValue(previous);
         const filtered=respond(previous);
         await filter.getByRole("button",{name:labels.submit,exact:true}).click();
+        await expect(filter).toBeHidden();
         expect((await filtered).status()).toBe(200);
         await expect(page).toHaveURL(url=>url.searchParams.get("period")===previous);
         // Some loaders temporarily replace the <details> node; reopen the real

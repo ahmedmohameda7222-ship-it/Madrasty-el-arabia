@@ -19,6 +19,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -73,8 +74,10 @@ internal fun SchoolButton(
 ) {
     val pending = busyLabel ?: stringResource(R.string.pending)
     val hitTarget = modifier.heightIn(min = 48.dp)
+    val contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     val semantics = if (busy) Modifier.semantics { stateDescription = pending } else Modifier
     val interactive = enabled && !busy
+    val palette = MaterialTheme.colorScheme
     val content: @Composable () -> Unit = {
         if (reserveBusy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(20.dp).clearAndSetSemantics {}) {
@@ -84,13 +87,30 @@ internal fun SchoolButton(
         } else Text(label)
     }
     when (variant) {
-        SchoolButtonVariant.Primary -> Button(onClick, hitTarget.then(semantics), enabled = interactive) { content() }
-        SchoolButtonVariant.Secondary -> FilledTonalButton(onClick, hitTarget.then(semantics), enabled = interactive) { content() }
+        SchoolButtonVariant.Primary -> Button(
+            onClick, hitTarget.then(semantics), enabled = interactive,
+            contentPadding = contentPadding,
+            colors = ButtonDefaults.buttonColors(
+                disabledContainerColor = palette.schoolDisabledContainer,
+                disabledContentColor = palette.schoolOnDisabled,
+            ),
+        ) { content() }
+        SchoolButtonVariant.Secondary -> FilledTonalButton(
+            onClick, hitTarget.then(semantics), enabled = interactive,
+            contentPadding = contentPadding,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                disabledContainerColor = palette.schoolDisabledContainer,
+                disabledContentColor = palette.schoolOnDisabled,
+            ),
+        ) { content() }
         SchoolButtonVariant.Destructive -> Button(
             onClick, hitTarget.then(semantics), enabled = interactive,
+            contentPadding = contentPadding,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                disabledContainerColor = palette.schoolDisabledContainer,
+                disabledContentColor = palette.schoolOnDisabled,
             ),
         ) { content() }
     }
@@ -139,13 +159,13 @@ internal fun SchoolAvatar(name: String?, size: Dp = 40.dp) {
 @Composable
 internal fun SchoolSearchField(
     label: Int, value: String, onChange: (String) -> Unit, onClear: (() -> Unit)? = null,
-    placeholderOnly: Boolean = false, onSearch: (() -> Unit)? = null,
+    placeholderOnly: Boolean = false, enabled:Boolean=true, inputModifier:Modifier=Modifier, onSearch: (() -> Unit)? = null,
 ) {
     val text=stringResource(label)
     val focus=if(placeholderOnly)remember{FocusRequester()} else null
-    val modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)
+    val modifier=inputModifier.fillMaxWidth().heightIn(min=56.dp)
     OutlinedTextField(
-        value=value, onValueChange=onChange, singleLine=true,
+        value=value, onValueChange=onChange, singleLine=true,enabled=enabled,
         modifier=if(focus!=null)modifier.focusRequester(focus).semantics{contentDescription=text} else modifier,
         label=if(placeholderOnly)null else ({Text(text)}),
         placeholder=if(placeholderOnly)({Text(text)}) else null,
@@ -153,10 +173,10 @@ internal fun SchoolSearchField(
         // Keep the Inbox's existing normal keyboard: search is debounced,
         // not an extra IME submit. Existing labeled callers are unchanged.
         keyboardOptions=if(placeholderOnly&&onSearch==null)KeyboardOptions.Default else KeyboardOptions(imeAction=ImeAction.Search),
-        keyboardActions=if(onSearch==null)KeyboardActions.Default else KeyboardActions(onSearch={onSearch()}),
+        keyboardActions=if(onSearch==null)KeyboardActions.Default else KeyboardActions(onSearch={if(enabled)onSearch()}),
         leadingIcon={Icon(painterResource(R.drawable.ic_comms_search), contentDescription=null)},
         trailingIcon=if(value.isEmpty())null else ({
-            TextButtonLikeClear(onClick={
+            TextButtonLikeClear(enabled=enabled,onClick={
                 if(onClear!=null)onClear() else onChange("")
                 focus?.requestFocus()
             })
@@ -165,9 +185,9 @@ internal fun SchoolSearchField(
 }
 
 @Composable
-private fun TextButtonLikeClear(onClick: () -> Unit) {
+private fun TextButtonLikeClear(enabled:Boolean,onClick: () -> Unit) {
     val label=stringResource(R.string.clear_filter)
-    SchoolIconButton(onClick, modifier=Modifier.semantics { contentDescription=label }) {
+    SchoolIconButton(onClick, enabled=enabled,modifier=Modifier.semantics { contentDescription=label }) {
         Text("×", modifier=Modifier.clearAndSetSemantics { })
     }
 }
@@ -180,10 +200,11 @@ internal fun SchoolToggleRow(
     asSwitch: Boolean = false,
     enabled: Boolean = true,
     glyphTag: String? = null,
+    modifier: Modifier = Modifier,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = if (asSwitch) 56.dp else 48.dp)
+        modifier.fillMaxWidth().heightIn(min = if (asSwitch) 56.dp else 48.dp)
             .toggleable(value = checked, enabled = enabled, role = if (asSwitch) Role.Switch else Role.Checkbox,
                 onValueChange = onCheckedChange)
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -195,7 +216,7 @@ internal fun SchoolToggleRow(
         if (!asSwitch) Checkbox(checked, onCheckedChange = null, enabled = enabled,
             modifier = if(glyphTag==null)Modifier else Modifier.testTag(glyphTag))
         Text(label, Modifier.weight(1f), color = if (enabled) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+            else MaterialTheme.colorScheme.schoolOnDisabled)
         if (asSwitch) Switch(checked, onCheckedChange = null, enabled = enabled)
     }
 }

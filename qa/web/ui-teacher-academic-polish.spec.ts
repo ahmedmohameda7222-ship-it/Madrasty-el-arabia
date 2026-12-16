@@ -52,6 +52,18 @@ test("Teacher can open a homework roster and save zero without grading the secon
     }
     const first = page.locator("li").filter({ hasText: "MA-000001" }).getByRole("textbox", { name: /Punkte von 20/ });
     expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // The responsive shell retains header and content copies. Only one
+    // should be user-presented; role filtering excludes the hidden copy.
+    const rosterBack=page.getByRole("button").and(page.locator('button[data-academic-back="grading"]')).or(
+      page.getByRole("button",{name:"Zurück zur Übersicht",exact:true}));
+    const discardDialog=page.getByRole("alertdialog",{name:"Ungespeicherte Änderungen verwerfen?",exact:true});
+    async function answerDiscard(keep:boolean){
+      await expect(discardDialog).toBeVisible();
+      const safe=discardDialog.getByRole("button",{name:"Weiter bearbeiten",exact:true});
+      await expect(safe).toBeFocused();
+      await (keep?safe:discardDialog.getByRole("button",{name:"Änderungen verwerfen",exact:true})).click();
+      await expect(discardDialog).toBeHidden();
+    }
     if(process.env.QA_V3_GRADE_DIRTY_HISTORY==="1"){
       const rosterPath=`/academics/homework/${work.id}/grades`;
       const read=async()=> (await fixtureApi(school,rosterPath,{token,persona:"teacher"})).payload.data;
@@ -66,24 +78,16 @@ test("Teacher can open a homework roster and save zero without grading the secon
       await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
       await expect(page.locator(".school-nav")).toBeHidden();
       await expect(page.getByRole("button",{name:"Profil",exact:true})).toHaveCount(0);
-      const prompt=page.waitForEvent("dialog",{timeout:10_000}).then(async dialog=>{
-        const details={type:dialog.type(),message:dialog.message()};
-        await dialog.dismiss();
-        return details;
-      });
       await page.evaluate(()=>window.setTimeout(()=>window.history.back(),0));
-      expect(await prompt).toEqual({type:"confirm",message:"Nicht gespeicherte Änderungen verwerfen?"});
+      await answerDiscard(true);
       await expect(page).toHaveURL(entryUrl);
       await expect(first).toHaveValue("7");
       await expect(first).toBeFocused();
       expect(await read()).toEqual(before);
       mkdirSync("qa-artifacts/ui-after",{recursive:true});
       await page.screenshot({path:`qa-artifacts/ui-after/grade-dirty-history-${editorPlatform}.png`,animations:"disabled"});
-      const discard=page.waitForEvent("dialog",{timeout:10_000}).then(async dialog=>{
-        const type=dialog.type();await dialog.accept();return type;
-      });
-      await page.getByRole("button",{name:"Zurück zur Übersicht",exact:true}).click();
-      expect(await discard).toBe("confirm");
+      await rosterBack.click();
+      await answerDiscard(false);
       await expect(page.getByRole("button",{name:new RegExp(title)})).toBeVisible();
       await expect(page).toHaveURL(url=>!url.searchParams.has("work"));
       expect(await read()).toEqual(before);
@@ -104,22 +108,24 @@ test("Teacher can open a homework roster and save zero without grading the secon
       });
       const opened=page.url();
       const staged="Synthetic feedback while the authorized write waits";
-      // The title rail is only the row's heading, not the action/form owner.
       const individual=page.locator(".teacher-gradebook ul.group-list > li").filter({hasText:"MA-000001"});
-      const back=page.getByRole("button",{name:"Zurück zur Übersicht",exact:true});
-      await individual.getByRole("button",{name:"Einzelbewertung",exact:true}).click({timeout:25_000});
-      const feedback=individual.getByRole("textbox",{name:"Rückmeldung",exact:true});
+      const opener=individual.locator(`#grade-individual-${ids.ahmed}`);
+      const back=rosterBack;
+      await expect(opener).toHaveAccessibleName(/^Einzelbewertung · /);
+      await opener.click({timeout:25_000});
+      const editor=page.locator(".teacher-gradebook > form").filter({has:page.getByText("MA-000001",{exact:true})});
+      const feedback=editor.getByRole("textbox",{name:"Rückmeldung",exact:true});
       await feedback.fill(staged);
       const started=page.waitForRequest(request=>new URL(request.url()).pathname===requestPath&&request.method()==="PATCH");
-      await individual.getByRole("button",{name:"Speichern",exact:true}).click();
+      await editor.getByRole("button",{name:"Speichern",exact:true}).click();
       await started;
       await intercepted;
       expect(gradeWrites).toBe(1);
-      await expect(individual.getByRole("button",{name:"Abbrechen",exact:true})).toBeDisabled();
+      await expect(editor.getByRole("button",{name:"Abbrechen",exact:true})).toBeDisabled();
+      await expect(back).toHaveCount(1);
       await back.click();
       await expect(page).toHaveURL(opened);
-      await page.getByRole("link",{name:"Aufgabe ansehen",exact:true}).click();
-      await expect(page).toHaveURL(opened);
+      await expect(page.getByRole("link",{name:"Aufgabe ansehen",exact:true})).toHaveCount(0);
       await expect(feedback).toHaveValue(staged);
       expect(await read()).toEqual(before);
       expect(gradeWrites).toBe(1);
@@ -140,7 +146,7 @@ test("Teacher can open a homework roster and save zero without grading the secon
     }
     if(process.env.QA_V3_GRADE_DIRTY_BACK==="1"){
       const rosterUrl=page.url();
-      const back=page.getByRole("button",{name:"Zurück zur Übersicht",exact:true});
+      const back=rosterBack;
       const gradePath=`/api/v1/academics/homework/${work.id}/grades`;
       let writes=0;
       page.on("request",request=>{
@@ -150,13 +156,8 @@ test("Teacher can open a homework roster and save zero without grading the secon
       await first.fill("7");
       for(const keep of [true,false]){
         await back.focus();
-        const pending=page.waitForEvent("dialog",{timeout:10_000});
-        const press=back.click();
-        const dialog=await pending;
-        expect(dialog.type()).toBe("confirm");
-        expect(dialog.message()).toBe("Nicht gespeicherte Änderungen verwerfen?");
-        if(keep)await dialog.dismiss();else await dialog.accept();
-        await press;
+        await back.click();
+        await answerDiscard(keep);
         if(keep){
           await expect(page).toHaveURL(rosterUrl);
           await expect(first).toHaveValue("7");
@@ -174,18 +175,13 @@ test("Teacher can open a homework roster and save zero without grading the secon
       await reopen.click();
       await expect(first).toHaveValue("");
       if(process.env.QA_V3_INDIVIDUAL_DIRTY==="1"){
-        const roster=page.locator(".teacher-gradebook ul.group-list > li").filter({hasText:"MA-000001"});
         const feedback="Keep this synthetic individual feedback";
-        await roster.getByRole("button",{name:"Einzelbewertung",exact:true}).click();
-        const editable=roster.getByRole("textbox",{name:"Rückmeldung",exact:true});
+        await page.locator(`#grade-individual-${ids.ahmed}`).click();
+        const editable=page.locator(".teacher-gradebook > form").getByRole("textbox",{name:"Rückmeldung",exact:true});
         await editable.fill(feedback);
         for(const keep of [true,false]){
-          const pending=page.waitForEvent("dialog");
-          const press=back.click();
-          const confirm=await pending;
-          expect(confirm.message()).toBe("Nicht gespeicherte Änderungen verwerfen?");
-          if(keep)await confirm.dismiss();else await confirm.accept();
-          await press;
+          await back.click();
+          await answerDiscard(keep);
           if(keep){
             await expect(page).toHaveURL(rosterUrl);
             await expect(editable).toHaveValue(feedback);
@@ -231,7 +227,7 @@ test("Teacher can open a homework roster and save zero without grading the secon
       expect(gradeWrites).toBe(1);
       const pendingAtFirstClick=await save.isDisabled();
       await page.evaluate(()=>Reflect.set(window,"__qaExpectedGradeDocument",true));
-      await page.getByRole("button",{name:"Zurück zur Übersicht",exact:true}).click();
+      await rosterBack.click();
       try{
         await expect(page).toHaveURL(opened);
         await page.getByRole("link",{name:"Aufgabe ansehen",exact:true}).click();
@@ -263,7 +259,7 @@ test("Teacher can open a homework roster and save zero without grading the secon
       await page.getByRole("status").filter({ hasText: "Bewertung gespeichert." }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light/grading-saved-${stage}.png`, animations: "disabled" });
     }
-    await page.getByRole("button", { name: "Zurück zur Übersicht" }).click();
+    await rosterBack.click();
     await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
     if(holdGrade)expect(gradeWrites).toBe(1);
   } finally {
@@ -499,14 +495,18 @@ test("Teacher exam editing and reviewed publication remain separate from Parent 
     const pupil=page.locator(".teacher-academic-work .group-list > li").filter({hasText:"MA-000001"});
     const mark=pupil.getByRole("button",{name:"Punktzahl erfassen",exact:true});
     await expect(mark).toBeVisible({timeout:25_000});
+    const pupilName=(await pupil.locator("strong bdi").first().innerText()).trim();
+    expect(pupilName).not.toBe("");
     await mark.click();
-    const input=pupil.locator('input[inputmode=decimal]');
+    const markEditor=page.locator("form").filter({has:page.getByRole("heading",{level:4,name:"Punktzahl erfassen · "+pupilName,exact:true})});
+    const input=markEditor.locator('input[inputmode=decimal]');
+    await expect(input).toBeEditable();
     await input.fill("0");
     await captureAcademicState(page,browserName,"teacher","de","light","exam-mark-editor",input);
-    await pupil.getByRole("button",{name:"Speichern",exact:true}).click();
+    await markEditor.getByRole("button",{name:"Speichern",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Punktzahl gespeichert."})).toBeVisible({timeout:25_000});
     expect((await fixtureApi(school,family,{token:parent})).payload.data.resultScore).toBeNull();
-    await pupil.getByRole("checkbox",{name:"Für Veröffentlichung auswählen",exact:true}).check();
+    await pupil.getByRole("checkbox",{name:"Für Veröffentlichung auswählen · "+pupilName,exact:true}).check();
     await page.getByRole("button",{name:/Ausgewählte Ergebnisse prüfen/}).click();
     const publish=page.getByRole("button",{name:"Ergebnisse veröffentlichen",exact:true});
     await expectReadablePublishAction(publish);

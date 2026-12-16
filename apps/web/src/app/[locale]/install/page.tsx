@@ -22,16 +22,18 @@ const copy={
 };
 export default async function InstallSchoolApp({params}:{params:Promise<{locale:Locale}>}){
   const {locale}=await presentationParams(params),text=copy[locale],release=androidRelease();
-  return <main className="public-page">
+  return <main className="public-page public-install">
     <SchoolHeader locale={locale}/>
-    <section className="auth-card auth-form"><h1>{text.title}</h1>
-      <h2>{text.ios}</h2>
+    <section className="auth-card install-instructions" aria-labelledby="install-title"><h1 id="install-title">{text.title}</h1>
+      <section className="install-steps" aria-labelledby="install-ios"><h2 id="install-ios">{text.ios}</h2>
       <ol>{text.iosSteps.map((step)=><li key={step}>{step}</li>)}</ol>
-      <h2>{text.android}</h2>
+      </section>
+      <section className="install-steps" aria-labelledby="install-android"><h2 id="install-android">{text.android}</h2>
       {release?<><ol>{text.androidSteps.map((step)=><li key={step}>{step}</li>)}</ol>
         <Link className="primary-button" href="/download/android" prefetch={false}>{text.download} · <bdi>{release.versions.suggestedVersionName}</bdi></Link>
-        <details><summary>{text.fingerprint}</summary><code dir="ltr" style={{overflowWrap:"anywhere"}}>{release.versions.sha256}</code></details>
-      </>:<p>{text.unavailable}</p>}
+        <details><summary>{text.fingerprint}</summary><code dir="ltr">{release.versions.sha256}</code></details>
+      </>:<p role="status">{text.unavailable}</p>}
+      </section>
       <Link className="plain-button" href={`/${locale}/account/sign-in`}>{text.signIn}</Link>
     </section>
   </main>;

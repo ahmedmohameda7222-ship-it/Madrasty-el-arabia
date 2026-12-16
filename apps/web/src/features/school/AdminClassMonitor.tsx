@@ -1,8 +1,13 @@
 "use client";
 
-import { NativeSearchField } from "@/ui/NativeControls";
-import {useEffect,useMemo,useState,type ReactNode} from "react";
+import { NativeButton, NativeScopeSelect, NativeSearchField } from "@/ui/NativeControls";
+import { Icon } from "@/ui/Icon";
+import {useCallback,useEffect,useMemo,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
 import {useSearchParams} from "next/navigation";
+import {z} from "zod";
+import {useAccountScope} from "@/ui/AccountScope";
+import {AsyncSurface} from "@/ui/AsyncSurface";
+import {ApiResponseError} from "@/api/client";
 import {monitorNavigation,monitorAttendanceRows,monitorDefaultYear} from "./monitor-context";
 import {
   yearSchema,schoolDateSchema,adminMonitorClass,adminMonitorDashboard,adminMonitorStudent,
@@ -13,7 +18,27 @@ import styles from "./AdminClassMonitor.module.css";
 
 type Section="students"|"attendance"|"exams"|"homework"|"activities"|"evaluations"|"teaching";
 const sections:Section[]=["students","attendance","exams","homework","activities","evaluations","teaching"];
+function monitorClearAttendanceDate(current:URLSearchParams,panel?:string){
+  const next=new URLSearchParams(current);
+  next.delete("date");
+  if(panel)next.set("panel",panel);
+  return next;
+}
+
+function monitorUserHistoryState(current:unknown){
+  if(!current||typeof current!=="object"||Array.isArray(current))return null;
+  const state={...current} as Record<string,unknown>;
+  // Passing the existing internal markers bypasses Next's user-history URL update.
+  // Let the router reattach its own current tree without discarding app state.
+  delete state.__NA;
+  delete state._N;
+  delete state.__PRIVATE_NEXTJS_INTERNALS_TREE;
+  return state;
+}
+
+const readMonitorPanel=(value:string|null)=>sections.find(panel=>panel===value);
 const yearsSchema=yearSchema.array(),classesSchema=adminMonitorClass.array();
+const monitorId=z.uuid();
 const copy={
  ar:{
   classes:"الفصول",search:"ابحث عن فصل",year:"السنة الدراسية",classView:"عرض الفصل",
@@ -85,43 +110,50 @@ function Count({label,value}:{label:string;value:string|number}){
  return <div className={styles.metric}><span>{label}</span><strong>{value}</strong></div>;
 }
 function Topic({title,meta,children}:{title:string;meta?:string;children?:ReactNode}){
- return <article className={styles.topic}><div className={styles.topicTitle}><strong>{title}</strong>{meta&&<span>{meta}</span>}</div>{children}</article>;
+ return <article className={styles.topic}><div className={styles.topicTitle}><strong><bdi>{title}</bdi></strong>{meta&&<span><bdi>{meta}</bdi></span>}</div>{children}</article>;
 }
 type PublishedMark=AdminMonitorDashboard["exams"][number]["publishedResults"][number];
-function PublishedResults({locale,rows,openStudent}:{
- locale:Locale;rows:PublishedMark[];openStudent:(id:string)=>void;
+function PublishedResults({locale,rows,openStudent,anchor,current}:{
+ locale:Locale;rows:PublishedMark[];openStudent:(id:string,anchor:string)=>void;anchor:string;current:boolean;
 }){
  const t=copy[locale];
  return <details className={styles.results}>
   <summary>{t.details} · {t.publishedCount}: {number(rows.length,locale)}</summary>
   {rows.length?<div className={styles.list}>{rows.map(row=><div className={styles.resultRow} key={row.studentId}>
-   <div><strong>{row.studentName}</strong><p>{t.score}: {row.score===null?t.noOfficial:
+   <div><strong><bdi>{row.studentName}</bdi></strong><p>{t.score}: {row.score===null?t.noOfficial:
      `${number(row.score,locale)} / ${number(row.maxScore,locale)}`}</p>
-    {row.feedback&&<p className={styles.pre}>{t.feedback}: {row.feedback}</p>}
+    {row.feedback&&<p className={styles.pre}>{t.feedback}: <bdi>{row.feedback}</bdi></p>}
    </div>
-   <button type="button" className={styles.action} onClick={()=>openStudent(row.studentId)}>{t.viewProfile}</button>
+   <NativeButton id={`monitor-pupil-${anchor}-${row.studentId}`} className={styles.action} disabled={!current}
+      onClick={()=>openStudent(row.studentId,`monitor-pupil-${anchor}-${row.studentId}`)}>{t.viewProfile}</NativeButton>
   </div>)}</div>:<Empty message={t.noGrades}/>}
  </details>;
 }
 
-function ClassDetails({locale,report,section,setSection,openStudent,goBack,attendanceDate,clearAttendanceDate}:{
+function ClassDetails({locale,report,section,setSection,openStudent,attendanceDate,clearAttendanceDate,current,pupilQuery,setPupilQuery,focusClassTitle}:{
  locale:Locale;report:AdminMonitorDashboard;section:Section;setSection:(value:Section)=>void;
- openStudent:(id:string)=>void;goBack:()=>void;attendanceDate?:string;clearAttendanceDate:()=>void;
+ openStudent:(id:string,anchor:string)=>void;attendanceDate?:string;clearAttendanceDate:()=>void;current:boolean;
+ pupilQuery:string;setPupilQuery:(value:string)=>void;focusClassTitle:(heading:HTMLHeadingElement|null)=>void;
 }){
  const t=copy[locale],pupilNames=new Map(report.students.map(row=>[row.studentId,row.name]));
- const [filter,setFilter]=useState("");
- const shownStudents=report.students.filter(row=>[row.name,row.number].join(" ").toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
+ const shownStudents=report.students.filter(row=>[row.name,row.number].join(" ").toLocaleLowerCase(locale).includes(pupilQuery.trim().toLocaleLowerCase(locale)));
+ const tabList=useRef<HTMLDivElement>(null);
+ function onTabKey(event:KeyboardEvent<HTMLButtonElement>,active:Section){
+  const key=event.key;
+  const index=sections.indexOf(active);
+  const direction=locale==="ar"?-1:1;
+  const next=key==="Home"?sections[0]:key==="End"?sections[sections.length-1]:key==="ArrowRight"?sections[(index+direction+sections.length)%sections.length]:key==="ArrowLeft"?sections[(index-direction+sections.length)%sections.length]:undefined;
+  if(!next)return;
+  event.preventDefault();setSection(next);
+  tabList.current?.querySelector<HTMLButtonElement>(`#monitor-tab-${next}`)?.focus();
+ }
  const resultCount=report.exams.reduce((sum,row)=>sum+row.publishedCount,0);
  const attendance=monitorAttendanceRows(report.attendance,attendanceDate);
  return <>
-  <div className={styles.toolbar}>
-   <button type="button" className={styles.back} onClick={goBack}>{t.backClasses}</button>
-   <span className={styles.readonly}>{t.readonly}</span>
-  </div>
   <header className={styles.header}>
-   <h1>{t.dashboard}</h1>
-   <p className={styles.classIdentity}><strong>{report.classroom.code} · <bdi>{locale==="ar"?report.classroom.nameAr:report.classroom.nameDe}</bdi></strong></p>
-   <p>{t.teacher}: {report.classroom.teacherName??t.notAssigned}</p>
+   <h1 id="monitor-class-dashboard" ref={focusClassTitle} tabIndex={-1}>{t.dashboard}</h1>
+   <p className={styles.classIdentity}><strong><bdi dir="ltr">{report.classroom.code}</bdi> · <bdi>{locale==="ar"?report.classroom.nameAr:report.classroom.nameDe}</bdi></strong></p>
+   <p>{t.teacher}: <bdi>{report.classroom.teacherName??t.notAssigned}</bdi></p>
   </header>
   <div className={styles.metrics}>
    <Count label={t.students} value={number(report.students.length,locale)}/>
@@ -138,26 +170,28 @@ function ClassDetails({locale,report,section,setSection,openStudent,goBack,atten
     <span>{t.absent_excused} {number(report.lastAttendance.absentExcused,locale)}</span>
    </div>
   </div>}
-  <nav className={styles.sections} aria-label={t.dashboard}>
-   {sections.map(key=><button key={key} type="button" className={section===key?styles.selected:styles.section}
-     aria-current={section===key?"page":undefined} onClick={()=>setSection(key)}>{t[key]}</button>)}
-  </nav>
-  <section className={styles.sectionBody} aria-live="polite">
+  <div ref={tabList} className={styles.sections} role="tablist" aria-label={t.dashboard}>
+   {sections.map(key=><button key={key} id={`monitor-tab-${key}`} type="button" role="tab" className={section===key?styles.selected:styles.section}
+     aria-controls={`monitor-panel-${key}`} aria-selected={section===key} tabIndex={section===key?0:-1} onKeyDown={event=>onTabKey(event,key)} onClick={()=>setSection(key)}>{t[key]}</button>)}
+  </div>
+  {sections.filter(key=>key!==section).map(key=><section key={key} id={`monitor-panel-${key}`} role="tabpanel" aria-labelledby={`monitor-tab-${key}`} hidden/>)}
+  <section id={`monitor-panel-${section}`} className={styles.sectionBody} role="tabpanel" aria-labelledby={`monitor-tab-${section}`} tabIndex={0}>
    <h2>{t[section]}</h2>
    {section==="students"&&<>
     <div className={styles.field}><span>{t.pupilSearch}</span><NativeSearchField locale={locale} label={t.pupilSearch}
-      value={filter} onValueChange={setFilter} placeholder={t.name}/></div>
-    {!shownStudents.length?<Empty message={report.students.length?t.noPupilSearch:t.noData}/>:<div className={styles.list}>
+      value={pupilQuery} onValueChange={setPupilQuery} clear={()=>setPupilQuery("")} placeholder={t.name} maxLength={120}/></div>
+    {!shownStudents.length?<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!pupilQuery.trim()&&report.students.length>0,message:report.students.length?t.noPupilSearch:t.noData}}/>:<div className={styles.list}>
      {shownStudents.map(p=><div key={p.studentId} className={styles.pupilRow}>
-      <div className={styles.pupilName}><strong><bdi>{p.name}</bdi></strong><small>{t.studentNumber}: <bdi>{p.number}</bdi></small></div>
-      <button type="button" className={styles.action} onClick={()=>openStudent(p.studentId)}>{t.viewProfile}</button>
+      <div className={styles.pupilName}><strong><bdi>{p.name}</bdi></strong><small>{t.studentNumber}: <bdi dir="ltr">{p.number}</bdi></small></div>
+      <NativeButton id={`monitor-pupil-roster-${p.studentId}`} className={styles.action} disabled={!current}
+       onClick={()=>openStudent(p.studentId,`monitor-pupil-roster-${p.studentId}`)}>{t.viewProfile}</NativeButton>
      </div>)}
     </div>}
    </>}
    {section==="attendance"&&<>
     <p className={styles.muted}>{t.attendanceHelp}</p>
     {attendanceDate&&<div className={styles.toolbar}><p>{t.date}: <bdi>{dateLabel(attendanceDate,locale)}</bdi></p><button className={styles.back} type="button" onClick={clearAttendanceDate}>{t.allDates}</button></div>}
-    {attendance.length===0?<Empty message={t.noAttendance}/>:<div className={styles.list}>
+    {attendance.length===0?<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!attendanceDate,message:t.noAttendance}}/>:<div className={styles.list}>
       {attendance.map((row,index)=><Topic key={row.studentId+"-"+row.date+"-"+index}
        title={pupilNames.get(row.studentId)??t.name} meta={dateLabel(row.date,locale)}>
        <span className={styles.status}>{labelStatus(row.status,t)}</span>
@@ -166,160 +200,362 @@ function ClassDetails({locale,report,section,setSection,openStudent,goBack,atten
    </>}
    {section==="exams"&&(!report.exams.length?<Empty message={t.noContent}/>:<div className={styles.list}>
     {report.exams.map(row=><Topic key={row.id} title={row.title} meta={dateLabel(row.date,locale)}>
-     <p>{t.subject}: {subject(row,locale)}{row.time?" · "+row.time:""}</p>
+     <p>{t.subject}: <bdi>{subject(row,locale)}</bdi>{row.time&&<> · <bdi dir="ltr">{row.time}</bdi></>}</p>
      <p>{t.max}: {number(row.maxScore,locale)} · {t.publishedCount}: {number(row.publishedCount,locale)}</p>
-     <PublishedResults locale={locale} rows={row.publishedResults} openStudent={openStudent}/>
+     <PublishedResults locale={locale} rows={row.publishedResults} openStudent={openStudent} anchor={section+"-"+row.id} current={current}/>
     </Topic>)}
    </div>)}
    {section==="homework"&&(!report.homework.length?<Empty message={t.noContent}/>:<div className={styles.list}>
     {report.homework.map(row=><Topic key={row.id} title={row.title} meta={dateLabel(row.dueOn,locale)}>
      <p>{t.subject}: {subject(row,locale)} · {t.publishedCount}: {number(row.publishedCount,locale)}</p>
      <p className={styles.pre}>{row.instructions}</p>
-     <PublishedResults locale={locale} rows={row.publishedResults} openStudent={openStudent}/>
+     <PublishedResults locale={locale} rows={row.publishedResults} openStudent={openStudent} anchor={section+"-"+row.id} current={current}/>
     </Topic>)}
    </div>)}
    {section==="activities"&&(!report.activities.length?<Empty message={t.noContent}/>:<div className={styles.list}>
     {report.activities.map(row=><Topic key={row.id} title={row.title} meta={dateLabel(row.date,locale)}>
      <p>{t.subject}: {subject(row,locale)} · {t.publishedCount}: {number(row.publishedCount,locale)}</p>
-     <PublishedResults locale={locale} rows={row.publishedResults} openStudent={openStudent}/>
+     <PublishedResults locale={locale} rows={row.publishedResults} openStudent={openStudent} anchor={section+"-"+row.id} current={current}/>
     </Topic>)}
    </div>)}
    {section==="evaluations"&&(!report.evaluations.length?<Empty message={t.noContent}/>:<div className={styles.list}>
     {report.evaluations.map(row=><Topic key={row.id} title={row.title} meta={dateLabel(row.periodEnd,locale)}>
-     <p>{row.studentName} · {subject(row,locale)}</p>
+     <p><bdi>{row.studentName}</bdi> · <bdi>{subject(row,locale)}</bdi></p>
      <div className={styles.chips}><span>{t.participation} {number(row.participation,locale)}/5</span>
       <span>{t.understanding} {number(row.understanding,locale)}/5</span>
       <span>{t.preparation} {number(row.preparation,locale)}/5</span></div>
      {row.strengths&&<p className={styles.pre}><b>{t.strengths}:</b> {row.strengths}</p>}
      {row.improvements&&<p className={styles.pre}><b>{t.improvements}:</b> {row.improvements}</p>}
-     <button className={styles.action} type="button" onClick={()=>openStudent(row.studentId)}>{t.viewProfile}</button>
+     <NativeButton id={`monitor-pupil-evaluation-${row.id}-${row.studentId}`} className={styles.action} disabled={!current}
+      onClick={()=>openStudent(row.studentId,`monitor-pupil-evaluation-${row.id}-${row.studentId}`)}>{t.viewProfile}</NativeButton>
     </Topic>)}
    </div>)}
    {section==="teaching"&&(!report.teaching.length?<Empty message={t.noContent}/>:<div className={styles.list}>
     {report.teaching.map(row=><Topic key={row.id} title={subject(row,locale)} meta={dateLabel(row.date,locale)}>
      <p className={styles.pre}>{row.notes}</p>
-     {row.teacher&&<p>{t.recordedBy}: {row.teacher}</p>}
+     {row.teacher&&<p>{t.recordedBy}: <bdi>{row.teacher}</bdi></p>}
     </Topic>)}
    </div>)}
   </section>
  </>;
 }
-function StudentDetails({locale,report,goBack}:{locale:Locale;report:AdminMonitorStudent;goBack:()=>void}){
+function StudentDetails({locale,report,focusTitle}:{locale:Locale;report:AdminMonitorStudent;focusTitle:(heading:HTMLHeadingElement|null)=>void}){
  const t=copy[locale],student=report.student;
  const totals={present:0,late:0,absent_unexcused:0,absent_excused:0};
  for(const row of report.attendance)if(row.status&&row.status in totals)totals[row.status]++;
+ // The family report uses the same homework contract's official out-of-20 maximum.
+ const homeworkMaximum=20;
  const score=(value:number|null,max:number)=>value===null?t.noOfficial:`${number(value,locale)} / ${number(max,locale)}`;
  return <>
-  <div className={styles.toolbar}><button type="button" className={styles.back} onClick={goBack}>{t.backClass}</button>
-   <span className={styles.readonly}>{t.readonly}</span></div>
   <header className={styles.header}>
-   <span className={styles.eyebrow}>{student.classCode} · {locale==="ar"?student.classNameAr:student.classNameDe}</span>
-   <h1>{t.profile}</h1><p>{student.name} · {t.studentNumber}: {student.number}</p>
+   <span className={styles.eyebrow}><bdi dir="ltr">{student.classCode}</bdi> · <bdi>{locale==="ar"?student.classNameAr:student.classNameDe}</bdi></span>
+   <h1 id="monitor-pupil-dashboard" ref={focusTitle} tabIndex={-1}>{t.profile}</h1>
+   <p className={styles.classIdentity}><strong><bdi>{student.name}</bdi></strong> · {t.studentNumber}: <bdi dir="ltr">{student.number}</bdi></p>
   </header>
-  <div className={styles.panel}>
-   <h2>{t.attendance}</h2>
+  <section className={styles.panel} aria-labelledby="monitor-pupil-attendance">
+   <h2 id="monitor-pupil-attendance">{t.attendance}</h2>
    {report.attendance.length?<><div className={styles.metrics}>
     <Count label={t.present} value={number(totals.present,locale)}/>
     <Count label={t.late} value={number(totals.late,locale)}/>
     <Count label={t.absent_unexcused} value={number(totals.absent_unexcused,locale)}/>
     <Count label={t.absent_excused} value={number(totals.absent_excused,locale)}/>
-   </div><div className={styles.list}>{report.attendance.map((a,index)=><Topic key={a.date+index}
+   </div><div className={styles.list}>{report.attendance.map(a=><Topic key={a.date}
     title={dateLabel(a.date,locale)}><span className={styles.status}>{labelStatus(a.status,t)}</span></Topic>)}</div></>:
-    <Empty message={t.noAttendance}/>}
-  </div>
-  <div className={styles.panel}><h2>{t.exams}</h2>
-   {!report.exams.length?<Empty message={t.noGrades}/>:report.exams.map(row=><Topic key={row.id}
+    <AsyncSurface locale={locale} state={{kind:"empty",message:t.noAttendance}}/>}
+  </section>
+  <section className={styles.panel} aria-labelledby="monitor-pupil-exams"><h2 id="monitor-pupil-exams">{t.exams}</h2>
+   {!report.exams.length?<AsyncSurface locale={locale} state={{kind:"empty",message:t.noGrades}}/>:report.exams.map(row=><Topic key={row.id}
     title={row.title} meta={dateLabel(row.date,locale)}>
-    <p>{subject(row,locale)} · {t.score}: <strong>{score(row.score,row.maxScore)}</strong></p>
-    {row.feedback&&<p className={styles.pre}>{t.feedback}: {row.feedback}</p>}
+    <p><bdi>{subject(row,locale)}</bdi> · {t.score}: <strong><bdi>{score(row.score,row.maxScore)}</bdi></strong></p>
+    {row.feedback&&<p className={styles.pre}>{t.feedback}: <bdi>{row.feedback}</bdi></p>}
    </Topic>)}
-  </div>
-  <div className={styles.panel}><h2>{t.homework}</h2>
-   {!report.homework.length?<Empty message={t.noData}/>:report.homework.map(row=><Topic key={row.id}
+  </section>
+  <section className={styles.panel} aria-labelledby="monitor-pupil-homework"><h2 id="monitor-pupil-homework">{t.homework}</h2>
+   {!report.homework.length?<AsyncSurface locale={locale} state={{kind:"empty",message:t.noData}}/>:report.homework.map(row=><Topic key={row.id}
     title={row.title} meta={dateLabel(row.dueOn,locale)}>
-    <p>{subject(row,locale)} · {t.score}: <strong>{score(row.score,20)}</strong></p>
-    {row.feedback&&<p className={styles.pre}>{t.feedback}: {row.feedback}</p>}
+    <p><bdi>{subject(row,locale)}</bdi> · {t.period}: <bdi>{dateLabel(row.issuedOn,locale)}</bdi> – <bdi>{dateLabel(row.dueOn,locale)}</bdi></p>
+    <p>{t.score}: <strong><bdi>{score(row.score,homeworkMaximum)}</bdi></strong></p>
+    {row.feedback&&<p className={styles.pre}>{t.feedback}: <bdi>{row.feedback}</bdi></p>}
    </Topic>)}
-  </div>
-  <div className={styles.panel}><h2>{t.activities}</h2>
-   {!report.activities.length?<Empty message={t.noData}/>:report.activities.map(row=><Topic key={row.id}
+  </section>
+  <section className={styles.panel} aria-labelledby="monitor-pupil-activities"><h2 id="monitor-pupil-activities">{t.activities}</h2>
+   {!report.activities.length?<AsyncSurface locale={locale} state={{kind:"empty",message:t.noData}}/>:report.activities.map(row=><Topic key={row.id}
     title={row.title} meta={dateLabel(row.date,locale)}>
-    <p>{subject(row,locale)} · {t.score}: <strong>{score(row.score,row.maxScore)}</strong></p>
+    <p><bdi>{subject(row,locale)}</bdi> · {t.score}: <strong><bdi>{score(row.score,row.maxScore)}</bdi></strong></p>
    </Topic>)}
-  </div>
-  <div className={styles.panel}><h2>{t.evaluations}</h2>
-   {!report.evaluations.length?<Empty message={t.noData}/>:report.evaluations.map(row=><Topic key={row.id}
+  </section>
+  <section className={styles.panel} aria-labelledby="monitor-pupil-evaluations"><h2 id="monitor-pupil-evaluations">{t.evaluations}</h2>
+   {!report.evaluations.length?<AsyncSurface locale={locale} state={{kind:"empty",message:t.noData}}/>:report.evaluations.map(row=><Topic key={row.id}
     title={row.title} meta={dateLabel(row.periodEnd,locale)}>
-    <p>{subject(row,locale)} · {t.period}: {dateLabel(row.periodStart,locale)} – {dateLabel(row.periodEnd,locale)}</p>
-    <div className={styles.chips}><span>{t.participation} {number(row.participation,locale)}/5</span>
-     <span>{t.understanding} {number(row.understanding,locale)}/5</span>
-     <span>{t.preparation} {number(row.preparation,locale)}/5</span></div>
-    {row.strengths&&<p className={styles.pre}><b>{t.strengths}:</b> {row.strengths}</p>}
-    {row.improvements&&<p className={styles.pre}><b>{t.improvements}:</b> {row.improvements}</p>}
+    <p><bdi>{subject(row,locale)}</bdi> · {t.period}: <bdi>{dateLabel(row.periodStart,locale)}</bdi> – <bdi>{dateLabel(row.periodEnd,locale)}</bdi></p>
+    <div className={styles.chips}><span>{t.participation} <bdi>{number(row.participation,locale)}/{number(5,locale)}</bdi></span>
+     <span>{t.understanding} <bdi>{number(row.understanding,locale)}/{number(5,locale)}</bdi></span>
+     <span>{t.preparation} <bdi>{number(row.preparation,locale)}/{number(5,locale)}</bdi></span></div>
+    {row.strengths&&<p className={styles.pre}><b>{t.strengths}:</b> <bdi>{row.strengths}</bdi></p>}
+    {row.improvements&&<p className={styles.pre}><b>{t.improvements}:</b> <bdi>{row.improvements}</bdi></p>}
    </Topic>)}
-  </div>
+  </section>
  </>;
 }
+// Browse search is presentation state; protected monitor navigation keeps its original contract.
+function readMonitorSearch(params:Pick<URLSearchParams,"get">){
+ return (params.get("q")??"").slice(0,120);
+}
+function monitorSearchPath(current:URLSearchParams,text:string){
+ const params=new URLSearchParams(current);
+ const value=text.slice(0,120);
+ if(value)params.set("q",value);else params.delete("q");
+ return params;
+}
+
 export function AdminClassMonitor({locale}:{locale:Locale}){
- const t=copy[locale],years=useTimetableRead("/school/years",yearsSchema);
+ const t=copy[locale],{accountId,sessionId,persona}=useAccountScope();
+ const actorKey=JSON.stringify([accountId,sessionId,persona]);
  const routeParams=useSearchParams();
  const attendanceDate=schoolDateSchema.safeParse(routeParams.get("date")).data;
- const [yearId,setYearId]=useState(()=>routeParams.get("year")??""),[classId,setClassId]=useState(()=>routeParams.get("class")??""),[studentId,setStudentId]=useState(()=>routeParams.get("student")??"");
- const [query,setQuery]=useState(""),[section,setSection]=useState<Section>(attendanceDate?"attendance":"students");
- const classList=useTimetableRead(yearId?`/school/monitor/classes?yearId=${yearId}`:null,classesSchema);
- const classRead=useTimetableRead(classId?`/school/monitor/classes/${classId}`:null,adminMonitorDashboard);
- const studentRead=useTimetableRead(classId&&studentId?`/school/monitor/classes/${classId}/students/${studentId}`:null,adminMonitorStudent);
+ const [yearId,setYearId]=useState(()=>monitorId.safeParse(routeParams.get("year")).data??"");
+ const [classId,setClassId]=useState(()=>monitorId.safeParse(routeParams.get("class")).data??"");
+ const [studentId,setStudentId]=useState(()=>monitorId.safeParse(routeParams.get("student")).data??"");
+ const [query,setQuery]=useState(()=>readMonitorSearch(routeParams)),[section,setSection]=useState<Section>(readMonitorPanel(routeParams.get("panel"))??(attendanceDate?"attendance":"students"));
+ const [pupilSearch,setPupilSearch]=useState<{scope:string;query:string}>();
+ const [monitorClassRevision,setMonitorClassRevision]=useState(0);
+ const [monitorPupilRevision,setMonitorPupilRevision]=useState(0);
+ const [monitorReadRevision,setMonitorReadRevision]=useState(0);
+ const monitorClassListFocus=useRef<HTMLHeadingElement>(null);
+ const monitorListReturn=useRef<{scope:string;id:string;offset:number}|null>(null);
+ const monitorClassReturn=useRef<{scope:string;panel:Section;student:string;anchor:string;offset:number}|null>(null);
+ const monitorClassHeading=useRef<HTMLHeadingElement|null>(null);
+ const classBackFocus=useRef<HTMLSpanElement>(null);
+ const classFocusOwner=useRef<string|undefined>(undefined);
+ const pupilFocusOwner=useRef<string|undefined>(undefined);
+ const monitorPupilHeading=useRef<HTMLHeadingElement|null>(null);
+ const pupilBackFocus=useRef<HTMLSpanElement>(null);
+ const loadYears=useCallback<NonNullable<Parameters<typeof useTimetableRead<z.infer<typeof yearsSchema>>>[3]>>(async(path,read)=>{
+  const {data}=await read(path);return Object.assign(data,{monitorReadRevision});
+ },[monitorReadRevision]);
+ const years=useTimetableRead(persona==="admin"?"/school/years":null,yearsSchema,monitorReadRevision,loadYears);
+ const yearData=years.value?.data;
+ const authorizedYear=yearData?.find(item=>item.id===yearId)??(yearData?monitorDefaultYear(yearData,attendanceDate):undefined);
+ const yearsCurrent=!!yearData&&!years.pending&&!years.value?.error&&
+   (yearData as typeof yearData&{monitorReadRevision?:number}).monitorReadRevision===monitorReadRevision;
+ const loadClasses=useCallback<NonNullable<Parameters<typeof useTimetableRead<z.infer<typeof classesSchema>>>[3]>>(async(path,read)=>{
+  const {data}=await read(path);
+  if(!authorizedYear||data.some(item=>item.yearId!==authorizedYear.id))throw new ApiResponseError(404,"not_found","error.unavailable");
+  return Object.assign(data,{monitorReadRevision});
+ },[authorizedYear?.id,monitorReadRevision]);
+ const classList=useTimetableRead(persona==="admin"&&authorizedYear&&!classId?`/school/monitor/classes?yearId=${encodeURIComponent(authorizedYear.id)}`:null,
+  classesSchema,monitorReadRevision,loadClasses);
+ const loadClass=useCallback<NonNullable<Parameters<typeof useTimetableRead<AdminMonitorDashboard>>[3]>>(async(path,read)=>{
+  const {data}=await read(path);
+  if(data.classroom.classId!==classId||yearId&&data.classroom.yearId!==yearId)
+   throw new ApiResponseError(404,"not_found","error.unavailable");
+  return {...data,monitorClassRevision};
+ },[classId,yearId,monitorClassRevision]);
+ const classRead=useTimetableRead(persona==="admin"&&classId&&!studentId?`/school/monitor/classes/${classId}`:null,adminMonitorDashboard,monitorClassRevision,loadClass);
+ const classReport=classRead.value?.data;
+ const classIsCurrent=!!classReport&&!classRead.pending&&!classRead.value?.error&&
+  (classReport as AdminMonitorDashboard&{monitorClassRevision?:number}).monitorClassRevision===monitorClassRevision;
+ const classScope=actorKey+JSON.stringify([classId,classReport?.classroom.yearId??yearId]);
+ const pupilQuery=pupilSearch?.scope===classScope?pupilSearch.query:"";
+ const classOffline=!!classRead.value?.error&&!classReport&&typeof navigator!=="undefined"&&!navigator.onLine;
+ const loadStudent=useCallback<NonNullable<Parameters<typeof useTimetableRead<AdminMonitorStudent>>[3]>>(async(path,read)=>{
+  const {data}=await read(path);
+  if(data.student.studentId!==studentId||data.student.classId!==classId||yearId&&data.student.yearId!==yearId)
+   throw new ApiResponseError(404,"not_found","error.unavailable");
+  return {...data,monitorPupilRevision};
+ },[classId,studentId,yearId,monitorPupilRevision]);
+ const studentRead=useTimetableRead(persona==="admin"&&classId&&studentId?`/school/monitor/classes/${classId}/students/${studentId}`:null,
+  adminMonitorStudent,monitorPupilRevision,loadStudent);
+ const pupil=studentRead.value?.data;
+ const pupilIsCurrent=!!pupil&&!studentRead.pending&&!studentRead.value?.error&&
+  (pupil as AdminMonitorStudent&{monitorPupilRevision?:number}).monitorPupilRevision===monitorPupilRevision;
+ const pupilOffline=!!studentRead.value?.error&&!pupil&&typeof navigator!=="undefined"&&!navigator.onLine;
+ const pupilScope=actorKey+JSON.stringify([classId,studentId,pupil?.student.yearId??yearId]);
+ const focusPupilTitle=useCallback((heading:HTMLHeadingElement|null)=>{monitorPupilHeading.current=heading;},[]);
  useEffect(()=>{
-  const restore=()=>{const params=new URLSearchParams(window.location.search);
-   setYearId(params.get("year")??"");setClassId(params.get("class")??"");setStudentId(params.get("student")??"");
-   if(schoolDateSchema.safeParse(params.get("date")).success)setSection("attendance");};
-  restore();window.addEventListener("popstate",restore);
-  return()=>window.removeEventListener("popstate",restore);
+  if(!classId||!studentId){pupilFocusOwner.current=undefined;return;}
+  const frame=requestAnimationFrame(()=>{
+   if(pupilFocusOwner.current===pupilScope)return;
+   if(pupilIsCurrent){monitorPupilHeading.current?.focus({preventScroll:true});pupilFocusOwner.current=pupilScope;}
+   else if(!pupilFocusOwner.current)pupilBackFocus.current?.querySelector("button")?.focus({preventScroll:true});
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[pupilScope,classId,studentId,pupilIsCurrent]);
+ const selectedClassList=classList.value?.data;
+ const listIsCurrent=yearsCurrent&&!!selectedClassList&&!classList.pending&&!classList.value?.error&&
+   (selectedClassList as typeof selectedClassList&{monitorReadRevision?:number}).monitorReadRevision===monitorReadRevision;
+ const browseScope=authorizedYear?JSON.stringify([authorizedYear.id,attendanceDate??"",query.trim()]):undefined;
+ const localBrowseScope=browseScope?actorKey+browseScope:undefined;
+ const restoreMonitorRoute=useCallback((params:Pick<URLSearchParams,"get">)=>{
+  setYearId(monitorId.safeParse(params.get("year")).data??"");
+  setClassId(monitorId.safeParse(params.get("class")).data??"");
+  setStudentId(monitorId.safeParse(params.get("student")).data??"");
+  setQuery(readMonitorSearch(params));
+  setSection(readMonitorPanel(params.get("panel"))??(schoolDateSchema.safeParse(params.get("date")).success?"attendance":"students"));
  },[]);
+ useEffect(()=>{restoreMonitorRoute(routeParams);},[routeParams,restoreMonitorRoute]);
  useEffect(()=>{
-  if(yearId||!years.value?.data?.length)return;
-  const selected=monitorDefaultYear(years.value.data,attendanceDate);
-  if(selected)setYearId(selected.id);
- },[yearId,years.value?.data,attendanceDate]);
- function navigate(year:string,schoolClass="",student=""){
+  const restore=()=>restoreMonitorRoute(new URLSearchParams(window.location.search));
+  const reconnect=()=>{setMonitorReadRevision(value=>value+1);setMonitorClassRevision(value=>value+1);setMonitorPupilRevision(value=>value+1);};
+  window.addEventListener("popstate",restore);window.addEventListener("online",reconnect);
+  return()=>{window.removeEventListener("popstate",restore);window.removeEventListener("online",reconnect);};
+ },[restoreMonitorRoute]);
+ function navigate(year:string,schoolClass="",student="",fromList=false){
   setYearId(year);setClassId(schoolClass);setStudentId(student);
-  const params=monitorNavigation(new URLSearchParams(window.location.search),year,schoolClass,student);
-  if(schoolClass&&!classId&&attendanceDate)setSection("attendance");
-  window.history.pushState(null,"",window.location.pathname+(params.size?"?"+params:""));
+  const currentParams=new URLSearchParams(window.location.search);
+  const params=monitorSearchPath(monitorNavigation(currentParams,year,schoolClass,student),query);
+  if(!attendanceDate)params.delete("date");
+  if(schoolClass){
+   const nextPanel=schoolClass===classId?section:attendanceDate?"attendance":"students";
+   setSection(nextPanel);params.set("panel",nextPanel);
+   if(fromList||schoolClass===classId&&currentParams.get("monitorCaller")==="classes")params.set("monitorCaller","classes");
+  }
+  const state=fromList?{monitorListClass:schoolClass}:student?{monitorPupil:student}:null;
+  window.history.pushState(state,"",window.location.pathname+(params.size?"?"+params:""));
  }
- function clearAttendanceDate(){
-  const params=new URLSearchParams(window.location.search);params.delete("date");
+ function replaceMonitorQuery(params:URLSearchParams){
+  const {pathname,hash}=window.location;
+  window.history.replaceState(monitorUserHistoryState(window.history.state),"",pathname+(params.size?"?"+params:"")+hash);
+ }
+ function changeMonitorSection(value:Section){
+  const params=new URLSearchParams(window.location.search);
+  params.set("panel",value);setSection(value);
+  replaceMonitorQuery(params);
+ }
+ function openMonitorStudent(id:string,anchor:string){
+  if(!classIsCurrent||!classReport)return;
+  const members=new Set([
+   ...classReport.students.map(row=>row.studentId), ...classReport.evaluations.map(row=>row.studentId),
+   ...[...classReport.exams,...classReport.homework,...classReport.activities].flatMap(row=>row.publishedResults.map(result=>result.studentId)),
+  ]);
+  if(!members.has(id))return;
+  monitorClassReturn.current={scope:classScope,panel:section,student:id,anchor,offset:document.getElementById("school-content")?.scrollTop??0};
+  navigate(classReport.classroom.yearId,classId,id);
+ }
+ function closeMonitorStudent(year:string){
+  if(monitorClassReturn.current?.student===studentId&&window.history.state?.monitorPupil===studentId){window.history.back();return;}
+  navigate(year,classId);
+ }
+ const focusClassTitle=useCallback((heading:HTMLHeadingElement|null)=>{monitorClassHeading.current=heading;},[]);
+ useEffect(()=>{
+  if(!classId||studentId||!classIsCurrent)return;
+  const previous=monitorClassReturn.current;
+  const frame=requestAnimationFrame(()=>{
+   if(previous?.scope===classScope&&previous.panel===section){
+    const target=document.getElementById(previous.anchor);
+    const disclosure=target?.closest("details");
+    if(disclosure)disclosure.open=true;
+    const area=document.getElementById("school-content");if(area)area.scrollTop=previous.offset;
+    (target??monitorClassHeading.current)?.focus({preventScroll:true});
+    classFocusOwner.current=classScope;monitorClassReturn.current=null;
+   }
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[classId,studentId,classIsCurrent,classScope,section]);
+ useEffect(()=>{
+  if(!classId||studentId){classFocusOwner.current=undefined;return;}
+  const previous=monitorClassReturn.current;
+  if(previous&&previous.scope!==classScope&&classIsCurrent)monitorClassReturn.current=null;
+  const frame=requestAnimationFrame(()=>{
+   if(monitorClassReturn.current||classFocusOwner.current===classScope)return;
+   if(classIsCurrent){monitorClassHeading.current?.focus({preventScroll:true});classFocusOwner.current=classScope;}
+   else if(!classFocusOwner.current)classBackFocus.current?.querySelector("button")?.focus({preventScroll:true});
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[classId,studentId,classIsCurrent,classScope]);
+ function changeYear(value:string){
+  if(!yearsCurrent||!yearData?.some(item=>item.id===value))return;
+  monitorListReturn.current=null;
+  navigate(value);
+ }
+ function setBrowseSearch(value:string){
+  setQuery(value);
+  const params=monitorSearchPath(new URLSearchParams(window.location.search),value);
   window.history.replaceState(null,"",window.location.pathname+(params.size?"?"+params:""));
  }
- const visible=useMemo(()=>classList.value?.data?.filter(row=>{
-  const text=[row.code,row.nameAr,row.nameDe,row.teacherName??""].join(" ").toLocaleLowerCase();
-  return text.includes(query.trim().toLocaleLowerCase());
- }),[classList.value?.data,query]);
- return <main className={styles.root} dir={locale==="ar"?"rtl":"ltr"}>
+ function clearAttendanceDate(){
+  replaceMonitorQuery(monitorClearAttendanceDate(new URLSearchParams(window.location.search),classId?section:undefined));
+ }
+ const visible=useMemo(()=>selectedClassList?.filter(row=>{
+  const text=[row.code,row.nameAr,row.nameDe,row.teacherName??""].join(" ").toLocaleLowerCase(locale);
+  return text.includes(query.trim().toLocaleLowerCase(locale));
+ }),[selectedClassList,query,locale]);
+ function openFromClassList(id:string){
+  if(!listIsCurrent||!localBrowseScope||!authorizedYear||!visible?.some(row=>row.classId===id))return;
+  monitorListReturn.current={scope:localBrowseScope,id,offset:document.getElementById("school-content")?.scrollTop??0};
+  navigate(authorizedYear.id,id,"",true);
+ }
+ function backToClassList(year:string){
+  if(monitorListReturn.current?.id===classId&&window.history.state?.monitorListClass===classId){window.history.back();return;}
+  navigate(year);
+ }
+ useEffect(()=>{
+  if(classId||!listIsCurrent||!monitorListReturn.current)return;
+  const previous=monitorListReturn.current;
+  const frame=requestAnimationFrame(()=>{
+   if(previous.scope===localBrowseScope){
+    const area=document.getElementById("school-content");
+    if(area)area.scrollTop=previous.offset;
+    (document.getElementById("monitor-class-"+previous.id)??monitorClassListFocus.current)?.focus({preventScroll:true});
+   }
+   monitorListReturn.current=null;
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[classId,listIsCurrent,localBrowseScope]);
+ const listError=classList.value?.error??years.value?.error;
+ const listStatus=listError instanceof ApiResponseError&&[401,403,404].includes(listError.status)?"denied":
+    listError?"error":listIsCurrent||yearsCurrent&&!authorizedYear?"ready":"loading";
+ return <div className={classId?`${styles.root} ${styles.detailRoot}`:`${styles.root} ${styles.browseRoot}`} dir={locale==="ar"?"rtl":"ltr"}
+  data-oversight-state={classId?undefined:listStatus} data-oversight-scope={classId?undefined:browseScope}>
   {!classId?<><header className={styles.header}><span className={styles.eyebrow}>{t.refresh}</span>
-   <h1>{t.classes}</h1></header>
-   {attendanceDate&&<div className={styles.toolbar}><p>{t.attendance} · <bdi>{dateLabel(attendanceDate,locale)}</bdi></p><button className={styles.back} type="button" onClick={clearAttendanceDate}>{t.allDates}</button></div>}
-   <TimetableRead locale={locale} result={years}>{(items)=><label className={styles.field}>
-    {t.year}<select value={yearId} onChange={e=>navigate(e.target.value)}>
-     {items.map(y=><option key={y.id} value={y.id}>{y.startsOn} – {y.endsExclusive}</option>)}
-    </select></label>}</TimetableRead>
-   <NativeSearchField locale={locale} label={t.search} placeholder={t.search} value={query} onValueChange={setQuery}/>
-   {yearId&&<TimetableRead locale={locale} result={classList}>{()=>{
-    if(!visible?.length)return <Empty message={query?t.noSearch:t.noClasses}/>;
-    return <div className={styles.classList}>{visible.map(row=><button type="button" key={row.classId}
-      aria-label={row.code+" · "+t.classView} className={styles.classCard}
-      onClick={()=>navigate(yearId,row.classId)}>
-       <span className={styles.classHeadline}><strong>{row.code} · {locale==="ar"?row.nameAr:row.nameDe}</strong>
+   <h1 id="monitor-classes-heading" ref={monitorClassListFocus} tabIndex={-1}>{t.classes}</h1></header>
+   {attendanceDate&&<div className={styles.toolbar}><p>{t.attendance} · <bdi>{dateLabel(attendanceDate,locale)}</bdi></p>
+    <NativeButton onClick={clearAttendanceDate}>{t.allDates}</NativeButton></div>}
+   <TimetableRead locale={locale} result={years} shape="list" showRefresh>{items=>items.length?<label className={styles.field}>
+    {t.year}<NativeScopeSelect value={authorizedYear?.id??""} onChange={e=>changeYear(e.target.value)} disabled={!yearsCurrent}>
+     {items.map(y=><option key={y.id} value={y.id}>{dateLabel(y.startsOn,locale)} – {dateLabel(y.endsExclusive,locale)}</option>)}
+    </NativeScopeSelect></label>:<AsyncSurface locale={locale} state={{kind:"empty",message:t.noClasses}}/>}</TimetableRead>
+   {authorizedYear&&<><NativeSearchField locale={locale} label={t.search} placeholder={t.search} value={query}
+    onValueChange={setBrowseSearch} clear={()=>setBrowseSearch("")} maxLength={120} disabled={!yearsCurrent}/>
+   <TimetableRead locale={locale} result={classList} shape="list" showRefresh>{()=>{
+    if(!visible?.length)return <AsyncSurface locale={locale} state={query.trim()
+     ?{kind:"empty",filtered:true,message:t.noSearch}:{kind:"empty",message:t.noClasses}}/>;
+    return <ul className={styles.classList} aria-label={t.classes}>{visible.map(row=><li key={row.classId}>
+     <button type="button" id={`monitor-class-${row.classId}`} disabled={!listIsCurrent} className={styles.classCard}
+      onClick={()=>openFromClassList(row.classId)}>
+       <span className={styles.classHeadline}><strong><bdi dir="ltr">{row.code}</bdi> · <bdi>{locale==="ar"?row.nameAr:row.nameDe}</bdi></strong>
         <span>{t.classView}</span></span>
-       <span>{t.teacher}: {row.teacherName??t.notAssigned}</span>
-       <span>{t.students}: {number(row.studentCount,locale)} · {t.recentAttendance}: {row.lastAttendanceDate?dateLabel(row.lastAttendanceDate,locale):"—"}</span>
-      </button>)}</div>;
-   }}</TimetableRead>}
-  </>:studentId?<TimetableRead locale={locale} result={studentRead}>{(profile)=>
-    <StudentDetails locale={locale} report={profile} goBack={()=>navigate(profile.student.yearId,classId)}/>}</TimetableRead>
-  :<TimetableRead locale={locale} result={classRead}>{(report)=>
-    <ClassDetails locale={locale} report={report} section={section} setSection={setSection}
-      attendanceDate={attendanceDate} clearAttendanceDate={clearAttendanceDate}
-      goBack={()=>navigate(report.classroom.yearId)} openStudent={id=>navigate(report.classroom.yearId,classId,id)}/>}</TimetableRead>}
- </main>;
+       <span>{t.teacher}: <bdi>{row.teacherName??t.notAssigned}</bdi></span>
+       <span>{t.students}: <bdi>{number(row.studentCount,locale)}</bdi> · {t.recentAttendance}: <bdi>{row.lastAttendanceDate?dateLabel(row.lastAttendanceDate,locale):"—"}</bdi></span>
+     </button>
+    </li>)}</ul>;
+   }}</TimetableRead></>}
+  </>:studentId?<><div className={styles.toolbar}>
+    <span ref={pupilBackFocus}>
+     <NativeButton className={styles.back} onClick={()=>closeMonitorStudent(pupilIsCurrent&&pupil?pupil.student.yearId:"")}>
+      <Icon name="back"/>{t.backClass}
+     </NativeButton>
+    </span>
+    <span className={styles.readonly}>{t.readonly}</span>
+   </div>
+   {pupilOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:studentRead.retry}}/>:
+    <TimetableRead locale={locale} result={studentRead} shape="detail" showRefresh>{profile=>
+     <StudentDetails key={profile.student.studentId} locale={locale} report={profile} focusTitle={focusPupilTitle}/>}</TimetableRead>}
+  </>
+  :<><div className={styles.toolbar}>
+    <span ref={classBackFocus} tabIndex={-1}>
+     <NativeButton className={styles.back} onClick={()=>backToClassList(classIsCurrent&&classReport?classReport.classroom.yearId:yearId)}>
+      <Icon name="back"/>{t.backClasses}
+     </NativeButton>
+    </span>
+    <span className={styles.readonly}>{t.readonly}</span>
+   </div>
+   {classOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:classRead.retry}}/>:
+    <TimetableRead locale={locale} result={classRead} shape="detail" showRefresh>{report=>
+     <ClassDetails key={report.classroom.classId} locale={locale} report={report} section={section} setSection={changeMonitorSection}
+      attendanceDate={attendanceDate} clearAttendanceDate={clearAttendanceDate} current={classIsCurrent}
+      pupilQuery={pupilQuery} setPupilQuery={query=>setPupilSearch({scope:classScope,query})} focusClassTitle={focusClassTitle}
+      openStudent={openMonitorStudent}/>}</TimetableRead>}
+  </>}
+ </div>;
 }

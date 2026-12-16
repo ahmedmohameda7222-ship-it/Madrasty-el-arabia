@@ -129,21 +129,70 @@ class AuthenticatedJourneyTest {
     // Dialogs and localized CompositionLocals can replace the original
     // Compose root. Resolve the real focused window on every poll instead of
     // retaining a view captured before the dialog was opened.
-    private fun awaitFocusedImeHidden(){
+    private fun profileSecurityButton(label:String):SemanticsNodeInteraction {
+        val target=hasClickAction() and hasText(label,substring=false)
+        val button=compose.onNode(target)
+        // The real Profile owner uses LazyColumn. An off-screen node may not
+        // exist yet, so scroll its owner instead of addressing it prematurely.
+        if(!button.isDisplayed()){
+            // The profile stores email and password in one keyed lazy item.
+            // Ask the owning list to reveal that item before scrolling to its child.
+            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToKey("profile-security")
+            compose.waitUntil(15_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            if(!button.isDisplayed())button.performScrollTo()
+        }
+        return button.assertIsDisplayed().assertIsEnabled()
+    }
+
+    private fun awaitFocusedImeHidden(stableMillis:Long=0){
         if(android.os.Build.VERSION.SDK_INT<30){
             androidx.test.espresso.Espresso.closeSoftKeyboard()
             return
         }
-        compose.waitUntil(15_000){
-            var ready=false
-            instrumentation.runOnMainSync{
-                val ime=android.view.WindowInsets.Type.ime()
-                val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()}
-                val owners=focused.filter{it.rootWindowInsets!=null}
-                ready=owners.isNotEmpty()&&owners.none{it.rootWindowInsets?.isVisible(ime)==true}
-                if(!ready)focused.forEach{it.windowInsetsController?.hide(ime)}
+        val requests=java.util.IdentityHashMap<android.view.View,Long>()
+        val fallbacks=java.util.Collections.newSetFromMap(java.util.IdentityHashMap<android.view.View,Boolean>())
+        var ownerCount=0
+        var visibleCount=0
+        var hiddenSince:Long?=null
+        var hiddenOwners=emptySet<android.view.View>()
+        try{
+            compose.waitUntil(15_000){
+                var ready=false
+                instrumentation.runOnMainSync{
+                    val ime=android.view.WindowInsets.Type.ime()
+                    val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()}
+                    val owners=focused.filter{it.rootWindowInsets!=null}
+                    ready=owners.isNotEmpty()&&owners.none{it.rootWindowInsets?.isVisible(ime)==true}
+                    val visible=owners.filter{it.rootWindowInsets?.isVisible(ime)==true}
+                    ownerCount=owners.size
+                    visibleCount=visible.size
+                    val now=android.os.SystemClock.elapsedRealtime()
+                    if(stableMillis>0){
+                        val identity=if(ready)owners.toSet() else emptySet()
+                        if(!ready){hiddenSince=null;hiddenOwners=emptySet()}
+                        else if(hiddenSince==null||identity!=hiddenOwners){hiddenSince=now;hiddenOwners=identity}
+                        ready=hiddenSince?.let{now-it>=stableMillis}==true
+                    }
+                    for(owner in visible){
+                        val first=requests[owner]
+                        if(first==null){
+                            requests[owner]=now
+                            owner.windowInsetsController?.hide(ime)
+                        }else if(now-first>=500&&fallbacks.add(owner)){
+                            // Some hosted editor windows keep the IME after
+                            // the insets request. Ask the same focused window's
+                            // input manager once; never send application Back.
+                            owner.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                                ?.hideSoftInputFromWindow(owner.windowToken,0)
+                        }
+                    }
+                }
+                ready
             }
-            ready
+        }catch(failure:ComposeTimeoutException){
+            val detail="Focused editor IME did not hide; owners=$ownerCount; visible=$visibleCount; fallbackTried=${fallbacks.isNotEmpty()}"
+            android.util.Log.e("MadrastyNativeQA",detail)
+            throw AssertionError(detail,failure)
         }
     }
 
@@ -2910,12 +2959,24 @@ class AuthenticatedJourneyTest {
                     assertEquals(expectedPhone,phone.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
                     val target=hasClickAction() and hasText("Speichern",substring=false) and isEnabled()
                     compose.waitUntil(15_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
-                    compose.onNode(target).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                    val save=compose.onNode(target)
+                    // At compact heights the approved editor puts actions in the scroll flow.
+                    if(!save.isDisplayed())save.performScrollTo()
+                    save.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
                 }
                 phone.assertExists().assertTextContains("+491700009991")
                 phase="$principal Profile confirm first save"
                 tapProfileSave("+491700009991")
-                waitForText("Bearbeiten")
+                try{
+                    waitForText("Bearbeiten")
+                }catch(failure:ComposeTimeoutException){
+                    val editorPresent=compose.onAllNodes(hasSetTextAction() and hasText("Handynummer",substring=false)).fetchSemanticsNodes().isNotEmpty()
+                    val saveAction=hasClickAction() and hasText("Speichern",substring=false) and isEnabled()
+                    val saveEnabled=compose.onAllNodes(saveAction).fetchSemanticsNodes().isNotEmpty()
+                    android.util.Log.e("MadrastyNativeQA","Profile first save: editorPresent=$editorPresent; saveEnabled=$saveEnabled; imeVisible=${focusedImeVisible()}")
+                    runCatching{captureProfile("profile-"+principal+"-first-save-failure",fullWindow=true)}
+                    throw failure
+                }
                 assertEquals("+491700009991",read().getJSONObject(section).getString("phone"))
                 compose.waitUntil(30_000){compose.onAllNodesWithText("+491700009991",substring=true).fetchSemanticsNodes().isNotEmpty()}
                 click("Bearbeiten")
@@ -2947,9 +3008,7 @@ class AuthenticatedJourneyTest {
                     val signoutAll=if(ar)"تسجيل الخروج من كل الأجهزة" else "Von allen Geräten abmelden"
                     compose.onNodeWithText(signout,substring=false).assertDoesNotExist()
                     compose.onNodeWithText(signoutAll,substring=false).assertDoesNotExist()
-                    val bottom=compose.onNodeWithText(if(ar)"تغيير كلمة السر" else "Passwort ändern",substring=false)
-                    if(!bottom.isDisplayed())bottom.performScrollTo()
-                    bottom.assertIsDisplayed()
+                    profileSecurityButton(if(ar)"تغيير كلمة السر" else "Passwort ändern").assertIsDisplayed()
                     captureProfile(prefix+"-bottom")
                     if(persona==Persona.Guardian){
                         val child=before.getJSONArray("children").getJSONObject(0).getString("displayName")
@@ -2962,13 +3021,28 @@ class AuthenticatedJourneyTest {
                     val emailLabel=if(ar)"تغيير البريد الإلكتروني" else "E-Mail-Adresse ändern"
                     val passLabel=if(ar)"تغيير كلمة السر" else "Passwort ändern"
                     val eye=if(ar)"إظهار كلمة السر" else "Passwort anzeigen"
-                    click(emailLabel)
+                    profileSecurityButton(emailLabel).performClick()
+                    compose.waitUntil(30_000){nav.value.page==WorkspacePage.Credential("email")}
                     compose.onNodeWithContentDescription(eye).performScrollTo().assertIsDisplayed()
                     captureProfile(prefix+"-email")
                     click(if(ar)"عودة" else "Zurück")
+                    compose.waitUntil(30_000){nav.value.page==WorkspacePage.Profile}
                     waitForText(if(ar)"بياناتي" else "Meine Daten")
-                    click(passLabel)
-                    compose.waitUntil(30_000){compose.onAllNodesWithContentDescription(eye).fetchSemanticsNodes().size==3}
+                    val eyeTags=listOf(R.string.password_current,R.string.password_new,R.string.password_repeat)
+                    try{
+                        val returnedEmail=hasClickAction() and hasText(emailLabel,substring=false)
+                        val emailRow=compose.onNode(returnedEmail)
+                        compose.waitUntil(30_000){emailRow.isDisplayed()&&compose.onAllNodes(returnedEmail and isFocused()).fetchSemanticsNodes().size==1}
+                        profileSecurityButton(passLabel).performTouchInput{click()}
+                        compose.waitUntil(30_000){nav.value.page==WorkspacePage.Credential("password")}
+                        for(field in eyeTags){
+                            val target=hasTestTag("password-toggle-$field") and hasContentDescription(eye)
+                            compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+                        }
+                    }catch(failure:Throwable){
+                        runCatching{captureProfile(prefix+"-password-entry-failure",fullWindow=true)}
+                        throw failure
+                    }
                     val newEye=compose.onNodeWithTag("password-toggle-${R.string.password_new}")
                     newEye.performScrollTo().assertIsDisplayed().assertIsEnabled().assertContentDescriptionEquals(eye).performClick()
                     val hide=if(ar)"إخفاء كلمة السر" else "Passwort verbergen"
@@ -2995,7 +3069,8 @@ class AuthenticatedJourneyTest {
                         if(!row.isDisplayed())row.performScrollTo()
                         row.assertIsEnabled().performClick()
                         compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().size==1}
-                        compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled().assertTextContains(if(ar)"متابعة" else "Fortfahren")
+                        val destructiveLabel=if(tag=="settings-sign-out-all")signoutAll else signout
+                        compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled().assertTextContains(destructiveLabel,substring=false)
                         compose.onNodeWithTag("settings-sign-out-cancel").assertIsDisplayed().assertTextContains(cancel).performClick()
                         compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().isEmpty()}
                         assertEquals(currentActor,model.session?.actor)
@@ -3100,7 +3175,15 @@ class AuthenticatedJourneyTest {
             clickText("Zurück")
             compose.waitUntil(30_000){nav.value.page is WorkspacePage.Notifications}
             waitForText("Benachrichtigungen")
-            clickText("Ungelesen")
+            // The restored LazyColumn can start at the read row, and unread
+            // rows also announce this text. Select the actual filter control.
+            val unreadFilter=hasTestTag("notice-filter-unread") and hasText("Ungelesen",substring=false)
+            val filter=compose.onNode(unreadFilter)
+            if(!filter.isDisplayed()){
+                compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToNode(unreadFilter)
+            }
+            filter.assertIsDisplayed().assertIsEnabled().performClick()
+            filter.assertIsSelected()
             compose.waitUntil(30_000){compose.onAllNodesWithTag("notice-open-"+result).fetchSemanticsNodes().size==1}
             compose.onNodeWithTag("notice-open-"+notice).assertDoesNotExist()
             // Simulate only the opaque foreground wake; use real API state and
@@ -3269,7 +3352,16 @@ class AuthenticatedJourneyTest {
             waitForText("Bearbeiten")
             captureProfile("guardian-de-light-profile")
             val original=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").let{if(it.isNull("phone"))"" else it.getString("phone")}}
-            compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
+            fun openConfirmedProfileEditor(){
+                val target=hasClickAction() and hasText("Bearbeiten",substring=false) and isEnabled()
+                // Confirmed content stays visible while Profile refreshes after saving,
+                // but the Edit button may not accept input until the live read settles.
+                compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+                val button=compose.onNode(target)
+                if(!button.isDisplayed())button.performScrollTo()
+                button.assertIsDisplayed().assertIsEnabled().performClick()
+            }
+            openConfirmedProfileEditor()
             val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
             phone.performScrollTo().performTextReplacement("+491700000043")
             captureProfile("guardian-de-light-edit")
@@ -3280,8 +3372,12 @@ class AuthenticatedJourneyTest {
             }
             waitForText("Bearbeiten")
             assertEquals("+491700000043",runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian").getString("phone")})
-            compose.onNodeWithText("Bearbeiten",substring=false).performScrollTo().performClick()
-            phone.performScrollTo().assertIsDisplayed()
+            openConfirmedProfileEditor()
+            compose.waitUntil(30_000){
+                compose.onAllNodes(hasSetTextAction() and hasText("Handynummer",substring=false)).fetchSemanticsNodes().size==1
+            }
+            if(!phone.isDisplayed())phone.performScrollTo()
+            phone.assertIsDisplayed()
             assertTrue("Reopened Profile editor must contain the confirmed update",
                 phone.fetchSemanticsNode().config[SemanticsProperties.EditableText].text=="+491700000043")
             phone.performTextReplacement(original)
@@ -3303,7 +3399,7 @@ class AuthenticatedJourneyTest {
             val restored=runBlocking{JSONObject(model.schoolRequest("/account/profile")).getJSONObject("data").getJSONObject("guardian")}
             assertTrue("Authoritative Profile must contain the restored original phone",
                 (if(restored.isNull("phone"))"" else restored.getString("phone"))==original)
-            compose.onNodeWithText("Passwort ändern",substring=false).performScrollTo().performClick()
+            profileSecurityButton("Passwort ändern").performClick()
             waitForText("Aktuelles Passwort")
             captureProfile("guardian-de-light-password")
             val eyes=compose.onAllNodesWithContentDescription("Passwort anzeigen")
@@ -3313,7 +3409,7 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithContentDescription("Passwort verbergen").performClick()
             compose.onNodeWithText("Zurück",substring=false).let{back->if(!back.isDisplayed())back.performScrollTo();back.assertIsDisplayed().performClick()}
             waitForText("Bearbeiten")
-            compose.onNodeWithText("E-Mail-Adresse ändern",substring=false).performScrollTo().performClick()
+            profileSecurityButton("E-Mail-Adresse ändern").performClick()
             waitForText("Aktuelles Passwort")
             captureProfile("guardian-de-light-email")
             compose.onNodeWithText("Zurück",substring=false).let{back->if(!back.isDisplayed())back.performScrollTo();back.assertIsDisplayed().performClick()}
@@ -3324,7 +3420,7 @@ class AuthenticatedJourneyTest {
             waitForText("Abmelden")
             compose.onNodeWithText("Abmelden",substring=false).performScrollTo().performClick()
             compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().size==1}
-            compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled().assertTextContains("Fortfahren").performClick()
+            compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled().assertTextContains("Abmelden",substring=false).performClick()
             compose.waitUntil(30_000){model.session==null&&!model.pending}
             assertNull(model.failure)
             waitForText("Passwort zurücksetzen")
@@ -4192,22 +4288,13 @@ class AuthenticatedJourneyTest {
             captureProfile("guardian-de-light-excuse-edit")
             val reasonField=compose.onNode(hasSetTextAction() and hasText("Grund der Abwesenheit",substring=false))
             reasonField.performScrollTo().performTextInput(reason)
-            // Close the editor keyboard just as a user would before scrolling to submit.
-            // IME animation can invalidate the scroll target's bounds on a compact window.
-            if(android.os.Build.VERSION.SDK_INT>=30){
-                compose.runOnIdle{
-                    android.view.inspector.WindowInspector.getGlobalWindowViews()
-                        .firstOrNull{it.hasWindowFocus()}?.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
-                }
-                compose.waitUntil(30_000){
-                    var ready=false
-                    instrumentation.runOnMainSync{
-                        val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().firstOrNull{it.hasWindowFocus()}
-                        ready=focused?.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==false
-                    }
-                    ready
-                }
-            }else androidx.test.espresso.Espresso.closeSoftKeyboard()
+            // Finish IME dismissal on the live editor window before the
+            // submit scroll; do not make a one-shot request to a transient root.
+            try{awaitFocusedImeHidden()}
+            catch(failure:AssertionError){
+                runCatching{captureProfile("guardian-de-light-excuse-ime-failure",fullWindow=true)}
+                throw failure
+            }
             reasonField.assertTextContains(reason)
             try{
                 click("Entschuldigung an die Schule senden")
@@ -4227,9 +4314,15 @@ class AuthenticatedJourneyTest {
             assertEquals(0,preliminary.getJSONArray("entries").length())
             assertEquals(1,preliminary.getJSONArray("ownPreliminary").length())
             instrumentation.runOnMainSync{showHistory.value=true}
-            val pendingDate=hasClickAction() and hasText(localizedDate,substring=false)
-            compose.waitUntil(30_000){compose.onAllNodes(pendingDate).fetchSemanticsNodes().size==1}
-            compose.onNode(pendingDate).performScrollTo().assertIsDisplayed()
+            // The preliminary date is read-only. The receipt is a separate
+            // existing action, unlike the clickable approved attendance rows.
+            waitForText("Eingegangene Entschuldigungen vor Freigabe")
+            val pendingDate=compose.onNodeWithText(localizedDate,substring=false)
+            if(!pendingDate.isDisplayed())pendingDate.performScrollTo()
+            pendingDate.assertIsDisplayed()
+            val receiptAction=compose.onNode(hasClickAction() and hasText("Entschuldigungsbeleg anzeigen",substring=false))
+            if(!receiptAction.isDisplayed())receiptAction.performScrollTo()
+            receiptAction.assertIsDisplayed().assertIsEnabled()
             compose.onNodeWithText(de.madrasty.app.ui.isolate(date),substring=false,useUnmergedTree=true).assertDoesNotExist()
             captureProfile("guardian-de-light-attendance-preliminary")
             runBlocking{denied(404){model.schoolRequest("/children/"+id("other")+"/attendance?from=$date&to=$date")}}
@@ -4995,7 +5088,14 @@ class AuthenticatedJourneyTest {
                 // the authorized read; the proxy proves no POST forwarded yet.
                 captureProfile(if(advanced)"finance-de-light-advanced-payment-exit-held" else "finance-de-light-payment-exit-held",fullWindow=true)
             }
-            waitForText(if(advanced)"Beleg öffnen" else "Beleg erfasst")
+            try{
+                waitForText(if(advanced)"Beleg öffnen" else "Beleg erfasst")
+            }catch(failure:Throwable){
+                runCatching{captureProfile("finance-de-light-payment-proof-failure",fullWindow=true)}
+                val mismatch=compose.onAllNodesWithText("Der Beleg stimmt nicht mit der Zahlung überein.",substring=true).fetchSemanticsNodes().isNotEmpty()
+                val retry=compose.onAllNodesWithText("Die Zahlung wurde gesendet, der Beleg ist aber noch nicht bestätigt.",substring=true).fetchSemanticsNodes().isNotEmpty()
+                throw AssertionError("Native payment outcome unavailable; proofMismatch=$mismatch; proofRetry=$retry",failure)
+            }
             if(InstrumentationRegistry.getArguments().getString("pendingExitGate")=="payment"){
                 compose.onNode(hasClickAction() and hasText("Zurück",substring=false)).assertIsDisplayed().performClick()
                 compose.runOnIdle{assertEquals(1,paymentExitCount.value)}
@@ -5196,7 +5296,10 @@ class AuthenticatedJourneyTest {
                 waitForText("Titel")
                 compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
                 field("Titel").performScrollTo().performTextInput(discarded)
-                awaitFocusedImeHidden()
+                try{awaitFocusedImeHidden()}catch(failure:AssertionError){
+                    runCatching{captureProfile("calendar-draft-ime-failure",fullWindow=true)}
+                    throw failure
+                }
                 click("Zurück")
                 waitForText("Ungespeicherte Änderungen verwerfen?")
                 click("Weiter bearbeiten",dialog=true)
@@ -5207,10 +5310,30 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
                 phase="wait for focused window and IME"
                 awaitFocusedImeHidden()
+                // Touch mode need not give the Back button keyboard focus,
+                // but the original text editor must no longer own text input.
+                phase="check draft released text input after modal close"
+                field("Titel").assertIsNotFocused()
+                compose.onNode(hasClickAction() and hasText("Zurück",substring=false)).assertIsDisplayed()
                 phase="system Back draft guard"
+                // The insets can briefly report hidden while the keyboard window
+                // is still being restored. Require a settled owner after layout.
+                awaitFocusedImeHidden(stableMillis=350)
                 assertFalse(focusedImeVisible())
+                // Inject one actual Android Back after the editor window regained focus.
+                // Never invoke the dispatcher or toolbar as a substitute.
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-                waitForText("Ungespeicherte Änderungen verwerfen?")
+                try{waitForText("Ungespeicherte Änderungen verwerfen?")}
+                catch(failure:ComposeTimeoutException){
+                    val fieldRetained=compose.onAllNodes(hasSetTextAction() and hasText("Titel",substring=false)).fetchSemanticsNodes().isNotEmpty()
+                    val callerRetained=compose.onAllNodes(hasClickAction() and hasText("Neue Veranstaltung",substring=false)).fetchSemanticsNodes().isNotEmpty()
+                    val dialogPresent=compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty()
+                    // Fixed synthetic-fixture booleans only. Preserve the failing
+                    // phase even if the CI deadline interrupts artifact upload.
+                    android.util.Log.e("MadrastyNativeQA","Calendar Back state: editorRetained=$fieldRetained; callerRetained=$callerRetained; dialogPresent=$dialogPresent")
+                    runCatching{captureProfile("calendar-system-back-draft-failure",fullWindow=true)}
+                    throw AssertionError("Calendar system Back did not show draft guard; editorRetained=$fieldRetained",failure)
+                }
                 click("Änderungen verwerfen",dialog=true)
                 waitForText("Neue Veranstaltung")
                 assertFalse(rows(managed).any{matches(it,discarded)})
@@ -6072,8 +6195,13 @@ class AuthenticatedJourneyTest {
             waitForText("Anwesenheit prüfen")
             val otherClass=compose.onNode(hasClickAction() and hasText("Klasse B",substring=true))
             otherClass.performScrollTo().assertIsDisplayed().performClick()
-            waitForText("Noch keine bestätigte Anwesenheit")
-            compose.onNodeWithText("Noch keine bestätigte Anwesenheit").performScrollTo().assertIsDisplayed()
+            // The supervisor opens StaffAttendanceHistoryList with a class
+            // filter, so an empty result uses the shared filtered state.
+            waitForText("Bestätigte Anwesenheit")
+            waitForText("Keine Treffer für diese Suche")
+            val empty=compose.onNodeWithText("Keine Treffer für diese Suche",substring=false)
+            if(!empty.isDisplayed())empty.performScrollTo()
+            empty.assertIsDisplayed()
             compose.onNodeWithText("Listen zur Freigabe").assertDoesNotExist()
             compose.onNodeWithText("Anwesenheitsentwurf").assertDoesNotExist()
             instrumentation.runOnMainSync{direct.value=true}
@@ -6341,21 +6469,51 @@ class AuthenticatedJourneyTest {
             assertEquals(child,issueRoute.student);assertEquals(month,issueRoute.period);assertTrue(issueRoute.custom)
             waitForText("Individuelle Monatsgebühr")
             val dueLabel="Fälligkeitsdatum (YYYY-MM-DD)"
-            val billingMonthFieldLabel="Abrechnungsmonat (YYYY-MM)"
+            val dueDay=java.time.LocalDate.parse("$month-25")
+            val dueDisplay=dueDay.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(java.util.Locale.GERMAN))
+            val monthDisplay=java.time.YearMonth.parse(month).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.GERMAN))
+            val dueControl=hasClickAction() and hasText(dueLabel,substring=false)
             val lineAr="رسوم شهرية خاصة"
             val lineDe="Native individuelle Monatsgebühr"
             val pupilInvoiceRead="/finance/invoices?limit=25&studentId=$child&period=$month"
             val familyRead="/finance/families/$family?period=$month"
             val initialFamily=if(reviewEditOnly)read(familyRead).toString() else null
             if(reviewEditOnly)assertTrue(rows(pupilInvoiceRead).isEmpty())
-            fill(dueLabel,"$month-25")
+            val dueChooser=compose.onNode(dueControl)
+            if(!dueChooser.isDisplayed())dueChooser.performScrollTo()
+            dueChooser.assertIsDisplayed().assertIsEnabled().performClick()
+            val inPicker=hasAnyAncestor(isDialog())
+            val dueInput=inPicker and hasSetTextAction()
+            val modeToggle=inPicker and hasClickAction() and isEnabled() and hasContentDescription("In den Texteingabemodus wechseln")
+            try{
+                compose.waitUntil(30_000){
+                    compose.onAllNodes(dueInput).fetchSemanticsNodes().size==1||
+                        compose.onAllNodes(modeToggle).fetchSemanticsNodes().size==1
+                }
+                if(compose.onAllNodes(dueInput).fetchSemanticsNodes().isEmpty()){
+                    // On wide screens open the real Material3 text-entry mode
+                    // from the visible calendar; do not guess hidden grid semantics.
+                    compose.onNode(modeToggle).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                    compose.waitUntil(30_000){compose.onAllNodes(dueInput).fetchSemanticsNodes().size==1}
+                }
+                val digits=dueDay.format(java.time.format.DateTimeFormatter.ofPattern("ddMMyyyy",java.util.Locale.GERMAN))
+                compose.onNode(dueInput).performTextReplacement(digits)
+                awaitFocusedImeHidden()
+            }catch(failure:Throwable){
+                runCatching{captureProfile("admin-family-custom-due-selector-failure",fullWindow=true)}
+                throw failure
+            }
+            val dueConfirm=inPicker and hasClickAction() and hasText("Auswählen",substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(dueConfirm).fetchSemanticsNodes().size==1}
+            compose.onNode(dueConfirm).assertIsDisplayed().performClick()
+            dueChooser.assertTextContains(dueDisplay)
             fill("Position auf Arabisch",lineAr)
             fill("Position auf Deutsch",lineDe)
             fill("Betrag","45.00")
-            if(reviewEditOnly){
+            run{
                 var previewBoundary="fields"
                 try{
-                    field(dueLabel).assertTextContains("$month-25")
+                    dueChooser.assertTextContains(dueDisplay)
                     field("Position auf Arabisch").assertTextContains(lineAr)
                     field("Position auf Deutsch").assertTextContains(lineDe)
                     field("Betrag").assertTextContains("45.00")
@@ -6382,13 +6540,10 @@ class AuthenticatedJourneyTest {
                     previewBoundary="ready"
                     waitForText("Bereit zur Ausstellung")
                 }catch(problem:Throwable){
-                    android.util.Log.e("MadrastyNativeQA","Native revised invoice first preview boundary: $previewBoundary")
-                    runCatching{captureProfile("finance-custom-review-edit-first-preview-diagnostic",fullWindow=true)}
+                    android.util.Log.e("MadrastyNativeQA","Native invoice first preview boundary: $previewBoundary; reviewEditOnly=$reviewEditOnly")
+                    runCatching{captureProfile("finance-custom-first-preview-diagnostic",fullWindow=true)}
                     throw problem
                 }
-            }else{
-                click("Vorschau")
-                waitForText("Bereit zur Ausstellung")
             }
             if(reviewEditOnly){
                 fun visible(match:SemanticsMatcher):SemanticsNodeInteraction{
@@ -6414,8 +6569,8 @@ class AuthenticatedJourneyTest {
                 }
                 assertReview("45.00 EUR","first-ready")
                 visible(hasClickAction() and hasText("Bearbeitung fortsetzen")).assertIsEnabled().performTouchInput{click()}
-                visible(hasSetTextAction() and hasText(billingMonthFieldLabel)).assertTextContains(month)
-                visible(hasSetTextAction() and hasText(dueLabel)).assertTextContains("$month-25")
+                visible(hasTestTag("finance-month-open") and hasClickAction()).assertTextContains(monthDisplay)
+                visible(dueControl).assertTextContains(dueDisplay)
                 visible(hasText("Ausgewählt: 1"))
                 visible(hasText(childName,substring=true) and isSelected())
                 visible(hasSetTextAction() and hasText("Position auf Arabisch")).assertTextContains(lineAr)
@@ -6515,6 +6670,7 @@ class AuthenticatedJourneyTest {
             click("Automatische Monatsrechnungen")
             compose.waitUntil(30_000){nav.value.page is WorkspacePage.FeeSettings}
             waitForText("Automatische Monatsrechnungen")
+            clickWorkflowControl("automatic-billing-edit","Automatische Rechnungsausstellung bearbeiten",scroll=true)
             fill("Ausstellungstag","20")
             clickWorkflowControl("automatic-issue-time","Uhrzeit (HH:mm)",scroll=true)
             // Material3 ClockText exposes a 24-hour content description.
@@ -6589,7 +6745,7 @@ class AuthenticatedJourneyTest {
             val target=hasClickAction() and hasText(label,substring=substring) and isEnabled()
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
             val node=compose.onNode(target)
-            node.performScrollTo()
+            if(!node.isDisplayed())node.performScrollTo()
             node.assertIsDisplayed().assertIsEnabled().performClick()
         }
         fun fill(label:String,value:String){
@@ -6624,8 +6780,14 @@ class AuthenticatedJourneyTest {
                 val message="Synthetische Mitteilung $kind"
                 fill("Titel",title)
                 fill("Text der Mitteilung",message)
-                click("Vorschau erstellen")
-                waitForText("Veröffentlichung bestätigen")
+                val preview=compose.onNode(hasClickAction() and hasText("Vorschau erstellen",substring=false))
+                if(!preview.isDisplayed())preview.performScrollTo()
+                preview.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                try{waitForText("Veröffentlichung bestätigen")}
+                catch(failure:ComposeTimeoutException){
+                    runCatching{captureProfile("admin-broadcast-$kind-preview-failure",fullWindow=true)}
+                    throw failure
+                }
                 captureWorkflowMatrix("admin-broadcast-$kind-preview",language,dark,"Veröffentlichung bestätigen","تأكيد النشر",scroll=true,exactMarker=true)
                 click("Veröffentlichung bestätigen")
                 compose.waitUntil(30_000){compose.onAllNodesWithText("Mitteilung veröffentlicht",substring=true).fetchSemanticsNodes().isNotEmpty()}
@@ -6907,7 +7069,7 @@ class AuthenticatedJourneyTest {
                 val target=hasSetTextAction() and hasText(label,substring=false)
                 compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
                 compose.onNode(target).performScrollTo().performTextReplacement(value)
-                androidx.test.espresso.Espresso.closeSoftKeyboard()
+                awaitFocusedImeHidden()
             }
             fillStaff("Dienstlicher Name",staffName)
             fillStaff("Dienstliche E-Mail",staffEmail)

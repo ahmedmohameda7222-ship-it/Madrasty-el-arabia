@@ -45,7 +45,7 @@ if(active)test("UI-T03-02 signed Directory detail keeps only its immediate Back 
      };
      await page.goto("/"+locale+"/directory?contact="+person!.id);
      await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",profile);
-     await expect(directory.locator(".auth-card").getByRole("heading",{name:before.displayName!,exact:true})).toBeVisible();
+     await expect(directory.locator(".comms-contact-detail").getByRole("heading",{name:before.displayName!,exact:true})).toBeVisible();
      const local=directory.getByRole("button",{name:locale==="de"?"Zurück zu Personen":"العودة إلى الأشخاص",exact:true});
      const outer=page.locator("#school-content > .more-back-link");
      await expect(local).toBeVisible();
@@ -54,7 +54,7 @@ if(active)test("UI-T03-02 signed Directory detail keeps only its immediate Back 
      expect.soft(duplicate,"Selected Directory detail must not expose two Back owners").toBe(false);
      await local.click();
      await expect(directory.locator(".comms-people")).toBeVisible();
-     await expect(directory.locator(".auth-card")).toHaveCount(0);
+     await expect(directory.locator(".comms-contact-detail")).toHaveCount(0);
      expect(new URL(page.url()).searchParams.has("contact")).toBe(false);
      await expect(local).toHaveCount(0);await expect(outer).toBeVisible();
      await capture("list");

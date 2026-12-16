@@ -78,6 +78,15 @@ test("UI-T09-08 signed Family Finance distinguishes zero family invoices from a 
    expect(invoiceSummary.array().parse(await rows(genuine))).toEqual([]);
    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
    const area=page.getByRole("heading",{name:copy.heading,exact:true}).locator("..");
+   const familyRow=area.locator('a[id="family-finance-row-'+family+'"]');
+   const assertFamilyRow=async()=>{
+    await expect(familyRow).toBeVisible();
+    await expect(familyRow.locator("strong bdi").first()).toHaveText(name);
+    await expect(familyRow).toHaveAccessibleName(new RegExp("^"+name+" "));
+    const href=new URL((await familyRow.getAttribute("href"))!,localOrigin);
+    expect(href.searchParams.get("family")).toBe(family);
+    expect(href.searchParams.get("period")).toBe(period);
+   };
    const zero=area.locator('[data-async-state="empty"][role="status"]');
    await expect(zero).toHaveText(copy.trueEmpty);
    await expect(zero.locator("a,button")).toHaveCount(0);
@@ -87,7 +96,7 @@ test("UI-T09-08 signed Family Finance distinguishes zero family invoices from a 
    const list=wait("/finance/families",{q:""});
    await activate(existingCaller);
    expect(financeFamilySummary.array().parse(await rows(list)).map(row=>row.id)).toEqual(baseline);
-   await expect(area.getByRole("link",{name,exact:true})).toBeVisible();
+   await assertFamilyRow();
    const input=area.getByRole("searchbox",{name:copy.query,exact:true});
    await input.fill(missing);
    const misses=wait("/finance/families",{q:missing});
@@ -100,13 +109,13 @@ test("UI-T09-08 signed Family Finance distinguishes zero family invoices from a 
    await expect(filtered).toHaveText(copy.filtered);
    await expect(filtered.locator("a,button")).toHaveCount(0);
    await expect(area.locator('[role="alert"],[data-async-state="empty"]')).toHaveCount(0);
-   await expect(area.getByRole("link",{name,exact:true})).toHaveCount(0);
+   await expect(familyRow).toHaveCount(0);
    const restore=wait("/finance/families",{q:""});
    await activate(area.getByRole("button",{name:copy.clear,exact:true}));
    expect(financeFamilySummary.array().parse(await rows(restore)).map(row=>row.id)).toEqual(baseline);
    await expect(input).toHaveValue("");
    await expect(input).toBeFocused();
-   await expect(area.getByRole("link",{name,exact:true})).toBeVisible();
+   await assertFamilyRow();
    await expect(filtered).toHaveCount(0);
    await expect.poll(()=>new URL(page.url()).searchParams.get("q")).toBeNull();
    const current=new URL(page.url());

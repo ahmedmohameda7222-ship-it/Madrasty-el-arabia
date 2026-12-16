@@ -1,11 +1,23 @@
 package de.madrasty.app.comms
 
-import android.os.SystemClock
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import de.madrasty.app.ui.SkeletonShape
+import java.text.NumberFormat
+import java.time.Instant
+import java.util.Locale
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.background
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -23,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.DropdownMenu
@@ -99,6 +110,7 @@ import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.timetableObject
+import de.madrasty.app.school.scheduleRead
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.AsyncState
 import androidx.compose.ui.semantics.contentDescription
@@ -112,123 +124,340 @@ import org.json.JSONObject
 
 private val officeTitles=mapOf("student_affairs" to R.string.conversation_student_affairs,"accounts" to R.string.conversation_accounts)
 
-// SchoolNavigation is recreated for each account/session/persona.
+// SchoolNavigation is recreated for each account/session/persona. Hold only
+// browse metadata in the root, never threaded content across composition owners.
+private data class InboxCursorDepth(val scope:NativeInboxScope,val rows:Int)
+internal data class NativeInboxScope(val filter:String,val term:String) {
+    fun path()="/threads?limit=30&includeEmpty=false&archived=${filter=="archive"}&unread=${filter=="unread"}"+
+        if(term.isNotEmpty())"&q=${Uri.encode(term)}" else ""
+}
+private fun nativeInboxScope(filter:String,search:String)=NativeInboxScope(
+    filter.takeIf{it=="archive"||it=="unread"}?:"all",search.trim().take(120),
+)
+private fun inboxRows(values:List<JSONObject>):List<JSONObject> = values.distinctBy{it.getString("id")}
+private fun inboxDepth(previousScope:NativeInboxScope?,previousCount:Int,active:NativeInboxScope)=
+    if(previousScope==active)previousCount.coerceAtLeast(0) else 0
+
 internal class ThreadInboxState {
     var countRevision by mutableStateOf(0)
     var filter by mutableStateOf("all")
     var search by mutableStateOf("")
+    var returnRow by mutableStateOf<String?>(null)
     val list=LazyListState()
+    private var depth:InboxCursorDepth?=null
+    fun browseDepth(scope:NativeInboxScope)=inboxDepth(depth?.scope,depth?.rows?:0,scope)
+    fun rememberDepth(scope:NativeInboxScope,rows:Int){depth=InboxCursorDepth(scope,rows)}
 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit,archivedThreads:Int?=null,compose: @Composable () -> Unit = {}){
+internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit,archivedThreads:Int?=null,
+    selectedThread:String?=null,compose: @Composable () -> Unit = {}){
+    val actor=model.session?.actor?:return
     val version=threadRefreshVersion(poll=true)
-    val scope=rememberCoroutineScope()
-    var manual by remember{mutableStateOf(0)}
-    var refreshing by remember{mutableStateOf(false)}
-    val pullRelease=remember{NativePullRelease()}
+    val coroutine=rememberCoroutineScope()
+    val pullRelease=remember(actor){NativePullRelease()}
     val keyboard=WindowInsets.ime
     val density=LocalDensity.current
-    var actionError by remember{mutableStateOf(false)}
-    var queryTerm by remember{mutableStateOf(state.search.trim())}
-    LaunchedEffect(state.search){delay(250);val next=state.search.trim();if(next!=queryTerm){queryTerm=next;state.list.scrollToItem(0)}}
+    val configuration=androidx.compose.ui.platform.LocalConfiguration.current
+    val numbers=remember(configuration.locales[0]){NumberFormat.getIntegerInstance(configuration.locales[0])}
+    var queryTerm by remember(state){mutableStateOf(nativeInboxScope(state.filter,state.search).term)}
+    val currentScope=nativeInboxScope(state.filter,queryTerm)
+    val latestScope by rememberUpdatedState(currentScope)
+    val latestActor by rememberUpdatedState(actor)
+    val path=currentScope.path()
+    var manual by remember(actor,currentScope){mutableStateOf(0)}
+    var currentRead by remember(actor,currentScope){mutableStateOf(true)}
+    var refreshing by remember(actor,currentScope){mutableStateOf(false)}
+    var retainedError by remember(actor,currentScope){mutableStateOf(false)}
+    var retainedOffline by remember(actor,currentScope){mutableStateOf(false)}
+    var confirmedAt by remember(actor,currentScope){mutableStateOf<String?>(null)}
+    var morePending by remember(actor,currentScope){mutableStateOf(false)}
+    var pendingAction by remember(actor,currentScope){mutableStateOf<String?>(null)}
+    var actionError by remember(actor,currentScope){mutableStateOf<String?>(null)}
+    var actionFocus by remember(actor,currentScope){mutableStateOf<String?>(null)}
+    var view by remember(actor,currentScope){mutableStateOf<AsyncState<WirePage<List<JSONObject>>>>(AsyncState.InitialLoading(SkeletonShape.Inbox))}
+    var observed by remember(actor,currentScope){mutableStateOf(version to model.attendanceNetworkRevision)}
+    var filtersOpen by remember{mutableStateOf(false)}
+    val filterFocus=remember{FocusRequester()}
+    var filterFocused by remember{mutableStateOf(false)}
+    var returnFilterFocus by remember{mutableStateOf(false)}
+    val windowFocused=LocalWindowInfo.current.isWindowFocused
+    fun requestRefresh(pull:Boolean=false,counts:Boolean=false):Boolean {
+        if(currentRead||morePending||pendingAction!=null)return false
+        currentRead=true;refreshing=pull;manual++
+        if(counts)state.countRevision++
+        return true
+    }
+    val requestLatest by rememberUpdatedState(newValue={requestRefresh()})
+    fun selectFilter(filter:String){
+        if(state.filter!=filter){
+            state.returnRow=null
+            state.filter=filter;coroutine.launch {state.list.scrollToItem(0)}
+        }
+    }
+    LaunchedEffect(state.search){
+        delay(250)
+        val next=nativeInboxScope(state.filter,state.search).term
+        if(next!=queryTerm){state.returnRow=null;queryTerm=next;state.list.scrollToItem(0)}
+    }
+    LaunchedEffect(filtersOpen,windowFocused,returnFilterFocus){
+        if(!filtersOpen&&windowFocused&&returnFilterFocus){
+            withFrameNanos{};returnFilterFocus=false;runCatching{filterFocus.requestFocus()}
+        }
+    }
+    suspend fun read(url:String)=decodeData(model.schoolRequest(url)){ payload->
+        (payload as JSONArray).let{items->inboxRows(List(items.length(),items::getJSONObject))}
+    }
+    LaunchedEffect(version,model.attendanceNetworkRevision,currentScope){
+        val signal=version to model.attendanceNetworkRevision
+        if(observed!=signal){observed=signal;requestLatest()}
+    }
+    LaunchedEffect(actor,currentScope,manual){
+        currentRead=true
+        try{
+            val target=state.browseDepth(currentScope)
+            val next=loadAccountSurface({requestLatest()}){
+                var page=read(path)
+                val used=mutableSetOf<String>()
+                while(page.nextCursor!=null&&page.data.size<target){
+                    val cursor=page.nextCursor?:break
+                    check(used.add(cursor))
+                    val part=read("$path&cursor=${Uri.encode(cursor)}")
+                    page=WirePage(inboxRows(page.data+part.data),part.nextCursor)
+                }
+                page
+            }
+            if(latestActor!=actor||latestScope!=currentScope)return@LaunchedEffect
+            val outcome=if(next is AsyncState.Error&&!model.hasValidatedNetwork())AsyncState.Offline{requestLatest()} else next
+            if(view is AsyncState.Ready&&(outcome is AsyncState.Error||outcome is AsyncState.Offline)){
+                retainedError=true;retainedOffline=outcome is AsyncState.Offline
+            }else{
+                view=outcome;retainedError=false;retainedOffline=false
+                if(outcome is AsyncState.Ready){
+                    confirmedAt=Instant.now().toString()
+                    state.rememberDepth(currentScope,outcome.content.data.size)
+                }
+            }
+        }finally{currentRead=false;refreshing=false}
+    }
+
+    val canAct=!currentRead&&!retainedError&&!morePending&&view is AsyncState.Ready&&
+        nativeInboxScope(state.filter,state.search)==currentScope
+    val latestCanAct by rememberUpdatedState(canAct)
+    val focusAfterReturn=if(selectedThread==null&&canAct)state.returnRow else null
+    LaunchedEffect(focusAfterReturn,actionFocus,currentRead,windowFocused,pendingAction,view){
+        if(!windowFocused||currentRead||pendingAction!=null)return@LaunchedEffect
+        val contents=(view as? AsyncState.Ready)?.content?.data?:return@LaunchedEffect
+        val missingReturn=focusAfterReturn!=null&&contents.none{it.optString("id")==focusAfterReturn}
+        val missingAction=actionFocus!=null&&contents.none{it.optString("id")==actionFocus}
+        if(missingReturn||missingAction){
+            if(missingReturn)state.returnRow=null
+            if(missingAction)actionFocus=null
+            withFrameNanos{};runCatching{filterFocus.requestFocus()}
+        }
+    }
+    fun mutate(thread:JSONObject,field:String,next:Boolean){
+        if(!latestCanAct||pendingAction!=null)return
+        val id=thread.getString("id")
+        pendingAction=id;actionError=null
+        coroutine.launch{
+            var reread=false
+            try{
+                val receipt=decodeData(model.schoolRequest("/threads/$id/state",JSONObject().put(field,next),"PATCH")){it as JSONObject}.data
+                check(receipt.getBoolean(field)==next)
+                if(latestActor==actor&&latestScope==currentScope){state.countRevision++;reread=true}
+            }catch(cancelled:CancellationException){throw cancelled}
+            catch(error:HttpFailure){
+                if(latestActor==actor&&latestScope==currentScope){
+                    actionError=id
+                    if(error.status in listOf(401,403,404)){
+                        view=AsyncState.Forbidden();reread=true
+                    }
+                }
+            }
+            catch(_:Exception){if(latestActor==actor&&latestScope==currentScope)actionError=id}
+            finally{
+                pendingAction=null
+                if(reread&&latestActor==actor&&latestScope==currentScope)requestRefresh()
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         InboxSearchField(state.search){state.search=it}
-        var filtersOpen by remember{mutableStateOf(false)}
-        fun selectFilter(filter:String){if(state.filter!=filter){state.filter=filter;scope.launch{state.list.scrollToItem(0)}}}
-        val filterLabel=if(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de")"Unterhaltungen filtern" else "تصفية المحادثات"
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-            FilterChip(state.filter=="archive",onClick={selectFilter(if(state.filter=="archive")"all" else "archive")},label={Text(stringResource(R.string.chat_archive_filter)+(archivedThreads?.let{" · "+it.toString()}?:""))})
+        val filterLabel=stringResource(R.string.chat_filter_threads)
+        val archive=stringResource(R.string.chat_archive_filter)
+        FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+            verticalArrangement=Arrangement.spacedBy(4.dp)){
+            FilterChip(state.filter=="archive",onClick={selectFilter(if(state.filter=="archive")"all" else "archive")},
+                label={Text(archive+(archivedThreads?.let{" · "+numbers.format(it)}?:""),maxLines=2)})
             Row(verticalAlignment=Alignment.CenterVertically){
                 compose()
                 Box{
-                IconButton(onClick={filtersOpen=true},modifier=Modifier.semantics{contentDescription=filterLabel}){Text("⋯",style=MaterialTheme.typography.titleLarge)}
-                DropdownMenu(expanded=filtersOpen,onDismissRequest={filtersOpen=false}){
-                    for((filter,label) in listOf("all" to R.string.directory_all,"unread" to R.string.comms_unread)){
-                        DropdownMenuItem(text={Text(stringResource(label))},onClick={selectFilter(filter);filtersOpen=false})
+                    SchoolIconButton(onClick={returnFilterFocus=filterFocused;filtersOpen=true},
+                        modifier=Modifier.focusRequester(filterFocus).onFocusChanged{filterFocused=it.isFocused}){
+                        Text("⋯",Modifier.semantics{contentDescription=filterLabel},style=MaterialTheme.typography.titleLarge)
                     }
-                    DropdownMenuItem(text={Text(stringResource(R.string.retry))},onClick={manual++;state.countRevision++;filtersOpen=false})
+                    DropdownMenu(expanded=filtersOpen,onDismissRequest={filtersOpen=false}){
+                        for((filter,label) in listOf("all" to R.string.directory_all,"unread" to R.string.comms_unread)){
+                            DropdownMenuItem(text={Text(stringResource(label))},modifier=Modifier.semantics{selected=state.filter==filter},
+                                onClick={selectFilter(filter);filtersOpen=false})
+                        }
+                        DropdownMenuItem(text={Text(stringResource(R.string.retry))},enabled=!currentRead&&!morePending&&pendingAction==null,
+                            onClick={requestRefresh(counts=true);filtersOpen=false})
+                    }
                 }
             }
         }
-            }
-        val term=queryTerm.takeIf(String::isNotEmpty)?.let{"&q=${Uri.encode(it)}"}.orEmpty()
-        val path="/threads?limit=30&includeEmpty=false&archived=${state.filter=="archive"}&unread=${state.filter=="unread"}$term"
-        var view by remember(path){mutableStateOf<AsyncState<WirePage<List<JSONObject>>>>(AsyncState.InitialLoading())}
-        var refreshError by remember(path){mutableStateOf(false)}
-        suspend fun read(url:String)=decodeData(model.schoolRequest(url)){payload->(payload as JSONArray).let{items->List(items.length(),items::getJSONObject)}}
-        LaunchedEffect(path,version,manual,model.attendanceNetworkRevision){
-            try{
-                val next=loadAccountSurface({manual++}){read(path)}
-                if(view is AsyncState.Ready&&(next is AsyncState.Error||next is AsyncState.Offline)){refreshError=true}
-                else{view=next;refreshError=false}
-            }finally{refreshing=false}
-        }
-        if(actionError)Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
         PullToRefreshBox(
             isRefreshing=refreshing,
-            // Keep the search interaction in control while the actual system
-            // keyboard is visible. An eligible pull may resume after it closes.
-            onRefresh={if(pullRelease.claim()&&!refreshing&&keyboard.getBottom(density)==0){refreshing=true;manual++;state.countRevision++}},
+            // Do not compete with search/system IME or any in-flight list read.
+            onRefresh={if(pullRelease.claim()&&keyboard.getBottom(density)==0)requestRefresh(pull=true,counts=true)},
             modifier=pullRelease.observe(Modifier.weight(1f).fillMaxWidth()),
         ){
             Column(Modifier.fillMaxSize()){
-                AsyncSurface(view){page->
-                    if(page.data.isEmpty())Text(stringResource(R.string.empty))
-                    ThreadRows(page.data,state.list,Modifier.weight(1f),actions={thread,field,next->
-                        scope.launch{
-                            actionError=false
-                            try{model.schoolRequest("/threads/${thread.getString("id")}/state",JSONObject().put(field,next),"PATCH");manual++;state.countRevision++}
-                            catch(cancelled:CancellationException){throw cancelled}
-                            catch(error:HttpFailure){if(error.status in listOf(401,403,404))manual++;actionError=true}
-                            catch(_:Exception){actionError=true}
-                        }
-                    },open=open)
-                    page.nextCursor?.let{cursor->Submit(true,R.string.staff_more,success=null){
-                        try{val next=read("$path&cursor=${Uri.encode(cursor)}");if((view as? AsyncState.Ready)?.content==page)view=AsyncState.Ready(WirePage((page.data+next.data).distinctBy{it.getString("id")},next.nextCursor))}
-                        catch(error:HttpFailure){if(error.status in listOf(401,403,404))view=AsyncState.Forbidden();throw error}
+                AsyncSurface(view,SkeletonShape.Inbox){page->
+                    val filtered=currentScope.term.isNotEmpty()||currentScope.filter=="unread"
+                    if(page.data.isEmpty()){
+                        AsyncSurface<Nothing>(AsyncState.Empty(filtered=filtered)){}
+                        if(filtered)TextButton(enabled=!currentRead,onClick={
+                            state.search="";queryTerm="";selectFilter("all")
+                            coroutine.launch{state.list.scrollToItem(0)}
+                        }){Text(stringResource(R.string.chat_clear_inbox_filters))}
+                    }else ThreadRows(page.data,state.list,Modifier.weight(1f),
+                        actions=::mutate,allowActions=canAct&&pendingAction==null,pendingThread=pendingAction,errorThread=actionError,
+                        selectedThread=selectedThread,returnRow=focusAfterReturn,
+                        rememberReturn={if(selectedThread==null)state.returnRow=it},returned={state.returnRow=null},
+                        actionAnchor={actionFocus=it},open=open)
+                    page.nextCursor?.let{cursor->Submit(!currentRead&&!morePending&&pendingAction==null,R.string.staff_more,success=null){
+                        if(currentRead||morePending||pendingAction!=null)return@Submit
+                        morePending=true
+                        try{
+                            val next=read("$path&cursor=${Uri.encode(cursor)}")
+                            if(latestScope==currentScope&&latestActor==actor&&(view as? AsyncState.Ready)?.content==page){
+                                check(next.nextCursor!=cursor)
+                                val rows=inboxRows(page.data+next.data)
+                                view=AsyncState.Ready(WirePage(rows,next.nextCursor))
+                                state.rememberDepth(currentScope,rows.size)
+                            }
+                        }catch(error:HttpFailure){
+                            if(latestScope==currentScope&&latestActor==actor&&error.status in listOf(401,403,404))view=AsyncState.Forbidden()
+                            throw error
+                        }finally{morePending=false}
                     }}
                 }
             }
         }
-        // A retained-data warning must not shift the list's existing top/scroll anchor.
-        if(refreshError)Row(verticalAlignment=Alignment.CenterVertically){Text(stringResource(R.string.generic_error),Modifier.weight(1f));TextButton(onClick={manual++}){Text(stringResource(R.string.retry))}}
+        // After the list: feedback cannot move the retained row anchor at the top.
+        if(retainedError)FlowRow(verticalArrangement=Arrangement.Center){
+            Text(stringResource(if(retainedOffline)R.string.offline else R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+            TextButton(enabled=!currentRead,onClick={requestRefresh()}){Text(stringResource(R.string.retry))}
+            confirmedAt?.let{de.madrasty.app.ui.ConfirmedAt(it)}
+        }
     }
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Modifier=Modifier,actions:((JSONObject,String,Boolean)->Unit)?=null,open:(String)->Unit){
+internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Modifier=Modifier,
+    actions:((JSONObject,String,Boolean)->Unit)?=null,allowActions:Boolean=true,pendingThread:String?=null,errorThread:String?=null,
+    selectedThread:String?=null,returnRow:String?=null,rememberReturn:(String)->Unit={},
+    returned:()->Unit={},actionAnchor:(String?)->Unit={},open:(String)->Unit){
     var actionThread by remember{mutableStateOf<String?>(null)}
     var swipedThread by remember{mutableStateOf<String?>(null)}
+    LaunchedEffect(threads,allowActions){
+        if(!allowActions||threads.none{it.optString("id")==actionThread}){actionThread=null;swipedThread=null}
+    }
+    val locale=androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val numbers=remember(locale){NumberFormat.getIntegerInstance(locale)}
     LazyColumn(modifier.fillMaxWidth(),state=state,contentPadding=PaddingValues(bottom=84.dp)){
         items(threads.distinctBy{it.getString("id")},key={it.getString("id")}){thread->
             val threadId=thread.getString("id")
             val menu=actionThread==threadId
             val towardStart=if(LocalLayoutDirection.current==LayoutDirection.Rtl)1 else -1
             var drag by remember { mutableFloatStateOf(0f) }
-            val swipe=if(actions==null)Modifier else Modifier.pointerInput(threadId,towardStart){
-                var distance=0f
-                var lastMotion=0L
-                val velocity=VelocityTracker()
-                detectHorizontalDragGestures(
-                    onDragStart={distance=0f;lastMotion=0L;velocity.resetTracking()},
-                    onDragCancel={drag=0f},
-                    onDragEnd={
-                        val speed=if(SystemClock.uptimeMillis()-lastMotion in 0L..80L)velocity.calculateVelocity().x else 0f
-                        if(distance*towardStart>0&&releaseSchoolDrag(distance,48.dp.toPx(),10.dp.toPx(),speed,800.dp.toPx())){
-                            swipedThread=threadId;actionThread=threadId
+            var holdAllowed by remember(threadId){mutableStateOf(true)}
+            val hasActions=actions!=null&&allowActions
+            val swipe=if(!hasActions)Modifier else Modifier.pointerInput(threadId,towardStart){
+                awaitEachGesture {
+                    val first=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Main)
+                    val edge=20.dp.toPx()
+                    val protectedEnd=56.dp.toPx()
+                    if(first.position.x<edge||first.position.x>size.width-edge||
+                        (towardStart<0&&first.position.x>size.width-protectedEnd)||
+                        (towardStart>0&&first.position.x<protectedEnd)){
+                        return@awaitEachGesture
+                    }
+                    var owned=false
+                    var surrendered=false
+                    val recent=mutableListOf(first.uptimeMillis to first.position.x)
+                    try{
+                        while(true){
+                            val event=awaitPointerEvent(PointerEventPass.Main)
+                            val change=event.changes.firstOrNull{it.id==first.id}?:break
+                            if(event.changes.count{it.pressed}>1){surrendered=true;holdAllowed=false}
+                            if(surrendered){
+                                drag=0f
+                                if(!change.pressed)break
+                                continue
+                            }
+                            val x=change.position.x-first.position.x
+                            val y=change.position.y-first.position.y
+                            if(kotlin.math.hypot(x,y)>10.dp.toPx())holdAllowed=false
+                            if(!change.pressed){
+                                if(owned&&!change.isConsumed){
+                                    val speed=inboxRecentVelocity(recent,change.uptimeMillis,change.position.x)
+                                    if(x*towardStart>0f&&releaseSchoolDrag(x,48.dp.toPx(),10.dp.toPx(),speed,800.dp.toPx())){
+                                        swipedThread=threadId;actionThread=threadId
+                                    }
+                                    change.consume()
+                                }
+                                break
+                            }
+                            if(!owned){
+                                if(change.isConsumed&&change.positionChanged()){surrendered=true;holdAllowed=false;continue}
+                                when(classifyInboxMotion(x,y,10.dp.toPx())){
+                                    -1->{surrendered=true;holdAllowed=false;continue}
+                                    1->owned=true
+                                    else->Unit
+                                }
+                            }
+                            if(change.positionChanged()){
+                                while(recent.isNotEmpty()&&change.uptimeMillis-recent.first().first>80L)recent.removeAt(0)
+                                if(recent.lastOrNull()?.first?.let{change.uptimeMillis>it}!=false)recent+=change.uptimeMillis to change.position.x
+                            }
+                            if(owned){
+                                change.consume()
+                                drag=towardStart*schoolInboxReveal(x*towardStart,96.dp.toPx(),24.dp.toPx())
+                            }else if(awaitPointerEvent(PointerEventPass.Final).changes.any{it.id==first.id&&it.isConsumed&&it.positionChanged()}){
+                                surrendered=true;holdAllowed=false
+                            }
                         }
-                        drag=0f
-                    },
-                    onHorizontalDrag={change,amount->
-                        change.consume();distance+=amount;lastMotion=change.uptimeMillis
-                        velocity.addPosition(change.uptimeMillis,change.position)
-                        drag=towardStart*schoolInboxReveal(distance*towardStart,96.dp.toPx(),24.dp.toPx())
-                    },
-                )
+                    }finally{
+                        drag=0f;holdAllowed=true
+                    }
+                }
             }
             val actionLabel=stringResource(R.string.chat_actions)
+            val rowFocus=remember(threadId){FocusRequester()}
+            var rowFocused by remember(threadId){mutableStateOf(false)}
+            val rowMenu=remember(threadId){FocusRequester()}
+            var rowMenuFocused by remember(threadId){mutableStateOf(false)}
+            var restoreMenuFocus by remember(threadId){mutableStateOf(false)}
+            val windowFocused=LocalWindowInfo.current.isWindowFocused
+            LaunchedEffect(menu,windowFocused,restoreMenuFocus,hasActions){
+                if(!menu&&windowFocused&&restoreMenuFocus&&hasActions){
+                    withFrameNanos{};restoreMenuFocus=false
+                    if(runCatching{rowMenu.requestFocus()}.getOrDefault(false))actionAnchor(null)
+                }
+            }
+            LaunchedEffect(returnRow,windowFocused){
+                if(returnRow==threadId&&windowFocused){
+                    withFrameNanos{}
+                    if(runCatching{rowFocus.requestFocus()}.getOrDefault(false))returned()
+                }
+            }
             // A second finger invalidates this row's touch sequence all the
             // way through final UP; otherwise combinedClickable can turn the
             // tail into a normal navigation tap. Single touches and semantic
@@ -252,7 +481,16 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
             // targets are siblings: the primary ListItem cannot cover the menu.
             Row(Modifier.fillMaxWidth().graphicsLayer{translationX=if(menu&&swipedThread==threadId)towardStart*96.dp.toPx() else drag}.then(rejectMultiTouch),
                 verticalAlignment=Alignment.CenterVertically){
-            ListItem(modifier=Modifier.weight(1f).heightIn(min=80.dp).combinedClickable(onClick={open(thread.getString("id"))},onLongClickLabel=actionLabel,onLongClick=if(actions==null)null else {{swipedThread=null;actionThread=threadId}}),
+            ListItem(modifier=Modifier.weight(1f).heightIn(min=80.dp).focusRequester(rowFocus).onFocusChanged{rowFocused=it.isFocused}
+                    .then(if(selectedThread==threadId)Modifier.semantics{selected=true}else Modifier)
+                    .combinedClickable(onClick={if(rowFocused)rememberReturn(threadId);open(threadId)},onLongClickLabel=actionLabel,
+                        onLongClick=if(!hasActions)null else {{if(holdAllowed){swipedThread=null;actionThread=threadId}}}),
+                colors=if(selectedThread==threadId)androidx.compose.material3.ListItemDefaults.colors(
+                    containerColor=MaterialTheme.colorScheme.secondaryContainer,
+                    headlineColor=MaterialTheme.colorScheme.onSecondaryContainer,
+                    supportingColor=MaterialTheme.colorScheme.onSecondaryContainer,
+                    trailingIconColor=MaterialTheme.colorScheme.onSecondaryContainer)
+                else androidx.compose.material3.ListItemDefaults.colors(),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
                 supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=2,overflow=TextOverflow.Ellipsis)}},
                 leadingContent={Box(Modifier.testTag("thread-row-avatar-$threadId")){ThreadAvatar(thread)}},
@@ -275,7 +513,7 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                         if(unread>0){
                             val label=stringResource(R.string.chat_unread)+" "+unread
                             Badge(Modifier.sizeIn(minWidth=20.dp,minHeight=20.dp).clearAndSetSemantics{contentDescription=label}){
-                                Text(if(unread>99)"99+" else unread.toString(),Modifier.padding(horizontal=4.dp))
+                                Text(if(unread>99)"99+" else numbers.format(unread),Modifier.padding(horizontal=4.dp))
                             }
                         }
                     }
@@ -288,21 +526,37 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                                 Triple("muted",thread.optBoolean("muted"),stringResource(if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute)),
                                 Triple("archived",thread.optBoolean("archived"),stringResource(if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive)),
                             )
-                            SchoolIconButton(modifier=Modifier.testTag("thread-row-actions-$threadId"),
-                                onClick={swipedThread=null;actionThread=if(menu)null else threadId}){
+                            SchoolIconButton(modifier=Modifier.testTag("thread-row-actions-$threadId")
+                                .focusRequester(rowMenu).onFocusChanged{rowMenuFocused=it.isFocused},
+                                enabled=hasActions,onClick={restoreMenuFocus=rowMenuFocused;swipedThread=null;actionThread=if(menu)null else threadId}){
                                 Text("⋯",Modifier.semantics{contentDescription=actionLabel},style=MaterialTheme.typography.titleLarge)
                             }
                             DropdownMenu(expanded=menu,onDismissRequest={swipedThread=null;actionThread=null},modifier=Modifier.widthIn(min=180.dp,max=320.dp)){
                                 for((field,selected,label) in menuActions){
-                                    DropdownMenuItem(modifier=Modifier.heightIn(min=48.dp),text={Text(label)},onClick={swipedThread=null;actionThread=null;actions(thread,field,!selected)})
+                                    DropdownMenuItem(modifier=Modifier.heightIn(min=48.dp),enabled=hasActions,text={Text(label)},onClick={if(restoreMenuFocus)actionAnchor(threadId);swipedThread=null;actionThread=null;actions(thread,field,!selected)})
                                 }
                             }
                         }
             }
             }
+            if(pendingThread==threadId||errorThread==threadId)Text(
+                stringResource(if(pendingThread==threadId)R.string.pending else R.string.generic_error),
+                Modifier.padding(start=68.dp,end=8.dp).semantics{liveRegion=LiveRegionMode.Polite},
+                color=if(errorThread==threadId)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             HorizontalDivider(Modifier.padding(start=68.dp))
         }
     }
+}
+
+internal fun classifyInboxMotion(x:Float,y:Float,slop:Float):Int {
+    val horizontal=kotlin.math.abs(x);val vertical=kotlin.math.abs(y)
+    if(maxOf(horizontal,vertical)<slop)return 0
+    return when{horizontal>=1.5f*vertical->1;vertical>=1.5f*horizontal->-1;else->0}
+}
+
+internal fun inboxRecentVelocity(samples:List<Pair<Long,Float>>,releaseMs:Long,position:Float):Float {
+    val oldest=samples.firstOrNull{(time,_)->releaseMs-time in 1L..80L}?:return 0f
+    return (position-oldest.second)*1000f/(releaseMs-oldest.first)
 }
 
 @Composable
@@ -311,31 +565,71 @@ private fun ThreadBack(close:()->Unit){
         Icon(painterResource(R.drawable.ic_comms_back),contentDescription=stringResource(R.string.back))
     }
 }
+private fun nativeThreadMatches(value:JSONObject,id:String)=value.optString("id")==id
+
 @Composable
 internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDrafts,openReference:(ReportTarget)->Unit,close:()->Unit){
-    var changed by remember{mutableStateOf(0)}
-    var showContact by remember(id){mutableStateOf(false)}
-    var optionsOpen by remember(id){mutableStateOf(false)}
-    val revision=threadRefreshVersion()+changed
-    val thread=academicRead("/threads/$id",revision){model.timetableObject(it)}
-    BackHandler(onBack=close)
+    val actor=model.session?.actor?:return
+    var changed by remember(id,actor){mutableStateOf(0)}
+    var showContact by remember(id,actor){mutableStateOf(false)}
+    var optionsOpen by remember(id,actor){mutableStateOf(false)}
+    var rejected by remember(id,actor){mutableStateOf(false)}
+    var blockedBack by remember(id,actor){mutableStateOf(false)}
+    val contactFocus=remember(id){FocusRequester()}
+    var hadContactFocus by remember(id){mutableStateOf(false)}
+    var restoreContactFocus by remember(id){mutableStateOf(false)}
+    val currentWindow=LocalWindowInfo.current.isWindowFocused
+    val revision=threadRefreshVersion()+changed+model.attendanceNetworkRevision
+    val thread=scheduleRead("/threads/$id",revision,fetch={path->
+        val read=model.timetableObject(path)
+        if(!nativeThreadMatches(read,id))throw HttpFailure(404,"not_found")
+        read
+    },retainConfirmed=true,retainedScope=actor)
+    val readable=!rejected&&(thread is AsyncState.Ready||thread is AsyncState.Refreshing)
+    val forbidden=rejected||thread is AsyncState.Forbidden
+    LaunchedEffect(readable,forbidden){
+        if(!readable){showContact=false;optionsOpen=false;restoreContactFocus=false}
+        if(forbidden)drafts.remove(id)
+    }
+    LaunchedEffect(showContact,currentWindow,restoreContactFocus){
+        if(!showContact&&currentWindow&&restoreContactFocus){
+            withFrameNanos{};restoreContactFocus=false;runCatching{contactFocus.requestFocus()}
+        }
+    }
+    fun guardedBack(){
+        if(drafts.canLeave(id))close() else blockedBack=true
+    }
+    BackHandler(onBack=::guardedBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(12.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
-        if(thread is AsyncState.InitialLoading||thread is AsyncState.Error||thread is AsyncState.Offline||thread is AsyncState.Forbidden)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ThreadBack(close)}
-        AsyncSurface(thread){value->
+        val shown:AsyncState<JSONObject> =if(forbidden)AsyncState.Forbidden() else thread
+        if(shown !is AsyncState.WithContent)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ThreadBack(::guardedBack)}
+        if(blockedBack&&!drafts.canLeave(id))Text(stringResource(R.string.chat_exit_pending),
+            Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        AsyncSurface(shown,SkeletonShape.Detail){value->
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                ThreadBack(close)
+                ThreadBack(::guardedBack)
                 ThreadAvatar(value)
-                TextButton(onClick={showContact=true},modifier=Modifier.weight(1f)){Column{Text(threadTitle(value),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis);Text(value.optJSONObject("contact")?.string(if(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de")"titleDe" else "titleAr")?:stringResource(R.string.chat_contact_view),style=MaterialTheme.typography.labelSmall)}}
+                TextButton(enabled=readable,onClick={restoreContactFocus=hadContactFocus;showContact=true},
+                    modifier=Modifier.weight(1f).heightIn(min=48.dp).focusRequester(contactFocus).onFocusChanged{hadContactFocus=it.isFocused}){
+                    Column{
+                        Text(threadTitle(value),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Text(value.optJSONObject("contact")?.string(if(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language=="de")"titleDe" else "titleAr")
+                            ?:stringResource(R.string.chat_contact_view),style=MaterialTheme.typography.labelSmall)
+                    }
+                }
                 val optionsLabel=stringResource(R.string.chat_actions)
-                SchoolIconButton(onClick={optionsOpen=!optionsOpen}){Text("⋯",Modifier.semantics{contentDescription=optionsLabel},style=MaterialTheme.typography.titleLarge)}
+                SchoolIconButton(enabled=readable,onClick={optionsOpen=!optionsOpen}){
+                    Text("⋯",Modifier.semantics{contentDescription=optionsLabel},style=MaterialTheme.typography.titleLarge)
+                }
             }
-            value.string("inbox")?.let{officeTitles[it]}?.let{
-                if(value.string("contactName")!=null)Text(stringResource(it))
-            }
-            if(model.session?.actor?.persona==de.madrasty.app.ui.Persona.Admin)Text(stringResource(if(value.getString("kind")=="office")R.string.chat_sender_shared_hint else R.string.chat_sender_private_hint),style=MaterialTheme.typography.labelSmall)
-            if(showContact)ContactProfileDialog(value,model.session?.actor?.persona==de.madrasty.app.ui.Persona.Admin,openReference){showContact=false}
-            Conversation(model,value,Modifier.weight(1f),drafts,optionsOpen=optionsOpen,closeOptions={optionsOpen=false}){changed++}
+            value.string("inbox")?.let{officeTitles[it]}?.let{if(value.string("contactName")!=null)Text(stringResource(it))}
+            if(actor.persona==de.madrasty.app.ui.Persona.Admin)Text(
+                stringResource(if(value.getString("kind")=="office")R.string.chat_sender_shared_hint else R.string.chat_sender_private_hint),
+                style=MaterialTheme.typography.labelSmall)
+            if(showContact&&readable)ContactProfileDialog(value,actor.persona==de.madrasty.app.ui.Persona.Admin,openReference){showContact=false}
+            Conversation(model,value,Modifier.weight(1f),drafts,optionsOpen=optionsOpen,closeOptions={optionsOpen=false},readable=readable,
+                onDenied={rejected=true;showContact=false;optionsOpen=false}){changed++}
         }
     }
 }

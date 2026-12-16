@@ -46,7 +46,10 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
     const workspace=page.locator(".family-import");
     const route="/de/school/students/import";
     const step=async(n:number,title:string)=>{
-      await expect(workspace.locator("h2")).toHaveText(title);
+      const heading=workspace.locator('h2[tabindex="-1"]');
+      await expect(heading).toHaveCount(1);
+      await expect(heading).toBeVisible();
+      await expect(heading).toHaveText(title);
       await expect(workspace.locator(".family-step-caption")).toHaveText("Schritt "+n+" / 4 · "+title);
     };
     await page.goto(route,{waitUntil:"domcontentloaded"});
@@ -86,7 +89,20 @@ test("UI-T06-06 signed Web Import edits saved mapping and resumes its exact revi
     await confirmation.check();
     await expect(workspace.getByRole("button",{name:"Zeilen übernehmen",exact:true})).toBeEnabled();
     const edit=workspace.getByRole("button",{name:"Zuordnung bearbeiten",exact:true});
+    const discard=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     await edit.click();
+    await expect(discard).toBeVisible();
+    const keep=discard.getByRole("button",{name:"Weiter bearbeiten",exact:true});
+    await expect(keep).toBeFocused();
+    await keep.click();
+    await expect(discard).toBeHidden();
+    await step(3,"Zeilen prüfen");
+    await expect(confirmation).toBeChecked();
+    await expect(workspace.getByRole("button",{name:"Zeilen übernehmen",exact:true})).toBeEnabled();
+    await edit.click();
+    await expect(discard).toBeVisible();
+    await discard.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+    await expect(discard).toBeHidden();
     await step(2,"Spalten zuordnen");
     await expect(map).toHaveValue("6");
     await map.selectOption("9");

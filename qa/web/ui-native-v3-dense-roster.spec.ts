@@ -117,9 +117,16 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
     }));
     expect(refreshIntervalMs).toBeGreaterThan(1);
     for(let iteration=0;iteration<23;iteration++){
-      const anchor=await viewport.evaluate((main,touchProfile)=>{
-        if(main.scrollTop<200||main.scrollHeight-main.clientHeight-main.scrollTop<300)
-          throw Error("Measured roster anchor must have scroll travel in both directions");
+      const anchor=await viewport.evaluate((main,{touchProfile,sampleIndex})=>{
+        if(main.scrollTop<200||main.scrollHeight-main.clientHeight-main.scrollTop<300){
+          const style=getComputedStyle(main);
+          const input=document.activeElement?.getBoundingClientRect();
+          throw Error("Measured roster anchor must have scroll travel in both directions: "+JSON.stringify({
+            sampleIndex,scrollTop:main.scrollTop,scrollHeight:main.scrollHeight,clientHeight:main.clientHeight,
+            documentTop:document.scrollingElement?.scrollTop,windowTop:window.scrollY,overflowY:style.overflowY,
+            inputFocused:main.contains(document.activeElement),focusTop:input?.top,focusBottom:input?.bottom
+          }));
+        }
         let last=0,down:number|undefined;
         const state={feedback:null as number|null,touchDownToFrameMs:null as number|null,gaps:[] as number[],done:false,validInput:false};
         Reflect.set(window,"__qaG5Scroll",state);
@@ -149,7 +156,7 @@ if(active)test("G5 measures real populated gradebook scroll and retained edit fo
         }
         main.addEventListener(touchProfile?"touchmove":"wheel",authenticateInput,{once:true,capture:true,passive:true});
         return initial;
-      },touch);
+      },{touchProfile:touch,sampleIndex:iteration});
       seen.clear();addedRequests=0;writes=0;counting=true;
       await scroll(180);
       await page.waitForFunction(()=>Reflect.get(window,"__qaG5Scroll")?.done===true,undefined,{timeout:10000});

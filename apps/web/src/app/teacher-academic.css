@@ -158,3 +158,6 @@
     padding-inline: 5px;
   }
 }
+
+/* Teaching log notes retain their authored line breaks at every text size. */
+[data-teaching-log] .teaching-log-notes { white-space:pre-wrap; overflow-wrap:anywhere; }

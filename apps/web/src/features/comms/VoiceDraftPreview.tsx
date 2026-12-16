@@ -4,7 +4,7 @@ import {voiceLimit,type Locale} from "@madrasty/contracts";
 import {Icon} from "@/ui/Icon";
 import {voiceTime,voiceWaveform} from "./voice-waveform";
 
-export function VoiceDraftPreview({file,src,label,locale,durationMs}:{file?:Blob;src:string;label:string;locale:Locale;durationMs?:number|null}){
+export function VoiceDraftPreview({file,src,label,locale,durationMs,focusId}:{file?:Blob;src:string;label:string;locale:Locale;durationMs?:number|null;focusId?:string}){
   const audio=useRef<HTMLAudioElement>(null);
   const [wave,setWave]=useState<ReturnType<typeof voiceWaveform>>();
   const [position,setPosition]=useState(0),[duration,setDuration]=useState(0);
@@ -41,10 +41,10 @@ export function VoiceDraftPreview({file,src,label,locale,durationMs}:{file?:Blob
       onPlay={()=>{setPlaying(true);setFailed(false);}} onPause={()=>setPlaying(false)}
       onEnded={event=>{setPlaying(false);setPosition(event.currentTarget.currentTime);}} onError={()=>{setPlaying(false);setFailed(true);}}/>
     <div className="chat-voice-control">
-      <button type="button" className="comms-icon-button" aria-label={playing?(file?(ar?"إيقاف المعاينة مؤقتًا":"Vorschau pausieren"):(ar?"إيقاف التشغيل مؤقتًا":"Sprachnachricht pausieren")):(file?(ar?"تشغيل المعاينة":"Vorschau abspielen"):(ar?"تشغيل الرسالة الصوتية":"Sprachnachricht abspielen"))} onClick={toggle}><Icon name={playing?"pause":"play"}/></button>
+      <button type="button" id={focusId?`${focusId}-play`:undefined} className="comms-icon-button" aria-label={playing?(file?(ar?"إيقاف المعاينة مؤقتًا":"Vorschau pausieren"):(ar?"إيقاف التشغيل مؤقتًا":"Sprachnachricht pausieren")):(file?(ar?"تشغيل المعاينة":"Vorschau abspielen"):(ar?"تشغيل الرسالة الصوتية":"Sprachnachricht abspielen"))} onClick={toggle}><Icon name={playing?"pause":"play"}/></button>
       <div className="chat-voice-track" data-wave={!!wave} dir="ltr">
         {wave&&<div className="chat-voice-wave" aria-hidden="true">{wave.bars.map((bar,i)=><span key={i} data-played={i/wave.bars.length<played} style={{height:Math.max(3,bar*33)+"px"}}/>)}</div>}
-        <input type="range" min={0} max={total||0} step="any" value={Math.min(position,total)} disabled={!total}
+        <input type="range" id={focusId?`${focusId}-seek`:undefined} min={0} max={total||0} step="any" value={Math.min(position,total)} disabled={!total}
           aria-label={ar?"موضع التشغيل":"Wiedergabeposition"} aria-valuetext={voiceTime(position)+" / "+voiceTime(total)}
           onChange={event=>{const seconds=Number(event.currentTarget.value);if(audio.current)audio.current.currentTime=seconds;setPosition(seconds);}}/>
       </div>

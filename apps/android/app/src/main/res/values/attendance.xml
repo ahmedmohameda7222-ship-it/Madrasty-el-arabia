@@ -32,4 +32,7 @@
     <string name="attendance_skipped">صفوف مقفولة لم تتغيّر: %1$d</string>
     <string name="attendance_approved_only">عرض الحضور المعتمد فقط · للقراءة فقط</string>
     <string name="history_no_approved">لا يوجد حضور معتمد حتى الآن</string>
+    <string name="history_current_month">هذا الشهر</string>
+    <string name="history_custom_period">فترة مخصصة</string>
+    <string name="history_excuse_receipt">عرض إيصال العذر</string>
 </resources>

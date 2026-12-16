@@ -200,8 +200,9 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             await capture(page,prefix+"overview-advanced");
           }
           if(s.persona==="guardian"&&(width===320||width===390)){
-            const summary=page.locator(".school-content details > summary").filter({hasText:s.locale==="ar"?/^حركات كشف الحساب$/:/^Buchungsvorgänge$/});
-            const disclosure=summary.locator("..");
+            const disclosure=page.locator("details[data-parent-finance-history]");
+            const summary=disclosure.locator(":scope > summary");
+            await expect(summary).toHaveText(s.locale==="ar"?"حركات كشف الحساب":"Buchungsvorgänge");
             await expect(disclosure).not.toHaveAttribute("open","");
             const [statement]=await Promise.all([
               page.waitForResponse(r=>r.request().method()==="GET"&&new URL(r.url()).pathname==="/api/v1/finance/reports/statement",{timeout:30_000}),
@@ -209,7 +210,8 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             ]);
             expect(statement.status()).toBe(200);
             await expect(disclosure).toHaveAttribute("open","");
-            await expect(disclosure.locator(".group-list > li h3").first()).toBeVisible();
+            await expect(disclosure.locator("ul > li h3").first()).toBeVisible();
+            await expect(disclosure.locator('a[href*="invoice='+record.invoice.id+'"]').first()).toBeVisible();
             await capture(page,prefix+"overview-expanded");
           }
           await go("invoices");

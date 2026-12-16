@@ -75,18 +75,31 @@ for (const scenario of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.loca
           await expect(page.locator('.school-content [data-async-state="loading"]')).toHaveCount(0);
           expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
           if(route==="receipts?view=cashbook")await expect(page.locator('.school-content [data-async-state="error"],.school-content [data-async-state="forbidden"]')).toHaveCount(0);
+          const billingHeading=scenario.locale==="ar"?"الفواتير الشهرية التلقائية":"Automatische Monatsrechnungen";
+          const billingTask=page.locator("#automatic-invoices form");
+          const billingSwitch=billingTask.getByRole("switch",{name:scenario.locale==="ar"?"إصدار تلقائي":"Automatisch ausstellen",exact:true});
           if(route==="fee-settings"){
-            await expect(page.getByRole("switch",{name:scenario.locale==="ar"?"إصدار تلقائي":"Automatisch ausstellen"})).toBeVisible();
             await expect(page.locator(".school-content h1")).toHaveCount(1);
-            await expect(page.getByRole("heading",{name:scenario.locale==="ar"?"الفواتير الشهرية التلقائية":"Automatische Monatsrechnungen",exact:true})).toHaveCount(1);
+            await expect(page.getByRole("heading",{name:billingHeading,exact:true})).toHaveCount(1);
+            await expect(billingSwitch).toHaveCount(0);
+            const editBilling=page.getByRole("button",{name:scenario.locale==="ar"?"تعديل الإصدار التلقائي":"Automatische Ausstellung bearbeiten",exact:true});
+            await expect(editBilling).toBeEnabled();
+            await editBilling.click();
+            await expect(billingSwitch).toBeVisible();
+            await expect(page.locator(".school-content h1")).toHaveCount(1);
           }
           if(route==="invoices"&&scenario.persona==="guardian")await expect(page.locator(".school-content input[type=search]")).toHaveCount(0);
           if(route==="issue-invoices")await expect(page.getByRole("combobox",{name:scenario.locale==="ar"?"نوع الفاتورة":"Rechnungsart",exact:true})).toBeVisible();
-          if(route==="finance-reports"&&scenario.persona==="admin"){
-            await page.getByText(scenario.locale==="ar"?"تصفية التقرير":"Bericht filtern",{exact:true}).click();
+          const reportFilter=route==="finance-reports"&&scenario.persona==="admin";
+          const filterLabel=scenario.locale==="ar"?"تصفية التقرير":"Bericht filtern";
+          const filterSheet=page.getByRole("dialog",{name:filterLabel,exact:true});
+          if(reportFilter){
+            await page.getByRole("button",{name:filterLabel,exact:true}).click();
+            await expect(filterSheet).toBeVisible();
           }
-          if(["issue-invoices","record-payment?advanced=1","fee-settings","receipts?view=cashbook"].includes(route)||(route==="finance-reports"&&scenario.persona==="admin")){
-            const fields=page.locator('.school-content input:is([type=date],[type=month]):visible');
+          if(["issue-invoices","record-payment?advanced=1","fee-settings","receipts?view=cashbook"].includes(route)||reportFilter){
+            const fieldOwner=reportFilter?filterSheet:page.locator(".school-content");
+            const fields=fieldOwner.locator('input:is([type=date],[type=month]):visible');
             await expect(fields.first(),route+" must render a date field").toBeVisible();
             expect(await fields.count()).toBeGreaterThan(0);
             for(const field of await fields.all()){
@@ -105,6 +118,11 @@ for (const scenario of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.loca
               if(await field.inputValue()==="")await expect(visual).toContainText(scenario.locale==="ar"?/اختر/:/wählen/);
               else if(scenario.locale==="de")await expect(visual).not.toContainText(/December|October|January|February/);
             }
+          }
+          if(route==="fee-settings"){
+            await billingTask.getByRole("button",{name:scenario.locale==="ar"?"رجوع":"Zurück",exact:true}).click();
+            await expect(billingSwitch).toHaveCount(0);
+            await expect(page.getByRole("heading",{name:billingHeading,exact:true})).toBeVisible();
           }
           const file=route.replace(/[^a-z0-9-]/g,"-");
           await page.screenshot({path:"qa-artifacts/ui-after/finance-"+scenario.actor+"-"+scenario.locale+"-"+file+"-"+width+"-"+theme+".png",animations:"disabled",fullPage:true});

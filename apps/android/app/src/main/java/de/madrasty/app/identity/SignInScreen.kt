@@ -1,6 +1,7 @@
 package de.madrasty.app.identity
 
 import de.madrasty.app.ui.SchoolInputShape
+import de.madrasty.app.ui.SchoolInputColors
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -387,13 +389,20 @@ fun IdentityScreen(model: IdentityViewModel, callback: Uri?, presentationReady: 
         }
     }
     if (session == null && model.passwordChanged) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.password_changed), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.headlineSmall)
-            Button(onClick = model::continueToSignIn) { Text(stringResource(R.string.password_continue_signin)) }
+        Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=16.dp), contentAlignment=Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max=420.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.password_changed), Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.headlineMedium)
+                SchoolButton(
+                    label=stringResource(R.string.password_continue_signin),
+                    onClick=model::continueToSignIn,
+                    modifier=Modifier.fillMaxWidth(),
+                    variant=SchoolButtonVariant.Primary,
+                )
+            }
         }
     } else if (session == null) {
         SignInScreen(model)
@@ -421,17 +430,19 @@ private fun SignInScreen(model: IdentityViewModel) {
         Image(painterResource(R.drawable.school_seal), null, Modifier.size(56.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.sign_in), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) }, shape = SchoolInputShape(),
-            modifier = Modifier.fillMaxWidth().heightIn(min=56.dp), singleLine = true, enabled = !model.pending,
-            textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-        PasswordField(password,{password=it},R.string.password,!model.pending)
-        model.failure?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.email)) }, shape=SchoolInputShape(),colors=SchoolInputColors(),
+                modifier = Modifier.fillMaxWidth().heightIn(min=56.dp), singleLine = true, enabled = !model.pending,
+                textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email,imeAction=ImeAction.Next))
+            PasswordField(password,{password=it},R.string.password,!model.pending,imeAction=ImeAction.Done)
+        }
+        model.failure?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite },color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium) }
         SchoolButton(
             label=stringResource(R.string.sign_in),
             onClick = { model.signIn(email, password); password = "" },
             enabled = email.isNotBlank() && password.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().heightIn(min=50.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.fillMaxWidth(),
             variant=SchoolButtonVariant.Primary,busy=model.pending,reserveBusy=true,busyLabel=stringResource(R.string.loading),
         )
         RecoveryLink()

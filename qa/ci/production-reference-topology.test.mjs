@@ -203,3 +203,69 @@ test('WI real child-choice warm pilot is isolated from mouse, synthetic drag, an
   assert.ok(pilot.steps.some(step=>step.run==='bash qa/ci/run-wi-choice-press-pairs.sh'));
   assert.ok(!workflow.jobs['require-final'].needs.includes('wi-choice-press-pair'));
 });
+
+test('all compiled guardian routes include the confirmed post-revalidation report test',async()=>{
+  const {standardAcceptanceGroups}=await import('../performance/production-shards.mjs');
+  const [files,grep]=standardAcceptanceGroups.guardian;
+  const guardian=read('qa/web/ui-guardian-children.spec.ts','utf8');
+  const title=guardian.match(/test\("(guardian report action keeps its context through focus revalidation[^"]+)"/)?.[1];
+  assert.ok(title);
+  assert.ok(files.includes('ui-guardian-children.spec.ts'));
+  assert.match(title,new RegExp(grep));
+  const runner=read('qa/performance/run-production.mjs','utf8');
+  assert.match(runner,/standardAcceptanceGroups\.guardian\s*\n\s*\]\.entries\(\)/);
+  assert.match(runner,/const \[guardianSpecs,guardianGrep\]=standardAcceptanceGroups\.guardian/);
+});
+
+test('roster Back exercises one actually presented button while keeping the held write check',()=>{
+  const journey=read('qa/web/ui-teacher-academic-polish.spec.ts','utf8');
+  assert.match(journey,/page\.getByRole\("button"\)\.and\(page\.locator\('button\[data-academic-back="grading"\]'\)\)/);
+  assert.match(journey,/await expect\(back\)\.toHaveCount\(1\);\s*await back\.click\(\);\s*await expect\(page\)\.toHaveURL\(opened\)/);
+});
+
+test('canonical Exam Back uses the one presented responsive control',()=>{
+  const journey=read('qa/web/ui-notice-deeplink-return-profiles.spec.ts','utf8');
+  assert.match(journey,/fresh\.getByRole\("button"\)\.and\(fresh\.locator\('button\[data-academic-back="exams"\]'\)\)/);
+  assert.match(journey,/await expect\(detailBack\)\.toHaveCount\(1\);\s*await open\(detailBack\);/);
+  assert.match(journey,/await expect\(fresh\)\.toHaveURL\(examURL\(ids\.ahmed\)\);/);
+});
+
+test('homework disclosure tests browser-localized count with its actual accessible name',()=>{
+  const journey=read('qa/web/ui-homework-disclosure-target.spec.ts','utf8');
+  assert.match(journey,/page\.evaluate\(\(\{language,count\}\)=>new Intl\.NumberFormat\(language\)\.format\(count\),\{language:locale,count:titles\.length\}\)/);
+  assert.match(journey,/toHaveAccessibleName\(`\$\{subject\} · \$\{countLabel\}`\)/);
+});
+
+test('reviewed import confirms leaving the reviewed draft before changing mappings',()=>{
+  const journey=read('qa/web/ui-family-import-mapping-edit.spec.ts','utf8');
+  assert.match(journey,/await confirmation\.check\(\);[\s\S]*?await edit\.click\(\);[\s\S]*?Weiter bearbeiten[\s\S]*?confirmation\)\.toBeChecked\(\);[\s\S]*?await edit\.click\(\);[\s\S]*?Änderungen verwerfen[\s\S]*?await step\(2,"Spalten zuordnen"\)/);
+});
+
+test('localized Calendar Close verifies each locale in a separate real document',()=>{
+  const journey=read('qa/web/ui-calendar-localized-close-profiles.spec.ts','utf8');
+  assert.match(journey,/for\(const sample[\s\S]*?await context\.addCookies\(\[\{name:"madrasty-ui-locale"[\s\S]*?const page=await context\.newPage\(\);[\s\S]*?await page\.goto\(route\)/);
+  assert.match(journey,/await expect\(page\.locator\("html"\)\)\.toHaveAttribute\("lang",sample\.locale\)/);
+  assert.match(journey,/finally\{await page\.close\(\);\}/);
+});
+
+test('finance fixture follows the confirmed automatic-billing editor without losing the browse capture',()=>{
+  const journey=read('qa/web/ui-finance-mobile-ux.spec.ts','utf8');
+  assert.match(journey,/getByRole\("heading",\{name:billingHeading,exact:true\}\)\)\.toHaveCount\(1\);[\s\S]*?await editBilling\.click\(\);[\s\S]*?await expect\(billingSwitch\)\.toBeVisible\(\)/);
+  assert.match(journey,/await billingTask\.getByRole\("button",[\s\S]*?\.click\(\);[\s\S]*?await expect\(billingSwitch\)\.toHaveCount\(0\)/);
+});
+
+test('fee and invoice task fixtures verify the approved separation of browse actions',()=>{
+  const invoice=read('qa/web/ui-invoice-correction-dirty-exit.spec.ts','utf8');
+  assert.match(invoice,/if\(mode==="correction"\)await expect\(pdf\)\.toHaveCount\(0\);\s*else await expect\(pdf\)\.toBeVisible\(\);/);
+  const fees=read('qa/web/ui-fee-settings-dirty-exit.spec.ts','utf8');
+  assert.match(fees,/await expect\(bank\)\.toHaveCount\(0\);[\s\S]*?await taskBack\.press\("Enter"\);[\s\S]*?await expect\(taskBack\)\.toBeFocused\(\);[\s\S]*?await bank\.click\(\)/);
+  const payer=read('qa/web/ui-payer-dirty-exit.spec.ts','utf8');
+  assert.match(payer,/getByRole\("alertdialog",\{name:"Ungespeicherte Änderungen verwerfen\?",exact:true\}\)/);
+  assert.match(payer,/Weiter bearbeiten[\s\S]*?await expect\(selectPupil\)\.toBeFocused\(\)/);
+});
+
+test('held guardian revocation resolves the real draft guard before testing access removal',()=>{
+  const journey=read('qa/web/ui-guided-workflows.spec.ts','utf8');
+  assert.match(journey,/fill\("QA cancelled revocation"\);[\s\S]*?getByRole\("dialog",\{name:"Änderungen verwerfen\?",exact:true\}\)[\s\S]*?Weiter bearbeiten[\s\S]*?toHaveValue\("QA cancelled revocation"\)[\s\S]*?Änderungen verwerfen[\s\S]*?expect\(await readLink\(\)\)\.toEqual\(approved\)/);
+  assert.match(journey,/expect\(revoked\.state\)\.toBe\("revoked"\);[\s\S]*?status:404[\s\S]*?oldDeliveryAttempted/);
+});

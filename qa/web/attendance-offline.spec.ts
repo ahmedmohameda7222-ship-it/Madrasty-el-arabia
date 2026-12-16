@@ -28,6 +28,11 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     expect([first?.studentId, second?.studentId]).toEqual([ids.ahmed, ids.omar]);
     expect(first.status).toBeNull();
     expect(second.status).toBeNull();
+    // The fixture intentionally tests offline edits in the *same document*.
+    // Next dev's compile-on-demand HMR socket may request a full reload exactly
+    // as connectivity is cut. Keep that dev-only transport out of this fixture;
+    // application navigation, API, IndexedDB and browser offline remain real.
+    await page.routeWebSocket(/\/_next\/webpack-hmr(?:\?|$)/, socket=>{socket.onMessage(()=>{});});
     await page.route("**/*", (route) => new URL(route.request().url()).origin === localOrigin ? route.continue() : route.abort());
     await page.goto("/de/account/sign-in");
     await page.locator('input[name="email"]').fill(fixtureEmail(school.run, "teacher"));
@@ -45,10 +50,21 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     await secondMark.selectOption("present");
     await page.getByRole("button", { name: "Entwurf speichern" }).click();
     await expect(page.getByText("Der Entwurf wurde auf dem Gerät gespeichert und wartet auf Abgleich.")).toBeVisible();
-    const offlineRefresh = page.waitForEvent("requestfailed", {predicate:request=>new URL(request.url()).pathname === "/api/v1/attendance/classes",timeout:15_000});
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await offlineRefresh;
-    await expect(page.getByRole("button", { name: "Erneut versuchen" }).first()).toBeVisible();
+    // A focus event must not start automatic refresh over a dirty saved draft.
+    // The reconnect path below still requires real, authorized read-back.
+    const triggeredReads:string[]=[];
+    const observeFocusRead=(request:import("@playwright/test").Request)=>{
+      const pathname=new URL(request.url()).pathname;
+      if(pathname==="/api/v1/attendance/classes"||pathname==="/api/v1"+path)triggeredReads.push(pathname);
+    };
+    page.on("request",observeFocusRead);
+    await page.evaluate(()=>new Promise<void>(resolve=>{
+      window.dispatchEvent(new Event("focus"));
+      requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()));
+    }));
+    page.off("request",observeFocusRead);
+    expect(triggeredReads,"dirty offline draft blocks automatic focus refresh").toHaveLength(0);
+    await expect(page.getByText("Der Entwurf wurde auf dem Gerät gespeichert und wartet auf Abgleich.")).toBeVisible();
     const offline = await fixtureApi(school, path, { token: teacher });
     expect(offline.payload.data.rows.find((row: { studentId: string }) => row.studentId === ids.omar).status).toBeNull();
     await fixtureApi(school, `/children/${ids.ahmed}/attendance/excuses`, {

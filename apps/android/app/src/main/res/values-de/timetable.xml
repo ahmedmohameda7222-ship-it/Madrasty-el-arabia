@@ -10,7 +10,8 @@
     <string name="timetable_all_classes">Alle Klassen</string>
     <string name="timetable_build">Stundenplan erstellen</string>
     <string name="timetable_edit">Termin bearbeiten</string>
-    <string name="timetable_empty">Für diese Woche sind keine Stunden geplant.</string>
+    <string name="timetable_empty">Für diesen Tag sind keine Stunden geplant.</string>
+    <string name="timetable_has_lessons">Unterrichtsstunden geplant</string>
     <string name="timetable_closed">Ferien oder unterrichtsfrei</string>
     <string name="timetable_substitute">Vertretung</string>
     <string name="timetable_assignment">Fachzuordnung</string>

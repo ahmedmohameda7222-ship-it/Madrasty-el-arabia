@@ -4,6 +4,9 @@ const copy={
   ar:{school:"مدرستي العربية",title:"تعذّر الاتصال بالمدرسة",detail:"تحقّق من الاتصال وحاول مرة أخرى.",retry:"إعادة المحاولة",back:"العودة إلى التطبيق"},
   de:{school:"Madrasty El Arabia",title:"Keine Verbindung zur Schule",detail:"Prüfen Sie die Verbindung und versuchen Sie es erneut.",retry:"Erneut versuchen",back:"Zurück zur App"},
 };
+// Match the existing SchoolShell presentation adapter without adding an offline asset dependency.
+const ua=navigator.userAgent;
+document.documentElement.dataset.platform=/Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)?"ios":"web";
 const locale=offlineLocale(document.cookie,location.pathname);
 const text=copy[locale];
 document.documentElement.lang=locale;

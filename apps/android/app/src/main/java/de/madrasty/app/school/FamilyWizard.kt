@@ -1,5 +1,32 @@
 package de.madrasty.app.school
 
+import android.net.Uri
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
+import de.madrasty.app.identity.HttpFailure
+import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.AsyncState
+import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.ui.SchoolButton
+import de.madrasty.app.ui.SchoolButtonVariant
+import de.madrasty.app.ui.SchoolInputShape
+import de.madrasty.app.ui.ScopeOption
+import de.madrasty.app.ui.SkeletonShape
+import java.time.LocalDate
+
 import de.madrasty.app.ui.SchoolStepCaption
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.isolate
@@ -22,13 +49,14 @@ import org.json.JSONObject
 internal fun fm(de:String,ar:String):String=if(LocalConfiguration.current.locales[0].language=="ar")ar else de
 
 @Composable
-internal fun FamilyChoice(label:String,value:String,options:List<Pair<String,String>>,select:(String)->Unit){
+internal fun FamilyChoice(label:String,value:String,options:List<Pair<String,String>>,enabled:Boolean=true,select:(String)->Unit){
     var expanded by remember{mutableStateOf(false)}
+    LaunchedEffect(enabled){if(!enabled)expanded=false}
     Box(Modifier.fillMaxWidth()){
-        OutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        OutlinedButton(onClick={expanded=true},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             Text(label+" · "+(options.firstOrNull{it.first==value}?.second?:"—"))
         }
-        DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
+        DropdownMenu(expanded=expanded&&enabled,onDismissRequest={expanded=false}){
             options.forEach{(id,name)->PolishRow(title=name,selected=id==value,onClick={select(id);expanded=false})}
         }
     }
@@ -42,105 +70,273 @@ private fun nullable(s:String):Any=s.trim().takeIf{it.isNotEmpty()}?:JSONObject.
 internal fun familyLinkLabel(value:String)=when(value){"approved"->stringResourceCompat(R.string.approved_link);"pending"->stringResourceCompat(R.string.pending_link);"revoked"->stringResourceCompat(R.string.revoked_link);else->fm("Nicht verknüpft","غير مرتبط")}
 @Composable private fun stringResourceCompat(id:Int)=androidx.compose.ui.res.stringResource(id)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:MutableMap<String,Pair<String,String>>,done:(String)->Unit){
+internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:MutableMap<String,Pair<String,String>>,gate:NativeStudentEditGate,done:(String)->Unit){
+    ActiveTask()
+    val actor=model.session?.actor
     val locale=if(LocalConfiguration.current.locales[0].language=="ar")"ar" else "de"
-    var step by remember{mutableIntStateOf(0)}
-    var name by remember{mutableStateOf("")}
-    var situation by remember{mutableStateOf("unknown")}
-    var adults by remember{mutableStateOf(listOf(Adult(language=locale)))}
-    var children by remember{mutableStateOf(listOf(Child()))}
-    var pickAdult by remember{mutableStateOf<Int?>(null)}
-    var pickChild by remember{mutableStateOf<Int?>(null)}
-    var years by remember{mutableStateOf(emptyList<JSONObject>())}
-    var year by remember{mutableStateOf("")}
-    var classes by remember{mutableStateOf(emptyList<JSONObject>())}
-    var confirmed by remember{mutableStateOf(false)}
-    fun adult(i:Int,a:Adult){adults=adults.mapIndexed{j,v->if(i==j)a else v}}
-    fun child(i:Int,c:Child){children=children.mapIndexed{j,v->if(i==j)c else v}}
-    LaunchedEffect(Unit){years=try{model.records("/school/years").filter{it.optString("state")!="closed"}}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}}
-    LaunchedEffect(year){classes=if(year.isBlank())emptyList() else try{model.records("/school/classes?yearId=$year&limit=100")}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}}
+    var step by remember(actor){mutableIntStateOf(0)}
+    var name by remember(actor){mutableStateOf("")}
+    var situation by remember(actor){mutableStateOf("unknown")}
+    var adults by remember(actor){mutableStateOf(listOf(Adult(language=locale)))}
+    var children by remember(actor){mutableStateOf(listOf(Child()))}
+    var pickAdult by remember(actor){mutableStateOf<Int?>(null)}
+    var pickChild by remember(actor){mutableStateOf<Int?>(null)}
+    var pickerOpener by remember(actor){mutableStateOf<FocusRequester?>(null)}
+    var years by remember(actor){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading(SkeletonShape.List))}
+    var year by remember(actor){mutableStateOf("")}
+    var classes by remember(actor,year){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.Empty())}
+    var yearsRetry by remember(actor){mutableIntStateOf(0)}
+    var classesRetry by remember(actor,year){mutableIntStateOf(0)}
+    val currentYear by rememberUpdatedState(year)
+    var confirmed by remember(actor){mutableStateOf(false)}
+    val wizardHeading=remember{FocusRequester()}
+    val headingPlacement=remember{BringIntoViewRequester()}
+    val windowFocused=LocalWindowInfo.current.isWindowFocused
+    val keyboard=LocalInputModeManager.current.inputMode==InputMode.Keyboard
+    val interactive=!gate.pending
+    val relationOptions=listOf("unspecified" to fm("Nicht angegeben","غير محدد"),"father" to fm("Vater","الأب"),
+        "mother" to fm("Mutter","الأم"),"legal" to fm("Gesetzliche Vertretung","الوصي القانوني"),"other" to fm("Andere","أخرى"))
+    fun adult(i:Int,value:Adult){adults=adults.mapIndexed{j,v->if(i==j)value else v}}
+    fun child(i:Int,value:Child){children=children.mapIndexed{j,v->if(i==j)value else v}}
+    fun adultDirty(a:Adult)=a.existing!=null||a.name.isNotBlank()||a.email.isNotBlank()||a.phone.isNotBlank()||a.birth.isNotBlank()||a.address.isNotBlank()||a.language!=locale
+    fun childDirty(c:Child)=c.existing!=null||c.name.isNotBlank()||c.birth.isNotBlank()||c.classroom.isNotBlank()||c.payer!=null||c.links.values.any{it.first!="none"}
+    SideEffect{
+        gate.dirty=name.isNotBlank()||situation!="unknown"||adults.size!=1||children.size!=1||adults.any(::adultDirty)||children.any(::childDirty)||confirmed
+    }
+    fun returnPicker(){
+        val origin=pickerOpener
+        pickAdult=null;pickChild=null;pickerOpener=null
+        gate.restore=origin
+    }
+    fun clearPicker(){pickAdult=null;pickChild=null;pickerOpener=null}
+    fun openAdult(i:Int,origin:FocusRequester){
+        if(pickAdult==i){returnPicker();return}
+        clearPicker();pickerOpener=origin;pickAdult=i
+    }
+    fun openChild(i:Int,origin:FocusRequester){
+        if(pickChild==i){returnPicker();return}
+        clearPicker();pickerOpener=origin;pickChild=i
+    }
+    LaunchedEffect(step,windowFocused,keyboard){
+        if(windowFocused){
+            withFrameNanos{}
+            if(keyboard)runCatching{wizardHeading.requestFocus()}
+            headingPlacement.bringIntoView()
+        }
+    }
+    suspend fun load(path:String,retry:()->Unit):AsyncState<List<JSONObject>>{
+        if(actor==null)return AsyncState.Forbidden()
+        return try{
+            val rows=model.records(path)
+            if(model.session?.actor==actor)AsyncState.Ready(rows)else AsyncState.Forbidden()
+        }catch(error:CancellationException){throw error}
+        catch(error:HttpFailure){if(error.status in listOf(401,403,404))AsyncState.Forbidden()else AsyncState.Error(retry)}
+        catch(_:Exception){if(!model.hasValidatedNetwork())AsyncState.Offline(retry)else AsyncState.Error(retry)}
+    }
+    LaunchedEffect(actor,yearsRetry){
+        years=AsyncState.InitialLoading(SkeletonShape.List)
+        years=load("/school/years"){yearsRetry++}
+    }
+    LaunchedEffect(actor,year,classesRetry){
+        if(year.isBlank())return@LaunchedEffect
+        val selected=year
+        classes=AsyncState.InitialLoading(SkeletonShape.List)
+        val loaded=load("/school/classes?yearId=${Uri.encode(selected)}&limit=100"){classesRetry++}
+        if(model.session?.actor==actor&&currentYear==selected)classes=loaded
+    }
+    val availableYears=(years as? AsyncState.Ready)?.content.orEmpty().filter{it.optString("state")!="closed"}
+    val availableClasses=(classes as? AsyncState.Ready)?.content.orEmpty()
     val headings=listOf(fm("Familie","الأسرة"),fm("Sorgeberechtigte","أولياء الأمور"),fm("Kinder","الأطفال"),fm("Zugriffsrechte","الصلاحيات"),fm("Prüfen","المراجعة"))
-    SchoolStepCaption(headings[step],step+1,headings.size)
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(headingPlacement).focusRequester(wizardHeading).focusable()){
+        SchoolStepCaption(headings[step],step+1,headings.size)
+    }
+    val earliest=remember{LocalDate.of(1900,1,1)}
+    val latest=LocalDate.now()
     when(step){
-        0->{Field(R.string.family_name,name){name=it}
-            FamilyChoice(fm("Familiensituation (optional)","الحالة الأسرية (اختياري)"),situation,listOf("unknown" to fm("Keine Angabe","غير محدد"),"together" to fm("Zusammen","معًا"),"separated" to fm("Getrennt","منفصلان"),"divorced" to fm("Geschieden","مطلقان"),"single" to fm("Alleinerziehend","ولي أمر واحد"),"other" to fm("Andere","أخرى"))){situation=it}
-            Text(fm("Die Familiensituation ändert keine Zugriffsrechte.","الحالة الأسرية لا تمنح أو تلغي أي صلاحية."))}
+        0->{
+            Field(R.string.family_name,name,editable=interactive){name=it.take(200)}
+            FamilyChoice(fm("Familiensituation (optional)","الحالة الأسرية (اختياري)"),situation,
+                listOf("unknown" to fm("Keine Angabe","غير محدد"),"together" to fm("Zusammen","معًا"),"separated" to fm("Getrennt","منفصلان"),
+                    "divorced" to fm("Geschieden","مطلقان"),"single" to fm("Alleinerziehend","ولي أمر واحد"),"other" to fm("Andere","أخرى")),
+                enabled=interactive){situation=it}
+            Text(fm("Die Familiensituation ändert keine Zugriffsrechte.","الحالة الأسرية لا تمنح أو تلغي أي صلاحية."))
+        }
         1->{
             adults.forEachIndexed{i,a->key(i){
-                Text(fm("Sorgeberechtigte Person","ولي الأمر")+" "+(i+1),style=MaterialTheme.typography.titleMedium)
-                TextButton(onClick={pickAdult=if(pickAdult==i)null else i}){Text(fm("Vorhandene Person wählen","اختيار ولي أمر موجود"))}
-                if(pickAdult==i)RecordPicker(model,"guardians",exclude=adults.mapNotNull{it.existing}.toSet()){r->adult(i,Adult(r.getString("displayName"),r.optString("contactEmail").takeUnless{it=="null"}?:"",r.optString("contactPhone").takeUnless{it=="null"}?:"",r.optString("correspondenceLocale",locale),existing=r.getString("id")));pickAdult=null}
-                Field(R.string.family_name,a.name,editable=a.existing==null){adult(i,a.copy(name=it))}
-                if(a.existing==null){
-                    Field(R.string.guardian_email,a.email){adult(i,a.copy(email=it))}
-                    Field(R.string.guardian_phone,a.phone){adult(i,a.copy(phone=it))}
-                    Field(R.string.profile_birth,a.birth){adult(i,a.copy(birth=it))}
-                    Field(R.string.profile_address,a.address){adult(i,a.copy(address=it))}
-                    FamilyChoice(fm("Sprache","اللغة"),a.language,listOf("de" to "Deutsch","ar" to "العربية")){adult(i,a.copy(language=it))}
-                }else TextButton(onClick={adult(i,Adult(language=locale))}){Text(fm("Neue Person eingeben","إدخال شخص جديد"))}
-                if(adults.size>1&&i==adults.lastIndex)TextButton(onClick={adults=adults.dropLast(1);children=children.map{it.copy(links=it.links-i,payer=it.payer?.takeUnless{p->p==i})}}){Text(fm("Entfernen","إزالة"))}
-                HorizontalDivider()
+                val opener=remember{FocusRequester()}
+                val dateFocus=remember{FocusRequester()}
+                val browse=remember(actor){NativeStudentBrowse()}
+                PolishGroup{Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text(fm("Sorgeberechtigte Person","ولي الأمر")+" "+(i+1),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                    SchoolButton(fm("Vorhandene Person wählen","اختيار ولي أمر موجود"),modifier=Modifier.focusRequester(opener),
+                        enabled=interactive,onClick={openAdult(i,opener)})
+                    if(pickAdult==i){
+                        NativeGroupMemberPicker(model,"guardian",browse,adults.mapNotNull{it.existing}.toSet(),interactive,a.existing){row->
+                            gate.requestLocal(opener,a.existing==null&&adultDirty(a)){
+                                adult(i,Adult(row.getString("displayName"),
+                                    row.optString("contactEmail").takeUnless{it=="null"}?:"",
+                                    row.optString("contactPhone").takeUnless{it=="null"}?:"",
+                                    row.optString("correspondenceLocale",locale),existing=row.getString("id")))
+                                returnPicker()
+                            }
+                        }
+                        SchoolButton(stringResource(R.string.close),onClick={returnPicker()},enabled=interactive)
+                    }
+                    Field(R.string.family_name,a.name,editable=a.existing==null&&interactive){adult(i,a.copy(name=it.take(200)))}
+                    if(a.existing==null){
+                        WizardContact(R.string.guardian_email,a.email,KeyboardType.Email,interactive){adult(i,a.copy(email=it.take(254)))}
+                        WizardContact(R.string.guardian_phone,a.phone,KeyboardType.Phone,interactive){adult(i,a.copy(phone=it.take(48)))}
+                        PolishDateField(R.string.profile_birth,a.birth,allowedDate={it in earliest..latest},
+                            modifier=Modifier.focusRequester(dateFocus),enabled=interactive,adaptiveDialog=true,restoreFocus=dateFocus,
+                            onChange={adult(i,a.copy(birth=it))})
+                        Field(R.string.profile_address,a.address,editable=interactive){adult(i,a.copy(address=it.take(500)))}
+                        FamilyChoice(fm("Sprache","اللغة"),a.language,listOf("de" to "Deutsch","ar" to "العربية"),enabled=interactive){adult(i,a.copy(language=it))}
+                    }else SchoolButton(fm("Neue Person eingeben","إدخال شخص جديد"),enabled=interactive,onClick={
+                        gate.requestLocal(opener,true){adult(i,Adult(language=locale))}
+                    })
+                    if(adults.size>1&&i==adults.lastIndex)SchoolButton(fm("Entfernen","إزالة"),enabled=interactive,onClick={
+                        gate.requestLocal(opener,adultDirty(a)){
+                            adults=adults.dropLast(1);children=children.map{it.copy(links=it.links-i,payer=it.payer?.takeUnless{p->p==i})};clearPicker()
+                        }
+                    })
+                }}
             }}
-            if(adults.size<8)TextButton(onClick={adults=adults+Adult(language=locale)}){Text(fm("+ Sorgeberechtigte Person","+ ولي أمر"))}
+            if(adults.size<8)SchoolButton(fm("+ Sorgeberechtigte Person","+ ولي أمر"),enabled=interactive,onClick={adults=adults+Adult(language=locale)})
         }
         2->{
-            FamilyChoice(fm("Schuljahr","السنة الدراسية"),year,listOf("" to fm("Ohne Zuordnung","بدون تحديد"))+years.map{it.getString("id") to (it.optString("startsOn")+" – "+it.optString("endsExclusive"))}){year=it;children=children.map{c->c.copy(classroom="")}}
+            AsyncSurface(years,SkeletonShape.List){}
+            if(year.isNotBlank())AsyncSurface(classes,SkeletonShape.List){}
+            NativeStudentScope(fm("Schuljahr","السنة الدراسية"),
+                listOf(ScopeOption("",fm("Ohne Zuordnung","بدون تحديد")))+availableYears.map{ScopeOption(it.getString("id"),it.optString("startsOn")+" – "+it.optString("endsExclusive"))},
+                year,enabled=interactive&&years is AsyncState.Ready){next->
+                if(next!=year)gate.requestLocal(wizardHeading,children.any{it.classroom.isNotBlank()}){
+                    year=next;children=children.map{it.copy(classroom="")}
+                }
+            }
             children.forEachIndexed{i,c->key(i){
-                Text(fm("Kind","الطفل")+" "+(i+1),style=MaterialTheme.typography.titleMedium)
-                TextButton(onClick={pickChild=if(pickChild==i)null else i}){Text(fm("Vorhandenes Kind wählen","اختيار طفل موجود"))}
-                if(pickChild==i)RecordPicker(model,"students",exclude=children.mapNotNull{it.existing}.toSet()){r->child(i,Child(name=r.getString("displayName"),existing=r.getString("id")));pickChild=null}
-                Field(R.string.family_name,c.name,editable=c.existing==null){child(i,c.copy(name=it))}
-                if(c.existing==null){Field(R.string.profile_birth,c.birth){child(i,c.copy(birth=it))}
-                    FamilyChoice(fm("Klasse","الفصل"),c.classroom,listOf("" to fm("Ohne Klasse","بدون فصل"))+classes.map{it.getString("id") to classLabel(it,locale)}){child(i,c.copy(classroom=it))}
-                }else TextButton(onClick={child(i,Child())}){Text(fm("Neues Kind eingeben","إدخال طفل جديد"))}
-                if(children.size>1&&i==children.lastIndex)TextButton(onClick={children=children.dropLast(1)}){Text(fm("Entfernen","إزالة"))}
-                HorizontalDivider()
+                val opener=remember{FocusRequester()}
+                val dateFocus=remember{FocusRequester()}
+                val browse=remember(actor){NativeStudentBrowse()}
+                PolishGroup{Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text(fm("Kind","الطفل")+" "+(i+1),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                    SchoolButton(fm("Vorhandenes Kind wählen","اختيار طفل موجود"),modifier=Modifier.focusRequester(opener),
+                        enabled=interactive,onClick={openChild(i,opener)})
+                    if(pickChild==i){
+                        NativeGroupMemberPicker(model,"student",browse,children.mapNotNull{it.existing}.toSet(),interactive,c.existing){row->
+                            gate.requestLocal(opener,c.existing==null&&childDirty(c)){
+                                child(i,Child(name=row.getString("displayName"),existing=row.getString("id")));returnPicker()
+                            }
+                        }
+                        SchoolButton(stringResource(R.string.close),onClick={returnPicker()},enabled=interactive)
+                    }
+                    Field(R.string.family_name,c.name,editable=c.existing==null&&interactive){child(i,c.copy(name=it.take(200)))}
+                    if(c.existing==null){
+                        PolishDateField(R.string.profile_birth,c.birth,allowedDate={it in earliest..latest},
+                            modifier=Modifier.focusRequester(dateFocus),enabled=interactive,adaptiveDialog=true,restoreFocus=dateFocus,
+                            onChange={child(i,c.copy(birth=it))})
+                        NativeStudentScope(fm("Klasse","الفصل"),listOf(ScopeOption("",fm("Ohne Klasse","بدون فصل")))+
+                            availableClasses.map{ScopeOption(it.getString("id"),classLabel(it,locale))},c.classroom,
+                            enabled=interactive&&classes is AsyncState.Ready){child(i,c.copy(classroom=it))}
+                    }else SchoolButton(fm("Neues Kind eingeben","إدخال طفل جديد"),enabled=interactive,onClick={
+                        gate.requestLocal(opener,true){child(i,Child())}
+                    })
+                    if(children.size>1&&i==children.lastIndex)SchoolButton(fm("Entfernen","إزالة"),enabled=interactive,onClick={
+                        gate.requestLocal(opener,childDirty(c)){children=children.dropLast(1);clearPicker()}
+                    })
+                }}
             }}
-            if(children.size<25)TextButton(onClick={children=children+Child()}){Text(fm("+ Kind","+ طفل"))}
+            if(children.size<25)SchoolButton(fm("+ Kind","+ طفل"),enabled=interactive,onClick={children=children+Child()})
         }
         3->{
             Text(fm("Nur ausdrücklich bestätigte Verknüpfungen gewähren Zugriff. Bestehende Rechte werden hier nicht widerrufen.","فقط الروابط المعتمدة صراحة تمنح الوصول. لا يتم إلغاء الصلاحيات الحالية هنا."))
-            children.forEachIndexed{i,c->
-                Text(c.name,style=MaterialTheme.typography.titleMedium)
-                adults.forEachIndexed{j,a->
-                    val link=c.links[j]?:("none" to "unspecified")
-                    Text(a.name)
-                    FamilyChoice(fm("Verknüpfung","الربط"),link.first,listOf("none" to fm("Nicht neu verknüpfen","عدم إنشاء رابط جديد"),"pending" to fm("Prüfung ausstehend","قيد المراجعة"),"approved" to fm("Bestätigt","معتمد"))){v->child(i,c.copy(links=c.links+(j to (v to link.second)),payer=c.payer?.takeUnless{it==j&&v!="approved"}))}
-                    if(link.first!="none")FamilyChoice(fm("Beziehung","صلة القرابة"),link.second,listOf("unspecified" to fm("Nicht angegeben","غير محدد"),"father" to fm("Vater","الأب"),"mother" to fm("Mutter","الأم"),"legal" to fm("Gesetzliche Vertretung","الوصي القانوني"),"other" to fm("Andere","أخرى"))){v->child(i,c.copy(links=c.links+(j to (link.first to v))))}
+            children.forEachIndexed{i,c->PolishGroup{
+                Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text(isolate(c.name),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                    adults.forEachIndexed{j,a->
+                        val link=c.links[j]?:("none" to "unspecified")
+                        Text(isolate(a.name))
+                        FamilyChoice(fm("Verknüpfung","الربط"),link.first,
+                            listOf("none" to fm("Nicht neu verknüpfen","عدم إنشاء رابط جديد"),"pending" to fm("Prüfung ausstehend","قيد المراجعة"),
+                                "approved" to fm("Bestätigt","معتمد")),enabled=interactive){v->
+                            child(i,c.copy(links=c.links+(j to(v to link.second)),payer=c.payer?.takeUnless{it==j&&v!="approved"}))
+                        }
+                        if(link.first!="none")FamilyChoice(fm("Beziehung","صلة القرابة"),link.second,relationOptions,enabled=interactive){v->
+                            child(i,c.copy(links=c.links+(j to(link.first to v))))
+                        }
+                    }
+                    if(canBill&&c.existing==null)FamilyChoice(fm("Zahlungspflichtige Person","مسؤول السداد"),c.payer?.toString()?:"",
+                        listOf("" to fm("Später festlegen","تحديد لاحقًا"))+adults.mapIndexedNotNull{j,a->if(c.links[j]?.first=="approved")j.toString() to isolate(a.name) else null},
+                        enabled=interactive){child(i,c.copy(payer=it.toIntOrNull()))}
                 }
-                if(canBill&&c.existing==null)FamilyChoice(fm("Zahlungspflichtige Person","مسؤول السداد"),c.payer?.toString()?:"",listOf("" to fm("Später festlegen","تحديد لاحقًا"))+adults.mapIndexedNotNull{j,a->if(c.links[j]?.first=="approved")j.toString() to a.name else null}){child(i,c.copy(payer=it.toIntOrNull()))}
-                HorizontalDivider()
-            }
+            }}
         }
         4->{
-            Text(name,style=MaterialTheme.typography.titleMedium)
-            children.forEach { c ->
-                PolishGroup {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                        Text(isolate(c.name),style=MaterialTheme.typography.titleMedium)
-                        adults.forEachIndexed { j, a -> Text(isolate(a.name)+" · "+familyLinkLabel(c.links[j]?.first?:"none")) }
-                        c.payer?.let { Text(fm("Zahlung: ","السداد: ")+isolate(adults[it].name)) }
+            Text(isolate(name),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+            children.forEach{c->PolishGroup{
+                Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text(isolate(c.name),style=MaterialTheme.typography.titleMedium)
+                    if(c.existing==null)Text(availableClasses.firstOrNull{it.getString("id")==c.classroom}?.let{isolate(classLabel(it,locale))}
+                        ?:fm("Ohne Klasse","بدون فصل"))
+                    adults.forEachIndexed{j,a->
+                        val link=c.links[j]
+                        val relation=relationOptions.firstOrNull{it.first==link?.second}?.second
+                        val state=familyLinkLabel(link?.first?:"none")
+                        Text(isolate(a.name)+" · "+if(link==null||link.first=="none"||relation==null)state else "$relation · $state")
                     }
+                    if(canBill&&c.existing==null)c.payer?.let{index->adults.getOrNull(index)?.let{Text(fm("Zahlung: ","السداد: ")+isolate(it.name))}}
                 }
-            }
-            SchoolToggleRow(fm("Ich habe die Angaben und Berechtigungen geprüft.","راجعت البيانات والصلاحيات."),confirmed){confirmed=it}
+            }}
+            SchoolToggleRow(fm("Ich habe die Angaben und Berechtigungen geprüft.","راجعت البيانات والصلاحيات."),confirmed,
+                enabled=interactive,modifier=Modifier.testTag("native-family-confirm-review")){confirmed=it}
             Text(fm("Einladungen werden nicht automatisch gesendet.","لا تُرسل الدعوات تلقائيًا."))
-
         }
     }
-    val valid=when(step){0->name.trim().length in 1..200;1->adults.all{it.name.trim().length in 1..200&&it.phone.length<=48&&it.address.length<=500&&validFamilyBirth(it.birth)&&(it.email.isBlank()||android.util.Patterns.EMAIL_ADDRESS.matcher(it.email.trim()).matches())}&&adults.map{it.email.trim().lowercase()}.filter{it.isNotBlank()}.let{it.distinct().size==it.size};2->children.all{it.name.trim().length in 1..200&&validFamilyBirth(it.birth)};3->children.all{c->c.links.values.any{it.first=="approved"}&&c.links.values.all{it.first=="none"||it.second!="unspecified"}};else->false}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-        if(step>0)OutlinedButton(onClick={step--;confirmed=false},modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("family-wizard-previous")){Text(fm("Zurück","عودة"))}
-        if(step<4)Button(enabled=valid,onClick={step++;confirmed=false},modifier=Modifier.weight(1.5f).heightIn(min=48.dp)){Text(fm("Weiter","التالي"))}
-        if(step==4)Column(Modifier.weight(1.5f)){
-            Submit(confirmed,label=R.string.school_save,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+    val valid=when(step){
+        0->name.trim().length in 1..200
+        1->adults.all{it.name.trim().length in 1..200&&it.phone.length<=48&&it.address.length<=500&&validFamilyBirth(it.birth)&&
+            (it.email.isBlank()||android.util.Patterns.EMAIL_ADDRESS.matcher(it.email.trim()).matches())}&&
+            adults.map{it.email.trim().lowercase()}.filter{it.isNotBlank()}.let{it.distinct().size==it.size}
+        2->children.all{it.name.trim().length in 1..200&&validFamilyBirth(it.birth)}
+        3->children.all{c->c.links.values.any{it.first=="approved"}&&c.links.values.all{it.first=="none"||it.second!="unspecified"}}
+        else->false
+    }
+    val expectedStep=step
+    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        if(step>0)SchoolButton(fm("Zurück","عودة"),enabled=interactive,modifier=Modifier.testTag("family-wizard-previous"),onClick={
+            if(step==expectedStep&&!gate.pending){clearPicker();step=expectedStep-1;confirmed=false}
+        })
+        if(step<4)SchoolButton(fm("Weiter","التالي"),enabled=interactive&&valid,variant=SchoolButtonVariant.Primary,onClick={
+            if(step==expectedStep&&!gate.pending){clearPicker();step=expectedStep+1;confirmed=false}
+        })
+        if(step==4)Submit(confirmed&&interactive,label=R.string.school_save,success=null,modifier=Modifier.fillMaxWidth().testTag("native-family-wizard-save")){
+            gate.guardedWrite{
                 val body=JSONObject().put("displayName",name.trim()).put("situation",situation)
-                    .put("guardians",JSONArray(adults.map{a->JSONObject().put("displayName",a.name.trim()).put("contactEmail",nullable(a.email)).put("contactPhone",nullable(a.phone)).put("correspondenceLocale",a.language).apply{if(a.existing!=null)put("existingId",a.existing)else{put("birthDate",nullable(a.birth));put("emergencyAddress",nullable(a.address))}}}))
-                    .put("children",JSONArray(children.map{c->JSONObject().put("displayName",c.name.trim()).apply{if(c.existing!=null)put("existingId",c.existing)else{put("birthDate",nullable(c.birth));put("classId",nullable(c.classroom));c.payer?.let{put("payerGuardianIndex",it)}};put("guardianLinks",JSONArray(c.links.filterValues{it.first!="none"}.map{(i,l)->JSONObject().put("guardianIndex",i).put("approved",l.first=="approved").put("relationship",l.second)}))}}))
+                    .put("guardians",JSONArray(adults.map{a->JSONObject().put("displayName",a.name.trim()).put("contactEmail",nullable(a.email))
+                        .put("contactPhone",nullable(a.phone)).put("correspondenceLocale",a.language).apply{
+                            if(a.existing!=null)put("existingId",a.existing)
+                            else{put("birthDate",nullable(a.birth));put("emergencyAddress",nullable(a.address))}
+                        }}))
+                    .put("children",JSONArray(children.map{c->JSONObject().put("displayName",c.name.trim()).apply{
+                        if(c.existing!=null)put("existingId",c.existing)else{
+                            put("birthDate",nullable(c.birth));put("classId",nullable(c.classroom))
+                            if(canBill)c.payer?.let{put("payerGuardianIndex",it)}
+                        }
+                        put("guardianLinks",JSONArray(c.links.filterValues{it.first!="none"}.map{(i,l)->
+                            JSONObject().put("guardianIndex",i).put("approved",l.first=="approved").put("relationship",l.second)}))
+                    }}))
                 val result=model.schoolCommand(requests,"/school/families","POST",body)
+                gate.dirty=false
                 done(result.getString("familyId"))
             }
         }
     }
+}
+
+@Composable
+private fun WizardContact(label:Int,value:String,type:KeyboardType,enabled:Boolean,change:(String)->Unit){
+    OutlinedTextField(value,change,Modifier.fillMaxWidth(),label={Text(stringResource(label))},
+        textStyle=LocalTextStyle.current.copy(textDirection=TextDirection.Ltr),shape=SchoolInputShape(),
+        singleLine=true,enabled=enabled,keyboardOptions=KeyboardOptions(keyboardType=type))
 }

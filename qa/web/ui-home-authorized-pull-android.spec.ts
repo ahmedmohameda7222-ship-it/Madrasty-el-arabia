@@ -51,10 +51,12 @@ test("UI-T08-10 Android Web Home pulls one real work queue refresh while retaini
     await expect.poll(()=>reads).toBe(1);
     const indicator=main.getByRole("status",{name:"Aktualisieren"});
     await expect(indicator).toBeVisible();
-    await expect(queue).toBeVisible();
+    const retainedQueue=main.locator('.admin-start-hero .hero-action[aria-disabled="true"]').filter({hasText:"Aufgaben öffnen"});
+    await expect(retainedQueue).toBeVisible();
+    await expect(queue).toHaveCount(0);
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/home-authorized-android-pull-held.png",animations:"disabled"});
-    expect(Math.abs((await queue.boundingBox())!.y-baseline)).toBeLessThanOrEqual(2);
+    expect(Math.abs((await retainedQueue.boundingBox())!.y-baseline)).toBeLessThanOrEqual(2);
     await pull();
     expect(reads).toBe(1);
     release();

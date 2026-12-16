@@ -282,6 +282,8 @@ test("student relationship Back preserves family context and guardian access cha
     const childProfile=childrenSection.getByRole("button",{name:new RegExp(childName)});
     await expect(childProfile).toHaveCount(1);
     await childProfile.click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("student")===child&&url.searchParams.get("fromFamily")===family&&
+      url.searchParams.get("studentQuery")==="QA Relationship"&&url.searchParams.get("guardianQuery")==="Johanna");
     await expect(page.getByRole("heading",{name:childName,exact:true})).toBeVisible();
     const relationship=page.locator('a.family-list-row').filter({hasText:existing.guardianName});
     await relationship.click();
@@ -327,8 +329,22 @@ test("student relationship Back preserves family context and guardian access cha
 
     await row.getByRole("button",{name:revocation,exact:true}).click();
     const revokeForm=page.locator("form").filter({has:page.getByRole("textbox",{name:"Grund",exact:true})});
-    await revokeForm.getByRole("textbox",{name:"Grund",exact:true}).fill("QA cancelled revocation");
-    await revokeForm.getByRole("button",{name:"Schließen",exact:true}).click();
+    const revokeReason=revokeForm.getByRole("textbox",{name:"Grund",exact:true});
+    const revokeClose=revokeForm.getByRole("button",{name:"Schließen",exact:true});
+    await revokeReason.fill("QA cancelled revocation");
+    await revokeClose.click();
+    const discardRevoke=page.getByRole("dialog",{name:"Änderungen verwerfen?",exact:true});
+    await expect(discardRevoke).toBeVisible();
+    const keepRevoke=discardRevoke.getByRole("button",{name:"Weiter bearbeiten",exact:true});
+    await expect(keepRevoke).toBeFocused();
+    await keepRevoke.click();
+    await expect(discardRevoke).toBeHidden();
+    await expect(revokeReason).toHaveValue("QA cancelled revocation");
+    expect(await readLink()).toEqual(approved);
+    await revokeClose.click();
+    await expect(discardRevoke).toBeVisible();
+    await discardRevoke.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
+    await expect(discardRevoke).toBeHidden();
     await expect(revokeForm).toHaveCount(0);
     expect(await readLink()).toEqual(approved);
     await row.getByRole("button",{name:revocation,exact:true}).click();

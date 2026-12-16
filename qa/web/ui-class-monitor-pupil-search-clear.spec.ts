@@ -46,10 +46,13 @@ test("UI-T06-04 actual Class Monitor pupil Clear retains class scope and immedia
       await expect(page.locator("html")).toHaveAttribute("dir",entry.dir);
       await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
       const root=page.getByRole("searchbox",{name:entry.root,exact:true});
-      const classA=page.getByRole("button",{name:apple.code+" · "+entry.classView,exact:true});
-      const classB=page.getByRole("button",{name:berry.code+" · "+entry.classView,exact:true});
-      await expect(classA).toBeVisible();
-      await expect(classB).toBeVisible();
+      const classA=page.locator(`button[id="monitor-class-${apple.id}"]`);
+      const classB=page.locator(`button[id="monitor-class-${berry.id}"]`);
+      for(const [card,code] of [[classA,apple.code],[classB,berry.code]] as const){
+        await expect(card).toBeVisible();
+        await expect(card.getByText(code,{exact:true})).toBeVisible();
+        await expect(card.getByText(entry.classView,{exact:true})).toBeVisible();
+      }
       await root.fill(apple.code);
       await expect(classA).toBeVisible();
       await expect(classB).toHaveCount(0);

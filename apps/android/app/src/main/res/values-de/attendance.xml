@@ -32,4 +32,7 @@
     <string name="attendance_skipped">Gesperrte Einträge blieben unverändert: %1$d</string>
     <string name="attendance_approved_only">Nur bestätigte Anwesenheit · Schreibgeschützt</string>
     <string name="history_no_approved">Noch keine bestätigte Anwesenheit</string>
+    <string name="history_current_month">Dieser Monat</string>
+    <string name="history_custom_period">Benutzerdefinierter Zeitraum</string>
+    <string name="history_excuse_receipt">Entschuldigungsbeleg anzeigen</string>
 </resources>

@@ -14,6 +14,7 @@ const mobile=adapter!=="web";
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block",isMobile:mobile,
   viewport:mobile?{width:390,height:844}:{width:1280,height:900}});
 const localeLabels={de:{history:"Buchungsvorgänge",kinder:"Kinder"},ar:{history:"حركات كشف الحساب",kinder:"أبنائي"}} as const;
+const summarySelector="details[data-parent-finance-history] > summary";
 const statementEndpoint="/api/v1/finance/reports/statement";
 
 test("UI-T02-03 authorized Guardian invoice History disclosure responds once to label row and keyboard",async({page,context,browserName})=>{
@@ -70,6 +71,7 @@ test("UI-T02-03 authorized Guardian invoice History disclosure responds once to 
     page.on("request",request=>{if(request.method()==="GET"&&new URL(request.url()).pathname===statementEndpoint)requests++;});
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
+    const chromiumAX=browserName==="chromium"?await context.newCDPSession(page):null;
     for(const locale of ["de","ar"] as const){
       await context.addCookies([{name:"madrasty-ui-locale",value:locale,url:localOrigin}]);
       const labels=localeLabels[locale];
@@ -78,11 +80,33 @@ test("UI-T02-03 authorized Guardian invoice History disclosure responds once to 
       scopedURL.searchParams.set("period",schoolClock.month);
       scopedURL.searchParams.set("returnChild",target.studentId);
       const active=page.locator(".school-nav [aria-current=page]:visible");
-      const summary=page.locator(".school-content details > summary").filter({hasText:new RegExp("^"+labels.history+"$")});
+      const summary=page.locator(summarySelector);
       const detail=summary.locator("..");
-      const history=detail.locator(".group-list > li");
+      const history=detail.locator("ul > li");
       const targetLink=history.locator('a[href*="invoice='+target.id+'"]');
       const siblingLink=history.locator('a[href*="invoice='+sibling.id+'"]');
+      const observeDisclosure=async(open:boolean)=>{
+        await expect(detail).toHaveJSProperty("open",open);
+        await expect(summary).toHaveAccessibleName(labels.history);
+        const nativeSummary=await summary.evaluate(el=>el.parentElement instanceof HTMLDetailsElement&&
+          el.parentElement.firstElementChild===el&&!el.hasAttribute("role")&&!el.hasAttribute("aria-expanded"));
+        expect(nativeSummary).toBe(true);
+        // Chromium exposes the platform DisclosureTriangle; WebKit is checked
+        // through native disclosure markup, computed name and real keyboard input.
+        if(!chromiumAX)return {nativeOpen:open,nativeSummary,accessibleName:labels.history,chromiumExpanded:null};
+        const {root}=await chromiumAX.send("DOM.getDocument");
+        const selected=await chromiumAX.send("DOM.querySelector",{nodeId:root.nodeId,selector:summarySelector});
+        const {node}=await chromiumAX.send("DOM.describeNode",{nodeId:selected.nodeId});
+        const {nodes}=await chromiumAX.send("Accessibility.getPartialAXTree",{backendNodeId:node.backendNodeId,fetchRelatives:false});
+        const ax=nodes.find(entry=>entry.backendDOMNodeId===node.backendNodeId);
+        expect(ax?.ignored).toBe(false);
+        expect(ax?.role?.value).toBe("DisclosureTriangle");
+        expect(ax?.name?.value).toBe(labels.history);
+        expect(ax?.properties?.find(p=>p.name==="focusable")?.value.value).toBe(true);
+        const chromiumExpanded=ax?.properties?.find(p=>p.name==="expanded")?.value.value;
+        expect(chromiumExpanded).toBe(open);
+        return {nativeOpen:open,nativeSummary,accessibleName:labels.history,chromiumExpanded};
+      };
       for(const input of ["label","center","keyboard"] as const){
         const before=requests;
         expect((await page.goto(scopedURL.href,{waitUntil:"domcontentloaded"}))?.status()).toBe(200);
@@ -100,8 +124,7 @@ test("UI-T02-03 authorized Guardian invoice History disclosure responds once to 
         expect(caller.every(href=>href?.includes("/school/children"))).toBe(true);
         await expect(detail).toHaveJSProperty("open",false);
         await expect(history).toHaveCount(0);
-        const initialAX=await summary.ariaSnapshot();
-        const initialExpanded=await summary.getAttribute("aria-expanded");
+        const collapsed=await observeDisclosure(false);
         expect(requests).toBe(before);
         await summary.scrollIntoViewIfNeeded();
         const p=await summary.evaluate(el=>{
@@ -150,11 +173,9 @@ test("UI-T02-03 authorized Guardian invoice History disclosure responds once to 
         expect(requests).toBe(before+1);
         expect(writes).toEqual([]);
         await expect(active).toHaveAttribute("href",selectedHref!);
-        const openExpanded=await summary.getAttribute("aria-expanded");
-        const openAX=await summary.ariaSnapshot();
+        const expanded=await observeDisclosure(true);
         samples.push({locale,input,height:p.height,width:p.width,labelAndCenterDistinct:p.distinct,
-          oneToggle:true,authorizedSameInvoice:true,hiddenSibling:true,callerUnchanged:true,initialExpanded,openExpanded,
-          normalizedCollapsedButton:initialAX.includes('button "'+labels.history+'"'),normalizedExpandedButton:openAX.includes('button "'+labels.history+'" [expanded]')});
+          oneToggle:true,authorizedSameInvoice:true,hiddenSibling:true,callerUnchanged:true,collapsed,expanded});
         if(input==="keyboard"){
           const path="qa-artifacts/ui-after/invoice-history-disclosure-"+adapter+"-"+locale+".png";
           const bytes=await summary.screenshot({path});
@@ -162,6 +183,7 @@ test("UI-T02-03 authorized Guardian invoice History disclosure responds once to 
         }
       }
     }
+    await chromiumAX?.detach();
     const after=invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+target.id,actor)).payload.data);
     expect(after).toEqual(target);
     await writeFile("qa-artifacts/ui-manifests/invoice-history-disclosure-"+adapter+".json",JSON.stringify({
@@ -169,7 +191,6 @@ test("UI-T02-03 authorized Guardian invoice History disclosure responds once to 
     },null,2)+"\n");
     expect(samples).toHaveLength(6);
     for(const sample of samples){
-      expect(sample).toMatchObject({initialExpanded:"false",openExpanded:"true",normalizedCollapsedButton:true,normalizedExpandedButton:true});
       const height=(sample as {height:number}).height;
       expect(height).toBeGreaterThanOrEqual(adapter==="android"?56:52);
     }

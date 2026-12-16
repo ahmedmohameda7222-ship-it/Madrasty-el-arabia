@@ -25,4 +25,10 @@
     <string name="invite_activated">Aktiviert</string>
     <string name="invite_any">Alle</string>
     <string name="invite_count">Neue Einladungen: %1$d · Vorhandene Einladungen: %2$d</string>
+    <string name="invite_expires_at">Einladung gültig bis: %1$s</string>
+    <string name="invite_invalid_email">Gib eine gültige E-Mail-Adresse ein.</string>
+    <string name="invite_reissued">Eine neue Einladung wurde erstellt.</string>
+    <string name="invite_selected_count">Ausgewählt: %1$d</string>
+    <string name="invite_reload_record">Aktuelle Einladung prüfen</string>
+    <string name="invite_reissued_to">Neue Einladung für %1$s erstellt.</string>
 </resources>

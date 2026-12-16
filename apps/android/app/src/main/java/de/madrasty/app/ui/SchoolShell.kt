@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +19,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -39,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -64,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -120,7 +127,10 @@ fun SchoolShell(
     refreshHome: (() -> Unit)? = null,
     reselectChildScroll: (SchoolTab) -> Unit = {},
     childrenRootScroll: ScrollState? = null,
+    studentsRootScroll: ScrollState? = null,
+    calendarRootScroll: ScrollState? = null,
     onChildrenRootReselected: () -> Unit = {},
+    onCalendarReselected: () -> Boolean = { false },
     content: @Composable (SchoolTab) -> Unit,
 ) {
     key(actor.accountId, actor.sessionId, actor.persona) {
@@ -144,7 +154,7 @@ fun SchoolShell(
             maxHeight >= (112 + tabs.size * 76).dp && LocalDensity.current.fontScale <= 1.5f
         val pickTab: (SchoolTab) -> Unit = { next ->
             if (next != active) changeTab(next)
-            else {
+            else if (active != SchoolTab.Calendar || !onCalendarReselected()) {
                 if (active == SchoolTab.Children) onChildrenRootReselected()
                 val current = shellScroll
                 if (current != null) navigationScope.launch { current.scrollTo(0) }
@@ -156,7 +166,8 @@ fun SchoolShell(
             maxWidth>=600.dp -> 24.dp
             else ->16.dp
         }
-        val mediumRoot = showRootActions && active in setOf(SchoolTab.Home, SchoolTab.Students, SchoolTab.Messages, SchoolTab.More)
+        val mediumEligible = showRootActions && active in setOf(SchoolTab.Home, SchoolTab.Students, SchoolTab.Messages, SchoolTab.More)
+        val mediumRoot=mediumEligible&&LocalDensity.current.fontScale<=1f&&maxHeight>=240.dp&&maxWidth>=320.dp
         val scrollBehavior = key(active) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) }
         val headerActions: @Composable RowScope.() -> Unit = {
             if (showRootActions) {
@@ -174,17 +185,17 @@ fun SchoolShell(
                             }
                             DropdownMenu(expanded = accountOpen, onDismissRequest = { accountOpen = false }) {
                                 DropdownMenuItem(
-                                    modifier = Modifier.testTag("workspace-profile-open"),
+                                    modifier = Modifier.heightIn(min=48.dp).testTag("workspace-profile-open"),
                                     text = { Text(profileLabel) },
                                     onClick = { accountOpen = false; profileAction() },
                                 )
                                 if (settingsAction != null) DropdownMenuItem(
-                                    modifier = Modifier.testTag("workspace-settings-open"),
+                                    modifier = Modifier.heightIn(min=48.dp).testTag("workspace-settings-open"),
                                     text = { Text(settingsLabel) },
                                     onClick = { accountOpen = false; settingsAction() },
                                 )
                                 if (roleAction != null) DropdownMenuItem(
-                                    modifier = Modifier.testTag("workspace-role-switch"),
+                                    modifier = Modifier.heightIn(min=48.dp).testTag("workspace-role-switch"),
                                     text = { Text(roleLabel) },
                                     onClick = { accountOpen = false; roleAction() },
                                 )
@@ -203,13 +214,26 @@ fun SchoolShell(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 if (mediumRoot) {
-                    MediumTopAppBar(
-                        title = { Text(stringResource(active.label), Modifier.semantics{heading()}, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        navigationIcon = { Image(painterResource(R.drawable.school_seal), null, Modifier.padding(start=8.dp).size(36.dp)) },
-                        actions = headerActions,
-                        colors = headerColors,
-                        scrollBehavior = scrollBehavior,
-                    )
+                    // Material's MediumTopAppBar uses HeadlineSmall for the expanded title.
+                    // Scope the remap to this bar: KPI HeadlineSmall remains unchanged elsewhere.
+                    MaterialTheme(typography=MaterialTheme.typography.copy(headlineSmall=MaterialTheme.typography.headlineLarge)) {
+                        MediumTopAppBar(
+                            title = { Text(stringResource(active.label), Modifier.semantics{heading()}) },
+                            navigationIcon = { Image(painterResource(R.drawable.school_seal), null, Modifier.padding(start=8.dp).size(32.dp)) },
+                            actions = headerActions,
+                            colors = headerColors,
+                            scrollBehavior=scrollBehavior,
+                        )
+                    }
+                } else if(mediumEligible) {
+                    // Native medium slots are height-constrained. Keep one growing title
+                    // at larger accessibility scales or in a constrained landscape window.
+                    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal))
+                        .heightIn(min=64.dp).padding(horizontal=16.dp,vertical=8.dp),
+                        horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Text(stringResource(active.label),Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){headerActions()}
+                    }
                 } else {
                     TopAppBar(
                         colors = headerColors,
@@ -231,8 +255,12 @@ fun SchoolShell(
         ) { insets ->
             val body: @Composable () -> Unit = {
                 states.SaveableStateProvider(active.name) {
-                    val scroll=if(active==SchoolTab.Children&&childrenRootScroll!=null)childrenRootScroll
-                        else rememberScrollState()
+                    val scroll=when{
+                        active==SchoolTab.Children&&childrenRootScroll!=null -> childrenRootScroll
+                        active==SchoolTab.Students&&studentsRootScroll!=null -> studentsRootScroll
+                        active==SchoolTab.Calendar&&calendarRootScroll!=null -> calendarRootScroll
+                        else -> rememberScrollState()
+                    }
                     DisposableEffect(scroll, scrollContent) {
                         if (scrollContent) shellScroll = scroll
                         onDispose { if (shellScroll === scroll) shellScroll = null }
@@ -271,14 +299,44 @@ fun SchoolShell(
     }
 }
 
+/** Same authorized tab presentation for the existing nested browse frame.
+ * The route owns its content, scroll and remaining safe insets. */
+@Composable
+internal fun SchoolBrowseFrame(
+    persona:Persona,active:SchoolTab,changeTab:(SchoolTab)->Unit,unreadMessages:Int,
+    mayManageStudents:Boolean,showNavigation:Boolean,body:@Composable ()->Unit,
+){
+    BoxWithConstraints(Modifier.fillMaxSize()){
+        val tabs = tabsFor(persona).filter { it != SchoolTab.Students || mayManageStudents }
+        val safe=WindowInsets.safeDrawing.asPaddingValues()
+        val direction=LocalLayoutDirection.current
+        val availableWidth=maxWidth-safe.calculateLeftPadding(direction)-safe.calculateRightPadding(direction)
+        val availableHeight=maxHeight-safe.calculateTopPadding()-safe.calculateBottomPadding()
+        val useRail = showNavigation && availableWidth >= 600.dp &&
+            availableHeight >= (112 + tabs.size * 76).dp && LocalDensity.current.fontScale <= 1.5f
+        Scaffold(contentWindowInsets=WindowInsets(0,0,0,0),bottomBar={
+            if(showNavigation&&!useRail)SchoolNavigationBar(persona,active,changeTab,unreadMessages,mayManageStudents)
+        }){insets->
+            Row(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)){
+                if(useRail)SchoolTabRail(persona,tabs,active,changeTab,unreadMessages,
+                    windowInsets=WindowInsets.safeDrawing.only(WindowInsetsSides.Start+WindowInsetsSides.Vertical))
+                val area=Modifier.weight(1f).fillMaxHeight()
+                    .then(if(useRail)Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier)
+                Box(area){body()}
+            }
+        }
+    }
+}
+
 @Composable
 private fun SchoolIcon(icon: Int) {
     androidx.compose.material3.Icon(painterResource(icon), null, Modifier.size(24.dp))
 }
 
 @Composable
-private fun SchoolTabRail(persona:Persona,tabs:List<SchoolTab>,active:SchoolTab,select:(SchoolTab)->Unit,unread:Int) {
-    NavigationRail(containerColor=MaterialTheme.colorScheme.surfaceVariant) {
+private fun SchoolTabRail(persona:Persona,tabs:List<SchoolTab>,active:SchoolTab,select:(SchoolTab)->Unit,unread:Int,
+    windowInsets:WindowInsets=NavigationRailDefaults.windowInsets) {
+    NavigationRail(containerColor=MaterialTheme.colorScheme.surfaceVariant,windowInsets=windowInsets) {
         tabs.forEach { tab ->
             val label=stringResource(if(persona==Persona.Admin&&tab==SchoolTab.More)R.string.nav_admin else tab.label)
             NavigationRailItem(

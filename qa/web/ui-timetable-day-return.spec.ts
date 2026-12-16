@@ -114,6 +114,10 @@ test("UI-T10-06 signed Admin lesson Close preserves the chosen day, original wee
         const selected=strip.getByRole("button",{name:await dateLabel(date),exact:true});
         await activate(selected);
         await expect(selected).toHaveAttribute("aria-pressed","true");
+        const caller=new URL(path,localOrigin);
+        caller.searchParams.set("weekOf",date);
+        caller.searchParams.set("weekDay",date);
+        await expect(page).toHaveURL(caller.href);
         const article=week.locator(`[data-week-date="${date}"]`), edit=article.getByRole("button",{name:labels.edit,exact:true});
         await expect(week.locator("[data-week-date]")).toHaveCount(1);
         await expect(article.getByText(name,{exact:true})).toBeVisible();
@@ -132,7 +136,7 @@ test("UI-T10-06 signed Admin lesson Close preserves the chosen day, original wee
           const lines=[...subjectRange.getClientRects()].filter(r=>r.width>0&&r.height>0);
           const clock=[...timeRange.getClientRects()].filter(r=>r.width>0&&r.height>0);
           const contains=(edges:DOMRect,r:DOMRect)=>r.left>=edges.left-1&&r.right<=edges.right+1&&r.top>=edges.top-1&&r.bottom<=edges.bottom+1;
-          return {rowTop:row.top,dayTop:node.getBoundingClientRect().top,scrollY:window.scrollY,viewportHeight:innerHeight,
+          return {rowTop:row.top,dayTop:node.getBoundingClientRect().top,scrollY:window.scrollY,mainScrollTop:node.closest<HTMLElement>("#school-content")?.scrollTop??0,viewportHeight:innerHeight,
             timePx:target.width,subjectLines:lines.length,timeLines:new Set(clock.map(r=>Math.round(r.top))).size,
             textWithinRow:lines.every(r=>contains(details,r)&&contains(row,r)),
             timeWithinColumn:clock.every(r=>contains(target,r)&&contains(row,r))};
@@ -164,11 +168,11 @@ test("UI-T10-06 signed Admin lesson Close preserves the chosen day, original wee
         await expect(editor).toHaveCount(0);
         await expect(selected).toHaveAttribute("aria-pressed","true");
         await expect(dateField).toHaveValue(date);
-        await expect(page).toHaveURL(new URL(path,localOrigin).href);
+        await expect(page).toHaveURL(caller.href);
         await expect(week.locator("[data-week-date]")).toHaveCount(1);
         await expect(edit).toBeInViewport(); // no focus, scrollIntoView, or reload permitted after return
         const after=await measure();
-        for(const key of ["rowTop","dayTop","scrollY"] as const)expect(Math.abs(after[key]-before[key]),key).toBeLessThanOrEqual(1);
+        for(const key of ["rowTop","dayTop","scrollY","mainScrollTop"] as const)expect(Math.abs(after[key]-before[key]),key).toBeLessThanOrEqual(1);
         expect(after.timePx).toBeGreaterThanOrEqual(76);
         expect(after.textWithinRow&&after.timeWithinColumn).toBe(true);
         await picture("closed");

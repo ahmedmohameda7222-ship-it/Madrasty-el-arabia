@@ -2,6 +2,8 @@ package de.madrasty.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +52,21 @@ private val dark = darkColorScheme(
     errorContainer = Color(0xFF481E22), onErrorContainer = Color(0xFFFFB4AB),
 )
 
+/** Frozen semantic disabled roles are not exposed by Material ColorScheme. */
+internal val ColorScheme.schoolDisabledContainer: Color
+    get() = if (background == dark.background) Color(0xFF303033) else Color(0xFFE2E4E6)
+
+internal val ColorScheme.schoolOnDisabled: Color
+    get() = if (background == dark.background) Color(0xFFA1A1AA) else Color(0xFF62636C)
+
+/** Frozen conversation canvas distinct from regular grouped surfaces. */
+internal val ColorScheme.schoolChatCanvas: Color
+    get() = if (background == dark.background) Color(0xFF111B18) else Color(0xFFF2F2F7)
+
+/** Loading silhouettes use their own frozen semantic pair, not inset controls. */
+internal val ColorScheme.schoolSkeletonBase: Color
+    get() = if (background == dark.background) Color(0xFF2C2C2E) else Color(0xFFE9E9EE)
+
 private fun schoolTypography(arabic: Boolean) = Typography().let { base ->
     base.copy(
         displaySmall = base.displaySmall.copy(fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold),
@@ -58,11 +75,13 @@ private fun schoolTypography(arabic: Boolean) = Typography().let { base ->
         headlineSmall = base.headlineSmall.copy(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
         titleLarge = base.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
         titleMedium = base.titleMedium.copy(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        titleSmall = base.titleSmall.copy(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
         bodyLarge = base.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
         bodyMedium = base.bodyMedium.copy(fontSize = 14.sp, lineHeight = if (arabic) 21.sp else 20.sp, letterSpacing = 0.sp),
         bodySmall = base.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
         labelLarge = base.labelLarge.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
         labelMedium = base.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+        labelSmall = base.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
     )
 }
 
@@ -76,6 +95,21 @@ private val schoolShapes=Shapes(
 /** App form outline, separate from Material's generic extra-small token and grouped-card shape. */
 @Composable
 internal fun SchoolInputShape() = MaterialTheme.shapes.small
+
+/** Preserve native Material interactions and use the frozen inactive roles. */
+@Composable
+internal fun SchoolInputColors() = MaterialTheme.colorScheme.let { palette ->
+    OutlinedTextFieldDefaults.colors(
+        disabledTextColor=palette.schoolOnDisabled,
+        disabledContainerColor=palette.schoolDisabledContainer,
+        disabledBorderColor=palette.schoolOnDisabled,
+        disabledLabelColor=palette.schoolOnDisabled,
+        disabledLeadingIconColor=palette.schoolOnDisabled,
+        disabledTrailingIconColor=palette.schoolOnDisabled,
+        disabledSupportingTextColor=palette.schoolOnDisabled,
+        disabledPlaceholderColor=palette.schoolOnDisabled,
+    )
+}
 
 @Composable
 fun SchoolTheme(darkMode: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

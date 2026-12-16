@@ -95,7 +95,11 @@ test("UI-T12-11 signed Calendar captions and visible weekday labels stay readabl
           const docOver=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
           expect.soft(docOver,"Calendar document narrow "+info).toBeLessThanOrEqual(1);
           await capture(scale+"-narrow",heading.locator(".."));
-          await page.setViewportSize({width:430,height:844});
+          // At 200%, the approved 15.125rem month threshold needs 484px
+          // of calendar content. Keep the compact fallback check above and
+          // independently exercise all seven real labels where the grid fits.
+          const visibleWeekdayViewport=scale===100?430:640;
+          await page.setViewportSize({width:visibleWeekdayViewport,height:844});
           await expect(week).toBeVisible();
           const weekday=week.locator(":scope > span");
           await expect(weekday).toHaveText([...t.weekday]);
@@ -107,7 +111,7 @@ test("UI-T12-11 signed Calendar captions and visible weekday labels stay readabl
             expect.soft(item.contained&&item.withinPage,locale+" weekday "+index+" "+scale).toBe(true);
           }
           await capture(scale+"-weekdays",week);
-          results.push({locale,scale,compactViewport:320,visibleWeekdayViewport:430,fallback,values,weekdays,docOver});
+          results.push({locale,scale,compactViewport:320,visibleWeekdayViewport,fallback,values,weekdays,docOver});
         }
         expect(writes).toBe(0);
       }finally{await ctx.close();}

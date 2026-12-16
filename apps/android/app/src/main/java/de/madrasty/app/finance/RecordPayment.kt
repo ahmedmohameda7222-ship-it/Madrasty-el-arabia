@@ -2,6 +2,26 @@ package de.madrasty.app.finance
 
 import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.ActiveTask
+import de.madrasty.app.ui.AsyncState
+import de.madrasty.app.ui.SkeletonShape
+import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.identity.HttpFailure
+import de.madrasty.app.school.scheduleRead
+import de.madrasty.app.school.Submit
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import kotlinx.coroutines.CancellationException
+import java.time.LocalDate
 import android.net.Uri
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +38,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,38 +64,86 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.util.UUID
 
+private data class NativePaymentClaim(val input:JSONObject,val invoiceId:String,val invoiceRevision:Int,val balance:Long)
+private data class NativePaymentProof(val posted:JSONObject,val claim:NativePaymentClaim)
+private data class NativeSelectedPayment(val snapshot:JSONObject,val version:Int)
+private fun nativeSimplePostingMatches(posted:JSONObject,claim:NativePaymentClaim):Boolean{
+    val items=posted.optJSONArray("items")?:return false
+    val row=items.optJSONObject(0)?:return false
+    return posted.optString("id").isNotBlank()&&posted.optInt("revision")==2&&posted.optString("state")=="allocated"&&
+        posted.optLong("remainderMinor")==0L&&items.length()==1&&row.optString("invoiceId")==claim.invoiceId&&
+        row.optInt("invoiceRevision")==claim.invoiceRevision+1&&row.optLong("balanceMinor")==claim.balance-claim.input.getLong("amountMinor")
+}
+private fun nativeSimpleReceiptMatches(receipt:JSONObject,proof:NativePaymentProof):Boolean{
+    val intent=proof.claim.input
+    val expected=proof.posted.getJSONArray("items").getJSONObject(0)
+    val amount=intent.getLong("amountMinor")
+    val allocations=receipt.optJSONArray("allocations")?:return false
+    val active=(0 until allocations.length()).mapNotNull(allocations::optJSONObject).filter{it.isNull("reversedAt")}
+    return receipt.optString("scope")=="staff"&&receipt.optString("id")==proof.posted.optString("id")&&
+        receipt.optString("receiptNumber")==proof.posted.optString("receiptNumber")&&receipt.optInt("revision")==proof.posted.optInt("revision")&&
+        receipt.optString("state")=="allocated"&&receipt.optLong("remainderMinor",-1)==0L&&
+        receipt.optString("externalReceiptRef")==intent.getString("externalReceiptRef")&&receipt.optString("method")==intent.getString("method")&&
+        receipt.optString("receivedDate")==intent.getString("receivedDate")&&receipt.optString("currency")==intent.getString("currency")&&
+        receipt.optLong("activeMinor")==amount&&receipt.optLong("amountMinor")==amount&&receipt.optLong("appliedMinor")==amount&&
+        active.singleOrNull()?.let{entry->
+            entry.optString("id")==expected.optString("allocationId")&&entry.optString("invoiceId")==claimInvoiceId(proof)&&entry.optLong("amountMinor")==amount
+        }==true
+}
+private fun claimInvoiceId(proof:NativePaymentProof)=proof.claim.invoiceId
+
 @Composable
 internal fun RecordPayment(
     model: IdentityViewModel, invoiceId: String?, openReceipt: (String) -> Unit, openQueue: () -> Unit, close: () -> Unit,
 ) {
-    ActiveTask()
-    var pending by remember(invoiceId) { mutableStateOf(false) }
+    val actor=model.session?.actor?:return
+    var pending by remember(actor,invoiceId) { mutableStateOf(false) }
     var dirty by remember(invoiceId) { mutableStateOf(false) }
     var discard by remember(invoiceId) { mutableStateOf<(() -> Unit)?>(null) }
+    var paymentRefresh by remember(actor,invoiceId){mutableIntStateOf(0)}
+    ActiveTask(preventBack=pending)
     fun requestExit(action: () -> Unit) {
         if(pending)return
         if(dirty)discard=action else action()
     }
-    FinancePage(R.string.receipt_record, { requestExit(close) }) {
+    FinancePage(R.string.receipt_record,{requestExit(close)},backEnabled=!pending){
         if(invoiceId == null) TextButton(enabled = !pending, onClick = { requestExit(openQueue) }) { Text(stringResource(R.string.receipt_queue)) }
         var advanced by remember(invoiceId) { mutableStateOf(false) }
-        val options = academicRead("/finance/receipt-options", 0) { model.financeObject(it) }
-        AsyncSurface(options) { setup ->
-            if (invoiceId == null) PaymentForm(model,setup,null,openReceipt,pending,{pending=it},{dirty=it})
-            else {
-                val invoice = academicRead("/finance/invoices/$invoiceId", 0) { model.financeObject(it) }
-                AsyncSurface(invoice) { selected ->
-                    if(advanced) PaymentForm(model,setup,selected,openReceipt,pending,{pending=it},{dirty=it})
-                    else SimpleInvoicePayment(model,setup,selected,openReceipt,pending,{pending=it},{dirty=it}){requestExit{advanced=true}}
+        val options=scheduleRead("/finance/receipt-options",paymentRefresh,{path->NativeSelectedPayment(model.financeObject(path),paymentRefresh)},
+            retainConfirmed=true,retainedScope=actor)
+        val setupReady=(options as? AsyncState.Ready)?.content?.version==paymentRefresh
+        AsyncSurface(options,SkeletonShape.Settings){settings->
+            if(invoiceId==null)PaymentForm(model,settings.snapshot,null,openReceipt,pending,{pending=it},{dirty=it},
+                paymentCurrent=setupReady,accountCurrent={model.session?.actor==actor})
+            else{
+                val invoice=scheduleRead("/finance/invoices/${Uri.encode(invoiceId)}",paymentRefresh,{
+                    NativeSelectedPayment(model.financeObject(it),paymentRefresh)
+                },retainConfirmed=true,retainedScope=actor)
+                AsyncSurface(invoice,SkeletonShape.Detail){detail->
+                    val selected=detail.snapshot
+                    if(selected.optString("id")!=invoiceId)AsyncSurface<JSONObject>(AsyncState.Error({paymentRefresh++}),SkeletonShape.Detail){}
+                    else if(advanced)key(invoiceId){
+                        val paymentCurrent=setupReady&&(invoice as? AsyncState.Ready)?.content?.version==paymentRefresh&&model.session?.actor==actor
+                        PaymentForm(model,settings.snapshot,selected,openReceipt,pending,{pending=it},{dirty=it},paymentCurrent,{model.session?.actor==actor})
+                    }
+                    else key(invoiceId){
+                        val paymentCurrent=setupReady&&(invoice as? AsyncState.Ready)?.content?.version==paymentRefresh&&model.session?.actor==actor
+                        SimpleInvoicePayment(model,settings.snapshot,selected,openReceipt,pending,{pending=it},{dirty=it},
+                            paymentCurrent=paymentCurrent,accountCurrent={model.session?.actor==actor},reload={paymentRefresh++},
+                            openAdvanced={requestExit{advanced=true}})
+                    }
                 }
             }
         }
     }
+
     discard?.let { action ->
         // The separate Android dialog window must not override app language.
         val prompt=stringResource(R.string.publish_unsaved_changes)
         val confirm=stringResource(R.string.publish_discard_changes)
         val cancel=stringResource(R.string.cancel)
+        val safeFocus=remember{FocusRequester()}
+        LaunchedEffect(safeFocus){withFrameNanos{};runCatching{safeFocus.requestFocus()}}
         AlertDialog(
             onDismissRequest={discard=null},
             text={Text(prompt)},
@@ -85,162 +154,370 @@ internal fun RecordPayment(
                     action()
                 }
             }){Text(confirm)}},
-            dismissButton={TextButton(onClick={discard=null}){Text(cancel)}},
+            dismissButton={TextButton(modifier=Modifier.focusRequester(safeFocus),onClick={discard=null}){Text(cancel)}},
         )
     }
 }
 
 
 @Composable
-private fun SimpleInvoicePayment(model: IdentityViewModel, setup: JSONObject, initial: JSONObject, openReceipt: (String) -> Unit, pending: Boolean, onPending: (Boolean) -> Unit, onDirty: (Boolean) -> Unit, openAdvanced: () -> Unit) {
+private fun SimpleInvoicePayment(model:IdentityViewModel,setup:JSONObject,initial:JSONObject,openReceipt:(String)->Unit,pending:Boolean,
+    onPending:(Boolean)->Unit,onDirty:(Boolean)->Unit,paymentCurrent:Boolean,accountCurrent:()->Boolean,reload:()->Unit,openAdvanced:()->Unit){
     val currency=initial.getString("currency")
     val today=setup.getString("schoolDate")
     val outstanding=initial.getLong("balanceMinor")
-    val attempts=remember(initial.getString("id")){mutableMapOf<String,Pair<String,String>>()}
+    val invoiceId=initial.getString("id")
+    val activeRevision=initial.getInt("revision")
+    val activeRead by rememberUpdatedState(paymentCurrent)
     val initialMethod=if(setup.getBoolean("cashEnabled"))"cash" else "bank"
     val initialAmount=financePlainAmount(outstanding,currency)
-    var method by remember {mutableStateOf(initialMethod)}
-    var date by remember(today){mutableStateOf(today)}
-    var reference by remember {mutableStateOf("")}
-    val cashReference=remember(initial.getString("id")){"CASH-"+UUID.randomUUID()}
-    var amount by remember(initial.getString("id")){mutableStateOf(initialAmount)}
-    var result by remember(initial.getString("id")){mutableStateOf<JSONObject?>(null)}
-    val receipt=result
+    val attempts=remember(invoiceId){mutableMapOf<String,Pair<String,String>>()}
+    var baseline by remember(invoiceId){mutableIntStateOf(activeRevision)}
+    var method by remember{mutableStateOf(initialMethod)}
+    var date by remember{mutableStateOf(today)}
+    var reference by remember{mutableStateOf("")}
+    val cashReference=remember(invoiceId){"CASH-"+UUID.randomUUID()}
+    var amount by remember(invoiceId){mutableStateOf(initialAmount)}
+    var result by remember(invoiceId){mutableStateOf<JSONObject?>(null)}
+    var pendingProof by remember(invoiceId){mutableStateOf<NativePaymentProof?>(null)}
+    var freezeAttempt by remember(invoiceId){mutableStateOf<NativePaymentClaim?>(null)}
+    var ambiguous by remember(invoiceId){mutableStateOf(false)}
+    var reloadRequired by remember(invoiceId){mutableStateOf(false)}
+    var message by remember(invoiceId){mutableStateOf<Int?>(null)}
+    val confirmedReceiptFocus=remember{FocusRequester()}
     val unavailable=outstanding<=0L||initial.getString("state")=="cancelled"||currency!=setup.getString("currency")
-    SideEffect{onDirty(receipt==null&&!unavailable&&(amount!=initialAmount||date!=today||method!=initialMethod||reference.isNotEmpty()))}
+    val originalChanged=activeRevision!=baseline
+    val editing=!(pending||!paymentCurrent||freezeAttempt!=null||pendingProof!=null||ambiguous)
+    SideEffect{onDirty(result==null&&(pendingProof!=null||freezeAttempt!=null||ambiguous||!unavailable&&
+        (amount!=initialAmount||date!=today||method!=initialMethod||reference.isNotEmpty())))}
+    suspend fun verifyRecorded(proof:NativePaymentProof){
+        if(!accountCurrent())return
+        try{
+            val receipt=model.financeObject("/finance/receipts/${Uri.encode(proof.posted.getString("id"))}")
+            if(!accountCurrent())return
+            if(!nativeSimpleReceiptMatches(receipt,proof)){
+                pendingProof=null;freezeAttempt=null;ambiguous=true;message=R.string.receipt_proof_mismatch;return
+            }
+            pendingProof=null;freezeAttempt=null;message=null;result=proof.posted
+        }catch(cancelled:CancellationException){throw cancelled}
+        catch(_:Exception){if(accountCurrent()){pendingProof=proof;freezeAttempt=null;message=R.string.receipt_proof_retry_info}}
+    }
+    val receipt=result
     if(receipt!=null){
-        Text(stringResource(R.string.receipt_recorded))
-        val items=receipt.optJSONArray("items")
-        val item=(0 until (items?.length()?:0)).mapNotNull{items?.optJSONObject(it)}.firstOrNull{it.optString("invoiceId")==initial.getString("id")}
-        item?.let{
-            val balance=it.getLong("balanceMinor")
-            FinanceBalanceCard(stringResource(if(balance==0L)R.string.fee_paid else R.string.fee_partial),financeMoney(balance,currency))
+        LaunchedEffect(receipt){withFrameNanos{};runCatching{confirmedReceiptFocus.requestFocus()}}
+        Text(stringResource(R.string.receipt_recorded),Modifier.focusRequester(confirmedReceiptFocus).focusable().semantics{heading();liveRegion=LiveRegionMode.Polite})
+        val balance=receipt.getJSONArray("items").getJSONObject(0).getLong("balanceMinor")
+        FinanceBalanceCard(stringResource(if(balance==0L)R.string.fee_paid else R.string.fee_partial),financeMoney(balance,currency))
+        TextButton(onClick={if(accountCurrent())openReceipt(receipt.getString("id"))}){Text(stringResource(R.string.receipt_open))}
+        return
+    }
+    val awaiting=pendingProof
+    if(awaiting!=null||ambiguous){
+        message?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
+        if(awaiting!=null)Submit(!pending,R.string.receipt_proof_retry,success=null,onPendingChange=onPending){
+            verifyRecorded(awaiting)
         }
-        TextButton(onClick={openReceipt(receipt.getString("id"))}){Text(stringResource(R.string.receipt_open))}
         return
     }
-    if(unavailable){
-        Text(stringResource(R.string.receipt_simple_unavailable))
-        return
-    }
+    if(unavailable&&freezeAttempt==null){Text(stringResource(R.string.receipt_simple_unavailable));return}
     Text(receiptInvoiceLabel(initial))
     FinanceBalanceCard(stringResource(R.string.fee_balance),financeMoney(outstanding,currency))
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    OutlinedTextField(amount,{amount=it.take(24)},modifier=Modifier.fillMaxWidth(),
+    val minor=financeMinor(amount,currency,minOf(outstanding,20_000_000_000_000L))
+    OutlinedTextField(amount,{amount=it.take(24)},modifier=Modifier.fillMaxWidth(),enabled=editing,
         label={Text(stringResource(R.string.receipt_received_amount))},singleLine=true,shape=SchoolInputShape(),
+        isError=minor==null,supportingText=if(minor==null){{Text(stringResource(R.string.receipt_simple_invalid_amount))}}else null,
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal,imeAction=ImeAction.Done),
         keyboardActions=KeyboardActions(onDone={focus.clearFocus()}))
-    val minor=financeMinor(amount,currency,minOf(outstanding,20_000_000_000_000L))
-    if(minor==null||minor<=0L)Text(stringResource(R.string.receipt_simple_invalid_amount))
     if(setup.getBoolean("cashEnabled")){
         FlowRow {
-            FilterChip(method=="cash",{method="cash"},label={Text(stringResource(R.string.receipt_cash))})
-            FilterChip(method=="bank",{method="bank"},label={Text(stringResource(R.string.receipt_bank))})
+            FilterChip(method=="cash",{method="cash"},enabled=editing,label={Text(stringResource(R.string.receipt_cash))})
+            FilterChip(method=="bank",{method="bank"},enabled=editing,label={Text(stringResource(R.string.receipt_bank))})
         }
     }else Text(stringResource(R.string.receipt_bank))
+    LaunchedEffect(setup.getBoolean("cashEnabled"),pending,freezeAttempt){
+        if(!setup.getBoolean("cashEnabled")&&!pending&&freezeAttempt==null)method="bank"
+    }
     val ref=if(method=="cash")cashReference else reference.trim()
     val refValid=ref.isNotEmpty()&&ref.none{it.isISOControl()||Character.getType(it)==Character.FORMAT.toInt()}
-    if(method=="bank"){
-        Field(R.string.receipt_reference,reference){reference=it.take(160)}
-        if(!refValid)Text(stringResource(R.string.receipt_simple_invalid_reference))
-    }
-    Field(R.string.receipt_date,date){date=financeDigits(it).take(10)}
+    if(method=="bank")Field(R.string.receipt_reference,reference,editable=editing,
+        errorMessage=if(!refValid)stringResource(R.string.receipt_simple_invalid_reference) else null){reference=it.take(160)}
     val dateValid=validFinanceDate(date)&&date>="1900-01-01"&&date<=today
-    if(!dateValid)Text(stringResource(R.string.receipt_simple_invalid_date))
-    val ready=minor!=null&&minor>0L&&refValid&&dateValid
-    SchoolSubmit(ready,R.string.receipt_confirm_payment,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
-        // A confirmed touch must not return focus to the amount field and
-        // reopen the IME when the button becomes disabled during the write.
-        focus.clearFocus(force=true)
-        keyboard?.hide()
-        val input=JSONObject().put("externalReceiptRef",ref).put("receivedDate",date).put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
-            .put("allocations",JSONArray().put(JSONObject().put("invoiceId",initial.getString("id")).put("invoiceRevision",initial.getInt("revision")).put("amountMinor",minor)))
-        onPending(true)
-        try { result=model.schoolCommand(attempts,"/finance/receipts","POST",input) }
-        finally { onPending(false) }
+    val earliest=LocalDate.of(1900,1,1)
+    val latest=LocalDate.parse(today)
+    PolishDateField(R.string.receipt_date,date,initialMonth=latest,enabled=editing,clearable=false,adaptiveDialog=true,
+        allowedDate={it>=earliest&&it<=latest},errorMessage=if(!dateValid)stringResource(R.string.receipt_simple_invalid_date) else null){date=it}
+    message?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
+    if(freezeAttempt==null&&(reloadRequired||originalChanged)){
+        TextButton(enabled=!pending,onClick={
+            if(originalChanged&&paymentCurrent){baseline=activeRevision;reloadRequired=false;message=null}
+            else{reload();reloadRequired=false}
+        }){Text(stringResource(if(originalChanged)R.string.receipt_accept_updated_invoice else R.string.retry))}
     }
-    TextButton(enabled=!pending,onClick=openAdvanced){Text(stringResource(R.string.receipt_simple_advanced))}
+    val validForm=minor!=null&&minor>0L&&refValid&&dateValid&&(method!="cash"||setup.getBoolean("cashEnabled"))
+    val ready=!pending&&paymentCurrent&&(freezeAttempt!=null||!originalChanged&&!reloadRequired&&validForm&&!unavailable)
+    val actionLabel=if(freezeAttempt==null)R.string.receipt_confirm_payment else R.string.receipt_retry_same_payment
+    @Composable fun confirm(){
+        val exchange:suspend ()->Unit={
+            focus.clearFocus(force=true);keyboard?.hide()
+            if(accountCurrent()&&activeRead){
+                val claim=freezeAttempt?:NativePaymentClaim(JSONObject().put("externalReceiptRef",ref).put("receivedDate",date)
+                    .put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
+                    .put("allocations",JSONArray().put(JSONObject().put("invoiceId",invoiceId).put("invoiceRevision",initial.getInt("revision")).put("amountMinor",minor))),
+                    invoiceId,initial.getInt("revision"),outstanding)
+                onPending(true);message=null
+                try{
+                    val posted=model.schoolCommand(attempts,"/finance/receipts","POST",claim.input)
+                    if(accountCurrent()){
+                        if(!nativeSimplePostingMatches(posted,claim)){
+                            freezeAttempt=null;ambiguous=true;message=R.string.receipt_proof_mismatch
+                        }else{
+                            // Submit owns the coroutine. Keep this branch mounted until
+                            // the proof read completes; only a failed read opens retry.
+                            verifyRecorded(NativePaymentProof(posted,claim))
+                        }
+                    }
+                }catch(error:CancellationException){throw error}
+                catch(error:HttpFailure){
+                    if(accountCurrent()){
+                        if(error.status>=500||error.status in setOf(408,429)){freezeAttempt=claim;message=R.string.receipt_uncertain_info}
+                        else{freezeAttempt=null;reloadRequired=error.status==409;message=if(reloadRequired)R.string.conflict else R.string.fee_save_failed}
+                    }
+                }catch(_:Exception){if(accountCurrent()){freezeAttempt=claim;message=R.string.receipt_uncertain_info}}
+                finally{onPending(false)}
+            }
+        }
+        if(actionLabel==R.string.receipt_confirm_payment)Submit(ready,R.string.receipt_confirm_payment,success=null,
+            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onPendingChange=onPending,action=exchange)
+        else Submit(ready,actionLabel,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onPendingChange=onPending,action=exchange)
+    }
+    confirm()
+    if(freezeAttempt==null)TextButton(enabled=!pending,onClick=openAdvanced){Text(stringResource(R.string.receipt_simple_advanced))}
+}
+
+private data class NativeAdvancedAllocation(val invoiceId:String,val revision:Int,val originalBalance:Long,val allocated:Long,val label:String)
+private data class NativeAdvancedReview(val intent:JSONObject,val rows:List<NativeAdvancedAllocation>){
+    val assigned:Long get()=rows.sumOf{it.allocated}
+}
+private data class NativeAdvancedPaymentProof(val posted:JSONObject,val review:NativeAdvancedReview)
+
+private fun nativeAdvancedPostingMatches(posted:JSONObject,review:NativeAdvancedReview):Boolean{
+    val remainder=review.intent.getLong("amountMinor")-review.assigned
+    val items=posted.optJSONArray("items")?.let{list->(0 until list.length()).mapNotNull(list::optJSONObject)}?:return false
+    return posted.optString("id").isNotBlank()&&posted.optLong("remainderMinor",-1)==remainder&&
+        posted.optString("state")==(if(remainder>0)"needs_matching" else "allocated")
+        &&posted.optInt("revision")==(if(review.rows.isEmpty())1 else 2)
+        &&items.size==review.rows.size&&items.map{it.optString("invoiceId")}.toSet().size==items.size&&
+        items.map{it.optString("allocationId")}.toSet().size==items.size&&items.all{entry->
+            val expected=review.rows.firstOrNull{it.invoiceId==entry.optString("invoiceId")}
+            expected!=null&&entry.optString("allocationId").isNotBlank()&&entry.optInt("invoiceRevision")==expected.revision+1&&
+                entry.optLong("balanceMinor",-1)==expected.originalBalance-expected.allocated
+        }
+}
+private fun nativeAdvancedProofMatches(receipt:JSONObject,proof:NativeAdvancedPaymentProof):Boolean{
+    val posted=proof.posted
+    val intent=proof.review.intent
+    val amount=intent.getLong("amountMinor")
+    if(receipt.optString("scope")!="staff"||receipt.optString("id")!=posted.getString("id")||
+        receipt.optString("receiptNumber")!=posted.getString("receiptNumber")||receipt.optInt("revision")!=posted.getInt("revision")||
+        receipt.optString("state")!=posted.getString("state")||receipt.optLong("remainderMinor",-1)!=posted.getLong("remainderMinor")||
+        receipt.optString("externalReceiptRef")!=intent.getString("externalReceiptRef")||receipt.optString("method")!=intent.getString("method")||
+        receipt.optString("receivedDate")!=intent.getString("receivedDate")||receipt.optString("currency")!=intent.getString("currency")||
+        receipt.optLong("amountMinor")!=amount||receipt.optLong("activeMinor")!=amount||receipt.optLong("appliedMinor")!=proof.review.assigned)return false
+    val active=receipt.financeRows("allocations").filter{it.isNull("reversedAt")}
+    return active.size==proof.review.rows.size&&proof.review.rows.all{expected->
+        val allocation=posted.financeRows("items").firstOrNull{it.optString("invoiceId")==expected.invoiceId}?.optString("allocationId")
+        !allocation.isNullOrBlank()&&active.any{record->record.optString("id")==allocation&&record.optString("invoiceId")==expected.invoiceId&&
+            record.optLong("amountMinor")==expected.allocated}
+    }
 }
 
 @Composable
-private fun PaymentForm(model: IdentityViewModel, setup: JSONObject, initial: JSONObject?, openReceipt: (String) -> Unit, pending: Boolean, onPending: (Boolean) -> Unit, onDirty: (Boolean) -> Unit) {
+private fun PaymentForm(model:IdentityViewModel,setup:JSONObject,initial:JSONObject?,openReceipt:(String)->Unit,pending:Boolean,
+    onPending:(Boolean)->Unit,onDirty:(Boolean)->Unit,paymentCurrent:Boolean,accountCurrent:()->Boolean){
     val currency=setup.getString("currency")
+    val initialCurrency=remember{currency}
+    val activeRead by rememberUpdatedState(paymentCurrent&&currency==initialCurrency)
     val today=setup.getString("schoolDate")
-    val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
+    val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     val initialMethod=if(setup.getBoolean("cashEnabled"))"cash" else "bank"
-    val initialAmount=initial?.getLong("balanceMinor")?.takeIf{it>0L}?.let{financePlainAmount(it,currency)}?:""
-    var method by remember { mutableStateOf(initialMethod) }
-    var date by remember(today) { mutableStateOf(today) }
-    var reference by remember { mutableStateOf("") }
-    var cashReference by remember { mutableStateOf("CASH-"+UUID.randomUUID()) }
-    var rows by remember(initial) { mutableStateOf(initial?.takeIf{it.getLong("balanceMinor")>0L}?.let{listOf(it to financePlainAmount(it.getLong("balanceMinor"),currency))}?:emptyList()) }
-    var amount by remember(initial) { mutableStateOf(initialAmount) }
-    var amountEdited by remember(initial) { mutableStateOf(false) }
-    var verified by remember { mutableStateOf(false) }
-    var choose by remember { mutableStateOf(false) }
-    var payerAnchor by remember { mutableStateOf<String?>(null) }
-    var review by remember { mutableStateOf<JSONObject?>(null) }
-    var result by remember { mutableStateOf<JSONObject?>(null) }
-    fun updateRows(next: List<Pair<JSONObject,String>>) {
+    val initialAmount=initial?.takeIf{it.optString("currency")==currency&&it.optString("state")!="cancelled"}
+        ?.getLong("balanceMinor")?.takeIf{it>0L}?.let{financePlainAmount(it,currency)}?:""
+    var method by remember{mutableStateOf(initialMethod)}
+    var date by remember{mutableStateOf(today)}
+    var reference by remember{mutableStateOf("")}
+    var cashReference by remember{mutableStateOf("CASH-"+UUID.randomUUID())}
+    var rows by remember{mutableStateOf(if(initial!=null&&initialAmount.isNotBlank())listOf(initial to initialAmount) else emptyList())}
+    var amount by remember{mutableStateOf(initialAmount)}
+    var amountEdited by remember{mutableStateOf(false)}
+    var verified by remember{mutableStateOf(false)}
+    var choose by remember{mutableStateOf(false)}
+    var payerAnchor by remember{mutableStateOf<String?>(null)}
+    var reviewed by remember{mutableStateOf<NativeAdvancedReview?>(null)}
+    var frozenReview by remember{mutableStateOf<NativeAdvancedReview?>(null)}
+    var proofPending by remember{mutableStateOf<NativeAdvancedPaymentProof?>(null)}
+    var uncertain by remember{mutableStateOf(false)}
+    var needsRefresh by remember{mutableStateOf(false)}
+    var nativePaymentError by remember{mutableStateOf<Int?>(null)}
+    var result by remember{mutableStateOf<JSONObject?>(null)}
+    val advancedReceiptFocus=remember{FocusRequester()}
+    val reviewFocus=remember{FocusRequester()}
+    val min=LocalDate.of(1900,1,1)
+    val max=LocalDate.parse(today)
+    val currentAnchor=rows.firstOrNull()?.first?.getString("id")
+    fun updateRows(next:List<Pair<JSONObject,String>>){
         rows=next
         if(!amountEdited){
-            val values=next.map { financeMinor(it.second,currency,it.first.getLong("balanceMinor")) }
-            amount=if(next.isNotEmpty()&&values.all{it!=null}) financePlainAmount(values.filterNotNull().sum(),currency) else ""
+            val values=next.map{financeMinor(it.second,currency,minOf(it.first.getLong("balanceMinor"),20_000_000_000_000L))}
+            amount=if(next.isNotEmpty()&&values.all{it!=null})financePlainAmount(values.filterNotNull().sum(),currency) else ""
         }
     }
-    val prepared=review
+    val prepared=reviewed
     val initialAllocation=if(initialAmount.isEmpty())rows.isEmpty() else rows.size==1&&
         rows[0].first.getString("id")==initial?.getString("id")&&rows[0].second==initialAmount
-    SideEffect{onDirty(result==null&&(prepared!=null||amount!=initialAmount||date!=today||method!=initialMethod||
-        reference.isNotEmpty()||verified||!initialAllocation))}
-    result?.let { receipt ->
-        Text(isolate(receipt.getString("receiptNumber"))+" · "+stringResource(receiptStateLabel(receipt.getString("state"))))
-        TextButton(onClick={openReceipt(receipt.getString("id"))}) {Text(stringResource(R.string.receipt_open))}
+    SideEffect{onDirty(result==null&&(prepared!=null||frozenReview!=null||proofPending!=null||uncertain||
+        amount!=initialAmount||date!=today||method!=initialMethod||reference.isNotEmpty()||verified||!initialAllocation))}
+    LaunchedEffect(setup.getBoolean("cashEnabled"),pending,prepared){
+        if(!setup.getBoolean("cashEnabled")&&!pending&&prepared==null)method="bank"
+    }
+    LaunchedEffect(prepared){if(prepared!=null){withFrameNanos{};runCatching{reviewFocus.requestFocus()}}}
+    fun reset(){
+        result=null;reviewed=null;frozenReview=null;proofPending=null;reference="";payerAnchor=null;amount="";
+        cashReference="CASH-"+UUID.randomUUID();amountEdited=false;verified=false;rows=emptyList()
+    }
+    suspend fun verifyAdvancedReceipt(proof:NativeAdvancedPaymentProof){
+        if(!accountCurrent())return
+        try{
+            val actual=model.financeObject("/finance/receipts/${Uri.encode(proof.posted.getString("id"))}")
+            if(!accountCurrent())return
+            if(!nativeAdvancedProofMatches(actual,proof)){
+                proofPending=null;frozenReview=null;uncertain=true;nativePaymentError=R.string.receipt_proof_mismatch
+            }else{
+                proofPending=null;frozenReview=null;nativePaymentError=null;reviewed=null;result=proof.posted
+            }
+        }catch(error:CancellationException){throw error}
+        catch(_:Exception){if(accountCurrent()){proofPending=proof;frozenReview=null;nativePaymentError=R.string.receipt_proof_retry_info}}
+    }
+    suspend fun refreshAllocations(){
+        if(!accountCurrent()||!activeRead)return
+        val snapshot=rows
+        val updated=mutableListOf<Pair<JSONObject,String>>()
+        for((candidate,value) in snapshot){
+            val id=candidate.getString("id")
+            val fresh=model.financeObject("/finance/invoices/${Uri.encode(id)}")
+            if(!accountCurrent())return
+            check(fresh.optString("id")==id)
+            updated.add(fresh to value)
+        }
+        if(accountCurrent()){rows=updated;needsRefresh=false;nativePaymentError=null}
+    }
+    nativePaymentError?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
+    val confirmed=result
+    if(confirmed!=null){
+        LaunchedEffect(confirmed){withFrameNanos{};runCatching{advancedReceiptFocus.requestFocus()}}
+        Text(isolate(confirmed.getString("receiptNumber"))+" · "+stringResource(receiptStateLabel(confirmed.getString("state"))),
+            Modifier.focusRequester(advancedReceiptFocus).focusable().semantics{heading();liveRegion=LiveRegionMode.Polite})
+        TextButton(onClick={if(accountCurrent())openReceipt(confirmed.getString("id"))}){Text(stringResource(R.string.receipt_open))}
+        TextButton(onClick={reset()}){Text(stringResource(R.string.receipt_record))}
+        return
+    }
+    val proof=proofPending
+    if(proof!=null||uncertain){
+        if(proof!=null)Submit(!pending,R.string.receipt_proof_retry,success=null,onPendingChange=onPending){verifyAdvancedReceipt(proof)}
+        return
     }
     if(prepared!=null){
-        Text(stringResource(receiptMethodLabel(method))+" · "+isolate(date))
-        FinanceBalanceCard(stringResource(R.string.receipt_total),financeMoney(prepared.getLong("amountMinor"),currency))
-        for((invoice,value) in rows){Text(receiptInvoiceLabel(invoice));Text(isolate(value))}
-        TextButton(enabled=!pending,onClick={review=null}) {Text(stringResource(R.string.fee_edit))}
-        SchoolSubmit(true,R.string.receipt_confirm,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
-            onPending(true)
-            try {
-                result=model.schoolCommand(attempts,"/finance/receipts","POST",prepared)
-                review=null;reference="";cashReference="CASH-"+UUID.randomUUID();amount="";amountEdited=false;verified=false;rows=emptyList();payerAnchor=null
-            } finally { onPending(false) }
+        val review=frozenReview?:prepared
+        Text(stringResource(R.string.fee_preview),Modifier.focusRequester(reviewFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+        Text(stringResource(receiptMethodLabel(review.intent.getString("method")))+" · "+isolate(review.intent.getString("receivedDate")))
+        if(review.intent.getString("method")=="bank")Text(stringResource(R.string.receipt_reference)+" · "+isolate(review.intent.getString("externalReceiptRef")))
+        FinanceBalanceCard(stringResource(R.string.receipt_total),financeMoney(review.intent.getLong("amountMinor"),currency))
+        for(line in review.rows){Text(line.label);Text(financeMoney(line.allocated,currency))}
+        Text(stringResource(R.string.receipt_remainder)+" · "+financeMoney(review.intent.getLong("amountMinor")-review.assigned,currency))
+        TextButton(enabled=!pending&&frozenReview==null,onClick={reviewed=null}){Text(stringResource(R.string.fee_edit))}
+        val allowed=paymentCurrent&&currency==initialCurrency&&(frozenReview!=null||
+            review.intent.getString("receivedDate")<=today&&(review.intent.getString("method")!="cash"||setup.getBoolean("cashEnabled")))
+        Submit(allowed&&!pending,if(frozenReview==null)R.string.receipt_confirm else R.string.receipt_retry_same_payment,success=null,
+            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onPendingChange=onPending){
+            if(!accountCurrent()||!activeRead)return@Submit
+            onPending(true);nativePaymentError=null
+            try{
+                val posted=model.schoolCommand(attempts,"/finance/receipts","POST",review.intent)
+                if(!accountCurrent())return@Submit
+                if(!nativeAdvancedPostingMatches(posted,review)){
+                    frozenReview=null;uncertain=true;nativePaymentError=R.string.receipt_proof_mismatch
+                }else{
+                    // Keep the reviewing Submit mounted while verifying the posted receipt.
+                    verifyAdvancedReceipt(NativeAdvancedPaymentProof(posted,review))
+                }
+            }catch(error:CancellationException){throw error}
+            catch(error:HttpFailure){
+                if(accountCurrent()){
+                    if(error.status>=500||error.status in setOf(408,429)){frozenReview=review;nativePaymentError=R.string.receipt_uncertain_info}
+                    else{
+                        if(error.status==409){reviewed=null;needsRefresh=true;nativePaymentError=R.string.conflict}
+                        else nativePaymentError=R.string.fee_save_failed
+                    }
+                }
+            }catch(_:Exception){if(accountCurrent()){frozenReview=review;nativePaymentError=R.string.receipt_uncertain_info}}
+            finally{onPending(false)}
         }
         return
     }
-    Field(R.string.receipt_total,amount){amountEdited=true;amount=it.take(24)}
-    if(setup.getBoolean("cashEnabled")){
-        FlowRow {
-            FilterChip(method=="cash",{method="cash"},label={Text(stringResource(R.string.receipt_cash))})
-            FilterChip(method=="bank",{method="bank"},label={Text(stringResource(R.string.receipt_bank))})
-        }
+    val editable=!pending&&paymentCurrent&&initialCurrency==currency
+    if(needsRefresh)Submit(editable,R.string.retry,success=null,onPendingChange=onPending){refreshAllocations()}
+    FeeNumericField(R.string.receipt_total,amount,editable=editable,decimal=true){amountEdited=true;amount=it.take(24)}
+    if(setup.getBoolean("cashEnabled"))FlowRow{
+        FilterChip(method=="cash",{method="cash"},enabled=editable,label={Text(stringResource(R.string.receipt_cash))})
+        FilterChip(method=="bank",{method="bank"},enabled=editable,label={Text(stringResource(R.string.receipt_bank))})
     }else Text(stringResource(R.string.receipt_bank))
-    if(method=="bank")Field(R.string.receipt_reference,reference){reference=it.take(160)}
-    Field(R.string.receipt_date,date){date=financeDigits(it).take(10)}
-    for((index,row) in rows.withIndex()){
-        Text(receiptInvoiceLabel(row.first))
-        Field(R.string.receipt_allocation_amount,row.second){value->updateRows(rows.mapIndexed{i,r->if(i==index)r.first to value.take(24) else r})}
-        TextButton(onClick={updateRows(rows.filterIndexed{i,_->i!=index})}){Text(stringResource(R.string.fee_remove_line))}
+    if(method=="bank")Field(R.string.receipt_reference,reference,editable=editable){reference=it.take(160)}
+    PolishDateField(R.string.receipt_date,date,initialMonth=max,enabled=editable,clearable=false,adaptiveDialog=true,allowedDate={it>=min&&it<=max}){
+        date=it
     }
-    TextButton(onClick={val anchor=rows.firstOrNull()?.first?.getString("id");choose=payerAnchor!=anchor||!choose;payerAnchor=anchor}){Text(stringResource(R.string.receipt_optional_invoice))}
-    if(rows.isNotEmpty())TextButton(onClick={val id=rows.first().first.getString("id");choose=!choose||payerAnchor!=id;payerAnchor=id}){Text(stringResource(R.string.receipt_same_payer))}
-    if(choose)androidx.compose.runtime.key(payerAnchor){ReceiptInvoicePicker(model,currency,rows.map{it.first.getString("id")}.toSet(),payerAnchor = payerAnchor){ invoice->
-        updateRows(rows+(invoice to financePlainAmount(invoice.getLong("balanceMinor"),currency)))
-        choose=false
-    }}
-    FilterChip(verified,{verified=!verified},label={Text(stringResource(R.string.receipt_confirmed_external))})
-    val allocations=rows.map{(invoice,value)->financeMinor(value,currency,invoice.getLong("balanceMinor"))}
-    val minor=financeMinor(amount,currency,100_000_000_000_000)
+    for((index,row) in rows.withIndex())key(row.first.getString("id")){
+        FinanceDocumentGroup{
+            Text(receiptInvoiceLabel(row.first))
+            FeeNumericField(R.string.receipt_allocation_amount,row.second,editable=editable,decimal=true){value->
+                updateRows(rows.mapIndexed{i,existing->if(i==index)existing.first to value.take(24) else existing})
+            }
+            TextButton(enabled=editable,onClick={choose=false;updateRows(rows.filterIndexed{i,_->i!=index})}){Text(stringResource(R.string.fee_remove_line))}
+        }
+    }
+    TextButton(enabled=editable&&rows.size<100,onClick={choose=payerAnchor!=currentAnchor||!choose;payerAnchor=currentAnchor}){Text(stringResource(R.string.receipt_optional_invoice))}
+    if(rows.isNotEmpty())TextButton(enabled=editable&&rows.size<100,onClick={
+        val id=rows.first().first.getString("id");choose=!choose||payerAnchor!=id;payerAnchor=id
+    }){Text(stringResource(R.string.receipt_same_payer))}
+    if(choose&&payerAnchor==currentAnchor&&editable)key(payerAnchor){
+        ReceiptInvoicePicker(model,currency,rows.map{it.first.getString("id")}.toSet(),payerAnchor = payerAnchor){invoice->
+            val id=invoice.getString("id")
+            if(accountCurrent()&&payerAnchor==rows.firstOrNull()?.first?.getString("id")&&rows.none{it.first.getString("id")==id}&&rows.size<100&&
+                invoice.getString("currency")==currency&&invoice.optLong("balanceMinor")>0&&invoice.optString("state")!="cancelled"){
+                updateRows(rows+(invoice to financePlainAmount(invoice.getLong("balanceMinor"),currency)));choose=false
+            }
+        }
+    }
+    FilterChip(verified,{verified=!verified},enabled=editable,label={Text(stringResource(R.string.receipt_confirmed_external))})
+    val allocations=rows.map{(invoice,value)->financeMinor(value,currency,minOf(invoice.getLong("balanceMinor"),20_000_000_000_000L))}
+    val totalAssigned=allocations.filterNotNull().sum()
+    val minor=financeMinor(amount,currency,100_000_000_000_000L)
     val ref=if(method=="cash")cashReference else reference.trim()
-    val ready=minor!=null&&verified&&ref.isNotEmpty()&&ref.none{it.isISOControl()||Character.getType(it)==Character.FORMAT.toInt()}&&validFinanceDate(date)&&date>="1900-01-01"&&date<=today&&allocations.all{it!=null}&&allocations.filterNotNull().sum()<=minor
+    val dateValid=validFinanceDate(date)&&date>=min.toString()&&date<=today
+    val validRows=rows.size<=100&&rows.all{(invoice,_)->invoice.getString("currency")==currency&&invoice.optString("state")!="cancelled"}
+    val ready=editable&&!needsRefresh&&minor!=null&&verified&&(method!="cash"||setup.getBoolean("cashEnabled"))&&ref.isNotEmpty()&&
+        ref.none{it.isISOControl()||Character.getType(it)==Character.FORMAT.toInt()}&&dateValid&&validRows&&allocations.all{it!=null}&&totalAssigned<=minor
+    if(minor!=null&&totalAssigned>minor)Text(stringResource(R.string.receipt_simple_invalid_amount),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     SchoolButton(stringResource(R.string.fee_preview),enabled=ready,variant=SchoolButtonVariant.Primary,modifier=Modifier.fillMaxWidth(),onClick={
-        val input=JSONObject().put("externalReceiptRef",ref).put("receivedDate",date).put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
-        if(rows.isNotEmpty())input.put("allocations",JSONArray().apply{rows.forEachIndexed{i,row->put(JSONObject().put("invoiceId",row.first.getString("id")).put("invoiceRevision",row.first.getInt("revision")).put("amountMinor",allocations[i]))}})
-        review=input;result=null;choose=false
+        if(ready){
+            val input=JSONObject().put("externalReceiptRef",ref).put("receivedDate",date).put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
+            val exact=rows.mapIndexed{index,row->NativeAdvancedAllocation(row.first.getString("id"),row.first.getInt("revision"),
+                row.first.getLong("balanceMinor"),requireNotNull(allocations[index]),receiptInvoiceLabel(row.first))}
+            if(exact.isNotEmpty())input.put("allocations",JSONArray().apply{exact.forEach{row->
+                put(JSONObject().put("invoiceId",row.invoiceId).put("invoiceRevision",row.revision).put("amountMinor",row.allocated))
+            }})
+            reviewed=NativeAdvancedReview(input,exact);nativePaymentError=null;choose=false
+        }
     })
 }
 

@@ -21,6 +21,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -29,6 +30,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,13 +52,13 @@ import de.madrasty.app.R
 
 /** Flexible Material header: grows for long localized titles rather than clipping at large font scales. */
 @Composable
-internal fun PolishDetailHeader(title: Int, onBack: () -> Unit) {
+internal fun PolishDetailHeader(title: Int, onBack: () -> Unit, backEnabled:Boolean=true,backModifier:Modifier=Modifier) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SchoolButton(stringResource(R.string.back), onClick = onBack)
+        SchoolButton(stringResource(R.string.back), modifier=backModifier,onClick = onBack, enabled=backEnabled)
         Text(stringResource(title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     }
 }
@@ -89,25 +93,26 @@ internal fun PolishRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val interaction = if (selected == null) Modifier.clickable(role = Role.Button, onClick = onClick)
-        else Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+    val interaction = if (selected == null) Modifier.clickable(role = Role.Button, enabled=enabled, onClick = onClick)
+        else Modifier.selectable(selected = selected, role = Role.RadioButton, enabled=enabled, onClick = onClick)
     // Keep text, selection and click semantics on the same ListItem node.
     // Nesting a selectable Surface around ListItem creates two merging boundaries.
     val scheme = MaterialTheme.colorScheme
     val selectedContent = if (selected == true) scheme.onSecondaryContainer else scheme.onSurface
     val secondaryContent = if (selected == true) scheme.onSecondaryContainer else scheme.onSurfaceVariant
     ListItem(
-        headlineContent = { Text(title) },
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
         modifier = modifier.then(interaction).heightIn(min = if (subtitle == null) 56.dp else 72.dp),
-        supportingContent = subtitle?.let { { Text(it) } },
+        supportingContent = subtitle?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
         leadingContent = leading,
         trailingContent = if (selected == null) trailing else {
             {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     trailing?.invoke()
-                    RadioButton(selected = selected, onClick = null)
+                    RadioButton(selected = selected, onClick = null, enabled=enabled)
                 }
             }
         },
@@ -140,10 +145,23 @@ internal fun PolishScopeSelector(choices: List<ScopeOption>, selectedId: String?
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PolishModalSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun PolishModalSheet(onDismiss: () -> Unit, allowPartial:Boolean=false, dismissBlocked:Boolean=false,
+    expandEssentialOnOpen:Boolean=false,content: @Composable ColumnScope.() -> Unit) {
+    val blocked by rememberUpdatedState(dismissBlocked)
+    val state=rememberModalBottomSheetState(skipPartiallyExpanded = !allowPartial,
+        confirmValueChange = { value -> value != SheetValue.Hidden || !blocked })
+    // Material offers a partial anchor only when the sheet exceeds half of its available height.
+    // Settings considers all its actions essential: fit short content, otherwise expand once.
+    // Keep the native partial anchor available for subsequent intentional user gestures.
+    LaunchedEffect(state,expandEssentialOnOpen){
+        if(expandEssentialOnOpen){
+            snapshotFlow{state.currentValue}.first{it!=SheetValue.Hidden}
+            if(state.currentValue==SheetValue.PartiallyExpanded)state.expand()
+        }
+    }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = { if(!blocked)onDismiss() },
+        sheetState = state,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.background,
         content = content,
@@ -160,7 +178,7 @@ internal fun PolishScopeSheet(
 ) {
     val title = stringResource(R.string.choose)
     val close = stringResource(R.string.close)
-    PolishModalSheet(onDismiss) {
+    PolishModalSheet(onDismiss,allowPartial=true) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

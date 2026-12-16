@@ -74,8 +74,38 @@ test("UI-T04-04 class teacher assignment draft guards the real advanced assignme
     }
 
     await openAssignment();
-    await advanced.click();
-    await assertDestination();
+    // Exercise the real primary input for this adapter; the dirty sequence
+    // below separately locks the physical keyboard path.
+    let destinationRequests=0;
+    const observeDestination=(request:{url():string})=>{
+      const target=new URL(request.url());
+      if(target.origin===localOrigin&&target.pathname==="/de/school/more/assignments")destinationRequests++;
+    };
+    page.on("request",observeDestination);
+    await advanced.evaluate(anchor=>{
+      const hits:{event:string;onLink:boolean;trusted:boolean;prevented:boolean}[]=[];
+      Reflect.set(window,"__qaClassAdvancedInput",hits);
+      for(const type of ["pointerup","touchend","click"]){
+        document.addEventListener(type,event=>{
+          const onLink=event.composedPath().includes(anchor);
+          // Snapshot after React/Next and the class-level guard process the event.
+          requestAnimationFrame(()=>{
+            if(hits.length<8)hits.push({event:type,onLink,trusted:event.isTrusted,prevented:event.defaultPrevented});
+          });
+        },{capture:true,once:true});
+      }
+    });
+    try{
+      if(adapter==="web")await advanced.click();else await advanced.tap();
+      await assertDestination();
+    }catch(failure){
+      const input=await page.evaluate(()=>Reflect.get(window,"__qaClassAdvancedInput")??null).catch(()=>null);
+      console.warn("Clean advanced assignment link:",JSON.stringify({input,destinationRequests,
+        stillAtCaller:page.url()===caller,discardVisible:await dialog.isVisible().catch(()=>false)}));
+      throw failure;
+    }finally{
+      page.off("request",observeDestination);
+    }
     await expect(dialog).toHaveCount(0);
     await page.goBack();
     await openAssignment();

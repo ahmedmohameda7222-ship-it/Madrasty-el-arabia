@@ -131,9 +131,12 @@ test("UI-T09-09 actual Finance summary retains confirmed scope after refresh fai
     await expect(state).toHaveCount(0);
     expect(summaries).toHaveLength(2);
 
-    await activate(surface.getByText("Bericht filtern",{exact:true}));
+    await activate(surface.getByRole("button",{name:"Bericht filtern",exact:true}));
+    const filter=surface.getByRole("dialog",{name:"Bericht filtern",exact:true});
+    await expect(filter).toBeVisible();
     allowedStage=3;
-    await activate(surface.getByRole("button",{name:"Bericht anzeigen",exact:true}));
+    await activate(filter.getByRole("button",{name:"Bericht anzeigen",exact:true}));
+    await expect(filter).toBeHidden();
     await expect.poll(()=>summaries.length).toBe(3);
     await expect(confirmedAmount).toHaveText(stableText);
     await expect(confirmedAmount).toBeVisible();

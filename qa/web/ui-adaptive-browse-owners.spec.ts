@@ -87,7 +87,7 @@ if(active)test("UI-T03-07 signed Directory and Invoice keep their authorized sin
      await expect(shell).toHaveAttribute("data-persona","guardian");
      await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
      const pane=owner==="directory"?page.locator(".comms-directory"):page.locator('[data-finance-audience="guardian"]');
-     const detail=owner==="directory"?pane.locator(".auth-card"):pane.locator('[data-invoice-section="balance"]');
+     const detail=owner==="directory"?pane.locator(".comms-contact-detail"):pane.locator('[data-invoice-section="balance"]');
      const amount=owner==="invoice"?pane.locator('[data-invoice-section="positions"] dl > div').filter({hasText:locale==="ar"?line.titleAr:line.titleDe}).locator("dd > bdi"):null;
      const expectedAmount=new Intl.NumberFormat(locale==="ar"?"ar-EG":"de-DE",{style:"currency",currency:invoiceBefore.currency}).format(12.34);
      const exact=async()=>{

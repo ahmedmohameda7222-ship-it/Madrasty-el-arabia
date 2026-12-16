@@ -25,4 +25,10 @@
     <string name="invite_activated">مفعّلة</string>
     <string name="invite_any">الكل</string>
     <string name="invite_count">دعوات جديدة: %1$d · دعوات قائمة: %2$d</string>
+    <string name="invite_expires_at">تاريخ انتهاء الدعوة: %1$s</string>
+    <string name="invite_invalid_email">اكتب عنوان بريد صحيح.</string>
+    <string name="invite_reissued">تم إصدار دعوة جديدة.</string>
+    <string name="invite_selected_count">عدد المحددين: %1$d</string>
+    <string name="invite_reload_record">راجع بيانات الدعوة الحالية</string>
+    <string name="invite_reissued_to">تم إصدار دعوة جديدة لعنوان %1$s.</string>
 </resources>

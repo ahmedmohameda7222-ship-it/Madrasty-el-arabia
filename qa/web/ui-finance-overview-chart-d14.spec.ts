@@ -212,15 +212,20 @@ test("UI-T12-13 signed Admin FinanceOverview D14 common magnitude, meaningful mo
         const initialTrace=await settle(initialStart);
         const normal=await assertChart(expected(current,true),"no-preference");
         await capture("current");
-        const filter=page.locator("main details").filter({has:page.locator("summary").getByText(labels.filters,{exact:true})});
-        await filter.locator(":scope > summary").click();
+        const filter=page.getByRole("dialog",{name:labels.filters,exact:true});
+        const openFilter=page.getByRole("button",{name:labels.filters,exact:true});
         const field=filter.getByLabel(labels.month,{exact:true});
         const submit=filter.getByRole("button",{name:labels.submit,exact:true});
         const apply=async(month:string)=>{
+          // The approved filter sheet closes on Apply, even on quiet refresh.
+          await expect(openFilter).toBeVisible();
+          await openFilter.click();
+          await expect(filter).toBeVisible();
           await field.fill(month);
           await expect(field).toHaveValue(month);
           const request=respond(month),start=await checkpoint();
           await submit.click();
+          await expect(filter).toBeHidden();
           expect((await request).status()).toBe(200);
           await expect(page).toHaveURL(url=>url.searchParams.get("period")===month);
           await expect(summary).toBeVisible();

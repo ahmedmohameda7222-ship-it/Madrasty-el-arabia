@@ -38,7 +38,7 @@ async function checkTaskLanguageLayout(page:Page){
   expect(Math.min(geometry.width,geometry.height)).toBeGreaterThanOrEqual(44);
   expect(geometry.overflow).toBeLessThanOrEqual(1);
 }
-test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs across presentation language",async({page,context})=>{
+test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs across presentation language",async({page,context,browserName})=>{
   test.setTimeout(120_000);
   const school=schoolFixtures();
   try{
@@ -97,7 +97,32 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
       await imports.screenshot({path:"qa-artifacts/ui-after/import-draft-language-"+adapter+"-320.png",animations:"disabled"});
     }
     expect(writes).toBe(0);
-    await imports.goBack({waitUntil:"domcontentloaded"});
+    // The pinned WebKit can expose Navigation API yet skip the canceled
+    // same-document entry on a second Back. Use the actual localized Back
+    // control there; this witness does not certify browser-history traversal.
+    const canGuardHistory=browserName!=="webkit"&&await imports.evaluate(()=>
+      typeof (window as Window&{navigation?:{traverseTo?:unknown}}).navigation?.traverseTo==="function");
+    const back=imports.locator(".family-import .family-back");
+    const leave=imports.getByRole("dialog",{name:"تجاهل التعديلات غير المحفوظة؟",exact:true});
+    const importTaskUrl=imports.url();
+    const requestLeave=async()=>{
+      await back.focus();
+      if(canGuardHistory)await imports.evaluate(()=>history.back());
+      else await back.press("Enter");
+      await expect(leave).toBeVisible();
+      await expect(imports).toHaveURL(importTaskUrl);
+    };
+    await requestLeave();
+    await expect(leave.getByRole("button",{name:"متابعة التعديل",exact:true})).toBeFocused();
+    await leave.getByRole("button",{name:"متابعة التعديل",exact:true}).click();
+    await expect(leave).toBeHidden();
+    await expect(back).toBeFocused();
+    await expect(imports.locator(".family-file-name")).toHaveText(filename);
+    expect(await file.evaluate(el=>Array.from((el as HTMLInputElement).files??[]).map(f=>[f.name,f.size]))).toEqual([[filename,data.length]]);
+    expect(writes).toBe(0);
+    await requestLeave();
+    await leave.getByRole("button",{name:"تجاهل التعديلات",exact:true}).click();
+    await expect(leave).toBeHidden();
     await expect(imports).toHaveURL(/\/school\/students$/);
     await expect(imports.locator(".school-shell")).toHaveAttribute("data-persona","admin");
     expect(writes).toBe(0);

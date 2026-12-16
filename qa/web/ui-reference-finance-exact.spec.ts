@@ -84,7 +84,10 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
             const name=el.querySelector("span:first-child strong")!.getBoundingClientRect();
             const status=el.querySelector("[data-state]")!.getBoundingClientRect();
             const amount=el.querySelector("span:nth-child(2) strong")!.getBoundingClientRect();
-            return {statusBelowName:status.top>=name.bottom-1,nonoverlap:Math.max(name.right,status.right)<=amount.left+1,overflow:el.scrollWidth-el.clientWidth,height:el.getBoundingClientRect().height};
+            // The compact design gives the name a full-width top row.
+            // Overlapping inline coordinates are valid across separate rows.
+            const disjoint=(a:DOMRect,b:DOMRect)=>a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1;
+            return {statusBelowName:status.top>=name.bottom-1,nonoverlap:disjoint(name,amount)&&disjoint(status,amount),overflow:el.scrollWidth-el.clientWidth,height:el.getBoundingClientRect().height};
           });
           expect(geometry.statusBelowName).toBe(true);
           expect(geometry.nonoverlap).toBe(true);
@@ -102,13 +105,22 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
           const current=new URL(page.url()),caller=current.pathname+current.search;
           expect(current.searchParams.get("invoice")).toBe(partial.id);
           expect(current.searchParams.get("returnFinanceOverview")).toBe("1");
-          for(const [selector,path] of [[".account-profile-action","/de/account/profile"],[".notice-link","/de/school/more/notifications"]]){
-            const link=page.locator(".school-header "+selector);
+          const header=page.locator(".school-header");
+          for(const path of ["/de/account/profile","/de/school/more/notifications"]){
+            const profile=path==="/de/account/profile";
+            if(profile)await header.getByRole("button",{name:"Profil",exact:true}).click();
+            const link=profile?header.getByRole("dialog",{name:"Profil",exact:true}).getByRole("link",{name:"Profil",exact:true}):header.locator(".notice-link");
             await expect(link).toBeVisible();
             expect(new URL((await link.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(caller);
             await link.click();
             await expect(page).toHaveURL(url=>url.pathname===path,{timeout:30000});
-            await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+            if(profile){
+              // WR-002 hides tabs in Profile; the original owning tab returns with the invoice.
+              await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","account");
+              await expect(page.locator(".school-nav")).toHaveCount(0);
+            }else{
+              await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+            }
             const back=page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible");
             await expect(back).toHaveCount(1);
             await expect(back).toHaveAttribute("href",caller);
@@ -172,7 +184,11 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
         for(const state of ["Bezahlt","Storniert"]){
           await select("Status",state);
           await assertRows([]);
-          await expect(page.getByText("Hier erscheinen die Rechnungen Ihrer Kinder, sobald sie ausgestellt sind.",{exact:true})).toBeVisible();
+          // Issued invoices exist; Paid/Cancelled filters produce the
+          // filtered empty state, not the never-issued introductory state.
+          const empty=page.locator('[role="status"][data-async-state="filtered-empty"]');
+          await expect(empty).toBeVisible();
+          await expect(empty).toHaveText("Keine Treffer für diese Suche");
         }
         await select("Status","Alle");
         await assertRows([partial.id,open.id]);

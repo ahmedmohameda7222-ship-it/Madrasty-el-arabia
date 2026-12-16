@@ -4,6 +4,8 @@ import { localeSchema } from "@madrasty/contracts";
 import { z } from "zod";
 import { webSchoolSession } from "@/server/identity/web-session";
 import { mayUseMany, mayProvisionAdmin } from "@/server/access/capabilities";
+import { RouteReadFailure } from "@/ui/AsyncSurface";
+import { ApiError } from "@/server/http";
 import { StaffAssignments } from "@/features/school/StaffAssignments";
 import { StaffWorkspace } from "@/features/school/StaffWorkspace";
 import { StaffProvisionOnly } from "@/features/school/StaffProvisionOnly";
@@ -15,11 +17,15 @@ export default async function AssignmentPage({ params, searchParams }: {
   const locale = localeSchema.safeParse(route.locale);
   if (!locale.success) notFound();
   if (!session) redirect(`/${locale.data}/account/sign-in`);
-  const [office, academic, staffManagement] = await mayUseMany(session,["school.manage","academics.supervise","staff.invite"]);
+  const failure=(error:unknown)=><RouteReadFailure locale={locale.data} denied={error instanceof ApiError&&["unauthenticated","forbidden","not_found"].includes(error.code)}/>;
+  let office:boolean,academic:boolean,staffManagement:boolean;
+  try{[office,academic,staffManagement]=await mayUseMany(session,["school.manage","academics.supervise","staff.invite"]);}
+  catch(error){return failure(error);}
   if (!office && !academic && !staffManagement) notFound();
   // Invitation managers can provision a teacher, not manage assignments or school data.
   if (!office && !academic) return <StaffProvisionOnly locale={locale.data} />;
-  const canCreateAdmin = await mayProvisionAdmin(session);
+  let canCreateAdmin:boolean;
+  try{canCreateAdmin=await mayProvisionAdmin(session);}catch(error){return failure(error);}
   const classId = z.uuid().safeParse(query.class).data;
   const yearId = z.uuid().safeParse(query.year).data;
   if (query.advanced === "1" && classId)

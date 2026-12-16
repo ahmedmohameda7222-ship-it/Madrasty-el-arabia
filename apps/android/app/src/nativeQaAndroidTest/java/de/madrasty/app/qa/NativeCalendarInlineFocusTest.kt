@@ -223,8 +223,27 @@ class NativeCalendarInlineFocusTest {
                 monday.performScrollTo().assertIsDisplayed().performTouchInput{click()}
                 if(1 in authoritativeDays)monday.assertIsOff() else monday.assertIsOn()
                 assertAuthority()
-                phase="$lang-system-back"
+                phase="$lang-dirty-back-keep"
+                val focusedWeekdayBeforeDiscard=days.indices.firstOrNull{
+                    compose.onAllNodes(weekday(it) and isFocused()).fetchSemanticsNodes().size==1
+                }
                 backFromInlineCalendar()
+                val keep=clickable(label(R.string.publish_keep_editing))
+                val discard=clickable(label(R.string.publish_discard_changes))
+                resolve(keep).assertIsDisplayed().assertIsFocused()
+                compose.onAllNodes(isDialog()).assertCountEquals(1)
+                click(keep)
+                compose.onAllNodes(isDialog()).assertCountEquals(0)
+                compose.runOnIdle{assertEquals(WorkspacePage.Calendar,nav.page)}
+                focusedWeekdayBeforeDiscard?.let{resolve(weekday(it) and isFocused()).assertIsFocused().assertIsDisplayed()}
+                val retained=resolve(weekday(0)).performScrollTo().assertIsDisplayed()
+                if(1 in authoritativeDays)retained.assertIsOff() else retained.assertIsOn()
+                assertAuthority()
+
+                phase="$lang-dirty-visible-back-discard"
+                click(hasTestTag("calendar-screen-back"),scroll=true)
+                resolve(keep).assertIsDisplayed().assertIsFocused()
+                click(discard)
                 caller()
                 assertAuthority()
                 unchangedDirtyBack++

@@ -2,6 +2,14 @@ package de.madrasty.app.comms
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.withFrameNanos
+import de.madrasty.app.ui.SchoolButton
 import androidx.compose.ui.semantics.semantics
 import android.Manifest
 import android.content.Context
@@ -298,15 +306,20 @@ private fun cameraUri(context:Context,file:File):Uri=
     FileProvider.getUriForFile(context,"${context.packageName}.chat-camera",file)
 
 @Composable
-internal fun PrivateChatMedia(model:IdentityViewModel,path:String,kind:ChatMediaKind){
+internal fun PrivateChatMedia(model:IdentityViewModel,path:String,kind:ChatMediaKind,openerModifier:Modifier=Modifier){
     val actor=model.session?.actor?:return
     key(actor,path){
         val scope=rememberCoroutineScope()
         var opened by remember{mutableStateOf<ByteArray?>(null)}
         var busy by remember{mutableStateOf(false)}
         var failure by remember{mutableStateOf<Int?>(null)}
+        var restoreFocus by remember{mutableStateOf(false)}
+        val opener=remember{FocusRequester()}
+        val windowFocused=LocalWindowInfo.current.isWindowFocused
         val openLabel=stringResource(if(kind==ChatMediaKind.Photo)R.string.chat_media_open_photo else R.string.chat_media_open_voice)
-        TextButton(enabled=!busy&&opened==null,onClick={
+        SchoolButton(label=openLabel,enabled=!busy&&opened==null,busy=busy,reserveBusy=true,
+            busyLabel=stringResource(R.string.chat_media_preparing),
+            modifier=openerModifier.focusRequester(opener).focusProperties{canFocus=!busy&&opened==null},onClick={
             busy=true;failure=null
             scope.launch{
                 try{
@@ -318,10 +331,12 @@ internal fun PrivateChatMedia(model:IdentityViewModel,path:String,kind:ChatMedia
                 }catch(_:Exception){failure=R.string.chat_media_read_error}
                 finally{busy=false}
             }
-        },modifier=Modifier.heightIn(min=48.dp)){Text(openLabel)}
-        if(busy)Text(stringResource(R.string.chat_media_preparing))
+        })
+        LaunchedEffect(restoreFocus,windowFocused,busy,opened==null){
+            if(restoreFocus&&windowFocused&&!busy&&opened==null){withFrameNanos{};if(opener.requestFocus())restoreFocus=false}
+        }
         opened?.let{file->
-            val closeViewer={opened=null;failure=null}
+            val closeViewer={opened=null;failure=null;restoreFocus=true}
             val language=LocalConfiguration.current.locales[0].language
             Dialog(onDismissRequest=closeViewer,properties=DialogProperties(usePlatformDefaultWidth=false,securePolicy=SecureFlagPolicy.SecureOn)){
                 // The media viewer uses a separate window. Keep its controls in
@@ -341,7 +356,7 @@ internal fun PrivateChatMedia(model:IdentityViewModel,path:String,kind:ChatMedia
                 }
             }
         }
-        failure?.let{Text(stringResource(it))}
+        failure?.let{Text(stringResource(it),color=MaterialTheme.colorScheme.error,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
     }
 }
 

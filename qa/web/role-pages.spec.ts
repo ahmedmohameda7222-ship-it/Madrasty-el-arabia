@@ -104,7 +104,13 @@ test("first-run administration exposes school setup and keeps the route while sw
     await page.getByRole("button",{name:"لغة التطبيق",exact:true}).click();
     await page.locator(".app-settings-sheet").getByRole("button",{name:"Deutsch",exact:true}).click();
     await expect(page.locator("html")).toHaveAttribute("lang","de");
-    await page.locator(".app-settings-sheet").getByRole("button",{name:"Schließen",exact:true}).click();
+    const settingsSheet=page.locator("dialog.app-settings-sheet:modal");
+    await expect(settingsSheet).toHaveCount(1);
+    const closeSettings=settingsSheet.getByRole("button",{name:"Schließen",exact:true});
+    await expect(closeSettings).toHaveCount(1);
+    await expect(settingsSheet.locator(".native-sheet-handle")).toHaveAttribute("aria-hidden","true");
+    await closeSettings.click();
+    await expect(settingsSheet).toBeHidden();
     await expect(page).toHaveURL(/\/ar\/school\/more\/calendar$/);
   } finally {
     await school.close();

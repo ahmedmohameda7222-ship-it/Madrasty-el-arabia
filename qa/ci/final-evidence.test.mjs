@@ -131,3 +131,15 @@ test('Final qualifies the bounded Finance scenario only when all three real runt
   assert.match(cli,/completeCase:false/);
   assert.match(cli,/GITHUB_RUN_ID/);
 });
+
+test('PR #52 manual Full also runs the existing signed prefetch gate',async()=>{
+  const {parse}=await import('yaml');
+  const {readFileSync}=await import('node:fs');
+  const caller=parse(readFileSync('.github/workflows/ci-v3-final.yml','utf8')).jobs['prefetch-production'];
+  const producer=parse(readFileSync('.github/workflows/ci-v3-prefetch-diagnostic.yml','utf8')).jobs['signed-compact-prefetch'];
+  const manualPr52="(github.event_name == 'workflow_dispatch' && github.repository == 'ahmedmohameda7222-ship-it/Madrasty-el-arabia' && github.ref == 'refs/heads/qa/native-ui-v3-static-audit')";
+  assert.ok(caller.if.includes(manualPr52));
+  assert.ok(producer.if.includes('inputs.invoked_full == true && '+manualPr52));
+  assert.equal(caller.with.invoked_full,true);
+  assert.match(JSON.stringify(producer.steps),/QA_V3_COMPACT_PREFETCH_FULL/);
+});

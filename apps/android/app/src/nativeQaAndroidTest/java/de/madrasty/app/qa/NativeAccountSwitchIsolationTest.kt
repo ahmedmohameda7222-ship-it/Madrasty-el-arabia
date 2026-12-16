@@ -153,7 +153,7 @@ class NativeAccountSwitchIsolationTest {
             tap(tag("workspace-account-menu"))
             tap(tag("workspace-settings-open"))
             tap(tag("settings-sign-out"))
-            tap(tag("settings-sign-out-confirm").assertTextContains("Fortfahren"))
+            tap(tag("settings-sign-out-confirm").assertTextContains("Abmelden",substring=false))
         }
         try{
             compose.setContent{

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {gestureAxis,inboxReveal,recentGestureSamples,releaseHorizontal} from "../../apps/web/src/ui/NativeMotion.ts";
+import {gestureAxis,inboxReveal,recentGestureSamples,releaseHorizontal,sheetRelease} from "../../apps/web/src/ui/NativeMotion.ts";
 
 test("D10 leaves sub-threshold and ambiguous pointer intent unassigned",()=>{
   assert.equal(gestureAxis(9,0),undefined);
@@ -28,4 +28,22 @@ test("D10 measures genuine positive elapsed samples inside 80ms, with minimum di
   assert.equal(releaseHorizontal(-32,[{x:0,time:100},{x:-32,time:140}],64,32),true);
   assert.deepEqual(recentGestureSamples([{x:0,time:19},{x:10,time:20},{x:30,time:100}],{x:35,time:100}),
     [{x:10,time:20},{x:35,time:100}]);
+});
+
+
+test("D08 sheet advances at the quarter-height boundary and only one available detent",()=>{
+  assert.equal(sheetRelease("medium", -49, 200, [], true, true), "medium");
+  assert.equal(sheetRelease("medium", -50, 200, [], true, true), "expanded");
+  assert.equal(sheetRelease("expanded", 500, 300, [], true, true), "medium");
+  assert.equal(sheetRelease("medium", 50, 200, [], true, true), "dismiss");
+  assert.equal(sheetRelease("expanded", 75, 300, [], false, true), "dismiss");
+  assert.equal(sheetRelease("medium", -50, 200, [], true, false), "medium");
+});
+
+test("D08 sheet fling requires axial motion, >=800 velocity and >=10 displacement",()=>{
+  assert.equal(sheetRelease("expanded", 10, 300, [{x:0,time:100},{x:10,time:112.5}], true, true), "medium");
+  assert.equal(sheetRelease("expanded", 10, 300, [{x:0,time:100},{x:10,time:112.51}], true, true), "expanded");
+  assert.equal(sheetRelease("medium", -10, 300, [{x:0,time:100},{x:10,time:110}], true, true), "medium");
+  assert.equal(sheetRelease("medium", -9, 300, [{x:0,time:100},{x:-9,time:101}], true, true), "medium");
+  assert.equal(sheetRelease("medium", 0, 0, [], true, true), "medium");
 });

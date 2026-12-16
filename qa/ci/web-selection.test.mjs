@@ -366,13 +366,22 @@ test('role isolation explicitly locks all three browser profiles with one real r
   }
 });
 
-test('the explicit revoked child stays in existing safe recovery without changing the shared authorization helper',async()=>{
-  const {readFileSync}=await import('node:fs');
-  const code=readFileSync('apps/web/src/features/school/Families.tsx','utf8');
-  assert.match(code,/const explicitlyDenied=!!requested&&available.data!==undefined&&!available.data.some/);
-  assert.match(code,/useAuthorizedGuardianChild\(available.data, requested, !explicitlyDenied, true\)/);
-  assert.match(code,/if\(!available.data\?\.some\(child=>child.id===id\)\)return/);
-  assert.match(code,/guardianSelectionLocation\(current,id\)/);
+test('Children keeps explicit revocation in safe recovery and allows only confirmed sibling selection',()=>{
+  const source=readFileSync('apps/web/src/features/school/Families.tsx','utf8');
+  const owner=source.split('export function Children(')[1]?.split('function ChildDetail(')[0];
+  assert.ok(owner,'inspect the actual Children owner, not another family screen');
+  const code=owner.replace(/\s+/g,'');
+  for(const [fragment,obligation] of [
+    ['rawChild=search.get("child"),requested=recordId.safeParse(rawChild).data','validate the explicit URL child'],
+    ['constconfirmed=guardian&&!available.pending&&!available.error&&available.data!==undefined;','accept only the current confirmed guardian roster'],
+    ['constexplicitlyDenied=!!rawChild&&(!requested||confirmed&&!available.data?.some(child=>child.id===requested));','reject a malformed or confirmed missing explicit child'],
+    ['useAuthorizedGuardianChild(available.data,requested,confirmed&&!explicitlyDenied,false)','keep the shared helper inactive rather than silently selecting a sibling'],
+    ['constwarm=guardian&&!refused&&!explicitlyDenied?','do not render retained child content for an explicit denial'],
+    ['functionchooseAuthorizedChild(id:string){if(!confirmed||!available.data?.some(child=>child.id===id))return;','allow recovery only to a child on the refreshed authorized roster'],
+    ['consttarget=guardianSelectionLocation(live,id);if(target&&target!==live){scope.rememberChild(id);window.history.replaceState(null,"",target);}','explicit selection returns via the existing child URL owner'],
+    ['canAct={!!authorised&&ready}','retained content is not actionable'],
+    ['explicitlyDenied||foreign?{kind:"ready",content:<><AsyncSurfacelocale={locale}state={{kind:"forbidden"}}/>','keep the visible denial in the existing safe surface'],
+  ]) assert.ok(code.includes(fragment),obligation);
 });
 
 test('dirty editors cover the two previously unobserved Web adapters and the separate individual grade owner',async()=>{
@@ -1222,4 +1231,17 @@ test("Adaptive Staff uses three exact signed lanes without reopening other owner
     assert.equal(spec.requiredPngs.length,16);assert.equal(lane.trace,"off");
     assert.deepEqual(locks[row.lane],[digestWebSelection([['',row.project,spec.file,'UI-T03-07 actual signed Staff list/detail obeys measured adaptive pane constraints and retains selected draft']])]);
   }
+});
+
+test('Full uses verified X11 Inbox blur without requiring an unsupported duplicate tab-focus pilot',async()=>{
+  const {parse}=await import('yaml');
+  const select=parse(readFileSync('.github/workflows/ci-v3-web.yml','utf8')).jobs.matrix.steps.find(step=>step.id==='select');
+  const full=select.run.split('\n').find(line=>line.trimStart().startsWith('full)'));
+  const pilot=select.run.split('\n').find(line=>line.trimStart().startsWith('inbox-real-focus-pilot)'));
+  assert.ok(full?.includes('.lane!="inbox-real-focus-android"'));
+  assert.ok(!full.includes('.lane!="inbox-real-focus-android-x11"'));
+  assert.ok(pilot?.includes('.lane=="inbox-real-focus-android"'));
+  const [diagnostic]=getWebLane('inbox-real-focus-android').specs;
+  const [realWindow]=getWebLane('inbox-real-focus-android-x11').specs;
+  assert.deepEqual(realWindow,{...diagnostic,env:{...diagnostic.env,QA_V3_INBOX_OS_FOCUS:'1'}});
 });

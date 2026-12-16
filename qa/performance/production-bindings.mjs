@@ -1,3 +1,10 @@
+// Mirror the manual PR audit exception in both Full workflow callers.
+export function fullPrefetchRefAllowed(env){
+  return ["refs/heads/feat/native-ui-v3-implementation-2026-12-12","refs/heads/qa/native-ui-v3-acceptance-closure"].includes(env.GITHUB_REF)||
+    (env.GITHUB_EVENT_NAME==="workflow_dispatch"&&env.GITHUB_REPOSITORY==="ahmedmohameda7222-ship-it/Madrasty-el-arabia"&&
+      env.GITHUB_REF==="refs/heads/qa/native-ui-v3-static-audit");
+}
+
 export const productionOrigin="https://127.0.0.1:4301";
 const devOrigin="http://127.0.0.1:4300";
 const authOrigin="http://127.0.0.1:55421";

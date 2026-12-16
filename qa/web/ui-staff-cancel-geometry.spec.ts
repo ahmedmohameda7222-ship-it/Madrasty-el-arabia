@@ -62,6 +62,21 @@ test("UI-T02-02 authorized Staff creation Cancel measures and exits without writ
     const click={x:A.x+A.width/2,y:A.y+A.height-5};
     if(profile==="web")await page.mouse.click(click.x,click.y);
     else await page.touchscreen.tap(click.x,click.y);
+    // The dirty form's existing data-safety guard must appear, not be bypassed.
+    const discard=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+    const keep=discard.getByRole("button",{name:"Abbrechen",exact:true});
+    const confirm=discard.getByRole("button",{name:"Änderungen verwerfen",exact:true});
+    await expect(discard).toBeVisible();
+    await expect(keep).toBeFocused();
+    expect(writes).toEqual([]);
+    if(profile==="web")await keep.click();else await keep.tap();
+    await expect(discard).toBeHidden();
+    await expect(stage).toHaveValue("Synthetic Staff Cancel QA");
+    await expect(cancel).toBeFocused();
+    if(profile==="web")await cancel.click();else await cancel.tap();
+    await expect(discard).toBeVisible();
+    if(profile==="web")await confirm.click();else await confirm.tap();
+    await expect(discard).toBeHidden();
     await expect(region).toHaveCount(0);
     await expect(directory).toBeVisible();
     await expect(page).toHaveURL(/\/de\/school\/more\/assignments$/);

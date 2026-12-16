@@ -94,8 +94,8 @@ test("UI-T05-03 signed Gradebook bulk Save retains its exact draft and confirms 
     await fire(page.getByRole("button",{name:new RegExp(title)}));
     await expect(page).toHaveURL(url=>url.searchParams.get("work")===item.id);
     const caller=page.url();
-    const owner=page.locator(".teacher-gradebook > ul.group-list > li").filter({has:page.getByText(pupil.studentNumber,{exact:true})});
-    const other=page.locator(".teacher-gradebook > ul.group-list > li").filter({has:page.getByText(sibling.studentNumber,{exact:true})});
+    const owner=page.locator(".teacher-gradebook ul.group-list > li").filter({has:page.getByText(pupil.studentNumber,{exact:true})});
+    const other=page.locator(".teacher-gradebook ul.group-list > li").filter({has:page.getByText(sibling.studentNumber,{exact:true})});
     const rowScore=owner.locator(".teacher-gradebook-pupil p bdi").last();
     const oldScore="Noch keine Note erfasst",success="Bewertung gespeichert.",unavailable="Der Dienst ist vorübergehend nicht verfügbar.";
     const sheet=page.locator("section.teacher-gradebook");
