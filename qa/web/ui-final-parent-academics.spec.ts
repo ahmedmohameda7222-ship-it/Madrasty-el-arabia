@@ -268,12 +268,15 @@ for(const section of academicSections.filter(section=>!selectedSection||section=
       expect(new URL((await profile.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(caller);
       await profile.click();
       await expect(page).toHaveURL(url=>url.pathname==="/de/account/profile",{timeout:30000});
-      await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+      // WR-002: Profile is an account detail, not a tab destination.
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","account");
+      await expect(page.locator(".school-nav")).toHaveCount(0);
       const back=page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible");
       await expect(back).toHaveCount(1);
       await expect(back).toHaveAttribute("href",caller);
       await back.click();
       await expect(page).toHaveURL(new URL(caller,localOrigin).href,{timeout:30000});
+      await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
       await expect(attendance).toBeVisible({timeout:30000});
       await assertAttendance();
       await narrow(page);

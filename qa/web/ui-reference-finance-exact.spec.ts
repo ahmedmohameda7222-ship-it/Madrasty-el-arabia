@@ -114,7 +114,13 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
             expect(new URL((await link.getAttribute("href"))!,localOrigin).searchParams.get("returnTo")).toBe(caller);
             await link.click();
             await expect(page).toHaveURL(url=>url.pathname===path,{timeout:30000});
-            await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+            if(profile){
+              // WR-002 hides tabs in Profile; the original owning tab returns with the invoice.
+              await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","account");
+              await expect(page.locator(".school-nav")).toHaveCount(0);
+            }else{
+              await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
+            }
             const back=page.locator(".school-header-context .more-back-link:visible, .school-content > .more-back-link:visible, .shell-context-back .more-back-link:visible");
             await expect(back).toHaveCount(1);
             await expect(back).toHaveAttribute("href",caller);

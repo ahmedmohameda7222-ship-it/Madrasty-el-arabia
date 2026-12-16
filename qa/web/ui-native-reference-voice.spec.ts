@@ -291,7 +291,10 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
       await expect(recorder).toHaveAttribute("data-recording-state","paused");
       const player=recorder.locator("audio");
       await expect(player).toHaveCount(1);
-      const pcm=async()=>player.evaluate(async el=>{
+      const pcm=async()=>{
+        let deadline:ReturnType<typeof setTimeout>|undefined;
+        try{
+          return await Promise.race([player.evaluate(async el=>{
         const src=(el as HTMLAudioElement).src;
         // Bound browser body reads too: a locator timeout only bounds the wait
         // for its element, not a pending Promise inside evaluate().
@@ -300,22 +303,33 @@ test(heldUploadExpiry?"expired session hides active voice upload before release"
         const v=new DataView(await response.arrayBuffer());
         let nonzero=0;for(let i=44;i<v.byteLength;i+=2)if(v.getInt16(i,true)!==0)nonzero++;
         return {size:v.byteLength,nonzero,rate:v.getUint32(24,true),duration:v.getUint32(40,true)/v.getUint32(28,true)};
-      });
+          },undefined,{timeout:4000}),new Promise<never>((_,reject)=>{
+            deadline=setTimeout(()=>reject(new Error("Reading paused WAV exceeded the 5s host deadline")),5000);
+          })]);
+        }finally{if(deadline)clearTimeout(deadline);}
+      };
+      const phase=(name:string)=>console.info("VOICE_QA_PHASE "+name);
+      phase("first-paused");
       const first=await test.step("Read the first paused WAV",pcm);expect(first.rate).toBe(16000);expect(first.nonzero).toBeGreaterThan(0);expect(first.duration).toBeGreaterThan(0);
       await recorder.getByRole("button",{name:"Vorschau abspielen",exact:true}).click();
       await expect.poll(()=>player.evaluate(el=>(el as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
       await page.screenshot({path:info.outputPath("paused-preview.png")});
-      await recorder.getByRole("button",{name:"Fortsetzen",exact:true}).click();
+      phase("first-preview-played");
+      await recorder.getByRole("button",{name:"Fortsetzen",exact:true}).click({timeout:8000});
       await expect(recorder).toHaveAttribute("data-recording-state","recording");
       await expect(recorder.locator("audio")).toHaveCount(0);
+      phase("resumed");
       await page.waitForTimeout(1200);
-      await recorder.getByRole("button",{name:"Pause",exact:true}).click();
+      await recorder.getByRole("button",{name:"Pause",exact:true}).click({timeout:8000});
       await expect(recorder).toHaveAttribute("data-recording-state","paused");
+      phase("second-paused");
       await test.step("Verify the resumed WAV actually gained PCM",async()=>{
         await expect.poll(async()=>(await pcm()).duration,{message:"Second paused WAV must be readable and longer after resuming"}).toBeGreaterThan(first.duration);
       });
+      phase("second-pcm-longer");
       expect(titleHydrationWarnings,"Shell must not mutate a streamed heading before hydration").toBe(0);
-      await recorder.getByRole("button",{name:"Aufnahme verwerfen",exact:true}).click();
+      await recorder.getByRole("button",{name:"Aufnahme verwerfen",exact:true}).click({timeout:8000});
+      phase("discard-activated");
       await expect(mic).toBeEnabled();
       await expect(composer.locator("textarea")).toBeVisible();
       const assertReleased=async(count:number)=>{

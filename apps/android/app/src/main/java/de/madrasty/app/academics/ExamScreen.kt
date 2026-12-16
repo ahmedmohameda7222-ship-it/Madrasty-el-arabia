@@ -276,8 +276,11 @@ private fun ExamList(
     fun returnList(){
         selected=null;expectedOffering=null;creating=false;notice=null;returning=origin;origin=null
     }
-    DisposableEffect(id,creating){
-        val owns=id!=null||creating
+    // A read-only exam opened by a notice or report has no in-list opener.
+    // Back must unwind to that existing workspace caller, not to the exam list.
+    val directGuardianDetail=child!=null&&id!=null&&id==initial&&origin==null
+    DisposableEffect(id,creating,directGuardianDetail){
+        val owns=(id!=null&&!directGuardianDetail)||creating
         if(owns)latestBack{examDetailNestedBack.value?.invoke()?:returnList()}
         onDispose{if(owns)latestBack(null)}
     }
