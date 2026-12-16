@@ -19,6 +19,7 @@ import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncRegion,AsyncSurface } from "@/ui/AsyncSurface";
 import { ConfirmedAt } from "@/ui/RecordValues";
 import { useAcademicBack } from "@/ui/Shell";
+import { contextualBack } from "@/ui/contextual-back";
 import { AcademicPageItems,AcademicReadError,AcademicScopeValue,offeringText,scoreInput,useAcademicPage,
   loadAcademicGuardianChildren,useAcademicDraftExit,type AcademicDraftExitGate } from "./shared";
 import { ExamMarks } from "./ExamMarks";
@@ -173,6 +174,7 @@ function ExamList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
   locale:Locale;revision:number;initial?:string;child?:string;offering?:string;canPlan?:boolean;scopeReady:boolean;gate:RefObject<AcademicDraftExitGate|null>;
 }){
   const text=examCopy[locale],teacher=useAccountScope().persona==="teacher";
+  const route=useSearchParams();
   const [id,setId]=useState(initial),[examCreateScope,setExamCreateScope]=useState<string>(),[updated,setUpdated]=useState(0),[notice,setNotice]=useState("");
   const lastDirect=useRef(initial);
   useEffect(()=>{
@@ -226,7 +228,10 @@ function ExamList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
     const guard=gate.current;
     if(guard)guard.requestExit(exit,origin);else exit();
   }
-  const backInShell=useAcademicBack("exams",preserveExamBrowse,leaveExam);
+  // A guardian following a source from their report has no in-page exam opener
+  // to restore. Keep the existing shell report link rather than claiming Back.
+  const reportSourceOwnsBack=!!child&&!!initial&&id===initial&&route.get("returnReportChild")===child&&contextualBack({locale,child},route).kind==="report";
+  const backInShell=useAcademicBack("exams",preserveExamBrowse&&!reportSourceOwnsBack,leaveExam);
   const open:OpenExam=(item,origin,keyboard)=>{
     if(!scopeReady)return;
     capture(origin,keyboard);selectedFrom.current={id:item.id,offering:item.offeringId};setId(item.id);setNotice("");

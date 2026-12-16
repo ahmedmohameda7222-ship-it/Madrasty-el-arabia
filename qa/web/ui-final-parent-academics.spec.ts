@@ -242,6 +242,8 @@ for(const section of academicSections.filter(section=>!selectedSection||section=
       expect(examHref.searchParams.get("returnReportChild")).toBe(child);
       await examSource.click();
       await expect(page).toHaveURL(examHref.href,{timeout:30000});
+      // Verify the fully mounted detail, not the shell link before exam ownership settles.
+      await expect(page.locator("[data-exam-detail]").getByRole("heading",{level:2})).toBeVisible({timeout:30000});
       const reportBack=page.locator('a.more-back-link:visible').filter({hasText:/Lernbericht|Bericht/});
       await expect(reportBack).toHaveAttribute("href",`/de/school/more/reports?child=${child}&yearId=${year.id}`);
       await reportBack.click();
@@ -297,8 +299,10 @@ for(const locale of (["de","ar"] as const).filter(locale=>!selectedLocale||local
         await expect(row).toBeVisible({timeout:30000});
         await expect(row).toContainText(locale==="de"?evaluation!.subjectNameDe:evaluation!.subjectNameAr);
         await expect(row).not.toContainText(evaluation!.studentName);
-        await expect(page.locator(".reference-assessment-section").filter({has:row}).locator("h2")).not.toContainText(evaluation!.periodStart);
-        await expect(page.locator(".reference-assessment-section").filter({has:row}).locator("h2")).toContainText(date(evaluation!.periodEnd));
+        const periodHeading=page.locator(".reference-assessment-section").filter({has:row}).getByRole("heading",{level:3});
+        await expect(periodHeading).toBeVisible();
+        await expect(periodHeading).not.toContainText(evaluation!.periodStart);
+        await expect(periodHeading).toContainText(date(evaluation!.periodEnd));
         await expect(page.locator(".school-nav [aria-current=page]")).toHaveCount(1);
         expect(await page.locator(".school-content").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
         await page.screenshot({path:info.outputPath("evaluations-"+locale+"-dark-320.png"),animations:"disabled"});

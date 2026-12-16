@@ -84,7 +84,10 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
             const name=el.querySelector("span:first-child strong")!.getBoundingClientRect();
             const status=el.querySelector("[data-state]")!.getBoundingClientRect();
             const amount=el.querySelector("span:nth-child(2) strong")!.getBoundingClientRect();
-            return {statusBelowName:status.top>=name.bottom-1,nonoverlap:Math.max(name.right,status.right)<=amount.left+1,overflow:el.scrollWidth-el.clientWidth,height:el.getBoundingClientRect().height};
+            // The compact design gives the name a full-width top row.
+            // Overlapping inline coordinates are valid across separate rows.
+            const disjoint=(a:DOMRect,b:DOMRect)=>a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1;
+            return {statusBelowName:status.top>=name.bottom-1,nonoverlap:disjoint(name,amount)&&disjoint(status,amount),overflow:el.scrollWidth-el.clientWidth,height:el.getBoundingClientRect().height};
           });
           expect(geometry.statusBelowName).toBe(true);
           expect(geometry.nonoverlap).toBe(true);
