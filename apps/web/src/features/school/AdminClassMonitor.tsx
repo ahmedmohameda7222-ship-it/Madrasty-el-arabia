@@ -18,6 +18,24 @@ import styles from "./AdminClassMonitor.module.css";
 
 type Section="students"|"attendance"|"exams"|"homework"|"activities"|"evaluations"|"teaching";
 const sections:Section[]=["students","attendance","exams","homework","activities","evaluations","teaching"];
+function monitorClearAttendanceDate(current:URLSearchParams,panel?:string){
+  const next=new URLSearchParams(current);
+  next.delete("date");
+  if(panel)next.set("panel",panel);
+  return next;
+}
+
+function monitorUserHistoryState(current:unknown){
+  if(!current||typeof current!=="object"||Array.isArray(current))return null;
+  const state={...current} as Record<string,unknown>;
+  // Passing the existing internal markers bypasses Next's user-history URL update.
+  // Let the router reattach its own current tree without discarding app state.
+  delete state.__NA;
+  delete state._N;
+  delete state.__PRIVATE_NEXTJS_INTERNALS_TREE;
+  return state;
+}
+
 const readMonitorPanel=(value:string|null)=>sections.find(panel=>panel===value);
 const yearsSchema=yearSchema.array(),classesSchema=adminMonitorClass.array();
 const monitorId=z.uuid();
@@ -395,10 +413,14 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
   const state=fromList?{monitorListClass:schoolClass}:student?{monitorPupil:student}:null;
   window.history.pushState(state,"",window.location.pathname+(params.size?"?"+params:""));
  }
+ function replaceMonitorQuery(params:URLSearchParams){
+  const {pathname,hash}=window.location;
+  window.history.replaceState(monitorUserHistoryState(window.history.state),"",pathname+(params.size?"?"+params:"")+hash);
+ }
  function changeMonitorSection(value:Section){
   const params=new URLSearchParams(window.location.search);
   params.set("panel",value);setSection(value);
-  window.history.replaceState(window.history.state,"",window.location.pathname+"?"+params);
+  replaceMonitorQuery(params);
  }
  function openMonitorStudent(id:string,anchor:string){
   if(!classIsCurrent||!classReport)return;
@@ -452,8 +474,7 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
   window.history.replaceState(null,"",window.location.pathname+(params.size?"?"+params:""));
  }
  function clearAttendanceDate(){
-  const params=new URLSearchParams(window.location.search);params.delete("date");
-  window.history.replaceState(window.history.state,"",window.location.pathname+(params.size?"?"+params:""));
+  replaceMonitorQuery(monitorClearAttendanceDate(new URLSearchParams(window.location.search),classId?section:undefined));
  }
  const visible=useMemo(()=>selectedClassList?.filter(row=>{
   const text=[row.code,row.nameAr,row.nameDe,row.teacherName??""].join(" ").toLocaleLowerCase(locale);

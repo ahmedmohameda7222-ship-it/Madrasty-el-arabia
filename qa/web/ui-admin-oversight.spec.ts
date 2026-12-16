@@ -163,8 +163,10 @@ test("Administrator attendance shortcut keeps its day through class selection, r
   await page.getByRole("button",{name:new RegExp(apple.code)}).click();
   await expect(section.locator("article").filter({hasText:dateLabel(day)})).toHaveCount(2);
   await section.getByRole("button",{name:"Alle Tage"}).click();
+  await expect(page).toHaveURL(url=>!url.searchParams.has("date")&&url.searchParams.get("class")===apple.id&&url.searchParams.get("panel")==="attendance");
+  await expect(section.getByRole("button",{name:"Alle Tage"})).toHaveCount(0);
+  await expect(section.locator("article").filter({hasText:dateLabel(day)})).toHaveCount(2);
   await expect(section.locator("article").filter({hasText:dateLabel(otherDay)})).toHaveCount(2);
-  await expect(page).toHaveURL(url=>!url.searchParams.has("date")&&url.searchParams.get("class")===apple.id);
  }finally{await school.close();}
 });
 
