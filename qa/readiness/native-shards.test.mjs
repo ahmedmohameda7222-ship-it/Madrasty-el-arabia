@@ -124,7 +124,7 @@ test("native calendar Back and broadcast use the current focused Android window,
  assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*click\("Zurück"\)/);
  const systemBack=calendar.split('phase="wait for focused window and IME"')[1]?.split('try{waitForText')[0];
  assert.ok(systemBack);
- assert.match(systemBack,/awaitFocusedImeHidden\(\)[\s\S]*val restoredBack=hasClickAction\(\) and hasText\("Zurück",substring=false\) and isFocused\(\)[\s\S]*onAllNodes\(restoredBack\)\.fetchSemanticsNodes\(\)\.size==1[\s\S]*onNode\(restoredBack\)\.assertIsDisplayed\(\)[\s\S]*assertFalse\(focusedImeVisible\(\)\)[\s\S]*instrumentation\.sendKeyDownUpSync\(android\.view\.KeyEvent\.KEYCODE_BACK\)/);
+ assert.match(systemBack,/awaitFocusedImeHidden\(\)[\s\S]*field\("Titel"\)\.assertIsNotFocused\(\)[\s\S]*onNode\(hasClickAction\(\) and hasText\("Zurück",substring=false\)\)\.assertIsDisplayed\(\)[\s\S]*assertFalse\(focusedImeVisible\(\)\)[\s\S]*instrumentation\.sendKeyDownUpSync\(android\.view\.KeyEvent\.KEYCODE_BACK\)/);
  assert.match(calendar,/waitForText\("Ungespeicherte Änderungen verwerfen\?"\)/);
  assert.match(broadcast,/awaitFocusedImeHidden\(\)/);
  assert.doesNotMatch(calendar,/contentView\.hasWindowFocus/);

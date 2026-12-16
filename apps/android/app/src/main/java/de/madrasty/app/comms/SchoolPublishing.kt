@@ -3,6 +3,7 @@ package de.madrasty.app.comms
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
@@ -948,11 +949,17 @@ private fun PublicationEditor(
     }
     fun snapshot()=PublicationDraftSnapshot(classKey,original,ar.title,ar.body,de.title,de.body,allDay,hasEnd,startDate,startTime,endDate,endTime,reminderEnabled)
     val exitGuard=remember{PublicationDraftExit(snapshot())}
+    val draftFocus=LocalFocusManager.current
+    fun showDiscard(){
+        keyboard?.hide()
+        draftFocus.clearFocus()
+        confirmDiscard=true
+    }
     val requestExit=rememberUpdatedState<()->Unit>({
         if(busy)Unit
         else when(exitGuard.request(snapshot(),busy)){
             PublicationExit.Stay->Unit
-            PublicationExit.ConfirmDiscard->confirmDiscard=true
+            PublicationExit.ConfirmDiscard->showDiscard()
             PublicationExit.Leave->dismiss(saved!=null)
         }
     })
@@ -965,7 +972,7 @@ private fun PublicationEditor(
             PublicationExit.ConfirmDiscard->{
                 externalCreateExit?.cancel?.invoke()
                 externalCreateExit=PendingPublicationCreateExit(proceed,cancel)
-                confirmDiscard=true
+                showDiscard()
             }
             PublicationExit.Leave->{dismiss(saved!=null);proceed()}
         }

@@ -5288,13 +5288,14 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
                 phase="wait for focused window and IME"
                 awaitFocusedImeHidden()
-                phase="wait for draft Back focus after modal close"
-                val restoredBack=hasClickAction() and hasText("Zurück",substring=false) and isFocused()
-                compose.waitUntil(15_000){compose.onAllNodes(restoredBack).fetchSemanticsNodes().size==1}
-                compose.onNode(restoredBack).assertIsDisplayed()
+                // Touch mode need not give the Back button keyboard focus,
+                // but the original text editor must no longer own text input.
+                phase="check draft released text input after modal close"
+                field("Titel").assertIsNotFocused()
+                compose.onNode(hasClickAction() and hasText("Zurück",substring=false)).assertIsDisplayed()
                 phase="system Back draft guard"
                 assertFalse(focusedImeVisible())
-                // Inject one actual Android Back after the editor regained focus.
+                // Inject one actual Android Back after the editor window regained focus.
                 // Never invoke the dispatcher or toolbar as a substitute.
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 try{waitForText("Ungespeicherte Änderungen verwerfen?")}
@@ -6484,7 +6485,7 @@ class AuthenticatedJourneyTest {
             fill("Position auf Arabisch",lineAr)
             fill("Position auf Deutsch",lineDe)
             fill("Betrag","45.00")
-            if(reviewEditOnly){
+            run{
                 var previewBoundary="fields"
                 try{
                     dueChooser.assertTextContains(dueDisplay)
@@ -6514,13 +6515,10 @@ class AuthenticatedJourneyTest {
                     previewBoundary="ready"
                     waitForText("Bereit zur Ausstellung")
                 }catch(problem:Throwable){
-                    android.util.Log.e("MadrastyNativeQA","Native revised invoice first preview boundary: $previewBoundary")
-                    runCatching{captureProfile("finance-custom-review-edit-first-preview-diagnostic",fullWindow=true)}
+                    android.util.Log.e("MadrastyNativeQA","Native invoice first preview boundary: $previewBoundary; reviewEditOnly=$reviewEditOnly")
+                    runCatching{captureProfile("finance-custom-first-preview-diagnostic",fullWindow=true)}
                     throw problem
                 }
-            }else{
-                click("Vorschau")
-                waitForText("Bereit zur Ausstellung")
             }
             if(reviewEditOnly){
                 fun visible(match:SemanticsMatcher):SemanticsNodeInteraction{

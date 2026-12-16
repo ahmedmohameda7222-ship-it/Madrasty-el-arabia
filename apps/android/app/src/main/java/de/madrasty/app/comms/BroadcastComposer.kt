@@ -349,11 +349,18 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
     var key by draft::key
     var busy by draft::busy
     var error by draft::error
-    val reviewScopeValid=review?.let{it.kind in options.kinds&&(it.kind!=BroadcastAudience.ClassGuardians||options.classes.any{row->row.id==it.classId})}==true
+    val scopedReview=review
+    val reviewScopeValid=scopedReview?.let{it.kind in options.kinds&&(it.kind!=BroadcastAudience.ClassGuardians||options.classes.any{row->row.id==it.classId})}==true
     val previewFocus=remember{FocusRequester()};val receiptFocus=remember{FocusRequester()};val errorFocus=remember{FocusRequester()};val audienceFocus=remember{FocusRequester()};val bodyFocus=remember{FocusRequester()}
     var focusTarget by remember{mutableStateOf<String?>(null)}
     val windowFocused=LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(reviewScopeValid,review,busy){if(review!=null&&!reviewScopeValid&&!busy){review=null;key=null;error=R.string.broadcast_stale;focusTarget="error"}}
+    LaunchedEffect(reviewScopeValid,scopedReview,busy){
+        // Apply the option decision only to the same review it evaluated.
+        // A queued effect from before the response must not erase a fresh preview.
+        if(scopedReview!=null&&!reviewScopeValid&&!draft.busy&&draft.review===scopedReview){
+            review=null;key=null;error=R.string.broadcast_stale;focusTarget="error"
+        }
+    }
     LaunchedEffect(focusTarget,windowFocused,busy){
         if(focusTarget!=null&&windowFocused&&!busy){withFrameNanos{};val requester=when(focusTarget){"preview"->previewFocus;"receipt"->receiptFocus;"audience"->audienceFocus;"body"->bodyFocus;else->errorFocus};if(runCatching{requester.requestFocus()}.getOrDefault(false))focusTarget=null}
     }
