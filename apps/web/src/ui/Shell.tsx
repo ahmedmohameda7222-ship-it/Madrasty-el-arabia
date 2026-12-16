@@ -2,6 +2,7 @@
 
 import {compactPillStep,nativeMotionVars,titleCollapseProgress} from "./NativeMotion";
 import {NativeOverlay} from "./NativeOverlays";
+import {trackChatViewport} from "./chat-viewport";
 import {ScreenModeProvider, useScreenMode} from "./ScreenMode";
 import Image from "next/image";
 import Link from "next/link";
@@ -80,7 +81,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
           : <AppSettingsSheet locale={locale}>{notificationSettings}</AppSettingsSheet>)}
       </div>
       {!taskMode && accountMenu && profileHref && <NativeOverlay open={accountOpen&&!partitionHidden&&!taskMode} onDismiss={closeAccount} trigger={trigger}
-        sheet={{blocked:false}} className="scope-sheet app-settings-sheet account-actions" aria-label={profileLabel}>
+        sheet={{blocked:false}} animatePresence className="scope-sheet app-settings-sheet account-actions" aria-label={profileLabel}>
         <div className="sheet-header">
           <button type="button" className="plain-button" data-sheet-close aria-keyshortcuts="ArrowUp ArrowDown" onClick={closeAccount}>{text.close}</button>
         </div>
@@ -347,9 +348,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   useLayoutEffect(()=>{
     const node=shell.current,viewport=window.visualViewport;
     if(!chatViewport||!node||!viewport)return;
-    const resize=()=>{if(viewport.scale===1)node.style.setProperty("--chat-viewport-height",`${Math.round(viewport.height)}px`);else node.style.removeProperty("--chat-viewport-height");};
-    resize();viewport.addEventListener("resize",resize);
-    return ()=>{viewport.removeEventListener("resize",resize);node.style.removeProperty("--chat-viewport-height");};
+    return trackChatViewport(node.style,viewport);
   },[chatViewport]);
   const showMoreBack = pathname.startsWith(`${root}/more/`) ||
     pathname === `/${locale}/directory` || pathname === `/${locale}/account/preferences`;

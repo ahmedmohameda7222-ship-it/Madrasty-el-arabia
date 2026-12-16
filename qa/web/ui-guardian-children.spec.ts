@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin, performanceProduction } from "../support/target";
@@ -34,6 +34,19 @@ test("linked guardian child is explicit on first visit and switch updates the su
         await page.goto(localOrigin+"/ar/school/children");
         if(device.adapter)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",device.adapter);
         await expect(page.locator("html")).toHaveAttribute("dir","rtl");
+        const tapOrClick=(control:Locator)=>device.adapter==="ios"?control.tap():control.click();
+        async function choose(control:Locator){
+          if(device.adapter==="ios"){
+            await expect(page.locator('.guardian-child-options .guardian-child-choice[aria-pressed="true"]')).toBeFocused();
+            // A touch sequence can move focus away before Safari emits click.
+            // Re-create that order, then use a real touch to activate the row.
+            await control.evaluate(option=>{
+              option.dispatchEvent(new PointerEvent("pointerdown",{pointerType:"touch",bubbles:true}));
+              document.getElementById("school-content")?.focus({preventScroll:true});
+            });
+          }
+          await tapOrClick(control);
+        }
         const heading=page.locator(".school-content .auth-card h2 bdi").first();
         await expect(heading).toBeVisible({timeout:30_000});
         const children=(await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"})).payload.data as {id:string;displayName:string;studentNumber:string}[];
@@ -52,7 +65,7 @@ test("linked guardian child is explicit on first visit and switch updates the su
         let capturePending=true;
         for(const child of [other,first!,other]){
           await expect(heading).not.toHaveText(child.displayName);
-          await page.locator(".guardian-child-trigger").click();
+          await tapOrClick(page.locator(".guardian-child-trigger"));
           const rows=page.locator(".guardian-child-options .guardian-child-choice");
           await expect(rows).toHaveCount(2);
           await expect(rows.filter({hasText:first!.displayName})).toHaveCount(1);
@@ -66,11 +79,11 @@ test("linked guardian child is explicit on first visit and switch updates the su
           expect(Math.min(...rowHeights),"every selectable guardian scope row meets the frozen web minimum").toBeGreaterThanOrEqual(52);
           const row=rows.filter({hasText:child.displayName});
           await expect(row).toHaveAttribute("aria-pressed","false");
-          await row.click();
+          await choose(row);
           await expect(heading).toHaveText(child.displayName);
           await expect(number).toContainText(child.studentNumber);
           await expect(page.locator(".guardian-child-options")).toHaveCount(0);
-          await page.locator(".guardian-child-trigger").click();
+          await tapOrClick(page.locator(".guardian-child-trigger"));
           await expect(row).toHaveAttribute("aria-pressed","true");
           await page.keyboard.press("Escape");
           await expect.poll(()=>new URL(page.url()).searchParams.get("child")).toBe(child.id);
@@ -81,6 +94,18 @@ test("linked guardian child is explicit on first visit and switch updates the su
         }
         await expect(page.locator(".school-content dialog.scope-sheet:not(.app-settings-sheet)")).not.toBeVisible();
         await page.screenshot({path:`qa-artifacts/ui-after/${captureId}-switched.png`,animations:"disabled"});
+        if(device.adapter==="ios"){
+          await page.goto(localOrigin+"/ar/school/home");
+          const hero=page.locator('.role-hero[data-persona="guardian"]');
+          await expect(hero).toHaveAttribute("aria-label",other.displayName);
+          await tapOrClick(hero.locator(".guardian-child-trigger"));
+          await choose(hero.getByRole("button",{name:first!.displayName,exact:true}));
+          await expect(hero).toHaveAttribute("aria-label",first!.displayName);
+          await expect(hero.locator("a.hero-action")).toHaveAttribute("href",new RegExp("child="+first!.id+"$"));
+          await hero.locator("a.hero-action").tap();
+          await expect(heading).toHaveText(first!.displayName);
+          await expect(number).toContainText(first!.studentNumber);
+        }
       }finally{await context.close();}
     }
   } finally {await school.close();}

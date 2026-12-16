@@ -1331,7 +1331,14 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-first-error {margin:0;overflow-wrap:anywhere}
 @media(max-width:959px){
  .school-shell:has(.comms-directory[data-compose="true"]) {position:relative;block-size:min(100dvh,var(--chat-viewport-height,100dvh))}
-
+ /* Keep the scroll pane and composer in the iPhone's visible rectangle.
+    A keyboard-induced pan must not move this screen with the document. */
+ .school-shell[data-platform="ios"]:is([data-view="thread"],:has(.comms-directory[data-compose="true"])) {
+   position:fixed;
+   inset-inline:0;
+   inset-block-start:var(--chat-viewport-top,0px);
+   block-size:var(--chat-viewport-height,100dvh);
+ }
 }
 
 /* Permission errors keep the three composer controls in their normal positions. */

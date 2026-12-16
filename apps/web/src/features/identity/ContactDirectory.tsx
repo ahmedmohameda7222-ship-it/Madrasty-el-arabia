@@ -243,7 +243,7 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
   if(draft)return <section className="comms-directory" data-compose="true">
     <ActiveTask/>
     <header className="comms-first-contact-toolbar">
-      <button className="comms-icon-button" type="button" aria-label={text.back} disabled={!!opening} onClick={()=>{setDraft(undefined);setOpenError("");setReturnPending(true);}}><Icon name="back"/></button>
+      <button className="comms-icon-button" type="button" aria-label={text.back} disabled={!!opening} onClick={()=>{draftInput.current?.blur();setDraft(undefined);setOpenError("");setReturnPending(true);}}><Icon name="back"/></button>
       <div className="comms-first-contact"><NativeAvatar name={draft.displayName??label(draft,locale)} locale={locale} size={48}/><div><h1><bdi>{draft.displayName??label(draft,locale)}</bdi></h1><p>{label(draft,locale)}</p></div></div>
     </header>
     {adminCompose&&<div className="auth-form comms-first-sender">

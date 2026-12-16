@@ -12,7 +12,9 @@ export function GuardianChildMenu({ locale, choices, selected, onSelect,enabled=
   const [open, setOpen] = useState(false);
   const [interactive,setInteractive]=useState(false);
   useEffect(()=>setInteractive(true),[]);
-  const wrapper = useRef<HTMLSpanElement>(null);
+  // Touch does not reliably transfer focus between tappable buttons in iOS.
+  // Leave touch dismissal to the anchored menu's outside-pointer handling.
+  const touchContext = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLSpanElement>(null);
   const id = useId();
@@ -21,16 +23,19 @@ export function GuardianChildMenu({ locale, choices, selected, onSelect,enabled=
   useEffect(()=>{if(!enabled)setOpen(false);},[enabled]);
   useAnchoredOverlay({open:showOptions,container:menu,opener:trigger,onDismiss:()=>setOpen(false)});
   if (choices.length === 1 && selected) return <bdi>{selected.displayName}</bdi>;
-  return <span className="guardian-child-menu" ref={wrapper} onBlur={event => {
-    if (event.relatedTarget && !wrapper.current?.contains(event.relatedTarget)) setOpen(false);
-  }}>
+  return <span className="guardian-child-menu"
+    onPointerDownCapture={event=>{touchContext.current=event.pointerType==="touch"||event.pointerType==="pen";}}
+    onKeyDownCapture={()=>{touchContext.current=false;}}
+    onBlur={event=>{
+      if(!touchContext.current&&event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))setOpen(false);
+    }}>
     <button ref={trigger} type="button" disabled={!interactive} className="guardian-child-trigger" aria-expanded={showOptions} aria-controls={showOptions ? id : undefined} aria-disabled={!enabled||undefined}
       aria-label={selected ? label + ": " + selected.displayName : label} onClick={() => {if(enabled)setOpen(value=>!value);}}>
       <bdi>{selected?.displayName ?? label}</bdi><span aria-hidden="true" className="guardian-child-chevron"/>
     </button>
     {showOptions && <span ref={menu} className="guardian-child-options" id={id} role="group" aria-label={label}>
       {choices.map(choice => <button key={choice.id} type="button" className="guardian-child-choice" aria-pressed={choice.id === selected?.id}
-        onClick={() => { if(!enabled)return;setOpen(false);onSelect(choice.id);trigger.current?.focus(); }}>
+        onClick={() => { if(!enabled)return;setOpen(false);onSelect(choice.id);trigger.current?.focus({preventScroll:true}); }}>
         <bdi>{choice.displayName}</bdi><span aria-hidden="true">{choice.id === selected?.id ? "✓" : ""}</span>
       </button>)}
     </span>}
