@@ -122,7 +122,9 @@ test("native calendar Back and broadcast use the current focused Android window,
  const calendar=source.split("@Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){")[1].split("@Test fun ")[0];
  const broadcast=source.split("@Test fun nativeAdminContactBroadcastBothCohorts(){")[1].split("@Test fun ")[0];
  assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*click\("Zurück"\)/);
- assert.match(calendar,/awaitFocusedImeHidden\(\)\n\s*phase="system Back draft guard"\n\s*assertFalse\(focusedImeVisible\(\)\)\n\s*instrumentation\.sendKeyDownUpSync\(android\.view\.KeyEvent\.KEYCODE_BACK\)/);
+ const systemBack=calendar.split('phase="wait for focused window and IME"')[1]?.split('try{waitForText')[0];
+ assert.ok(systemBack);
+ assert.match(systemBack,/awaitFocusedImeHidden\(\)[\s\S]*val restoredBack=hasClickAction\(\) and hasText\("Zurück",substring=false\) and isFocused\(\)[\s\S]*onAllNodes\(restoredBack\)\.fetchSemanticsNodes\(\)\.size==1[\s\S]*onNode\(restoredBack\)\.assertIsDisplayed\(\)[\s\S]*assertFalse\(focusedImeVisible\(\)\)[\s\S]*instrumentation\.sendKeyDownUpSync\(android\.view\.KeyEvent\.KEYCODE_BACK\)/);
  assert.match(calendar,/waitForText\("Ungespeicherte Änderungen verwerfen\?"\)/);
  assert.match(broadcast,/awaitFocusedImeHidden\(\)/);
  assert.doesNotMatch(calendar,/contentView\.hasWindowFocus/);
@@ -152,4 +154,11 @@ test('only the exact Inbox method may use the separate authenticated class',()=>
  assert.deepEqual(verifyNativeXml(xml,[method]),[method]);
  assert.throws(()=>verifyNativeXml(xml.replace(klass,'de.madrasty.app.qa.AuthenticatedJourneyTest'),[method]),/wrong class/);
  assert.throws(()=>verifyNativeXml(xml.replace('</testsuite>','<testcase name="irrelevant" classname="example.Fake"/></testsuite>'),[method]),/case count/);
+});
+
+test("the native billing journey opens the live schedule editor before entering its day",()=>{
+ const journey=source.split('click("Automatische Monatsrechnungen")\n            compose.waitUntil(30_000){nav.value.page is WorkspacePage.FeeSettings}')[1]?.split('captureWorkflowMatrix("admin-automatic-schedule"')[0];
+ assert.ok(journey);
+ assert.match(journey,/clickWorkflowControl\("automatic-billing-edit","Automatische Rechnungsausstellung bearbeiten",scroll=true\)[\s\S]*fill\("Ausstellungstag","20"\)/);
+ assert.match(journey,/assertEquals\(20,configured.getInt\("issueDay"\)\)/);
 });

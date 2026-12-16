@@ -2957,7 +2957,16 @@ class AuthenticatedJourneyTest {
                 phone.assertExists().assertTextContains("+491700009991")
                 phase="$principal Profile confirm first save"
                 tapProfileSave("+491700009991")
-                waitForText("Bearbeiten")
+                try{
+                    waitForText("Bearbeiten")
+                }catch(failure:ComposeTimeoutException){
+                    val editorPresent=compose.onAllNodes(hasSetTextAction() and hasText("Handynummer",substring=false)).fetchSemanticsNodes().isNotEmpty()
+                    val saveAction=hasClickAction() and hasText("Speichern",substring=false) and isEnabled()
+                    val saveEnabled=compose.onAllNodes(saveAction).fetchSemanticsNodes().isNotEmpty()
+                    android.util.Log.e("MadrastyNativeQA","Profile first save: editorPresent=$editorPresent; saveEnabled=$saveEnabled; imeVisible=${focusedImeVisible()}")
+                    runCatching{captureProfile("profile-"+principal+"-first-save-failure",fullWindow=true)}
+                    throw failure
+                }
                 assertEquals("+491700009991",read().getJSONObject(section).getString("phone"))
                 compose.waitUntil(30_000){compose.onAllNodesWithText("+491700009991",substring=true).fetchSemanticsNodes().isNotEmpty()}
                 click("Bearbeiten")
@@ -5279,8 +5288,14 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(30_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
                 phase="wait for focused window and IME"
                 awaitFocusedImeHidden()
+                phase="wait for draft Back focus after modal close"
+                val restoredBack=hasClickAction() and hasText("Zurück",substring=false) and isFocused()
+                compose.waitUntil(15_000){compose.onAllNodes(restoredBack).fetchSemanticsNodes().size==1}
+                compose.onNode(restoredBack).assertIsDisplayed()
                 phase="system Back draft guard"
                 assertFalse(focusedImeVisible())
+                // Inject one actual Android Back after the editor regained focus.
+                // Never invoke the dispatcher or toolbar as a substitute.
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 try{waitForText("Ungespeicherte Änderungen verwerfen?")}
                 catch(failure:ComposeTimeoutException){
@@ -6632,6 +6647,7 @@ class AuthenticatedJourneyTest {
             click("Automatische Monatsrechnungen")
             compose.waitUntil(30_000){nav.value.page is WorkspacePage.FeeSettings}
             waitForText("Automatische Monatsrechnungen")
+            clickWorkflowControl("automatic-billing-edit","Automatische Rechnungsausstellung bearbeiten",scroll=true)
             fill("Ausstellungstag","20")
             clickWorkflowControl("automatic-issue-time","Uhrzeit (HH:mm)",scroll=true)
             // Material3 ClockText exposes a 24-hour content description.
