@@ -300,7 +300,11 @@ test("offline reconciliation and installed service worker have independent brows
  const source=readFileSync("qa/web/attendance-offline.spec.ts","utf8");
  assert.match(source,/test\.describe\("live attendance reconciliation",/);
  assert.match(source,/test\.use\(\{serviceWorkers:"block"\}\)/);
- assert.match(source,/waitForEvent\("requestfailed",[^;\n]+timeout:15_000/);
+ assert.match(source,/page\.routeWebSocket\([^\n]+webpack-hmr/);
+ assert.match(source,/page\.on\("request",observeFocusRead\)[\s\S]*?dispatchEvent\(new Event\("focus"\)\)[\s\S]*?page\.off\("request",observeFocusRead\)/);
+ assert.match(source,/expect\(triggeredReads,"dirty offline draft blocks automatic focus refresh"\)\.toHaveLength\(0\)/);
+ assert.match(source,/await context\.setOffline\(false\);[\s\S]*?await expect\.poll[\s\S]*?\.toBe\("present"\)/);
+ assert.match(source,/toBe\("absent_excused"\)/);
  assert.match(source,/installed service worker separates Home/);
  assert.match(source,/navigator\.serviceWorker\.controller/);
 });
