@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="homework_due_passed">موعد التسليم مضى</string>
+    <string name="homework_due_today">موعد التسليم اليوم</string>
+    <string name="homework_due_upcoming">موعد تسليم قادم</string>
+    <string name="homework_family_visibility">الظهور للأسرة</string>
+    <string name="homework_family_visibility_explanation">بعد الحفظ الناجح يظهر الواجب للأسر المخوّلة ابتداءً من تاريخ التكليف حسب يوم المدرسة، أو من تاريخ انضمام الطالب إذا انضم لاحقًا. لا يضمن هذا إرسال إشعار في وقت محدد.</string>
+    <string name="gradebook_loaded_score_context">الدرجات في الكشف المحمّل (حالة التسليم غير مسجلة)</string>
+    <string name="gradebook_filter_all">الكل</string>
+    <string name="gradebook_filter_pending">بدون درجة</string>
+    <string name="gradebook_filter_graded">لهم درجة</string>
+    <string name="gradebook_filter_drafts_visible">التعديلات غير المحفوظة تبقى ظاهرة.</string>
+    <string name="gradebook_filter_no_match">لا توجد نتائج مطابقة في الجزء المحمّل.</string>
+    <string name="academic_lesson_follow_up">متابعة إنهاء الحصة</string>
+    <string name="academic_lesson_independent_parts">سجّل الشرح أدناه. يمكنك تسجيل نشاط أو إضافة واجب لهذا الفصل والمادة عند الحاجة. كل جزء يُحفظ ويُراجع بشكل مستقل، ولا يُغلق هذا الحضور أو ينشر درجات تلقائيًا.</string>
+    <string name="academic_lesson_same_activity">أنشطة نفس الفصل والمادة</string>
+    <string name="broadcast_channel_context">القناة: إعلان المدرسة والمحادثات الخاصة بشؤون المدرسة. الردّ متاح فقط حسب صلاحية المحادثة الفردية، وليس ردًا جماعيًا. حالة الإشعارات والبريد منفصلة.</string>
+</resources>

@@ -176,6 +176,11 @@ function StaffWork({locale,refresh,initialActivity,polished,logGuard}:{
       setType(kind);
     },origin);
   }
+  function beginLessonActivity(origin:HTMLElement){
+    if(type!=="teaching"||!scopeReady||!selected?.canGrade)return;
+    const exactOffering=selected.id;
+    change(()=>{setOffering(exactOffering);setType("activity");},origin);
+  }
   const subjectName=(option:CurriculumOffering)=>{
     const subject=subjects.value?.data?.find(item=>item.id===option.subjectId);
     return locale==="ar"?option.subjectNameAr??subject?.nameAr??"":option.subjectNameDe??subject?.nameDe??"";
@@ -200,6 +205,11 @@ function StaffWork({locale,refresh,initialActivity,polished,logGuard}:{
       {polished&&selected&&<AcademicOfferingScope offering={selected} locale={locale} subject={subjectName(selected)}/>}
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
     {type==="teaching"&&scopeReady&&logOffering&&!currentTeachingOffering&&usable.length>0&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {type==="teaching"&&scopeReady&&selected&&<section className="auth-card auth-form">
+      <h2>{locale==="ar"?"متابعة إنهاء الحصة":"Unterricht nachbereiten"}</h2>
+      <p>{locale==="ar"?"سجّل الشرح أدناه. يمكنك تسجيل نشاط أو إضافة واجب لهذا الفصل والمادة عند الحاجة. كل جزء يُحفظ ويُراجع بشكل مستقل، ولا يُغلق هذا الحضور أو ينشر درجات تلقائيًا.":"Dokumentiere den Unterricht unten. Bei Bedarf kannst du für dieselbe Klasse und dasselbe Fach eine Aktivität oder Hausaufgabe anlegen. Jeder Teil wird separat gespeichert und geprüft; Anwesenheit und Noten werden dadurch nicht automatisch abgeschlossen oder veröffentlicht."}</p>
+      {selected.canGrade&&<NativeButton onClick={event=>beginLessonActivity(event.currentTarget)}>{locale==="ar"?"أنشطة نفس الفصل والمادة":"Aktivitäten für diese Klasse und dieses Fach"}</NativeButton>}
+    </section>}
     {type==="teaching"&&selected&&<TeachingPanel key={selected.id} locale={locale} offering={selected.id}
       scopeReady={scopeReady} refresh={options.value?.readRevision??0} logGuard={logGuard} canPlan={selected.canPlan}/>}
     {type==="activity"&&scopeReady&&offering&&!currentActivityScope&&usable.length>0&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}

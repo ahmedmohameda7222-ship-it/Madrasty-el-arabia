@@ -22,6 +22,7 @@ import { useAcademicBack } from "@/ui/Shell";
 import { AcademicPageItems,AcademicReadError,AcademicScopeValue,guardianAcademicDate,offeringText,scoreInput,useAcademicDraftExit,useAcademicPage,type AcademicDraftExitGate } from "./shared";
 import {readGradebookContext,writeGradebookContext,type GradebookContext} from "./gradebook-context";
 import {nextUnassessedStudent} from "./gradebook-next";
+import {gradebookFilterRows,gradebookLoadedCounts,type GradebookFilter} from "./gradebook-roster-filter";
 
 const copy={
   ar:{title:"تصحيح الواجبات",class:"الفصل",all:"كل فصولي",roster:"كشف التصحيح",details:"تفاصيل الواجب",back:"العودة إلى التصحيح",
@@ -271,6 +272,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
   const [errors,setErrors]=useState<Record<string,string>>({}),[banner,setBanner]=useState<{message:string;error:boolean}>();
   const [busy,setBusy]=useState(false),[report,setReport]=useState<GradeReport>();
   const [editor,setEditor]=useState<IndividualDraft>(),[issue,setIssue]=useState<string>();
+  const [rosterFilter,setRosterFilter]=useState<GradebookFilter>("all");
   const [nextEditor,setNextEditor]=useState<{studentId:string;refresh:number}>();
   const batchFlight=useRef(false),individualFlight=useRef(false),operationFlight=useRef(false);
   const heading=useRef<HTMLHeadingElement>(null),editorField=useRef<HTMLInputElement>(null),status=useRef<HTMLParagraphElement>(null);
@@ -293,6 +295,11 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
   const readyIndividual=!!editor&&gradeDraftMatches(editor.grade,activeRow,currentWritable)&&editor.row.feedback===activeRow?.feedback;
   const reasonNeeded=!!editor?.row.visible;
   const nextCandidate=editor&&currentWritable?nextUnassessedStudent(rows??[],editor.row.studentId,new Set(Object.keys(drafts))):undefined;
+  const loadedCounts=gradebookLoadedCounts(rows??[]);
+  const retainedStudents=new Set([...Object.keys(drafts),...(nextEditor?[nextEditor.studentId]:[]),...(editor?[editor.row.studentId]:[])]);
+  const visibleRows=gradebookFilterRows(rows??[],rosterFilter,retainedStudents);
+  const filterLabels:Record<GradebookFilter,string>=locale==="ar"?{all:"الكل",pending:"بدون درجة",graded:"لهم درجة"}:{all:"Alle",pending:"Ohne Punkte",graded:"Bewertet"};
+
   useLayoutEffect(()=>{
     // Receipt success only queues a candidate; require the refreshed roster
     // and current authorization before exposing the next student's editor.
@@ -302,10 +309,10 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
     const next=rows?.find(row=>row.studentId===nextEditor.studentId);
     setNextEditor(undefined);
     if(next&&next.canEdit&&next.score===null&&!drafts[next.studentId]){
-      returningEditor.current=null;editorOpener.current=`grade-individual-${next.studentId}`;
+      returningEditor.current=null;editorOpener.current=`grade-individual-${next.studentId}`;if(rosterFilter==="graded")setRosterFilter("all");
       setEditor({row:next,grade:draftOf(next),feedback:next.feedback??""});setIssue(undefined);
     }
-  },[nextEditor,editor,versionKey,page.visible,page.notice,currentWritable,busy,rows,drafts]);
+  },[nextEditor,editor,versionKey,page.visible,page.notice,currentWritable,busy,rows,drafts,rosterFilter]);
   const fmt=new Intl.NumberFormat(locale);
   useLayoutEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
   useLayoutEffect(()=>{if(editor)editorField.current?.focus({preventScroll:true});},[editor?.row.studentId]);
@@ -409,11 +416,15 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
     {report&&<p role="status">{text.graded} · <bdi>{fmt.format(report.graded)} / {fmt.format(report.total)}</bdi></p>}
     {page.notice!==undefined&&page.visible?.confirmedAt&&<ConfirmedAt locale={locale} value={page.visible.confirmedAt}/>}
     {!editor&&page.notice!==undefined&&!!rows?.length&&<NativeButton onClick={page.retry}>{labels.retry}</NativeButton>}
+    {!editor&&gradebookRosterCurrent&&<div className="auth-form"><p>{locale==="ar"?"الدرجات في الكشف المحمّل (حالة التسليم غير مسجلة)":"Punktestand der geladenen Liste (Abgabestatus nicht erfasst)"}</p>
+      <div className="header-actions" role="group" aria-label={locale==="ar"?"تصفية الطلاب حسب الدرجة":"Nach Punktestand filtern"}>{(["all","pending","graded"] as const).map(filter=><NativeButton key={filter} aria-pressed={rosterFilter===filter} disabled={busy} onClick={()=>setRosterFilter(filter)}>{filterLabels[filter]} · {fmt.format(loadedCounts[filter])}</NativeButton>)}</div>
+      {rosterFilter!=="all"&&dirtyBulk&&<small>{locale==="ar"?"التعديلات غير المحفوظة تبقى ظاهرة.":"Ungespeicherte Änderungen bleiben sichtbar."}</small>}
+    </div>}
     <div hidden={!!editor}><AsyncRegion shape="roster">
       {raw&&!rows?<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>:
         offline?<AsyncSurface locale={locale} state={{kind:"offline",retry:page.retry}}/>:
         rows?.length===0&&!gradebookRosterCurrent?page.notice!==undefined?<AcademicReadError locale={locale} error={page.notice} retry={page.retry}/>:null:
-        <AcademicPageItems locale={locale} page={page} moreDisabled={!gradebookRosterCurrent}>{()=> <ul className="group-list">{(rows??[]).map(row=>{
+        <AcademicPageItems locale={locale} page={page} moreDisabled={!gradebookRosterCurrent}>{()=> <>{visibleRows.length===0&&!!rows?.length&&<p role="status">{locale==="ar"?"لا توجد نتائج مطابقة في الجزء المحمّل.":"Keine passenden Einträge im geladenen Teil."}</p>}<ul className="group-list">{visibleRows.map(row=>{
           const draft=drafts[row.studentId];
           const isCurrent=!draft||gradeDraftMatches(draft,row,currentWritable);
           const fieldId=`grade-error-${row.studentId}`;
@@ -445,7 +456,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
               }}>{text.individual} · <bdi>{row.studentName}</bdi></NativeButton>}
             {row.corrected&&<GradeHistory locale={locale} path={`${path}/${row.studentId}`} row={row} current={gradebookRosterCurrent}/>}
           </li>;
-        })}</ul>}</AcademicPageItems>}
+        })}</ul></>}</AcademicPageItems>}
     </AsyncRegion></div>
     {!editor&&dirtyBulk&&<NativeActionGroup className="header-actions">
       <NativeButton variant="primary" className="teacher-gradebook-save" busy={busy} busyLabel={labels.pending}

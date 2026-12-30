@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="homework_due_passed">Abgabetermin vorbei</string>
+    <string name="homework_due_today">Heute fällig</string>
+    <string name="homework_due_upcoming">Bevorstehender Abgabetermin</string>
+    <string name="homework_family_visibility">Sichtbarkeit für die Familie</string>
+    <string name="homework_family_visibility_explanation">Nach erfolgreichem Speichern sehen berechtigte Familien die Aufgabe ab dem Ausgabedatum nach Schulzeit, bei späterem Eintritt ab dem Eintrittsdatum. Ein Benachrichtigungszeitpunkt wird damit nicht zugesichert.</string>
+    <string name="gradebook_loaded_score_context">Punktestand der geladenen Liste (Abgabestatus nicht erfasst)</string>
+    <string name="gradebook_filter_all">Alle</string>
+    <string name="gradebook_filter_pending">Ohne Punkte</string>
+    <string name="gradebook_filter_graded">Bewertet</string>
+    <string name="gradebook_filter_drafts_visible">Ungespeicherte Änderungen bleiben sichtbar.</string>
+    <string name="gradebook_filter_no_match">Keine passenden Einträge im geladenen Teil.</string>
+    <string name="academic_lesson_follow_up">Unterricht nachbereiten</string>
+    <string name="academic_lesson_independent_parts">Dokumentiere den Unterricht unten. Bei Bedarf kannst du für dieselbe Klasse und dasselbe Fach eine Aktivität oder Hausaufgabe anlegen. Jeder Teil wird separat gespeichert und geprüft; Anwesenheit und Noten werden dadurch nicht automatisch abgeschlossen oder veröffentlicht.</string>
+    <string name="academic_lesson_same_activity">Aktivitäten für diese Klasse und dieses Fach</string>
+    <string name="broadcast_channel_context">Kanal: Schulmitteilung und private Unterhaltungen mit der Schulverwaltung. Antworten hängen von den Rechten der jeweiligen Unterhaltung ab; es gibt keine Gruppen-Antwort. Benachrichtigungs- und E-Mail-Status sind getrennt.</string>
+</resources>

@@ -279,6 +279,9 @@ private fun HomeworkList(
         mergePages={first,last->nativeHomeworkRows(first+last,offeringId,child!=null)}){nativeHomeworkRows(it,offeringId,child!=null)}
     val homeworkCurrent=scopeCurrent&&listRevision==requested&&history.current&&!history.morePending
     val homeworkCreateReady=actor?.persona==Persona.Teacher&&offeringId!=null&&offering.optBoolean("canPlan")&&homeworkCurrent
+    val schoolDay=scheduleRead(child?.takeIf{scopeCurrent}?.let{"/school/timetable?view=today&childId=${Uri.encode(it)}"},requested,{model.timetableObject(it)},retainedScope=actor)
+    val familySchoolDay=if(scopeCurrent)(schoolDay as? AsyncState.Ready)?.content?.string("date")?.takeIf(::timetableDate)else null
+
     var createConsumed by remember(actor,offeringId){mutableStateOf(false)}
     LaunchedEffect(initialCreate,homeworkCreateReady){
         if(initialCreate&&homeworkCreateReady&&!createConsumed&&work==null){
@@ -365,7 +368,12 @@ private fun HomeworkList(
                             val formatter=NumberFormat.getNumberInstance(Locale.forLanguageTag(language)).apply{maximumFractionDigits=1}
                             formatter.format(item.getDouble("score"))+" / "+formatter.format(20)
                         }
-                        PolishRow(title=isolate(item.getString("title")),subtitle=isolate(date)+" · "+isolate(score),enabled=homeworkCurrent,
+                        val dueContext=if(item.isNull("score")&&familySchoolDay!=null)when{
+                            item.getString("dueOn")<familySchoolDay->stringResource(R.string.homework_due_passed)
+                            item.getString("dueOn")==familySchoolDay->stringResource(R.string.homework_due_today)
+                            else->stringResource(R.string.homework_due_upcoming)
+                        }else null
+                        PolishRow(title=isolate(item.getString("title")),subtitle=listOfNotNull(isolate(date),isolate(score),dueContext).joinToString(" · "),enabled=homeworkCurrent,
                             modifier=homeworkFocus(key,returning,homeworkCurrent,scroll){returning=null},onClick={open(item)})
                     }
                 }
@@ -556,6 +564,11 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
                 errorMessage=if(timetableDate(issue)&&timetableDate(due)&&issue>due)stringResource(R.string.history_invalid_range)else null){dateEdited=true;due=it}
             TextButton(enabled=!inFlight,onClick={lesson=null}){Text(stringResource(R.string.academic_no_plan))}
             if(item==null&&today!=null)Text(if(language=="ar")"يمكن تعديل التاريخين المقترحين." else "Die vorgeschlagenen Daten können geändert werden.")
+            if(timetableDate(issue)){
+                Text(stringResource(R.string.homework_family_visibility)+" · "+isolate(reportDate(issue,language)),style=MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.homework_family_visibility_explanation),style=MaterialTheme.typography.bodyMedium)
+            }
+
             AsyncSurface(plans.state,SkeletonShape.List){page->
                 if(available&&!inFlight&&choices.isNotEmpty())PolishScopeSelector(choices.map{entry->
                     val label=entry.getString(if(language=="ar")"titleAr" else "titleDe").ifBlank{entry.getString(if(language=="ar")"titleDe" else "titleAr")}
