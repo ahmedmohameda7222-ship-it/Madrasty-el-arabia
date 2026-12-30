@@ -17,3 +17,15 @@ test("held bulk score uses disabled exact student semantics and stable real focu
  assert.match(s,/unique\(pendingEdit\)\.config\[SemanticsProperties\.EditableText\]/);assert.match(s,/unique\(pendingUntouched\)/);
  assert.match(s,/assertTrue\("Actual bulk action must be disabled",isNotEnabled\(\)\.matches\(saveNode\)\)/);
 });
+test("native retry pre-arm cancels asynchronous IME show, waits for stable owned zero-inset geometry, and keeps held raster ownership strict",()=>{
+ for(const name of ["NativeGradeBulkSaveRetryTest.kt","NativeHomeworkCreateRetryTest.kt"]){
+  const s=read(root+name,"utf8");
+  assert.match(s,/fun hideOwnedIme\(\)[\s\S]*?windowInsetsController\?\.hide\(WindowInsets\.Type\.ime\(\)\)/);
+  assert.match(s,/hideOwnedIme\(\)[\s\S]*?compose\.waitUntil\(10_000\)\{[\s\S]*?if\(witness\.visible==true\|\|witness\.bottomPx>0\)hideOwnedIme\(\)/);
+  assert.match(s,/witness\.visible==false&&witness\.bottomPx==0&&appOwnsActiveWindow\(\)/);
+  assert.match(s,/SystemClock\.elapsedRealtime\(\)-since>=450/);
+  assert.match(s,/fun captureHeld[\s\S]*?assertTrue\("Actual app must own the held-window raster",appOwnsActiveWindow\(\)\)[\s\S]*?takeScreenshot\(\)[\s\S]*?assertTrue\("No external window may obscure the held raster",appOwnsActiveWindow\(\)\)[\s\S]*?checkPending\(\)/);
+  assert.match(s,/stage=\$stage[\s\S]*?active=\$\{activeWindowKind\(\)\}/);
+  assert.doesNotMatch(s,/sendKeyDownUpSync\(KeyEvent\.KEYCODE_BACK\)/);
+ }
+});

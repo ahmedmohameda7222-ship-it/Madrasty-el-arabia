@@ -601,3 +601,43 @@ end
 $$;
 revoke all on function qa.project_historical_broadcast_fixture(text,uuid,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
 grant execute on function qa.project_historical_broadcast_fixture(text,uuid,uuid) to madrasty_qa_fixture;
+
+-- W31: Synthetic existing-provider invitation fixtures. The actual browser claim
+-- must create school membership; no dispatch event, email, or pre-granted role.
+create or replace function qa.seed_invitation_claim(run text, principal_name text, subject_id uuid, token_digest text, expired boolean)
+returns uuid language plpgsql security definer set search_path=pg_catalog
+as $$
+declare creator uuid; recipient uuid; invite_id uuid := gen_random_uuid(); mailbox text;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' or principal_name !~ '^inv-(chromium|webkit|firefox)-(valid|expired)$'
+      or token_digest !~ '^[0-9a-f]{64}$' or expired is distinct from (principal_name like '%-expired') then
+    raise exception 'Expected synthetic claim fixture';
+  end if;
+  mailbox := run || '.' || principal_name || '@madrasty.invalid';
+  select account_id into strict creator from qa.actor where run_id=run and principal='admin';
+  if not exists(select 1 from auth.users u where u.id=subject_id and u.email=mailbox and u.email_confirmed_at is not null)
+    or exists(select 1 from app.account a where a.provider_subject=subject_id) then
+    raise exception 'Expected confirmed local identity without school membership';
+  end if;
+  insert into app.teacher_invite_contact(display_name,email,correspondence_locale)
+    values ('QA Invitation Teacher',mailbox,'de') returning id into recipient;
+  insert into app.invitation(id,kind,recipient_id,email,locale,generation,token_hash,delivery,created_by,expires_at)
+    values (invite_id,'teacher',recipient,mailbox,'de',1,token_digest,'ready',creator,
+      now()+case when expired then interval '-1 minute' else interval '30 minutes' end);
+  return invite_id;
+end
+$$;
+create or replace function qa.read_invitation_claim(run text, principal_name text, invite_id uuid)
+returns jsonb language sql stable security definer set search_path=pg_catalog
+as $$
+  select jsonb_build_object('id',i.id,'validity',i.validity,'revision',i.revision,
+    'expired',i.expires_at<=now(),'accountId',t.account_id,'consumed',i.consumed_at is not null,
+    'teacherGranted',exists(select 1 from app.persona_grant p where p.account_id=t.account_id and p.persona='teacher' and p.revoked_at is null))
+  from app.invitation i join app.teacher_invite_contact t on t.id=i.recipient_id
+  join qa.actor a on a.account_id=i.created_by and a.run_id=run and a.principal='admin'
+  where run ~ '^qa-[0-9a-f]{32}$' and principal_name ~ '^inv-(chromium|webkit|firefox)-(valid|expired)$'
+    and i.id=invite_id and i.kind='teacher' and i.email=run||'.'||principal_name||'@madrasty.invalid'
+    and t.email=i.email and t.display_name='QA Invitation Teacher'
+$$;
+revoke all on function qa.seed_invitation_claim(text,text,uuid,text,boolean),qa.read_invitation_claim(text,text,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.seed_invitation_claim(text,text,uuid,text,boolean),qa.read_invitation_claim(text,text,uuid) to madrasty_qa_fixture;
