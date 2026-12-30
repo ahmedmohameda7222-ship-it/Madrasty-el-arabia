@@ -738,7 +738,7 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
                         " · "+isolate(next.getString("subjectName$suffix")),
                     stringResource(if(opensAttendance)R.string.home_open_lesson else R.string.timetable_title),
                     actionEnabled=dayRead.current){openLesson(classId)}
-                if(followUp(next)!=null)SchoolButton(stringResource(R.string.lesson_wrap_title),onClick={openFollowUp(next)})
+                if(followUp(next)!=null)SchoolButton(stringResource(R.string.home_lesson_follow_up),onClick={openFollowUp(next)})
             }
             PolishGroup{
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -752,7 +752,7 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
                         val selected=activeLessonChoice?.lessons?.any{it.getString("id")==row.getString("id")}==true
                         val status=if(selected)stringResource(if(activeLessonChoice?.kind==HomeLessonKind.Current)R.string.home_current_lesson else R.string.home_next_lesson)else null
                         HomeLesson(row,suffix,teacherLesson=true,status=status,enabled=dayRead.current,open={openLesson(row.getString("classId"))})
-                        if(next==null&&followUp(row)!=null)SchoolButton(stringResource(R.string.lesson_wrap_title),onClick={openFollowUp(row)})
+                        if(next==null&&followUp(row)!=null)SchoolButton(stringResource(R.string.home_lesson_follow_up),onClick={openFollowUp(row)})
                     }
                     FilledTonalButton(enabled=dayRead.current,onClick={if(currentLessons&&model.session?.actor==actor)schedule(null)}){
                         Text(stringResource(R.string.timetable_title))
