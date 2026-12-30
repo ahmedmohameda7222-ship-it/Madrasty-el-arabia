@@ -168,8 +168,8 @@ class NativeHomeworkDisclosureTest {
         var stage="mount"
         try{
             compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{model.session?.let{SchoolWorkspace(model,it,nav)}}}}}
-            val email=fixture.getJSONObject("emails").getString("guardian-de")
-            check(email.matches(Regex("qa-[a-f0-9]{32}\\.guardian-de@madrasty\\.invalid")))
+            val email=fixture.getJSONObject("emails").getString("guardian-ar")
+            check(email.matches(Regex("qa-[a-f0-9]{32}\\.guardian-ar@madrasty\\.invalid")))
             instrumentation.runOnMainSync{model.signIn(email,fixture.getString("password"))}
             compose.waitUntil(45_000){!model.pending&&model.session!=null};assertNull(model.failure)
             val actor=requireNotNull(model.session).actor;assertEquals(Persona.Guardian,actor.persona)
