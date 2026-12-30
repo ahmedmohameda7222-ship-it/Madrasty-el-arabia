@@ -53,80 +53,121 @@ function failure(locale: Locale, error: unknown) {
   return error instanceof ApiResponseError ? localizedError(locale, error.messageKey) : dictionary(locale)["error.unavailable"];
 }
 
+type InvitationSecret={token:string;proof?:string};
+type InvitationRealm={generation:number;secret?:InvitationSecret;completed?:{existing:boolean}};
+
 export function InvitationLanding({ locale }: { locale: Locale }) {
   const text = names[locale];
-  const [initialized, setInitialized] = useState(false);
-  const [secret, setSecret] = useState<{ token: string; proof?: string }>();
-  const [open, setOpen] = useState(false);
-  const [existing, setExisting] = useState(false);
-  const [completed, setCompleted] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [invalidField, setInvalidField] = useState<"email" | "password" | "repeat" | null>(null);
-  const attempt = useRef<string | undefined>(undefined);
+  const [realm,setRealm]=useState<InvitationRealm>();
+  const generation=useRef(0);
+  const selected=useRef<InvitationSecret|undefined>(undefined);
+  const mounted=useRef(false);
+  const initialized=useRef(false);
   useEffect(()=>{
-    if(!pending&&invalidField)document.getElementById(`invite-${invalidField}`)?.focus();
-  },[pending,invalidField]);
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    const token = invitationToken.safeParse(params.get("token"));
-    const proof = providerInviteProof.safeParse(params.get("proof"));
-    if (token.success) setSecret({ token: token.data, proof: proof.success ? proof.data : undefined });
-    if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname);
-    setInitialized(true);
-  }, []);
+    mounted.current=true;
+    function consume(){
+      const fragment=window.location.hash;
+      if(!fragment&&initialized.current)return;
+      initialized.current=true;
+      const params=new URLSearchParams(fragment.slice(1));
+      const token=invitationToken.safeParse(params.get("token"));
+      const proof=providerInviteProof.safeParse(params.get("proof"));
+      // Remove the credential fragment before rendering or starting any claim.
+      // replaceState does not dispatch hashchange.
+      if(fragment)window.history.replaceState(window.history.state,"",window.location.pathname);
+      const secret=token.success?{token:token.data,proof:proof.success?proof.data:undefined}:undefined;
+      const previous=selected.current;
+      // Reopening the same invitation while it is active must retain its attempt.
+      if(secret&&previous&&secret.token===previous.token)return;
+      const next=++generation.current;
+      selected.current=secret;
+      setRealm({generation:next,secret});
+    }
+    consume();
+    window.addEventListener("hashchange",consume);
+    return()=>{mounted.current=false;window.removeEventListener("hashchange",consume);};
+  },[]);
+  const isCurrent=(number:number)=>mounted.current&&generation.current===number&&selected.current!==undefined;
+  const complete=(number:number,existing:boolean)=>{
+    if(!isCurrent(number))return;
+    selected.current=undefined;
+    setRealm({generation:number,completed:{existing}});
+  };
+  const signin=<Link className="plain-button" href={`/${locale}/account/sign-in`}>{text.signIn}</Link>;
+  return <section className="auth-card">
+    <h1>{text.invited}</h1>
+    {!realm?<div className="auth-form"><p role="status">{dictionary(locale).loading}</p></div>:
+      realm.completed?<div className="auth-form"><p role="status">{realm.completed.existing?text.success:dictionary(locale)["password.created"]}</p><Link className="primary-button" href={`/${locale}/account/sign-in`}>{dictionary(locale)["password.continue"]}</Link></div>:
+      !realm.secret?<div className="auth-form"><p role="alert">{text.expired}</p>{signin}</div>:
+      <InvitationClaim key={realm.generation} locale={locale} secret={realm.secret}
+        isCurrent={()=>isCurrent(realm.generation)} complete={existing=>complete(realm.generation,existing)}/>}
+  </section>;
+}
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+// Form and idempotency ownership belongs to one invitation realm. Opening
+// another fragment remounts this owner, clearing all credentials and errors.
+// An already accepted HTTP mutation cannot be undone by navigation; its late
+// response is simply forbidden from changing the newly selected realm.
+function InvitationClaim({locale,secret,isCurrent,complete}:{locale:Locale;secret:InvitationSecret;isCurrent:()=>boolean;complete:(existing:boolean)=>void}){
+  const text=names[locale];
+  const [open,setOpen]=useState(false);
+  const [existing,setExisting]=useState(!secret.proof);
+  const [pending,setPending]=useState(false);
+  const [error,setError]=useState("");
+  const [invalidField,setInvalidField]=useState<"email"|"password"|"repeat"|null>(null);
+  const attempt=useRef<{key?:string;pending:boolean}>({pending:false});
+  useEffect(()=>{
+    if(isCurrent()&&!pending&&invalidField)document.getElementById(`invite-${invalidField}`)?.focus();
+  },[pending,invalidField,isCurrent]);
+  async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if (!secret) return;
-    const form = event.currentTarget;
-    const fields = new FormData(form);
+    if(!isCurrent()||attempt.current.pending)return;
+    const form=event.currentTarget;
+    const fields=new FormData(form);
     setInvalidField(null);
-    if (!existing && fields.get("password") !== fields.get("repeat")) { setError(text.mismatch); setInvalidField("repeat"); form.querySelector<HTMLInputElement>('input[name="repeat"]')?.focus(); return; }
-    if (!existing && !newPasswordSchema.safeParse(fields.get("password")).success) { setError(dictionary(locale)["password.requirements"]); setInvalidField("password"); form.querySelector<HTMLInputElement>('input[name="password"]')?.focus(); return; }
-    const key = attempt.current ?? crypto.randomUUID();
-    attempt.current = key;
-    setPending(true); setError("");
-    try {
-      await requestApi(existing || !secret.proof ? "/invitations/existing" : "/invitations/activate",
-        activatedInvitationSchema, {
-          method: "POST", headers: { ...webHeaders(), "Idempotency-Key": key },
-          body: JSON.stringify({ token: secret.token, password: fields.get("password"),
-            ...(existing || !secret.proof ? { email: fields.get("email") } : { proof: secret.proof }) }),
-        });
-      setSecret(undefined);
-      setCompleted(true);
-    } catch (cause) {
-      if (cause instanceof ApiResponseError && [401,403,404].includes(cause.status)) setError(text.expired);
-      else {
+    if(!existing&&fields.get("password")!==fields.get("repeat")){
+      setError(text.mismatch);setInvalidField("repeat");form.querySelector<HTMLInputElement>('input[name="repeat"]')?.focus();return;
+    }
+    if(!existing&&!newPasswordSchema.safeParse(fields.get("password")).success){
+      setError(dictionary(locale)["password.requirements"]);setInvalidField("password");form.querySelector<HTMLInputElement>('input[name="password"]')?.focus();return;
+    }
+    const key=attempt.current.key??crypto.randomUUID();
+    attempt.current={key,pending:true};
+    setPending(true);setError("");
+    try{
+      await requestApi(existing||!secret.proof?"/invitations/existing":"/invitations/activate",activatedInvitationSchema,{
+        method:"POST",headers:{...webHeaders(),"Idempotency-Key":key},
+        body:JSON.stringify({token:secret.token,password:fields.get("password"),
+          ...(existing||!secret.proof?{email:fields.get("email")}:{proof:secret.proof})}),
+      });
+      if(isCurrent())complete(existing);
+    }catch(cause){
+      if(!isCurrent())return;
+      if(cause instanceof ApiResponseError&&[401,403,404].includes(cause.status))setError(text.expired);
+      else{
         if(cause instanceof ApiResponseError&&cause.code==="validation"){
           if(existing&&cause.fields?.email)setInvalidField("email");
           else if(cause.fields?.password)setInvalidField("password");
         }
-        setError(failure(locale, cause));
+        setError(failure(locale,cause));
       }
-    } finally { setPending(false); }
+    }finally{
+      attempt.current.pending=false;
+      if(isCurrent())setPending(false);
+    }
   }
-
-  const signin = <Link className="plain-button" href={`/${locale}/account/sign-in`}>{text.signIn}</Link>;
-  return <section className="auth-card">
-    <h1>{text.invited}</h1>
-    {completed ? <div className="auth-form"><p role="status">{existing ? text.success : dictionary(locale)["password.created"]}</p><Link className="primary-button" href={`/${locale}/account/sign-in`}>{dictionary(locale)["password.continue"]}</Link></div>
-      : !initialized ? <div className="auth-form"><p role="status">{dictionary(locale).loading}</p></div>
-      : !secret ? <div className="auth-form"><p role="alert">{text.expired}</p>{signin}</div>
-      : !open ? <div className="auth-form"><NativeButton variant="primary" onClick={() => { setOpen(true); setExisting(!secret.proof); }}>{text.continue}</NativeButton></div>
+  return !open?<div className="auth-form"><NativeButton variant="primary" onClick={()=>{if(isCurrent())setOpen(true);}}>{text.continue}</NativeButton></div>
       : <div className="auth-form">
         <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending} key={String(existing)}>
-          {existing && <div className="account-preference-field"><label htmlFor="invite-email">{text.email}</label><input id="invite-email" name="email" type="email" dir="ltr" inputMode="email" autoCapitalize="none" spellCheck={false} required autoComplete="username" aria-invalid={invalidField==="email"} aria-describedby={error&&(!invalidField||invalidField==="email")?"invite-error":undefined}/>{error&&invalidField==="email"&&<p id="invite-error" role="alert">{error}</p>}</div>}
+          {existing && <div className="account-preference-field"><label htmlFor="invite-email">{text.email}</label><input id="invite-email" name="email" type="email" dir="ltr" inputMode="email" autoCapitalize="none" spellCheck={false} required autoComplete="username" disabled={pending} aria-invalid={invalidField==="email"} aria-describedby={error&&(!invalidField||invalidField==="email")?"invite-error":undefined}/>{error&&invalidField==="email"&&<p id="invite-error" role="alert">{error}</p>}</div>}
           <div className="account-preference-field"><label htmlFor="invite-password">{existing ? text.password : text.newPassword}</label><PasswordField locale={locale} id="invite-password" name="password" required disabled={pending}
             aria-invalid={invalidField === "password"} aria-describedby={[existing?undefined:"invite-password-hint",error&&(!invalidField||invalidField==="password")?"invite-error":undefined].filter(Boolean).join(" ")||undefined} minLength={existing ? 1 : newPasswordMinimum} maxLength={existing ? 1024 : newPasswordMaximum} autoComplete={existing ? "current-password" : "new-password"} />{error && invalidField === "password" && <p id="invite-error" role="alert">{error}</p>}{!existing && <p id="invite-password-hint">{dictionary(locale)["password.requirements"]}</p>}</div>
           {!existing && <div className="account-preference-field"><label htmlFor="invite-repeat">{text.repeat}</label><PasswordField locale={locale} id="invite-repeat" name="repeat" aria-invalid={invalidField === "repeat"} aria-describedby={invalidField==="repeat"?"invite-error":undefined} required disabled={pending} minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" />{error && invalidField === "repeat" && <p id="invite-error" role="alert">{error}</p>}</div>}
           {error && !invalidField && <p id="invite-error" role="alert">{error}</p>}
           <NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).loading}>{existing ? text.verify : text.activate}</NativeButton>
         </form>
-        {!existing && <button className="plain-button" disabled={pending} onClick={() => { setExisting(true); setError(""); setInvalidField(null); }}>{text.current}</button>}
-      </div>}
-  </section>;
+        {!existing && <button className="plain-button" disabled={pending} onClick={() => { if(!isCurrent()||attempt.current.pending)return;setExisting(true); setError(""); setInvalidField(null); }}>{text.current}</button>}
+      </div>;
 }
 
 const list = invitationSchema.array();
