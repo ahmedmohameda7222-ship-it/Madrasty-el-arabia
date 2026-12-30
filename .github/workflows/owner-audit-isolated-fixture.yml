@@ -21,14 +21,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '35f6f0a548c2443b68816c69652bb867743e12dd'
+          ref: '077a30995bd686fa5bd315f1865cb44de9b0ede8'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "35f6f0a548c2443b68816c69652bb867743e12dd"
-          test "$(git rev-parse HEAD^{tree})" = "5a4f816bdc15700d9a81f716daa0b7baf390a381"
+          test "$(git rev-parse HEAD)" = "077a30995bd686fa5bd315f1865cb44de9b0ede8"
+          test "$(git rev-parse HEAD^{tree})" = "00b413ab93e0e3e1e17a05fccd370d7e3ae052b8"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-w01-tally-red-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-w01-tally-stage1-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/w01-tally-scale
