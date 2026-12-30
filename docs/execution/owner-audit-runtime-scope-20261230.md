@@ -22,36 +22,36 @@ Status here is **evidence-specific**: a green fixture verifies that fixture's as
 | W02 | Pure current/next and overlapping minute cases; source parity | live schedule boundary/overlap and physical |
 | W03 | B actual prior family wizard retains earlier pupil; G actual server onboarding/privacy; checkpoint14 real two-stage UI authored | exact new two-step native and Web runtime |
 | W04 | G actual family creation, no partial parent records; checkpoint14 transaction receipt and true family profile next action | exact latest receipt and invitation acceptance |
-| W05 | D verified actual native payment and payer receipt | direct Home shortcut, partial/match/refund, offline and Web parity |
+| W05 | cp22 actual Chromium+WebKit signed partial €40/€60, committed response deliberately lost, original exact command recovery, one receipt and no duplicate, retained caller/filters; D native payment/receipt | Hard acknowledged reload/crash before recovery destroys mounted intent; native exact lost-response and full finance adverse scope |
 | W06 | A real Home selected child/identity/desktop and B six linked/unlinked/scope journeys | all actual per-child counts and statuses, broader physical |
-| W07 | B explicit linked child switch and invalid deep link denied; D payer receipt | exact two-child differing payer amounts/return journey on both |
+| W07 | cp26 both actual browser payer/clipboard/back 1/1 each: two children, separate payer abilities, exact transfer reference, no mutation. Native cp25 signed payer scope reached raster gate | Native full exact sibling/clipboard/return fixture (cp29); physical |
 | W08 | A role Home navigation; source primary quick actions | full seeded hierarchy geometry and action gate audit |
 | W09 | A real create failure and authoritative once-only retry | latest date preview physical/native workflow, attachment and instant schedule contracts |
 | W10 | B individual authoritative Save retry | actual newest filters, native bulk retry and authentic submission contracts |
 | W11 | G actual protected teaching/attendance/academic reads; checkpoint14 coherent exact course/date summary with separate confirmed parts | actual latest read/failure fixture and physical; independent writes by design |
-| W12 | D actual native teacher/guardian attendance excuse approval | explicit Web offline excuse retry and physical |
-| W13 | B revised import mapping retained; C real row diagnostics, masked sample, owner denial, siblings/duplicate/reload | native export and additional semantic conflict details |
+| W12 | cp24 two actual Arabic/German browser offline child switch, encrypted vault, zero pre-send, exactly one POST201, signed receipt, teacher approval/history, unrelated denied; D native cross-role approval | Full native offline two-child retry; optional note/attachment not in current contract (documented); physical |
+| W13 | cp19 actual browser diagnostic CSV export 1/1 both engines; C real row diagnostics/masked sample/owner denial; cp25 actual Native signed resumed review, diagnostics and no commit verified before strict SAF selector failure | Native genuine picker/save/exact CSV bytes; semantic multi-conflict beyond reconstructed structural diagnostics |
 | W14 | G actual dated transfer preserves history and reviewed rollover exact replay; checkpoint14 explicit source/destination summary | exact new UI return/device and authoritative effective-date seats not provided |
 | W15 | G actual role/admin/teacher provision, class responsibility and subject; checkpoint14 explicit verified profile-to-assignments action | exact new UI and timetable/invite full acceptance |
-| W16 | A real inline invoice preview edit and exact refreshed revision | full distinct readiness groups, issue and retry/no duplication |
+| W16 | cp28 real disposable finance ledger API passed after narrow monthly paused-cohort correction; both real browsers exact four states reach rendered UI before stale implicit label; cp30 QA corrected | Actual inline authorized payer repair/re-preview/exact one monthly batch no duplicate on both engines/native; broad stopped scope was true source defect fixed |
 | W17 | CLOSED functional: exact signed API zero/single/multi and role denial; actual Chromium/WebKit positive/date/category routes and single/multi; cp23 real native direct Home/Tasks single sheet + one Back, verified actor/date and zero writes | physical device check only; no open product scope for W17 |
-| W18 | A real Family Groups search clear/caller; B role profile and family wizard | full students name/number/guardian search query errors |
+| W18 | cp17 actual directory both 28/28, cp26 exact direct action both 1/1, cp23 actual native guardian-name search/shortcut; cp27 native direct actions and first review/back, async review-after-edit fixture failed | Bounded actual revised wizard stage/dirty discard, signed exact caller/no writes; physical |
 | W19 | B actual three-role profile visual matrix and selected-child verified save | full student profile grouped details and desktop preview |
-| W20 | C actual authorized class monitoring/queue/calendar/approval, teacher denied, private draft withheld | actual timetable no-lesson teaching day, broader UI/device |
+| W20 | cp25 actual WebKit held-date/503/retry and Chromium equivalent, cp22 real Native date/timetable exact 1/1; C signed class monitoring/calendar/queue and private draft deny | Authoritative per-class/pupil exact missing count/state contract residual, no private draft inference; physical |
 | W21 | Source empty Start Conversation CTA | empty and first-contact actual delivery/media/role matrix |
 | W22 | Current source verified publication/actual private channel and receipt vs delivery | real targeted publish/withdraw, schedule/attachments/reply decision contracts |
 | W23 | CLOSED functional: exact cp25 actual browser Chromium1/1 + WebKit1/1 full signed-out canonical auth, chooser, selected child, Back/Forward, direct and safe missing/forbidden; exact cp23 native1/1 child scope and denial | physical device check only; no open product scope for W23 |
-| W24 | Source localized calendar/timetable distinction | actual simultaneous event/lesson and desktop week |
+| W24 | cp25 actual Chromium+WebKit 1/1 each signed class/day/lesson vs event, held503/retry and authority; native cp25 signed lesson reached first raster gate | Actual native full exact lesson/attendance/caller; stable strict app-owned raster cp29; physical |
 | W25 | C/G real announced exam/published scores/evaluations, zero/null and child scope, draft private | complete actual UI/device |
-| W26 | G real guardian server-derived school-year report and pure manual priority | actual report UI and device |
+| W26 | cp24 actual Chromium+WebKit 1/1 each reports before/after actual zero publish vs unrecorded, manual range/503/authority; G server-derived report and pure range | Native exact actual full period/report lane cp29; physical |
 | W27 | Latest source authoritative school date and zero retained | actual homework sorting/UI and submission archive contract |
-| W28 | Source accurate request language | actual pause crossing months and billing/enrollment effect verification |
-| W29 | A WebKit exact period and receipt Back 1/1; D payer receipt | Chromium retest, native period/cashbook screenshots, actual bank opening/closing contract and reconciliations |
-| W30 | Actual permission-denial route reached both B engines, message expectation fixed after actual text fallback | corrected actual full both engines, voice-discard native, upload/send failure, real device keyboard |
-| W31 | A actual role guide hide/reload/reopen and E public invitation-focused sign-in | actual invited first session and authorization across both devices |
+| W28 | cp21 actual two locale cases both browser engines: selected child pause crossing month, sibling unchanged, exact invoice cancel/denial; native cp25 selected child/period/warnings verified before strict raster gate | Native actual reply, effects and exact child scope; original pending/rejected decisions where authorized; physical |
+| W29 | cp22 actual Chromium+WebKit month/filter/receipt Back 1/1 each; cp15 strict native cashbook signed real settled zero and capture; D native payer receipt | Authoritative per-account bank opening/closing and reconciliation source references absent; physical |
+| W30 | cp19 real browser both locales mic denial/text fallback both Chromium+WebKit; cp13 actual native voice-discard/zero send; cp15 OS denial/zero writes; exact attempt ownership | Native measurable upload stage contract and complete interruption/retry/recipient playback/physical |
+| W31 | A role-specific guide hide/reload/reopen and E public invitation-focused sign-in; cp29 actual new synthetic invitation/role fixture launched | cp29 W31 expired test 401 not expected404 requires diagnosis; actual all role/native installed link and physical |
 | W32 | A real multi-child guardian Home/caller context and desktop; B child focus navigation | all nested account/draft return paths |
 | W33 | A/B actual controlled rejection, draft preservation, retry and stale-role isolation; D payer readback | full losing-connection before/after submission across all mutable workflows |
-| W34 | B real second account isolation, A actual deferred role exit, G actual dual-role same-session switch and header role denial | every multi-role transition and physical |
+| W34 | A actual deferred role exit, G actual dual-role same-session switch; cp29 expanded guide+role independence with dirty cancel/discard actual underway | Exact current browser role guide and full native/physical transitions |
 | W35 | A explicit profile Continue editing/discard; B actual profile save/cancel and revision retention | all destructive decisions and native keyboard/physical |
 | W36 | A live group search clear; B unlinked child explanation and no unauthorized creation | all distinct empty/error/permission/school assignment states |
 | U01 | E shared/action hierarchy and A role/attendance geometry | every screen initial viewport main action |
@@ -71,7 +71,7 @@ Status here is **evidence-specific**: a green fixture verifies that fixture's as
 | U15 | B family wizard and real profile edits | all field/keyboard/validation combinations |
 | U16 | A actual teacher Arabic/German More group, admin desktop/mobile; guardian Chromium settings | WebKit cold route retest and native actual groups |
 | U17 | A invoice review; A W29 WebKit; D payer receipt | complete financial layout and state/access |
-| U18 | E shared controls; B actual denied microphone fallback reached | full conversation state/composer media/send/keyboard geometry |
+| U18 | E shared controls; cp26 Arabic + cp28 German 41-state actual Admin communications visual both Chromium+WebKit; cp19 browser mic denial and cp13/cp15 native voice/OS denial | Full teacher/guardian/native conversation composer media/IME across original states and physical |
 | U19 | A group search; B unlinked child explanation with correct action permission | all empty surfaces and actual illustrated permissions |
 | U20 | B delayed profile read guard; A attendance background refresh stable | full skeleton visual and data loading |
 | U21 | A/B verified profile/attendance/homework/invoice/grade retry outcomes; D payer receipt | every definitive/ambiguous success scenario |
@@ -90,7 +90,7 @@ Status here is **evidence-specific**: a green fixture verifies that fixture's as
 | U34 | A real 768 and repeated role responsive navigation, E 768 shared | device rotation and split-panels for all tasks |
 | U35 | E actual dark/light render/contrast, B profile visual matrix | all authenticated dark surfaces and devices |
 | U36 | E sign-in and shared controls Arabic/German; A/B actual two languages/long names | full mixed textual/date formatting and physical |
-| U37 | E 200% component contrast and touch/focus, A role responsive actual nav | real screen reader and OS physical accessibility |
+| U37 | E 200% component contrast and touch/focus, A role responsive actual navigation; cp25 actual SDK35 Native sign-in 320dp/system font2.0 1/1 +4 real PNGs | Every authenticated screen reader, physical device, complete keyboard/font scale and landscape |
 
 **Interpretation:** All 73 have been reviewed, with implemented compatible changes or existing approved design evidenced. The original owner-supplied acceptance requires full per-screen workflow, before/after visuals, all adverse cases, both clients where available and a physical device distinction. Because some contract-design and physical-device gates remain outside these exact outcomes, a blanket “73/73 fixed and release-ready” statement would be inaccurate.
 
@@ -189,3 +189,8 @@ Cp23 Chromium W20 explicit date commit and held read actual PASS. WebKit failed 
 ## Checkpoint30 W16 accessibility fixture and completed broad visual
 
 - Cp28 actual German full 41-state Admin populated visual GREEN both Chromium job163593086262 and WebKit job163593086251; joins earlier cp26 Arabic both browser engines. Four broad actual admin browser configurations, not all roles/physical devices. W16 cp28 genuine Chromium rendered accessibility artifact18280002945 confirmed actual accessible combobox 'Für wen?' selected Ein Schüler, 'Rechnungsart' Monatsrechnung, Monat=2027-01. Exact implicit label selector was stale because nested option labels participate; switch to exact getByRole combobox and assert visibility/enabled/default/selected value/period. Four statuses, inline payer repair, exact totals and no duplicate checks preserved. Actual rerun pending.
+
+## Checkpoint31 precise family stage fixture and evidence table refresh
+
+- Cp27 W18 direct actions, initial review/back and exact class/name passed, then real stage assertion immediately after replacing second child name and pressing Next failed. Actual artifact18280728577 only provenance source, no screenshot, so no established product defect. QA-only bounded exact stage readiness/IME stability waits before one physical Next, verifies actual replacement and previous stage absence, retains all consent/dirty/draft/authority/no-write assertions.
+- Cp29 native stable AOSP exact SDK37 and eight isolated runtime jobs [52847700773], W31/W34 browser both engines [52847508646]; W31 first actual expired invite received401 not404 (job163596523443), do not credit. Cp30 monthly both engines actual [52847745803]. No production data. Refreshed crosswalk rows above with precise actual results and outstanding issue scope, rather than leaving stale source-only summaries.
