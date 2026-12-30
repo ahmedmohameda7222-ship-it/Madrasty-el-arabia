@@ -1,0 +1,23 @@
+import {readFileSync as read} from "node:fs";
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {nativeTestClass,optionalNativeJourneys,screenshotMinimums} from "../native/native-shards.mjs";
+test("W16 exact Native case seeds the four distinct signed outcomes and proves inline repair before one confirmed batch",()=>{
+ const fixture=read("qa/fixtures/monthly-batch-four-statuses.ts","utf8"),seed=read("qa/native/seed.ts","utf8");
+ const native=read("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeMonthlyBatchOwnerTest.kt","utf8");
+ assert.match(fixture,/assert.deepEqual\(outcomes,\{\[ids.ahmed\]:"ready",\[ids.omar\]:"payer_missing",\[ids.other\]:"stopped",\[existingStudent\]:"existing"\}\)/);
+ assert.match(fixture,/assert.deepEqual\(invoices.map\(row=>row.id\),\[priorId\]\)/);
+ assert.match(seed,/QA_NATIVE_JOURNEY==="nativeW16MonthlyBatchFourStatusesAndInlinePayerRetry"/);
+ const method=optionalNativeJourneys.ownerMonthlyBatch;
+ assert.equal(method,"nativeW16MonthlyBatchFourStatusesAndInlinePayerRetry");
+ assert.equal(nativeTestClass(method),"de.madrasty.app.qa.NativeMonthlyBatchOwnerTest");assert.equal(screenshotMinimums[method],4);
+ assert.match(native,/counts\(1,1,1,1\);total\("34.00"\)/);
+ assert.match(native,/counts\(2,0,1,1\);total\("68.00"\)/);
+ assert.match(native,/assertEquals\(payerBefore.getInt\("revision"\)\+1,payerAfter.getInt\("revision"\)\)/);
+ assert.match(native,/assertEquals\(setOf\(priorId\),invoiceIds\(invoices\(\)\)\);capture\("repaired-review"\)/);
+ assert.match(native,/counts\(0,0,1,3\)/);
+ assert.match(native,/shown\(confirm\)\.assertIsNotEnabled\(\)\.performTouchInput\{click\(\)\}/);
+ assert.match(native,/assertEquals\(invoiceIds\(after\),invoiceIds\(invoices\(\)\)\)/);
+ assert.match(native,/assertEquals\(prior.toString\(\),obj\("\/finance\/invoices\/\$priorId"\).toString\(\)\)/);
+ assert.match(native,/catch\(error:HttpFailure\)\{assertEquals\(403,error.status\)\}/);
+});
