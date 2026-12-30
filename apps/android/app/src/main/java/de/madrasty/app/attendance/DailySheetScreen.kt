@@ -339,6 +339,7 @@ private fun ActiveSheet(
         if(denied&&local.ready){local.purge();patches=emptyMap();conflicts=emptyMap();closeReview()}
     }
     fun discard(id:String) { coroutine.launch{local.edit{it-id}};conflicts=conflicts-id }
+    fun discardChoice(id:String){if(latestDraftScopeReady)discard(id)}
     fun select(row:JSONObject,status:String?) {
         if(!latestDraftScopeReady)return
         val id=row.getString("id")
@@ -414,6 +415,7 @@ private fun ActiveSheet(
         SchoolButton(stringResource(R.string.attendance_save),modifier=Modifier.fillMaxWidth(),
             variant=SchoolButtonVariant.Primary,busy=saving,reserveBusy=true,
             enabled=draftScopeReady&&!busy&&drafts.isNotEmpty(),onClick={coroutine.launch{
+                if(!latestDraftScopeReady)return@launch
                 submit(save=true) {
                     val delivered=local.send(value,false)
                     delivered.changes?.let(::apply)
@@ -537,7 +539,7 @@ private fun ActiveSheet(
                         }
                         if(reason!=null){
                             Text(stringResource(conflictLabels.getValue(reason))+" · "+stringResource(marks.getValue(row.status().orEmpty())))
-                            TextButton(enabled=authoritative&&!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
+                            TextButton(enabled=draftScopeReady&&!busy,onClick={discardChoice(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
                             if(draft!=null&&editable&&!locked&&!arrived)TextButton(enabled=draftScopeReady&&!busy,onClick={select(row,draft.status)}) {
                                 Text(stringResource(R.string.attendance_reapply))
                             }
@@ -546,22 +548,22 @@ private fun ActiveSheet(
                 }
                 missing.forEach { rowId ->
                     Text(stringResource(R.string.attendance_outside))
-                    TextButton(enabled=authoritative&&!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
+                    TextButton(enabled=draftScopeReady&&!busy,onClick={discardChoice(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
                 }
                 if((editable||canApprove)&&(rosterSearch.isNotBlank()||rosterFilter!="all"))Text(stringResource(R.string.attendance_filter_scope),style=MaterialTheme.typography.bodySmall)
                 if(editable){
                     if (viewportHeader == null) saveAction(value)
-                    TextButton(enabled=authoritative&&!busy&&bulk.isNotEmpty(),modifier=Modifier.focusRequester(bulkOpener).onFocusChanged{bulkFocused=it.isFocused},onClick={reviewFocused=bulkFocused;confirmation=Confirmation(false,id,reviewedRows(bulk))}) {
+                    TextButton(enabled=draftScopeReady&&!busy&&bulk.isNotEmpty(),modifier=Modifier.focusRequester(bulkOpener).onFocusChanged{bulkFocused=it.isFocused},onClick={if(latestDraftScopeReady){reviewFocused=bulkFocused;confirmation=Confirmation(false,id,reviewedRows(bulk))}}) {
                         Text(stringResource(R.string.attendance_mark_all))
                     }
                 }
                 if(canApprove){
-                    TextButton(enabled=authoritative&&!busy&&(counts[""]?:0)==0&&drafts.isEmpty(),modifier=Modifier.focusRequester(approvalOpener).onFocusChanged{approvalFocused=it.isFocused},onClick={
-                        reviewFocused=approvalFocused;confirmation=Confirmation(true,id,reviewedRows(rows),value.getInt("approvalRevision"))
+                    TextButton(enabled=draftScopeReady&&!busy&&(counts[""]?:0)==0&&drafts.isEmpty(),modifier=Modifier.focusRequester(approvalOpener).onFocusChanged{approvalFocused=it.isFocused},onClick={
+                        if(latestDraftScopeReady){reviewFocused=approvalFocused;confirmation=Confirmation(true,id,reviewedRows(rows),value.getInt("approvalRevision"))}
                     }) {Text(stringResource(R.string.attendance_approve))}
                 }
                 confirmation?.let { request ->
-                    val reviewReady=authoritative&&dailyReviewIsCurrent(request,value,rows,drafts.keys)
+                    val reviewReady=draftScopeReady&&dailyReviewIsCurrent(request,value,rows,drafts.keys)
                     AttendanceConfirmationDialog(
                         approval=request.approval,
                         busy=busy,
@@ -570,7 +572,7 @@ private fun ActiveSheet(
                         onDismiss=::closeReview,
                         onConfirm={coroutine.launch {
                             val effective=rows.map{row->patches[row.getString("id")]?.takeIf{it.getInt("revision")>row.getInt("revision")}?:row}
-                            if(!latestAuthority||!dailyReviewIsCurrent(request,value,effective,local.drafts.keys))return@launch
+                            if(!latestDraftScopeReady||!dailyReviewIsCurrent(request,value,effective,local.drafts.keys))return@launch
                             submit {
                                 if(request.approval){
                                     val payload=JSONObject().put("approvalRevision",request.approvalRevision).put("expectedRows",request.rows)
