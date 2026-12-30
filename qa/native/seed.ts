@@ -20,6 +20,7 @@ import {monthlyBatchFourStatuses} from "../fixtures/monthly-batch-four-statuses"
 import {prepareW14TransferCapacity} from "../fixtures/w14-transfer-capacity";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
+import {evaluationEntry} from "../../packages/contracts/src/academics/evaluations";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
 import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
 import {invoiceDetail,invoicePreview,invoiceBatch} from "../../packages/contracts/src/finance/invoices";
@@ -174,6 +175,25 @@ try{
     const {acceptance:lessonSummaryAcceptance}=await w11LessonSummary(school,await setUpCalendar(school,admin));
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,lessonSummaryAcceptance}),{flag:"wx",mode:0o600});
     console.log("W11 signed independent teaching, homework, activity and approved attendance with exact family/private projection verified.");return;
+  }
+  if(["w25NativeTeacherExamCreateReviewAndPublish","w25NativeTeacherEvaluationEditReviewAndPublish"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+    const {offering}=await setUpCalendar(school,admin);
+    const teacher={token:await school.bearer("teacher","teacher"),persona:"teacher" as const};
+    const guardian={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const assessmentAcceptance={offeringId:offering.offeringId,day:schoolClock.day,periodStart:schoolClock.startsOn,childId:ids.ahmed,otherChildId:ids.omar,strangerChildId:ids.other};
+    if(process.env.QA_NATIVE_JOURNEY==="w25NativeTeacherEvaluationEditReviewAndPublish"){
+      const title="QA W25 regelmäßige Beurteilung",strengths="QA W25 originale Stärken";
+      const receipt=(await fixtureApi(school,"/academics/evaluations",{...teacher,method:"POST",key:randomUUID(),status:201,body:{offeringId:offering.offeringId,studentId:ids.ahmed,title,strengths,improvements:"",participation:4,understanding:5,preparation:3,periodStart:schoolClock.startsOn,periodEnd:schoolClock.day}})).payload.data;
+      const draft=evaluationEntry.parse((await fixtureApi(school,`/academics/evaluations/${receipt.id}`,teacher)).payload.data);
+      assert.equal(draft.publishedId,null);assert.equal(draft.strengths,strengths);assert.equal(draft.participation,4);
+      await fixtureApi(school,`/academics/evaluations/${draft.id}?childId=${ids.ahmed}`,{...guardian,status:404});
+      Object.assign(assessmentAcceptance,{evaluationId:draft.id,title,strengths,revision:draft.revision});
+    }else{
+      const existing=(await fixtureApi(school,`/academics/exams?offeringId=${offering.offeringId}&limit=30`,teacher)).payload.data;
+      assert.deepEqual(existing,[]);
+    }
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,assessmentAcceptance}),{flag:"wx",mode:0o600});
+    console.log("W25 isolated signed teacher course/roster, empty exam or unpublished evaluation authority verified.");return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
   if(process.env.QA_NATIVE_JOURNEY==="nativeW14TransferDateCapacity"){

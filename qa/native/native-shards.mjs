@@ -68,6 +68,8 @@ export const optionalNativeJourneys=Object.freeze({
   timetableDayReturn:"uiT1006NativeTimetableReturnsFromActualLessonEditor",
   ownerTeacherHome:"w02ActualTeacherHomeCurrentLessonAndScopedActions",
   ownerLessonSummary:"w11NativeLessonSummaryFamilyAndAttendance",
+  ownerExamPublish:"w25NativeTeacherExamCreateReviewAndPublish",
+  ownerEvaluationPublish:"w25NativeTeacherEvaluationEditReviewAndPublish",
   ownerScheduleAttendance:"w24AuthorizedLessonOpensClassDayAndEventStaysEvent",
   ownerReportPeriod:"w26ActualReportCurrentRangeAndPublishedZero",
   ownerReportManualRetry:"w26ActualReportManualRangeFailureRetry",
@@ -122,6 +124,8 @@ export const screenshotMinimums={
   [optionalNativeJourneys.timetableDayReturn]:8,
   [optionalNativeJourneys.ownerTeacherHome]:3,
   [optionalNativeJourneys.ownerLessonSummary]:2,
+  [optionalNativeJourneys.ownerExamPublish]:4,
+  [optionalNativeJourneys.ownerEvaluationPublish]:2,
   [optionalNativeJourneys.ownerScheduleAttendance]:2,
   [optionalNativeJourneys.ownerReportPeriod]:2,
   [optionalNativeJourneys.ownerReportManualRetry]:3,
@@ -241,6 +245,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.calendarCivilDate)return "de.madrasty.app.qa.NativeCalendarCivilDateTest";
   if([optionalNativeJourneys.ownerTeacherHome,optionalNativeJourneys.ownerScheduleAttendance,optionalNativeJourneys.ownerReportPeriod,optionalNativeJourneys.ownerReportManualRetry].includes(name))return "de.madrasty.app.qa.NativeScheduleReportOwnerTest";
   if(name===optionalNativeJourneys.ownerLessonSummary)return "de.madrasty.app.qa.NativeLessonSummaryOwnerTest";
+  if([optionalNativeJourneys.ownerExamPublish,optionalNativeJourneys.ownerEvaluationPublish].includes(name))return "de.madrasty.app.qa.NativeAssessmentPublicationOwnerTest";
   if(name===optionalNativeJourneys.ownerMonthlyBatch)return "de.madrasty.app.qa.NativeMonthlyBatchOwnerTest";
   if(name===optionalNativeJourneys.ownerTransferDateCapacity)return "de.madrasty.app.qa.NativeTransferDateCapacityTest";
   if(name===optionalNativeJourneys.timetableDayReturn)return "de.madrasty.app.qa.NativeTimetableDayReturnTest";

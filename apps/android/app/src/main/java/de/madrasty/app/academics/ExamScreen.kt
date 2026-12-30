@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -658,7 +659,7 @@ private fun ExamScheduleReview(model:IdentityViewModel,item:JSONObject,language:
         val review=preview
         if(review!=null){
             PolishGroup{
-                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.testTag("exam-announcement-review").padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text(isolate(item.getString("title"))+" · "+stringResource(examKindLabel(item.getString("kind"))))
                     Text(familyExamDate(review.draft.date,review.draft.time,language))
                     Text(isolate(review.roomLabel?:examRoomLabel(null,language)))

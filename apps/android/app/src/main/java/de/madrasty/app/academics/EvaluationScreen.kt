@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -398,7 +399,7 @@ internal fun EvaluationScale(label:Int,value:Int?,language:String,teacher:Boolea
             FilterChip(value==score,enabled=enabled,onClick={change(score)},label={Text(number.format(score))})
         }
     }
-    if (teacher) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { choices() }
+    if (teacher) FlowRow(Modifier.testTag("evaluation-scale-$label"),horizontalArrangement = Arrangement.spacedBy(8.dp)) { choices() }
     else choices()
 }
 
@@ -618,7 +619,7 @@ private fun EvaluationReview(
         }else{
             val snapshot=reviewedNow?.fields?:original
             PolishGroup{
-                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.testTag("evaluation-publication-review").padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     val subject=baseline.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
                     Text(isolate(baseline.getString("studentName"))+" · "+isolate(subject))
                     Text(isolate(reportDate(baseline.getString("periodStart"),language))+" – "+isolate(reportDate(baseline.getString("periodEnd"),language)))
