@@ -147,7 +147,9 @@ function StaffHomework({locale,revision,initial,gate}:{locale:Locale;revision:nu
             {scoped.map(item=><option key={item.id} value={item.id}>{label(item)}</option>)}
           </NativeScopeSelect>
           {active&&<AcademicScopeValue>{label(active)}</AcademicScopeValue>}
-        </label>:staffScopeReady&&!selected?<AsyncSurface locale={locale} state={{kind:"empty"}}/>:null}
+        </label>:staffScopeReady&&!selected?<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"
+          ?"لم تُعيَّن لك مادة لتسجيل الواجبات أو تقييمها بعد. تواصل مع إدارة المدرسة."
+          :"Ihnen ist noch kein Fach zur Hausaufgabenerfassung oder Benotung zugewiesen. Wenden Sie sich an die Schulverwaltung."}}/>:null}
       </TimetableRead>}
     {staffScopeReady&&((!!selected&&!active)||(requestedCreate&&!active?.canPlan))&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {(retained||!selected&&initial)&&<WorkList key={retained?.id??"detail"} locale={locale} offering={retained?.id} canPlan={retained?.canPlan}

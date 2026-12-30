@@ -23,9 +23,16 @@ async function bind(context:BrowserContext,token:string,locale:"de"|"ar"){
  ]);
 }
 async function capture(page:Page,name:string){
- expect(await page.getByRole("main").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+ const geometry=await page.getByRole("main").evaluate(el=>({
+  overflow:el.scrollWidth-el.clientWidth,
+  overflowing:Array.from(el.querySelectorAll<HTMLElement>("h1,.admin-task-workspace,.admin-start-date,.admin-task-back,.admin-queue-list,.admin-queue-row")).map(node=>({
+   name:node.tagName+"."+node.className,width:node.getBoundingClientRect().width,scrollWidth:node.scrollWidth,clientWidth:node.clientWidth,
+   overflowWrap:getComputedStyle(node).overflowWrap,
+  })),
+ }));
  mkdirSync("qa-artifacts/w36-states",{recursive:true});
  await page.screenshot({path:`qa-artifacts/w36-states/${name}.png`,animations:"disabled"});
+ expect(geometry.overflow,JSON.stringify(geometry)).toBeLessThanOrEqual(1);
 }
 
 test("W36 U19 actual assigned Teacher empty homework has a permitted create action; unassigned Teacher gets a distinct next step and denied offering stays denied",async({page,context,browserName})=>{
