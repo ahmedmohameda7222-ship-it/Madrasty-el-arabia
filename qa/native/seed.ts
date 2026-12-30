@@ -22,6 +22,7 @@ import {invoiceDetail,invoicePreview,invoiceBatch} from "../../packages/contract
 import {fixtureApi} from "../support/api";
 import {fixtureEmail} from "../support/target";
 import {provisionKnownVoice} from "./known-voice-fixture";
+import {seedW07PayerScope} from "../fixtures/w07-payer-scope";
 
 // Only synthetic credentials for the disposable test APK. Never include a
 // provider token, service key, database password or a real user's identity.
@@ -161,6 +162,12 @@ try{
     return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW07PayerSiblingScopeClipboard"){
+    const payerScope=await seedW07PayerScope(school,admin,ids);
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,payerScope}),{flag:"wx",mode:0o600});
+    console.log("Verified real linked sibling invoices with distinct payer permissions, partial receipt and differing amounts.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW28GuardianSelectedChildPause"){
     const adminAuth={token:admin,persona:"admin" as const};
     const finance=await school.bearer("finance","admin"),payer=await school.bearer("guardian-ar","guardian"),other=await school.bearer("guardian-other","guardian");
