@@ -143,6 +143,11 @@ export function schoolFixtures() {
     assert.equal(expired.expired, true);
   }
 
+  async function seedHistoricalStopPair(){
+    const [row]=await sql<{ids:string[] }[]>`select qa.seed_historical_stop_pair(${run}) as ids`;
+    assert.equal(row.ids.length,2);row.ids.forEach(id=>assert.match(id,/^[a-f0-9-]{36}$/));return row.ids;
+  }
+
   async function seedHistoricalBillingStart(){
     const [row]=await sql<{start:string}[]>`select qa.seed_historical_billing_start(${run}) as start`;
     assert.match(row.start,/^\d{4}-\d{2}$/);
@@ -268,7 +273,7 @@ export function schoolFixtures() {
     const [row]=await sql<{id:string}[]>`select qa.project_historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
     return row.id;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, readInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
+  return { origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, readInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, seedHistoricalStopPair, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

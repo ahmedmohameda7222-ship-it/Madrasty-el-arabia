@@ -641,3 +641,42 @@ as $$
 $$;
 revoke all on function qa.seed_invitation_claim(text,text,uuid,text,boolean),qa.read_invitation_claim(text,text,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
 grant execute on function qa.seed_invitation_claim(text,text,uuid,text,boolean),qa.read_invitation_claim(text,text,uuid) to madrasty_qa_fixture;
+
+-- W28 historical read-only regression: pre-policy legacy records are synthetic
+-- data in the disposable QA database only; never expose a new business command.
+create or replace function qa.seed_historical_stop_pair(run text)
+returns uuid[] language plpgsql security definer set search_path=pg_catalog
+as $$
+declare requester uuid; administrator uuid; first_child uuid; second_child uuid;
+  last_month date; first_stop uuid; second_stop uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' then raise exception 'Expected synthetic QA run'; end if;
+  select f.account_id into strict requester from qa.actor f join app.account a on a.id=f.account_id
+    join auth.users u on u.id=a.provider_subject where f.run_id=run and f.principal='guardian-ar'
+    and u.email=run||'.guardian-ar@madrasty.invalid' and u.email_confirmed_at is not null;
+  select f.account_id into strict administrator from qa.actor f join app.account a on a.id=f.account_id
+    join auth.users u on u.id=a.provider_subject where f.run_id=run and f.principal='admin'
+    and u.email=run||'.admin@madrasty.invalid' and u.email_confirmed_at is not null;
+  select id into strict first_child from app.student where source_namespace=run and external_key='ahmed';
+  select id into strict second_child from app.student where source_namespace=run and external_key='omar';
+  if not exists(select 1 from app.guardian_profile g join app.child_link l on l.guardian_id=g.id
+      where g.account_id=requester and g.source_namespace=run and g.external_key='guardian-ar'
+      and l.student_id=first_child and l.state='approved' and l.effective_until is null)
+    or not exists(select 1 from app.guardian_profile g join app.child_link l on l.guardian_id=g.id
+      where g.account_id=requester and g.source_namespace=run and g.external_key='guardian-ar'
+      and l.student_id=second_child and l.state='approved' and l.effective_until is null)
+    or exists(select 1 from app.enrollment_stop s where s.student_id in (first_child,second_child))
+    then raise exception 'Expected exact unused linked synthetic siblings'; end if;
+  last_month:=(app.billing_school_month()-interval '2 months')::date;
+  insert into app.enrollment_stop(student_id,requester_id,last_month,start_month,duration,reason,state,created_at)
+    values(first_child,requester,last_month,(last_month+interval '1 month')::date,
+      'indefinite','QA historical pending request','pending',now()-interval '2 months') returning id into first_stop;
+  insert into app.enrollment_stop(student_id,requester_id,last_month,start_month,duration,reason,state,decision_note,revision,created_at,resolved_at,resolved_by)
+    values(second_child,requester,last_month,(last_month+interval '1 month')::date,
+      'indefinite','QA historical rejected request','rejected','QA historical refusal',2,
+      now()-interval '2 months',now()-interval '1 month',administrator) returning id into second_stop;
+  return array[first_stop,second_stop];
+end
+$$;
+revoke all on function qa.seed_historical_stop_pair(text) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.seed_historical_stop_pair(text) to madrasty_qa_fixture;

@@ -67,6 +67,7 @@ export const optionalNativeJourneys=Object.freeze({
   monitorClassClear:"uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows",
   monitorLessonScheduleExact:"nativeW20MonitorLessonScheduleExact",
   guardianSelectedChildPause:"nativeW28GuardianSelectedChildPause",
+  ownerHistoricalStops:"nativeW28HistoricalStopStates",
   payerSiblingScopeClipboard:"nativeW07PayerSiblingScopeClipboard",
   inboxUnreadExact:"uiT0108NativeInboxAndContactTabExposeExactUnreadCounts",
   headerNoticeScopeGeometry:"uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice",
@@ -167,6 +168,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.monitorClassClear]: 2,
   [optionalNativeJourneys.monitorLessonScheduleExact]: 5,
   [optionalNativeJourneys.guardianSelectedChildPause]: 5,
+  [optionalNativeJourneys.ownerHistoricalStops]: 4,
   [optionalNativeJourneys.payerSiblingScopeClipboard]: 3,
   [optionalNativeJourneys.inboxUnreadExact]: 8,
   [optionalNativeJourneys.headerNoticeScopeGeometry]: 2,
@@ -268,7 +270,7 @@ export function nativeTestClass(name){
   if([optionalNativeJourneys.nativeDirectoryDetailReselect,optionalNativeJourneys.nativeAttendanceDetailReselect].includes(name))return "de.madrasty.app.qa.NativeOwnedDetailReselectionTest";
   if(name===optionalNativeJourneys.teacherAttendanceReselect)return "de.madrasty.app.qa.NativeTeacherAttendanceReselectionTest";
   if([optionalNativeJourneys.monitorClassClear,optionalNativeJourneys.monitorLessonScheduleExact].includes(name))return "de.madrasty.app.qa.NativeMonitorClassSearchTest";
-  if(name===optionalNativeJourneys.guardianSelectedChildPause)return "de.madrasty.app.qa.NativeGuardianPauseTest";
+  if(name===optionalNativeJourneys.ownerHistoricalStops||name===optionalNativeJourneys.guardianSelectedChildPause)return "de.madrasty.app.qa.NativeGuardianPauseTest";
   if(name===optionalNativeJourneys.payerSiblingScopeClipboard)return "de.madrasty.app.qa.NativePayerScopeClipboardTest";
   if(name===optionalNativeJourneys.inboxUnreadExact)return "de.madrasty.app.qa.NativeInboxUnreadBadgeTest";
   if(name===optionalNativeJourneys.accountSignOutPriority)return "de.madrasty.app.qa.NativeAccountSignOutPriorityTest";
