@@ -1,7 +1,7 @@
 import "server-only";
 import {
   attendanceQueueTargetSchema, queueItemSchema, queuePageSchema, schoolQueueKeySchema, workQueuesSchema,
-  type SchoolQueueKey, type WorkQueueKey, type queueListQuery,
+  type WorkQueueKey, type queueListQuery,
 } from "@madrasty/contracts";
 import type { z } from "zod";
 import { ApiError } from "@/server/http";

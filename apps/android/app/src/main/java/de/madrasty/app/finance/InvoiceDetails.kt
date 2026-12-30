@@ -47,8 +47,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,11 +63,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
-import de.madrasty.app.academics.academicRead
 import de.madrasty.app.comms.StartConversation
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.school.Field
-import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.ConfirmedAt

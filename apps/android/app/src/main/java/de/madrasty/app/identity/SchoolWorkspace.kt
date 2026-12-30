@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import de.madrasty.app.ui.SchoolBrowseFrame
 import de.madrasty.app.ui.SkeletonShape
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -122,10 +121,7 @@ import de.madrasty.app.comms.ReportBrowsePosition
 import de.madrasty.app.comms.mayReviewChatReports
 import de.madrasty.app.comms.ThreadInbox
 import de.madrasty.app.comms.CommunicationFeed
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import de.madrasty.app.comms.ThreadInboxState

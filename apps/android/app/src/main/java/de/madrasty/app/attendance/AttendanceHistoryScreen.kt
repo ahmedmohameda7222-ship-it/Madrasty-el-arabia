@@ -23,9 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -75,11 +73,9 @@ import de.madrasty.app.academics.examUuid
 import de.madrasty.app.academics.reportDate
 import de.madrasty.app.school.scheduleRead
 import de.madrasty.app.ui.PolishRow
-import de.madrasty.app.school.Field
 import de.madrasty.app.school.classLabel
 import de.madrasty.app.school.tableRows
 import de.madrasty.app.school.Submit
-import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableDate
 import de.madrasty.app.school.timetableObject

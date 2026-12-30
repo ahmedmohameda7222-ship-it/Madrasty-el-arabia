@@ -10,7 +10,7 @@ const payer=readFileSync(new URL(root+"NativePayerScopeClipboardTest.kt",import.
 test("new native failure witnesses expose only bounded allowlisted source locations",()=>{
   const line=runner.split("\n").find(value=>value.includes("raw.matchAll(")&&value.includes("NativeStaffFieldPurposeTest"));
   assert.ok(line);
-  for(const name of ["NativeGuardianPauseTest","NativePayerScopeClipboardTest","NativeScheduleReportOwnerTest"])assert.ok(line.includes("|"+name));
+  for(const name of ["NativeGuardianPauseTest","NativePayerScopeClipboardTest","NativeScheduleReportOwnerTest","NativeMonthlyBatchOwnerTest"])assert.ok(line.includes("|"+name));
   assert.ok(line.includes(")\\.kt:\\d+/g"));
   assert.match(line,/\.slice\(0,12\)/);
   assert.ok(runner.includes('console.error("Native assertion source locations: "+sites.join(", "))'));

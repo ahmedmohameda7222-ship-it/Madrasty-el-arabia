@@ -14,6 +14,7 @@ import {noticeRecord} from "../../packages/contracts/src/comms/notifications";
 import {headerNoticeCountFixture} from "../fixtures/header-notice-count";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
+import {monthlyBatchFourStatuses} from "../fixtures/monthly-batch-four-statuses";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
@@ -162,6 +163,11 @@ try{
     return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW16MonthlyBatchFourStatusesAndInlinePayerRetry"){
+    const monthlyBatchAcceptance=await monthlyBatchFourStatuses(school,admin,apple,ids);
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,monthlyBatchAcceptance}),{flag:"wx",mode:0o600});
+    console.log("W16 exact signed ready, missing payer, paused and existing monthly invoice fixture verified.");return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="w24AuthorizedLessonOpensClassDayAndEventStaysEvent"){
     const auth={token:admin,persona:"admin" as const},day=schoolClock.day;
     const teacher=await school.bearer("teacher","teacher"),family=await school.bearer("guardian-de","guardian"),stranger=await school.bearer("guardian-other","guardian");

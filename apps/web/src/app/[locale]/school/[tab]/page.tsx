@@ -59,7 +59,6 @@ export default async function SchoolPage({ params, searchParams }: {
   const showLearning=session.activePersona!=="admin"||calendar||academic||teacherInvites||moderation;
   const showAdmissions=placement||calendar||academic||stopManager||session.activePersona==="guardian";
   const showFinance=session.activePersona!=="guardian"&&(finance||billing||posting||bank);
-  const invites = teacherInvites || placement;
   const families = tab === "students" && placement;
   if (tab === "students" && !families) notFound();
   const familyAccess = families ? [billing, finance, posting, attendance, academic, stopManager] : [false,false,false,false,false,false];

@@ -38,14 +38,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
@@ -83,7 +81,6 @@ import de.madrasty.app.R
 import de.madrasty.app.api.WirePage
 import de.madrasty.app.api.decodeData
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.identity.loadAccountSurface
 import de.madrasty.app.identity.ProfileGreeting
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
