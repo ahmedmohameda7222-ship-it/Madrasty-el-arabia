@@ -17,7 +17,7 @@ const attendanceIos={
 } as const;
 test.use({...editorBrowserOptions,...(process.env.QA_V3_ATTENDANCE_HISTORY_COMPILED==="1"?{serviceWorkers:"block" as const}:{})});
 
-test("Teacher iPhone roster saves above the tab bar and keeps navigation tappable", async ({ page, context, browserName }) => {
+test("Teacher iPhone roster keeps Save within the task viewport and persists the draft", async ({ page, context, browserName }) => {
   test.setTimeout(120_000);
   const school = schoolFixtures();
   const actualHistory=process.env.QA_V3_ATTENDANCE_REAL_HISTORY==="1";
@@ -127,21 +127,17 @@ test("Teacher iPhone roster saves above the tab bar and keeps navigation tappabl
     if(editorPlatform==="web")await expect(actions).toHaveCSS("position","static");
     else if(editorPlatform==="android")await expect(actions).toHaveCSS("bottom","0px");
     else await expect(actions).toHaveCSS("bottom",scrollClearance);
-    if(process.env.QA_V3_ATTENDANCE_DIRTY_BACK==="1"){
-      await expect(nav).toBeHidden();
-      await save.scrollIntoViewIfNeeded();
-      await expect.poll(async () => {
-        const [action,main]=await Promise.all([save.boundingBox(),page.getByRole("main").boundingBox()]);
-        return !!action&&!!main&&action.y+action.height<=main.y+main.height+1;
-      }).toBe(true);
-      await save.click({trial:true});
-    }else{
-      await expect.poll(async () => {
-        const [action, bar] = await Promise.all([save.boundingBox(), nav.boundingBox()]);
-        return !!action && !!bar && action.y + action.height <= bar.y;
-      }).toBe(true);
-      await nav.getByRole("link", { name: "Kalender" }).click({ trial: true });
-    }
+    // The current task shell removes the tab bar while editable attendance
+    // owns the workspace. Check the real unobstructed scrollport, not a
+    // nonexistent legacy navigation bounding box.
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+    await expect(nav).toBeHidden();
+    if(editorPlatform==="web"||process.env.QA_V3_ATTENDANCE_DIRTY_BACK==="1")await save.scrollIntoViewIfNeeded();
+    await expect.poll(async () => {
+      const [action,main]=await Promise.all([save.boundingBox(),page.getByRole("main").boundingBox()]);
+      return !!action&&!!main&&action.y>=main.y-1&&action.y+action.height<=main.y+main.height+1;
+    }).toBe(true);
+    await save.click({trial:true});
     const stage = process.env.POLISH_CAPTURE_STAGE;
     const directory = `qa-artifacts/parent-teacher-polish/teacher/ios-${browserName}/de/light`;
     if (stage === "before" || stage === "after") {
@@ -282,7 +278,7 @@ test("Teacher attendance keeps a full-size class selector and existing open-shee
 });
 
 
-test("Teacher resolves a live attendance conflict and confirms approval above the iPhone tab bar",async({page,context,browserName})=>{
+test("Teacher resolves a live attendance conflict, confirms approval and restores navigation",async({page,context,browserName})=>{
   test.setTimeout(180_000);
   const school=schoolFixtures();
   try{
@@ -314,7 +310,9 @@ test("Teacher resolves a live attendance conflict and confirms approval above th
     await expect(secondMark).toBeEnabled();
     await firstMark.selectOption("present");await secondMark.selectOption("present");
     await fixtureApi(school,`/children/${ids.ahmed}/attendance/excuses`,{token:guardian,persona:"guardian",method:"POST",key:randomUUID(),status:201,body:{schoolDate:day,reason:"QA synthetic excuse conflict"}});
-    await page.getByRole("button",{name:"Liste aktualisieren",exact:true}).click();
+    const refresh=page.getByRole("button",{name:"Liste aktualisieren",exact:true});
+    await expect(refresh).toBeEnabled();
+    await refresh.click();
     const resolve=row.getByRole("button",{name:"Gespeicherten Status übernehmen",exact:true});
     await capture("attendance-conflict",resolve);
     await resolve.click();
@@ -332,7 +330,9 @@ test("Teacher resolves a live attendance conflict and confirms approval above th
     await expect(page.locator(".teacher-attendance-sheet")).toHaveAttribute("data-approval-ready","true");
     await expect(page.locator(".attendance-save-actions")).toBeHidden();
     await capture("attendance-arrival-review",arrival);
-    await nav.getByRole("link",{name:"Kalender"}).click({trial:true});
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+    await expect(nav).toBeHidden();
+    await arrival.click({trial:true});
     await arrival.click();
     await expect.poll(async()=>(await fixtureApi(school,path,actor)).payload.data.rows.find((entry:{studentId:string})=>entry.studentId===ids.ahmed)?.status,{timeout:25_000}).toBe("late");
     const approve=page.getByRole("button",{name:"Anwesenheit freigeben",exact:true});
@@ -341,16 +341,20 @@ test("Teacher resolves a live attendance conflict and confirms approval above th
     const confirm=page.getByRole("button",{name:"Endgültige Anwesenheit bestätigen",exact:true});
     await capture("attendance-approval-review",confirm);
     await expect(page.locator(".attendance-save-actions")).toBeHidden();
-    await nav.getByRole("link",{name:"Kalender"}).click({trial:true});
+    await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+    await expect(nav).toBeHidden();
     await expect(approve).toHaveCount(0);
     await expect.poll(async()=>{
-      const [action,bar]=await Promise.all([confirm.boundingBox(),nav.boundingBox()]);
-      return !!action&&!!bar&&action.y+action.height<=bar.y+1;
+      const [action,viewport]=await Promise.all([confirm.boundingBox(),main.boundingBox()]);
+      return !!action&&!!viewport&&action.y>=viewport.y-1&&action.y+action.height<=viewport.y+viewport.height+1;
     }).toBe(true);
+    await confirm.click({trial:true});
     expect((await fixtureApi(school,path,actor)).payload.data.state).toBe("open");
     await confirm.click();
     const approved=page.getByRole("heading",{name:"Liste bestätigt",exact:true});
     await capture("attendance-approved",approved);
     expect((await fixtureApi(school,path,actor)).payload.data.state).toBe("approved");
+    await expect(nav).toBeVisible();
+    await nav.getByRole("link",{name:"Kalender"}).click({trial:true});
   }finally{await school.close();}
 });
