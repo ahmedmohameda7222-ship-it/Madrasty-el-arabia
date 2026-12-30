@@ -34,7 +34,8 @@ test("W24 authenticated lesson vs same-day calendar event, exact class-day atten
   const title="Synthetische Klassenveranstaltung W24";
   const event=await command("/events","w24-event",{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title,body:"Synthetic separate event"}},timing:{start:{date:day,time:"13:00"},end:{date:day,time:"14:00"},allDay:false}});
   const published=(await fixtureApi(school,`/events/${event.id}`,{token:admin,persona:"admin",method:"PATCH",key:randomUUID(),body:{action:"publish",revision:event.revision}})).payload.data;
-  expect(published.state).toBe("published");
+  const eventRead=(await fixtureApi(school,`/events/${event.id}`,{token:guardian,persona:"guardian"})).payload.data;
+  expect(eventRead).toMatchObject({id:published.id,revision:published.revision,state:"published"});
   expect(timetableWeekSchema.parse((await fixtureApi(school,`/school/timetable?weekOf=${day}`,{token:teacher,persona:"teacher"})).payload.data)).toEqual(lessonWeek);
   await fixtureApi(school,`/events/${event.id}`,{token:other,persona:"guardian",status:404});
   const contextFor=async(token:string,width:number)=>{
