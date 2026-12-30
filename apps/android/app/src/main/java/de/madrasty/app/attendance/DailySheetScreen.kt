@@ -26,6 +26,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -266,6 +268,7 @@ private fun ActiveSheet(
     val coroutine=rememberCoroutineScope()
     val drafts=local.drafts
     var rosterSearch by remember(path){mutableStateOf("")}
+    var openRosterDetails by remember(path){mutableStateOf(setOf<String>())}
     var rosterFilter by remember(path){mutableStateOf("all")}
     LaunchedEffect(slot){local.load()}
     var conflicts by remember { mutableStateOf(emptyMap<String,String>()) }
@@ -468,7 +471,7 @@ private fun ActiveSheet(
                     val rowId=row.getString("id")
                     val localDraft=drafts[rowId]
                     val status=if(localDraft==null)row.status() else localDraft.status
-                    if(rowId in conflicts||localDraft!=null&&localDraft.revision!=row.getInt("revision"))true
+                    if(rowId in openRosterDetails||rowId in conflicts||localDraft!=null&&localDraft.revision!=row.getInt("revision"))true
                     else (search.isEmpty()||row.getString("displayName").contains(search,ignoreCase=true)||row.getString("studentNumber").contains(search,ignoreCase=true))&&
                         (rosterFilter=="all"||(rosterFilter=="unmarked"&&status==null)||(rosterFilter=="absent"&&status in setOf("absent_excused","absent_unexcused")))
                 }
@@ -478,6 +481,7 @@ private fun ActiveSheet(
                         FilterChip(selected=rosterFilter==filter,onClick={rosterFilter=filter},enabled=!busy&&confirmation==null,label={Text(stringResource(label))})
                 }
                 Text(stringResource(R.string.attendance_shown_rows,number.format(visibleRows.size),number.format(rows.size)),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                if((rosterSearch.isNotBlank()||rosterFilter!="all")&&openRosterDetails.isNotEmpty())Text(stringResource(R.string.attendance_open_details_visible),style=MaterialTheme.typography.bodySmall)
                 if(visibleRows.isEmpty())Text(stringResource(R.string.attendance_no_match))
                 visibleRows.forEach { row ->
                     val rowId=row.getString("id")
@@ -487,8 +491,10 @@ private fun ActiveSheet(
                         val locked=row.getBoolean("locked")
                         val arrived=!row.isNull("confirmedArrivalAt")
                         HorizontalDivider()
-                        Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
-                        Text(isolate(row.getString("studentNumber")))
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                            Text(isolate(row.getString("displayName")),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                            Text(isolate(row.getString("studentNumber")),style=MaterialTheme.typography.bodySmall)
+                        }
                         if(editable&&!locked&&!arrived){
                             val selected=if(draft==null)row.status() else draft.status
                             val choices: @Composable () -> Unit = { marks.forEach { (status,label) ->
@@ -505,7 +511,10 @@ private fun ActiveSheet(
                         if(arrived)Text(stringResource(R.string.attendance_arrival))
                         if(locked||editable)key(rowId) {
                             AttendanceRowDetails(model,rowId,id,editable&&!arrived,row.getInt("revision"),
-                                scopeReady=authoritative,canOpen=locked||!arrived,inheritedBusy=busy,onDispatch={run->submit(action=run)}) { changed ->
+                                scopeReady=authoritative,canOpen=locked||!arrived,inheritedBusy=busy,onDispatch={run->submit(action=run)},onOpenChange={open->
+                                    openRosterDetails=if(open)openRosterDetails+rowId else openRosterDetails-rowId
+                                    if(!open&&(rosterSearch.isNotBlank()||rosterFilter!="all"))coroutine.launch{withFrameNanos{};runCatching{heading.requestFocus()}}
+                                }) { changed ->
                                 discard(rowId)
                                 patch(listOf(changed))
                                 reload(true)

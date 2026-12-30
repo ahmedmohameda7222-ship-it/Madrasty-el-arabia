@@ -300,6 +300,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
   const {drafts,setDrafts}=privateDraft;
   const [connection,setConnection]=useState(0);
   const [rosterSearch,setRosterSearch]=useState("");
+  const [openRosterDetails,setOpenRosterDetails]=useState<ReadonlySet<string>>(()=>new Set());
   const [rosterFilter,setRosterFilter]=useState<"all"|"unmarked"|"absent">("all");
   const lastSync=useRef<string | undefined>(undefined);
   const [patches,setPatches]=useState<Record<string,AttendanceRow>>({});
@@ -433,7 +434,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
       const local=drafts[row.id];
       const status=local?local.status:row.status;
       // Conflicting records must stay visible even when filtering.
-      if((local&&local.revision!==row.revision)||issues.some(issue=>issue.rowId===row.id))return true;
+      if(openRosterDetails.has(row.id)||(local&&local.revision!==row.revision)||issues.some(issue=>issue.rowId===row.id))return true;
       const matches=!search||[row.displayName,row.studentNumber].some(part=>part.toLocaleLowerCase(locale).includes(search));
       return matches&&(rosterFilter==="all"||(rosterFilter==="unmarked"?status===null:status==="absent_excused"||status==="absent_unexcused"));
     });
@@ -476,6 +477,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
           {(["all","unmarked","absent"] as const).map(filter=><NativeButton key={filter} aria-pressed={rosterFilter===filter} disabled={pending||!!confirm} onClick={()=>setRosterFilter(filter)}>{filter==="all"?text.allRows:filter==="unmarked"?text.unmarked:text.absentRows}</NativeButton>)}
         </div>
         <p className={styles.summary} role="status">{text.shownRows}: {new Intl.NumberFormat(locale).format(visibleRows.length)} / {new Intl.NumberFormat(locale).format(value.rows.length)}</p>
+        {(rosterSearch.trim()||rosterFilter!=="all")&&openRosterDetails.size>0&&<p className={styles.summary}>{locale==="ar"?"تبقى تفاصيل الطالب المفتوحة ظاهرة عند التصفية.":"Geöffnete Schülerdetails bleiben beim Filtern sichtbar."}</p>
         {visibleRows.length===0&&<p>{text.noMatch}</p>}
         <ul className="group-list attendance-roster">
           {visibleRows.map((row)=>{
@@ -502,6 +504,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
               {(row.locked||value.state==="open"&&value.teachingDay&&value.canMark)&&<RowDetails locale={locale} id={row.id} sheetId={id}
                 authority={authoritative} canOpen={row.locked||!row.confirmedArrivalAt}
                 revision={row.revision} markable={editable} inheritedBusy={pending} dispatch={action}
+                onOpenChange={open=>{setOpenRosterDetails(previous=>{const next=new Set(previous);if(open)next.add(row.id);else next.delete(row.id);return next;});if(!open)requestAnimationFrame(()=>{if(document.activeElement===document.body)document.getElementById("daily-attendance-sheet-heading")?.focus({preventScroll:true});});}}
                 changed={changed=>{discard(changed.id);patchRows([changed]);update(true);}}/>}
               {conflict&&<div className="notice">
                 <p>{row.locked?text.locked:row.confirmedArrivalAt?text.arrival:text.stale} · {text[row.status??"unmarked"]}</p>

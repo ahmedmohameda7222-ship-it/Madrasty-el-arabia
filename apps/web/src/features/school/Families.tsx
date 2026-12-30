@@ -504,9 +504,9 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
             if(dirty&&!recordDraftParts.current.has("profile")){pinnedRecord.current=record;setReceipt("");}
             if(!dirty)pinnedRecord.current=undefined;setRecordDraftPart("profile",dirty);
           }}
-          onConfirmed={()=>{
+          onConfirmed={name=>{
             setRecordDraftPart("profile",false);pinnedRecord.current=undefined;
-            setReceipt(isStudent?(ar?"تم حفظ بيانات الطالب.":"Schülerdaten gespeichert."):(ar?"تم حفظ بيانات ولي الأمر.":"Daten der sorgeberechtigten Person gespeichert."));
+            setReceipt((isStudent?(ar?"تم حفظ بيانات الطالب.":"Schülerdaten gespeichert."):(ar?"تم حفظ بيانات ولي الأمر.":"Daten der sorgeberechtigten Person gespeichert."))+" · "+name);
             reload.retry();
           }}
           saved={(id) => { saved(id); if (id === target) reload.retry(); }} />
@@ -550,11 +550,12 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
 function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,onConfirmed,ready=true}: {
   locale: Locale; mode: Mode; record?: z.infer<typeof recordSchema>; saved: (id: string) => void;
   studentFlight?:RefObject<symbol|null>;onDirty?:(dirty:boolean,record?:z.infer<typeof recordSchema>)=>void;
-  onCancel?:()=>void;onConfirmed?:()=>void;ready?:boolean;
+  onCancel?:()=>void;onConfirmed?:(name:string)=>void;ready?:boolean;
 }) {
   const text = copy[locale];
   const command = useAdminCommand();
   const [pending, setPending] = useState(false);
+  const [changed,setChanged]=useState(false);
   const [failure,setFailure]=useState(""),[invalid,setInvalid]=useState(false);
   const localFlight=useRef<symbol|null>(null),flight=studentFlight??localFlight,errorTarget=useRef<HTMLParagraphElement>(null);
   const ownFlight=useRef<symbol|null>(null);
@@ -566,7 +567,7 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if(!ready||flight.current)return;
+    if(!ready||flight.current||(record&&!changed))return;
     const token=Symbol();flight.current=token;ownFlight.current=token;setPending(true);setFailure("");setInvalid(false);
     const form = new FormData(event.currentTarget);
     const fields = { displayName: form.get("name"), revision:record?.revision,birthDate:form.get("birthDate")||null };
@@ -577,7 +578,7 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
         const row = await command(record ? `/school/students/${record.id}` : "/school/students",
           record ? "PATCH" : "POST", validated.data, studentSchema);
         if(flight.current!==token)return;
-        if(onConfirmed&&row.id===record?.id)onConfirmed();else saved(row.id);
+        if(onConfirmed&&row.id===record?.id){setChanged(false);onConfirmed(row.displayName);}else saved(row.id);
       } else {
         const validated = (record ? updateGuardianInput : createGuardianInput).safeParse({
           ...fields, contactEmail: form.get("email") || null, contactPhone: form.get("phone") || null,
@@ -587,20 +588,20 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
         const row = await command(record ? `/school/guardians/${record.id}` : "/school/guardians",
           record ? "PATCH" : "POST", validated.data, guardianSchema);
         if(flight.current!==token)return;
-        if(onConfirmed&&row.id===record?.id)onConfirmed();else saved(row.id);
+        if(onConfirmed&&row.id===record?.id){setChanged(false);onConfirmed(row.displayName);}else saved(row.id);
       }
     } catch (error) {if(flight.current===token)setFailure(errorText(locale,error)); }
     finally {if(flight.current===token){flight.current=null;ownFlight.current=null;setPending(false);}}
   }
   return (
-    <form className="auth-form" onSubmit={submit} aria-busy={pending} onChangeCapture={onDirty?event=>{
+    <form className="auth-form" onSubmit={submit} aria-busy={pending} onChangeCapture={event=>{
       const values=new FormData(event.currentTarget);
       const identity=values.get("name")!==(record?.displayName??"")||values.get("birthDate")!==(record?.birthDate??"");
       const details=isStudent?values.get("state")!==(child?.state??null)
         :values.get("email")!==(adult?.contactEmail??"")||values.get("phone")!==(adult?.contactPhone??"")||
           values.get("language")!==(adult?.correspondenceLocale??locale)||values.get("emergencyAddress")!==(adult?.emergencyAddress??"");
-      onDirty(identity||details,record);
-    }:undefined}>
+      setChanged(identity||details);onDirty?.(identity||details,record);
+    }}>
       <ActiveTask/>
       <fieldset className="family-group-fields" disabled={pending}>
       {adult?.linkedAccount && <p>{text.attached}. {text.emailHelp}</p>}
@@ -619,7 +620,7 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
       </>}
       </fieldset>
       {failure && <p ref={errorTarget} tabIndex={-1} role="alert" data-student-validation={isStudent&&invalid||undefined}>{failure}</p>}
-      <NativeActionGroup><NativeButton type="submit" variant="primary" disabled={!ready} busy={pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
+      <NativeActionGroup><NativeButton type="submit" variant="primary" disabled={!ready||!!record&&!changed} busy={pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
       {onCancel&&<NativeButton disabled={pending} onClick={onCancel}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>}</NativeActionGroup>
     </form>
   );

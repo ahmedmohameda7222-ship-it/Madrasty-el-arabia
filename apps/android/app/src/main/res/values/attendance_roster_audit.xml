@@ -7,4 +7,5 @@
     <string name="attendance_no_match">لا توجد نتائج تطابق البحث.</string>
     <string name="attendance_filter_scope">الحفظ والتسجيل الجماعي والاعتماد يشملون الكشف كله، وليس نتائج البحث فقط.</string>
     <string name="attendance_affected_count">عدد الطلاب المعنيين: %1$d</string>
+    <string name="attendance_open_details_visible">تبقى تفاصيل الطالب المفتوحة ظاهرة عند التصفية.</string>
 </resources>

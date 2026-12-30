@@ -12,6 +12,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalTextStyle
@@ -766,8 +767,9 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
         if(!new){
             val displayName=record.getString("displayName")
             PolishGroup{
-                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
                     SchoolAvatar(displayName,80.dp)
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(isolate(displayName),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                     if(isStudent){
                         Text("${stringResource(R.string.student_number)} · \u2066${record.getString("studentNumber")}\u2069")
@@ -779,6 +781,7 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
                             else->Unit
                         }
                     }else Text(stringResource(if(record.optBoolean("linkedAccount"))R.string.activated_email else R.string.guardian_profile))
+                    }
                 }
             }
             key(id,editGate.reset){
@@ -891,7 +894,7 @@ private fun NativeStudentProfileEditor(record:JSONObject,ready:Boolean,gate:Nati
             val valid=draft.name.trim().length in 1..200&&validFamilyBirth(draft.birthDate)
             val clean=draft==baseline
             if(!valid&&!clean)Text(stringResource(R.string.profile_invalid),color=MaterialTheme.colorScheme.error)
-            Submit(valid&&ready,success=null,modifier=Modifier.fillMaxWidth().testTag("native-student-save"),
+            Submit(valid&&ready&&!clean&&!receipt,success=null,modifier=Modifier.fillMaxWidth().testTag("native-student-save"),
                 onPendingChange={gate.pending=it;if(it)receipt=false},receiptResetKey=draft){
                 command(JSONObject().put("displayName",draft.name.trim()).put("revision",baseline.revision)
                     .put("birthDate",draft.birthDate.trim().takeIf{it.isNotEmpty()}?:JSONObject.NULL).put("state",draft.state))
@@ -954,7 +957,7 @@ private fun NativeGuardianProfileEditor(record:JSONObject,ready:Boolean,gate:Nat
             }
             val valid=draft.name.trim().length in 1..200&&draft.phone.length<=48&&draft.email.length<=254&&validFamilyBirth(draft.birthDate)&&draft.address.length<=500
             if(!valid&&draft!=baseline)Text(stringResource(R.string.profile_invalid),color=MaterialTheme.colorScheme.error)
-            Submit(valid&&enabled,success=null,modifier=Modifier.fillMaxWidth().testTag("native-guardian-save"),receiptResetKey=draft){
+            Submit(valid&&enabled&&draft!=baseline&&!receipt,success=null,modifier=Modifier.fillMaxWidth().testTag("native-guardian-save"),receiptResetKey=draft){
                 gate.guardedWrite{
                     receipt=false
                     command(JSONObject().put("displayName",draft.name.trim()).put("revision",baseline.revision)
