@@ -6,6 +6,11 @@ import type { ZodType } from "zod";
 import { ApiResponseError, requestApi } from "./client";
 import { webHeaders } from "@/features/identity/SessionControls";
 
+// A timeout or rate-limit response does not prove that the server rejected the write.
+function isDefiniteCommandFailure(error: unknown): boolean {
+  return error instanceof ApiResponseError && error.status < 500 && error.status !== 408 && error.status !== 429;
+}
+
 export function useSchoolCommand(persona: Persona) {
   const attempted = useRef(new Map<string, { body: string; key: string }>());
   return async <T>(path: `/${string}`, method: "POST" | "PATCH" | "PUT" | "DELETE", input: unknown, output: ZodType<T>) => {
@@ -21,7 +26,7 @@ export function useSchoolCommand(persona: Persona) {
       attempted.current.delete(operation);
       return data;
     } catch (error) {
-      if (error instanceof ApiResponseError && error.status < 500) attempted.current.delete(operation);
+      if (isDefiniteCommandFailure(error)) attempted.current.delete(operation);
       throw error;
     }
   };
