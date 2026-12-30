@@ -1,0 +1,106 @@
+name: Madrasty exact cashbook ownership retry
+on:
+  push:
+    branches: [qa/madrasty-android-cashbook-retry-54ebf44a]
+    paths: ['.github/workflows/temporary-native-cashbook-retry-54ebf44a.yml']
+permissions:
+  contents: read
+concurrency:
+  group: madrasty-native-cashbook-retry-54ebf44a
+  cancel-in-progress: false
+env:
+  SOURCE_COMMIT: 54ebf44a5e38d522e6739032dbef29be71613e92
+  SOURCE_TREE: 22c3f486987ea8590855444a4284268531f3a327
+jobs:
+  authenticated:
+    name: Native fixture ${{ matrix.id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - id: cashbook-aosp
+            width: 390
+            journey: uiT1213NativeSettledSummaryAndSignedCashbook
+    env:
+      QA_NATIVE_WIDTH_DP: ${{ matrix.width }}
+      QA_NATIVE_JOURNEY: ${{ matrix.journey }}
+      QA_NATIVE_WORKQUEUE_KPI_MOTION: ${{ matrix.motion || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 54ebf44a5e38d522e6739032dbef29be71613e92
+          persist-credentials: false
+      - name: attest exact source and separate workflow revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          test "$(git rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          mkdir -p "$RUNNER_TEMP/native-audit-evidence"
+          printf '{"candidate":"%s","tree":"%s","workflowCommit":"%s","journey":"%s","widthDp":%s}\n' "$SOURCE_COMMIT" "$SOURCE_TREE" "$GITHUB_SHA" "$QA_NATIVE_JOURNEY" "$QA_NATIVE_WIDTH_DP" > "$RUNNER_TEMP/native-audit-evidence/source.json"
+          node --input-type=module -e 'import {selectedJourneys} from "./qa/native/native-shards.mjs"; if (selectedJourneys(process.env.QA_NATIVE_JOURNEY).length!==1) process.exit(1)'
+      - uses: ./.github/actions/v3-node
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: madrasty-native-checkpoint9-deps-9edfc71c5daf2561581e61878e6c4f09cbb79df1
+      - name: prepare disposable fixture with exact SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' || sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+          bash qa/native/parallel-auth.sh start
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: actual selected Compose journey on disposable API35 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size "$((QA_NATIVE_WIDTH_DP*2))x1688"
+            adb shell wm density 320
+            export focus_log="$RUNNER_TEMP/native-audit-evidence/window-focus.log"
+            (
+              for attempt in $(seq 1 540); do
+                date -u '+%FT%TZ'
+                adb shell dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=' | head -n 2 || true
+                sleep 1
+              done
+            ) > "$focus_log" 2>&1 &
+            focus_pid=$!
+            trap 'kill "$focus_pid" 2>/dev/null || true' EXIT
+            bash qa/native/parallel-auth.sh await
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checkpoint9-cashbook-aosp-retry-source-evidence
+          path: |
+            ${{ runner.temp }}/native-audit-evidence/
+            apps/android/app/build/outputs/androidTest-results/connected/**/*.xml
+            qa-artifacts/native-account/
+          if-no-files-found: error
+          retention-days: 7
