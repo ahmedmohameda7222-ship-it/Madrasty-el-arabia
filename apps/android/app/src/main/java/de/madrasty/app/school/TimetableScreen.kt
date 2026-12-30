@@ -169,6 +169,7 @@ internal fun TimetableScreen(
     retainedTeacherDate:String?=null,retainTeacherDate:((String)->Unit)?=null,
     retainedTeacherDay:String?=null,retainTeacherDay:((String?)->Unit)?=null,
     registerEditorExit:(TimetableTaskExit?)->Unit={},
+    openAttendance:((String,String)->Unit)?=null,
 ) {
     val language = LocalConfiguration.current.locales[0].language
     var refresh by remember { mutableStateOf(0) }
@@ -557,7 +558,8 @@ internal fun TimetableScreen(
                         Persona.Guardian->{day->if(child!=null&&guardianControlsCurrent)retainWeek?.invoke(CommittedTimetableWeek(child,date,day))}
                         else->null
                     },
-                    railScroll=weekRailScroll,restoreOccurrence=returnTarget,onRestored={returnOccurrence=null})
+                    railScroll=weekRailScroll,restoreOccurrence=returnTarget,onRestored={returnOccurrence=null},
+                    attendanceModel=if(persona==Persona.Teacher&&currentTeacherWeek)model else null,attendanceGeneration=pickerGeneration,openAttendance=openAttendance)
             }
         }
     }
@@ -567,7 +569,8 @@ internal fun TimetableScreen(
 @Composable
 internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String) -> Unit)? = null, guardian:Boolean=false,
     initialPickedDay:String?=null,onPickDay:((String?)->Unit)?=null,railScroll:ScrollState,
-    restoreOccurrence:TimetableOccurrenceScope?=null,onRestored:()->Unit={}) {
+    restoreOccurrence:TimetableOccurrenceScope?=null,onRestored:()->Unit={},
+    attendanceModel:IdentityViewModel?=null,attendanceGeneration:Int=0,openAttendance:((String,String)->Unit)?=null) {
     val days = week.getJSONArray("days").tableRows()
     val lessons = week.getJSONArray("slots").tableRows()
     val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.forLanguageTag(language))
@@ -613,6 +616,14 @@ internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String)
         if (!anyTeaching) Text(stringResource(R.string.timetable_closed))
         val scheduled=lessons.filter{it.getString("date")==date}.sortedBy{it.getInt("start")}
         if(anyTeaching&&scheduled.isEmpty())Text(stringResource(R.string.timetable_empty))
+        val attendance=if(attendanceModel!=null&&openAttendance!=null&&scheduled.any{it.getBoolean("teaching")})key(date){
+            timetablePickerRead(attendanceModel,"/attendance/classes?date=${Uri.encode(date)}",attendanceGeneration,expectedPersona=Persona.Teacher){url->
+                val catalog=attendanceModel.timetableObject(url)
+                check(catalog.getString("date")==date)
+                catalog.getJSONArray("classes").tableRows().map{it.getString("id")}.toSet()
+            }
+        }else null
+        val authorizedClasses=(attendance?.value as? AsyncState.Ready)?.content?.takeIf{attendance?.current==true}.orEmpty()
         scheduled.forEach { row -> key(date,row.getString("id")) {
             val suffix = if (language == "de") "De" else "Ar"
             val hours = "${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"
@@ -620,11 +631,17 @@ internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String)
                 Text(isolate(hours),Modifier.widthIn(min=76.dp,max=120.dp),style=MaterialTheme.typography.bodySmall.copy(fontFeatureSettings="tnum"))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(isolate(row.getString("subjectName$suffix")),style=MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.schedule_lesson_type),style=MaterialTheme.typography.labelSmall)
                     val room=row.optString("roomName$suffix").takeIf{it.isNotBlank()&&it!="null"}?:row.optString("roomCode")
                     val teacher=row.optString("teacherName").takeIf{it.isNotBlank()&&it!="null"}
                     Text(listOfNotNull(row.getString("className$suffix").takeUnless{guardian},room.takeIf{it.isNotBlank()},teacher).joinToString(" · ",transform=::isolate),style=MaterialTheme.typography.bodySmall)
                     if(row.getBoolean("substitute"))Text(stringResource(R.string.timetable_substitute))
                     if(!row.getBoolean("teaching"))Text(stringResource(R.string.timetable_closed))
+                    if(openAttendance!=null&&row.getBoolean("teaching")&&row.getString("classId") in authorizedClasses){
+                        TextButton(onClick={if(attendance?.current==true)openAttendance(row.getString("classId"),date)},modifier=Modifier.heightIn(min=48.dp)){
+                            Text(stringResource(R.string.schedule_class_attendance))
+                        }
+                    }
                     if(edit!=null){
                         val editFocus=remember{FocusRequester()}
                         TextButton(onClick={edit(row.getString("id"),date)},modifier=Modifier.heightIn(min=48.dp).focusRequester(editFocus)){
@@ -636,6 +653,10 @@ internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String)
                 }
             }
         } }
+        if(attendance!=null&&!attendance.current&&when(attendance.value){
+            is AsyncState.Error,is AsyncState.Offline,is AsyncState.Forbidden,is AsyncState.Stale->true
+            else->false
+        })AsyncSurface(attendance.value,SkeletonShape.Detail){}
     }
 }
 

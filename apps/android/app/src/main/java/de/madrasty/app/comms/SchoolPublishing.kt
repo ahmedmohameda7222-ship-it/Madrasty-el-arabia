@@ -522,7 +522,7 @@ private fun PublicationFeed(
                             LaunchedEffect(filter.returnEvent,windowFocused,calendarLayoutSettled){
                                 if(filter.returnEvent==itemId&&windowFocused&&calendarLayoutSettled){withFrameNanos{};if(itemFocus.requestFocus())clearReturn()}
                             }
-                            de.madrasty.app.ui.PolishRow(title=isolate(content.getString("title")),subtitle=listOf(audienceLabel,range.takeIf{it.isNotBlank()}?.let(::isolate),time.takeIf{it.isNotBlank()}?.let(::isolate)).filterNotNull().filter{it.isNotBlank()}.joinToString(" · "),
+                            de.madrasty.app.ui.PolishRow(title=isolate(content.getString("title")),subtitle=listOf(stringResource(R.string.schedule_event_type),audienceLabel,range.takeIf{it.isNotBlank()}?.let(::isolate),time.takeIf{it.isNotBlank()}?.let(::isolate)).filterNotNull().filter{it.isNotBlank()}.joinToString(" · "),
                                 modifier=Modifier.focusRequester(itemFocus),onClick={onEventReturn(itemId);open(itemId)})
                             HorizontalDivider()
                         }

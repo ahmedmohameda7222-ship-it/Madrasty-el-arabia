@@ -1,0 +1,24 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+import {test} from "node:test";
+const read=path=>readFileSync(path,"utf8");
+test("W24 only exact verified teacher class-day roster opens from real teaching lesson, not events or stale timetable",()=>{
+ const web=read("apps/web/src/features/school/timetable/Timetable.tsx");
+ const native=read("apps/android/app/src/main/java/de/madrasty/app/school/TimetableScreen.kt");
+ const nav=read("apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt");
+ assert.match(web,/teacherAttendance=\{teacher&&currentTeacherWeek\}/);
+ assert.match(web,/attendance\/classes\?date=\$\{date\}/);
+ assert.match(web,/attendance\.value\?\.data\?\.date===date/);
+ assert.match(web,/slot\.teaching&&authorizedClasses\.has\(slot\.classId\)/);
+ assert.match(web,/school\/attendance\?class=\$\{slot\.classId\}&date=\$\{slot\.date\}/);
+ assert.match(native,/attendanceModel=if\(persona==Persona\.Teacher&&currentTeacherWeek\)model else null/);
+ assert.match(native,/attendance\/classes\?date=\$\{Uri\.encode\(date\)\}/);
+ assert.match(native,/catalog\.getString\("date"\)==date/);
+ assert.match(native,/row\.getBoolean\("teaching"\)&&row\.getString\("classId"\) in authorizedClasses/);
+ assert.match(nav,/state\.selectBrowseTab\(SchoolTab\.Attendance,Persona\.Teacher,rights::allows\);state\.attendanceClass=classId;state\.attendanceDate=date/);
+ const events=read("apps/web/src/features/comms/SchoolPublishing.tsx"),nativeEvents=read("apps/android/app/src/main/java/de/madrasty/app/comms/SchoolPublishing.kt");
+ assert.match(events,/data-calendar-event-kind="event"/);assert.match(nativeEvents,/stringResource\(R\.string\.schedule_event_type\),audienceLabel/);
+ assert.doesNotMatch(events.split('const row=<span')[1]?.split('return <li')[0]??'',/school\/attendance/);
+ const css=read("apps/web/src/features/school/timetable/Timetable.module.css");
+ assert.match(css,/@media \(min-width:1100px\)[\s\S]*dayGroups\[data-full-week="true"\][\s\S]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});
