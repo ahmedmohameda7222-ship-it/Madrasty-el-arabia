@@ -16,19 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [attendance-thirty, profile-groups, guardian-stop-negative, invitation-recovery, staff-assignment, homework-priority, comms-first]
+        group: [child-home-summary]
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'd7eca4bd36d888fabcd31b4cbbbd96c32c859be6'
+          ref: '3127c1764804a27deffcbe788f3d702311553a01'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "d7eca4bd36d888fabcd31b4cbbbd96c32c859be6"
-          test "$(git rev-parse HEAD^{tree})" = "a2104e7f4f2c4281383deda03b9319f058dc3673"
+          test "$(git rev-parse HEAD)" = "3127c1764804a27deffcbe788f3d702311553a01"
+          test "$(git rev-parse HEAD^{tree})" = "8418859b2a7c0f2fe372aed941b96a9faab9f80e"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,7 +66,7 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={"attendance-thirty":["ui-w01-attendance-roster.spec.ts"],"profile-groups":["ui-w19-profile-role-groups.spec.ts"],"guardian-stop-negative":["ui-stop-request-period-effect.spec.ts"],"invitation-recovery":["ui-w04-invitation-recovery.spec.ts"],"staff-assignment":["ui-w15-staff-assignment-status.spec.ts"],"homework-priority":["ui-w27-homework-due-priority.spec.ts"],"comms-first":["ui-w21-w22-contact-class-audience.spec.ts"]};
+              const groups={"child-home-summary":["ui-w06-child-home-summary.spec.ts"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
               const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
@@ -79,17 +79,64 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp39-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp41-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
             qa-artifacts/family
             qa-artifacts/ui-manifests
-            qa-artifacts/w01-attendance-roster
-            qa-artifacts/w19-profile-role-groups
-            qa-artifacts/w04-invitation-recovery
-            qa-artifacts/w15-assignment-status
-            qa-artifacts/w21-w22-contact-audience
-            qa-artifacts/w27-homework-priority
+            qa-artifacts/w06-child-home-summary
           if-no-files-found: warn
+          retention-days: 7
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: child-home-summary
+            file: qa/school/child-home-summary.test.ts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '3127c1764804a27deffcbe788f3d702311553a01'
+          persist-credentials: false
+      - name: Require immutable candidate and fresh hosted loopback target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "3127c1764804a27deffcbe788f3d702311553a01"
+          test "$(git rev-parse HEAD^{tree})" = "8418859b2a7c0f2fe372aed941b96a9faab9f80e"
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test ! -f qa/.env.local
+          test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
+          echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - name: Actual synthetic API authority and data
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/owner-audit"
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/owner-audit-private.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
+          pnpm exec tsx --env-file-if-exists=qa/.env.local --test "${{ matrix.file }}" | tee "$RUNNER_TEMP/owner-audit/result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-audit-cp41-api-${{ matrix.id }}
+          path: ${{ runner.temp }}/owner-audit
           retention-days: 7
