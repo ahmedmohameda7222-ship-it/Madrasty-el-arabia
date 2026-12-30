@@ -33,7 +33,7 @@ test("W30 actual signed voice PUT and message interruptions preserve exact retry
     const read=async(actor:typeof sender|typeof recipient=sender)=>chatMessage.array().parse((await fixtureApi(school,root+"/messages?mediaOnly=true&limit=100",actor)).payload.data);
     const prior=(await read()).map(row=>row.id).sort();
     const profile=browserName==="webkit"?{...devices["iPhone 13"],viewport:{width:393,height:852}}:{viewport:{width:390,height:844},hasTouch:true,isMobile:true};
-    const context=await browser.newContext({...profile,deviceScaleFactor:1,baseURL:localOrigin,colorScheme:"light"});
+    const context=await browser.newContext({...profile,deviceScaleFactor:1,baseURL:localOrigin,colorScheme:"light",serviceWorkers:"block"});
     try{
       const page=await context.newPage();
       await signIn(page,school,"guardian-ar");
@@ -140,7 +140,7 @@ test("W30 actual signed voice PUT and message interruptions preserve exact retry
       await expect.poll(()=>finals).toEqual(["staged"]);
       await page.screenshot({path:info.outputPath("upload-failure.png")});
       await composer.getByRole("button",{name:"Anhang erneut hochladen",exact:true}).click();
-      await expect(composer.getByText("Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.",{exact:true})).toBeVisible({timeout:60000});
+      await expect(page.locator(".comms-message-area .comms-pending").getByText("Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.",{exact:true})).toBeVisible({timeout:60000});
       await expect(composer.getByText("Anhang ist sendebereit",{exact:true})).toBeVisible();
       expect((await read()).map(row=>row.id).sort()).toEqual(prior);
       await page.screenshot({path:info.outputPath("send-failure.png")});

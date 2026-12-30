@@ -116,7 +116,7 @@ class NativeGuardianPauseTest {
                 }}}
             }
             for((principal,persona) in listOf("guardian-ar" to Persona.Guardian,"admin" to Persona.Admin)){
-                stage="w28-historical-$principal-list";signIn(principal,persona)
+                stage="w28-historical-list";signIn(principal,persona)
                 val staff=persona==Persona.Admin
                 originals.forEach{checkSigned(it,staff)}
                 tap(action("Mehr") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
@@ -126,7 +126,7 @@ class NativeGuardianPauseTest {
                 for((index,record) in originals.withIndex()){
                     val id=record.getString("id");val name=record.getString("studentName");val label=labels[index]
                     val row=hasClickAction() and logical(name,false) and logical(label,false)
-                    stage="w28-historical-$principal-${record.getString("state")}"
+                    stage="w28-historical-detail"
                     val other=originals[1-index]
                     val otherRow=hasClickAction() and logical(other.getString("studentName"),false) and logical(labels[1-index],false)
                     shown(row);shown(otherRow)
@@ -160,7 +160,7 @@ class NativeGuardianPauseTest {
                 signOut()
             }
             for(principal in listOf("guardian-de","guardian-other")){
-                stage="w28-historical-denied-$principal";signIn(principal,Persona.Guardian)
+                stage="w28-historical-denied";signIn(principal,Persona.Guardian)
                 for(record in originals){
                     try{read("/enrollment-stops/"+record.getString("id"));fail("Foreign historical stop was readable")}
                     catch(error:HttpFailure){assertEquals(404,error.status)}
@@ -168,7 +168,11 @@ class NativeGuardianPauseTest {
                 }
                 signOut()
             }
-        }catch(failure:Throwable){android.util.Log.e("MadrastyNativeQA","W28 historical phase=$stage type=${failure.javaClass.simpleName}");throw failure}
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.endsWith("NativeGuardianPauseTest")&&it.lineNumber>0}?.lineNumber?:0
+            android.util.Log.e("MadrastyNativeQA","W28 historical phase="+stage+" sourceLine="+line+" type="+failure.javaClass.simpleName)
+            throw failure
+        }
         finally{instrumentation.runOnMainSync{store.clear()}}
     }
 
