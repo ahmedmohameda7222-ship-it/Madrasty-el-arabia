@@ -1,4 +1,4 @@
-name: Owner audit expanded isolated fixture checkpoint
+name: Owner audit isolated fixture checkpoint
 on:
   push:
     branches: [qa/madrasty-owner-audit-fixture-20261230]
@@ -12,7 +12,7 @@ jobs:
   browser:
     if: github.repository == 'ahmedmohameda7222-ship-it/Madrasty-el-arabia' && github.ref == 'refs/heads/qa/madrasty-owner-audit-fixture-20261230'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -24,14 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '57ea029feb0c41b77dc8745ee9eb968402ae4e9e'
+          ref: 'a43405d5199c8d1a5d6a1768e28e3b36cfe5f902'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "57ea029feb0c41b77dc8745ee9eb968402ae4e9e"
-          test "$(git rev-parse HEAD^{tree})" = "1acb37cdd1e7b8ac380905c2cfa9535566279c52"
+          test "$(git rev-parse HEAD)" = "a43405d5199c8d1a5d6a1768e28e3b36cfe5f902"
+          test "$(git rev-parse HEAD^{tree})" = "cda95156343c314d018a108919566c1029f4bfaa"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -55,13 +55,6 @@ jobs:
           QA_V3_HOMEWORK_CREATE_RETRY_ADAPTER: ${{ matrix.adapter }}
           QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER: ${{ matrix.adapter }}
           QA_V3_EDITOR_WEB_PROFILE: ${{ matrix.adapter }}
-          QA_V3_ATTENDANCE_RETRY_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_FAMILY_WIZARD_RESUME_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_IMPORT_MAPPING_EDIT_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_GRADE_INDIVIDUAL_RETRY_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_MIC_PERMISSION_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_OWN_PROFILE_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_SCOPE_PROFILES: '1'
         shell: bash
         run: |
           set -euo pipefail
@@ -71,11 +64,17 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           export PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/owner-audit/results.json"
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --output "$RUNNER_TEMP/owner-audit/screens" ui-attendance-save-held-retry.spec.ts ui-account-switch-isolation.spec.ts ui-family-wizard-back-resume.spec.ts ui-family-import-mapping-edit.spec.ts ui-grade-individual-save-retry.spec.ts ui-guardian-children.spec.ts ui-browser-microphone-denial.spec.ts ui-account-profile.spec.ts
+          set +e
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --output "$RUNNER_TEMP/owner-audit/screens" ui-family-group-search-clear.spec.ts ui-guardian-native-home.spec.ts ui-profile-confirmation-priority.spec.ts ui-teacher-attendance-polish.spec.ts ui-homework-create-held-retry.spec.ts ui-invoice-preview-edit.spec.ts ui-owner-audit-navigation.spec.ts ui-desktop-layout.spec.ts ui-more-disclosure.spec.ts
+          first=$?
+          export PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/owner-audit/finance-context-results.json"
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --output "$RUNNER_TEMP/owner-audit/finance-screens" ui-finance-populated.spec.ts --grep='W29 cashbook month survives'
+          second=$?
+          test "$first" -eq 0 && test "$second" -eq 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-expanded-${{ matrix.browser }}
+          name: owner-audit-fixture-${{ matrix.browser }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
