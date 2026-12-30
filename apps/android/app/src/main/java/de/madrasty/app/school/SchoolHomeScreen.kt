@@ -155,6 +155,7 @@ fun SchoolHomeScreen(
     openUpdates: () -> Unit = openNews,
     openPayment:(()->Unit)?=null,
     openNotificationPreferences: () -> Unit = {},
+    openStudents:(()->Unit)?=null,
     pullRefreshVersion: Int = 0,
     onRefreshSettled: () -> Unit = {},
     restoreTasksFocus:Boolean=false,onTasksFocusRestored:()->Unit={},
@@ -173,10 +174,10 @@ fun SchoolHomeScreen(
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         ProfileGreeting(model,refresh,if(trackedDashboard)({greetingSettled=true})else onRefreshSettled)
-        de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
+        if(persona!=Persona.Admin)de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
         when (persona) {
             Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
-                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true},openSingleAttendance,singleAttendanceRoutingReady,retrySingleAttendanceRouting)
+                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true},openSingleAttendance,singleAttendanceRoutingReady,retrySingleAttendanceRouting,openStudents,openNotificationPreferences)
             Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true})
             Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,openGuardianExcuse,openGuardianHomework,openGuardianExams,openGuardianFinance,language,refresh,openUpdates,{dashboardSettled=true})
         }
@@ -217,6 +218,7 @@ private fun AdminHome(
     restoreTasksFocus:Boolean,onTasksFocusRestored:()->Unit,onDashboardSettled:()->Unit,
     openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?,
     singleAttendanceRoutingReady:Boolean,retrySingleAttendanceRouting:(()->Unit)?,
+    openStudents:(()->Unit)?,openNotificationPreferences:()->Unit,
 ) {
     val homeTaskFocus=remember{FocusRequester()}
     val windowFocused=LocalWindowInfo.current.isWindowFocused
@@ -261,6 +263,7 @@ private fun AdminHome(
                 stringResource(if(mayConfigure) R.string.school_calendar else R.string.directory_title),actionEnabled=ready) {
                 ifCurrent{if(mayConfigure)setup()else directory()}
             }
+            de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
             return@AsyncSurface
         }
         val today=summary.getString("today")
@@ -275,6 +278,34 @@ private fun AdminHome(
             Text(isolate(date(today)),style=MaterialTheme.typography.bodySmall)
         }
         if(summary.getString("asOf")!=today)Text(isolate(date(summary.getString("asOf"))),style=MaterialTheme.typography.bodySmall)
+        val overview=summary.optJSONObject("overview")
+        if(overview!=null){
+            val quick=buildList<Triple<Int,Int,()->Unit>>{
+                if(!overview.isNull("students")){
+                    openStudents?.let{add(Triple(R.string.admin_start_search,R.drawable.ic_comms_search,it))}
+                    add(Triple(R.string.admin_start_family,R.drawable.ic_people,addGuardian))
+                }
+                recordPayment?.let{add(Triple(R.string.receipt_record,R.drawable.ic_more,it))}
+                if(overview.optBoolean("mayPublish")){
+                    add(Triple(R.string.admin_start_event,R.drawable.ic_attendance,createEvent))
+                    add(Triple(R.string.admin_start_announce,R.drawable.ic_messages,announce))
+                }
+                if(overview.optBoolean("mayIssue"))add(Triple(R.string.admin_start_invoice,R.drawable.ic_more,issue))
+            }
+            if(quick.isNotEmpty()){
+                Text(stringResource(R.string.admin_start_quick),style=MaterialTheme.typography.titleMedium)
+                AdminDashboardGrid(quick.size,96.dp){cell->
+                    quick.forEach{(label,icon,action)->
+                        Card(Modifier.width(cell).clickable(enabled=ready,role=Role.Button,onClick={ifCurrent(action)}),shape=RoundedCornerShape(16.dp)){
+                            Column(Modifier.fillMaxWidth().padding(vertical=12.dp,horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
+                                Text(stringResource(label),style=MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         val detail=when{
             total>0->stringResource(R.string.admin_start_task_count,numbers.format(total))
             unavailable->stringResource(R.string.queue_unavailable)
@@ -297,6 +328,7 @@ private fun AdminHome(
                     else openQueue(WorkQueueSelection(row.getString("key"),asOf))
                 }
             }}})
+        de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
         if(awaitingAttendanceAccess){
             Text(stringResource(if(retrySingleAttendanceRouting==null)R.string.loading else R.string.queue_unavailable),
                 Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
@@ -309,30 +341,7 @@ private fun AdminHome(
             if(total>0)Text(stringResource(R.string.queue_unavailable),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodySmall)
             if(ready)SchoolButton(stringResource(R.string.retry),{reload++})
         }
-        val overview=summary.optJSONObject("overview")
         if(overview!=null){
-            val quick=buildList<Triple<Int,Int,()->Unit>>{
-                if(!overview.isNull("students"))add(Triple(R.string.admin_start_family,R.drawable.ic_people,addGuardian))
-                recordPayment?.let{add(Triple(R.string.receipt_record,R.drawable.ic_more,it))}
-                if(overview.optBoolean("mayPublish")){
-                    add(Triple(R.string.admin_start_event,R.drawable.ic_attendance,createEvent))
-                    add(Triple(R.string.admin_start_announce,R.drawable.ic_messages,announce))
-                }
-                if(overview.optBoolean("mayIssue"))add(Triple(R.string.admin_start_invoice,R.drawable.ic_more,issue))
-            }
-            if(quick.isNotEmpty()){
-                Text(stringResource(R.string.admin_start_quick),style=MaterialTheme.typography.titleMedium)
-                AdminDashboardGrid(quick.size,96.dp){cell->
-                    quick.forEach{(label,icon,action)->
-                        Card(Modifier.width(cell).clickable(enabled=ready,role=Role.Button,onClick={ifCurrent(action)}),shape=RoundedCornerShape(16.dp)){
-                            Column(Modifier.fillMaxWidth().padding(vertical=12.dp,horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
-                                Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
-                                Text(stringResource(label),style=MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                }
-            }
             val metrics=listOf(Triple("students",R.string.nav_students,R.drawable.ic_people),
                 Triple("classes",R.string.admin_start_classes,R.drawable.ic_home),
                 Triple("teachers",R.string.admin_start_teachers,R.drawable.ic_people)).filter{!overview.isNull(it.first)}

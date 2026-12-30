@@ -20,7 +20,8 @@
     <string name="admin_start_cash">Barzahlung</string>
     <string name="admin_start_bank">Überweisung</string>
     <string name="admin_start_open_finance">Finanzen öffnen</string>
-    <string name="admin_start_family">Familie</string>
+    <string name="admin_start_search">Schüler suchen</string>
+    <string name="admin_start_family">Familie hinzufügen</string>
     <string name="admin_start_event">Termin</string>
     <string name="admin_start_announce">Mitteilung</string>
     <string name="admin_start_invoice">Rechnung</string>

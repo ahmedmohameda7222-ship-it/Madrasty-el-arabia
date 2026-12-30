@@ -36,7 +36,7 @@ const myTeaching=teachingViewSchema.array(), myChildren=childSummarySchema.array
 export function SchoolHome({locale,asOf,canPost=false}:{locale:Locale;asOf?:string;canPost?:boolean}){
   const {persona}=useAccountScope();
   return <div style={{display:"grid",gap:24,minInlineSize:0}}>
-    <NotificationOnboarding locale={locale}/>
+    {persona!=="admin"&&<NotificationOnboarding locale={locale}/>}
     {persona==="admin"?<AdminWork locale={locale} initialDay={asOf} canPost={canPost}/>:
       persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>}
     <HomeGuide locale={locale}/>
