@@ -1128,7 +1128,10 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             retainTeacherDate=if(rights.persona==Persona.Teacher)({date->state.storeTeacherTimetableDate(page,date)})else null,
             retainedTeacherDay=if(rights.persona==Persona.Teacher)state.teacherTimetableDay(page)else null,
             retainTeacherDay=if(rights.persona==Persona.Teacher)({day->state.storeTeacherTimetableDay(page,day)})else null,
-            registerEditorExit={guard->state.registerTimetableExit(page,guard)})
+            registerEditorExit={guard->state.registerTimetableExit(page,guard)},
+            openAttendance=if(rights.persona==Persona.Teacher)({classId,date->
+                state.selectBrowseTab(SchoolTab.Attendance,Persona.Teacher,rights::allows);state.attendanceClass=classId;state.attendanceDate=date
+            })else null)
         is WorkspacePage.Assignments -> StaffAssignmentsScreen(model,page.classTarget,rights.access,rights.school||rights.academic,
             openSecurity={state.open(WorkspacePage.Security)},close=state::back)
         is WorkspacePage.Invitations -> GuardianInvitationsScreen(model,page.batch,page.id,state.invitationBrowse(page),

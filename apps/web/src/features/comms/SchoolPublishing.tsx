@@ -279,7 +279,7 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
             const timing=record.timing,end=timing.end,final=end?(timing.allDay?asInclusiveEnd(end.date):end.date):timing.start.date;
             const range=timing.start.date!==final?shortDate(locale,timing.start.date)+" – "+shortDate(locale,final):"";
             const time=timing.allDay?text.allDayLabel:[timing.start.time,end?.time].filter(Boolean).join(" – ");
-            const row=<span><strong dir="auto">{localized(record,locale).title}</strong><small>{record.audience.kind==="school"?text.school:<bdi>{locale==="ar"?record.classAr:record.classDe}</bdi>} · <bdi>{[range,time].filter(Boolean).join(" · ")}</bdi></small>{record.state!=="published"&&<small>{text[record.state]}</small>}</span>;
+            const row=<span data-calendar-event-kind="event"><strong dir="auto">{localized(record,locale).title}</strong><small>{locale==="ar"?"حدث":"Veranstaltung"} · {record.audience.kind==="school"?text.school:<bdi>{locale==="ar"?record.classAr:record.classDe}</bdi>} · <bdi>{[range,time].filter(Boolean).join(" · ")}</bdi></small>{record.state!=="published"&&<small>{text[record.state]}</small>}</span>;
             return <li key={record.id}>{readyWorkspace
               ?<Link id={`event-agenda-${record.id}`} className="group-row calendar-agenda-row" href={detailHref(record.id)}>{row}<Icon name="chevron"/></Link>
               :<span className="group-row calendar-agenda-row" aria-disabled="true">{row}</span>}</li>;

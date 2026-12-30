@@ -309,7 +309,7 @@ function BroadcastComposer({locale,options,published,openPublished,savedDraft,sa
         <option value="">{locale==="ar"?"اختر الفصل":"Klasse auswählen"}</option>
         {options.classes.map((item)=><option key={item.id} value={item.id}>{item.code} · {locale==="ar"?item.nameAr:item.nameDe}</option>)}
       </NativeScopeSelect>{classError&&<small id="broadcast-class-error" role="alert">{classError}</small>}</label>}
-      <label>{locale==="ar"?"اللغة":"Sprache"}<NativeScopeSelect value={translated?"translated":"same"} disabled={busy} onChange={e=>{saveDraft(old=>({...old,translated:e.target.value==="translated",language:locale}));}}>
+      <label htmlFor="broadcast-language">{locale==="ar"?"اللغة":"Sprache"}<NativeScopeSelect id="broadcast-language" aria-label={locale==="ar"?"اللغة":"Sprache"} value={translated?"translated":"same"} disabled={busy} onChange={e=>{saveDraft(old=>({...old,translated:e.target.value==="translated",language:locale}));}}>
         <option value="same">{locale==="ar"?"نفس المحتوى للجميع":"Gleicher Inhalt für alle"}</option><option value="translated">{locale==="ar"?"إدخال ترجمة إضافية":"Eigene Übersetzung hinzufügen"}</option></NativeScopeSelect></label>
       {translated&&<div className="comms-segments" role="group" aria-label={locale==="ar"?"لغة الإعلان":"Sprache der Mitteilung"}>{locales.map(l=><button type="button" key={l} aria-pressed={language===l} disabled={busy} onClick={()=>setLanguage(l)}><span className="broadcast-segment-check"><Icon name="check" density="dense"/></span>{labels[l]}{content[l].title.trim()&&content[l].body.trim()?" ✓":""}</button>)}</div>}
       {[translated?language:locale].map((language)=><fieldset className="auth-form" key={language} disabled={busy}>

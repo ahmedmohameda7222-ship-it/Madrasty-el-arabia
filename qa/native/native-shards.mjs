@@ -52,6 +52,7 @@ export const optionalNativeJourneys=Object.freeze({
   monitorClassClear:"uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows",
   monitorLessonScheduleExact:"nativeW20MonitorLessonScheduleExact",
   guardianSelectedChildPause:"nativeW28GuardianSelectedChildPause",
+  payerSiblingScopeClipboard:"nativeW07PayerSiblingScopeClipboard",
   inboxUnreadExact:"uiT0108NativeInboxAndContactTabExposeExactUnreadCounts",
   headerNoticeScopeGeometry:"uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice",
   dirtyProfileTheme:"uiT0112NativeRealUIModeRetainsDirtyProfileFocus",
@@ -126,6 +127,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.monitorClassClear]: 2,
   [optionalNativeJourneys.monitorLessonScheduleExact]: 5,
   [optionalNativeJourneys.guardianSelectedChildPause]: 5,
+  [optionalNativeJourneys.payerSiblingScopeClipboard]: 3,
   [optionalNativeJourneys.inboxUnreadExact]: 8,
   [optionalNativeJourneys.headerNoticeScopeGeometry]: 2,
   [optionalNativeJourneys.headerNoticeExact]: 8,
@@ -215,6 +217,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.teacherAttendanceReselect)return "de.madrasty.app.qa.NativeTeacherAttendanceReselectionTest";
   if([optionalNativeJourneys.monitorClassClear,optionalNativeJourneys.monitorLessonScheduleExact].includes(name))return "de.madrasty.app.qa.NativeMonitorClassSearchTest";
   if(name===optionalNativeJourneys.guardianSelectedChildPause)return "de.madrasty.app.qa.NativeGuardianPauseTest";
+  if(name===optionalNativeJourneys.payerSiblingScopeClipboard)return "de.madrasty.app.qa.NativePayerScopeClipboardTest";
   if(name===optionalNativeJourneys.inboxUnreadExact)return "de.madrasty.app.qa.NativeInboxUnreadBadgeTest";
   if(name===optionalNativeJourneys.accountSignOutPriority)return "de.madrasty.app.qa.NativeAccountSignOutPriorityTest";
   if(name===optionalNativeJourneys.calendarCivilDate)return "de.madrasty.app.qa.NativeCalendarCivilDateTest";

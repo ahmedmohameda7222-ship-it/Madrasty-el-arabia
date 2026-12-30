@@ -132,6 +132,7 @@ class NativeSavedImportResumeTest {
             assertEquals(Persona.Admin,actor.persona)
             val before=authority("$job/status").getJSONObject("data")
             val preview=authority("$job/preview").getJSONObject("data")
+            assertEquals(id,before.getString("id"))
             assertEquals("review",before.getString("state"));assertEquals(item.getInt("revision"),before.getInt("revision"))
             val diagnostic=preview.getJSONArray("rows").getJSONObject(0)
             assertEquals(2,diagnostic.getInt("rowNo"));assertTrue(diagnostic.isNull("display"))
@@ -144,9 +145,15 @@ class NativeSavedImportResumeTest {
             compose.waitUntil(20_000){nav.tab==SchoolTab.Students}
             tap(click("Familien importieren"))
             compose.waitUntil(20_000){nav.page==WorkspacePage.Import()}
-            shown(hasText(item.getString("fileName"),substring=true))
-            tap(click("Vorschau anzeigen"))
+            shown(label("CSV- oder XLSX-Datei auswählen · 1 / 4"))
+            // Saved review history is a real clickable file row. Opening it
+            // restores the signed preview without submitting mapping again.
+            val savedFile=label("\u2068"+item.getString("fileName")+"\u2069") and hasClickAction()
+            tap(exact(savedFile))
             shown(label("Zeilen prüfen · 3 / 4"))
+            assertEquals(before.toString(),authority("$job/status").getJSONObject("data").toString())
+            assertEquals(preview.toString(),authority("$job/preview").getJSONObject("data").toString())
+            noReceipt()
             shown(label("Ersetzen Sie die Formel durch einen Textwert. · Schülerschlüssel"))
             shown(label("Prüfen Sie Dateityp, Größe und erforderliche Zeilen. · Schülername"))
             val commit=label("Zeilen übernehmen") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)

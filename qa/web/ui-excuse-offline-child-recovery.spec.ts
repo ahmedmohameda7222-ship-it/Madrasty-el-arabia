@@ -5,6 +5,7 @@ import {familyExcuseDay} from "../../packages/contracts/src/attendance/excuses";
 import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
 import {familyAttendanceHistory} from "../../packages/contracts/src/attendance/history";
 import {setUpCalendar} from "../fixtures/calendar";
+import {curriculumFixtureDay} from "../fixtures/clock";
 import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {localOrigin,performanceProduction} from "../support/target";
@@ -35,7 +36,8 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
     const guardian={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
     const teacher={token:await school.bearer("teacher","teacher"),persona:"teacher" as const};
     const path=(child:string)=>`/children/${child}/attendance/excuses`;
-    const initial=familyExcuseDay.parse((await fixtureApi(school,path(ids.ahmed),guardian)).payload.data);
+    // Run the second locale on a separate teaching day; the first has been approved.
+    const initial=familyExcuseDay.parse((await fixtureApi(school,path(ids.ahmed)+(locale==="ar"?"?date="+curriculumFixtureDay:""),guardian)).payload.data);
     const day=initial.schoolDate;
     const snapshot=async(child:string)=>familyExcuseDay.parse((await fixtureApi(school,path(child)+"?date="+day,guardian)).payload.data);
     const second=await snapshot(ids.omar);

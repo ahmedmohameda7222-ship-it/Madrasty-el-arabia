@@ -307,7 +307,7 @@ function ReportBody({locale,value,guardian,yearId,reportSourceCurrent}:{locale:L
     {attendance.days===0?<p>{locale==="ar"?"لا توجد أيام بحضور معتمد خلال هذه السنة.":"Für dieses Schuljahr sind keine bestätigten Anwesenheitstage erfasst."}</p>:<p>{locale==="ar"?`تم تسجيل ${accepted(attendance.days)} يومًا معتمدًا: حضور ${accepted(attendance.present)}، تأخر ${accepted(attendance.late)}، غياب بعذر ${accepted(attendance.absent_excused)}، وغياب دون عذر ${accepted(attendance.absent_unexcused)}.`:`Es sind ${accepted(attendance.days)} bestätigte Tage erfasst: anwesend ${accepted(attendance.present)}, verspätet ${accepted(attendance.late)}, entschuldigt abwesend ${accepted(attendance.absent_excused)} und unentschuldigt abwesend ${accepted(attendance.absent_unexcused)}.`}</p>}
     <p>{locale==="ar"?`الأيام الملغاة خارج الإجمالي: ${accepted(attendance.cancelled)}.`:`Ausgefallene Tage außerhalb der Summe: ${accepted(attendance.cancelled)}.`}</p>
     <h3 className="reference-report-heading">{locale==="ar"?"المواد":"Fächer"}</h3>
-    {!value.sources.length&&<p>{locale==="ar"?"لا توجد سجلات منشورة أو معتمدة لهذا العام.":"Für dieses Schuljahr liegen keine veröffentlichten oder bestätigten Einträge vor."}</p>}
+    {reportSourceCurrent&&!value.sources.length&&<p role="status">{locale==="ar"?"لا توجد سجلات منشورة أو معتمدة لهذا العام.":"Für dieses Schuljahr liegen keine veröffentlichten oder bestätigten Einträge vor."}</p>}
     {value.groups.map(group=>{
       const subject=value.subjects.find(item=>item.id===group.subjectId);if(!subject)return null;
       const ar=locale==="ar",n=accepted;
@@ -320,7 +320,7 @@ function ReportBody({locale,value,guardian,yearId,reportSourceCurrent}:{locale:L
       </section>;
     })}
     {!!value.enrollments.length&&<details><summary>{text.enrollment}</summary>{value.enrollments.map(e=><p key={e.enrollmentId}>{locale==="ar"?e.classNameAr:e.classNameDe}: {reportDate(e.enrolledFrom,locale)} – {reportDate(e.enrolledUntil,locale)}</p>)}</details>}
-    <details className="reference-report-group"><summary>{text.sources}</summary>{value.sources.length?<ul className="group-list">{value.sources.map(source=><li className="timetable-day" key={source.kind+"/"+source.sourceId}><SourceRow locale={locale} source={source} value={value} guardian yearId={yearId} current={reportSourceCurrent}/></li>)}</ul>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</details>
+    <details className="reference-report-group"><summary>{text.sources}</summary>{value.sources.length?<ul className="group-list">{value.sources.map(source=><li className="timetable-day" key={source.kind+"/"+source.sourceId}><SourceRow locale={locale} source={source} value={value} guardian yearId={yearId} current={reportSourceCurrent}/></li>)}</ul>:reportSourceCurrent?<AsyncSurface locale={locale} state={{kind:"empty"}}/>:null}</details>
   </>;
   return <>
     <section className="timetable-day">
@@ -350,7 +350,7 @@ function ReportBody({locale,value,guardian,yearId,reportSourceCurrent}:{locale:L
     <h3>{text.sources}</h3>
     {value.sources.length?<ul className="group-list">{value.sources.map((source)=><li className="timetable-day" key={`${source.kind}/${source.sourceId}`}>
       <SourceRow locale={locale} source={source} value={value} guardian={guardian} current={reportSourceCurrent}/>
-    </li>)}</ul>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}
+    </li>)}</ul>:reportSourceCurrent?<p role="status">{locale==="ar"?"لا توجد سجلات منشورة أو معتمدة خلال الفترة المحددة.":"Im gewählten Zeitraum liegen keine veröffentlichten oder bestätigten Einträge vor."}</p>:null}
   </>;
 }
 function sourceLink(locale:Locale,source:ReportSource,child?:string){

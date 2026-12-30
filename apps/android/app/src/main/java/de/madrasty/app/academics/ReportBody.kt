@@ -63,7 +63,7 @@ internal fun ReportBody(value:JSONObject,language:String,child:String?,sourceCur
     }
     Text(stringResource(R.string.report_sources),style=MaterialTheme.typography.titleLarge)
     val sources=value.getJSONArray("sources").reportObjects()
-    if(sources.isEmpty())Text(stringResource(R.string.empty))
+    if(sources.isEmpty()&&sourceCurrent)Text(stringResource(R.string.report_no_period_records))
     val courses=enrollments.associateBy{it.getString("enrollmentId")}
     for(source in sources){
         val course=courses[source.getString("enrollmentId")]
@@ -176,7 +176,7 @@ private fun GuardianReportBody(value:JSONObject,language:String,child:String,sou
     PolishGroup{
         PolishRow(title=stringResource(R.string.report_sources),trailing={Text(if(openSources)"⌄" else "›")},onClick={openSources=!openSources})
         if(openSources){
-            if(sources.isEmpty())Text(stringResource(R.string.empty),Modifier.padding(16.dp))
+            if(sources.isEmpty()&&sourceCurrent)Text(stringResource(R.string.report_no_year_records),Modifier.padding(16.dp))
             for(source in sources)Column(Modifier.padding(16.dp)){
                 ReportSourceRow(source,courses[source.getString("enrollmentId")],source.string("subjectId")?.let{subjects[it]},language,number,child,sourceCurrent,open)
             }

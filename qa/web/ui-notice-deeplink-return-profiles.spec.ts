@@ -120,12 +120,12 @@ test("UI-T04-06 actual Guardian exam notice, Back/Forward, direct entry and unav
       await expect(item).toBeVisible({timeout});
       await open(item);
       await expect(page).toHaveURL(chooserURL,{timeout});
-      const selected=page.locator(`.comms-notifications a[href="${examURL(ids.ahmed)}"]`);
-      const alternate=page.locator(`.comms-notifications a[href="${examURL(ids.omar)}"]`);
+      const selected=page.locator(`.comms-notifications a[href="${directURL}"]`);
+      const alternate=page.locator(`.comms-notifications a[href="/de/open/exam/${examId}?child=${ids.omar}"]`);
       await expect(selected).toBeVisible({timeout});
       await expect(selected).toContainText(childName!);
       await expect(alternate).toBeVisible();
-      await expect(page.locator(".comms-notifications a[href*='exam=']")).toHaveCount(2);
+      await expect(page.locator(".comms-notifications a[href*='/open/exam/']")).toHaveCount(2);
       record("multi-target-chooser",page);
       const exactRead=page.waitForResponse(response=>{
         const url=new URL(response.url());
@@ -195,7 +195,7 @@ test("UI-T04-06 actual Guardian exam notice, Back/Forward, direct entry and unav
         await expect(foreign.getByRole("heading",{name:"Benachrichtigungen",exact:true})).toBeVisible({timeout});
         await foreign.goto(chooserURL,{waitUntil:"domcontentloaded"});
         await expect(foreign.getByText(unavailable,{exact:true})).toBeVisible({timeout});
-        await expect(foreign.locator(".comms-notifications a[href*='exam=']")).toHaveCount(0);
+        await expect(foreign.locator(".comms-notifications a[href*='/open/exam/']")).toHaveCount(0);
         await expect(foreign.getByText(title,{exact:false})).toHaveCount(0);
         record("unrelated-unavailable-notice",foreign);
         const reject=await foreign.goto(directURL,{waitUntil:"domcontentloaded"});

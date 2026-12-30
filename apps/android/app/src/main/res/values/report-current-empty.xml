@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_no_period_records">لا توجد سجلات منشورة أو معتمدة خلال الفترة المحددة.</string>
+    <string name="report_no_year_records">لا توجد سجلات منشورة أو معتمدة خلال هذه السنة.</string>
+</resources>

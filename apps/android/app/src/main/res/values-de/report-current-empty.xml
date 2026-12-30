@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_no_period_records">Im gewählten Zeitraum liegen keine veröffentlichten oder bestätigten Einträge vor.</string>
+    <string name="report_no_year_records">Für dieses Schuljahr liegen keine veröffentlichten oder bestätigten Einträge vor.</string>
+</resources>

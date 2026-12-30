@@ -171,3 +171,8 @@
 .page[data-guardian-view="true"] .dayStrip button[aria-pressed=true]{background:var(--primary);color:var(--on-primary,#fff)}
 .page[data-guardian-view="true"] .dayStrip button[aria-pressed=true] .lessonIndicator[data-teaching=true]{background:currentColor}
 .page[data-guardian-view="true"] .compactWeek .day{scroll-margin-block-start:64px}
+
+/* Wide week overview, preserving the selected-day and compact phone surfaces. */
+@media (min-width:1100px) {
+ .page:not([data-guardian-view="true"]) .dayGroups[data-full-week="true"]{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+}

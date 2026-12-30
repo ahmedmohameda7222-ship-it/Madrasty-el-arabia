@@ -9,5 +9,6 @@ test('W17: dashboard summaries open the exact confirmed date/category without by
  assert.match(home,/highlightLinks=\{active\.slice\(0,2\)\.map\(row=>taskRoute\(locale,row\)\)\}/);
  assert.match(home,/target&&target\.date<=row\.filters\.asOf\?.*class=\$\{target\.classId\}&date=\$\{target\.date\}.*:queueRoute\(locale,row\.route,row\.filters\.asOf\)/);
  assert.match(hero,/highlightLinks\?\.\[i\]&&!action\.disabled/);
- assert.match(native,/highlightActions=positiveQueues\.map\{row->\{ifCurrent\{\s*val asOf=summary\.getString\("asOf"\);val target=singleAttendanceTarget\(row,asOf\)\s*if\(target!=null&&openSingleAttendance!=null\)openSingleAttendance\(target\)\s*else openQueue\(WorkQueueSelection\(row\.getString\("key"\),asOf\)\)\s*\}\}\}/);
+ assert.match(native,/highlightActions=positiveQueues\.map\{row->\{ifCurrent\{[\s\S]*?val asOf=summary\.getString\("asOf"\);val target=singleAttendanceTarget\(row,asOf\)[\s\S]*?if\(target==null\|\|attendanceRouteReady\)\{\s*val opener=attendanceOpener\s*if\(target!=null&&opener!=null\)opener\(target\)\s*else openQueue\(WorkQueueSelection\(row\.getString\("key"\),asOf\)\)/);
+ assert.match(native,/val attendanceRouteReady by rememberUpdatedState\(singleAttendanceRoutingReady\)/);
 });
