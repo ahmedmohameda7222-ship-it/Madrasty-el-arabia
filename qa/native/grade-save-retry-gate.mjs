@@ -46,7 +46,9 @@ export function createGradeSaveRetryGate({readTarget,hold,retry,beforeResult,exp
       if(url!==target)return;
       count++;
       if(count===1){
-        await hold(work,performance.now()+8000);
+        // Bulk adds a raster and repeated physical touch. Keep this synthetic
+        // window below OkHttp's 10s read timeout as well as 15s call timeout.
+        await hold(work,performance.now()+(bulk?9000:8000));
         rejected=true;
         throw Error("Isolated first Gradebook save rejected before forwarding");
       }

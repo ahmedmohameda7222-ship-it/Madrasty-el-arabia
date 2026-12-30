@@ -63,6 +63,9 @@ class NativeHomeworkCreateRetryTest {
             bitmap.recycle()
             error("Unexpected external window obscured Native Homework capture")
         }
+        persistCapture(stage,bitmap)
+    }
+    private fun persistCapture(stage:String,bitmap:Bitmap){
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.Downloads.DISPLAY_NAME,"teacher-de-homework-create-retry-$stage.png")
@@ -99,8 +102,13 @@ class NativeHomeworkCreateRetryTest {
         fun marker(stage:String)=context.filesDir.resolve("native-qa-homework-create-"+stage)
         fun mark(stage:String){check(marker(stage).createNewFile())}
         var startedAt=0L
-        fun timing(label:String){android.util.Log.i("MadrastyNativeQA","homework-create-clock stage=$label elapsedMs="+(SystemClock.elapsedRealtime()-startedAt))}
-        fun ready(stage:String){compose.waitUntil(20_000){marker(stage).isFile};timing(stage)}
+        fun timing(label:String){android.util.Log.e("MadrastyNativeQA","homework-create-clock stage=$label elapsedMs="+(SystemClock.elapsedRealtime()-startedAt))}
+        fun ready(stage:String){
+            val deadline=SystemClock.elapsedRealtime()+20_000
+            while(!marker(stage).isFile&&SystemClock.elapsedRealtime()<deadline)Thread.sleep(25)
+            assertTrue("Missing exact host marker $stage",marker(stage).isFile)
+            timing(stage)
+        }
         fun imeVisible():Boolean?{
             var result:Boolean?=null
             instrumentation.runOnMainSync{
@@ -209,18 +217,47 @@ class NativeHomeworkCreateRetryTest {
             fun touchHomework(){
                 startedAt=SystemClock.elapsedRealtime()
                 timing("before-touch")
-                exact(save).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                compose.onNode(save and isEnabled()).performTouchInput{click()}
                 timing("after-touch")
             }
-            fun repeatWhileDisabled(){
+            fun checkPending():SemanticsNodeInteraction{
                 timing("before-pending-check")
-                val disabled=exact(save).assertIsDisplayed().assertIsNotEnabled().assert(
-                    SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Wird gespeichert"))
+                val action=compose.onNode(save)
+                action.assertIsDisplayed()
+                val nodes=compose.onAllNodes(SemanticsMatcher("actual merged homework editor semantics"){true}).fetchSemanticsNodes()
+                fun unique(matcher:SemanticsMatcher)=nodes.single{matcher.matches(it)}
+                val saveNode=unique(save)
+                assertTrue("Actual homework save action must be disabled",isNotEnabled().matches(saveNode))
+                assertEquals("Wird gespeichert",saveNode.config[SemanticsProperties.StateDescription])
                 timing("disabled-busy-confirmed")
+                // Same exact mounted form assertions, one coherent UI snapshot.
+                assertEquals(androidx.compose.ui.text.AnnotatedString(title),unique(field("Titel der Hausaufgabe")).config[SemanticsProperties.EditableText])
+                assertEquals(androidx.compose.ui.text.AnnotatedString(body),unique(field("Aufgabenstellung")).config[SemanticsProperties.EditableText])
+                assertTrue(hasText(display,substring=true).matches(unique(button("Aufgegeben am"))))
+                assertTrue(hasText(display,substring=true).matches(unique(button("Fällig am"))))
+                assertEquals(0,nodes.count{success.matches(it)})
+                instrumentation.runOnMainSync{
+                    assertEquals(WorkspacePage.Homework(),nav.page)
+                    assertEquals(actor,model.session?.actor)
+                }
+                return action
+            }
+            fun repeatWhileDisabled(){
+                val disabled=checkPending()
                 // Real hit on the actual disabled button, not a semantics click.
                 disabled.performTouchInput{click()}
-                disabled.assertIsNotEnabled()
-                compose.onAllNodes(success).assertCountEquals(0)
+                checkPending()
+            }
+            fun captureHeld(stage:String,release:()->Unit){
+                assertTrue("Actual app must own the held-window raster",appOwnsActiveWindow())
+                val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+                try{
+                    assertTrue("No external window may obscure the held raster",appOwnsActiveWindow())
+                    checkPending()
+                    timing("$stage-frame")
+                    release()
+                }catch(problem:Throwable){bitmap.recycle();throw problem}
+                persistCapture(stage,bitmap)
             }
             step("actual-homework-editor"){
                 tap(button("Mehr") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
@@ -248,11 +285,7 @@ class NativeHomeworkCreateRetryTest {
                 touchHomework()
                 ready("held")
                 repeatWhileDisabled()
-                draftHeld(scroll=false)
-                capture("held")
-                exact(save).assertIsDisplayed().assertIsNotEnabled()
-                timing("held-frame")
-                mark("reject")
+                captureHeld("held"){mark("reject")}
             }
             step("rejection-retains-form"){
                 shown(genericError)
@@ -265,11 +298,9 @@ class NativeHomeworkCreateRetryTest {
                 touchHomework()
                 ready("retry-held")
                 repeatWhileDisabled()
-                draftHeld(scroll=false)
                 mark("submit")
                 ready("authoritative")
                 repeatWhileDisabled()
-                draftHeld(scroll=false)
                 mark("deliver")
             }
             step("after-delivery-real-saved-detail"){

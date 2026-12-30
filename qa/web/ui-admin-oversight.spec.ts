@@ -222,7 +222,7 @@ test("Admin finds a pupil through linked guardian and opens exact oversight with
   const {apple,ids}=await setUpCalendar(school,admin);
   const path=`/school/students/${ids.ahmed}`;
   const baseline=(await fixtureApi(school,path,{token:admin,persona:"admin"})).payload.data;
-  const relation=baseline.guardianRelationships.find((rel:{state:string;guardianName:string})=>rel.state==="approved"&&rel.guardianName);
+  const relation=baseline.guardianRelationships.find((rel:{state:string;guardianName:string})=>rel.state==="approved"&&rel.guardianName==="سلمى عبد الرحمن محمد");
   if(!relation)throw Error("Fixture must have a real approved linked guardian");
   const linkedName=relation.guardianName as string;
   const expected=(await fixtureApi(school,`/school/students?query=${encodeURIComponent(linkedName)}&limit=100`,{token:admin,persona:"admin"})).payload.data as {id:string;displayName:string}[];

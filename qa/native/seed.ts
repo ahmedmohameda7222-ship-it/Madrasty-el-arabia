@@ -163,7 +163,7 @@ try{
   if(process.env.QA_NATIVE_JOURNEY==="nativeAdminDirectoryGuardianSearchAndShortcuts"){
     const auth={token:admin,persona:"admin" as const};
     const pupil=(await fixtureApi(school,"/school/students/"+ids.ahmed,auth)).payload.data;
-    const rel=pupil.guardianRelationships.find((row:{state:string;guardianName:string})=>row.state==="approved"&&row.guardianName);
+    const rel=pupil.guardianRelationships.find((row:{state:string;guardianName:string})=>row.state==="approved"&&row.guardianName==="سلمى عبد الرحمن محمد");
     assert.ok(rel,"Actual approved guardian link required");
     const guardianName=rel.guardianName as string;
     const matches=(await fixtureApi(school,"/school/students?query="+encodeURIComponent(guardianName)+"&limit=100",auth)).payload.data as {id:string;displayName:string}[];
