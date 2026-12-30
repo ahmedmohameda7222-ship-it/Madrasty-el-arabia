@@ -1875,6 +1875,9 @@ try{
     let xml;
     try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
+      if(direct&&selected[0]===optionalNativeJourneys.ownerInvitationGuide){
+        await run("pnpm",["exec","tsx","qa/native/invitation-claim-readback.ts",fixturePath],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
+      }
       if(workQueueKpi){
         const encoded=command("adb",["exec-out","run-as","de.madrasty.app.nativeqa","cat",workQueueKpiFile("finished")]);
         assert.ok(encoded.length<1024);

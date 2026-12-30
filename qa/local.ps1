@@ -103,7 +103,7 @@ $collisionRun = 'qa-' + [guid]::NewGuid().ToString('N')
 $principalNames = @('admin','admin-two','office','finance','supervisor','teacher','teacher-other',
   'substitute','dual-role','guardian-ar','guardian-de','guardian-other','guardian-race',
   'guardian-finance-payer','guardian-finance-peer','staff-lifecycle',
-  'inv-chromium-valid','inv-chromium-expired','inv-webkit-valid','inv-webkit-expired','inv-firefox-valid','inv-firefox-expired')
+  'inv-chromium-valid','inv-chromium-expired','inv-webkit-valid','inv-webkit-expired','inv-firefox-valid','inv-firefox-expired','inv-native-valid','inv-native-expired')
 $recipients = foreach ($item in @($run, $collisionRun)) {
   foreach ($principal in $principalNames) { "$item.$principal@madrasty.invalid" }
 }

@@ -609,7 +609,7 @@ returns uuid language plpgsql security definer set search_path=pg_catalog
 as $$
 declare creator uuid; recipient uuid; invite_id uuid := gen_random_uuid(); mailbox text;
 begin
-  if run !~ '^qa-[0-9a-f]{32}$' or principal_name !~ '^inv-(chromium|webkit|firefox)-(valid|expired)$'
+  if run !~ '^qa-[0-9a-f]{32}$' or principal_name !~ '^inv-(chromium|webkit|firefox|native)-(valid|expired)$'
       or token_digest !~ '^[0-9a-f]{64}$' or expired is distinct from (principal_name like '%-expired') then
     raise exception 'Expected synthetic claim fixture';
   end if;
@@ -635,7 +635,7 @@ as $$
     'teacherGranted',exists(select 1 from app.persona_grant p where p.account_id=t.account_id and p.persona='teacher' and p.revoked_at is null))
   from app.invitation i join app.teacher_invite_contact t on t.id=i.recipient_id
   join qa.actor a on a.account_id=i.created_by and a.run_id=run and a.principal='admin'
-  where run ~ '^qa-[0-9a-f]{32}$' and principal_name ~ '^inv-(chromium|webkit|firefox)-(valid|expired)$'
+  where run ~ '^qa-[0-9a-f]{32}$' and principal_name ~ '^inv-(chromium|webkit|firefox|native)-(valid|expired)$'
     and i.id=invite_id and i.kind='teacher' and i.email=run||'.'||principal_name||'@madrasty.invalid'
     and t.email=i.email and t.display_name='QA Invitation Teacher'
 $$;

@@ -106,6 +106,7 @@ fun InvitationLanding(model: IdentityViewModel, uri: Uri, close: () -> Unit) {
     val key = remember(uri) { UUID.randomUUID().toString() }
     var submittedExisting by remember(uri) { mutableStateOf(existing) }
     var fieldError by remember(uri) { mutableStateOf<String?>(null) }
+    var claimUnavailable by remember(uri) { mutableStateOf(false) }
     var errorSequence by remember(uri) { mutableStateOf(0) }
     val emailFocus=remember(uri){FocusRequester()}
     val passwordFocus=remember(uri,existing){FocusRequester()}
@@ -146,11 +147,13 @@ fun InvitationLanding(model: IdentityViewModel, uri: Uri, close: () -> Unit) {
                         PasswordInput(R.string.invite_repeat_password, repeat,imeAction=ImeAction.Done) { repeat = it }
                     }
                 }
+                if(claimUnavailable) Text(stringResource(R.string.invite_invalid),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)
                 Submit(if (existing) email.isNotBlank() && password.isNotBlank() else meetsNewPasswordRequirements(password) && password == repeat,
                     if (existing) R.string.invite_confirm else R.string.invite_activate,modifier=Modifier.fillMaxWidth(),
                     onHttpFailure={error->
                         // Attribute only the server's actual validation field in the still-active submitted mode.
-                        if(error.code=="validation"&&submittedExisting==existing){
+                        if(error.status==404){claimUnavailable=true;true}
+                        else if(error.code=="validation"&&submittedExisting==existing){
                             fieldError=when{
                                 existing&&"email" in error.fields->"email"
                                 "password" in error.fields->"password"
@@ -160,7 +163,7 @@ fun InvitationLanding(model: IdentityViewModel, uri: Uri, close: () -> Unit) {
                             fieldError!=null
                         }else false
                     }) {
-                    submittedExisting=existing;fieldError=null
+                    submittedExisting=existing;fieldError=null;claimUnavailable=false
                     val body = JSONObject().put("token", token).put("password", password)
                     if (existing) body.put("email", email.trim()) else body.put("proof", proof)
                     model.acceptInvite(existing, body, key)

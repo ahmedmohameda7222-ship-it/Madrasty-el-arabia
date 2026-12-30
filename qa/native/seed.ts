@@ -182,6 +182,14 @@ try{
     await writeFile(output,JSON.stringify({emails:{...emails,substitute:fixtureEmail(school.run,"substitute")},password:school.password,ids,teacherHomeAcceptance}),{flag:"wx",mode:0o600});
     console.log("W02 signed contiguous all-day schedule, explicit overlap refusal, current authority and exact delegated expiry verified.");return;
   }
+  if(process.env.QA_NATIVE_JOURNEY==="w31NativeInvitationHandoffAndFirstUseGuide"){
+    const expired=await school.seedInvitationClaim("native",true),valid=await school.seedInvitationClaim("native",false);
+    const expiredBefore=await expired.read(),validBefore=await valid.read();
+    assert.deepEqual(expiredBefore,{id:expired.id,validity:"pending",revision:1,expired:true,accountId:null,consumed:false,teacherGranted:false});
+    assert.deepEqual(validBefore,{id:valid.id,validity:"pending",revision:1,expired:false,accountId:null,consumed:false,teacherGranted:false});
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,invitationGuide:{expired:{id:expired.id,email:expired.email,token:expired.token,before:expiredBefore},valid:{id:valid.id,email:valid.email,token:valid.token,before:validBefore}}}),{flag:"wx",mode:0o600});
+    console.log("W31 verified synthetic confirmed Auth identities, no membership/no dispatch, expired and valid private invitation fixtures.");return;
+  }
   if(["w21NativeFirstContactFromConfirmedEmpty","w22NativeExactClassPublicationAndReceipt"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const {acceptance:contactAudience}=await w21w22ContactAudience(school,await setUpCalendar(school,admin));
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,contactAudience}),{flag:"wx",mode:0o600});

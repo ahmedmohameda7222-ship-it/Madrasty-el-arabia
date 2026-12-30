@@ -245,7 +245,7 @@ export function schoolFixtures() {
   }
   // No dispatch event or email; claim through the actual public UI using a disposable
   // confirmed local Auth identity without any pre-existing school membership.
-  async function seedInvitationClaim(browser:"chromium"|"webkit"|"firefox",expired:boolean){
+  async function seedInvitationClaim(browser:"chromium"|"webkit"|"firefox"|"native",expired:boolean){
     const principal=`inv-${browser}-${expired?"expired":"valid"}`;
     const email=fixtureEmail(run,principal);
     const user=await auth<{id:string}>("/admin/users","POST",{email,password,email_confirm:true},service,true);
@@ -256,17 +256,19 @@ export function schoolFixtures() {
       const [row]=await sql<{id:string}[]>`select qa.seed_invitation_claim(${run},${principal},${user.id}::uuid,${digest},${expired}) as id`;
       id=row.id;
     }catch(error){await auth(`/admin/users/${user.id}`,"DELETE",undefined,service,true);throw error;}
-    const read=async()=>{
-      const [row]=await sql<{state:{id:string;validity:string;revision:number;expired:boolean;accountId:string|null;consumed:boolean;teacherGranted:boolean}}[]>`select qa.read_invitation_claim(${run},${principal},${id}::uuid) as state`;
-      return row.state;
-    };
-    return {email,token,id,read};
+    return {email,token,id,read:()=>readInvitationClaim(principal,id)};
+  }
+  async function readInvitationClaim(principal:string,id:string){
+    assert.match(principal,/^inv-(chromium|webkit|firefox|native)-(valid|expired)$/);
+    assert.match(id,/^[a-f0-9-]{36}$/);
+    const [row]=await sql<{state:{id:string;validity:string;revision:number;expired:boolean;accountId:string|null;consumed:boolean;teacherGranted:boolean}}[]>`select qa.read_invitation_claim(${run},${principal},${id}::uuid) as state`;
+    assert.ok(row.state);return row.state;
   }
   async function projectHistoricalBroadcastFixture(publication:string,recipient:string){
     const [row]=await sql<{id:string}[]>`select qa.project_historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
     return row.id;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
+  return { origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, readInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 
