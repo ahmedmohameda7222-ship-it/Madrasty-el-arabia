@@ -16,19 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [invitation]
+        group: [invitation, teacher-home, admin-first, family-receipt, staff-lifecycle, exams, transfer]
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '49512e5f31df8b90c5a64716a3aba8e675014576'
+          ref: '523f173a3b71239fdd6d7606be216d4fe272c8bd'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "49512e5f31df8b90c5a64716a3aba8e675014576"
-          test "$(git rev-parse HEAD^{tree})" = "0ed7678a01b2109995f035277d80cd8f70954fd9"
+          test "$(git rev-parse HEAD)" = "523f173a3b71239fdd6d7606be216d4fe272c8bd"
+          test "$(git rev-parse HEAD^{tree})" = "2966432de3d50a7c1186424b3c9fd8b1cbb9d02d"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,10 +66,10 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={invitation:["ui-w31-invitation-guide.spec.ts"]};
+              const groups={invitation:["ui-w31-invitation-guide.spec.ts"],"teacher-home":["ui-w02-teacher-home-lesson-boundaries.spec.ts"],"admin-first":["ui-admin-start-redesign.spec.ts"],"family-receipt":["ui-guided-workflows.spec.ts","--grep","family-first dashboard"],"staff-lifecycle":["ui-guided-workflows.spec.ts","--grep","team workspace uses"],exams:["ui-teacher-academic-polish.spec.ts","--grep","Teacher exam editing|Teacher homework and evaluation"],transfer:["ui-roster-transfer-dirty-exit.spec.ts"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
-              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
+              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,QA_V3_ROSTER_TRANSFER_DIRTY_ADAPTER:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
               await run("pnpm",["qa:web","--project="+browser,"--timeout=240000","--reporter=line,json","--trace=off","--output",join(process.env.RUNNER_TEMP,"owner-audit","screens"),...groups[group]],child);
               verifyApplicationTls();
             }else if(compactPrefetch){'''
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp32-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp33-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
