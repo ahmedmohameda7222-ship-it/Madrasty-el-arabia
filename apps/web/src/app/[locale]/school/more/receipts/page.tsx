@@ -25,7 +25,15 @@ export default async function ReceiptsPage({params,searchParams}:{
     if(student)overview.set("student",student);
     if(child)overview.set("returnChild",child);
     if(query.returnFamily==="1")overview.set("returnFamily","1");
-    const guardianReturn=query.returnFinanceOverview==="1"?`/${locale}/school/more/finance-reports${overview.size?"?"+overview.toString():""}`:returnHref;
+    // Invoice links carry the exact caller. The overview flag belongs to that
+    // invoice's own Back action; a receipt must not skip the open invoice.
+    if(invoice){
+      if(child)back.set("returnChild",child);
+      if(query.returnFamily==="1")back.set("returnFamily","1");
+      if(query.returnFinanceOverview==="1")back.set("returnFinanceOverview","1");
+    }
+    const guardianReturn=invoice?`/${locale}/school/more/invoices?${back.toString()}`
+      :query.returnFinanceOverview==="1"?`/${locale}/school/more/finance-reports${overview.size?"?"+overview.toString():""}`:undefined;
     return <ReceiptDetails locale={locale} id={id} staff={false} returnHref={guardianReturn}/>;
   }
   const [read,post,issue,bank]=await mayUseMany(session,["finance.read","finance.post","finance.issue","bank.configure"]);
