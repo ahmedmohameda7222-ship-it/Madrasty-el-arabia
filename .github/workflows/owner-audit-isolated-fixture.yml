@@ -16,19 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [payment-hard-refresh, payment-mounted, invitation, evaluation, lesson-summary, transfer-seats]
+        group: [attendance-thirty, profile-groups, terminology]
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '1ed6fe57e4608531918e19674e671cf3145bd597'
+          ref: '6adee983d5b28e96b9382573efa6d44b50e3ca07'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "1ed6fe57e4608531918e19674e671cf3145bd597"
-          test "$(git rev-parse HEAD^{tree})" = "bc21481860dae0cc0b66469cfdfb06d83ae78263"
+          test "$(git rev-parse HEAD)" = "6adee983d5b28e96b9382573efa6d44b50e3ca07"
+          test "$(git rev-parse HEAD^{tree})" = "0b0429f267fe19e0fefd65d490610457f0a5134f"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,10 +66,10 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={"payment-hard-refresh":["ui-w05-payment-hard-refresh-recovery.spec.ts"],"payment-mounted":["ui-home-payment-lost-response.spec.ts"],invitation:["ui-w31-invitation-guide.spec.ts"],evaluation:["ui-teacher-academic-polish.spec.ts","--grep","Teacher homework and evaluation"],"lesson-summary":["ui-w11-lesson-summary-family.spec.ts"],"transfer-seats":["ui-w14-transfer-date-capacity.spec.ts"]};
+              const groups={"attendance-thirty":["ui-w01-attendance-roster.spec.ts"],"profile-groups":["ui-w19-profile-role-groups.spec.ts"],terminology:["ui-profile-confirmation-priority.spec.ts","ui-news-dirty-confirmation-priority.spec.ts","ui-payment-confirmation-priority.spec.ts"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
-              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
+              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,QA_V3_PROFILE_CONFIRMATION_ADAPTER:adapter,QA_V3_NEWS_DIRTY_CONFIRMATION_ADAPTER:adapter,QA_V3_PAYMENT_CONFIRMATION_ADAPTER:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
               await run("pnpm",["qa:web","--project="+browser,"--timeout=240000","--reporter=line,json","--trace=off","--output",join(process.env.RUNNER_TEMP,"owner-audit","screens"),...groups[group]],child);
               verifyApplicationTls();
             }else if(compactPrefetch){'''
@@ -79,11 +79,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp36-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp37-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
             qa-artifacts/family
             qa-artifacts/ui-manifests
+            qa-artifacts/w01-attendance-roster
+            qa-artifacts/w19-profile-role-groups
           if-no-files-found: warn
           retention-days: 7
