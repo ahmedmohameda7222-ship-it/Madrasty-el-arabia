@@ -205,6 +205,26 @@ try{
     console.log("W25 isolated signed teacher course/roster, empty exam or unpublished evaluation authority verified.");return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW04InvitationRecovery"){
+    const auth={token:admin,persona:"admin" as const};
+    const read=async(path:string)=>(await fixtureApi(school,path,auth)).payload.data;
+    const family=await calendarCommand("/school/families","w04-native-family",{displayName:"QA W04 Native Family",situation:"unknown",guardians:[
+      {displayName:"QA W04 Native Parent A",contactEmail:null,contactPhone:null,correspondenceLocale:"de"},
+      {displayName:"QA W04 Native Parent B",contactEmail:null,contactPhone:null,correspondenceLocale:"de"}],
+      children:["QA W04 Native Child A","QA W04 Native Child B"].map(displayName=>({displayName,classId:apple.id,guardianLinks:[{guardianIndex:0,relationship:"mother",approved:true},{guardianIndex:1,relationship:"father",approved:false}]}))});
+    assert.equal(family.registrationResults.length,2);
+    for(const result of family.registrationResults){assert.equal(result.approvedLinks,1);assert.equal(result.pendingLinks,1);assert.equal(result.placement.classId,apple.id);}
+    const guardian=family.guardianIds[0],recipient="/school/guardians/"+guardian,path=recipient+"/invitations";
+    assert.deepEqual(await read(path),[]);
+    await fixtureApi(school,"/invitations",{...auth,method:"POST",key:school.run+".w04-native-invalid-email",body:{recipientId:guardian,kind:"guardian",locale:"de"},status:404});
+    assert.deepEqual(await read(path),[]);
+    const adult=await read(recipient);
+    const email="qa-w04-native-"+school.run+"@example.invalid";
+    await calendarCommand(recipient,"w04-native-correct-email",{revision:adult.revision,displayName:adult.displayName,contactEmail:email,contactPhone:adult.contactPhone,correspondenceLocale:adult.correspondenceLocale,birthDate:adult.birthDate??null,emergencyAddress:adult.emergencyAddress??null},"PATCH");
+    const children=await Promise.all(family.children.map((row:{id:string})=>read("/school/students/"+row.id)));
+    await writeFile(output,JSON.stringify({emails,password:school.password,w04:{guardian,email,children}}),{flag:"wx",mode:0o600});
+    console.log("W04 actual two-child registration, distinct link authority, missing-email invitation 404 and corrected recipient verified.");return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW19ProfileRoleGroups"){
     const {first,second,query,day,report,child,other,classId,classCode,reportPath}=await prepareW19Profiles(school,admin,{apple,ids,command:calendarCommand});
     await writeFile(output,JSON.stringify({emails,password:school.password,w19:{first,second,query,day,child,other,classId,classCode,reportPath,reportStudent:report.student}}),{flag:"wx",mode:0o600});
