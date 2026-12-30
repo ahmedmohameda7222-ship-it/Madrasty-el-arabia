@@ -4537,6 +4537,21 @@ paths:
               schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/ReceiptMutation"}}}
         default:
           $ref: '#/components/responses/AuthError'
+  /finance/receipts/recovery:
+    get:
+      operationId: recoverFinanceReceiptOutcome
+      summary: Read the immutable outcome of a current-session receipt record command, without replay
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      responses:
+        '200':
+          description: Existing receipt record result under current posting authority
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/ReceiptMutation"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
   /finance/receipts/{id}:
     get:
       operationId: readFinanceReceipt
