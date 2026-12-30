@@ -19,3 +19,18 @@ test("both clients open only current confirmed exact attendance target with queu
  assert.match(native,/else open\(selection\)/);
  assert.match(scope,/openSingleAttendance=if\(rights\.attendance&&rights\.academic\)/);
 });
+
+test("signed attendance routing authority is published before unrelated reads and unresolved singleton never silently opens queue",()=>{
+ const home=read("apps/android/app/src/main/java/de/madrasty/app/school/SchoolHomeScreen.kt");
+ const workspace=read("apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt");
+ const access=workspace.indexOf("val access=loadAccountSurface({menuRetry++}){model.workspaceAccess()}");
+ const publish=workspace.indexOf("capabilities=(access as? AsyncState.Ready)?.content",access);
+ const settled=workspace.indexOf("capabilitiesSettled=access is AsyncState.Ready||access is AsyncState.Forbidden",access);
+ const reports=workspace.indexOf("val reports=loadAccountSurface",access);
+ const stops=workspace.indexOf("val stops=loadAccountSurface",access);
+ assert.ok(access>=0&&publish>access&&settled>publish&&reports>settled&&stops>reports);
+ assert.match(home,/actionEnabled=ready&&!awaitingAttendanceAccess/);
+ assert.match(home,/if\(target==null\|\|attendanceRouteReady\)/);
+ assert.match(home,/enabled=ready&&!awaitingAttendanceAccess/);
+ assert.match(home,/\(attendance==null\|\|attendanceRouteReady\)/);
+});
