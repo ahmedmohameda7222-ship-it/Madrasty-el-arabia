@@ -16,19 +16,22 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [payment, finance]
+        group: [monitor, notice, excuse, visual-de, visual-ar]
+        exclude:
+          - browser: webkit
+            group: excuse
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'c175a22d6ee42022527a3996c830e6d0e9e402f3'
+          ref: 'a6051913c94ca34ae6813ef1993e302dca8402f3'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "c175a22d6ee42022527a3996c830e6d0e9e402f3"
-          test "$(git rev-parse HEAD^{tree})" = "56ec64dcee2adf118a3b3522bd059adfb73c252d"
+          test "$(git rev-parse HEAD)" = "a6051913c94ca34ae6813ef1993e302dca8402f3"
+          test "$(git rev-parse HEAD^{tree})" = "1ab7a6b80406599edac6e3cb5d6a451d17722865"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,10 +69,10 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={payment:["ui-home-payment-lost-response.spec.ts"],finance:["ui-finance-populated.spec.ts","--grep","W29 cashbook month survives"]};
+              const groups={monitor:["ui-monitor-lesson-schedule.spec.ts"],notice:["ui-notice-deeplink-return-profiles.spec.ts"],excuse:["ui-excuse-offline-child-recovery.spec.ts"],"visual-de":["ui-communication-visual-audit.spec.ts","--grep","communication populated visual audit admin de"],"visual-ar":["ui-communication-visual-audit.spec.ts","--grep","communication populated visual audit admin ar"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
-              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,QA_W05_PAYMENT_ADAPTER:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
+              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,QA_V3_NOTICE_DEEPLINK_ADAPTER:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
               await run("pnpm",["qa:web","--project="+browser,"--timeout=240000","--reporter=line,json","--trace=off","--output",join(process.env.RUNNER_TEMP,"owner-audit","screens"),...groups[group]],child);
               verifyApplicationTls();
             }else if(compactPrefetch){'''
@@ -79,11 +82,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp22-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp23-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
             qa-artifacts/family
             qa-artifacts/ui-manifests
+            qa-artifacts/w12-offline-excuse
+            qa-artifacts/comms-visual-audit
           if-no-files-found: warn
           retention-days: 7
