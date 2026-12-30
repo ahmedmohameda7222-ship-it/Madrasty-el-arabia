@@ -162,13 +162,14 @@ internal fun MonitorClassSearch(query:String,enabled:Boolean=true,onChange:(Stri
 /** Read-only, class-first administrative view using the same official endpoints as web. */
 @Composable
 internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="students",
-    retainedBrowse:ClassMonitorBrowse?=null,openQueue:((WorkQueueSelection)->Unit)?=null,close:()->Unit){
+    retainedBrowse:ClassMonitorBrowse?=null,openQueue:((WorkQueueSelection)->Unit)?=null,close:()->Unit,initialTarget:Pair<String,String>?=null){
+    val direct=initialTarget!=null
     val actor=model.session?.actor
     val language=LocalConfiguration.current.locales[0].language
     val locale=Locale.forLanguageTag(if(language=="de")"de" else "ar")
     val browse=retainedBrowse?:remember(actor){ClassMonitorBrowse()}
-    var classroom by remember(actor){mutableStateOf<String?>(null)}
-    var student by remember(actor){mutableStateOf<String?>(null)}
+    var classroom by remember(actor,initialTarget){mutableStateOf(initialTarget?.first)}
+    var student by remember(actor,initialTarget){mutableStateOf(initialTarget?.second)}
     var reviewClass by remember(actor){mutableStateOf<String?>(null)}
     var classSection by remember(actor,classroom,initialSection){mutableStateOf(if(classroom!=null&&reviewClass==classroom)MonitorSection.Attendance else MonitorSection.entries.firstOrNull{it.field==initialSection}?:MonitorSection.Students)}
     var pupilSection by remember(actor,student){mutableStateOf(MonitorSection.Attendance)}
@@ -188,13 +189,13 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
     val followUpByClass=if(oversight.current)oversightData?.getJSONArray("classes")?.tableRows()?.associateBy{it.getString("classId")}.orEmpty()else emptyMap()
     val summary=(attendanceQueue.state as? AsyncState.WithContent)?.content
     val queue=summary?.takeUnless{it.optBoolean("setupRequired")}?.getJSONArray("queues")?.tableRows()?.find{it.optString("key")=="unapproved_attendance"}
-    val years=monitorRead(model,if(actor?.persona==Persona.Admin)"/school/years" else null,refresh,model::records)
+    val years=monitorRead(model,if(actor?.persona==Persona.Admin&&!direct)"/school/years" else null,refresh,model::records)
     val yearRows=(years.state as? AsyncState.WithContent)?.content
     val authoritativeYear=yearRows?.firstOrNull{it.optString("id")==browse.year}
         ?:(yearRows?.firstOrNull{it.optString("state")=="active"}?:yearRows?.firstOrNull())
     val activeYear=authoritativeYear?.optString("id")
     LaunchedEffect(years.current,yearRows,activeYear){
-        if(years.current&&browse.year!=activeYear){
+        if(!direct&&years.current&&browse.year!=activeYear){
             browse.year=activeYear;browse.query="";browse.clearViewport();classroom=null;student=null
         }
     }
@@ -205,7 +206,7 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
     }
     val selectedClass=classroom
     val selectedYear=activeYear
-    val dashboard=monitorRead(model,selectedClass?.let{"/school/monitor/classes/${Uri.encode(it)}"},refresh){path->
+    val dashboard=monitorRead(model,selectedClass?.takeUnless{direct}?.let{"/school/monitor/classes/${Uri.encode(it)}"},refresh){path->
         val report=model.timetableObject(path)
         val room=report.getJSONObject("classroom")
         if(room.optString("classId")!=selectedClass||room.optString("yearId")!=selectedYear)throw HttpFailure(404,null)
@@ -219,7 +220,8 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
         "/school/monitor/classes/${Uri.encode(selectedClass)}/students/${Uri.encode(selectedStudent)}" else null,refresh){path->
         val report=model.timetableObject(path)
         val pupil=report.getJSONObject("student")
-        if(pupil.optString("studentId")!=selectedStudent||pupil.optString("classId")!=selectedClass||pupil.optString("yearId")!=selectedYear)
+        if(pupil.optString("studentId")!=selectedStudent||pupil.optString("classId")!=selectedClass||
+            (if(direct)runCatching{java.util.UUID.fromString(pupil.optString("yearId")).toString()!=pupil.optString("yearId")}.getOrDefault(true) else pupil.optString("yearId")!=selectedYear))
             throw HttpFailure(404,null)
         report
     }
@@ -232,6 +234,7 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
     val windowFocused=LocalWindowInfo.current.isWindowFocused
     val rootFocus=remember(actor){FocusRequester()}
     val back={when{
+        direct->close()
         student!=null->student=null
         classroom!=null->classroom=null
         else->close()

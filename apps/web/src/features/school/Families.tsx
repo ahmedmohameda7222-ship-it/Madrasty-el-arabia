@@ -497,6 +497,7 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
           <p>{text.state} · {text[data.state]}</p>
         </div>:<p>{mode==="students"?text.pupil:text.adult}</p>}
       </div></header>
+      {ready&&access.oversight&&currentStudent?.currentClass&&<div className="family-profile-actions"><Link className="plain-button" href={`/${locale}/school/more/oversight?class=${currentStudent.currentClass.id}&student=${target}`}>{ar?"ملف المتابعة":"Schülerakte"}</Link></div>}
       {target === "new" || data ? (
         <ProfileForm key={`${formRecord?.revision??0}:${resetForm}`} locale={locale} mode={mode} record={formRecord}
           studentFlight={flight} onCancel={cancel}
@@ -532,7 +533,6 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
         </Link>
         {access.financeIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings?student=${target}`}>{locale==="ar"?"مسؤول السداد":"Zahlungsverantwortung"}</Link>}
         {access.financeRead&&<Link className="plain-button" href={`/${locale}/school/more/invoices?student=${target}`}>{locale==="ar"?"الفواتير والمدفوعات":"Rechnungen"}</Link>}
-        {access.oversight&&data.currentClass&&<Link className="plain-button" href={`/${locale}/school/more/oversight?class=${data.currentClass.id}&student=${target}`}>{locale==="ar"?"ملف المتابعة":"Schülerakte"}</Link>}
         {access.stops&&<Link className="plain-button" href={`/${locale}/school/more/enrollment-stops?student=${target}`}>{locale==="ar"?"فترات التوقف":"Teilnahmepausen"}</Link>}
         </div>
       </section>}

@@ -108,6 +108,7 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
     initialGuardian: String? = null, initialLink: String? = null, addGuardian: Boolean = false,
     openEnrollment: (String)->Unit = {},openImport:(()->Unit)?=null,openPayer:((String)->Unit)?=null,openInvoices:((String)->Unit)?=null,openStops:((String)->Unit)?=null,initialGroup:String?=null,
     closeWorkspace:(()->Unit)?=null,rootScroll:ScrollState?=null,studentsBrowse:NativeStudentBrowse?=null,familiesBrowse:NativeStudentBrowse?=null,ungroupedBrowse:NativeStudentBrowse?=null,
+    openOversight:((String,String)->Unit)?=null,
 ) {
     var mode by rememberSaveable(initialGuardian) { mutableStateOf(if(initialGuardian!=null)"guardians" else "students") }
     var target by rememberSaveable(initialGuardian,initialStudent) { mutableStateOf(initialGuardian ?: initialStudent) }
@@ -199,7 +200,7 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
             },openGuardian={destination->
                 if(mode=="students")studentRecordCaller=NativeStudentRecordCaller(id,group,"guardians",destination,rootScroll?.value?:0,keyboard)
                 mode="guardians";target=destination;navigationScope.launch{rootScroll?.scrollTo(0)}
-            },openPayer=openPayer,openInvoices=openInvoices,openStops=openStops,
+            },openPayer=openPayer,openInvoices=openInvoices,openStops=openStops,openOversight=openOversight,
             restoreRelationship=relationshipReturn?.takeIf{it.student==id},rootScroll=rootScroll,editGate=editGate,
             restoreStudentRecord=returningStudentRecord?.takeIf{it.student==id},studentRecordRestored={returningStudentRecord=null},
             relationshipRestored={relationshipReturn=null}){target=it}}
@@ -686,7 +687,7 @@ private fun NativeStudentExitDialog(gate:NativeStudentEditGate){
 private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
     requests: MutableMap<String, Pair<String, String>>, focusLink: String?, forStudent:String?,
     openEnrollment:(String)->Unit,pickGuardian:(String)->Unit,openGroup:(String)->Unit={},openGuardian:(String)->Unit={},
-    openPayer:((String)->Unit)?=null,openInvoices:((String)->Unit)?=null,openStops:((String)->Unit)?=null,
+    openPayer:((String)->Unit)?=null,openInvoices:((String)->Unit)?=null,openStops:((String)->Unit)?=null,openOversight:((String,String)->Unit)?=null,
     restoreRelationship:NativeRelationshipCaller?=null,rootScroll:ScrollState?=null,editGate:NativeStudentEditGate,
     restoreStudentRecord:NativeStudentRecordCaller?=null,studentRecordRestored:()->Unit={},relationshipRestored:()->Unit={},saved:(String)->Unit,
 ) {
@@ -783,6 +784,14 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
                         }
                     }else Text(stringResource(if(record.optBoolean("linkedAccount"))R.string.activated_email else R.string.guardian_profile))
                     }
+                }
+            }
+            if(readyStudent&&openOversight!=null){
+                val classId=record.optJSONObject("currentClass")?.optString("id")?.takeIf{raw->runCatching{java.util.UUID.fromString(raw).toString()==raw}.getOrDefault(false)}
+                if(classId!=null){
+                    val origin=remember(id,classId){FocusRequester()}
+                    SchoolButton(fm("Schülerakte","ملف المتابعة"),modifier=Modifier.focusRequester(origin).fillMaxWidth(),
+                        enabled=!editGate.pending,onClick={editGate.request(origin){openOversight(classId,id)}})
                 }
             }
             key(id,editGate.reset){

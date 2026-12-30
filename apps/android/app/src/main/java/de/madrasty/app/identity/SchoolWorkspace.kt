@@ -201,6 +201,7 @@ internal sealed interface WorkspacePage {
     data object OfflineAttendance : WorkspacePage
     data class Excuse(val child: String,val date:String?=null) : WorkspacePage
     data object AcademicMonitor : WorkspacePage
+    data class StudentMonitor(val classId:String,val studentId:String):WorkspacePage
     data class Curriculum(val child:String?=null,val lesson:String?=null) : WorkspacePage
     data class Homework(val child:String?=null,val work:String?=null,val offering:String?=null,val create:Boolean=false) : WorkspacePage
     data class Gradebook(val work:String?=null) : WorkspacePage
@@ -234,6 +235,7 @@ private fun workspaceScreenKind(page: WorkspacePage, notificationHasTabCaller: B
     is WorkspacePage.AttendanceHistory -> if(page.child==null&&!staffAttendanceHasTabCaller)ScreenKind.Account else ScreenKind.Browse
     is WorkspacePage.Invitations -> if(invitationHasTabCaller)ScreenKind.Browse else ScreenKind.Account
     WorkspacePage.AcademicMonitor -> if(monitorHasTabCaller)ScreenKind.Browse else ScreenKind.Account
+    is WorkspacePage.StudentMonitor -> ScreenKind.Account
     is WorkspacePage.Timetable -> if(adminTimetable&&!timetableHasTabCaller)ScreenKind.Account else ScreenKind.Browse
     is WorkspacePage.Stops -> if(page.id!=null&&!stopHasTabCaller)ScreenKind.Account else ScreenKind.Browse
     is WorkspacePage.StopReviews -> if(page.id!=null&&!reviewHasTabCaller)ScreenKind.Account else ScreenKind.Browse
@@ -647,6 +649,11 @@ internal class SchoolNavigation {
         restoredGuardianAttendance = if (persona == Persona.Guardian) remembered as? WorkspacePage.AttendanceHistory else null
         page = remembered ?: WorkspacePage.Tabs
     }
+    fun openStudentMonitor(classId:String,studentId:String){
+        val origin=WorkspacePage.Family(student=studentId)
+        if(page!=origin)open(origin)
+        open(WorkspacePage.StudentMonitor(classId,studentId))
+    }
     fun openWork(target: SchoolWorkTarget) {
         open(when(target){
             is SchoolWorkTarget.BouncedInvite -> WorkspacePage.Invitations(id=target.id)
@@ -750,7 +757,7 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
         is WorkspacePage.Import,is WorkspacePage.Family -> students
         is WorkspacePage.Invitations -> students
         WorkspacePage.AdminTasks, is WorkspacePage.Queue -> persona == Persona.Admin
-        WorkspacePage.AcademicMonitor -> monitor
+        WorkspacePage.AcademicMonitor,is WorkspacePage.StudentMonitor -> monitor
         is WorkspacePage.Gradebook -> persona==Persona.Teacher||monitor
         is WorkspacePage.Homework -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
         is WorkspacePage.Exams -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
@@ -1094,6 +1101,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             }
             AdminClassMonitorScreen(model,initialSection=section,retainedBrowse=state.classMonitorBrowse.takeIf{requestedPage==WorkspacePage.AcademicMonitor},openQueue={state.open(WorkspacePage.Queue(it))},close=state::back)
         }
+        is WorkspacePage.StudentMonitor -> AdminClassMonitorScreen(model,close=state::back,initialTarget=page.classId to page.studentId)
         is WorkspacePage.Exams -> ExamScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.Evaluations -> EvaluationScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.AcademicWork -> TeachingActivityScreen(model,session.actor.persona,page.child,page.activity,state::back,
@@ -1282,7 +1290,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 onKeyboardActionFocus={focusedAction=it},
                 onScopeChanged={state.clearKinderBrowse();focusedAction=null;readyChild=null})
             SchoolTab.Students -> if(rights.students){
-                FamiliesScreen(model,rootScroll=studentsRootScroll,studentsBrowse=studentsDirectory,familiesBrowse=familiesDirectory,ungroupedBrowse=ungroupedDirectory,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
+                FamiliesScreen(model,rootScroll=studentsRootScroll,studentsBrowse=studentsDirectory,familiesBrowse=familiesDirectory,ungroupedBrowse=ungroupedDirectory,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null,openOversight=if(rights.monitor)state::openStudentMonitor else null)
             }
             SchoolTab.Calendar -> SchoolPublicationScreen(model,PublicationSection.Events,null,{calendarBrowse.tabOffset=calendarRootScroll.value;state.choose(SchoolTab.Home)},embedded=true,browse=calendarBrowse,browseScroll=calendarRootScroll,
                 registerCreateExit={guard->state.registerPublicationCreateExit(WorkspacePage.Tabs,guard)})
@@ -1303,7 +1311,7 @@ private fun FamilyWorkspace(model:IdentityViewModel,page:WorkspacePage.Family,cl
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(familyScroll).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         FamiliesScreen(model,rootScroll=familyScroll,initialStudent=page.student,initialGuardian=page.guardian,initialLink=page.link,closeWorkspace=close,
-            addGuardian=page.addGuardian,initialGroup=page.group,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null)
+            addGuardian=page.addGuardian,initialGroup=page.group,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null,openOversight=if(rights.monitor)state::openStudentMonitor else null)
     }
 }
 
