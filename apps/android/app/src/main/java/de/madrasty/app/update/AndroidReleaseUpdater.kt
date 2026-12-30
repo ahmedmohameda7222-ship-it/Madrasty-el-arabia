@@ -91,6 +91,10 @@ internal class AndroidReleaseUpdater(
         try {
             ready?.second?.delete()
             ready = null
+            // Recover only interrupted update sessions for this application.
+            installer.mySessions.filter { it.appPackageName == app.packageName }.forEach {
+                runCatching { installer.abandonSession(it.sessionId) }
+            }
             report(UpdateStage.CHECKING)
             val deadline = SystemClock.elapsedRealtime() + 120000
             fun stopped() = cancelled.get() || SystemClock.elapsedRealtime() >= deadline
@@ -120,8 +124,13 @@ internal class AndroidReleaseUpdater(
             temporary = file
             report(UpdateStage.DOWNLOADING, 0, manifest.bytes)
             val apk = downloadConnection()
+            var lastPercent = -1L
             try { policy.writeVerified(manifest, apk.inputStream, file, ::stopped) { n, total ->
-                report(UpdateStage.DOWNLOADING, n, total)
+                val percent = n * 100 / total
+                if (percent > lastPercent) {
+                    lastPercent = percent
+                    report(UpdateStage.DOWNLOADING, n, total)
+                }
             } } finally { apk.disconnect() }
             checkArchive(manifest, file)
             check(!stopped())

@@ -39,7 +39,9 @@ internal class SignedUpdatePolicy(
         val candidate = URI(location)
         require(candidate.isAbsolute && sameOrigin(candidate, artifactOrigin) &&
             candidate.userInfo == null && candidate.rawQuery == null && candidate.rawFragment == null &&
-            candidate.path.endsWith(".apk") && candidate.normalize() == candidate)
+            candidate.rawPath.matches(Regex("/[A-Za-z0-9._/-]+\\.apk")) &&
+            candidate.rawPath.split('/').drop(1).all { it.isNotEmpty() && it != "." && it != ".." } &&
+            candidate.normalize() == candidate)
         return candidate
     }
     fun verify(envelope: ByteArray, expected: ExpectedRelease, installed: Long, highestSeen: Long, now: Long): SignedUpdate {

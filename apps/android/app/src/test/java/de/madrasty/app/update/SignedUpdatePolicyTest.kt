@@ -49,7 +49,8 @@ class SignedUpdatePolicyTest {
         assertEquals("https://artifacts.example/releases/abc.apk", policy.redirectArtifact("https://artifacts.example/releases/abc.apk").toString())
         for (invalid in listOf("http://artifacts.example/a.apk", "https://attacker.example/a.apk", "https://artifacts.example:7/a.apk",
             "https://artifacts.example/a.apk?q=1", "https://artifacts.example/a.apk#x",
-            "https://artifacts.example/../a.apk", "/a.apk", "https://user@artifacts.example/a.apk"))
+            "https://artifacts.example/../a.apk", "https://artifacts.example/%2e%2e/a.apk",
+            "https://artifacts.example//a.apk", "https://artifacts.example/a%2Fb.apk", "/a.apk", "https://user@artifacts.example/a.apk"))
             rejected { policy.redirectArtifact(invalid) }
     }
     @Test fun exactBytesHashAndArchiveSignerRequired() {

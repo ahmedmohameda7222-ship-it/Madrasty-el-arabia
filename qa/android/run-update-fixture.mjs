@@ -11,12 +11,15 @@ const packageId="de.madrasty.app.updateqa",runner=packageId+".test/androidx.test
 const apk=readFileSync(join(root,"new.apk"));
 const release={minimumVersionCode:100,suggestedVersionCode:101,suggestedVersionName:"9.0.1",downloadUrl:"https://127.0.0.1:4301/download/android",sha256:createHash("sha256").update(apk).digest("hex")};
 const signed=Buffer.from(readFileSync(join(root,"envelope.base64"),"utf8").trim(),"base64");
-let manifestReads=0,apkReads=0;
+const lines=signed.toString("ascii").split("\n"), invalidSignature=Buffer.from(lines[1],"base64");
+invalidSignature[0]^=1;
+const tampered=Buffer.from(lines[0]+"\n"+invalidSignature.toString("base64")+"\n","ascii");
+let manifestReads=0,apkReads=0,serveCorrupt=true;
 const server=createServer({key:readFileSync(join(root,"server.key")),cert:readFileSync(join(root,"server.pem"))},(req,res)=>{
   assert.ok(!req.headers.authorization);
   res.setHeader("Cache-Control","no-store");
   if(req.url==="/api/v1/client-versions"){res.setHeader("Content-Type","application/json");res.end(JSON.stringify({data:release}));}
-  else if(req.url==="/download/android-manifest"){manifestReads++;res.end(signed);}
+  else if(req.url==="/download/android-manifest"){manifestReads++;res.end(serveCorrupt?tampered:signed);}
   else if(req.url==="/download/android"){res.writeHead(302,{Location:"https://127.0.0.1:4301/immutable/new.apk"});res.end();}
   else if(req.url==="/immutable/new.apk"){apkReads++;res.setHeader("Content-Length",apk.length);res.end(apk);}
   else {res.writeHead(503,{"Content-Type":"application/json"});res.end("{}");}
@@ -71,9 +74,15 @@ try{
   adb("shell","am","start","-n",packageId+"/de.madrasty.app.MainActivity");
   await tap(/^تنزيل التحديث من المدرسة$|^Update über die Schule laden$/);
   await tap(/^تنزيل التحديث$|^Update herunterladen$/);
+  await until(()=>nodeMatching(screen(),/تعذر التحقق من التحديث|Update konnte nicht geprüft/),"Tampered signature was not rejected by the installed app");
+  assert.equal(manifestReads,1);assert.equal(apkReads,0);
+  assert.match(adb("shell","dumpsys","package",packageId),/versionCode=100\b/);
+  screenshot("invalid-signature-rejected");
+  serveCorrupt=false;
+  await tap(/^تنزيل التحديث$|^Update herunterladen$/);
   await until(()=>nodeMatching(screen(),/تم التحقق من التحديث|Update geprüft/),"Verified signed update dialog did not appear",120000);
   screenshot("verified");
-  assert.equal(manifestReads,1);assert.equal(apkReads,1);
+  assert.equal(manifestReads,2);assert.equal(apkReads,1);
   // Only the disposable fixture's app-op is changed, after seeing the actual
   // permission-required UI. The real system install confirmation remains required.
   await tap(/^تثبيت التحديث$|^Update installieren$/);
@@ -92,7 +101,7 @@ try{
   instrument("verifyAfter");
   adb("shell","am","start","-n",packageId+"/de.madrasty.app.MainActivity");
   await wait(3000);screenshot("updated-app");
-  writeFileSync(join(out,"result.json"),JSON.stringify({result:"PASS",oldVersion:100,newVersion:101,manifestReads,apkReads,sameSigner:true,encryptedSessionCanary:true,offlineFileCanary:true,systemConfirmation:true},null,2));
+  writeFileSync(join(out,"result.json"),JSON.stringify({result:"PASS",oldVersion:100,newVersion:101,manifestReads,apkReads,sameSigner:true,encryptedSessionCanary:true,offlineFileCanary:true,systemConfirmation:true,tamperedSignatureRejected:true},null,2));
 }finally{
   try{writeFileSync(join(out,"final-ui.xml"),screen());}catch{}
   server.close();
