@@ -18,6 +18,7 @@ import {w02TeacherHome} from "../fixtures/w02-teacher-home";
 import {w11LessonSummary} from "../fixtures/w11-lesson-summary";
 import {monthlyBatchFourStatuses} from "../fixtures/monthly-batch-four-statuses";
 import {prepareW14TransferCapacity} from "../fixtures/w14-transfer-capacity";
+import {prepareW19Profiles} from "../fixtures/w19-profiles";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
@@ -176,6 +177,11 @@ try{
     console.log("W11 signed independent teaching, homework, activity and approved attendance with exact family/private projection verified.");return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW19ProfileRoleGroups"){
+    const {first,second,query,day,report,child,other,classId,classCode,reportPath}=await prepareW19Profiles(school,admin,{apple,ids,command:calendarCommand});
+    await writeFile(output,JSON.stringify({emails,password:school.password,w19:{first,second,query,day,child,other,classId,classCode,reportPath,reportStudent:report.student}}),{flag:"wx",mode:0o600});
+    console.log("W19 signed similar pupil identities, guardian child link and teacher report entitlement verified.");return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW14TransferDateCapacity"){
     const fixture=await prepareW14TransferCapacity(school,admin,{year,berry,command:calendarCommand,ids});
     const {second,destination,alternative,day,early,late,original,originalHistory,occupied,approved,attendancePath}=fixture;

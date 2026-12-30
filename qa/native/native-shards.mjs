@@ -39,6 +39,7 @@ export const optionalNativeJourneys=Object.freeze({
   ownerAdminFirstViewport:"nativeAdminDashboardQuickActionsFirstViewport",
   ownerTransferDateCapacity:"nativeW14TransferDateCapacity",
   directoryGuardianShortcuts:"nativeAdminDirectoryGuardianSearchAndShortcuts",
+  ownerProfileRoleGroups:"nativeW19ProfileRoleGroups",
   staffCreationCancel:"nativeAdminStaffCreationCancelPreservesStaff",
   guardianCleanBrowse:"nativeGuardianCleanBrowseFiltersSurviveDifferentTabRoundTrip",
   guardianReportRevocation:"nativeGuardianReportRevocationDiscardsHeldAuthorizedRead",
@@ -139,6 +140,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.ownerAdminFirstViewport]: 3,
   [optionalNativeJourneys.ownerTransferDateCapacity]: 3,
   [optionalNativeJourneys.directoryGuardianShortcuts]: 4,
+  [optionalNativeJourneys.ownerProfileRoleGroups]: 3,
   [optionalNativeJourneys.guardianCleanBrowse]: 6,
   [optionalNativeJourneys.guardianReportRevocation]: 3,
   [optionalNativeJourneys.canonicalExam]: 2,
@@ -243,6 +245,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.ownerLessonSummary)return "de.madrasty.app.qa.NativeLessonSummaryOwnerTest";
   if(name===optionalNativeJourneys.ownerMonthlyBatch)return "de.madrasty.app.qa.NativeMonthlyBatchOwnerTest";
   if(name===optionalNativeJourneys.ownerTransferDateCapacity)return "de.madrasty.app.qa.NativeTransferDateCapacityTest";
+  if(name===optionalNativeJourneys.ownerProfileRoleGroups)return "de.madrasty.app.qa.NativeProfileRoleGroupsTest";
   if(name===optionalNativeJourneys.timetableDayReturn)return "de.madrasty.app.qa.NativeTimetableDayReturnTest";
   if([optionalNativeJourneys.dirtyProfileTheme,optionalNativeJourneys.explicitProfileTheme].includes(name))return "de.madrasty.app.qa.NativeThemeContinuityTest";
   if(name===optionalNativeJourneys.headerNoticeScopeGeometry)return "de.madrasty.app.qa.NativeHeaderNoticeScopeGeometryTest";

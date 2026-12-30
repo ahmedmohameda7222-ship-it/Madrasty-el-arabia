@@ -1086,7 +1086,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-group-cold-header i{display:block;inline-size:min(100%,14rem);block-size:1.05rem;border-radius:8px;background:var(--inset)}
 .family-group-cold-header i+i{margin-block-start:8px;inline-size:min(72%,9rem);block-size:.8rem}
 .family-group-profile .family-group-identity{inline-size:80px;block-size:80px}
-.family-group-profile .family-profile-header,.family-student-record .family-profile-header,.family-guardian-record .family-profile-header{--family-identity-size:80px}
+.family-group-profile .family-profile-header,.family-guardian-record .family-profile-header{--family-identity-size:80px}
+.family-student-record .family-profile-header{--family-identity-size:48px}
 .family-student-record,.family-guardian-record{display:grid;min-inline-size:0;gap:12px}
 .family-guardian-link{min-inline-size:0;display:grid;gap:12px;padding:12px;overflow-wrap:anywhere}
 .family-guardian-link+.family-guardian-link{border-block-start:1px solid var(--rule)}

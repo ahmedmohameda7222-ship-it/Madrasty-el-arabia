@@ -6,6 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.heading
@@ -27,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.SchoolAvatar
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
 import java.time.LocalDate
@@ -303,8 +306,17 @@ private fun FilteredReport(model:IdentityViewModel,language:String,pupil:String,
     AsyncSurface(state,SkeletonShape.Detail){claim->
         val value=claim.report
         val child=value.getJSONObject("student")
-        Text(isolate(child.getString("displayName")),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
-        Text(isolate(child.getString("studentNumber"))+" · "+isolate(reportDate(period.from,language)+" – "+reportDate(period.to,language)))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+            SchoolAvatar(child.getString("displayName"),48.dp)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(isolate(child.getString("displayName")),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                Text(isolate(child.getString("studentNumber"))+" · "+isolate(reportDate(period.from,language)+" – "+reportDate(period.to,language)),style=MaterialTheme.typography.bodySmall)
+                val contexts=value.getJSONArray("enrollments").reportObjects().distinctBy{it.getString("classId")}
+                if(contexts.isNotEmpty())Text((if(language=="ar")"الفصول في التقرير: " else "Klassen im Bericht: ")+contexts.joinToString(" · "){
+                    isolate(it.getString("classCode")+" · "+it.getString(if(language=="ar")"classNameAr" else "classNameDe"))
+                },style=MaterialTheme.typography.bodySmall)
+            }
+        }
         if(!nativeReportSourceCurrent)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
         val options=value.getJSONArray("subjects").reportObjects()
         if(options.isNotEmpty())FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){

@@ -490,7 +490,7 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
   return (
     <section className={`auth-card family-detail-card family-person-profile${isStudent?" family-student-record":" family-guardian-record"}`}>
       <AsyncSurface locale={locale} state={status}/>
-      <header className="family-profile-header">{data?<NativeAvatar size={80} name={data.displayName} locale={locale}/>:<span className="family-avatar"><Icon name="students"/></span>}<div>
+      <header className="family-profile-header">{data?<NativeAvatar size={isStudent?48:80} name={data.displayName} locale={locale}/>:<span className="family-avatar"><Icon name="students"/></span>}<div>
         <h1 ref={recordHeading} tabIndex={-1}><bdi>{data?.displayName??(mode==="students"?text.pupil:text.adult)}</bdi></h1>
         {data&&"studentNumber" in data?<div>
           <p>{text.number} · <bdi dir="ltr">{data.studentNumber}</bdi></p>
@@ -498,7 +498,25 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
           <p>{text.state} · {text[data.state]}</p>
         </div>:<p>{mode==="students"?text.pupil:text.adult}</p>}
       </div></header>
-      {ready&&access.oversight&&currentStudent?.currentClass&&<div className="family-profile-actions"><Link className="plain-button" href={`/${locale}/school/more/oversight?class=${currentStudent.currentClass.id}&student=${target}`}>{ar?"ملف المتابعة":"Schülerakte"}</Link></div>}
+      {ready&&currentStudent&&<>
+        <section className="auth-form" data-student-action-group="academic">
+          <h2>{ar?"المتابعة والقيد":"Überblick und Einschreibung"}</h2>
+          <div className="family-profile-actions">
+            {access.oversight&&currentStudent.currentClass&&<Link className="plain-button" href={`/${locale}/school/more/oversight?class=${currentStudent.currentClass.id}&student=${target}`}>{ar?"ملف المتابعة":"Schülerakte"}</Link>}
+        <Link className="plain-button" href={`/${locale}/school/more/classes?student=${target}${currentStudent.currentClass?`&class=${currentStudent.currentClass.id}`:""}`}>
+          {currentStudent.currentClass?(locale === "ar" ? "نقل إلى فصل آخر" : "In eine andere Klasse versetzen"):(locale === "ar" ? "سكّن في فصل" : "In eine Klasse einschreiben")}
+        </Link>
+          </div>
+        </section>
+        {(access.financeIssue||access.financeRead||access.stops)&&<section className="auth-form" data-student-action-group="finance">
+          <h2>{ar?"الرسوم والمشاركة":"Finanzen und Teilnahme"}</h2>
+          <div className="family-profile-actions">
+        {access.financeIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings?student=${target}`}>{locale==="ar"?"مسؤول السداد":"Zahlungsverantwortung"}</Link>}
+        {access.financeRead&&<Link className="plain-button" href={`/${locale}/school/more/invoices?student=${target}`}>{locale==="ar"?"الفواتير والمدفوعات":"Rechnungen"}</Link>}
+        {access.stops&&<Link className="plain-button" href={`/${locale}/school/more/enrollment-stops?student=${target}`}>{locale==="ar"?"فترات التوقف":"Teilnahmepausen"}</Link>}
+          </div>
+        </section>}
+      </>}
       {target === "new" || data ? (
         <ProfileForm key={`${formRecord?.revision??0}:${resetForm}`} locale={locale} mode={mode} record={formRecord}
           studentFlight={flight} onCancel={cancel}
@@ -529,12 +547,6 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
         }}>
           {locale === "ar" ? "اربط بولي أمر" : "Sorgeberechtigte zuordnen"}
         </Link>
-        <Link className="plain-button" href={`/${locale}/school/more/classes?student=${target}${data.currentClass?`&class=${data.currentClass.id}`:""}`}>
-          {data.currentClass?(locale === "ar" ? "نقل إلى فصل آخر" : "In eine andere Klasse versetzen"):(locale === "ar" ? "سكّن في فصل" : "In eine Klasse einschreiben")}
-        </Link>
-        {access.financeIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings?student=${target}`}>{locale==="ar"?"مسؤول السداد":"Zahlungsverantwortung"}</Link>}
-        {access.financeRead&&<Link className="plain-button" href={`/${locale}/school/more/invoices?student=${target}`}>{locale==="ar"?"الفواتير والمدفوعات":"Rechnungen"}</Link>}
-        {access.stops&&<Link className="plain-button" href={`/${locale}/school/more/enrollment-stops?student=${target}`}>{locale==="ar"?"فترات التوقف":"Teilnahmepausen"}</Link>}
         </div>
       </section>}
       {data&&"links" in data&&<Relationships key={`relationship:${resetForm}`} locale={locale} record={data} initialLink={initialLink}
@@ -807,21 +819,23 @@ function ChildDetail({locale,child,choices,onSelect,canAct}:{locale:Locale;child
     return `${school}/${path}?${search}`;
   }
   const groups = [
-    { title: ar ? "التعلّم" : "Lernen", rows: [
+    { title: ar ? "إجراءات سريعة" : "Schnellzugriff", rows: [
+      [ar ? "الواجبات" : "Hausaufgaben", childLink("more/homework", "child"), "file"],
+      [ar ? "تبرير الغياب" : "Abwesenheit entschuldigen", childLink(`children/${id}/excuse`), "file"],
+      [ar ? "الرسوم والمدفوعات" : "Finanzen", childLink("more/finance-reports", "student"), "receipt"],
+    ] },
+    { title: ar ? "التقدم الدراسي" : "Lernfortschritt", rows: [
       [ar ? "الجدول الأسبوعي" : "Wochenplan", childLink("more/timetable", "child"), "calendar"],
       [ar ? "التقرير الأكاديمي" : "Lernbericht", childLink("more/reports", "child"), "receipt"],
       [ar ? "الاختبارات" : "Prüfungen", childLink("more/exams", "child"), "calendar"],
       [ar ? "التقييمات الدورية" : "Regelmäßige Beurteilungen", childLink("more/evaluations", "child"), "check"],
-      [ar ? "الواجبات" : "Hausaufgaben", childLink("more/homework", "child"), "file"],
       [ar ? "الأنشطة المقيمة" : "Bewertete Aktivitäten", childLink("more/academics", "child"), "star"],
       [ar ? "المواد والدروس" : "Fächer und Unterricht", childLink("more/curriculum", "child"), "book"],
     ] },
     { title: ar ? "الحضور" : "Anwesenheit", rows: [
       [ar ? "تاريخ الحضور" : "Anwesenheitsverlauf", childLink(`children/${id}/attendance`), "clock"],
-      [ar ? "تبرير الغياب" : "Abwesenheit entschuldigen", childLink(`children/${id}/excuse`), "file"],
     ] },
     { title: ar ? "الرسوم والقيد" : "Zahlungen und Teilnahme", rows: [
-      [ar ? "الرسوم والمدفوعات" : "Finanzen", childLink("more/finance-reports", "student"), "receipt"],
       [ar ? "تعليق المشاركة" : "Teilnahmepause", childLink("more/enrollment-stops", "student"), "pause"],
     ] },
     { title: ar ? "المدرسة" : "Schule", rows: [

@@ -808,7 +808,7 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
             val displayName=record.getString("displayName")
             PolishGroup{
                 Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
-                    SchoolAvatar(displayName,80.dp)
+                    SchoolAvatar(displayName,if(isStudent)48.dp else 80.dp)
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(isolate(displayName),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                     if(isStudent){
@@ -824,12 +824,38 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
                     }
                 }
             }
-            if(readyStudent&&openOversight!=null){
+            if(readyStudent){
+                Text(fm("Überblick und Einschreibung","المتابعة والقيد"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 val classId=record.optJSONObject("currentClass")?.optString("id")?.takeIf{raw->runCatching{java.util.UUID.fromString(raw).toString()==raw}.getOrDefault(false)}
-                if(classId!=null){
+                if(classId!=null&&openOversight!=null){
                     val origin=remember(id,classId){FocusRequester()}
                     SchoolButton(fm("Schülerakte","ملف المتابعة"),modifier=Modifier.focusRequester(origin).fillMaxWidth(),
                         enabled=!editGate.pending,onClick={editGate.request(origin){openOversight(classId,id)}})
+                }
+                val enrollment=remember{FocusRequester()}
+                SchoolButton(if(record.optJSONObject("currentClass")!=null)fm("In eine andere Klasse versetzen","نقل إلى فصل آخر")else stringResource(R.string.place_students),modifier=Modifier.focusRequester(enrollment),
+                    enabled=!editGate.pending,onClick={editGate.request(enrollment){openEnrollment(id)}})
+                }
+                if(openPayer!=null||openInvoices!=null||openStops!=null){
+                    Text(fm("Finanzen und Teilnahme","الرسوم والمشاركة"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                openPayer?.let{go->
+                    val origin=remember{FocusRequester()}
+                    SchoolButton(fm("Zahlungspflichtige Person","مسؤول السداد"),modifier=Modifier.focusRequester(origin),
+                        enabled=!editGate.pending,onClick={editGate.request(origin){go(id)}})
+                }
+                openInvoices?.let{go->
+                    val origin=remember{FocusRequester()}
+                    SchoolButton(stringResource(R.string.fee_invoices),modifier=Modifier.focusRequester(origin),
+                        enabled=!editGate.pending,onClick={editGate.request(origin){go(id)}})
+                }
+                openStops?.let{go->
+                    val origin=remember{FocusRequester()}
+                    SchoolButton(stringResource(R.string.stop_title),modifier=Modifier.focusRequester(origin),
+                        enabled=!editGate.pending,onClick={editGate.request(origin){go(id)}})
+                }
+                    }
                 }
             }
             key(id,editGate.reset){
@@ -883,25 +909,8 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
                 fun open(origin:FocusRequester,action:()->Unit){editGate.request(origin,action)}
                 SchoolButton(stringResource(R.string.choose_guardian_for_student),modifier=Modifier.focusRequester(relationshipLauncher),
                     enabled=!editGate.pending,onClick={open(relationshipLauncher){pickGuardian(record.getString("displayName"))}})
-                val enrollment=remember{FocusRequester()}
-                SchoolButton(if(record.optJSONObject("currentClass")!=null)fm("In eine andere Klasse versetzen","نقل إلى فصل آخر")else stringResource(R.string.place_students),modifier=Modifier.focusRequester(enrollment),
-                    enabled=!editGate.pending,onClick={open(enrollment){openEnrollment(id)}})
-                openPayer?.let{go->
-                    val origin=remember{FocusRequester()}
-                    SchoolButton(fm("Zahlungspflichtige Person","مسؤول السداد"),modifier=Modifier.focusRequester(origin),
-                        enabled=!editGate.pending,onClick={open(origin){go(id)}})
-                }
-                openInvoices?.let{go->
-                    val origin=remember{FocusRequester()}
-                    SchoolButton(stringResource(R.string.fee_invoices),modifier=Modifier.focusRequester(origin),
-                        enabled=!editGate.pending,onClick={open(origin){go(id)}})
-                }
-                openStops?.let{go->
-                    val origin=remember{FocusRequester()}
-                    SchoolButton(stringResource(R.string.stop_title),modifier=Modifier.focusRequester(origin),
-                        enabled=!editGate.pending,onClick={open(origin){go(id)}})
-                }
             }
+
         }
         if(!new&&!isStudent)key(editGate.reset){RelationshipEditor(model,record,requests,focusLink,forStudent,readyGuardian,editGate){generation++}}
     }
@@ -1343,13 +1352,6 @@ internal fun ChildrenScreen(model: IdentityViewModel,
         if(exactReady)selection.choose(next)
         selectChild(next)
     }
-    if(actor?.persona==Persona.Guardian&&state !is AsyncState.Forbidden)openOffline?.let{open->
-        PolishGroup{
-            PolishRow(title=stringResource(R.string.drafts_on_device),
-                leading={Icon(painterResource(R.drawable.ic_attendance),null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)},
-                trailing={Icon(painterResource(R.drawable.ic_comms_back),null,Modifier.size(16.dp).rotate(180f))},onClick=open)
-        }
-    }
     if(explicitlyDenied){
         AsyncSurface(AsyncState.Forbidden()){}
         if(!choices.isNullOrEmpty())GuardianChildPicker(choices,null,fm("Kind auswählen","اختر الطفل"),::choose)
@@ -1375,27 +1377,36 @@ internal fun ChildrenScreen(model: IdentityViewModel,
                         }
                     }
                 }
-                ChildActionGroup(fm("Lernen", "التعلّم"), listOf(
+                ChildActionGroup(fm("Schnellzugriff","إجراءات سريعة"), listOf(
+                    ChildAction(R.string.homework_title, R.drawable.ic_comms_compose) { openHomework(id) },
+                    ChildAction(R.string.excuse_title, R.drawable.ic_comms_compose) { openExcuse(id) },
+                    ChildAction(R.string.parent_finance, R.drawable.ic_comms_compose) { openFinance(id) },
+                ),returnFocus,onKeyboardActionFocus,onReturnFocused,enabled=activeChild==id)
+                ChildActionGroup(fm("Lernfortschritt","التقدم الدراسي"), listOf(
                     ChildAction(R.string.timetable_title, R.drawable.ic_calendar) { openTimetable(id) },
                     ChildAction(R.string.report_title, R.drawable.ic_comms_compose) { openReport(id) },
                     ChildAction(R.string.exam_title, R.drawable.ic_attendance) { openExams(id) },
                     ChildAction(R.string.evaluation_title, R.drawable.ic_attendance) { openEvaluations(id) },
-                    ChildAction(R.string.homework_title, R.drawable.ic_comms_compose) { openHomework(id) },
                     ChildAction(R.string.academic_activities, R.drawable.ic_people) { openActivities(id) },
                     ChildAction(R.string.curriculum_title, R.drawable.ic_home) { openCurriculum(id) },
                 ),returnFocus,onKeyboardActionFocus,onReturnFocused,enabled=activeChild==id)
                 ChildActionGroup(stringResource(R.string.nav_attendance), listOf(
                     ChildAction(R.string.history_title, R.drawable.ic_attendance) { openHistory(id) },
-                    ChildAction(R.string.excuse_title, R.drawable.ic_comms_compose) { openExcuse(id) },
                 ),returnFocus,onKeyboardActionFocus,onReturnFocused,enabled=activeChild==id)
                 ChildActionGroup(fm("Zahlungen und Teilnahme", "الرسوم والقيد"), listOf(
-                    ChildAction(R.string.parent_finance, R.drawable.ic_comms_compose) { openFinance(id) },
                     ChildAction(R.string.stop_title, R.drawable.ic_calendar) { openStop(id) },
                 ),returnFocus,onKeyboardActionFocus,onReturnFocused,enabled=activeChild==id)
                 ChildActionGroup(fm("Schule", "المدرسة"), listOf(
                     ChildAction(R.string.school_news, R.drawable.ic_messages, openNews),
                     ChildAction(R.string.school_events, R.drawable.ic_calendar, openEvents),
                 ),returnFocus,onKeyboardActionFocus,onReturnFocused,enabled=activeChild==id)
+        }
+    }
+    if(actor?.persona==Persona.Guardian&&state !is AsyncState.Forbidden)openOffline?.let{open->
+        PolishGroup{
+            PolishRow(title=stringResource(R.string.drafts_on_device),
+                leading={Icon(painterResource(R.drawable.ic_attendance),null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)},
+                trailing={Icon(painterResource(R.drawable.ic_comms_back),null,Modifier.size(16.dp).rotate(180f))},onClick=open)
         }
     }
 }
