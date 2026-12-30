@@ -76,7 +76,13 @@ export function GuardianInviteManager({locale,id,correspondenceLocale,linkedAcco
    void run(()=>command(`/invitations/${latest.id}/reissue`,"POST",{revision:latest.revision,...(email?{correctedEmail:email}:{})},invitationSchema));
  };
  const stateText=linkedAccount?w.active:latest?w[latest.validity]:w.notInvited;
- const content=<NativeSurface><p role="status">{stateText}</p></NativeSurface>;
+ const deliveryText=latest?({
+   ready:ar?"الدعوة جاهزة للإرسال":"Zum Versand vorbereitet",
+   queued:ar?"الإرسال مجدول":"Versand eingeplant",
+   sent:ar?"أُرسلت، لم يُؤكد التسليم":"Versand bestätigt, Zustellung nicht bestätigt",
+   bounced:ar?"تعذّر تسليم الدعوة":"Einladung konnte nicht zugestellt werden",
+ }[latest.delivery]):undefined;
+ const content=<NativeSurface><p role="status">{stateText}</p>{deliveryText&&<p role="status">{deliveryText}</p>}</NativeSurface>;
  const state:AsyncState=current?.forbidden?{kind:"forbidden"}
    :loading&&current?.at?{kind:"refreshing",content,lastConfirmed:current.at}
    :loading||!current?{kind:"initialLoading",shape:"detail"}

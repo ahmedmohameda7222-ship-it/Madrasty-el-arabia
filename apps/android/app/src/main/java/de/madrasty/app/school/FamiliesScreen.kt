@@ -1072,6 +1072,63 @@ private fun ProfileForm(record: JSONObject, student: Boolean, new: Boolean, comm
     }
 }
 
+@Composable
+private fun GuardianInvitationStatus(model:IdentityViewModel,record:JSONObject,requests:MutableMap<String,Pair<String,String>>,
+    ready:Boolean,gate:NativeStudentEditGate,eligible:Boolean){
+    val actor=model.session?.actor
+    val guardian=record.getString("id")
+    var retry by remember(actor,guardian){mutableStateOf(0)}
+    var rows by remember(actor,guardian,record.optInt("revision"),retry){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading(SkeletonShape.List))}
+    LaunchedEffect(actor,guardian,record.optInt("revision"),retry){
+        val result=try{
+            val list=model.records("/school/guardians/$guardian/invitations")
+            if(list.any{it.optString("recipientId")!=guardian||it.optString("kind")!="guardian"})AsyncState.Forbidden()
+            else AsyncState.Ready(list)
+        }catch(e:CancellationException){throw e}
+        catch(e:HttpFailure){if(e.status in listOf(401,403,404))AsyncState.Forbidden()else AsyncState.Error({retry++})}
+        catch(_:Exception){if(!model.hasValidatedNetwork())AsyncState.Offline{retry++}else AsyncState.Error({retry++})}
+        if(model.session?.actor==actor)rows=result
+    }
+    Text(fm("Elternzugang","حساب ولي الأمر"),style=MaterialTheme.typography.titleMedium)
+    AsyncSurface(rows){list->
+        val latest=list.firstOrNull()
+        val linked=record.getBoolean("linkedAccount")
+        Text(if(linked)fm("Konto aktiviert","الحساب مفعل")else when(latest?.optString("validity")){
+            "pending"->fm("Einladung ausstehend","دعوة بانتظار التفعيل")
+            "expired"->fm("Einladung abgelaufen","انتهت الدعوة")
+            "replaced"->fm("Einladung ersetzt","تم استبدال الدعوة")
+            "revoked"->fm("Einladung widerrufen","دعوة ملغاة")
+            "activated"->fm("Konto aktiviert","الحساب مفعل")
+            else->fm("Noch keine Einladung","لم تُرسل دعوة بعد")
+        })
+        latest?.let{invitation->Text(when(invitation.optString("delivery")){
+            "ready"->fm("Zum Versand vorbereitet","الدعوة جاهزة للإرسال")
+            "queued"->fm("Versand eingeplant","الإرسال مجدول")
+            "sent"->fm("Versand bestätigt, Zustellung nicht bestätigt","أُرسلت، لم يُؤكد التسليم")
+            "bounced"->fm("Einladung konnte nicht zugestellt werden","تعذّر تسليم الدعوة")
+            else->fm("Versandstatus nicht verfügbar","حالة الإرسال غير متاحة")
+        })}
+        val canWrite=ready&&rows is AsyncState.Ready&&!gate.pending&&!linked&&eligible&&!record.isNull("contactEmail")
+        if(latest==null&&canWrite)Submit(canWrite,R.string.invite_queue,success=null){
+            gate.guardedWrite{
+                model.schoolCommand(requests,"/invitations","POST",JSONObject().put("kind","guardian")
+                    .put("recipientId",guardian).put("locale",record.getString("correspondenceLocale")))
+                retry++
+            }
+        }
+        else if(latest!=null&&canWrite&&latest.optString("validity") in setOf("pending","expired")){
+            Text(fm("Korrigieren Sie bei Bedarf zuerst die E-Mail-Adresse im Profil.","صحّح البريد الإلكتروني في الملف أولًا عند الحاجة."))
+            Submit(canWrite,R.string.invite_reissue,success=null){
+                gate.guardedWrite{
+                    model.schoolCommand(requests,"/invitations/${latest.getString("id")}/reissue","POST",JSONObject().put("revision",latest.getInt("revision")))
+                    retry++
+                }
+            }
+        }
+        if(rows is AsyncState.Ready)SchoolButton(fm("Einladungsstatus aktualisieren","تحديث حالة الدعوة"),enabled=!gate.pending,onClick={retry++})
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RelationshipEditor(model:IdentityViewModel,record:JSONObject,
@@ -1135,16 +1192,7 @@ private fun RelationshipEditor(model:IdentityViewModel,record:JSONObject,
         }
     }
     Text(stringResource(R.string.family_links),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
-    if(!record.getBoolean("linkedAccount")&&!record.isNull("contactEmail")&&records.any{it.getString("state")=="approved"}){
-        Submit(enabled,R.string.invite_queue,success=null){
-            gate.guardedWrite{
-                receipt=false
-                model.schoolCommand(requests,"/invitations","POST",JSONObject().put("kind","guardian")
-                    .put("recipientId",account).put("locale",record.getString("correspondenceLocale")))
-                receipt=true
-            }
-        }
-    }
+    GuardianInvitationStatus(model,record,requests,ready,gate,records.any{it.getString("state")=="approved"})
     if(records.isEmpty())Text(stringResource(R.string.empty))
     else PolishGroup{
         records.forEachIndexed{index,row->
