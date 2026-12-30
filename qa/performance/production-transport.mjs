@@ -69,7 +69,7 @@ async function inspectIsolatedJson(req,observe,kind,validate){
 
 // The TLS terminator is only for the disposable runner. No public listen
 // address, arbitrary upstream, trust bypass, or remote request forwarding.
-export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeCompletedDelivery,observeReceiptIdentity,isolatedNewsIdentity,isolatedHomeworkIdentity,isolatedAttendanceRowsIdentity,isolatedGradeBulkIdentity,isolatedReceiptUnapplyIdentity,isolatedVoiceAck}){
+export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeCompletedDelivery,observeReceiptIdentity,isolatedNewsIdentity,isolatedHomeworkIdentity,isolatedAttendanceRowsIdentity,isolatedGradeBulkIdentity,isolatedReceiptUnapplyIdentity,isolatedVoiceAck,isolatedReportReadRecovery}){
   const target=new URL(origin);
   if(target.protocol!=="https:"||target.hostname!=="127.0.0.1"||target.username||target.password||
     target.pathname!=="/"||target.search||target.hash||!Number.isInteger(upstreamPort)||upstreamPort<1024||upstreamPort>65535){
@@ -114,6 +114,17 @@ export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observ
     if(isolatedVoiceAck&&req.method==="POST"&&req.url===isolatedVoiceAck.endpoint()){
       try{receiptBody=await inspectIsolatedJson(req,undefined,"voice-ack",isolatedVoiceAck.validate);}
       catch{isolatedVoiceAck.rejected?.();if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
+    // Explicit isolated native manual-report recovery only; all normal
+    // loopback provider traffic continues through the original exact proxy.
+    if(isolatedReportReadRecovery?.matches(req.method,req.url)){
+      try{
+        if(req.headers["x-school-persona"]!=="teacher"||!/^Bearer [^\s]+$/.test(String(req.headers.authorization??"")))isolatedReportReadRecovery.rejectTransport();
+        if(await isolatedReportReadRecovery.shouldReject()){
+          if(!res.destroyed){res.once("finish",()=>isolatedReportReadRecovery.observeSyntheticDelivery());res.writeHead(503,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify({error:{code:"unavailable",message:"Synthetic read unavailable"}}));}
+          return;
+        }
+      }catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
     }
     if(beforeForward){
       try{await beforeForward({method:req.method,url:req.url});}
