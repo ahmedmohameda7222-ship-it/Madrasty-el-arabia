@@ -45,7 +45,7 @@ class NativeHomeworkDisclosureTest {
     private fun capture(lang:String,state:String,emptyOwner:Boolean=false){
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
-        val frame=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val frame=if(state.startsWith("w27-"))captureStableAppOwnedRaster(instrumentation,context.packageName,state) else requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.MediaColumns.DISPLAY_NAME,if(emptyOwner)"guardian-$lang-homework-authorized-empty.png" else "guardian-$lang-homework-subject-$state.png")
@@ -144,6 +144,79 @@ class NativeHomeworkDisclosureTest {
             }
             instrumentation.runOnMainSync{store.clear()}
         }
+    }
+
+    @Test fun w27GuardianHomeworkDuePriorityAndExactMarks(){
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertEquals("de.madrasty.app.nativeqa",context.packageName)
+        assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val witness=fixture.getJSONObject("homeworkPriority")
+        val first=witness.getString("childId");val sibling=witness.getString("siblingId")
+        val store=ViewModelStore();val nav=SchoolNavigation()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]}
+        fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONArray("data")}
+        fun rows(source:org.json.JSONArray)=List(source.length(),source::getJSONObject)
+        fun list(child:String)=rows(read("/academics/homework?limit=25&childId=$child"))
+        fun button(label:String)=hasClickAction() and hasText(label,substring=false)
+        fun one(matcher:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(25_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher)
+        }
+        fun touch(matcher:SemanticsMatcher){val node=one(matcher);if(!node.isDisplayed())node.performScrollTo();node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}}
+        var stage="mount"
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{model.session?.let{SchoolWorkspace(model,it,nav)}}}}}
+            val email=fixture.getJSONObject("emails").getString("guardian-de")
+            check(email.matches(Regex("qa-[a-f0-9]{32}\\.guardian-de@madrasty\\.invalid")))
+            instrumentation.runOnMainSync{model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null};assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor;assertEquals(Persona.Guardian,actor.persona)
+            val children=rows(read("/me/children?limit=100"));assertEquals(setOf(first,sibling),children.map{it.getString("id")}.toSet())
+            fun childName(id:String)=children.single{it.getString("id")==id}.getString("displayName")
+            fun snapshot(child:String)=list(child).associate{it.getString("id") to it.toString()}
+            val firstBefore=snapshot(first);val secondBefore=snapshot(sibling);assertEquals(4,firstBefore.size);assertEquals(4,secondBefore.size)
+            try{list(witness.getString("strangerId"));fail("Foreign child homework returned")}
+            catch(error:de.madrasty.app.identity.HttpFailure){assertEquals(404,error.status)}
+            touch(button("Kinder") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+            compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Children&&nav.child in setOf(first,sibling)}
+            for((child,orderKey) in listOf(first to "ordered",sibling to "siblingOrdered")){
+                stage=if(child==first)"first-child" else "sibling-child"
+                if(nav.child!=child){
+                    touch(hasClickAction() and hasText(childName(requireNotNull(nav.child)),substring=true))
+                    touch(hasClickAction() and hasText(childName(child),substring=true))
+                    compose.waitUntil(25_000){nav.child==child}
+                }
+                touch(button("Hausaufgaben"));compose.waitUntil(25_000){nav.page==WorkspacePage.Homework(child)}
+                val expected=rows(witness.getJSONArray(orderKey));val titles=expected.map{isolate(it.getString("title"))}
+                val titleMatcher=titles.map{button(it)}.reduce{a,b->a or b}
+                compose.waitUntil(25_000){compose.onAllNodes(titleMatcher).fetchSemanticsNodes().size==4}
+                val actual=compose.onAllNodes(titleMatcher).fetchSemanticsNodes().map{node->
+                    node.config[SemanticsProperties.Text].map{it.text}.single{it in titles}
+                }
+                assertEquals(titles,actual)
+                val authorized=list(child);assertEquals(expected.map{it.getString("id")}.toSet(),authorized.map{it.getString("id")}.toSet())
+                for((index,work) in expected.withIndex()){
+                    val entry=authorized.single{it.getString("id")==work.getString("id")}
+                    val unmarked=child==sibling||work.isNull("score")
+                    assertEquals(unmarked,entry.isNull("score"));assertEquals(work.getString("dueOn"),entry.getString("dueOn"))
+                    val score=if(unmarked)"Noch keine Punktzahl erfasst" else if(work.getDouble("score")==0.0)"0 / 20" else "5,5 / 20"
+                    val matcher=button(titles[index]) and hasText(score,substring=true)
+                    val row=one(matcher);if(!row.isDisplayed())row.performScrollTo();row.assertIsDisplayed().assertIsEnabled()
+                    if(unmarked){
+                        val due=if(work.getString("dueOn")==witness.getString("day"))"Heute fällig" else "Bevorstehender Abgabetermin"
+                        one(matcher and hasText(due,substring=true)).assertIsDisplayed()
+                    }else assertEquals(work.getDouble("score"),entry.getDouble("score"),0.0)
+                }
+                capture("de",if(child==first)"w27-ordered" else "w27-sibling-unassessed")
+                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Children&&nav.child==child}
+                assertEquals(actor,model.session?.actor)
+            }
+            assertEquals(firstBefore,snapshot(first));assertEquals(secondBefore,snapshot(sibling))
+        }catch(failure:Throwable){android.util.Log.e("MadrastyNativeQA","W27 guardian homework priority stage=$stage");throw failure}
+        finally{if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending}};instrumentation.runOnMainSync{store.clear()}}
     }
 
     @Test fun uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow(){

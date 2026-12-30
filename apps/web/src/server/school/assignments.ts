@@ -37,8 +37,19 @@ export function listStaff(ctx: ActorContext, input: z.infer<typeof staffListInpu
   return withActor(ctx, async (tx) => {
     await editor(ctx, tx);
     const term = (input.query ?? "").toLowerCase();
+    // Same editor and table RLS as listAssignments. The direct/cover predicates mirror
+    // app.teacher_applies and profile_active_at; those internal functions are not granted
+    // to app_runtime, so no grants or authority are added. Half-open school-local day.
     const records = await tx`
-      select ${profileFields(tx)} from app.staff_profile where
+      select ${profileFields(tx)}, case when p.role <> 'teacher' then null else jsonb_build_object(
+        'asOf', app.school_today()::text, 'state', case
+          when p.disabled_at is not null or app.school_today()<p.active_from or (p.active_until is not null and app.school_today()>=p.active_until) then 'inactive'
+          when exists (select 1 from app.teaching_assignment t where t.staff_id=p.id and t.revoked_at is null and t.effective_from<=app.school_today() and app.school_today()<t.effective_until)
+            or exists (select 1 from app.substitute_assignment d join app.teaching_assignment t on t.id=d.assignment_id
+              where d.staff_id=p.id and t.revoked_at is null and t.effective_from<=app.school_today() and app.school_today()<t.effective_until
+                and d.revoked_at is null and d.effective_from<=app.school_today() and app.school_today()<d.effective_until) then 'assigned'
+          else 'missing' end) end as "assignmentToday"
+      from app.staff_profile p where
         (${input.cursor ?? null}::uuid is null or id > ${input.cursor ?? null}::uuid)
         and (${term} = '' or strpos(lower(display_name || ' ' || coalesce(work_email, '') || ' ' || coalesce(app.staff_workspace_membership(account_id)->>'email', '')), ${term}) > 0)
       order by id limit ${input.limit + 1}`;

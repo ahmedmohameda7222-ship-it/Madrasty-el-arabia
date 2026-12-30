@@ -75,7 +75,10 @@ test("W19 exact pupil profile actions, similar-name return and role-scoped guard
   await expect(panel.getByRole("link")).toHaveCount(13);
   await quick.getByRole("link",{name:"Hausaufgaben",exact:true}).click();
   await expect(page).toHaveURL(url=>url.pathname.endsWith("/homework")&&url.searchParams.get("child")===scope.child&&url.searchParams.get("returnChild")===scope.child);
-  await page.locator(".school-header-context").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true}).click();
+  const childReturn=page.getByRole("main").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true});
+  await expect(childReturn).toHaveCount(1);
+  await expect(childReturn).toHaveAttribute("href",`/de/school/children?child=${scope.child}`);
+  await childReturn.click();
   await expect(panel).toHaveAttribute("data-children-scope",scope.child);
   await page.goto("/de/school/children?child="+scope.other);
   await expect(panel).toHaveAttribute("data-children-state","denied");

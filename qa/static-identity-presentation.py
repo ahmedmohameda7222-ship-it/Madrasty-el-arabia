@@ -1319,7 +1319,7 @@ def native_staff_profile_browse_checks():
     return {
       'actual native profile selection never presents a stale actor or sibling browse query and distinguishes authorized ready empty retry and denial': all(x in a for x in ['key(model.session?.actor,initial)','fun liveStaffScope()=StaffBrowseScope(assigning,query)','peopleScope==staffScope','liveStaffScope()==captured','AsyncState.Empty(filtered=query.isNotBlank())','selected=null;next=null;confirmedAt=null','AsyncState.Offline(retryRead)']),
       'the original native directory cursor is single-flight, scope-gated and deduped without hiding staff creation on true empty': all(x in a for x in ['if(pagePending||visiblePeople !is AsyncState.Ready)','peopleScope==captured&&liveStaffScope()==captured','distinctBy{it.getString("id")}','!assigning&&visiblePeople !is AsyncState.Forbidden','staff-create-admin-role']),
-      'profile browse loads current grouped staff rows with actual selection semantics rather than wrapping identity in narrow chips': all(x in a for x in ['PolishGroup','PolishRow(title=isolate(row.getString("displayName"))','subtitle=staffMembershipLabel(row)','selected=selected?.getString("id")==row.getString("id")','enabled=visiblePeople is AsyncState.Ready']),
+      'profile browse loads current grouped staff rows with actual selection semantics rather than wrapping identity in narrow chips': all(x in a for x in ['PolishGroup','PolishRow(title=isolate(row.getString("displayName"))','subtitle=listOfNotNull(staffMembershipLabel(row),missingAssignment).joinToString(" · ").ifEmpty{null}','selected=selected?.getString("id")==row.getString("id")','enabled=visiblePeople is AsyncState.Ready']),
     }
 
 def native_staff_profile_edit_checks():

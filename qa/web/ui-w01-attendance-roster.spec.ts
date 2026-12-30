@@ -28,8 +28,12 @@ test("W01 U13: 30-pupil signed attendance search, conflict, global bulk and fina
     await expect(roster).toHaveCount(30, {timeout: 30_000});
     await expect(absentControl).toBeEnabled();
     const started = performance.now();
-    await lateControl.scrollIntoViewIfNeeded();
-    await expect(lateControl).toBeInViewport();
+    // The attendance authority may replace the first mounted roster during
+    // the initial signed stream lease. Retry the actual scroll only, not edits.
+    await expect(async () => {
+      await lateControl.scrollIntoViewIfNeeded({timeout: 3000});
+      await expect(lateControl).toBeInViewport({timeout: 3000});
+    }).toPass({timeout: 25_000});
     await lateControl.selectOption("late");
     const search = page.getByRole("searchbox", {name: "Name oder Schülernummer suchen"});
     await search.fill(absent.studentNumber);
@@ -65,7 +69,7 @@ test("W01 U13: 30-pupil signed attendance search, conflict, global bulk and fina
     await expect(roster).toHaveCount(1);
     await page.getByRole("button", {name: "Alle ohne Eintrag als anwesend markieren", exact: true}).click();
     const bulk = page.getByRole("group", {name: "Sammelerfassung bestätigen"});
-    await expect(bulk.getByRole("status")).toContainText("28 · Anwesenheitsliste");
+    await expect(bulk.getByRole("status").filter({hasText: "28 · Anwesenheitsliste"})).toHaveCount(1);
     expect((await read()).counts.unmarked).toBe(28);
     await bulk.getByRole("button", {name: "Sammelerfassung bestätigen", exact: true}).click();
     const expected = {unmarked: 0, present: 28, late: 1, absent_unexcused: 1, absent_excused: 0};
@@ -73,7 +77,7 @@ test("W01 U13: 30-pupil signed attendance search, conflict, global bulk and fina
     const savedMs = performance.now() - started;
     await page.getByRole("button", {name: "Anwesenheit freigeben", exact: true}).click();
     const approval = page.getByRole("group", {name: "Endgültige Anwesenheit bestätigen"});
-    await expect(approval.getByRole("status")).toContainText("30 · Anwesenheitsliste");
+    await expect(approval.getByRole("status").filter({hasText: "30 · Anwesenheitsliste"})).toHaveCount(1);
     expect((await read()).state).toBe("open");
     await approval.getByRole("button", {name: "Endgültige Anwesenheit bestätigen", exact: true}).click();
     await expect(page.getByRole("heading", {name: "Liste bestätigt", exact: true})).toBeVisible({timeout: 25_000});

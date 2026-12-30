@@ -343,7 +343,10 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
                 PolishGroup {
                     rows.forEach { row -> key(row.getString("id")){
                         val rowFocus=remember{FocusRequester()}
-                        PolishRow(title=isolate(row.getString("displayName")),subtitle=staffMembershipLabel(row),
+                        val assignmentToday=row.optJSONObject("assignmentToday")
+                        val missingAssignment=if(visiblePeople is AsyncState.Ready&&assignmentToday?.optString("state")=="missing")
+                            (if(LocalConfiguration.current.locales[0].language=="ar")"لا يوجد تكليف في " else "Keine Zuordnung am ")+isolate(assignmentToday.getString("asOf")) else null
+                        PolishRow(title=isolate(row.getString("displayName")),subtitle=listOfNotNull(staffMembershipLabel(row),missingAssignment).joinToString(" · ").ifEmpty{null},
                             selected=selected?.getString("id")==row.getString("id"),enabled=visiblePeople is AsyncState.Ready&&!profileBusy,
                             modifier=Modifier.focusRequester(rowFocus)){
                             if(selected?.getString("id")!=row.getString("id"))profileNavExit(rowFocus){
@@ -355,6 +358,12 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
                 selected?.let { row -> key(row.getString("id"),row.optInt("revision")) {
                     val membership=row.optJSONObject("membership")
                     val status=membership?.optString("status")
+                    if(visiblePeople is AsyncState.Ready&&rows.firstOrNull{it.optString("id")==row.optString("id")}?.optJSONObject("assignmentToday")?.optString("state")=="missing"&&!row.isNull("accountId")&&!row.optBoolean("disabled")){
+                        val assignmentOpener=remember{FocusRequester()}
+                        SchoolButton(if(LocalConfiguration.current.locales[0].language=="ar")"إكمال التكليف" else "Zuordnung vervollständigen",modifier=Modifier.focusRequester(assignmentOpener),enabled=!profileBusy,onClick={
+                            profileNavExit(assignmentOpener){resetProfileSelection();assigning=true;assignmentResetVersion++}
+                        })
+                    }
                     if(status!="deleted"&&(membership?.optBoolean("wasAdmin")!=true||canCreateAdmin)){
                         key(profileResetEpoch){
                             StaffProfileForm(model,commands,row,canCreateAdmin,enabled=taskCanEdit,canClose=!profileBusy,
