@@ -30,9 +30,16 @@
     padding: 16px;
   }
 
+  .teacher-attendance-controls > .auth-form {
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+  }
+
   .teacher-attendance-controls label {
     display: grid;
     gap: 5px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .teacher-attendance-controls :is(select, input[type="date"]),
