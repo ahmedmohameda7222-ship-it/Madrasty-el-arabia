@@ -8,6 +8,7 @@ import {w03FamilyCreation} from "../fixtures/w03-family-create";
 import {fixtureApi} from "../support/api";
 import {localOrigin,performanceProduction} from "../support/target";
 
+test.use({serviceWorkers:"block"});
 test("W03 two-step simple and advanced family creation confirms real per-child results without duplicate, implicit payer or invitation",async({page,context},info)=>{
  test.setTimeout(180_000);const school=schoolFixtures();
  try{
@@ -16,6 +17,21 @@ test("W03 two-step simple and advanced family creation confirms real per-child r
   await context.addCookies([{...common,name:prefix+"session",value:admin,httpOnly:true},{...common,name:prefix+"csrf",value:randomUUID().replaceAll("-","").repeat(2)}]);await page.setViewportSize({width:390,height:844});
   const posts:string[]=[],otherWrites:string[]=[];
   page.on("request",r=>{const path=new URL(r.url()).pathname;if(["GET","HEAD","OPTIONS"].includes(r.method()))return;if(path==="/api/v1/school/families"&&r.method()==="POST")posts.push(r.headers()["idempotency-key"]??"");else if(/^\/api\/v1\/(?:school\/(?:families|guardians|students)|finance|invitations)(?:\/|$)/.test(path))otherWrites.push(path)});
+  // Register before navigation on both engines. A GET/prefetch must never consume
+  // a one-shot family POST interceptor; service workers cannot bypass this gate.
+  type HeldCreation={family:string;childCount:number;hold:Promise<void>;key?:string;status?:number;payload?:unknown};
+  let active:HeldCreation|undefined;const intercepted:string[]=[];
+  await context.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/school/families",async route=>{
+   if(route.request().method()!=="POST")return route.continue();
+   const gate=active;
+   if(!gate||gate.key){await route.abort("blockedbyclient");throw new Error("Unarmed or duplicate family mutation");}
+   const input=createFamilyInput.parse(route.request().postDataJSON());
+   expect(input.displayName).toBe(gate.family);expect(input.children).toHaveLength(gate.childCount);
+   expect(input.children.map(c=>c.payerGuardianIndex)).toEqual(Array(gate.childCount).fill(undefined));
+   gate.key=route.request().headers()["idempotency-key"];expect(gate.key).toBeTruthy();intercepted.push(gate.key!);
+   const live=await route.fetch();gate.payload=(await live.json()).data;gate.status=live.status();
+   await gate.hold;await route.fulfill({response:live});
+  });
   for(const [index,draft] of a.scenarios.entries()){
    await page.goto("/de/school/students?add=family");const wizard=page.locator(".family-wizard");
    await expect(wizard.locator("li[aria-current=step] span")).toHaveText("1");
@@ -42,19 +58,17 @@ test("W03 two-step simple and advanced family creation confirms real per-child r
    }
    const save=wizard.locator("button[type=submit]");await expect(save).toBeDisabled();expect(await find(draft.family)).toEqual([]);expect(posts).toHaveLength(index);
    const consent=wizard.getByRole("checkbox",{name:"Ich habe die Angaben und Berechtigungen geprüft.",exact:true});await consent.check();await expect(save).toBeEnabled();
-   let release!:()=>void;const held=new Promise<void>(r=>release=r);let status:number|undefined;let payload:unknown;
-   await context.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/school/families",async route=>{
-    if(route.request().method()!=="POST")return route.continue();
-    const request=createFamilyInput.parse(route.request().postDataJSON());expect(request.displayName).toBe(draft.family);expect(request.children.map(c=>c.payerGuardianIndex)).toEqual(draft.children.map(()=>undefined));
-    const live=await route.fetch();status=live.status();payload=(await live.json()).data;await held;await route.fulfill({response:live});
-   },{times:1});
+   let release!:()=>void;const hold=new Promise<void>(r=>release=r);
+   expect(active).toBeUndefined();const gate:HeldCreation={family:draft.family,childCount:draft.children.length,hold};active=gate;
+   // The committed response cannot appear in the UI until the true transport
+   // handler has fetched the provider response and we release it explicitly.
    const completed=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/families"&&r.request().method()==="POST");
    try{
-    await save.click();await expect.poll(()=>status).toBe(201);const receipt=createdFamilySchema.parse(payload);expect(receipt.children).toHaveLength(draft.children.length);
+    await save.click();await expect.poll(()=>gate.status,{timeout:20_000}).toBe(201);expect(intercepted).toHaveLength(index+1);expect(gate.key).toBe(posts[index]);const receipt=createdFamilySchema.parse(gate.payload);expect(receipt.children).toHaveLength(draft.children.length);
     await expect(save).toBeDisabled();const target=await save.boundingBox();expect(target).toBeTruthy();await page.mouse.click(target!.x+target!.width/2,target!.y+target!.height/2);
-    expect(await find(draft.family)).toMatchObject([{id:receipt.familyId,guardianCount:draft.adults.length,childCount:draft.children.length}]);expect(posts).toHaveLength(index+1);
+    expect(await find(draft.family)).toMatchObject([{id:receipt.familyId,guardianCount:draft.adults.length,childCount:draft.children.length}]);expect(posts).toHaveLength(index+1);expect(intercepted).toHaveLength(index+1);
    }finally{release();}
-   const response=await completed;expect(response.status()).toBe(201);const receipt=createdFamilySchema.parse((await response.json()).data);expect(receipt.familyId).toBeTruthy();
+   const response=await completed;expect(response.status()).toBe(201);const receipt=createdFamilySchema.parse((await response.json()).data);expect(receipt.familyId).toBeTruthy();expect(receipt).toEqual(createdFamilySchema.parse(gate.payload));active=undefined;
    const result=wizard.getByRole("list",{name:"Registrierungsergebnis",exact:true});await expect(result.getByRole("listitem")).toHaveCount(draft.children.length);
    const family=await detail(receipt.familyId!);expect(family.guardianCount).toBe(draft.adults.length);expect(family.childCount).toBe(draft.children.length);expect(family.guardians.map(g=>g.displayName)).toEqual(expect.arrayContaining(draft.adults));
    for(const [i,name] of draft.children.entries()){
@@ -72,6 +86,6 @@ test("W03 two-step simple and advanced family creation confirms real per-child r
    await fixtureApi(school,`/school/families/${family.id}`,{token:teacher,persona:"teacher",status:403});await fixtureApi(school,`/school/families/${family.id}`,{token:foreign,persona:"guardian",status:403});
    await page.screenshot({path:info.outputPath(`w03-receipt-${index}.png`),fullPage:true});await wizard.getByRole("button",{name:"Familie öffnen",exact:true}).click();await expect(page).toHaveURL(url=>url.searchParams.get("family")===family.id);await page.reload();expect(await detail(family.id)).toEqual(family);expect(await find(draft.family)).toHaveLength(1);
   }
-  expect(posts).toHaveLength(2);expect(posts.every(Boolean)).toBe(true);expect(new Set(posts).size).toBe(2);expect(otherWrites).toEqual([]);
+  expect(posts).toHaveLength(2);expect(intercepted).toEqual(posts);expect(posts.every(Boolean)).toBe(true);expect(new Set(posts).size).toBe(2);expect(otherWrites).toEqual([]);
  }finally{await school.close()}
 });
