@@ -7,7 +7,6 @@ import android.os.Environment
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
-import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.inspector.WindowInspector
 import androidx.compose.material3.Surface
@@ -105,12 +104,26 @@ class NativeGradeBulkSaveRetryTest {
             }
             return result
         }
-        fun appOwnsActiveWindow():Boolean{
-            val root=instrumentation.uiAutomation.rootInActiveWindow
-            try{return imeWitness().focusedRoots>0&&root?.packageName?.toString()==context.packageName}finally{root?.recycle()}
+        fun hideOwnedIme(){
+            instrumentation.runOnMainSync{
+                WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()}
+                    .forEach{it.windowInsetsController?.hide(WindowInsets.Type.ime())}
+            }
         }
+        fun activeWindowKind():String{
+            val root=instrumentation.uiAutomation.rootInActiveWindow
+            try{return when(val name=root?.packageName?.toString()){
+                null->"missing"
+                context.packageName->"app"
+                "com.android.systemui"->"system-ui"
+                "com.android.documentsui","com.google.android.documentsui"->"document-picker"
+                android.provider.Settings.Secure.getString(context.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/') -> "ime"
+                else->"other"
+            }}finally{root?.recycle()}
+        }
+        fun appOwnsActiveWindow():Boolean=imeWitness().focusedRoots>0&&activeWindowKind()=="app"
         fun imeLog(stage:String,witness:ImeWitness=imeWitness()){
-            Log.e("MadrastyNativeQA","grade-bulk-ime stage=$stage shown=${witness.shownRoots} focused=${witness.focusedRoots} owners=${witness.insetOwners} visible=${witness.visible} bottomPx=${witness.bottomPx}")
+            Log.e("MadrastyNativeQA","grade-bulk-ime stage=$stage shown=${witness.shownRoots} focused=${witness.focusedRoots} owners=${witness.insetOwners} visible=${witness.visible} bottomPx=${witness.bottomPx} active=${activeWindowKind()}")
         }
         fun rows():Map<String,JSONObject>{
             val data=runBlocking(Dispatchers.Main.immediate){
@@ -169,17 +182,23 @@ class NativeGradeBulkSaveRetryTest {
                     // missing focused inset or an external active window is
                     // still an explicit failed witness, never assumed hidden.
                     compose.waitUntil(10_000){imeWitness().visible!=null}
-                    val before=imeWitness();imeLog("before-back",before)
-                    if(before.visible==true)instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                    imeLog("before-hide")
+                    // A zero-inset snapshot immediately after text entry is not
+                    // proof the asynchronous IME show has finished. Cancel the
+                    // app-owned request and re-hide any late appearing inset,
+                    // never send Back into the editor or another active window.
+                    hideOwnedIme()
                     visible(bulk).assertIsEnabled()
                     var last:androidx.compose.ui.geometry.Rect?=null
                     var since=0L
                     compose.waitUntil(10_000){
                         val bounds=compose.onAllNodes(bulk and isEnabled()).fetchSemanticsNodes().singleOrNull()?.boundsInWindow
-                        val ready=imeWitness().visible==false&&appOwnsActiveWindow()&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&compose.onNode(bulk).isDisplayed()
+                        val witness=imeWitness()
+                        if(witness.visible==true||witness.bottomPx>0)hideOwnedIme()
+                        val ready=witness.visible==false&&witness.bottomPx==0&&appOwnsActiveWindow()&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&compose.onNode(bulk).isDisplayed()
                         if(!ready){last=null;false}else{
                             if(last!=bounds){last=bounds;since=SystemClock.elapsedRealtime()}
-                            SystemClock.elapsedRealtime()-since>=180
+                            SystemClock.elapsedRealtime()-since>=450
                         }
                     }
                     imeLog("settled-before-arm")
@@ -221,8 +240,11 @@ class NativeGradeBulkSaveRetryTest {
                 // All pending semantics were freshly proved immediately before
                 // the actual raster. Copy pixels while held, release only after
                 // checking those semantics again, and compress afterward.
+                imeLog("$stage-before-raster")
+                assertTrue("Actual app must own the held-window raster",appOwnsActiveWindow())
                 val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
                 try{
+                    assertTrue("No external window may obscure the held raster",appOwnsActiveWindow())
                     checkPending()
                     timing("$stage-frame")
                     release()

@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
 import android.os.SystemClock
-import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.inspector.WindowInspector
 import android.provider.MediaStore
@@ -45,13 +44,39 @@ class NativeHomeworkCreateRetryTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
 
-    private fun appOwnsActiveWindow():Boolean {
-        var focused=false
+    private data class ImeWitness(val shownRoots:Int,val focusedRoots:Int,val insetOwners:Int,val visible:Boolean?,val bottomPx:Int)
+    private fun imeWitness():ImeWitness{
+        var result=ImeWitness(0,0,0,null,0)
         instrumentation.runOnMainSync{
-            focused=android.view.inspector.WindowInspector.getGlobalWindowViews().any{it.hasWindowFocus()}
+            val shown=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown}
+            val focused=shown.filter{it.hasWindowFocus()}
+            val owners=focused.mapNotNull{it.rootWindowInsets}
+            result=ImeWitness(shown.size,focused.size,owners.size,
+                if(owners.isEmpty())null else owners.any{it.isVisible(WindowInsets.Type.ime())},
+                owners.maxOfOrNull{it.getInsets(WindowInsets.Type.ime()).bottom}?:0)
         }
+        return result
+    }
+    private fun hideOwnedIme(){
+        instrumentation.runOnMainSync{
+            WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()}
+                .forEach{it.windowInsetsController?.hide(WindowInsets.Type.ime())}
+        }
+    }
+    private fun activeWindowKind():String{
         val root=instrumentation.uiAutomation.rootInActiveWindow
-        try{return focused&&root?.packageName?.toString()==context.packageName}finally{root?.recycle()}
+        try{return when(val name=root?.packageName?.toString()){
+            null->"missing"
+            context.packageName->"app"
+            "com.android.systemui"->"system-ui"
+            "com.android.documentsui","com.google.android.documentsui"->"document-picker"
+            android.provider.Settings.Secure.getString(context.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/') -> "ime"
+            else->"other"
+        }}finally{root?.recycle()}
+    }
+    private fun appOwnsActiveWindow():Boolean=imeWitness().focusedRoots>0&&activeWindowKind()=="app"
+    private fun imeLog(stage:String,witness:ImeWitness=imeWitness()){
+        android.util.Log.e("MadrastyNativeQA","homework-create-ime stage=$stage shown=${witness.shownRoots} focused=${witness.focusedRoots} owners=${witness.insetOwners} visible=${witness.visible} bottomPx=${witness.bottomPx} active=${activeWindowKind()}")
     }
 
     private fun capture(stage:String){
@@ -108,14 +133,6 @@ class NativeHomeworkCreateRetryTest {
             while(!marker(stage).isFile&&SystemClock.elapsedRealtime()<deadline)Thread.sleep(25)
             assertTrue("Missing exact host marker $stage",marker(stage).isFile)
             timing(stage)
-        }
-        fun imeVisible():Boolean?{
-            var result:Boolean?=null
-            instrumentation.runOnMainSync{
-                val owners=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()}.mapNotNull{it.rootWindowInsets}
-                if(owners.size==1)result=owners.single().isVisible(WindowInsets.Type.ime())
-            }
-            return result
         }
         fun named(text:String)=hasText(text,substring=false)
         fun exact(matcher:SemanticsMatcher):SemanticsNodeInteraction{
@@ -200,21 +217,29 @@ class NativeHomeworkCreateRetryTest {
                 }
             }
             fun prepareHomeworkTouch(){
-                // All real form values have already been displayed/checked.
-                // Align the actual save footer and close only a real IME before the hold.
-                compose.waitUntil(10_000){imeVisible()!=null}
-                if(imeVisible()==true)instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                var last:androidx.compose.ui.geometry.Rect?=null
-                var since=0L
-                shown(save).assertIsEnabled()
-                compose.waitUntil(10_000){
-                    val bounds=compose.onAllNodes(save and isEnabled()).fetchSemanticsNodes().singleOrNull()?.boundsInWindow
-                    val ready=imeVisible()==false&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&compose.onNode(save).isDisplayed()
-                    if(!ready){last=null;false}else{
-                        if(last!=bounds){last=bounds;since=SystemClock.elapsedRealtime()}
-                        SystemClock.elapsedRealtime()-since>=180
+                // Align the actual save footer, cancel a pending app-owned IME
+                // request, then verify the real focused window and zero-inset
+                // geometry through a stable interval before arming the hold.
+                try{
+                    shown(save).assertIsEnabled()
+                    compose.waitUntil(10_000){imeWitness().visible!=null}
+                    imeLog("before-hide")
+                    hideOwnedIme()
+                    shown(save).assertIsEnabled()
+                    var last:androidx.compose.ui.geometry.Rect?=null
+                    var since=0L
+                    compose.waitUntil(10_000){
+                        val bounds=compose.onAllNodes(save and isEnabled()).fetchSemanticsNodes().singleOrNull()?.boundsInWindow
+                        val witness=imeWitness()
+                        if(witness.visible==true||witness.bottomPx>0)hideOwnedIme()
+                        val ready=witness.visible==false&&witness.bottomPx==0&&appOwnsActiveWindow()&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&compose.onNode(save).isDisplayed()
+                        if(!ready){last=null;false}else{
+                            if(last!=bounds){last=bounds;since=SystemClock.elapsedRealtime()}
+                            SystemClock.elapsedRealtime()-since>=450
+                        }
                     }
-                }
+                    imeLog("settled-before-arm")
+                }catch(problem:Throwable){imeLog("blocked-before-arm");throw problem}
                 draftHeld(scroll=false)
                 exact(save).assertIsDisplayed().assertIsEnabled()
             }
@@ -253,6 +278,7 @@ class NativeHomeworkCreateRetryTest {
                 checkPending()
             }
             fun captureHeld(stage:String,release:()->Unit){
+                imeLog("$stage-before-raster")
                 assertTrue("Actual app must own the held-window raster",appOwnsActiveWindow())
                 val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
                 try{
