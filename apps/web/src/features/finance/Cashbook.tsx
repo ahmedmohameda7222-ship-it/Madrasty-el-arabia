@@ -183,7 +183,7 @@ function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Local
     <ActiveTask/>
     <h2 ref={header} tabIndex={-1}>{reversing?(ar?"تصحيح الحركة":"Buchung korrigieren"):t.new}</h2>
     {guarded.dialog}
-    {waitExit&&<p role="status">{ar?"استنى لحد ما التسجيل يخلص.":"Warte, bis der Vorgang abgeschlossen ist."}</p>}
+    {waitExit&&<p role="status">{ar?"انتظر اكتمال التسجيل.":"Warte, bis der Vorgang abgeschlossen ist."}</p>}
     {error&&<p tabIndex={-1} ref={errorFocus} role="alert">{error}</p>}
     {pendingProof||mismatch?<NativeActionGroup>
       {pendingProof&&<NativeButton busy={busy} busyLabel={t.save} onClick={()=>{

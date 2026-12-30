@@ -14,7 +14,7 @@ export const billingCopy={
   student:"الطالب",allPupils:"كل الطلبة المؤهلين",classes:"الفصل",allClasses:"كل الفصول",pupils:"اختيار الطلبة",
   search:"ابحث بالاسم أو رقم الطالب",find:"بحث",missing:"من غير فاتورة شهرية",selectPupil:"اختار الطالب",guardian:"ولي الأمر",
   activeLater:"الحساب في انتظار التفعيل",selected:"الطلبة المختارون",preview:"معاينة",confirm:"تأكيد الإصدار",edit:"تعديل",
-  save:"حفظ",busy:"جارٍ التنفيذ",saved:"اتحفظ.",back:"عودة",open:"فتح الفاتورة",total:"إجمالي الفاتورة",allocated:"المبلغ المسجّل",balance:"المبلغ المتبقي",
+  save:"حفظ",busy:"جارٍ التنفيذ",saved:"تم الحفظ.",back:"عودة",open:"فتح الفاتورة",total:"إجمالي الفاتورة",allocated:"المبلغ المسجّل",balance:"المبلغ المتبقي",
   monthly:"فاتورة شهرية",manual:"رسوم إضافية",additional:"بند إضافي مستقل",lineAr:"البند بالعربي",lineDe:"البند بالألماني",
   remove:"حذف البند",amount:"المبلغ",add:"إضافة بند",lineItems:"بنود الفاتورة",issued:"اتصدرت",skipped:"تعذّر الإصدار",existing:"فاتورة صادرة بالفعل",
   paid:"مسددة",partial:"مسددة جزئيًا",unpaid:"مستحقة",cancelled:"ملغاة",allStates:"كل الحالات",status:"الحالة",

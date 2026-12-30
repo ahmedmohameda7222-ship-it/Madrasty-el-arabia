@@ -311,10 +311,10 @@ export function Timetable({locale,child,initialClass,initialYear}:{
 
     {admin&&classId&&savedOccurrence&&<p ref={buildReceiptFocus} tabIndex={-1} role="status">
       {savedOccurrence==="cancelled"?(locale==="ar"?"اتأكد إلغاء الحصة حسب النطاق المختار.":"Absage für den gewählten Umfang bestätigt."):
-        (locale==="ar"?"اتحفظ تعديل الحصة.":"Änderung des Termins gespeichert.")}
+        (locale==="ar"?"تم حفظ تعديل الحصة.":"Änderung des Termins gespeichert.")}
     </p>}
     {admin&&classId&&savedBuildCount!==undefined&&<p ref={buildReceiptFocus} tabIndex={-1} role="status">
-      {locale==="ar"?`اتحفظت الحصص: ${new Intl.NumberFormat(locale).format(savedBuildCount)}`:
+      {locale==="ar"?`تم حفظ الحصص: ${new Intl.NumberFormat(locale).format(savedBuildCount)}`:
         `Gespeicherte Stunden: ${new Intl.NumberFormat(locale).format(savedBuildCount)}`}
     </p>}
 

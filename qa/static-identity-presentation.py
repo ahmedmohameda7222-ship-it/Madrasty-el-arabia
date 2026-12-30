@@ -1482,7 +1482,7 @@ def web_student_record_checks():
     a=(ROOT/'apps/web/src/features/school/Families.tsx').read_text()
     record=a[a.index('function RecordEditor'):a.index('function Relationships')]
     return {
-      'actual student record keeps confirmed identity and form only in current student scope and gives real pending stale offline and refusal feedback': all(x in record for x in ['studentDetailSchema','keepStudentOnStale','kind:"forbidden"','FamilyGroupCold locale={locale} shape="detail"','<NativeAvatar size={80} name={data.displayName}','kind:"stale"','kind:"refreshing"','aria-busy={pending}','role="status"']) and 'key={callerScope+":"+mode+' in a,
+      'actual student record keeps confirmed identity and form only in current student scope and gives real pending stale offline and refusal feedback': all(x in record for x in ['studentDetailSchema','keepStudentOnStale','kind:"forbidden"','FamilyGroupCold locale={locale} shape="detail"','<NativeAvatar size={isStudent?48:80} name={data.displayName}','kind:"stale"','kind:"refreshing"','aria-busy={pending}','role="status"']) and 'key={callerScope+":"+mode+' in a,
       'existing student edit compares exact draft fields and guards pending contextual and browser exits with unchanged revision and explicit save feedback': all(x in record for x in ['useFamilyNavigationExit','draftStudent','flight.current','revision:record?.revision','onChangeCapture','onCancel','data-student-validation','onConfirmed']),
       'student contextual guardian and family launchers restore only the original authorized row with scoped return and preserve actual permitted action URLs': all(x in a for x in ['studentMemberReturn','consumeStudentMemberReturn','restoringStudentMember','studentFamilyHref']) and all(x in record for x in ['access.financeIssue','access.financeRead','access.oversight','access.stops','focus({preventScroll:true})','guardianRelationships']),
     }
@@ -1542,7 +1542,7 @@ def native_guardian_relationship_picker_checks():
 def native_student_record_checks():
     a=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/school/FamiliesScreen.kt').read_text()
     return {
-     'native Student detail owns authorized confirmed scoped-read, profile skeleton and stable warm/error states without unverified enrollment or finance actions': all(x in a for x in ['lastConfirmedRecord','SkeletonShape.Profile','AsyncState.Refreshing','AsyncState.Stale','AsyncState.Offline','record.optString("id")!=id','SchoolAvatar(displayName,80.dp)','openPayer?.let','openInvoices?.let','openStops?.let','val readyStudent']),
+     'native Student detail owns authorized confirmed scoped-read, profile skeleton and stable warm/error states without unverified enrollment or finance actions': all(x in a for x in ['lastConfirmedRecord','SkeletonShape.Profile','AsyncState.Refreshing','AsyncState.Stale','AsyncState.Offline','record.optString("id")!=id','SchoolAvatar(displayName,if(isStudent)48.dp else 80.dp)','openPayer?.let','openInvoices?.let','openStops?.let','val readyStudent']),
      'native Student editor protects exact pending/revision/draft fields and uses shared safe native dismiss and local day field without touching guardian form contracts': all(x in a for x in ['class NativeStudentEditGate','ProfileDiscardConfirmation','gate.dirty','gate.pending','PolishDateField','draft.birthDate','baseline.revision','native-student-save','draft==baseline','native-student-editor']),
      'native Student record uses original confirmed group/guardian destination and retains exact scoped Back focus and scroll alongside existing guardian picker': all(x in a for x in ['NativeStudentRecordCaller','returningStudentRecord','restoreStudentRecord','recordOpener','editorBack','focus.requestFocus','originalGuardianPath','studentRecordRestored']),
     }
@@ -1550,7 +1550,7 @@ def native_student_record_checks():
 def native_guardian_profile_checks():
     a=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/school/FamiliesScreen.kt').read_text()
     return {
-     'authorized Guardian profile keeps exact record and revision, native localized date and activated contact email read-only across warm/offline/refusal': all(x in a for x in ['NativeGuardianProfileEditor','lastConfirmedRecord','AsyncState.Stale','AsyncState.Forbidden','record.optBoolean("linkedAccount")','readOnly=linked','baseline.revision','draft.address','PolishDateField','native-guardian-editor','SchoolAvatar(displayName,80.dp)']),
+     'authorized Guardian profile keeps exact record and revision, native localized date and activated contact email read-only across warm/offline/refusal': all(x in a for x in ['NativeGuardianProfileEditor','lastConfirmedRecord','AsyncState.Stale','AsyncState.Forbidden','record.optBoolean("linkedAccount")','readOnly=linked','baseline.revision','draft.address','PolishDateField','native-guardian-editor','SchoolAvatar(displayName,if(isStudent)48.dp else 80.dp)']),
      'native guardian record protects both profile and relationship drafts and uses guarded actual write and receipt without changing invite/link payload': all(x in a for x in ['relationshipDirty','requestLocal','guardedWrite','"/invitations"','"/school/guardian-links"','approvalReason','activeLink.getInt("revision")','ProfileDiscardConfirmation','family-guardian-receipt','focusRelationship']),
     }
 

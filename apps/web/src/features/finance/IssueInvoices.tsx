@@ -155,7 +155,7 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initial
   </div>;
   return <div className="auth-form">
     {exit.dialog}
-    {waitingExit&&<p role="status">{ar?"استنى لحد ما الحفظ يخلص.":"Warte, bis der Vorgang abgeschlossen ist."}</p>}
+    {waitingExit&&<p role="status">{ar?"انتظر اكتمال الحفظ.":"Warte, bis der Vorgang abgeschlossen ist."}</p>}
     <Link className="plain-button" href={invoiceReturn}>{ar?"العودة إلى الفواتير":"Zurück zu Rechnungen"}</Link>
     <form className="auth-form" noValidate onSubmit={issue}>
       <ActiveTask/>

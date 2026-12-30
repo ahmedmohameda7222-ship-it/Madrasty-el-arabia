@@ -27,7 +27,7 @@ const copy={
     unpublished:"تعديلات المسودة بانتظار النشر",participation:"المشاركة",understanding:"الفهم",preparation:"التحضير",
     strengths:"نقاط القوة",improvements:"نقاط التحسين",unfilled:"غير محدد",save:"حفظ المسودة",back:"العودة إلى التقييمات",
     review:"مراجعة للنشر",publish:"نشر التقييم",correct:"تصحيح تقييم منشور",confirm:"اعتماد التصحيح",
-    cancel:"إلغاء",reason:"سبب التصحيح",history:"النسخ المنشورة",done:"اتحفظ التقييم.",live:"نُشر التقييم.",
+    cancel:"إلغاء",reason:"سبب التصحيح",history:"النسخ المنشورة",done:"تم حفظ التقييم.",live:"نُشر التقييم.",
     updated:"نُشر التصحيح.",refresh:"تحديث",more:"عرض المزيد"},
   de:{title:"Regelmäßige Beurteilungen",newEvaluation:"Beurteilung anlegen",edit:"Entwurf bearbeiten",pupil:"Schülerin oder Schüler",subject:"Fach",
     periodStart:"Beginn des Zeitraums",periodEnd:"Ende des Zeitraums",label:"Titel der Beurteilung",draft:"Entwurf",published:"Veröffentlicht",

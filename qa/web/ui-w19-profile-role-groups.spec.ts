@@ -14,13 +14,33 @@ test("W19 exact pupil profile actions, similar-name return and role-scoped guard
   const bind=async(token:string)=>context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
    {name:"madrasty-ui-locale",value:"de",url:localOrigin}]);
   await bind(admin);
+  await page.setViewportSize({width:1440,height:900});
+  const detailReads:string[]=[];
+  page.on("request",r=>{const path=new URL(r.url()).pathname;if(/^\/api\/v1\/school\/students\/[0-9a-f-]+$/.test(path))detailReads.push(path);});
   await page.goto("/de/school/students");
   const search=page.getByRole("searchbox",{name:"Nach Name, Schülernummer oder Erziehungsberechtigten suchen"});
   await search.fill(scope.query);
   const results=page.locator(".family-directory-list .family-list-row");
   await expect(results).toHaveCount(2,{timeout:30000});
   await expect(results.filter({hasText:scope.first.studentNumber})).toHaveCount(1);
-  await results.filter({hasText:scope.second.studentNumber}).click();
+  const preview=page.getByRole("complementary",{name:"Schülervorschau"});
+  const previewButton=page.getByRole("button",{name:`Vorschau ${scope.second.displayName} · ${scope.second.studentNumber}`,exact:true});
+  await previewButton.focus();
+  await previewButton.press("Enter");
+  await expect(previewButton).toHaveAttribute("aria-pressed","true");
+  await expect(preview.getByRole("heading",{name:scope.second.displayName,exact:true})).toBeVisible();
+  await expect(preview).toContainText(scope.second.studentNumber);
+  await expect(preview).not.toContainText(scope.first.studentNumber);
+  expect(detailReads).toEqual([]);
+  const adjacent=await preview.evaluate(el=>{const panel=el.getBoundingClientRect(),list=el.parentElement!.querySelector("ul")!.getBoundingClientRect();return panel.left>=list.right&&Math.abs(panel.top-list.top)<2;});
+  expect(adjacent).toBe(true);
+  await page.setViewportSize({width:390,height:844});
+  await expect(preview).not.toBeVisible();
+  await expect(previewButton).not.toBeVisible();
+  await expect(results.filter({hasText:scope.second.studentNumber})).toBeVisible();
+  await page.setViewportSize({width:1440,height:900});
+  await preview.getByRole("button",{name:"Schülerprofil öffnen",exact:true}).click();
+
   const profile=page.locator(".family-student-record");
   await expect(profile.getByRole("heading",{name:scope.second.displayName,exact:true})).toBeVisible();
   await expect(profile.locator(".family-profile-header")).toContainText(scope.second.studentNumber);
@@ -39,6 +59,12 @@ test("W19 exact pupil profile actions, similar-name return and role-scoped guard
   await page.locator("button.family-back").click();
   await expect(search).toHaveValue(scope.query);
   await expect(results).toHaveCount(2);
+  await expect(preview).toContainText(scope.second.studentNumber);
+  await expect(results.filter({hasText:scope.second.studentNumber})).toBeFocused();
+  await search.fill(scope.first.studentNumber);
+  await expect(results).toHaveCount(1);
+  await expect(preview).not.toContainText(scope.second.studentNumber);
+  await page.setViewportSize({width:390,height:844});
   await bind(scope.guardian);
   await page.goto("/de/school/children?child="+scope.child);
   const panel=page.locator(".guardian-child-panel");

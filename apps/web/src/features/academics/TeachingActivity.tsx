@@ -580,7 +580,7 @@ function NewActivity({locale,offering,current,cancel,saved,logGuard}:{
     <label>{text.name}<input ref={titleFocus} required maxLength={200} disabled={busy} dir="auto" value={title} onChange={event=>setTitle(event.target.value)}/></label>
     <label>{text.date}<input type="date" required disabled={busy} value={date} onChange={event=>setDate(event.target.value)}/></label>
     <label>{text.maximum}<input inputMode="decimal" required disabled={busy} value={max} onChange={event=>setMax(event.target.value)}/></label>
-    {!current&&<p role="status">{locale==="ar"?"استنى لحد ما الفصل يتأكد قبل الحفظ.":"Warten Sie vor dem Speichern auf die Bestätigung der Klasse."}</p>}
+    {!current&&<p role="status">{locale==="ar"?"انتظر تأكيد الفصل قبل الحفظ.":"Warten Sie vor dem Speichern auf die Bestätigung der Klasse."}</p>}
     {error&&<p role="alert">{error}</p>}
     <NativeActionGroup>
       <NativeButton type="submit" variant="primary" busy={busy} busyLabel={dictionary(locale).pending} disabled={!current||!input.success}>{text.save}</NativeButton>

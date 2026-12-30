@@ -178,7 +178,7 @@ function useReceiptEditor({locale,item,current,dirty,close,reload}:{locale:Local
     }finally{lock.current=false;setBusy(false);setPendingExit(false);}
   }
   const status=<>{guarded.dialog}
-    {pendingExit&&<p role="status">{ar?"استنى الحفظ يخلص.":"Warte, bis gespeichert wurde."}</p>}
+    {pendingExit&&<p role="status">{ar?"انتظر اكتمال الحفظ.":"Warte, bis gespeichert wurde."}</p>}
     {outdated&&<p role="alert">{ar?"اتغير الإيصال. اخرج من التعديل وراجع النسخة الحالية.":"Der Beleg hat sich geändert. Beende die Bearbeitung und prüfe die aktuelle Revision."}</p>}
     {error&&<p role="alert">{error}</p>}
     {pendingVerification&&<NativeButton busy={busy} busyLabel={ar?"جارٍ التحقق":"Wird geprüft"} onClick={()=>{

@@ -10,7 +10,7 @@ export const stopCopy={
     title:"وقف القيد",staffTitle:"فترات التوقف",newRequest:"تسجيل توقف مؤقت",child:"الطالب",last:"آخر شهر حضور",
     start:"يبدأ الوقف من",end:"القيد يستأنف من",indefinite:"لأجل غير محدد",one_month:"شهر واحد",duration:"مدة الوقف",
     reason:"سبب الطلب",note:"ملاحظة القرار",preview:"مراجعة",edit:"تعديل",submit:"إرسال طلب توقف",withdraw:"سحب الطلب",
-    confirm:"تأكيد",all:"كل الحالات",pending:"بانتظار القرار",withdrawn:"اتسحب",approved:"تم تسجيل التوقف",rejected:"اترَفض",
+    confirm:"تأكيد",all:"كل الحالات",pending:"بانتظار القرار",withdrawn:"تم سحب الطلب",approved:"تم تسجيل التوقف",rejected:"تم رفض الطلب",
     approve:"الموافقة على الطلب",reject:"رفض الطلب",back:"عودة",choose:"اختار طالب",review:"المراجعة المالية",
     open:"مفتوحة",waived:"اتسوت الرسوم",retained:"الرسوم مستمرة",reviewTitle:"تسويات وقف القيد",
     original:"الرسوم وقت الإصدار",collectible:"الرسوم المستحقة",originalPaid:"المخصص وقت الموافقة",activePaid:"المخصص الآن",

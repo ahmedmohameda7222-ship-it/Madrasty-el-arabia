@@ -237,7 +237,7 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
   if(invalidActor)return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
   return <AsyncRegion shape="calendar"><TimetableRead locale={locale} result={result} showRefresh={teacher||!!child}>{week=>{
     const day=week.date;
-    if(!day||!week.timezone)return <p>{locale==="ar"?"هيظهر الجدول بعد ما إدارة المدرسة تكمّل الإعدادات.":"Der Stundenplan erscheint nach der Schuleinrichtung."}</p>;
+    if(!day||!week.timezone)return <p>{locale==="ar"?"سيظهر الجدول بعد أن تكمل إدارة المدرسة الإعدادات.":"Der Stundenplan erscheint nach der Schuleinrichtung."}</p>;
     const lessons=week.slots.filter((row)=>row.date===day&&row.teaching).sort((a,b)=>a.start-b.start);
     const activeLessonChoice=teacher&&clock&&clock.timezone===week.timezone&&clock.day===day?prioritizeHomeLessons(lessons,clock.minutes):undefined;
     const next=activeLessonChoice?.lessons.length===1?activeLessonChoice.lessons[0]:undefined;

@@ -167,7 +167,7 @@
     <string name="academic_invalid_maximum">أدخل درجة أكبر من صفر ولا تتجاوز ١٬٠٠٠٬٠٠٠، بأربع منازل عشرية كحد أقصى.</string>
     <string name="academic_roster">كشف درجات النشاط</string>
     <string name="academic_score">الدرجة</string>
-    <string name="academic_invalid_score">راجع الدرجة. سيبها فاضية بس لو عايز تمسح الدرجة المسجلة.</string>
+    <string name="academic_invalid_score">راجع الدرجة. اتركها فارغة فقط إذا أردت حذف الدرجة المسجلة.</string>
     <string name="academic_mark_unchanged">لم تتغيّر الدرجة.</string>
     <string name="academic_mark_pending">الدرجة غير مسجلة</string>
     <string name="academic_edit_mark">تعديل الدرجة</string>
@@ -352,7 +352,7 @@
     <string name="chat_report_message">الإبلاغ عن الرسالة</string>
     <string name="chat_report_reason">سبب البلاغ</string>
     <string name="chat_report_submit">إرسال البلاغ</string>
-    <string name="chat_report_sent">اتسجّل البلاغ للمراجعة.</string>
+    <string name="chat_report_sent">تم تسجيل البلاغ للمراجعة.</string>
     <string name="chat_report_empty">لا توجد بلاغات مخصصة لك حاليًا.</string>
     <string name="chat_report_open">مراجعة البلاغ</string>
     <string name="chat_report_more">بلاغات أقدم</string>
@@ -606,9 +606,9 @@
     <string name="stop_submit">إرسال طلب توقف</string>
     <string name="stop_withdraw">سحب الطلب</string>
     <string name="stop_pending">بانتظار القرار</string>
-    <string name="stop_withdrawn">اتسحب</string>
+    <string name="stop_withdrawn">تم سحب الطلب</string>
     <string name="stop_approved">تم تسجيل التوقف</string>
-    <string name="stop_rejected">اترَفض</string>
+    <string name="stop_rejected">تم رفض الطلب</string>
     <string name="stop_approve">الموافقة على الطلب</string>
     <string name="stop_reject">رفض الطلب</string>
     <string name="stop_review_title">تسويات وقف القيد</string>
