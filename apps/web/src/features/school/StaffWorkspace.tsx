@@ -54,6 +54,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
  const [cursor,setCursor]=useState<string|undefined>(),[reload,setReload]=useState(0);
  const [newRole,setNewRole]=useState<"teacher"|"admin"|"choose"|"existing"|null>(null),[editing,setEditing]=useState(false);
  const [provisionReceipt,setProvisionReceipt]=useState("");
+ const [provisionedTeacher,setProvisionedTeacher]=useState(false);
  const provisionOpener=useRef<HTMLButtonElement>(null),receiptPending=useRef(false),entryFocus=useRef(false);
  const creatingStaff=newRole==="teacher"||(newRole==="admin"&&canCreateAdmin);
  const grantingAdmin=newRole==="existing"&&canCreateAdmin;
@@ -150,7 +151,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     if(ctrl.signal.aborted)return;
     if(error instanceof ApiResponseError&&[401,403,404].includes(error.status)){
       confirmed.current=undefined;setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);setReadStatus("forbidden");
-      setPendingAction(undefined);closeEditor();setDiscard(undefined);setNewRole(null);setFeedback("");setProvisionReceipt("");setSafeLink(false);
+      setPendingAction(undefined);closeEditor();setDiscard(undefined);setNewRole(null);setFeedback("");setProvisionReceipt("");setProvisionedTeacher(false);setSafeLink(false);
     }else{
       if(error instanceof ApiResponseError&&error.status<500){
         confirmed.current=undefined;setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);
@@ -236,8 +237,8 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
   <div className={css.heading}>
     <h1 className={css.title}>{t.heading}</h1>
     <div className={css.actions}>
-      <NativeButton className={css.primary} variant="primary" disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;setProvisionReceipt("");setNewRole("teacher");closeEditor();}}>{t.addTeacher}</NativeButton>
-      {canCreateAdmin&&<NativeButton className={css.secondary} disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;entryFocus.current=true;setProvisionReceipt("");setNewRole("choose");closeEditor();}}>{t.addAdmin}</NativeButton>}
+      <NativeButton className={css.primary} variant="primary" disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;setProvisionReceipt("");setProvisionedTeacher(false);setNewRole("teacher");closeEditor();}}>{t.addTeacher}</NativeButton>
+      {canCreateAdmin&&<NativeButton className={css.secondary} disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;entryFocus.current=true;setProvisionReceipt("");setProvisionedTeacher(false);setNewRole("choose");closeEditor();}}>{t.addAdmin}</NativeButton>}
     </div>
   </div>
   <div className={css.toolbar}>
@@ -259,9 +260,9 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم منح دور الإدارة":"Admin-Rolle gespeichert");setNewRole(null);setReload(value=>value+1);
   }}/>}
   {creatingStaff&&<DirectStaffForm key={newRole} locale={locale} role={newRole==="admin"?"admin":"teacher"} canCreateAdmin={canCreateAdmin}
-    saved={()=>{receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم إنشاء الحساب":"Konto erstellt");setNewRole(null);setReload(value=>value+1);}}
+    saved={()=>{receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم إنشاء الحساب":"Konto erstellt");setProvisionedTeacher(newRole==="teacher");setNewRole(null);setReload(value=>value+1);}}
     cancel={cancelProvision}/>}
-  {provisionReceipt&&<p id="staff-created-feedback" className={css.success} role="status" tabIndex={-1}>{provisionReceipt}</p>}
+  {provisionReceipt&&<><p id="staff-created-feedback" className={css.success} role="status" tabIndex={-1}>{provisionReceipt}</p>{provisionedTeacher&&<div className={css.actions}><p>{locale==="ar"?"أكمل تكليف المدرس والفصول والصلاحيات اللازمة.":"Vervollständige Klassen, Fächer und erforderliche Zugriffsrechte der Lehrkraft."}</p><Link className={css.smallButton} href={`/${locale}/school/more/classes`}>{t.classLink}</Link></div>}</>}
   <div className={css.grid} inert={creatingStaff||grantingAdmin||newRole==="choose"||undefined}>
     <section className={css.card}>
       <div className={css.cardHeader}><h2 className={css.cardTitle}>{t.list}</h2></div>

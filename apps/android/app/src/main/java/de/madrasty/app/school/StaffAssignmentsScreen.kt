@@ -161,6 +161,7 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
     val browseScroll=rememberScrollState()
     var roleReturnFocus by remember{mutableStateOf<String?>(null)}
     var provisioningCreated by remember{mutableStateOf(false)}
+    var provisionedTeacher by remember{mutableStateOf(false)}
     var existingGranted by remember{mutableStateOf(false)}
     var profileDirty by remember{mutableStateOf(false)}
     var profilePending by remember{mutableStateOf(false)}
@@ -190,6 +191,7 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
     val clearForm:()->Unit={roleReturnFocus=if(activeProvisionMode=="teacher")"teacher" else "admin";newStaff=null}
     val saved:()->Unit={
         existingGranted=activeProvisionMode=="existing"
+        provisionedTeacher=activeProvisionMode=="teacher"
         provisioningCreated=activeProvisionMode=="teacher"||activeProvisionMode=="admin"||existingGranted
         selected=null;newStaff=null;search="";query="";reload++
     }
@@ -301,6 +303,10 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
         if(provisioningCreated){
             Text(stringResource(if(existingGranted)R.string.admin_membership_granted else R.string.saved),Modifier.focusRequester(provisioningReceiptFocus).focusable().semantics { liveRegion=LiveRegionMode.Polite },
                 style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurface)
+            if(provisionedTeacher&&!assigning){
+                Text(if(LocalConfiguration.current.locales[0].language=="ar")"أكمل تكليف المدرس والفصول والصلاحيات اللازمة." else "Vervollständige Klassen, Fächer und erforderliche Zugriffsrechte der Lehrkraft.",style=MaterialTheme.typography.bodyMedium)
+                SchoolButton(stringResource(R.string.staff_assignments),onClick={profileNavExit(profileBackFocus){assigning=true;provisioningCreated=false;provisionedTeacher=false}},enabled=!profileBusy)
+            }
         }
         if(receiptVersion>0&&!assigning){
             Text(stringResource(R.string.saved),Modifier.focusRequester(profileSavedReceipt).focusable().semantics { liveRegion=LiveRegionMode.Polite },

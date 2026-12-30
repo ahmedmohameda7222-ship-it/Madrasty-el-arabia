@@ -369,7 +369,9 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
   const [students, setStudents] = useState<z.infer<typeof studentsSchema>>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [move,setMove]=useState<RosterMove>();
+  const [moveReview,setMoveReview]=useState<{target:string;date:string;reason:string}>({target:"",date:"",reason:""});
   const [moveExit,setMoveExit]=useState<{next:RosterMove|undefined}>();
+  useEffect(()=>setMoveReview({target:"",date:"",reason:""}),[move?.record.id,move?.action]);
   const moveForm=useRef<HTMLFormElement>(null);
   const placementForm=useRef<HTMLFormElement>(null);
   const [moveDirty,setMoveDirty]=useState(false);
@@ -500,7 +502,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
         {row.voided && <> · {text.voided}</>}{row.endingReason && <> · <bdi>{row.endingReason}</bdi></>}
       </li>)}
     </ul></>}
-    {move && <form key={move.record.id + move.action} ref={moveForm} className="auth-form" onChange={event=>{const values=new FormData(event.currentTarget);setMoveDirty(["date","class","reason"].some(field=>!!values.get(field)));if((event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement)&&event.target.validity.valid&&event.target.name===invalid)setInvalid(undefined);}} onInvalid={event=>{if(event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement){const name=event.target.name;setInvalid(previous=>previous??name);}}} onSubmit={(event) => runSubmit(event, {operation:"move"}, async (form) => {
+    {move && <form key={move.record.id + move.action} ref={moveForm} className="auth-form" onChange={event=>{const values=new FormData(event.currentTarget);setMoveDirty(["date","class","reason"].some(field=>!!values.get(field)));setMoveReview({target:String(values.get("class")??""),date:String(values.get("date")??""),reason:String(values.get("reason")??"")});if((event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement)&&event.target.validity.valid&&event.target.name===invalid)setInvalid(undefined);}} onInvalid={event=>{if(event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement){const name=event.target.name;setInvalid(previous=>previous??name);}}} onSubmit={(event) => runSubmit(event, {operation:"move"}, async (form) => {
       await command(`/school/enrollments/${move.record.id}/${move.action}`, "POST", {
         effectiveDate: form.get("date"), reason: form.get("reason"), revision: move.record.revision,
         ...(move.action === "transfer" && { toClassId: form.get("class") }),
@@ -510,12 +512,14 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
     })}>
       <ActiveTask/>
       <h3>{move.action === "transfer" ? text.move : text.withdraw}</h3>
+      <p><strong><bdi>{roster?.rows.find(row=>row.enrollment.id===move.record.id)?.displayName}</bdi></strong> · <bdi>{name(schoolClass,locale)}</bdi></p>
       <label>{text.from}<input id="classes-move-from" name="date" type="date" dir="ltr" aria-invalid={invalid==="date"||undefined} aria-describedby={invalid==="date"?"classes-move-date-error":undefined} required disabled={action.pending} /><ClassFieldError locale={locale} id="classes-move-date-error" show={invalid==="date"}/></label>
       {move.action === "transfer" && <label>{text.destination}<select id="classes-move-target" name="class" aria-invalid={invalid==="class"||undefined} aria-describedby={invalid==="class"?"classes-move-class-error":undefined} required disabled={action.pending}>
         <option value="">{text.destination}</option>{classes.filter((value) => value.id !== schoolClass.id).map((value) =>
-          <option value={value.id} key={value.id}>{name(value, locale)}</option>)}
+          <option value={value.id} key={value.id}>{name(value, locale)}{value.capacity!==null?` · ${text.capacity}: ${value.capacity}`:""}</option>)}
       </select><ClassFieldError locale={locale} id="classes-move-class-error" show={invalid==="class"}/></label>}
       <label>{text.reason}<input id="classes-move-reason" name="reason" dir="auto" aria-invalid={invalid==="reason"||undefined} aria-describedby={invalid==="reason"?"classes-move-reason-error":undefined} required maxLength={400} disabled={action.pending} /><ClassFieldError locale={locale} id="classes-move-reason-error" show={invalid==="reason"}/></label>
+      {move.action==="transfer"&&moveReview.target&&moveReview.date&&moveReview.reason.trim()&&<p role="status">{locale==="ar"?"راجع النقل قبل الحفظ:":"Wechsel vor dem Speichern prüfen:"} <bdi>{name(schoolClass,locale)}</bdi> → <bdi>{classes.find(item=>item.id===moveReview.target)?.code}</bdi> · <bdi>{moveReview.date}</bdi></p>}
       <NativeActionGroup><NativeButton type="submit" variant="primary" busy={action.operation==="move"} disabled={action.pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
       <NativeButton disabled={action.pending} onClick={event=>requestMove(undefined,event.currentTarget)}>{dictionary(locale).close}</NativeButton></NativeActionGroup>
     </form>}
