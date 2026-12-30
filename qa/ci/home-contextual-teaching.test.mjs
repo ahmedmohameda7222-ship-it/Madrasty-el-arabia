@@ -26,3 +26,12 @@ test("W02 contextual teaching performs current offering and dated assignment che
  assert.match(native,/contextCurrent=.*datedRows\?\.count/);
  assert.match(native,/scopeReady=baseScopeReady&&\(!contextual\|\|contextCurrent\)/);
 });
+test("W02 Home secondary action has explicit bilingual lesson intent, distinct from destination toggle",()=>{
+ const home=read("apps/android/app/src/main/java/de/madrasty/app/school/SchoolHomeScreen.kt");
+ assert.equal((home.match(/R\.string\.home_lesson_follow_up/g)||[]).length,2);
+ const de=read("apps/android/app/src/main/res/values-de/lesson-wrap-up.xml");
+ const ar=read("apps/android/app/src/main/res/values/lesson-wrap-up.xml");
+ assert.match(de,/<string name="home_lesson_follow_up">Unterricht nachbereiten<\/string>/);
+ assert.match(de,/<string name="lesson_wrap_title">Übersicht anzeigen<\/string>/);
+ assert.match(ar,/<string name="home_lesson_follow_up">متابعة إنهاء الحصة<\/string>/);
+});

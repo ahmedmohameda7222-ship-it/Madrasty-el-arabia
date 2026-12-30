@@ -1,5 +1,6 @@
 <resources>
     <string name="lesson_wrap_title">عرض الملخص</string>
+    <string name="home_lesson_follow_up">متابعة إنهاء الحصة</string>
     <string name="lesson_wrap_date">تاريخ السجلات</string>
     <string name="lesson_wrap_attendance">الحضور اليومي للفصل</string>
     <string name="lesson_wrap_notes">ملاحظات المعلم (داخل المدرسة)</string>

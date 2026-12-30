@@ -174,10 +174,14 @@ class NativeChildHomeSummaryTest {
    try{read("/me/children/"+firstId);fail("Revoked child remained directly readable")}catch(error:HttpFailure){assertEquals(404,error.status)}
    // If the retained Home selection was revoked, the real recovery picker
    // has a neutral title instead of an old child, and only current choices.
-   val fallback=hasClickAction() and hasText("Schülerin oder Schüler",substring=true) and isEnabled()
+   val fallback=hasClickAction() and hasText("Kind auswählen",substring=true) and isEnabled()
    compose.waitUntil(25_000){nav.child in remaining.keys||compose.onAllNodes(fallback).fetchSemanticsNodes().size==1}
    if(nav.child !in remaining.keys){
     val picker=exact(fallback)
+    // A refused selection has no prior child summary or old personal academic values.
+    compose.onAllNodesWithTag("home-summary-attendance",useUnmergedTree=true).assertCountEquals(0)
+    compose.onAllNodesWithText(work.getString("title"),substring=true,useUnmergedTree=true).assertCountEquals(0)
+    compose.onAllNodesWithText(exam.getString("title"),substring=true,useUnmergedTree=true).assertCountEquals(0)
     tap(picker);compose.onAllNodes(radio and hasText(first.getString("displayName"),substring=true)).assertCountEquals(0)
     tap(exact(radio and hasText(second.getString("displayName"),substring=true) and isEnabled()))
    }else pick(secondId,remaining)

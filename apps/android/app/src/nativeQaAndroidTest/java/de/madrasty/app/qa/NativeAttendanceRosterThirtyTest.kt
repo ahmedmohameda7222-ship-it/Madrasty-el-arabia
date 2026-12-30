@@ -89,6 +89,22 @@ class NativeAttendanceRosterThirtyTest {
         fun shown(m:SemanticsMatcher)=exact(m).let{if(!it.isDisplayed())it.performScrollTo();it.assertIsDisplayed()}
         fun tap(m:SemanticsMatcher)=shown(m).assertIsEnabled().performTouchInput{click()}
         fun read()=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        fun chooseMark(mark:SemanticsMatcher,id:String,state:String,revision:Int){
+            val slot="sheet/$classId/$day"
+            // The first physical tap must be delivered to the fully scrolled
+            // exact row, then both selected semantics and the real encrypted
+            // slot must agree before the competing authoritative write.
+            val node=exact(mark)
+            node.performScrollTo()
+            compose.waitUntil(10_000){compose.onAllNodes(mark and isEnabled()).fetchSemanticsNodes().singleOrNull()?.boundsInRoot?.let{it.width>0f&&it.height>0f}==true}
+            node.assertIsDisplayed().assertIsEnabled().assertIsNotSelected()
+            node.performTouchInput{click()}
+            compose.waitUntil(10_000){compose.onAllNodes(mark and isSelected()).fetchSemanticsNodes().size==1}
+            node.assertIsSelected()
+            fun saved()=runBlocking{model.readAttendanceDraft(slot)}?.optJSONObject("drafts")?.optJSONObject(id)
+            compose.waitUntil(10_000){saved()?.let{it.optString("status")==state&&it.optInt("revision")==revision}==true}
+            val value=requireNotNull(saved());assertEquals(state,value.getString("status"));assertEquals(revision,value.getInt("revision"))
+        }
         fun row(value:JSONObject,id:String):JSONObject{
             val rows=value.getJSONArray("rows")
             return (0 until rows.length()).map(rows::getJSONObject).single{it.getString("id")==id}
@@ -176,9 +192,9 @@ class NativeAttendanceRosterThirtyTest {
             assertEquals(30,initial.getJSONArray("rows").length());assertEquals(30,initial.getJSONObject("counts").getInt("unmarked"))
             val started=SystemClock.elapsedRealtime()
             // Actual scroll to the final named pupil and then exact number search.
-            tap(lateTag);shown(lateTag).assertIsSelected()
+            try{chooseMark(lateTag,lateId,"late",late.getInt("revision"))}catch(problem:Throwable){runCatching{capture("first-mark-failure")};throw problem}
             shown(search).performTextReplacement(absent.getString("studentNumber"));shownCount(1)
-            tap(absentTag);shown(absentTag).assertIsSelected()
+            chooseMark(absentTag,absentId,"absent_unexcused",absent.getInt("revision"))
             assertEquals(30,read().getJSONObject("counts").getInt("unmarked"))
             // A real authorized competing write changes the row revision. The
             // local explicitly dirty editor must never silently overwrite it.
