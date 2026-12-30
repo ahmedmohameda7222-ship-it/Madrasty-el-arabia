@@ -46,9 +46,10 @@ const copy = {
   },
 } as const;
 
-export function useClasses(locale: Locale) {
+export function useClasses(locale: Locale,autoSelectYear=false) {
   const [years, setYears] = useState<z.infer<typeof yearList>>([]);
   const [yearId, setYearId] = useState("");
+  const yearExplicit=useRef(false),yearChoice=useRef("");
   const [classes, setClasses] = useState<Classroom[]>([]);
   const [yearError,setYearError]=useState(""),[classError,setClassError]=useState("");
   const [readingYears,setReadingYears]=useState(true),[readingClasses,setReadingClasses]=useState(false);
@@ -56,11 +57,18 @@ export function useClasses(locale: Locale) {
   useEffect(() => {
     const ctrl = new AbortController();
     requestApi("/school/years", yearList, { signal: ctrl.signal })
-      .then(({data}) => {if(!ctrl.signal.aborted)setYears(data);})
+      .then(({data}) => {
+        if(ctrl.signal.aborted)return;
+        setYears(data);
+        const activeYears=data.filter(year=>year.state==="active");
+        if(autoSelectYear&&activeYears.length===1&&!yearExplicit.current&&!yearChoice.current){
+          yearChoice.current=activeYears[0].id;setYearId(yearChoice.current);setReadingClasses(true);
+        }
+      })
       .catch(error => {if(!ctrl.signal.aborted)setYearError(message(locale,error));})
       .finally(()=>{if(!ctrl.signal.aborted)setReadingYears(false);});
     return () => ctrl.abort();
-  }, [yearRequest]);
+  }, [yearRequest,autoSelectYear]);
   useEffect(() => {
     if (!yearId) return;
     const ctrl = new AbortController();
@@ -70,7 +78,7 @@ export function useClasses(locale: Locale) {
       .finally(()=>{if(!ctrl.signal.aborted)setReadingClasses(false);});
     return () => ctrl.abort();
   }, [yearId,classRequest]);
-  const chooseYear=(id:string)=>{if(id===yearId)return;setYearId(id);setClasses([]);setClassError("");setReadingClasses(!!id);};
+  const chooseYear=(id:string)=>{yearExplicit.current=true;if(id===yearId)return;yearChoice.current=id;setYearId(id);setClasses([]);setClassError("");setReadingClasses(!!id);};
   const retryYears=()=>{setYearError("");setReadingYears(true);reloadYears(value=>value+1);};
   const retryClasses=()=>{setClassError("");setReadingClasses(true);reloadClasses(value=>value+1);};
   return {years,yearId,classes,problem:yearError||classError,chooseYear,readingYears,readingClasses,yearError,classError,retryYears,retryClasses};
@@ -102,7 +110,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
  flight:RefObject<symbol|null>;onDirty:(dirty:boolean)=>void;
  requestExit:(origin:HTMLElement|null,commit:()=>void,close?:boolean,local?:{dirty:()=>boolean;clear:()=>void})=>void;
 }){
- const t=copy[locale],w=wizardCopy[locale],labels=dictionary(locale),ar=locale==="ar",command=useAdminCommand(),school=useClasses(locale);
+ const t=copy[locale],w=wizardCopy[locale],labels=dictionary(locale),ar=locale==="ar",command=useAdminCommand(),school=useClasses(locale,true);
  const [step,setStep]=useState(0),[familyName,setFamilyName]=useState(""),[situation,setSituation]=useState<z.infer<typeof familySituation>>("unknown");
  const [adults,setAdults]=useState<AdultDraft[]>(()=>[adultDraft(locale)]),[children,setChildren]=useState<ChildDraft[]>(()=>[childDraft()]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[confirmed,setConfirmed]=useState(false);

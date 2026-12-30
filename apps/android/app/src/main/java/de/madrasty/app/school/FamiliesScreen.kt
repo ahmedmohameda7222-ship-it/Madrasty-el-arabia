@@ -754,7 +754,12 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
                     if(isStudent){
                         Text("${stringResource(R.string.student_number)} · \u2066${record.getString("studentNumber")}\u2069")
                         record.optJSONObject("currentClass")?.let{Text(isolate(classLabel(it,LocalConfiguration.current.locales[0].language)))}
-                            ?:Text(fm("Ohne Klasse","بدون فصل"))
+                            ?:Text(if(record.has("currentClass")&&record.isNull("currentClass"))fm("Ohne Klasse","بدون فصل")else fm("Klasse nicht bestätigt","الفصل غير مؤكد"))
+                        when(record.optString("state")) {
+                            "active"->Text(stringResource(R.string.record_active))
+                            "inactive"->Text(stringResource(R.string.record_inactive))
+                            else->Unit
+                        }
                     }else Text(stringResource(if(record.optBoolean("linkedAccount"))R.string.activated_email else R.string.guardian_profile))
                 }
             }

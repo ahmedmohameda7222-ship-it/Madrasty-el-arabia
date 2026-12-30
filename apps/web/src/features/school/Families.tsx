@@ -489,7 +489,14 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
   return (
     <section className={`auth-card family-detail-card family-person-profile${isStudent?" family-student-record":" family-guardian-record"}`}>
       <AsyncSurface locale={locale} state={status}/>
-      <header className="family-profile-header">{data?<NativeAvatar size={80} name={data.displayName} locale={locale}/>:<span className="family-avatar"><Icon name="students"/></span>}<div><h1 ref={recordHeading} tabIndex={-1}><bdi>{data?.displayName??(mode==="students"?text.pupil:text.adult)}</bdi></h1><p>{mode==="students"?text.pupil:text.adult}</p></div></header>
+      <header className="family-profile-header">{data?<NativeAvatar size={80} name={data.displayName} locale={locale}/>:<span className="family-avatar"><Icon name="students"/></span>}<div>
+        <h1 ref={recordHeading} tabIndex={-1}><bdi>{data?.displayName??(mode==="students"?text.pupil:text.adult)}</bdi></h1>
+        {data&&"studentNumber" in data?<div>
+          <p>{text.number} · <bdi dir="ltr">{data.studentNumber}</bdi></p>
+          <p>{ar?"الفصل":"Klasse"} · <bdi>{data.currentClass?(ar?data.currentClass.nameAr:data.currentClass.nameDe):data.currentClass===null?(ar?"بدون فصل":"Ohne Klasse"):(ar?"الفصل غير مؤكد":"Klasse nicht bestätigt")}</bdi></p>
+          <p>{text.state} · {text[data.state]}</p>
+        </div>:<p>{mode==="students"?text.pupil:text.adult}</p>}
+      </div></header>
       {target === "new" || data ? (
         <ProfileForm key={`${formRecord?.revision??0}:${resetForm}`} locale={locale} mode={mode} record={formRecord}
           studentFlight={flight} onCancel={cancel}
@@ -595,14 +602,12 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
       onDirty(identity||details,record);
     }:undefined}>
       <ActiveTask/>
-      {child && <p>{text.number} <bdi dir="ltr">{child.studentNumber}</bdi></p>}
       <fieldset className="family-group-fields" disabled={pending}>
       {adult?.linkedAccount && <p>{text.attached}. {text.emailHelp}</p>}
       <label>{text.name}<input name="name" dir="auto" defaultValue={record?.displayName} required maxLength={200} /></label>
       {child && <label>{text.state}<select name="state" defaultValue={child.state}>
         <option value="active">{text.active}</option><option value="inactive">{text.inactive}</option>
       </select></label>}
-      {child&&<p>{locale==="ar"?"الفصل":"Klasse"} · <bdi>{child.currentClass?(locale==="ar"?child.currentClass.nameAr:child.currentClass.nameDe):(locale==="ar"?"بدون فصل":"Ohne Klasse")}</bdi></p>}
       <label>{locale==="ar"?"تاريخ الميلاد":"Geburtsdatum"}<input name="birthDate" type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} defaultValue={record?.birthDate??""}/></label>
       {adult&&<label>{locale==="ar"?"عنوان الطوارئ":"Notfalladresse"}<textarea name="emergencyAddress" maxLength={500} defaultValue={adult.emergencyAddress??""}/></label>}
       {!isStudent && <>

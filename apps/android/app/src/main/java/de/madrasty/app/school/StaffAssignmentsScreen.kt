@@ -667,6 +667,7 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
             assign=!assign;year="";classroom="";confirmedClassYear="";classes=AsyncState.InitialLoading();markEdited("assignment")
         },enabled=!saving,modifier=Modifier.heightIn(min=48.dp),label={Text(stringResource(R.string.staff_optional_class))},
             leadingIcon=if(assign){{RadioButton(selected=true,onClick=null,enabled=!saving)}}else null)
+        if(!assign) Text(fm("Keine Klasse ausgewählt. Die Zuordnung kann nach der Kontoerstellung ergänzt werden.","لم يُحدد فصل. يمكنك إكمال التكليف بعد إنشاء الحساب."))
         if (assign) {
             AsyncSurface(years) { rows -> rows.forEach { row ->
                 val id = row.getString("id")
