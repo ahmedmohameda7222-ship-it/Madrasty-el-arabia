@@ -229,8 +229,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
    <label>{w.family}<input autoComplete="off" dir="auto" value={familyName} required maxLength={200} onChange={e=>setFamilyName(e.target.value)}/></label>
    <label>{w.situation}<select value={situation} onChange={e=>setSituation(familySituation.parse(e.target.value))}>{familySituation.options.map(v=><option key={v} value={v}>{situationNames[locale][v]}</option>)}</select></label>
    <p className="family-hint">{w.privacy}</p>
-  </>}
-  {step===0&&<>
+
    {adults.map((adult,i)=><fieldset className="family-fieldset auth-form" key={adult.key}>
     <legend>{w.adult} {i+1}</legend>
     <div className="family-mode-row"><button type="button" className="plain-button" aria-expanded={picker?.kind==="guardian"&&picker.key===adult.key}
@@ -252,8 +251,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
     {adults.length>1&&<button type="button" className="plain-button" onClick={event=>protectFields(event.currentTarget,adultValues(adult),()=>{setPicker(undefined);removeAdult(adult.key);stageHeading.current?.focus();})}>{w.remove} · {w.adult} {i+1}</button>}
    </fieldset>)}
    {adults.length<8&&<button type="button" className="plain-button" onClick={()=>setAdults(rows=>[...rows,adultDraft(locale)])}><Icon name="plus"/>{w.create}</button>}
-  </>}
-  {step===0&&<>
+
     <YearPicker locale={locale} value={school.yearId} options={school.years} onChange={id=>{if(id===school.yearId)return;protectFields(document.activeElement instanceof HTMLElement?document.activeElement:null,
        children.some(child=>!!child.classId),()=>{school.chooseYear(id);setChildren(rows=>rows.map(c=>({...c,classId:""})));});}}/>
     {children.map((child,i)=><fieldset className="family-fieldset auth-form" key={child.key}>
@@ -283,8 +281,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
     </div>;})}
     {financeIssue&&!child.existingId&&<><label>{w.payer}<select value={child.payer??""} onChange={e=>updateChild(child.key,{payer:e.target.value?Number(e.target.value):undefined})}><option value="">{w.later}</option>{adults.filter(a=>linkOf(child,a).state==="approved").map(a=><option key={a.key} value={a.key}>{a.name}</option>)}</select></label><small>{w.payerHelp}</small></>}
    </fieldset>)}
-  </>}
-  {step===1&&<>
+
     <h3><bdi>{familyName}</bdi></h3><p className="family-hint">{w.review}</p>
     {children.map(child=><div key={child.key} className="family-review-card"><strong><bdi>{child.name}</bdi></strong><small><bdi>{child.existingId?w.selected:(school.classes.find(c=>c.id===child.classId)?.[locale==="ar"?"nameAr":"nameDe"]??t.noClass)}</bdi></small>
       {adults.map(adult=>{const l=linkOf(child,adult);return <div key={adult.key} className="family-review-line"><bdi>{adult.name}</bdi><span>{l.state==="none"?w.none:(relationNames[locale][l.relationship]+" · "+w[l.state])}{child.payer===adult.key?" · "+w.payer:""}</span></div>;})}</div>)}

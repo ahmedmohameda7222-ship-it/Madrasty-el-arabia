@@ -14,7 +14,7 @@ import {useSchoolCommand} from "@/api/commands";
 import {AcademicPageItems,useAcademicPage,useAcademicDraftExit,type AcademicDraftExitGate} from "@/features/academics/shared";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
-import {billingCopy,emptyFeeLine,FeeLinesEditor,financeAmount,formatFeeLines} from "./invoice-ui";
+import {billingCopy,emptyFeeLine,FeeLinesEditor,formatFeeLines} from "./invoice-ui";
 
 const pupils=billingPupil.array();
 type Student=ReturnType<typeof billingPupil.parse>;

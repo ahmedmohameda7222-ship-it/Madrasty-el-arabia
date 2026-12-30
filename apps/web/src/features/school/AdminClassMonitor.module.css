@@ -24,9 +24,8 @@
 .attendanceSummary>strong{font-size:.95rem}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips span,.status{display:inline-flex;align-items:center;min-height:30px;padding:5px 10px;border-radius:18px;border:1px solid var(--rule);background:var(--inset);font-size:.83rem;color:var(--ink)}
 .sections{display:flex;gap:8px;flex-wrap:wrap}
-.section,.selected{font:inherit;font-size:.87rem;font-weight:650;border-radius:11px;padding:10px 13px;min-height:44px;cursor:pointer;border:1px solid var(--rule);background:var(--inset);color:var(--ink)}
+.section,.selected{font:inherit;font-size:.87rem;font-weight:650;border-radius:11px;padding:10px 13px;min-height:44px;cursor:pointer;border:1px solid var(--rule);background:var(--inset);color:var(--ink);overflow-wrap:anywhere;min-inline-size:0}
 .selected{border-color:var(--primary);color:var(--primary);background:var(--card)}
-.section,.selected{overflow-wrap:anywhere;min-inline-size:0}
 .sectionBody:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .sectionBody,.panel{border:1px solid var(--rule);border-radius:16px;background:var(--card);padding:17px;display:grid;gap:14px;min-width:0}
 .sectionBody h2,.panel h2{font-size:1.06rem;margin:0;overflow-wrap:anywhere}

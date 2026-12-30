@@ -3,8 +3,6 @@ package de.madrasty.app.finance
 import android.net.Uri
 
 import de.madrasty.app.ui.ActiveTask
-import de.madrasty.app.ui.SchoolButton
-import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.SkeletonShape
@@ -29,10 +27,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,7 +45,6 @@ import de.madrasty.app.academics.academicRead
 import de.madrasty.app.academics.string
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncSurface
