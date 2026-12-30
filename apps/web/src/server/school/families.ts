@@ -1,11 +1,11 @@
 import "server-only";
 import {
-  childLinkSchema, childSummarySchema, guardianDetailSchema, guardianSchema, studentSchema, studentDetailSchema,
+  childLinkSchema, childSummarySchema, childHomeSummarySchema, guardianDetailSchema, guardianSchema, studentSchema, studentDetailSchema,
   createFamilyInput, createFamilyChildInput, createdFamilySchema, familyGroupSummary, familyGroupDetail, type familyGroupQuery, type familyGroupEdit, type familyGroupAttach, type familyGroupChildInput, type familyGroupGuardianInput, familyOverviewSchema,
   type createGuardianInput, type createLinkInput, type createStudentInput, type changeLinkInput,
   type updateGuardianInput, type updateStudentInput, type familyQuerySchema,
 } from "@madrasty/contracts";
-import type { z } from "zod";
+import { z } from "zod";
 import { requireCapability } from "@/server/access/policies";
 import { commitCommand, hashCommand, requireRevision } from "@/server/db/commands";
 import { appendAudit, appendEvent } from "@/server/db/outbox";
@@ -253,16 +253,86 @@ export function changeLink(
   });
 }
 
-export function listChildren(ctx: ActorContext, query: Pick<Query, "cursor" | "limit">) {
+// At most twelve authorized child IDs per opt-in page. These existing runtime-granted
+// projections apply the same linked child, published academic, approved attendance and
+// payer-visible invoice boundaries as their dedicated routes. No drafts, unread messages,
+// completion assumptions or per-family balance totals are inferred.
+const homePageLimit=12;
+async function homeSummaries(tx:Transaction,ids:string[]){
+  if(!ids.length)return new Map<string,z.infer<typeof childHomeSummarySchema>>();
+  try{
+    const rows=await tx.savepoint(async scoped=>{
+      // The adapter's established actor transaction has an 8s statement timeout.
+      // Bound the optional work and rollback its failure without losing the list.
+      await scoped`select set_config('statement_timeout','2000ms',true)`;
+      return scoped`
+        with linked as materialized (
+          select child.id from unnest(${scoped.array(ids)}::uuid[]) as child(id) where app.has_child_link(child.id)
+        ), clock as (select app.school_today() as day)
+        select linked.id,
+          case when clock.day is null then jsonb_build_object('state','unavailable')
+          else jsonb_build_object(
+            'state','ready','schoolDate',clock.day::text,
+            'checkedAt',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+            'attendance',case when a.total=0 then jsonb_build_object('state','not_recorded')
+              when a.total<>1 then jsonb_build_object('state','unavailable')
+              when a.cancelled then jsonb_build_object('state','cancelled')
+              when a.status is not null then jsonb_build_object('state','recorded','status',a.status)
+              else jsonb_build_object('state','unavailable') end,
+            'homework',coalesce(h.value,jsonb_build_object('state','none')),
+            'exam',coalesce(e.value,jsonb_build_object('state','none')),
+            'fee',coalesce(f.value,jsonb_build_object('state','no_visible_open_invoice'))
+          ) end as summary
+        from linked cross join clock
+        left join lateral (
+          select count(*)::int as total,bool_or(recent.cancelled) as cancelled,max(recent.status::text) as status
+          from (select status,cancelled from app.approved_attendance_rows(linked.id,null,clock.day,clock.day,null,true)
+            where clock.day is not null limit 2) recent
+        ) a on true
+        left join lateral (
+          select jsonb_build_object('state','upcoming','id',p.id,'title',p.title,'dueDate',p.due_on::text) as value
+          from app.homework_projection(linked.id,null,null,null) p
+          where clock.day is not null and p.issued_on<=clock.day and p.due_on>=clock.day
+          order by p.due_on,p.id limit 1
+        ) h on true
+        left join lateral (
+          select jsonb_build_object('state','upcoming','id',p.id,'title',p.title,'date',p.announced_date::text,'time',left(p.announced_time::text,5)) as value
+          from app.exam_projection(linked.id,null,null,null) p
+          where clock.day is not null and p.announcement_id is not null and p.announced_date>=clock.day
+          order by p.announced_date,p.announced_time nulls last,p.id limit 1
+        ) e on true
+        left join lateral (
+          select jsonb_build_object('state','open','id',p.id,'dueDate',p.due_date::text,'currency',p.currency,'balanceMinor',p.balance_minor::float8) as value
+          from app.invoice_rows(null,null,linked.id,null,false) p
+          where clock.day is not null and p.student_id=linked.id and p.state in ('unpaid','partial') and p.balance_minor>0
+          order by p.due_date,p.id limit 1
+        ) f on true
+      `;
+    });
+    return new Map(rows.map(row=>[z.uuid().parse(row.id),childHomeSummarySchema.parse(row.summary)]));
+  }catch(error){
+    // Permission denial is not an empty or unavailable child scope.
+    if(error&&typeof error==="object"&&"code" in error&&error.code==="42501")throw error;
+    return undefined;
+  }
+}
+export function listChildren(ctx: ActorContext, query: Pick<Query, "cursor" | "limit">&{home?:"1"}) {
   if (ctx.persona !== "guardian") throw new ApiError("forbidden");
   return withActor(ctx, async (tx) => {
+    const limit=query.home==="1"?Math.min(query.limit,homePageLimit):query.limit;
     const rows = await tx`
       select id, student_number as "studentNumber", display_name as "displayName", app.child_current_class(id) as "currentClass"
       from app.student where app.has_child_link(id)
         and (${query.cursor ?? null}::uuid is null or id > ${query.cursor ?? null}::uuid)
-      order by id limit ${query.limit + 1}
+      order by id limit ${limit + 1}
     `;
-    return slice(childSummarySchema.array().parse(rows), query.limit);
+    const found=slice(childSummarySchema.array().parse(rows),limit);
+    if(query.home!=="1"||!found.rows.length)return found;
+    const summary=await homeSummaries(tx,found.rows.map(row=>row.id));
+    if(!summary)return {...found,rows:found.rows.map(row=>({...row,homeSummary:{state:"unavailable" as const}}))};
+    // A revoked child omitted from the second authoritative projection cannot be
+    // resurrected by the initial list, while the original cursor still advances.
+    return {...found,rows:found.rows.flatMap(row=>{const homeSummary=summary.get(row.id);return homeSummary?[{...row,homeSummary}]:[];})};
   });
 }
 
