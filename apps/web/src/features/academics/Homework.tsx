@@ -5,7 +5,7 @@ import { NativeActionGroup,NativeButton,NativeScopeSelect,NativeSurface } from "
 import Link from "next/link";
 import { useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type FormEvent,type RefObject } from "react";
 import {
-  childSummarySchema,curriculumLesson,curriculumOffering,curriculumSubject,homeworkChange,homeworkCreate,homeworkEntry,
+  childSummarySchema,curriculumLesson,curriculumOffering,curriculumSubject,homeworkChange,homeworkCreate,homeworkEntry,timetableTodaySchema,
   type CurriculumLesson,type CurriculumOffering,type HomeworkEntry,type Locale,
 } from "@madrasty/contracts";
 import { HomeworkConversation } from "@/features/comms/StartConversation";
@@ -25,6 +25,7 @@ import { TimetableRead,timetableError,useTimetableRead } from "@/features/school
 import { AcademicPageItems,AcademicReadError,AcademicScopeValue,guardianAcademicDate,offeringText,useAcademicPage,
   loadAcademicGuardianChildren,useAcademicDraftExit,type AcademicDraftExitGate } from "./shared";
 import {guardianHomeworkGroups} from "./homework-priority";
+import {homeworkDateSuggestion} from "./homework-date-suggestion";
 
 const copy={
   ar:{title:"الواجبات",child:"الطفل",offering:"المادة والفصل والسنة",newWork:"إضافة واجب",edit:"تعديل الواجب",
@@ -110,8 +111,10 @@ export function Homework({locale}:{locale:Locale;initialChild?:string;initialWor
 }
 
 function StaffHomework({locale,revision,initial,gate}:{locale:Locale;revision:number;initial?:string;gate:RefObject<AcademicDraftExitGate|null>}){
-  const text=copy[locale];
-  const [selected,setSelected]=useState("");
+  const text=copy[locale],route=useSearchParams();
+  const requestedOffering=z.uuid().safeParse(route.get("offering")).data??"";
+  const requestedCreate=route.get("create")==="1"&&!!requestedOffering&&!initial;
+  const [selected,setSelected]=useState(requestedOffering);
   const prior=useRef<CurriculumOffering|undefined>(undefined);
   const available=useTimetableRead("/academics/offerings",offerings,revision);
   const subjects=useTimetableRead("/academics/subjects?limit=100",subjectOptions,revision);
@@ -132,7 +135,11 @@ function StaffHomework({locale,revision,initial,gate}:{locale:Locale;revision:nu
         <label className="auth-card academic-course-scope">{text.offering}
           <NativeScopeSelect value={active?.id??""} disabled={!staffScopeReady} onChange={event=>{
             const id=event.target.value;if(!staffScopeReady||active?.id===id||!scoped.some(value=>value.id===id))return;
-            const action=()=>setSelected(id);const guard=gate.current;
+            const action=()=>{
+              setSelected(id);
+              const target=new URL(window.location.href);
+              target.searchParams.set("offering",id);target.searchParams.delete("create");window.history.replaceState(null,"",target);
+            };const guard=gate.current;
             if(guard)guard.requestExit(action,event.currentTarget);else action();
           }}>
             {!active&&<option value="">{dictionary(locale).choose}</option>}
@@ -141,14 +148,16 @@ function StaffHomework({locale,revision,initial,gate}:{locale:Locale;revision:nu
           {active&&<AcademicScopeValue>{label(active)}</AcademicScopeValue>}
         </label>:staffScopeReady&&!selected?<AsyncSurface locale={locale} state={{kind:"empty"}}/>:null}
       </TimetableRead>}
-    {staffScopeReady&&!!selected&&!active&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {staffScopeReady&&((!!selected&&!active)||(requestedCreate&&!active?.canPlan))&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {(retained||!selected&&initial)&&<WorkList key={retained?.id??"detail"} locale={locale} offering={retained?.id} canPlan={retained?.canPlan}
-      initial={selected?undefined:initial} revision={revision} scopeReady={staffScopeReady&&(!retained||active?.id===retained.id)} gate={gate}/>}
+      initial={selected?undefined:initial} revision={revision} scopeReady={staffScopeReady&&(!retained||active?.id===retained.id)} gate={gate}
+      requestedCreate={requestedCreate&&retained?.id===requestedOffering} offeringLabel={retained?label(retained):undefined}/>}
   </>;
 }
 
-function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gate}:{
+function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gate,requestedCreate=false,offeringLabel}:{
   locale:Locale;revision:number;initial?:string;child?:string;offering?:string;canPlan?:boolean;scopeReady:boolean;gate:RefObject<AcademicDraftExitGate|null>;
+  requestedCreate?:boolean;offeringLabel?:string;
 }){
   const text=copy[locale],teacher=useAccountScope().persona==="teacher";
   const [id,setId]=useState(initial),[homeworkCreateScope,setHomeworkCreateScope]=useState<string>();
@@ -172,6 +181,14 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
   const workScopeReady=scopeReady&&!!scoped&&!!workScopePath;
   const workCurrent=workScopeReady&&page.visible?.refresh===workRevision&&!page.visible.error&&page.notice===undefined&&!page.busy;
   const homeworkCreateReady=teacher&&!!offering&&!!canPlan&&workCurrent;
+  const initialCreateConsumed=useRef(false);
+  useEffect(()=>{
+    if(requestedCreate&&homeworkCreateReady&&!initialCreateConsumed.current&&!id&&offering){
+      initialCreateConsumed.current=true;
+      const target=new URL(window.location.href);target.searchParams.delete("create");window.history.replaceState(null,"",target);
+      setHomeworkCreateScope(offering);setNotice("");
+    }
+  },[requestedCreate,homeworkCreateReady,id,offering]);
   const expectedOffering=selectedFrom.current?.id===id?selectedFrom.current?.offering:undefined;
   const loadWork=useCallback(async(path:`/${string}`,read:(path:`/${string}`)=>ReturnType<typeof requestApi<HomeworkEntry>>)=>{
     const {data}=await read(path);
@@ -234,7 +251,7 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
           capture(event.currentTarget,event.detail===0);setHomeworkCreateScope(offering);setNotice("");
         }}>{text.newWork}</NativeButton>}
       {homeworkCreateScope&&<HomeworkForm key={homeworkCreateScope} locale={locale} offering={homeworkCreateScope}
-        current={homeworkCreateReady&&offering===homeworkCreateScope} gate={gate} reload={()=>setChanges(n=>n+1)}
+        current={homeworkCreateReady&&offering===homeworkCreateScope} gate={gate} reload={()=>setChanges(n=>n+1)} offeringLabel={offeringLabel}
         saved={saved} cancel={()=>setHomeworkCreateScope(undefined)}/>}
       {!homeworkCreateScope&&workScopePath&&<>
         {page.refreshing&&raw&&<p role="status">{dictionary(locale).loading}</p>}
@@ -365,17 +382,17 @@ function homeworkReceiptMatches(entry:HomeworkEntry,intent:HomeworkFields,offeri
   return entry.id===original.id&&entry.revision===original.revision+(homeworkFieldsMatch(original,intent)?0:1);
 }
 
-function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload}:{
+function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload,offeringLabel}:{
   locale:Locale;offering:string;item?:HomeworkEntry;saved:(id:string,changed?:boolean)=>void;cancel:()=>void;
-  current:boolean;gate:RefObject<AcademicDraftExitGate|null>;reload:()=>void;
+  current:boolean;gate:RefObject<AcademicDraftExitGate|null>;reload:()=>void;offeringLabel?:string;
 }){
   const text=copy[locale],{persona,accountId,sessionId}=useAccountScope(),command=useSchoolCommand(persona);
   const [baseline]=useState(item);
-  const [initial]=useState({title:baseline?.title??"",instructions:baseline?.instructions??"",issuedOn:baseline?.issuedOn??"",
+  const [initial,setInitial]=useState({title:baseline?.title??"",instructions:baseline?.instructions??"",issuedOn:baseline?.issuedOn??"",
     dueOn:baseline?.dueOn??"",lessonId:baseline?.lessonId??""});
   const [draft,setDraft]=useState(initial);
   const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[fieldError,setFieldError]=useState<string>();
-  const homeworkFormFlight=useRef(false),form=useRef<HTMLFormElement>(null),titleFocus=useRef<HTMLInputElement>(null);
+  const homeworkFormFlight=useRef(false),dateEdited=useRef(false),form=useRef<HTMLFormElement>(null),titleFocus=useRef<HTMLInputElement>(null);
   const messageFocus=useRef<HTMLParagraphElement>(null),messageId=useId();
   const scope=`${accountId}:${sessionId}:${persona}`,latest=useRef({scope,current});latest.current={scope,current};
   const dirty=(Object.keys(initial) as (keyof typeof initial)[]).some(name=>initial[name]!==draft[name]);
@@ -385,6 +402,18 @@ function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload}:{
   const validLinks=!!rows&&rows.every(row=>row.offeringId===offering);
   const options=validLinks?[...new Map(rows.map(row=>[row.id,row])).values()]:[];
   const linksCurrent=validLinks&&!links.busy&&!links.visible?.error&&links.notice===undefined;
+  const schoolDay=useTimetableRead(!baseline&&current?"/school/timetable?view=today":null,timetableTodaySchema);
+  const knownDay=!schoolDay.pending&&!schoolDay.value?.error?schoolDay.value?.data?.date??null:null;
+  const suggested=homeworkDateSuggestion(knownDay,offering,options,linksCurrent&&!links.visible?.cursor);
+  useEffect(()=>{
+    if(baseline||dateEdited.current||!current||!suggested.issuedOn)return;
+    const issuedOn=suggested.issuedOn;
+    const dueOn=suggested.dueOn;
+    // Prefill only untouched dates, with the same initial draft baseline
+    // so opening a suggested date is not itself an unsaved user edit.
+    setDraft(old=>({...old,issuedOn:old.issuedOn||issuedOn,dueOn:old.dueOn||dueOn||""}));
+    setInitial(old=>({...old,issuedOn:old.issuedOn||issuedOn,dueOn:old.dueOn||dueOn||""}));
+  },[baseline,current,suggested.issuedOn,suggested.dueOn]);
   const linkAllowed=!draft.lessonId||draft.lessonId===baseline?.lessonId||linksCurrent&&options.some(option=>option.id===draft.lessonId);
   useLayoutEffect(()=>{titleFocus.current?.focus({preventScroll:true});},[]);
   function validation(label:string,name?:string){
@@ -417,13 +446,15 @@ function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload}:{
   return <form className="auth-form" onSubmit={save} ref={form} noValidate>
     <ActiveTask/>
     <h3>{baseline?text.edit:text.newWork}</h3>
+    {!baseline&&offeringLabel&&<p><bdi>{offeringLabel}</bdi></p>}
     <label>{text.titleLabel}<input {...attrs("title")} ref={titleFocus} required value={draft.title} maxLength={200} dir="auto"
       onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
     <label>{text.instructions}<textarea {...attrs("instructions")} required value={draft.instructions} maxLength={12000} rows={5} dir="auto"
       onChange={event=>setDraft({...draft,instructions:event.target.value})}/></label>
-    <label>{text.issue}<input {...attrs("issuedOn")} type="date" required value={draft.issuedOn} onChange={event=>setDraft({...draft,issuedOn:event.target.value})}/></label>
+    <label>{text.issue}<input {...attrs("issuedOn")} type="date" required value={draft.issuedOn} onChange={event=>{dateEdited.current=true;setDraft({...draft,issuedOn:event.target.value});}}/></label>
     <label>{text.due}<input {...attrs("dueOn")} type="date" required min={draft.issuedOn||undefined} value={draft.dueOn}
-      onChange={event=>setDraft({...draft,dueOn:event.target.value})}/></label>
+      onChange={event=>{dateEdited.current=true;setDraft({...draft,dueOn:event.target.value});}}/></label>
+    {!baseline&&suggested.issuedOn&&<small>{locale==="ar"?"يمكن تعديل التاريخين المقترحين.":"Die vorgeschlagenen Daten können geändert werden."}</small>}
     <label>{text.reference}<NativeScopeSelect {...attrs("lessonId")} value={draft.lessonId} onChange={event=>{
       const id=event.target.value;if(!id||linksCurrent&&options.some(option=>option.id===id))setDraft({...draft,lessonId:id});
     }}>

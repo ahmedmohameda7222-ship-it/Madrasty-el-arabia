@@ -202,7 +202,7 @@ internal sealed interface WorkspacePage {
     data class Excuse(val child: String,val date:String?=null) : WorkspacePage
     data object AcademicMonitor : WorkspacePage
     data class Curriculum(val child:String?=null,val lesson:String?=null) : WorkspacePage
-    data class Homework(val child:String?=null,val work:String?=null) : WorkspacePage
+    data class Homework(val child:String?=null,val work:String?=null,val offering:String?=null,val create:Boolean=false) : WorkspacePage
     data class Gradebook(val work:String?=null) : WorkspacePage
     data class AcademicWork(val child:String?=null,val activity:String?=null) : WorkspacePage
     data class Report(val pupil:String?=null,val yearId:String?=null) : WorkspacePage
@@ -1096,11 +1096,13 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
         is WorkspacePage.Exams -> ExamScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.Evaluations -> EvaluationScreen(model,session.actor.persona,page.child,page.entry,state::back)
-        is WorkspacePage.AcademicWork -> TeachingActivityScreen(model,session.actor.persona,page.child,page.activity,state::back)
+        is WorkspacePage.AcademicWork -> TeachingActivityScreen(model,session.actor.persona,page.child,page.activity,state::back,
+            openHomework={state.open(WorkspacePage.Homework(offering=it,create=true))})
         is WorkspacePage.Report -> AcademicReportScreen(model,session.actor.persona,page.pupil,state::openReportSource,state::back,page.yearId){child,year->state.replace(WorkspacePage.Report(child,year))}
         is WorkspacePage.Curriculum -> CurriculumScreen(model,session.actor.persona,page.child,page.lesson,state::back)
         is WorkspacePage.Homework -> HomeworkScreen(model,session.actor.persona,page.child,page.work,
-            {child,lesson->state.open(WorkspacePage.Curriculum(child,lesson))},{state.open(WorkspacePage.Gradebook(it))},state::openThread,state::back)
+            {child,lesson->state.open(WorkspacePage.Curriculum(child,lesson))},{state.open(WorkspacePage.Gradebook(it))},state::openThread,state::back,
+            initialOffering=page.offering,initialCreate=page.create)
         is WorkspacePage.Gradebook -> GradebookScreen(model,page.work,{state.open(WorkspacePage.Homework(work=it))},state::back)
         is WorkspacePage.Timetable -> TimetableScreen(model,session.actor.persona,page.child,state::back,page.date,
             retainedWeek=state.timetableWeek(page),retainedPicker=if(rights.persona==Persona.Admin)state.adminTimetablePicker(page)else null,

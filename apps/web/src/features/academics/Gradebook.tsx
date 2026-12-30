@@ -21,17 +21,18 @@ import { ConfirmedAt } from "@/ui/RecordValues";
 import { useAcademicBack } from "@/ui/Shell";
 import { AcademicPageItems,AcademicReadError,AcademicScopeValue,guardianAcademicDate,offeringText,scoreInput,useAcademicDraftExit,useAcademicPage,type AcademicDraftExitGate } from "./shared";
 import {readGradebookContext,writeGradebookContext,type GradebookContext} from "./gradebook-context";
+import {nextUnassessedStudent} from "./gradebook-next";
 
 const copy={
   ar:{title:"تصحيح الواجبات",class:"الفصل",all:"كل فصولي",roster:"كشف التصحيح",details:"تفاصيل الواجب",back:"العودة إلى التصحيح",
     score:"الدرجة من ٢٠",pending:"الدرجة غير مسجلة",graded:"طلاب لهم درجة",bulk:"حفظ الدرجات المحددة",
     feedback:"ملاحظات التصحيح",individual:"تصحيح طالب",reason:"سبب التغيير بعد عرض النتيجة للأسرة",
-    save:"حفظ",cancel:"إلغاء",history:"سجل التصحيحات",refresh:"تحديث الكشف",saved:"حُفظ التصحيح.",
+    save:"حفظ",saveNext:"حفظ والانتقال للتالي",cancel:"إلغاء",history:"سجل التصحيحات",refresh:"تحديث الكشف",saved:"حُفظ التصحيح.",
     rebase:"راجع الدرجة الحالية وأعد تطبيق التعديل",unchanged:"لم يُحفظ أي تغيير.",staleDraft:"تغيّرت الدرجة. راجعها قبل الحفظ.",pendingSave:"انتظر حتى يكتمل الحفظ.",before:"القيمة السابقة",after:"القيمة الحالية",emptyFeedback:"بدون ملاحظة"},
   de:{title:"Hausaufgaben korrigieren",class:"Klasse",all:"Alle meine Klassen",roster:"Bewertungsliste",details:"Aufgabe ansehen",back:"Zurück zur Übersicht",
     score:"Punkte von 20",pending:"Noch keine Note erfasst",graded:"Bewertete Schülerinnen und Schüler",bulk:"Ausgewählte Punkte speichern",
     feedback:"Rückmeldung",individual:"Einzelbewertung",reason:"Begründung zur Änderung einer sichtbaren Bewertung",
-    save:"Speichern",cancel:"Abbrechen",history:"Korrekturverlauf",refresh:"Liste aktualisieren",saved:"Bewertung gespeichert.",
+    save:"Speichern",saveNext:"Speichern und weiter",cancel:"Abbrechen",history:"Korrekturverlauf",refresh:"Liste aktualisieren",saved:"Bewertung gespeichert.",
     rebase:"Aktuelle Punktzahl prüfen und Änderung übernehmen",unchanged:"Keine Änderung gespeichert.",staleDraft:"Die Bewertung wurde geändert. Prüfe sie vor dem Speichern.",pendingSave:"Warte, bis das Speichern abgeschlossen ist.",before:"Vorheriger Wert",after:"Aktueller Wert",emptyFeedback:"Ohne Rückmeldung"},
 } as const;
 const offerings=curriculumOffering.array(),homework=homeworkGradingItem.array(),roster=homeworkGradeRow.array(),history=homeworkGradeCorrection.array();
@@ -269,6 +270,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
   const [errors,setErrors]=useState<Record<string,string>>({}),[banner,setBanner]=useState<{message:string;error:boolean}>();
   const [busy,setBusy]=useState(false),[report,setReport]=useState<GradeReport>();
   const [editor,setEditor]=useState<IndividualDraft>(),[issue,setIssue]=useState<string>();
+  const [nextEditor,setNextEditor]=useState<{studentId:string;refresh:number}>();
   const batchFlight=useRef(false),individualFlight=useRef(false),operationFlight=useRef(false);
   const heading=useRef<HTMLHeadingElement>(null),editorField=useRef<HTMLInputElement>(null),status=useRef<HTMLParagraphElement>(null);
   const editorOpener=useRef<string|null>(null),returningEditor=useRef<string|null>(null);
@@ -289,6 +291,20 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
   const activeRow=editor?rows?.find(row=>row.studentId===editor.row.studentId):undefined;
   const readyIndividual=!!editor&&gradeDraftMatches(editor.grade,activeRow,currentWritable)&&editor.row.feedback===activeRow?.feedback;
   const reasonNeeded=!!editor?.row.visible;
+  const nextCandidate=editor&&currentWritable?nextUnassessedStudent(rows??[],editor.row.studentId,new Set(Object.keys(drafts))):undefined;
+  useLayoutEffect(()=>{
+    // Receipt success only queues a candidate; require the refreshed roster
+    // and current authorization before exposing the next student's editor.
+    if(!nextEditor||editor||versionKey<nextEditor.refresh||!page.visible||page.visible.refresh!==versionKey)return;
+    if(page.visible.error||page.notice!==undefined){setNextEditor(undefined);return;}
+    if(!(currentWritable&&!busy&&!operationFlight.current))return;
+    const next=rows?.find(row=>row.studentId===nextEditor.studentId);
+    setNextEditor(undefined);
+    if(next&&next.canEdit&&next.score===null&&!drafts[next.studentId]){
+      returningEditor.current=null;editorOpener.current=`grade-individual-${next.studentId}`;
+      setEditor({row:next,grade:draftOf(next),feedback:next.feedback??""});setIssue(undefined);
+    }
+  },[nextEditor,editor,versionKey,page.visible,page.notice,currentWritable,busy,rows,drafts]);
   const fmt=new Intl.NumberFormat(locale);
   useLayoutEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
   useLayoutEffect(()=>{if(editor)editorField.current?.focus({preventScroll:true});},[editor?.row.studentId]);
@@ -308,6 +324,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
     returningEditor.current=editorOpener.current;editorOpener.current=null;setEditor(undefined);setIssue(undefined);
   }
   function leaveIndividual(origin?:HTMLElement){
+    setNextEditor(undefined);
     if(operationFlight.current){setBanner({message:text.pendingSave,error:false});return;}
     if(dirtyIndividual)requestExit(closeIndividual,origin,true);else closeIndividual();
   }
@@ -356,7 +373,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
       if(gradebookDenied(problem)||problem instanceof ApiResponseError&&problem.status===409)reload();
     }finally{batchFlight.current=false;operationFlight.current=false;setBusy(false);}
   }
-  async function commitIndividual(event:FormEvent){
+  async function commitIndividual(event:FormEvent,advance=false){
     event.preventDefault();
     if(!editor||!readyIndividual||!live.current.currentWritable||individualFlight.current||operationFlight.current||asking)return;
     const score=scoreInput(editor.grade.raw),feedback=editor.feedback.trim()||null;
@@ -366,12 +383,13 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
       reasonIfCorrection:editor.grade.reason.trim()||undefined});
     if(!response.success||reasonNeeded&&!response.data.reasonIfCorrection){setIssue(labels["error.validation"]);return;}
     const claim=gradeIntent(editor.row,response.data);
+    const advanceTarget=advance&&nextCandidate?{studentId:nextCandidate,refresh:versionKey+1}:undefined;
     individualFlight.current=true;operationFlight.current=true;if(gate.current)gate.current.pending=true;
     setBusy(true);setIssue(undefined);setBanner(undefined);
     try{
       const saved=await command(`${path}/${editor.row.studentId}`,"PATCH",response.data,
         homeworkGradeReceipt.refine(result=>matchingHomeworkGradeReceipt(result,claim)));
-      if(live.current.actor===actor){setDraft(editor.row);closeIndividual();showMessage(saved.changed?text.saved:text.unchanged,false);reload();}
+      if(live.current.actor===actor){setDraft(editor.row);closeIndividual();if(advanceTarget)setNextEditor(advanceTarget);showMessage(saved.changed?text.saved:text.unchanged,false);reload();}
     }catch(problem){
       setIssue(timetableError(locale,problem));
       if(gradebookDenied(problem)||problem instanceof ApiResponseError&&problem.status===409)reload();
@@ -433,7 +451,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
         disabled={!currentWritable} onClick={()=>void commitBatch()}>{text.bulk} · {fmt.format(Object.keys(drafts).length)}</NativeButton>
       <NativeButton disabled={busy} onClick={event=>requestExit(()=>{setDrafts({});setErrors({});heading.current?.focus({preventScroll:true});},event.currentTarget,true)}>{text.cancel}</NativeButton>
     </NativeActionGroup>}
-    {editor&&<form className="auth-form" onSubmit={commitIndividual} noValidate>
+    {editor&&<form className="auth-form" onSubmit={event=>void commitIndividual(event)} noValidate>
       <ActiveTask/>
       <h3>{text.individual} · <bdi>{editor.row.studentName}</bdi></h3>
       <p><bdi dir="ltr">{editor.row.studentNumber}</bdi> · <bdi>{scoreText(locale,editor.row.score)}</bdi></p>
@@ -451,6 +469,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
       {issue&&<p role="alert">{issue}</p>}
       <NativeActionGroup className="header-actions">
         <NativeButton type="submit" variant="primary" busy={busy} busyLabel={labels.pending} disabled={!readyIndividual}>{text.save}</NativeButton>
+        {nextCandidate&&<NativeButton disabled={busy||!readyIndividual||!dirtyIndividual} onClick={event=>void commitIndividual(event,true)}>{text.saveNext}</NativeButton>}
         <NativeButton disabled={busy} onClick={event=>leaveIndividual(event.currentTarget)}>{text.cancel}</NativeButton>
       </NativeActionGroup>
     </form>}
