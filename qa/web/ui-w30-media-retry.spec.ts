@@ -1,11 +1,11 @@
-import {devices,expect,test,type Page} from "@playwright/test";
+import {devices,expect,test,type Page,type BrowserContext} from "@playwright/test";
 import {randomUUID,createHash} from "node:crypto";
 import {writeFileSync} from "node:fs";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {chatMessage} from "../../packages/contracts/src/comms/messages";
 import {fixtureApi} from "../support/api";
-import {fixtureEmail,localOrigin} from "../support/target";
+import {fixtureEmail,localOrigin,performanceProduction} from "../support/target";
 
 async function signIn(page:Page,school:ReturnType<typeof schoolFixtures>,principal:"guardian-ar"|"teacher"){
   await page.goto("/de/account/sign-in");
@@ -15,6 +15,20 @@ async function signIn(page:Page,school:ReturnType<typeof schoolFixtures>,princip
   await expect(page).toHaveURL(/\/de\/school\/home(?:\?.*)?$/,{timeout:30000});
 }
 const hash=(value:string)=>createHash("sha256").update(value).digest("hex");
+// This lane tests media, not login. WebKit cold Next development login
+// has repeatedly reloaded Home during the next navigation. Use the genuine
+// session/csrf fixture bootstrap already used by the signed text retry lane.
+async function installCurrentSession(context:BrowserContext,token:string){
+  const csrf=randomUUID().replaceAll("-","")+randomUUID().replaceAll("-","");
+  const prefix=performanceProduction?"__Host-":"";
+  const cookie={url:localOrigin,secure:performanceProduction,sameSite:"Lax" as const};
+  await context.addCookies([
+    {...cookie,name:prefix+"madrasty-session",value:token,httpOnly:true},
+    {...cookie,name:prefix+"madrasty-csrf",value:csrf},
+    {...cookie,name:"madrasty-ui-locale",value:"de"},
+  ]);
+}
+
 
 test("W30 actual signed voice PUT and message interruptions preserve exact retry and recipient playback",async({browser,browserName},info)=>{
   test.setTimeout(180000);
@@ -36,8 +50,10 @@ test("W30 actual signed voice PUT and message interruptions preserve exact retry
     const context=await browser.newContext({...profile,deviceScaleFactor:1,baseURL:localOrigin,colorScheme:"light",serviceWorkers:"block"});
     try{
       const page=await context.newPage();
-      await signIn(page,school,"guardian-ar");
+      if(browserName==="webkit")await installCurrentSession(context,sender.token);
+      else await signIn(page,school,"guardian-ar");
       await page.goto("/de/school/messages?thread="+id);
+      await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","guardian");
       const composer=page.locator(".comms-composer"),mic=composer.getByRole("button",{name:"Sprachnachricht aufnehmen",exact:true});
       await expect(mic).toBeEnabled({timeout:30000});
       // Deterministic non-silent synthetic physical acquisition boundary only; real encoder and transport.
@@ -155,10 +171,13 @@ test("W30 actual signed voice PUT and message interruptions preserve exact retry
       await page.screenshot({path:info.outputPath("voice-sent.png")});
       const receiver=await browser.newContext({...profile,deviceScaleFactor:1,baseURL:localOrigin,colorScheme:"dark"});
       try{
-        const received=await receiver.newPage();await signIn(received,school,"teacher");
+        const received=await receiver.newPage();
+        if(browserName==="webkit")await installCurrentSession(receiver,recipient.token);
+        else await signIn(received,school,"teacher");
         const copy=(await read(recipient)).filter(row=>row.id===sent.id);
         expect(copy).toHaveLength(1);expect(copy[0].own).toBe(false);expect(copy[0].attachments).toEqual(sent.attachments);
         await received.goto("/de/school/messages?thread="+id);
+        await expect(received.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
         const bubble=received.locator(".comms-message[data-own=false]").filter({has:received.locator('audio[src*="'+media.id+'"]')});
         await expect(bubble).toBeVisible({timeout:30000});
         await bubble.getByRole("button",{name:"Sprachnachricht abspielen",exact:true}).click();
