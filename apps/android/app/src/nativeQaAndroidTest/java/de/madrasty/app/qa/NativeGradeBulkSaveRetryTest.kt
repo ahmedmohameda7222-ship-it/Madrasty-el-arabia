@@ -44,6 +44,9 @@ class NativeGradeBulkSaveRetryTest {
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
         val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        persistCapture(stage,bitmap)
+    }
+    private fun persistCapture(stage:String,bitmap:Bitmap){
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.MediaColumns.DISPLAY_NAME,"teacher-de-grade-bulk-retry-$stage.png")
@@ -81,8 +84,14 @@ class NativeGradeBulkSaveRetryTest {
         fun flag(name:String)=context.filesDir.resolve("native-qa-grade-save-retry-$name")
         fun mark(name:String){check(flag(name).createNewFile())}
         var startedAt=0L
-        fun timing(label:String){Log.i("MadrastyNativeQA","grade-bulk-clock stage=$label elapsedMs="+(SystemClock.elapsedRealtime()-startedAt))}
-        fun waitMark(name:String){compose.waitUntil(20_000){flag(name).isFile};timing(name)}
+        fun timing(label:String){Log.e("MadrastyNativeQA","grade-bulk-clock stage=$label elapsedMs="+(SystemClock.elapsedRealtime()-startedAt))}
+        fun waitMark(name:String){
+            val deadline=SystemClock.elapsedRealtime()+20_000
+            // Marker belongs to the independent host, not Compose's idle clock.
+            while(!flag(name).isFile&&SystemClock.elapsedRealtime()<deadline)Thread.sleep(25)
+            assertTrue("Missing exact host marker $name",flag(name).isFile)
+            timing(name)
+        }
         fun imeVisible():Boolean?{
             var result:Boolean?=null
             instrumentation.runOnMainSync{
@@ -138,7 +147,7 @@ class NativeGradeBulkSaveRetryTest {
             visible(edit).performTextReplacement("7")
             fun draft(){exact(edit).assertTextContains("7"); exact(untouched).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText,androidx.compose.ui.text.AnnotatedString("")))}
             fun prepareBulkTouch(){
-                // Close only a real owned IME, before arming the 8-second hold.
+                // Close only a real owned IME, before arming the bounded hold.
                 compose.waitUntil(10_000){imeVisible()!=null}
                 if(imeVisible()==true)instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 var last:androidx.compose.ui.geometry.Rect?=null
@@ -159,25 +168,43 @@ class NativeGradeBulkSaveRetryTest {
             fun touchBulk(){
                 startedAt=SystemClock.elapsedRealtime()
                 timing("before-touch")
-                exact(bulk).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                // Geometry, displayed state, exact actor and draft were proved
+                // immediately before arming in prepareBulkTouch.
+                compose.onNode(bulk and isEnabled()).performTouchInput{click()}
                 timing("after-touch")
             }
-            fun checkPending(){
-                // No scrolling/IME transition within the host's bounded lease:
-                // the same real footer was made visible before the touch.
+            fun checkPending():SemanticsNodeInteraction{
                 timing("before-pending-check")
-                val action=exact(bulk)
-                // Separate actual rendered button, disabled action and semantic
-                // busy-state checks so the diagnostic identifies what failed.
+                val action=compose.onNode(bulk)
                 action.assertIsDisplayed()
-                action.assertIsNotEnabled()
-                action.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Wird gespeichert"))
+                // Fetch ONE real merged semantics snapshot for all pending/draft
+                // assertions. Calling waitUntil and synchronized selectors for
+                // every assertion can consume the whole external response lease.
+                val nodes=compose.onAllNodes(SemanticsMatcher("actual merged gradebook semantics"){true}).fetchSemanticsNodes()
+                fun unique(matcher:SemanticsMatcher)=nodes.single{matcher.matches(it)}
+                val saveNode=unique(bulk)
+                assertTrue("Actual bulk action must be disabled",isNotEnabled().matches(saveNode))
+                assertEquals("Wird gespeichert",saveNode.config[SemanticsProperties.StateDescription])
                 timing("disabled-busy-confirmed")
-                compose.onAllNodes(genericSaved).assertCountEquals(0)
-                compose.onAllNodes(summary).assertCountEquals(0)
-                compose.onAllNodes(pendingMark).assertCountEquals(2)
-                draft()
-                compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Gradebook(),navigation.page)}
+                assertEquals(0,nodes.count{genericSaved.matches(it)})
+                assertEquals(0,nodes.count{summary.matches(it)})
+                assertEquals(2,nodes.count{pendingMark.matches(it)})
+                assertEquals(androidx.compose.ui.text.AnnotatedString("7"),unique(edit).config[SemanticsProperties.EditableText])
+                assertEquals(androidx.compose.ui.text.AnnotatedString(""),unique(untouched).config[SemanticsProperties.EditableText])
+                instrumentation.runOnMainSync{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Gradebook(),navigation.page)}
+                return action
+            }
+            fun captureHeld(stage:String,release:()->Unit){
+                // All pending semantics were freshly proved immediately before
+                // the actual raster. Copy pixels while held, release only after
+                // checking those semantics again, and compress afterward.
+                val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+                try{
+                    checkPending()
+                    timing("$stage-frame")
+                    release()
+                }catch(problem:Throwable){bitmap.recycle();throw problem}
+                persistCapture(stage,bitmap)
             }
             draft()
             prepareBulkTouch()
@@ -185,14 +212,11 @@ class NativeGradeBulkSaveRetryTest {
             phase="first-bulk-held"
             touchBulk()
             waitMark("held")
+            val disabled=checkPending()
+            // The same actually displayed, disabled action receives a real touch.
+            disabled.performTouchInput{click()}
             checkPending()
-            exact(bulk).assertIsDisplayed().assertIsNotEnabled().performTouchInput{click()}
-            checkPending()
-            capture("held")
-            exact(bulk).assertIsDisplayed().assertIsNotEnabled()
-            timing("held-frame")
-            mark("held-frame")
-            mark("reject")
+            captureHeld("held"){mark("held-frame");mark("reject")}
             phase="rejected-bulk-draft"
             visible(error)
             visible(bulk).assertIsEnabled()
@@ -213,10 +237,7 @@ class NativeGradeBulkSaveRetryTest {
             mark("submit")
             waitMark("committed-held")
             checkPending()
-            capture("committed-held")
-            exact(bulk).assertIsDisplayed().assertIsNotEnabled()
-            timing("committed-held-frame")
-            mark("deliver")
+            captureHeld("committed-held"){mark("deliver")}
             phase="confirmed-only-after-delivery"
             visible(summary)
             compose.onAllNodes(bulk).assertCountEquals(0)

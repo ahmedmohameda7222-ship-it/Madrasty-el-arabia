@@ -9,7 +9,9 @@ function make(events){
  return createHomeworkCreateRetryGate({binding:()=>binding,authority:()=>({
   absent:async()=>events.push("signed-absent"),confirmed:async()=>events.push("signed-confirmed"),
  }),barrier:async(ready,release,deadline)=>{
-  assert.ok(performance.now()<deadline);
+  const remaining=deadline-performance.now();
+  assert.ok(remaining>0);
+  assert.ok(ready==="held"?remaining>8000&&remaining<=9000:remaining<=8000,"Lease must remain bounded below socket/call timeouts");
   events.push(ready,release);
  }});
 }

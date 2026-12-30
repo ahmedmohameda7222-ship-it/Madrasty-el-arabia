@@ -53,3 +53,28 @@ test("malformed fixture target cannot arm injection or verify an unobserved writ
   gate.observeStatus({...exact,status:200});
   assert.throws(()=>gate.verifyCompleted(),/Expected one/);
 });
+
+test("bulk held raster and duplicate-touch lease remains under actual 10s socket timeout and preserves one exact retry",async()=>{
+ const events=[],identity={keySha256:"a".repeat(64),bodySha256:"b".repeat(64)};
+ const bulk={work,student:pupil,revision:1};
+ const gate=createGradeSaveRetryGate({bulk,readTarget:async()=>work+"/"+pupil,expectedPupil:()=>pupil,
+  hold:async(_work,deadline)=>{
+   const remaining=deadline-performance.now();
+   assert.ok(remaining>8000&&remaining<=9000,"First bulk lease must leave transport headroom");
+   events.push("held");
+  },
+  retry:async(_work,deadline)=>{assert.ok(deadline-performance.now()<=8000);events.push("retried");},
+  beforeResult:async()=>events.push("authorized-provider"),
+ });
+ const command={method:"POST",url:"/api/v1/academics/homework/"+work+"/grades/bulk"};
+ const body={rows:[{studentId:pupil,revision:1,score:7}]};
+ gate.validate(body);gate.observeIdentity(identity);
+ await assert.rejects(gate.beforeForward(command),/rejected before forwarding/);
+ gate.validate(body);gate.observeIdentity(identity);
+ await gate.beforeForward(command);
+ gate.observeStatus({...command,status:200});
+ await gate.beforeDelivery({...command,status:200});
+ gate.observeDelivery({...command,status:200},"forwarded");
+ gate.verifyCompleted();
+ assert.deepEqual(events,["held","retried","authorized-provider"]);
+});
