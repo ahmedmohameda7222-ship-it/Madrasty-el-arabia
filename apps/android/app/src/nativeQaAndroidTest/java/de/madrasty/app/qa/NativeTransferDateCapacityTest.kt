@@ -125,6 +125,9 @@ class NativeTransferDateCapacityTest {
             edit("Datum (JJJJ-MM-TT)",item.getString("day"))
             tap(action("Liste öffnen"))
             tap(action("Versetzen"))
+            // Existing profile source must not open an unrelated placement-discard dialog.
+            field("Grund").assertIsDisplayed()
+            compose.onNodeWithText("Ungespeicherte Änderungen verwerfen?",substring=false).assertDoesNotExist()
             edit("Grund","QA approved dated transfer")
             val early=item.getString("early")
             val late=item.getString("late")
