@@ -183,3 +183,45 @@ test("Admin sees attendance rows only after approval, not while the sheet is ope
     ready.rows.find((entry:{studentId:string})=>entry.studentId===ids.ahmed)?.status);
  }finally{await school.close();}
 });
+
+test("W20 exact authorized day separates scheduled, cancelled, and unscheduled lessons from attendance approval",async()=>{
+ const school=schoolFixtures();
+ try{
+  await school.seed();
+  const admin=await school.bearer("admin","admin"),teacher=await school.bearer("teacher","teacher"),guardian=await school.bearer("guardian-ar","guardian");
+  const {apple,berry,year,offering,room,command}=await setUpCalendar(school,admin);
+  const day=clock.day,route=`/school/oversight?date=${day}`;
+  function scoped(result:any,roomId:string){assert.equal(result.date,day);const row=result.classes.find((candidate:{classId:string})=>candidate.classId===roomId);assert.ok(row);assert.equal(row.yearId,year.id);return row;}
+  async function overview(){return (await fixtureApi(school,route,{token:admin,persona:"admin"})).payload.data;}
+  let row=scoped(await overview(),apple.id);
+  assert.deepEqual([row.lessonSchedule,row.lessonCount,row.attendanceFollowUp],["none_scheduled",0,"not_started"]);
+  const draft={assignmentId:offering.id,roomId:room.id,weekday:clock.weekday,start:600,end:660,from:clock.startsOn,untilExclusive:clock.endsExclusive};
+  const preview=(await fixtureApi(school,"/school/timetable/preview",{token:admin,persona:"admin",method:"POST",body:{yearId:year.id,slots:[draft,{...draft,start:720,end:780}]}})).payload.data;
+  assert.equal(preview.canSave,true);
+  const slots=await command("/school/timetable","w20-two-real-lessons",{yearId:year.id,yearRevision:preview.yearRevision,slots:preview.entries.map((entry:{slot:unknown})=>entry.slot)});
+  assert.equal(slots.ids.length,2);
+  row=scoped(await overview(),apple.id);
+  assert.deepEqual([row.lessonSchedule,row.lessonCount,row.attendanceFollowUp],["scheduled",2,"not_started"]);
+  const opened=(await fixtureApi(school,`/attendance/classes/${apple.id}/days/${day}/open`,{token:teacher,persona:"teacher",method:"POST",key:randomUUID(),body:{},status:[200,201]})).payload.data;
+  row=scoped(await overview(),apple.id);
+  assert.deepEqual([row.lessonSchedule,row.lessonCount,row.attendanceFollowUp],["scheduled",2,"awaiting_approval"]);
+  assert.equal(row.unmarkedCount,null);
+  await command(`/school/timetable/${slots.ids[0]}`,"w20-single-cancel",{revision:1,date:day,scope:"single",cancel:true},"PATCH");
+  row=scoped(await overview(),apple.id);
+  assert.deepEqual([row.lessonSchedule,row.lessonCount,row.attendanceFollowUp],["scheduled",1,"awaiting_approval"]);
+  await command(`/school/timetable/${slots.ids[1]}`,"w20-second-cancel",{revision:1,date:day,scope:"single",cancel:true},"PATCH");
+  row=scoped(await overview(),apple.id);
+  assert.deepEqual([row.lessonSchedule,row.lessonCount,row.attendanceFollowUp],["none_scheduled",0,"awaiting_approval"]);
+  assert.equal(row.unmarkedCount,null);
+  await fixtureApi(school,`/attendance/sheets/${opened.id}/mark-present`,{token:teacher,persona:"teacher",method:"POST",key:randomUUID(),body:{rows:opened.rows.map((r:{id:string;revision:number})=>({rowId:r.id,revision:r.revision}))},status:200});
+  const ready=(await fixtureApi(school,`/attendance/classes/${apple.id}/days/${day}`,{token:teacher,persona:"teacher"})).payload.data;
+  await fixtureApi(school,`/attendance/sheets/${opened.id}/approve`,{token:teacher,persona:"teacher",method:"POST",key:randomUUID(),body:{approvalRevision:ready.approvalRevision,expectedRows:ready.rows.map((r:{id:string;revision:number})=>({rowId:r.id,revision:r.revision}))},status:200});
+  row=scoped(await overview(),apple.id);
+  assert.deepEqual([row.lessonSchedule,row.lessonCount,row.attendanceFollowUp,row.unmarkedCount],["none_scheduled",0,"approved",0]);
+  await fixtureApi(school,`/school/years/${year.id}/days/${day}`,{token:admin,persona:"admin",method:"PUT",key:randomUUID(),body:{classId:berry.id,teaching:false,reason:"QA calendar closure",revision:0},status:[200,201]});
+  row=scoped(await overview(),berry.id);
+  assert.deepEqual([row.lessonSchedule,row.lessonCount,row.attendanceFollowUp],["calendar_closed",null,"calendar_closed"]);
+  await fixtureApi(school,route,{token:teacher,persona:"teacher",status:403});
+  await fixtureApi(school,route,{token:guardian,persona:"guardian",status:403});
+ }finally{await school.close();}
+});

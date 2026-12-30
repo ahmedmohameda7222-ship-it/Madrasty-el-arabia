@@ -382,6 +382,15 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                                 PolishGroup{
                                     val daily=followUpByClass[id]?.takeIf{it.optString("yearId")==room.optString("yearId")}
                                     val status=daily?.optString("attendanceFollowUp")
+                                    val lessonSchedule=daily?.text("lessonSchedule")
+                                    val rawLessonCount=daily?.opt("lessonCount") as? Number
+                                    val lessonCount=rawLessonCount?.toDouble()?.takeIf{it>=0&&it<=Int.MAX_VALUE&&it==it.toInt().toDouble()}?.toInt()
+                                    val lessonLabel=when{
+                                        lessonSchedule=="scheduled"&&lessonCount!=null&&lessonCount>0->fm("Unterrichtsstunden laut Stundenplan","الحصص في الجدول اليوم")+": "+NumberFormat.getIntegerInstance(locale).format(lessonCount)
+                                        lessonSchedule=="none_scheduled"&&lessonCount==0->fm("Keine Stunde im Stundenplan für diesen Tag; Anwesenheit separat prüfen.","لا توجد حصص مجدولة في جدول اليوم؛ راجع حالة الحضور بشكل مستقل.")
+                                        lessonSchedule=="calendar_closed"&&lessonCount==null->fm("Laut Kalender unterrichtsfrei.","لا يوجد تدريس وفق التقويم.")
+                                        else->fm("Stundenplanstatus nicht zur Prüfung verfügbar.","حالة جدول الحصص غير متاحة للتحقق.")
+                                    }
                                     Column(Modifier.fillMaxWidth().heightIn(min=88.dp).focusRequester(restoreClassFocus)
                                         .clickable(enabled=currentClasses,role=Role.Button,onClick={
                                             if(currentClasses){browse.offset=classListScroll.value;browse.ready=false;browse.returnClass=id;reviewClass=null;classroom=id;student=null}
@@ -404,6 +413,7 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                                             else->null
                                         }
                                         if(statusLabel!=null&&oversightData!=null)Text(isolate(formatSchoolDate(oversightData.getString("date"),locale))+" · "+statusLabel,style=MaterialTheme.typography.bodyMedium)
+                                        if(daily!=null&&oversight.current&&oversightData!=null)Text((if(statusLabel==null)isolate(formatSchoolDate(oversightData.getString("date"),locale))+" · " else "")+lessonLabel,style=MaterialTheme.typography.bodySmall)
                                     }
                                     if((status=="awaiting_approval"||status=="not_started")&&oversightData!=null)TextButton(enabled=currentClasses&&oversight.current,onClick={
                                         browse.date=oversightData.getString("date");browse.offset=classListScroll.value;browse.ready=false;browse.returnClass=id;reviewClass=id;classroom=id;student=null
