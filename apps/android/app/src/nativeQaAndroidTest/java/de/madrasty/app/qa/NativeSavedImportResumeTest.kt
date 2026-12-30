@@ -37,7 +37,8 @@ class NativeSavedImportResumeTest {
     private fun capture(stage:String,prefix:String="admin-de-saved-import-"){
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
-        val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val bitmap=if(prefix=="admin-de-import-diagnostics-")captureStableAppOwnedRaster(instrumentation,context.packageName,"w13-$stage")
+            else requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.MediaColumns.DISPLAY_NAME,"$prefix$stage.png")
@@ -88,11 +89,43 @@ class NativeSavedImportResumeTest {
             try{authority("$job/receipt");fail("A diagnostic export must not commit an import")}
             catch(problem:de.madrasty.app.identity.HttpFailure){assertEquals(409,problem.status)}
         }
-        fun shellBytes(command:String):ByteArray=
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use{it.readBytes()}
-        fun exactFile(path:String,nonempty:Boolean=false)=shellBytes(
-            "if [ "+(if(nonempty)"-s" else "-f")+" '$path' ]; then printf present; fi"
-        ).toString(Charsets.UTF_8)=="present"
+        fun shellBytes(command:String):ByteArray{
+            // The synthetic Downloads path contains no shell metacharacters.
+            // Direct stat/cat/rm arguments avoid compound-shell/quote ambiguity.
+            // A broken UiAutomation shell pipe cannot hold this fixture forever.
+            val descriptor=java.util.concurrent.atomic.AtomicReference<android.os.ParcelFileDescriptor?>()
+            val worker=java.util.concurrent.Executors.newSingleThreadExecutor{task->Thread(task,"native-w13-shell").apply{isDaemon=true}}
+            val result=worker.submit<ByteArray>{
+                val fd=instrumentation.uiAutomation.executeShellCommand(command)
+                descriptor.set(fd)
+                try{
+                    android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use{input->
+                        val output=java.io.ByteArrayOutputStream()
+                        val buffer=ByteArray(512)
+                        while(true){
+                            val n=input.read(buffer);if(n<0)break
+                            check(output.size()+n<=4096){"Unexpected oversized synthetic SAF file"}
+                            output.write(buffer,0,n)
+                        }
+                        output.toByteArray()
+                    }
+                }finally{descriptor.set(null)}
+            }
+            return try{result.get(6,java.util.concurrent.TimeUnit.SECONDS)}
+            catch(problem:java.util.concurrent.TimeoutException){
+                android.util.Log.e("MadrastyNativeQA","Native W13 bounded shell probe timeout")
+                runCatching{descriptor.getAndSet(null)?.close()};result.cancel(true)
+                throw AssertionError("Bounded exact synthetic SAF file probe timed out",problem)
+            }finally{worker.shutdownNow()}
+        }
+        fun safeFile(path:String):String{
+            check(path.matches(Regex("/(?:storage/emulated/0|sdcard)/Download/[A-Za-z0-9._-]+")))
+            return path
+        }
+        fun exactFile(path:String,nonempty:Boolean=false):Boolean{
+            val size=shellBytes("stat -c %s "+safeFile(path)).toString(Charsets.UTF_8).trim().toLongOrNull()?:return false
+            return if(nonempty)size>0 else size>=0
+        }
         fun sha256(bytes:ByteArray)=java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){byte->"%02x".format(byte.toInt() and 0xff)}
         fun readExactOutput(expected:ByteArray):ByteArray{
             // Bounded wait for the real, exact synthetic Downloads file; do not
@@ -105,7 +138,7 @@ class NativeSavedImportResumeTest {
                     " noExtension="+exactFile(outputPath.removeSuffix(".csv"))+" defaultPresent="+exactFile("$downloadsPath/import-diagnostics.csv"))
             }
             assertTrue("Actual SAF save must materialize the exact chosen Downloads file",present)
-            val bytes=shellBytes("cat '$outputPath'")
+            val bytes=shellBytes("cat "+safeFile(outputPath))
             if(!bytes.contentEquals(expected)){
                 val observed=bytes.toString(Charsets.UTF_8)
                 android.util.Log.e("MadrastyNativeQA","Native W13 exact-output present=true length="+bytes.size+" expectedLength="+expected.size+
@@ -199,6 +232,7 @@ class NativeSavedImportResumeTest {
             shown(label("Prüfen Sie Dateityp, Größe und erforderliche Zeilen. · Schülername"))
             val commit=label("Zeilen übernehmen") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
             shown(commit).assertIsNotEnabled()
+            android.util.Log.e("MadrastyNativeQA","Native W13 stage=review-raster")
             capture("review","admin-de-import-diagnostics-")
             tap(click("Fehlerbericht herunterladen"))
             // Exercise the real Android Storage Access Framework chooser.
@@ -225,12 +259,14 @@ class NativeSavedImportResumeTest {
             val args=android.os.Bundle().apply{putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,outputName)}
             assertTrue(name.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,args))
             systemFind("exact renamed document filename"){node->fileNameEditor(node)&&node.text?.toString()==outputName}
+            android.util.Log.e("MadrastyNativeQA","Native W13 stage=filename-confirmed")
             val save=systemFind("Save document"){node->node.isEnabled&&
                 node.text?.toString()?.trim()?.lowercase() in setOf("save","speichern","حفظ")}
             systemClick(save)
             shown(label("Fehlerbericht gespeichert"))
             val expected="Row,Reason,Field\r\n2,formula,childKey\r\n2,invalid_value,childName"
             val expectedBytes=expected.toByteArray(Charsets.UTF_8)
+            android.util.Log.e("MadrastyNativeQA","Native W13 stage=exact-file-read")
             val bytes=readExactOutput(expectedBytes)
             assertArrayEquals(expectedBytes,bytes)
             val text=bytes.toString(Charsets.UTF_8)
@@ -244,7 +280,7 @@ class NativeSavedImportResumeTest {
             capture("saved","admin-de-import-diagnostics-")
         }finally{
             // Only the exact unique synthetic output from this test is removed.
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("rm -f '$outputPath'")).use{it.readBytes()}
+            shellBytes("rm -f "+safeFile(outputPath))
             if(model.session!=null){
                 instrumentation.runOnMainSync{model.signOut(false)}
                 compose.waitUntil(45_000){!model.pending}

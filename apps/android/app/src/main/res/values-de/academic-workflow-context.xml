@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="homework_no_assignment">Ihnen ist noch kein Fach zur Hausaufgabenerfassung oder Benotung zugewiesen. Wenden Sie sich an die Schulverwaltung.</string>
+    <string name="homework_no_class_entries">Für diese Klasse sind noch keine Hausaufgaben eingetragen.</string>
     <string name="homework_due_passed">Abgabetermin vorbei</string>
     <string name="homework_due_today">Heute fällig</string>
     <string name="homework_due_upcoming">Bevorstehender Abgabetermin</string>

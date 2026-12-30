@@ -9,6 +9,9 @@ import {invoiceDetail,invoicePreview,invoiceBatch,payerProfile} from "../../pack
 import {enrollmentStop} from "../../packages/contracts/src/finance/stops";
 
 test.use({serviceWorkers:"block",viewport:{width:390,height:844}});
+// Both locale journeys intentionally share the same signed synthetic family.
+// Preserve the first locale’s exact completed pause and current-month invoices.
+test.describe.configure({mode:"serial"});
 for(const locale of ["de","ar"] as const)test(`W28 ${locale} guardian pause confirms exact period then follows actual school decision and fee effect`,async({page,context})=>{
  test.setTimeout(120_000);
  const school=schoolFixtures();
@@ -33,13 +36,24 @@ for(const locale of ["de","ar"] as const)test(`W28 ${locale} guardian pause conf
    const choice=payer.choices.find(row=>row.displayName==="سلمى عبد الرحمن محمد");expect(choice).toBeTruthy();
    if(!payer.designations.some(row=>row.guardianId===choice!.id&&row.effectiveFromMonth<=clock.month))await send(payerPath,{guardianId:choice!.id,effectiveFromMonth:clock.month,revision:payer.revision},"PUT");
   }
-  const issue=async(period:string,student=target)=>{
+  const issue=async(period:string,student=target,expected:"ready"|"existing"="ready")=>{
    const preview=invoicePreview.parse(await send("/finance/invoice-previews",{kind:"monthly",period,classId:apple.id,studentIds:[student]}));
-   expect(preview.rows.map(row=>row.outcome)).toEqual(["ready"]);
+   expect(preview.period).toBe(period);expect(preview.rows).toHaveLength(1);
+   const row=preview.rows[0];expect(row.studentId).toBe(student);expect(row.outcome).toBe(expected);
+   if(expected==="existing"){
+    // The Arabic journey must resolve the two previously issued current
+    // invoices through their authoritative identity, never issue a duplicate.
+    expect(row.existingId).toBeTruthy();
+    const existing=invoiceDetail.parse((await fixtureApi(school,`/finance/invoices/${row.existingId}`,auth)).payload.data);
+    expect(existing).toMatchObject({id:row.existingId,studentId:student,period,kind:"monthly",state:"unpaid",balanceMinor:3200});
+    return existing.id;
+   }
+   expect(row.existingId).toBeNull();
    const batch=invoiceBatch.parse(await send("/finance/invoice-batches",{previewId:preview.previewId,revision:preview.revision}));
-   expect(batch.issuedIds).toHaveLength(1);return batch.issuedIds[0];
+   expect(batch.issuedIds).toHaveLength(1);expect(batch.existingIds).toEqual([]);return batch.issuedIds[0];
   };
-  const currentId=await issue(clock.month),futureId=await issue(clock.nextMonth),siblingId=await issue(clock.month,sibling);
+  const expectedCurrent=locale==="de"?"ready":"existing";
+  const currentId=await issue(clock.month,target,expectedCurrent),futureId=await issue(clock.nextMonth),siblingId=await issue(clock.month,sibling,expectedCurrent);
   const invoice=async(id:string)=>invoiceDetail.parse((await fixtureApi(school,`/finance/invoices/${id}`,auth)).payload.data);
   const current=await invoice(currentId),future=await invoice(futureId),siblingInvoice=await invoice(siblingId);
   for(const row of [current,future,siblingInvoice])expect(row).toMatchObject({state:"unpaid",balanceMinor:3200});
@@ -49,11 +63,14 @@ for(const locale of ["de","ar"] as const)test(`W28 ${locale} guardian pause conf
   const stopped=async(student:string,owner=guardianAuth)=>(await fixtureApi(school,`/enrollment-stops?limit=25&studentId=${student}`,owner)).payload.data;
   const enrollments=async(student:string)=>(await fixtureApi(school,`/school/students/${student}/enrollments`,auth)).payload.data;
   const original=await Promise.all([enrollments(target),enrollments(sibling)]);
-  expect(await stopped(target)).toEqual([]);expect(await stopped(sibling)).toEqual([]);
+  expect(await stopped(target)).toEqual([]);
+  const siblingStops=enrollmentStop.array().parse(await stopped(sibling));
+  if(locale==="de")expect(siblingStops).toEqual([]);
+  else {expect(siblingStops).toHaveLength(1);expect(siblingStops[0]).toMatchObject({studentId:sibling,lastAttendanceMonth:clock.month,startMonth:clock.nextMonth,state:"approved"});}
   for(const [duration,lastAttendanceMonth] of [["indefinite",clock.month],["one_month",clock.nextMonth]] as const){
    const refused=await fixtureApi(school,"/enrollment-stops",{...guardianAuth,method:"POST",key:randomUUID(),status:422,body:{studentId:target,lastAttendanceMonth,duration,reason:"Synthetic unsupported pause"}});
    expect(refused.response.status).toBe(422);
-   expect(await stopped(target)).toEqual([]);expect(await stopped(sibling)).toEqual([]);
+   expect(await stopped(target)).toEqual([]);expect(await stopped(sibling)).toEqual(siblingStops);
    expect((await fixtureApi(school,`/enrollment-stops?limit=25&studentId=${target}`,auth)).payload.data).toEqual([]);
    expect(await Promise.all([invoice(currentId),invoice(futureId),invoice(siblingId)])).toEqual([current,future,siblingInvoice]);
    expect(await Promise.all([enrollments(target),enrollments(sibling)])).toEqual(original);
@@ -79,7 +96,7 @@ for(const locale of ["de","ar"] as const)test(`W28 ${locale} guardian pause conf
   await expect(form.getByRole("status")).toContainText(locale==="de"?"Erfasst":"تم تسجيل التوقف");
   expect(await invoice(currentId)).toMatchObject({revision:current.revision,balanceMinor:current.balanceMinor,state:current.state});
   expect(await invoice(futureId)).toMatchObject({state:"cancelled",balanceMinor:0});
-  expect(await invoice(siblingId)).toEqual(siblingInvoice);expect(await enrollments(sibling)).toEqual(original[1]);
+  expect(await invoice(siblingId)).toEqual(siblingInvoice);expect(await enrollments(sibling)).toEqual(original[1]);expect(await stopped(sibling)).toEqual(siblingStops);
   const own=enrollmentStop.parse((await fixtureApi(school,`/enrollment-stops/${receipt.id}`,{token:guardian,persona:"guardian"})).payload.data);expect(own.id).toBe(receipt.id);
   const staff=enrollmentStop.parse((await fixtureApi(school,`/enrollment-stops/${receipt.id}`,auth)).payload.data);expect(staff.state).toBe(receipt.state);
   const another=await school.bearer("guardian-other","guardian");await fixtureApi(school,`/enrollment-stops/${receipt.id}`,{token:another,persona:"guardian",status:404});

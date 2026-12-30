@@ -1459,7 +1459,7 @@ def web_ungrouped_guardian_directory_checks():
 
 def web_relationship_picker_checks():
     a=(ROOT/'apps/web/src/features/school/Families.tsx').read_text()
-    back=a[a.index('const back=()=>go('):a.index('const pickerHref=')]
+    back=a[a.index('const back=()=>{'):a.index('const pickerHref=')]
     return {
       'actual relationship picker is scoped to the known student, not counted as ungrouped, and retains exact authorized guardian and source launcher across Back': all(x in a for x in ['relationshipBrowse','browse={forStudent?relationshipBrowse:ungroupedGuardianBrowse}','pickerContext={forStudent}','restoringPickerOpener','openGuardianPicker','mode==="guardians"&&!legacy']) and all(x in back for x in ['mode==="guardians"&&forStudent&&!(guardian&&returnStudent)','{view:"guardians",forStudent,fromFamily}','{view:"students",student:forStudent,fromFamily}','directoryBackTarget({mode,legacy,guardian,group,fromFamily,returnStudent})']),
     }
@@ -1520,7 +1520,7 @@ def native_family_group_directory_checks():
     a=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/school/FamiliesScreen.kt').read_text()
     root=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt').read_text()
     return {
-     'actual Android families mode lists authorized groups with its own search/page context and never performs a Student class/status read': all(x in a for x in ['mode=="families")NativeFamilyDirectory','familiesBrowse?:localFamilyBrowse','NativeDirectoryMode.Families','return listPage(model,"/school/$endpoint','browse.status.takeIf{students}','if(!students)return@LaunchedEffect','row.getInt("childCount")','row.getInt("guardianCount")']) and 'familiesDirectory=remember(session.actor){NativeStudentBrowse()}' in root,
+     'actual Android families mode lists authorized groups with its own search/page context and never performs a Student class/status read': all(x in a for x in ['mode=="families")NativeFamilyDirectory','familiesBrowse?:localFamilyBrowse','NativeDirectoryMode.Families','return listPage(model,"/school/$endpoint','browse.status.takeIf{students}','if(!students)return@LaunchedEffect','row.getInt("childCount")','row.getInt("guardianCount")']) and all(x in root for x in ['remember(session.actor,rights.students){StudentsRootBrowse()}','val families=NativeStudentBrowse()','val familiesDirectory=studentsRootBrowse.families']),
      'actual Android family group rows and authorized legacy directory launcher use known hierarchy and preserve group Back through same-confirmed scope': all(x in a for x in ['group=row.getString("id")','NativeStudentAnchor(request,id,depth','currentRequest==request','rootScroll.scrollTo(saved.scroll.coerceAtMost','SchoolAvatar(name)','groupCount','mode="guardians";forStudent=null','page.data.isEmpty()']),
     }
 
@@ -1528,7 +1528,7 @@ def native_ungrouped_guardian_directory_checks():
     a=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/school/FamiliesScreen.kt').read_text()
     root=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt').read_text()
     return {
-     'actual Android ungrouped guard uses only existing guardians endpoint plus ungrouped predicate, independent authorized state and linked-account rows': all(x in a for x in ['mode=="guardians"&&forStudent==null)NativeUngroupedDirectory','NativeDirectoryMode.Ungrouped','ungroupedBrowse','"&ungrouped=true"','row.optBoolean("linkedAccount")','if(!students)return@LaunchedEffect','browse.anchor=NativeStudentAnchor(request,id,depth']) and 'ungroupedDirectory=remember(session.actor){NativeStudentBrowse()}' in root,
+     'actual Android ungrouped guard uses only existing guardians endpoint plus ungrouped predicate, independent authorized state and linked-account rows': all(x in a for x in ['mode=="guardians"&&forStudent==null)NativeUngroupedDirectory','NativeDirectoryMode.Ungrouped','ungroupedBrowse','"&ungrouped=true"','row.optBoolean("linkedAccount")','if(!students)return@LaunchedEffect','browse.anchor=NativeStudentAnchor(request,id,depth']) and all(x in root for x in ['remember(session.actor,rights.students){StudentsRootBrowse()}','val ungrouped=NativeStudentBrowse()','val ungroupedDirectory=studentsRootBrowse.ungrouped']),
      'ungrouped Back restores the actual family launcher through same authorized group browse snapshot without counting it as a family record': all(x in a for x in ['legacyFromDirectory','familyLauncherFocus','FamilyLegacyOpener','onLegacyOpenerReady','anchor?.keyboard','saved.opener==FamilyLegacyOpener','confirmedBrowse','legacyLauncher.requestFocus()']),
     }
 

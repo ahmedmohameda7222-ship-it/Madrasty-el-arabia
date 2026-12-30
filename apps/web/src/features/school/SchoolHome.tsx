@@ -191,9 +191,9 @@ function GuardianHome({locale}:{locale:Locale}){
       <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
         titleContent={<GuardianChildMenu locale={locale} choices={rows??[]} selected={child} onSelect={choose} enabled={!readOnly}/>}
         action={{href:`${base}/children?child=${encodeURIComponent(child.id)}`,label:text.profile,disabled:readOnly}}/>
-      <section className="guardian-home-day auth-card" data-guardian-home-actions>
+      <section className="guardian-home-day auth-card" data-guardian-home-actions data-home-summary>
         <h2>{locale==="ar"?"إجراءات سريعة":"Schnellzugriff"}</h2>
-        <div data-home-summary aria-live="polite">
+        <div aria-live="polite">
           {summary?.state==="ready"&&hints?<><p data-home-summary-part="attendance">{t.attendance} · <bdi>{formatSchoolDate(summary.schoolDate,locale)}</bdi>: <strong>{hints.attendance}</strong></p><ConfirmedAt locale={locale} value={summary.checkedAt}/></>:<p role="status">{t.summaryUnavailable}</p>}
         </div>
         <ul className="group-list">{([

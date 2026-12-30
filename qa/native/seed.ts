@@ -26,6 +26,7 @@ import {createW01AttendanceRoster} from "../fixtures/w01-attendance-roster";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
 import {evaluationEntry} from "../../packages/contracts/src/academics/evaluations";
+import {curriculumOffering} from "../../packages/contracts/src/academics/curriculum";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
 import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
 import {invoiceDetail,invoicePreview,invoiceBatch} from "../../packages/contracts/src/finance/invoices";
@@ -60,6 +61,17 @@ try{
   const ids=await school.seed();
   for(const name of ["ahmed","omar","other","revoked","admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"]){
     assert.match(ids[name]??"",/^[0-9a-f-]{36}$/);
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW36TeacherHomeworkStates"){
+    const {offering}=await setUpCalendar(school,await school.bearer("admin","admin"));
+    const teacher=await school.bearer("teacher","teacher"),other=await school.bearer("teacher-other","teacher");
+    const options=async(token:string)=>curriculumOffering.array().parse((await fixtureApi(school,"/academics/offerings",{token,persona:"teacher"})).payload.data).filter(row=>row.canPlan||row.canGrade);
+    assert.ok((await options(teacher)).some(row=>row.id===offering.offeringId&&row.canPlan));
+    assert.deepEqual(await options(other),[]);
+    assert.deepEqual(homeworkEntry.array().parse((await fixtureApi(school,"/academics/homework?limit=25&offeringId="+offering.offeringId,{token:teacher,persona:"teacher"})).payload.data),[]);
+    await writeFile(output,JSON.stringify({emails:{teacher:fixtureEmail(school.run,"teacher"),"teacher-other":fixtureEmail(school.run,"teacher-other")},password:school.password,w36Homework:{offeringId:offering.offeringId}}),{flag:"wx",mode:0o600});
+    console.log("Verified signed assigned Teacher empty homework and distinct Teacher without eligible offering.");
+    return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW01AttendanceRosterThirty"){
     const {classroom, day, path, sheet, late, absent}=await createW01AttendanceRoster(school,schoolClock.day);
@@ -238,7 +250,7 @@ try{
     assert.deepEqual(target.assignmentToday,{asOf:schoolClock.day,state:"missing"});
     await calendarCommand(`/school/assignments/${offering.id}/substitutes`,"w15-native-future-cover",{staffId:substitute.id,from:schoolClock.holiday,untilExclusive:schoolClock.endsExclusive,revision:offering.revision,capabilities:["academics.plan"]});
     assert.deepEqual((await read()).find(row=>row.id===substitute.id)?.assignmentToday,{asOf:schoolClock.day,state:"missing"});
-    await writeFile(output,JSON.stringify({emails,password:school.password,w15:{target,primary,classId:apple.id,day:schoolClock.day,tomorrow:schoolClock.holiday}}),{flag:"wx",mode:0o600});
+    await writeFile(output,JSON.stringify({emails:{...emails,substitute:fixtureEmail(school.run,"substitute")},password:school.password,w15:{target,primary,classId:apple.id,day:schoolClock.day,tomorrow:schoolClock.holiday}}),{flag:"wx",mode:0o600});
     console.log("W15 signed future substitute exists but today has no assignment.");return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW04InvitationRecovery"){

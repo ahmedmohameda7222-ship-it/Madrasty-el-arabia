@@ -75,6 +75,7 @@ import de.madrasty.app.school.timetableDate
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.Notice
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.GuardianChildPicker
@@ -238,7 +239,7 @@ private fun StaffHomework(model:IdentityViewModel,language:String,initial:String
             }
         }
         if(current&&(active==null&&selected!=null||initialCreate&&!createConsumed&&active?.optBoolean("canPlan")!=true))AsyncSurface<Nothing>(AsyncState.Forbidden()){}
-        else if(current&&options.isEmpty()&&initial==null)AsyncSurface<Nothing>(AsyncState.Empty()){}
+        else if(current&&options.isEmpty()&&initial==null)Notice(stringResource(R.string.homework_no_assignment))
     }
     val offer=active?:retained?.takeIf{gate?.dirty==true||gate?.pending==true}
     if(offer!=null||selected==null&&initial!=null)key(offer?.getString("id")){
@@ -335,7 +336,10 @@ private fun HomeworkList(
             })
     if(rows.isNotEmpty()&&!homeworkCurrent)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     AsyncSurface(history.state,SkeletonShape.Records){page->
-        if(page.data.isEmpty()&&homeworkCurrent)AsyncSurface<Nothing>(AsyncState.Empty()){}
+        if(page.data.isEmpty()&&homeworkCurrent){
+            if(actor?.persona==Persona.Teacher&&offeringId!=null)Notice(stringResource(R.string.homework_no_class_entries))
+            else AsyncSurface<Nothing>(AsyncState.Empty()){}
+        }
         fun open(item:JSONObject){
             if(!homeworkCurrent)return
             val key=item.getString("id");origin=HomeworkOrigin(key,scroll.value);expectedOffering=offeringId;work=key;saved=null

@@ -1214,12 +1214,13 @@ const observeHomeworkEmpty=homeworkEmpty?({method,url,status})=>{
   assert.ok(homeworkEmptyReads.length<12,"Unexpected repetitive Homework requests");
   homeworkEmptyReads.push(status);
 }:undefined;
+const homeworkTeacherStates=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.ownerTeacherHomeworkStates;
 const homeworkDisclosure=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.homeworkDisclosure;
 const invoiceHistoryDisclosure=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.invoiceHistoryDisclosure;
 let disclosureWatch=false,disclosureWrites=0,invoiceHistoryBinding;
 const statementObservations=[];
-const observeReadOnlyDisclosure=(homeworkEmpty||homeworkDisclosure||invoiceHistoryDisclosure)?({method,url})=>{
-  const prefix=(homeworkDisclosure||homeworkEmpty)?"/api/v1/academics/":"/api/v1/finance/";
+const observeReadOnlyDisclosure=(homeworkEmpty||homeworkDisclosure||homeworkTeacherStates||invoiceHistoryDisclosure)?({method,url})=>{
+  const prefix=(homeworkDisclosure||homeworkEmpty||homeworkTeacherStates)?"/api/v1/academics/":"/api/v1/finance/";
   if(disclosureWatch&&url.startsWith(prefix)&&!["GET","HEAD","OPTIONS"].includes(method)){
     disclosureWrites++;
     throw Error("Real disclosure cannot dispatch a domain write");
@@ -1843,7 +1844,7 @@ try{
       assert.match(homeworkEmptyChild??"",/^[a-f0-9-]{36}$/);
     }
     directoryWatch=directoryEmptyExact;
-    disclosureWatch=homeworkEmpty||homeworkDisclosure||invoiceHistoryDisclosure;
+    disclosureWatch=homeworkEmpty||homeworkDisclosure||homeworkTeacherStates||invoiceHistoryDisclosure;
     calendarWatch=calendarInline||calendarDayAction;
     let raw,workQueueKpiTraffic;
     if(workQueueKpi||workQueueRaster){
@@ -1948,7 +1949,7 @@ try{
         assert.equal(disclosureWrites,0,"Authorized Homework true zero attempted a write");
         console.log("Verified real localized Native Guardian Homework true zero and no academics writes.");
       }
-      if(homeworkDisclosure||invoiceHistoryDisclosure)assert.equal(disclosureWrites,0,"Scoped read-only disclosure triggered a domain write");
+      if(homeworkDisclosure||homeworkTeacherStates||invoiceHistoryDisclosure)assert.equal(disclosureWrites,0,"Scoped read-only disclosure triggered a domain write");
       if(invoiceHistoryDisclosure){
         assert.deepEqual(statementObservations,Array.from({length:3},()=>({status:200,exact:true})));
         console.log("Verified three exact signed Native invoice-history opens and no finance write.");
@@ -2403,7 +2404,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeProfileColdLoadTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeStaffFieldPurposeTest|NativeGuardianPauseTest|NativePayerScopeClipboardTest|NativeScheduleReportOwnerTest|NativeMonthlyBatchOwnerTest|NativeLessonSummaryOwnerTest|NativeTransferDateCapacityTest|NativeAttendanceRosterThirtyTest|NativeAssessmentPublicationOwnerTest|NativeProfileRoleGroupsTest|NativeStaffAssignmentDayTest|NativeGuardianInvitationRecoveryTest|NativeCommsOwnerTest|NativeInvitationGuideOwnerTest|NativeChildHomeSummaryTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeProfileColdLoadTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeStaffFieldPurposeTest|NativeGuardianPauseTest|NativePayerScopeClipboardTest|NativeScheduleReportOwnerTest|NativeMonthlyBatchOwnerTest|NativeLessonSummaryOwnerTest|NativeTransferDateCapacityTest|NativeAttendanceRosterThirtyTest|NativeAssessmentPublicationOwnerTest|NativeProfileRoleGroupsTest|NativeStaffAssignmentDayTest|NativeGuardianInvitationRecoveryTest|NativeCommsOwnerTest|NativeInvitationGuideOwnerTest|NativeChildHomeSummaryTest|NativeHomeworkTeacherStatesTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(customInvoiceReviewEdit){
         console.error("Native revised invoice transport: "+JSON.stringify({
@@ -2660,6 +2661,7 @@ try{
         [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned","consent-label-checked","consent-glyph-unchecked"]],
         [optionalNativeJourneys.gradeNumeric]: ["teacher-de-gradebook-numeric-",["recorded-zero","ungraded"]],
         [optionalNativeJourneys.attendanceNumeric]: ["guardian-de-attendance-numeric-",["unknown","confirmed"]],
+        [optionalNativeJourneys.ownerTeacherHomeworkStates]: ["teacher-w36-homework-",["de-assigned","de-unassigned","de-denied","ar-assigned","ar-unassigned","ar-denied"]],
         [optionalNativeJourneys.ownerAttendanceThirty]: ["teacher-de-w01-attendance-",["conflict","bulk-review","approved"]],
         [optionalNativeJourneys.nativeAttendanceSaveRetry]: ["teacher-de-attendance-save-retry-",["held","queued","committed-held","confirmed"]],
         [optionalNativeJourneys.financeNumeric]: ["finance-de-numeric-",["confirmed-zero","signed-cashbook"]],

@@ -26,6 +26,7 @@ export const optionalNativeJourneys=Object.freeze({
   ownerMediaRetry:"nativeW30UploadAndSendRetryRecipientPlayback",
   g5Preflight:"nativeDenseGradebookTrace",
   ownerAttendanceThirty:"nativeW01AttendanceRosterThirty",
+  ownerTeacherHomeworkStates:"nativeW36TeacherHomeworkStates",
   bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
   adminPositiveKpiRaster:"uiT0806NativeAdminPositiveTotalsHaveDecorativeRasterAndExactSemantics",
   adminWorkQueueKpi:"uiT0806NativeAdminWorkQueueConfirmedTotalChangesOnResume",
@@ -207,6 +208,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.receiptUnapply]: 3,
   [optionalNativeJourneys.nativeAttendanceSaveRetry]: 4,
   [optionalNativeJourneys.ownerAttendanceThirty]: 3,
+  [optionalNativeJourneys.ownerTeacherHomeworkStates]: 6,
   [optionalNativeJourneys.adminCredentialSecurity]:2,
   [optionalNativeJourneys.bankPasswordProof]: 4,
   [optionalNativeJourneys.financeSummaryCold]: 2,
@@ -288,6 +290,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.receiptUnapply)return "de.madrasty.app.qa.NativeReceiptUnapplyTest";
   if(name===optionalNativeJourneys.receiptPartialRefund)return "de.madrasty.app.qa.NativeReceiptPartialRefundTest";
   if(name===optionalNativeJourneys.ownerAttendanceThirty)return "de.madrasty.app.qa.NativeAttendanceRosterThirtyTest";
+  if(name===optionalNativeJourneys.ownerTeacherHomeworkStates)return "de.madrasty.app.qa.NativeHomeworkTeacherStatesTest";
   if(name===optionalNativeJourneys.nativeAttendanceSaveRetry)return "de.madrasty.app.qa.NativeAttendanceSaveRetryTest";
   if(name===optionalNativeJourneys.gradeBulkRetry)return "de.madrasty.app.qa.NativeGradeBulkSaveRetryTest";
   if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {childSummarySchema} from "../../packages/contracts/src/school/families";
-import {examEntry} from "../../packages/contracts/src/academics/exams";
+import {examEntry,examAnnouncementReceipt} from "../../packages/contracts/src/academics/exams";
+import {lessonReceipt} from "../../packages/contracts/src/academics/curriculum";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
 import {invoicePreview,invoiceBatch,invoiceDetail} from "../../packages/contracts/src/finance/invoices";
 import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
@@ -36,9 +37,15 @@ export async function prepareW06ChildHome(school:FixtureSchool,admin:string,cale
  assert.equal(family.registrationResults[0].payer,"designated");assert.equal(family.registrationResults[1].payer,"designated");
  const send=async(path:string,body:unknown,auth:typeof adminAuth|typeof teacher=finance)=>(await fixtureApi(school,path,{...auth,method:"POST",key:randomUUID(),body,status:[200,201]})).payload.data;
  const work=homeworkEntry.parse(await send("/academics/homework",{offeringId:offering.offeringId,title:"QA W06 upcoming homework",instructions:"Synthetic",lessonId:null,issuedOn:clock.day,dueOn:clock.homeworkDue},teacher));
- const draft=examEntry.parse(await send("/academics/exams",{offeringId:offering.offeringId,date:clock.holiday,time:null,kind:"oral",title:"QA W06 private exam draft",maxScore:10},teacher));
- const exam=examEntry.parse(await send("/academics/exams",{offeringId:offering.offeringId,date:clock.homeworkDue,time:"10:30",kind:"oral",title:"QA W06 announced exam",maxScore:10},teacher));
- await send(`/academics/exams/${exam.id}/announce`,{revision:exam.revision,date:clock.homeworkDue,time:"10:30"},teacher);
+ const draftReceipt=lessonReceipt.parse(await send("/academics/exams",{offeringId:offering.offeringId,date:clock.holiday,time:null,kind:"oral",title:"QA W06 private exam draft",maxScore:10},teacher));
+ const draft=examEntry.parse(await read(`/academics/exams/${draftReceipt.id}`,teacher));
+ assert.equal(draft.id,draftReceipt.id);assert.equal(draft.revision,draftReceipt.revision);assert.equal(draft.announcementId,null);
+ const examReceipt=lessonReceipt.parse(await send("/academics/exams",{offeringId:offering.offeringId,date:clock.homeworkDue,time:"10:30",kind:"oral",title:"QA W06 announced exam",maxScore:10},teacher));
+ const initialExam=examEntry.parse(await read(`/academics/exams/${examReceipt.id}`,teacher));
+ assert.equal(initialExam.id,examReceipt.id);assert.equal(initialExam.revision,examReceipt.revision);assert.equal(initialExam.announcementId,null);
+ const announced=examAnnouncementReceipt.parse(await send(`/academics/exams/${initialExam.id}/announce`,{revision:initialExam.revision,date:clock.homeworkDue,time:"10:30"},teacher));
+ const exam=examEntry.parse(await read(`/academics/exams/${initialExam.id}`,teacher));
+ assert.equal(exam.id,initialExam.id);assert.equal(exam.announcementId,announced.announcementId);assert.equal(exam.announcedDate,clock.homeworkDue);assert.equal(exam.announcedTime,"10:30");
  const bank=await read("/finance/bank");
  if(!bank.active){
    const proposal={beneficiary:"Musterschule QA",iban:"DE89370400440532013000",revision:0};

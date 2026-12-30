@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="homework_no_assignment">لم تُعيَّن لك مادة لتسجيل الواجبات أو تقييمها بعد. تواصل مع إدارة المدرسة.</string>
+    <string name="homework_no_class_entries">لم يتم تسجيل واجبات لهذا الفصل حتى الآن.</string>
     <string name="homework_due_passed">موعد التسليم مضى</string>
     <string name="homework_due_today">موعد التسليم اليوم</string>
     <string name="homework_due_upcoming">موعد تسليم قادم</string>

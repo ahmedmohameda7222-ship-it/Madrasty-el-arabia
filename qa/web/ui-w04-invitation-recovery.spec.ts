@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import {randomBytes} from "node:crypto";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {fixtureApi} from "../support/api";
@@ -28,11 +29,13 @@ test("W04 registration succeeds independently from invitation failure; correctin
   const adult=await read(recipient);
   const email=`qa-w04-${school.run}@example.invalid`;
   await fixtureApi(school,recipient,{token:admin,persona:"admin",method:"PATCH",key:school.run+".w04-correct-email",body:{revision:adult.revision,displayName:adult.displayName,contactEmail:email,contactPhone:adult.contactPhone,correspondenceLocale:adult.correspondenceLocale,birthDate:adult.birthDate??null,emergencyAddress:adult.emergencyAddress??null}});
-  await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:admin,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"de",url:localOrigin}]);
+  await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:admin,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"de",url:localOrigin}]);
   await page.goto("/de/school/students?view=guardians&guardian="+guardian);
   const panel=page.locator(".family-guardian-invitation");
   await expect(panel.getByText("Noch keine Einladung",{exact:true})).toBeVisible({timeout:30000});
+  const issued=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/invitations"&&r.request().method()==="POST");
   await panel.getByRole("button",{name:"Einladung senden",exact:true}).click();
+  expect([200,201]).toContain((await issued).status());
   await expect(panel.getByText("Einladung ausstehend",{exact:true})).toBeVisible();
   const first=(await read(list))[0];expect(first.recipientId).toBe(guardian);expect(first.email).toBe(email);
   const label={ready:"Zum Versand vorbereitet",queued:"Versand eingeplant",sent:"Versand bestätigt, Zustellung nicht bestätigt",bounced:"Einladung konnte nicht zugestellt werden"} as const;
@@ -41,7 +44,9 @@ test("W04 registration succeeds independently from invitation failure; correctin
   await panel.getByRole("button",{name:"Einladung neu ausstellen",exact:true}).click();
   const corrected=`qa-w04-corrected-${school.run}@example.invalid`;
   await panel.getByLabel("Korrigierte E-Mail (optional)").fill(corrected);
+  const reissued=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/invitations/${first.id}/reissue`&&r.request().method()==="POST");
   await panel.getByRole("button",{name:"Bestätigen",exact:true}).click();
+  expect([200,201]).toContain((await reissued).status());
   await expect(panel.getByText("Einladung gespeichert.",{exact:true})).toBeVisible();
   const after=await read(list);
   expect(after).toHaveLength(2);

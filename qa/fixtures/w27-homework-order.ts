@@ -12,7 +12,13 @@ import type {FixtureSchool} from "./school";
 export async function w27HomeworkOrder(school:FixtureSchool,calendar:Awaited<ReturnType<typeof setUpCalendar>>){
   const {offering,ids}=calendar;
   const teacher={token:await school.bearer("teacher","teacher"),persona:"teacher" as const};
-  const family={token:await school.bearer("guardian-de","guardian"),persona:"guardian" as const};
+  const family={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+  // The actual fixture gives guardian-ar both siblings; guardian-de is
+  // linked only to Ahmed. Do not widen either actor to satisfy the test.
+  const oneChild={token:await school.bearer("guardian-de","guardian"),persona:"guardian" as const};
+  const children=(await fixtureApi(school,"/me/children?limit=100",family)).payload.data as {id:string}[];
+  assert.deepEqual(children.map(child=>child.id).sort(),[ids.ahmed,ids.omar].sort());
+  await fixtureApi(school,`/academics/homework?limit=25&childId=${ids.omar}`,{...oneChild,status:404});
   const stranger={token:await school.bearer("guardian-other","guardian"),persona:"guardian" as const};
   const date=(offset:number)=>{const d=new Date(`${clock.day}T12:00:00Z`);d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10)};
   const specs=[{title:"QA W27 Später offen",dueOn:date(7),score:null},{title:"QA W27 Ältere Bewertung",dueOn:date(1),score:5.5},
