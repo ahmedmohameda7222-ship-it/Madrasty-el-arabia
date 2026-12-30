@@ -18,6 +18,7 @@ import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
 import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
+import {invoiceDetail,invoicePreview,invoiceBatch} from "../../packages/contracts/src/finance/invoices";
 import {fixtureApi} from "../support/api";
 import {fixtureEmail} from "../support/target";
 import {provisionKnownVoice} from "./known-voice-fixture";
@@ -160,6 +161,61 @@ try{
     return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW28GuardianSelectedChildPause"){
+    const adminAuth={token:admin,persona:"admin" as const};
+    const finance=await school.bearer("finance","admin"),payer=await school.bearer("guardian-ar","guardian"),other=await school.bearer("guardian-other","guardian");
+    const financeAuth={token:finance,persona:"admin" as const},payerAuth={token:payer,persona:"guardian" as const};
+    const dayMonth=schoolClock.month,nextMonth=schoolClock.nextMonth;
+    const resumeDate=new Date(nextMonth+"-01T00:00:00Z");
+    resumeDate.setUTCMonth(resumeDate.getUTCMonth()+1);
+    const resumeMonth=resumeDate.toISOString().slice(0,7);
+    const bank=await fixtureApi(school,"/finance/bank",adminAuth);
+    if(bank.payload.data.active===null){
+      const proposal={beneficiary:"Musterschule QA",iban:"DE89370400440532013000",revision:0};
+      const proof=(await fixtureApi(school,"/finance/bank/step-up",{...adminAuth,method:"POST",status:201,body:{...proposal,currentPassword:school.password}})).payload.data;
+      await fixtureApi(school,"/finance/bank",{...adminAuth,method:"PUT",key:randomUUID(),body:{...proposal,stepUpProof:proof.stepUpProof}});
+    }
+    const send=async(path:string,name:string,body:unknown,method:"POST"|"PUT"="POST")=>
+      (await fixtureApi(school,path,{...financeAuth,method,key:school.run+".native-w28."+name,body,status:[200,201]})).payload.data;
+    const tariffs=(await fixtureApi(school,"/finance/tariffs",financeAuth)).payload.data;
+    if(!tariffs.some((row:{effectiveFromMonth:string})=>row.effectiveFromMonth===dayMonth))
+      await send("/finance/tariffs","tariff",{effectiveFromMonth:dayMonth,dueDay:25,
+        lines:[{titleAr:"رسوم اختبار",titleDe:"QA Monatsbeitrag",amountMinor:3200}]});
+    for(const studentId of [ids.ahmed,ids.omar]){
+      const path="/finance/children/"+studentId+"/payer";
+      const profile=(await fixtureApi(school,path,financeAuth)).payload.data;
+      const designated=profile.choices.find((row:{displayName:string})=>row.displayName==="سلمى عبد الرحمن محمد");
+      assert.ok(designated?.id);
+      await send(path,"payer-"+studentId,{guardianId:designated.id,effectiveFromMonth:dayMonth,revision:profile.revision},"PUT");
+    }
+    const selection={kind:"monthly",period:dayMonth,classId:apple.id,studentIds:[ids.ahmed,ids.omar]};
+    const prepare=invoicePreview.parse(await send("/finance/invoice-previews","current-preview",selection));
+    const batch=invoiceBatch.parse(await send("/finance/invoice-batches","current-issue",{previewId:prepare.previewId,revision:prepare.revision}));
+    assert.equal(batch.issuedIds.length,2);
+    const invoices=await Promise.all(batch.issuedIds.map(async id=>invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+id,payerAuth)).payload.data)));
+    const current=invoices.find(row=>row.studentId===ids.omar),sibling=invoices.find(row=>row.studentId===ids.ahmed);
+    assert.ok(current&&sibling&&current.state==="unpaid"&&sibling.state==="unpaid");
+    assert.equal(current.totalMinor,3200);assert.equal(sibling.totalMinor,3200);
+    const futurePreview=invoicePreview.parse(await send("/finance/invoice-previews","next-preview",{...selection,period:nextMonth,studentIds:[ids.omar]}));
+    const futureBatch=invoiceBatch.parse(await send("/finance/invoice-batches","next-issue",{previewId:futurePreview.previewId,revision:futurePreview.revision}));
+    assert.equal(futureBatch.issuedIds.length,1);
+    const future=invoiceDetail.parse((await fixtureApi(school,"/finance/invoices/"+futureBatch.issuedIds[0],payerAuth)).payload.data);
+    assert.equal(future.studentId,ids.omar);assert.equal(future.state,"unpaid");assert.equal(future.balanceMinor,3200);
+    const options=(await fixtureApi(school,"/enrollment-stops/options",payerAuth)).payload.data;
+    assert.equal(options.schoolMonth,dayMonth);assert.equal(options.mayDecide,false);
+    assert.deepEqual((await fixtureApi(school,"/enrollment-stops?limit=25&studentId="+ids.omar,payerAuth)).payload.data,[]);
+    const children=(await fixtureApi(school,"/me/children?limit=100",payerAuth)).payload.data as {id:string;displayName:string;studentNumber:string}[];
+    assert.deepEqual(children.map(row=>row.id).sort(),[ids.ahmed,ids.omar].sort());
+    const otherChildren=(await fixtureApi(school,"/me/children?limit=100",{token:other,persona:"guardian"})).payload.data;
+    assert.deepEqual(otherChildren.map((row:{id:string})=>row.id),[ids.other]);
+    await fixtureApi(school,"/finance/invoices/"+current.id,{token:other,persona:"guardian",status:404});
+    const snapshot=(row:typeof current)=>({id:row!.id,studentId:row!.studentId,period:row!.period,revision:row!.revision,state:row!.state,
+      totalMinor:row!.totalMinor,balanceMinor:row!.balanceMinor});
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,pauseAcceptance:{dayMonth,nextMonth,resumeMonth,children,
+      otherChildren,current:snapshot(current),sibling:snapshot(sibling),future:snapshot(future)}}),{flag:"wx",mode:0o600});
+    console.log("Verified real signed current and next unpaid monthly charges, distinct sibling charge and exact Guardian child scope before pause instrumentation.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW20MonitorLessonScheduleExact"){
     const auth={token:admin,persona:"admin" as const};
     const day=schoolClock.day,future=curriculumFixtureDay;
