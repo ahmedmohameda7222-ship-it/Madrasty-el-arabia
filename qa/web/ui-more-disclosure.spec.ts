@@ -6,6 +6,8 @@ import {localOrigin} from "../support/target";
 for(const scenario of [
   {actor:"admin",persona:"admin",locale:"ar",width:390},
   {actor:"guardian-de",persona:"guardian",locale:"de",width:320},
+  {actor:"teacher",persona:"teacher",locale:"de",width:390},
+  {actor:"teacher",persona:"teacher",locale:"ar",width:390},
   {actor:"admin",persona:"admin",locale:"de",width:1280},
 ] as const){
   test(scenario.locale+" More links are visible without disclosure at "+scenario.width,async({page,context})=>{
@@ -17,9 +19,10 @@ for(const scenario of [
       await page.setViewportSize({width:scenario.width,height:844});
       await page.goto("/"+scenario.locale+"/school/more");
       if(scenario.persona==="guardian"){
-        await expect(page.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
+        await expect(page).toHaveURL(url=>url.pathname==="/de/account/preferences");
+        await expect(page.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
         await expect(page.locator("section.more-group")).toHaveCount(0);
-        await expect(page.getByRole("heading",{name:"App-Sprache",exact:true})).toBeVisible();
+        await expect(page.getByRole("combobox",{name:"App-Sprache",exact:true})).toBeVisible();
         await expect(page.getByLabel("Sprache für Schulmitteilungen",{exact:true})).toBeVisible();
         await expect(page.getByLabel("Darstellung",{exact:true})).toBeVisible();
         await expect(page.getByRole("heading",{name:"Gerätebenachrichtigungen",exact:true})).toBeVisible();
@@ -31,6 +34,13 @@ for(const scenario of [
       const groups=page.locator("section.more-group");
       await expect(groups.first()).toBeVisible({timeout:30_000});
       await expect(page.locator(".more-index summary")).toHaveCount(0);
+      if(scenario.persona==="teacher"){
+        const teaching=groups.filter({has:page.getByRole("heading",{name:scenario.locale==="ar"?"التدريس":"Unterricht",exact:true})});
+        await expect(teaching.locator("a.more-row")).toHaveCount(4);
+        for(const target of ["homework","grading","exams","evaluations"])await expect(teaching.locator(`a[href="/${scenario.locale}/school/more/${target}"]`)).toHaveCount(1);
+        const classroom=groups.filter({has:page.getByRole("heading",{name:scenario.locale==="ar"?"إدارة الفصل والتقارير":"Klasse und Berichte",exact:true})});
+        await expect(classroom.locator(`a[href="/${scenario.locale}/school/more/reports"]`)).toBeVisible();
+      }
       for(const group of await groups.all()){
         await expect(group.getByRole("heading",{level:2})).toBeVisible();
         for(const link of await group.locator("a.more-row").all())await expect(link).toBeVisible();
