@@ -71,9 +71,7 @@ class NativeMonthlyBatchOwnerTest {
     private fun signOut(){compose.runOnIdle{model.signOut(false)};compose.waitUntil(45_000){!model.pending&&model.session==null};assertNull(model.failure)}
     private fun capture(stage:String){
         compose.waitForIdle();instrumentation.waitForIdleSync()
-        val root=instrumentation.uiAutomation.rootInActiveWindow
-        try{assertEquals("Raster must belong to actual fixture app",context.packageName,root?.packageName?.toString())}finally{root?.recycle()}
-        val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot());val resolver=context.contentResolver
+        val bitmap=captureStableAppOwnedRaster(instrumentation,context.packageName,stage);val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.MediaColumns.DISPLAY_NAME,"native-w16-$stage.png");put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
             put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa");put(MediaStore.MediaColumns.IS_PENDING,1)
