@@ -960,7 +960,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     val mode = remember(session.actor, page, kind) { ScreenMode(kind) }
     BindAuthorizedExternalSurface(state,requestedPage,mode)
     if (page == WorkspacePage.Tabs) {
-        CompositionLocalProvider(LocalScreenMode provides mode) { SchoolTabs(model,session,state,rights,roleAction,menuRead) }
+        CompositionLocalProvider(LocalScreenMode provides mode) { SchoolTabs(model,session,state,rights,roleAction,menuRead,studentsRootBrowse) }
         return
     }
     if(page is WorkspacePage.Thread){

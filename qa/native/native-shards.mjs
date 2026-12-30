@@ -55,6 +55,7 @@ export const optionalNativeJourneys=Object.freeze({
   homeworkDisclosure:"uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow",
   ownerHomeworkPriority:"w27GuardianHomeworkDuePriorityAndExactMarks",
   ownerInvitationGuide:"w31NativeInvitationHandoffAndFirstUseGuide",
+  ownerFamilyCreation:"w03NativeFamilyCreateConfirmedReceipt",
   ownerFirstContact:"w21NativeFirstContactFromConfirmedEmpty",
   ownerClassBroadcast:"w22NativeExactClassPublicationAndReceipt",
   invoiceHistoryDisclosure:"uiT0203NativeInvoiceHistoryDisclosureUsesOneRealAction",
@@ -182,6 +183,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.homeworkDisclosure]: 4,
   [optionalNativeJourneys.ownerHomeworkPriority]: 2,
   [optionalNativeJourneys.ownerInvitationGuide]: 5,
+  [optionalNativeJourneys.ownerFamilyCreation]: 2,
   [optionalNativeJourneys.ownerFirstContact]: 2,
   [optionalNativeJourneys.ownerClassBroadcast]: 2,
   [optionalNativeJourneys.invoiceHistoryDisclosure]: 2,
@@ -256,6 +258,7 @@ export function nativeTestClass(name){
   if([optionalNativeJourneys.directoryTrueEmpty,optionalNativeJourneys.directoryFilteredEmpty].includes(name))return "de.madrasty.app.qa.NativeDirectoryEmptyTest";
   if([optionalNativeJourneys.homeworkDisclosure,optionalNativeJourneys.homeworkEmpty,optionalNativeJourneys.ownerHomeworkPriority].includes(name))return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";
   if(name===optionalNativeJourneys.ownerInvitationGuide)return "de.madrasty.app.qa.NativeInvitationGuideOwnerTest";
+  if(name===optionalNativeJourneys.ownerFamilyCreation)return "de.madrasty.app.qa.NativeFamilyCreationOwnerTest";
   if([optionalNativeJourneys.ownerFirstContact,optionalNativeJourneys.ownerClassBroadcast].includes(name))return "de.madrasty.app.qa.NativeCommsOwnerTest";
   if(name===optionalNativeJourneys.invoiceHistoryDisclosure)return "de.madrasty.app.qa.NativeInvoiceHistoryDisclosureTest";
   if(name===optionalNativeJourneys.classDisclosureTarget)return "de.madrasty.app.qa.NativeClassDisclosureTargetTest";
