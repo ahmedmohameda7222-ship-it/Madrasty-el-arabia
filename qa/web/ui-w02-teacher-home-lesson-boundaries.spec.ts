@@ -77,6 +77,13 @@ test("W02 real teacher Home resolves school-local boundaries, consecutive lesson
       const read=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/attendance/classes/${a}/days/${day}`&&r.ok());
       await first.click();expect(attendanceSheetSchema.parse((await (await read).json()).data)).toEqual(fixture.before);
       await expect(page.locator("#daily-attendance-class")).toHaveValue(a);await expect(page.locator("#daily-attendance-sheet-heading")).toHaveText(classAName);
+      // Both assignments are genuinely authorized, but swapping their IDs is not a valid lesson context.
+      const wrong={...current,assignmentId:currentB.assignmentId};
+      const readWrong=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/academics/teaching-log/assignments"&&new URL(r.url()).searchParams.get("offeringId")===current.offeringId&&r.ok());
+      await page.goto(follow(wrong));await readWrong;
+      await expect(page.getByRole("button",{name:"Unterricht dokumentieren",exact:true})).toHaveCount(0);
+      await expect(page.locator("[data-lesson-wrap-up]")).toHaveCount(0);
+      await expect(page.getByLabel("Fach, Klasse und Schuljahr")).toHaveValue("");
       expect(writes).toBe(0);
     }finally{await context.close();}
     const empty=await contextFor(fixture.empty.token);
