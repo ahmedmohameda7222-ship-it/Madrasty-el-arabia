@@ -24,14 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'c6c5168955e0d16bc2aae9fcd56109a80563c5a6'
+          ref: '57ea029feb0c41b77dc8745ee9eb968402ae4e9e'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "c6c5168955e0d16bc2aae9fcd56109a80563c5a6"
-          test "$(git rev-parse HEAD^{tree})" = "086277717c8cf19ab7cf7a6820c248b8118720eb"
+          test "$(git rev-parse HEAD)" = "57ea029feb0c41b77dc8745ee9eb968402ae4e9e"
+          test "$(git rev-parse HEAD^{tree})" = "1acb37cdd1e7b8ac380905c2cfa9535566279c52"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
