@@ -143,6 +143,12 @@ export function schoolFixtures() {
     assert.equal(expired.expired, true);
   }
 
+  async function markW04InvitationBounced(id:string,guardian:string,generation:number){
+    assert.match(id,/^[a-f0-9-]{36}$/);assert.match(guardian,/^[a-f0-9-]{36}$/);assert.equal(generation,1);
+    const [row]=await sql<{changed:boolean }[]>`select qa.mark_w04_invitation_bounced(${run},${id}::uuid,${guardian}::uuid,${generation}) as changed`;
+    assert.equal(typeof row.changed,"boolean");return row.changed;
+  }
+
   async function seedHistoricalStopPair(){
     const [row]=await sql<{ids:string[] }[]>`select qa.seed_historical_stop_pair(${run}) as ids`;
     assert.equal(row.ids.length,2);row.ids.forEach(id=>assert.match(id,/^[a-f0-9-]{36}$/));return row.ids;
@@ -273,7 +279,7 @@ export function schoolFixtures() {
     const [row]=await sql<{id:string}[]>`select qa.project_historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
     return row.id;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, readInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, seedHistoricalStopPair, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
+  return { origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, readInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, seedHistoricalStopPair, markW04InvitationBounced, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

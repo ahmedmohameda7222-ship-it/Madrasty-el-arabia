@@ -45,6 +45,7 @@ export const optionalNativeJourneys=Object.freeze({
   ownerProfileRoleGroups:"nativeW19ProfileRoleGroups",
   ownerChildHomeSummary:"nativeW06ChildHomeRapidSwitch",
   ownerInvitationRecovery:"nativeW04InvitationRecovery",
+  ownerBouncedInvitation:"nativeW04BouncedInvitationRecovery",
   ownerStaffAssignmentDay:"nativeW15StaffAssignmentStatus",
   staffCreationCancel:"nativeAdminStaffCreationCancelPreservesStaff",
   guardianCleanBrowse:"nativeGuardianCleanBrowseFiltersSurviveDifferentTabRoundTrip",
@@ -161,6 +162,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.ownerProfileRoleGroups]: 3,
   [optionalNativeJourneys.ownerChildHomeSummary]: 3,
   [optionalNativeJourneys.ownerInvitationRecovery]: 3,
+  [optionalNativeJourneys.ownerBouncedInvitation]: 2,
   [optionalNativeJourneys.ownerStaffAssignmentDay]: 3,
   [optionalNativeJourneys.guardianCleanBrowse]: 6,
   [optionalNativeJourneys.guardianReportRevocation]: 3,
@@ -282,7 +284,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.ownerTransferDateCapacity)return "de.madrasty.app.qa.NativeTransferDateCapacityTest";
   if(name===optionalNativeJourneys.ownerProfileRoleGroups)return "de.madrasty.app.qa.NativeProfileRoleGroupsTest";
   if(name===optionalNativeJourneys.ownerChildHomeSummary)return "de.madrasty.app.qa.NativeChildHomeSummaryTest";
-  if(name===optionalNativeJourneys.ownerInvitationRecovery)return "de.madrasty.app.qa.NativeGuardianInvitationRecoveryTest";
+  if(name===optionalNativeJourneys.ownerBouncedInvitation||name===optionalNativeJourneys.ownerInvitationRecovery)return "de.madrasty.app.qa.NativeGuardianInvitationRecoveryTest";
   if(name===optionalNativeJourneys.ownerStaffAssignmentDay)return "de.madrasty.app.qa.NativeStaffAssignmentDayTest";
   if(name===optionalNativeJourneys.timetableDayReturn)return "de.madrasty.app.qa.NativeTimetableDayReturnTest";
   if([optionalNativeJourneys.dirtyProfileTheme,optionalNativeJourneys.explicitProfileTheme].includes(name))return "de.madrasty.app.qa.NativeThemeContinuityTest";

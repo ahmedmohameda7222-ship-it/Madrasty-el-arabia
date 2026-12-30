@@ -20,6 +20,7 @@ test("W04 registration succeeds independently from invitation failure; correctin
   const [guardian]=family.guardianIds,recipient=`/school/guardians/${guardian}`,list=recipient+"/invitations";
   const children=family.children.map((row:{id:string})=>row.id);
   const before=await Promise.all(children.map((id:string)=>read("/school/students/"+id)));
+  const placements=await Promise.all(children.map((id:string)=>read("/school/students/"+id+"/enrollments")));
   expect(family.registrationResults).toHaveLength(2);
   for(const row of family.registrationResults){expect(row.profile).toBe("created");expect(row.approvedLinks).toBe(1);expect(row.pendingLinks).toBe(1);expect(row.placement.classId).toBe(apple.id);}
   expect(await read(list)).toEqual([]);
@@ -41,6 +42,14 @@ test("W04 registration succeeds independently from invitation failure; correctin
   const label={ready:"Zum Versand vorbereitet",queued:"Versand eingeplant",sent:"Versand bestätigt, Zustellung nicht bestätigt",bounced:"Einladung konnte nicht zugestellt werden"} as const;
   expect(first.delivery in label).toBe(true);
   await expect(panel.getByText(label[first.delivery as keyof typeof label],{exact:true})).toBeVisible();
+  expect(first.generation).toBe(1);expect(first.delivery).not.toBe("bounced");
+  expect(await school.markW04InvitationBounced(first.id,guardian,first.generation)).toBe(true);
+  const bounced=(await read(list))[0];expect(bounced).toMatchObject({id:first.id,recipientId:guardian,email,validity:"pending",delivery:"bounced",generation:first.generation,revision:first.revision+1});
+  expect(await school.markW04InvitationBounced(first.id,guardian,first.generation)).toBe(false);expect(await read(list)).toEqual([bounced]);
+  expect(await Promise.all(children.map((id:string)=>read("/school/students/"+id)))).toEqual(before);
+  expect(await Promise.all(children.map((id:string)=>read("/school/students/"+id+"/enrollments")))).toEqual(placements);
+  await page.reload();await expect(panel.getByText("Einladung konnte nicht zugestellt werden",{exact:true})).toBeVisible();
+  await expect(panel.getByText("Einladung ausstehend",{exact:true})).toBeVisible();
   await panel.getByRole("button",{name:"Einladung neu ausstellen",exact:true}).click();
   const corrected=`qa-w04-corrected-${school.run}@example.invalid`;
   await panel.getByLabel("Korrigierte E-Mail (optional)").fill(corrected);
@@ -51,8 +60,9 @@ test("W04 registration succeeds independently from invitation failure; correctin
   const after=await read(list);
   expect(after).toHaveLength(2);
   expect(after[0]).toMatchObject({recipientId:guardian,email:corrected,validity:"pending",generation:first.generation+1});
-  expect(after[1]).toMatchObject({id:first.id,validity:"replaced"});
+  expect(after[1]).toMatchObject({id:first.id,validity:"replaced",delivery:"bounced",generation:first.generation});
   expect(await Promise.all(children.map((id:string)=>read("/school/students/"+id)))).toEqual(before);
+  expect(await Promise.all(children.map((id:string)=>read("/school/students/"+id+"/enrollments")))).toEqual(placements);
   const guardianToken=await school.bearer("guardian-de","guardian");
   await fixtureApi(school,list,{token:guardianToken,persona:"guardian",status:403});
  }finally{await school.close();}
