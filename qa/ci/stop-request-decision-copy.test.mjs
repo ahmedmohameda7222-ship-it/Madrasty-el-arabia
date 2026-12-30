@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+const read=path=>readFileSync(new URL(`../../${path}`,import.meta.url),'utf8');
+test('W28: a guardian requests a pause, not falsely confirms cancellation or fee waiver',()=>{
+ const copy=read('apps/web/src/features/finance/stop-ui.tsx');
+ const form=read('apps/web/src/features/finance/StopRequest.tsx');
+ assert.match(copy,/submit:"إرسال طلب توقف"/);assert.match(copy,/submit:"Pausenantrag senden"/);
+ assert.match(form,/الطلب يحتاج إلى موافقة المدرسة/);assert.match(form,/Die Schule muss den Antrag genehmigen/);
+ assert.match(form,/result\.startMonth!==start\|\|result\.endMonthExclusive!==end/);
+ for(const [suffix,request,warning] of [['','إرسال طلب توقف','الطلب يحتاج إلى موافقة المدرسة'],['-de','Pausenantrag senden','Die Schule muss den Antrag genehmigen']]){
+  const resources=read(`apps/android/app/src/main/res/values${suffix}/strings.xml`);
+  assert.ok(resources.includes(`<string name="stop_submit">${request}</string>`));assert.ok(resources.includes(warning));
+ }
+});

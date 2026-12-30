@@ -603,7 +603,7 @@
     <string name="stop_indefinite">Unbefristet</string>
     <string name="stop_reason">Begründung</string>
     <string name="stop_note">Vermerk zur Entscheidung</string>
-    <string name="stop_submit">Pause bestätigen</string>
+    <string name="stop_submit">Pausenantrag senden</string>
     <string name="stop_withdraw">Antrag zurückziehen</string>
     <string name="stop_pending">Entscheidung ausstehend</string>
     <string name="stop_withdrawn">Zurückgezogen</string>
@@ -706,7 +706,7 @@
     <string name="receipt_special">Sonderzahlung erfassen</string>
     <string name="finance_cash_bank">Kasse &amp; Bank</string>
     <string name="finance_payment_history">Zahlungsverlauf</string>
-    <string name="stop_next_month_only">Die Pause gilt nur für den nächsten Monat. Der Beitrag für diesen Monat bleibt unverändert.</string>
+    <string name="stop_next_month_only">Der Antrag gilt nur für den nächsten Monat. Die Schule muss den Antrag genehmigen, bevor die Pause beginnt. Der Beitrag für diesen Monat bleibt unverändert; Änderungen späterer Beiträge werden nach der Entscheidung bestätigt.</string>
     <string name="finance_invoice_correction">Rechnung korrigieren</string>
     <string name="finance_replacement_open">Ersatzrechnung öffnen</string>
     <string name="finance_cancel_hint">Die Forderung wird storniert. Die ursprüngliche Rechnung bleibt erhalten. Es wird kein Geld erstattet.</string>

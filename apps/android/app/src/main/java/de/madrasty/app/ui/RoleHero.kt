@@ -2,10 +2,12 @@ package de.madrasty.app.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
@@ -31,9 +35,9 @@ fun RoleHero(persona: Persona, title: String, detail: String, action: String, ac
 
 @Composable
 fun AdminRoleHero(title:String,detail:String,action:String,highlights:List<String>,onAction:()->Unit,
-    actionModifier:Modifier=Modifier,actionEnabled:Boolean=true,primaryMetric:Boolean=false) =
+    actionModifier:Modifier=Modifier,actionEnabled:Boolean=true,primaryMetric:Boolean=false,highlightActions:List<()->Unit> = emptyList()) =
     RoleHeroContent(Persona.Admin,title,detail,action,highlights,true,onAction,
-        actionModifier=actionModifier,actionEnabled=actionEnabled,primaryMetric=primaryMetric)
+        actionModifier=actionModifier,actionEnabled=actionEnabled,primaryMetric=primaryMetric,highlightActions=highlightActions)
 
 @Composable
 internal fun GuardianRoleHero(title: String, detail: String, action: String, choices: List<ScopeOption>, selectedId: String,
@@ -44,7 +48,7 @@ internal fun GuardianRoleHero(title: String, detail: String, action: String, cho
 
 @Composable
 private fun RoleHeroContent(persona: Persona, title: String, detail: String, action: String,
-    highlights:List<String>, emphasizeDetail:Boolean,onAction: () -> Unit,actionModifier:Modifier=Modifier,actionEnabled:Boolean=true,primaryMetric:Boolean=false,titleContent: (@Composable () -> Unit)? = null) {
+    highlights:List<String>, emphasizeDetail:Boolean,onAction: () -> Unit,actionModifier:Modifier=Modifier,actionEnabled:Boolean=true,primaryMetric:Boolean=false,highlightActions:List<()->Unit> = emptyList(),titleContent: (@Composable () -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val artwork = when (persona) {
         Persona.Admin -> R.drawable.notebook_admin
@@ -64,7 +68,13 @@ private fun RoleHeroContent(persona: Persona, title: String, detail: String, act
                     emphasizeDetail->MaterialTheme.typography.titleLarge
                     else->MaterialTheme.typography.bodyLarge
                 })
-                highlights.forEach{Text(it,style=MaterialTheme.typography.bodyMedium)}
+                highlights.forEachIndexed{index,line->
+                    val follow=highlightActions.getOrNull(index)
+                    if(follow!=null&&actionEnabled)androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.Button,onClick=follow),contentAlignment=Alignment.CenterStart){
+                        Text(line,style=MaterialTheme.typography.bodyMedium,textDecoration=TextDecoration.Underline)
+                    }else Text(line,style=MaterialTheme.typography.bodyMedium)
+                }
                 Button(
                     onClick = onAction,
                     modifier=actionModifier,

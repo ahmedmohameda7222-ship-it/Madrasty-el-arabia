@@ -40,6 +40,10 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     await expect(openChild).toBeVisible({ timeout: 15_000 });
     const id = new URL(await openChild.getAttribute("href") ?? "", localOrigin).searchParams.get("child");
     expect(id).toBeTruthy();
+    const shortcuts=main.locator("[data-guardian-home-actions]");
+    await expect(shortcuts.getByRole("link",{name:"Abwesenheit entschuldigen",exact:true})).toHaveAttribute("href",`/de/school/children/${id}/excuse?returnChild=${id}`);
+    await expect(shortcuts.getByRole("link",{name:"Finanzen",exact:true})).toHaveAttribute("href",`/de/school/more/finance-reports?returnChild=${id}&student=${id}`);
+    await expect(shortcuts.getByRole("link")).toHaveCount(4);
     const greeting = await main.locator("h1").innerText();
     if (stage === "before" || stage === "after") {
       await page.screenshot({ path: `${directory}/home-long-name-${stage}.png`, animations: "disabled" });

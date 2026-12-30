@@ -170,10 +170,22 @@ function GuardianHome({locale}:{locale:Locale}){
       <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
         titleContent={<GuardianChildMenu locale={locale} choices={rows??[]} selected={child} onSelect={choose} enabled={!readOnly}/>}
         action={{href:`${base}/children?child=${encodeURIComponent(child.id)}`,label:text.profile,disabled:readOnly}}/>
-      <HomeUpdates locale={locale} refresh={refresh} readOnly={readOnly} showReadStates/>
+      <section className="guardian-home-day auth-card" data-guardian-home-actions>
+        <h2>{locale==="ar"?"إجراءات سريعة":"Schnellzugriff"}</h2>
+        <ul className="group-list">{[
+          [locale==="ar"?"تبرير الغياب":"Abwesenheit entschuldigen",`${base}/children/${child.id}/excuse?returnChild=${child.id}`,"file"],
+          [locale==="ar"?"الواجبات":"Hausaufgaben",`${base}/more/homework?returnChild=${child.id}&child=${child.id}`,"file"],
+          [locale==="ar"?"الاختبارات":"Prüfungen",`${base}/more/exams?returnChild=${child.id}&child=${child.id}`,"calendar"],
+          [locale==="ar"?"الرسوم والمدفوعات":"Finanzen",`${base}/more/finance-reports?returnChild=${child.id}&student=${child.id}`,"receipt"],
+        ].map(([label,href,icon])=>{
+          const content=<><Icon name={icon as "file"|"calendar"|"receipt"}/><span>{label}</span>{!readOnly&&<Icon name="chevron"/>}</>;
+          return <li key={href}>{readOnly?<span className="group-row" aria-disabled="true">{content}</span>:<SchoolLink href={href} className="group-row">{content}</SchoolLink>}</li>;
+        })}</ul>
+      </section>
       <section aria-label={`${text.today} · ${child.displayName}`}>
         <TodayLessons key={child.id} locale={locale} refresh={refresh} child={child.id} guardianFresh={!readOnly} guardianOnSchoolDayChange={retry}/>
       </section>
+      <HomeUpdates locale={locale} refresh={refresh} readOnly={readOnly} showReadStates/>
     </>;
   }
   const content=visibleSelected();

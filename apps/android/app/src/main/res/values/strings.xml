@@ -603,7 +603,7 @@
     <string name="stop_indefinite">لأجل غير محدد</string>
     <string name="stop_reason">سبب الطلب</string>
     <string name="stop_note">ملاحظة القرار</string>
-    <string name="stop_submit">تأكيد التوقف</string>
+    <string name="stop_submit">إرسال طلب توقف</string>
     <string name="stop_withdraw">سحب الطلب</string>
     <string name="stop_pending">بانتظار القرار</string>
     <string name="stop_withdrawn">اتسحب</string>
@@ -706,7 +706,7 @@
     <string name="receipt_special">تسجيل دفعة استثنائية</string>
     <string name="finance_cash_bank">الخزنة والبنك</string>
     <string name="finance_payment_history">سجل المدفوعات</string>
-    <string name="stop_next_month_only">التوقف للشهر القادم فقط. رسوم الشهر الحالي لا تتغير.</string>
+    <string name="stop_next_month_only">الطلب للشهر القادم فقط. الطلب يحتاج إلى موافقة المدرسة قبل بدء التوقف. رسوم الشهر الحالي لا تتغير؛ وأي تغيير في الرسوم اللاحقة يُؤكَّد بعد القرار.</string>
     <string name="finance_invoice_correction">تصحيح الفاتورة</string>
     <string name="finance_replacement_open">فتح الفاتورة البديلة</string>
     <string name="finance_cancel_hint">إلغاء المطالبة بالمبلغ مع الاحتفاظ بالفاتورة الأصلية. لا يتم رد أي مبلغ بهذه العملية.</string>

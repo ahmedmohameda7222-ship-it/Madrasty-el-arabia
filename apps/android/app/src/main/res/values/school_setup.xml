@@ -7,4 +7,5 @@
     <string name="school_setup_required">إعدادات المدرسة مطلوبة.</string>
     <string name="school_section_expanded">القسم مفتوح</string>
     <string name="school_section_collapsed">القسم مقفول</string>
+    <string name="home_guardian_actions">إجراءات سريعة</string>
 </resources>

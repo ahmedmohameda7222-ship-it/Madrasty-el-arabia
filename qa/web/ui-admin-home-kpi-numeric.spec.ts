@@ -114,7 +114,9 @@ test("UI-T12-13 signed Admin Home RoleHero shows one immediately exact primary o
           const value=rendered.locator(".role-hero-summary");
           await expect(value).toHaveText(literal);
           await expect(value).toHaveAttribute("data-primary-kpi","true");
-          await expect(rendered.getByRole("link")).toHaveCount(1);
+          const direct=ready.queues.filter(row=>row.key!=="noncontinuation_requests"&&row.state==="ready"&&row.count>0).slice(0,2);
+          await expect(rendered.getByRole("link")).toHaveCount(1+direct.length);
+          for(const row of direct)await expect(rendered.locator(`a[href="/${locale}${row.route}?asOf=${row.filters.asOf}"]`)).toBeVisible();
           await expect(rendered.getByRole("link",{name:label.cta,exact:true})).toHaveAttribute("href","/"+locale+"/school/home/tasks?asOf="+ready.asOf);
           const trace=()=>page.evaluate(()=>(window as unknown as {__v3HomeKpi:{first:string|null;values:string[];markers:{duration:number;endTime:number}[]}}).__v3HomeKpi);
           await expect.poll(async()=>(await trace()).first).toBe(literal);

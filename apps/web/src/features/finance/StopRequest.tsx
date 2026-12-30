@@ -111,7 +111,7 @@ function RequestForm({locale,initialStudent,returnChild,month,optionsAvailable,s
         <option value="">{text.choose}</option>{items.map((item)=><option key={item.id} value={item.id}>{item.displayName} · {item.studentNumber}</option>)}
       </NativeScopeSelect></label>}</AcademicPageItems>
       {start&&end&&<StopMonths locale={locale} last={month} start={start} end={end} grouped/>}
-      <p id="stop-request-warning">{ar?"التوقف للشهر القادم فقط. رسوم الشهر الحالي لا تتغير.":"Die Pause gilt nur für den nächsten Monat. Der Beitrag für diesen Monat bleibt unverändert."}</p>
+      <p id="stop-request-warning">{ar?"الطلب للشهر القادم فقط. الطلب يحتاج إلى موافقة المدرسة قبل بدء التوقف. رسوم الشهر الحالي لا تتغير؛ وأي تغيير في الرسوم اللاحقة يُؤكَّد بعد القرار.":"Der Antrag gilt nur für den nächsten Monat. Die Schule muss den Antrag genehmigen, bevor die Pause beginnt. Der Beitrag für diesen Monat bleibt unverändert; Änderungen späterer Beiträge werden nach der Entscheidung bestätigt."}</p>
       <NativeButton type="submit" variant="primary" disabled={!optionsAvailable||!start||!end||!choices.visible?.items?.length} busy={busy}
         aria-describedby="stop-request-warning" busyLabel={ar?"جارٍ الحفظ":"Wird gespeichert"}>{text.submit}</NativeButton>
     </form>

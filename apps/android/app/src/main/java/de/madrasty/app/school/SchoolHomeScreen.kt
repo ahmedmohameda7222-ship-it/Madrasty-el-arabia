@@ -148,6 +148,10 @@ fun SchoolHomeScreen(
     child: String?,
     pickChild: (String) -> Unit,
     openProfile: (String) -> Unit,
+    openGuardianExcuse:(String)->Unit,
+    openGuardianHomework:(String)->Unit,
+    openGuardianExams:(String)->Unit,
+    openGuardianFinance:(String)->Unit,
     openAttendance: (String, String?) -> Unit,
     openSchedule: (String?) -> Unit,
     openMore: () -> Unit,
@@ -175,7 +179,7 @@ fun SchoolHomeScreen(
             Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
                 openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true})
             Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true})
-            Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,language,refresh,openUpdates,{dashboardSettled=true})
+            Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,openGuardianExcuse,openGuardianHomework,openGuardianExams,openGuardianFinance,language,refresh,openUpdates,{dashboardSettled=true})
         }
     }
 }
@@ -274,11 +278,13 @@ private fun AdminHome(
             else->stringResource(R.string.admin_start_done)
         }
         val snippets=mutableListOf<String>()
-        for(row in queues.filter{it.optString("state")=="ready"&&it.optInt("count")>0}.take(2)){
+        val positiveQueues=queues.filter{it.optString("state")=="ready"&&it.optInt("count")>0}.take(2)
+        for(row in positiveQueues){
             snippets.add(numbers.format(row.getInt("count"))+" "+stringResource(queueLabels.getValue(row.getString("key"))))
         }
         AdminRoleHero(stringResource(R.string.queue_title),detail,stringResource(R.string.queue_open),snippets,{ifCurrent(tasks)},
-            actionModifier=Modifier.focusRequester(homeTaskFocus),actionEnabled=ready,primaryMetric=total>0)
+            actionModifier=Modifier.focusRequester(homeTaskFocus),actionEnabled=ready,primaryMetric=total>0,
+            highlightActions=positiveQueues.map{row->{ifCurrent{openQueue(WorkQueueSelection(row.getString("key"),summary.getString("asOf")))}}})
         LaunchedEffect(restoreTasksFocus,windowFocused,ready){
             if(restoreTasksFocus&&windowFocused&&ready){withFrameNanos{};if(homeTaskFocus.requestFocus())onTasksFocusRestored()}
         }
@@ -763,7 +769,8 @@ private suspend fun collectGuardianHomeChildren(model:IdentityViewModel,path:Str
 @Composable
 private fun GuardianHome(
     model:IdentityViewModel,chosen:String?,pick:(String)->Unit,profile:(String)->Unit,
-    schedule:(String?)->Unit,language:String,refresh:Int,openUpdates:()->Unit,onDashboardSettled:()->Unit,
+    schedule:(String?)->Unit,excuse:(String)->Unit,homework:(String)->Unit,exams:(String)->Unit,finance:(String)->Unit,
+    language:String,refresh:Int,openUpdates:()->Unit,onDashboardSettled:()->Unit,
 ){
     val actor=model.session?.actor
     val guardian=actor?.persona==Persona.Guardian
@@ -835,8 +842,18 @@ private fun GuardianHome(
                     ::choose,actionEnabled=scopeReady,pickerEnabled=scopeReady){
                     if(guardianCurrent&&activeChild==childScope&&model.session?.actor==actor)profile(childScope)
                 }
-                HomeUpdates(model,language,refresh,{if(guardianCurrent&&model.session?.actor==actor)openUpdates()},
-                    provided=feed.value,readOnly=!(scopeReady&&feed.current))
+                Text(stringResource(R.string.home_guardian_actions),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                PolishGroup{
+                    Column(Modifier.fillMaxWidth()){
+                        listOf(R.string.excuse_title to excuse,R.string.homework_title to homework,R.string.exam_title to exams,R.string.parent_finance to finance)
+                            .forEachIndexed{index,(label,action)->
+                                if(index>0)HorizontalDivider(Modifier.padding(start=16.dp,end=16.dp))
+                                PolishRow(title=stringResource(label),enabled=scopeReady,onClick={
+                                    if(guardianCurrent&&activeChild==childScope&&model.session?.actor==actor)action(childScope)
+                                })
+                            }
+                    }
+                }
                 AsyncSurface(dayRead.value,SkeletonShape.Calendar){value->
                     val day=value.optString("date").takeIf(::timetableDate)
                     if(day==null)Text(stringResource(R.string.school_setup_required))
@@ -855,6 +872,8 @@ private fun GuardianHome(
                         }
                     }
                 }
+                HomeUpdates(model,language,refresh,{if(guardianCurrent&&model.session?.actor==actor)openUpdates()},
+                    provided=feed.value,readOnly=!(scopeReady&&feed.current))
             }
         }
     }

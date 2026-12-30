@@ -12,6 +12,14 @@
 - W07 intentionally replaces prior all-children default *only* for the child-profile entry as requested in new audit. General finance remains unscoped by default; explicit switch to all authorized children preserved. This changes previous journey assertion, not frozen files, permissions or invoice visibility.
 - W13, W09/W10 and W27 contract dependencies must be decided without inventing fields/authority. Independent compatible work should continue.
 
+## Checkpoint 2 update
+
+- W06: direct selected-child absence, homework, examinations and finance shortcuts on Web/Android; stale scope disabled, updates below actions. Existing child-profile back context remains on Web; full W32 source return and actual child summaries are still open.
+- W17: up to two confirmed positive category highlights link directly to the existing date-scoped queue. General Tasks remains; automatic single-target resolution and full rendered acceptance remain open.
+- W28: both localized forms now explicitly send a request requiring school approval and distinguish current fee from later verified decision. No financial or enrollment rule change.
+- Exact candidate local checks: 28/28 focused source and pure tests; both contracts/Web TypeScript; actual production-mode `pnpm build:web` compiled and exited 0; `python qa/static-identity-presentation.py` 1091/1091. Two obsolete source strings were updated to assert explicit durable pre-send network/error guard and new subject grouping/assessment priority, preserving existing other assertions. The 25/25 earlier count is a prior checkpoint, not added to these 28.
+- Android build, actual isolated authenticated browser/device/visual acceptance remain pending; not production-ready.
+
 ## All 73 issue states
 
 Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN means not yet fixed/verified, including pre-existing capabilities requiring evidence.
@@ -29,7 +37,7 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | U09 | التنقل السفلي | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U10 | لوحة الإدارة | PARTIAL — dashboard quick action priority improved, not full dashboard redesign or visual acceptance. |
 | U11 | لوحة المدرس | PARTIAL — current lesson and overlapping choices; full teacher dashboard design review pending. |
-| U12 | لوحة الأسرة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U12 | لوحة الأسرة | PARTIAL — selected-child actions moved above updates; no fabricated status, full visual acceptance and design remain open. |
 | U13 | تصميم الكشف | PARTIAL — sole scope defaults in attendance, full roster visual QA pending. |
 | U14 | تصميم الملف | PARTIAL — profile class-link and meaningful receipt improvements only; profile geometry pending. |
 | U15 | النماذج | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
@@ -60,7 +68,7 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | W03 | إضافة طالب وأسرة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W04 | بعد التسجيل | PARTIAL — creation receipt displays server-returned children before explicit navigation; no automatic invitation. Browser test authored. |
 | W05 | تسجيل دفعة | PARTIAL — existing authorized open-invoice flow surfaced directly on Home, includes existing student/name/payer search; actual receipt/retry loop still awaiting isolated per-case test. |
-| W06 | نظرة الأسرة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W06 | نظرة الأسرة | PARTIAL — explicit authorized selected-child absence/homework/exam/finance shortcuts and content order. Real child status/count summaries, Home Back restoration and fixture validation open. |
 | W07 | نطاق رسوم الأبناء | PARTIAL — profile entry forwards distinct view student and returnChild; native callback forwards child ID; new scope assertions for child-specific amounts and authorized all-child switch. No live fixture run. |
 | W08 | إجراءات الإدارة | PARTIAL — moves existing quick actions before dashboard metrics on both surfaces; adds capability-gated payment shortcut. Full visual geometry not rendered. |
 | W09 | إضافة واجب | OPEN / CONTRACT DEPENDENCY — homework attachment/scheduled publish fields are not present in the authoritative contract; other workflow UI open. |
@@ -71,7 +79,7 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | W14 | نقل طالب | PARTIAL — existing class link and sole confirmed active year preselection; transfer outcome and permissions acceptance pending. |
 | W15 | إعداد المدرس | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W16 | إصدار الشهر | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| W17 | قائمة المهام | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W17 | قائمة المهام | PARTIAL — direct positive category/date links in both Home heroes; general Tasks preserved. Single-target shortcut and real fixture click-through open. |
 | W18 | البحث عن الطلاب | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W19 | ملف الطالب | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W20 | متابعة النواقص | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
@@ -82,7 +90,7 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | W25 | الاختبارات والتقييمات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W26 | التقرير الأكاديمي | PARTIAL — authoritative current school-year-to-date default, user explicit/manual priority. Pure test passed; actual fixture scenario pending. |
 | W27 | واجبات ولي الأمر | PARTIAL — earliest-due unassessed before assessed, zero retained. Submission state not fabricated; unavailable in current contract. |
-| W28 | التوقف المؤقت | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W28 | التوقف المؤقت | PARTIAL — truthful request labels, approval requirement and distinct fee implications in Arabic/German; actual two-month fixture acceptance pending. |
 | W29 | الخزنة والبنك | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W30 | الصور والصوت | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W31 | أول استخدام | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |

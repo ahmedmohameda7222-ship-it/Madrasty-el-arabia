@@ -289,6 +289,7 @@ function AdminHomeWork({locale,initialDay,canPost}:{locale:Locale;initialDay?:st
         {summary.asOf!==summary.today?<p className="admin-start-muted">{text.date} <time dateTime={summary.asOf}>{dateLabel(summary.asOf,locale)}</time></p>:null}
         <RoleHero persona="admin" title={text.work} detail={detail} emphasizeDetail primaryMetric={total>0}
           highlights={active.slice(0,2).map(row=>`${number(row.state==="ready"?row.count:0)} ${queueLabels[locale][row.key]}`)}
+          highlightLinks={active.slice(0,2).map(row=>queueRoute(locale,row.route,row.filters.asOf))}
           action={{href:tasksHref,label:text.open,id:"admin-home-open-tasks",disabled:!ready}}/>
         {unavailable&&total>0&&<p className="admin-start-muted">{t.partial}</p>}
         {unavailable&&ready?<NativeButton onClick={retry} busyLabel={d.loading}>{d.retry}</NativeButton>:null}
