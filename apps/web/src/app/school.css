@@ -899,6 +899,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-broadcast-row>svg{color:var(--muted)}
 .comms-broadcast-history details[open]>.comms-broadcast-row>svg{transform:rotate(180deg)}
 .comms-broadcast-detail,.comms-broadcast-review{display:grid;gap:12px;padding:16px;min-inline-size:0}
+/* Review actions wrap as whole controls before splitting a localized confirmation. */
+.comms-broadcast-review > .editor-action-area > :is(.primary-button,.plain-button){flex:1 1 max-content;max-inline-size:100%}
 .comms-broadcast-counts{display:grid;gap:4px;list-style:none;padding:0;margin:0}
 .comms-broadcast-copy{display:grid;gap:4px;min-inline-size:0;overflow-wrap:anywhere}
 .comms-broadcast-copy>h3{font-size:var(--row-title-size);line-height:var(--row-title-line);font-weight:600;margin:0}

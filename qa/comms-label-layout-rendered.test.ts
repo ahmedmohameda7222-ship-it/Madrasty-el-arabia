@@ -18,7 +18,7 @@ test("communication labels are not cut mid-word at normal size and remain visibl
   const normalTitleSizes=new Map<string,number>();
   const page=await browser.newPage({viewport:{width:320,height:900}});
   try {
-    for(const width of [320,390,768,1366])for(const locale of ["ar","de"])for(const theme of ["light","dark"])for(const platform of ["android","ios"])for(const zoom of [100,200]){
+    for(const width of [320,390,430,768,1366])for(const locale of ["ar","de"])for(const theme of ["light","dark"])for(const platform of ["android","ios","web"])for(const zoom of [100,200]){
       const ar=locale==="ar";
       const feed=ar?["الكل","الإعلانات","الأخبار"]:["Alle","Mitteilungen","Neuigkeiten"];
       const inbox=ar?["الكل","المدرسة","المحادثات الخاصة"]:["Alle","Schule","Private Chats"];
@@ -27,6 +27,7 @@ test("communication labels are not cut mid-word at normal size and remain visibl
         <section class="comms-hub"><section class="auth-form comms-feed"><div class="comms-segments comms-feed-filters" role="group">${feed.map((s,i)=>`<button class="plain-button native-button" type="button" aria-pressed="${i===0}"><span>${s}</span></button>`).join("")}</div></section>
         <section class="auth-card auth-form inbox-panel"><div class="comms-segments" role="group">${inbox.map((s,i)=>`<button class="plain-button" type="button" aria-pressed="${i===0}">${s}</button>`).join("")}</div></section></section>
         <section class="comms-notifications" data-mode="list"><h1 id="notice-heading" tabindex="-1">${ar?"الإشعارات":"Benachrichtigungen"}</h1></section>
+        <section class="comms-broadcast-screen" data-mode="compose"><div class="comms-broadcast-editor"><section class="comms-broadcast-review native-surface"><div class="editor-action-area native-action-group"><button class="primary-button native-button" type="button"><span class="native-button-indicator" aria-hidden="true"></span><span>${ar?"تأكيد النشر":"Veröffentlichung bestätigen"}</span></button><span class="native-button-status" role="status"></span><button class="plain-button native-button" type="button"><span>${ar?"تعديل":"Bearbeiten"}</span></button></div></section></div></section>
       </div></main></body></html>`);
       await page.addStyleTag({content:css});
       await page.evaluate(z=>{document.documentElement.style.fontSize=z+"%";},zoom);

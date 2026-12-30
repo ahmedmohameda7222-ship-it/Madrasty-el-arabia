@@ -321,6 +321,17 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     assert.ok(pausedRow?.outcome==="stopped"||(pausedRow?.outcome==="existing"&&pausedRow.existingId===preissued),
       "a paused student cannot receive another monthly invoice, including after a prior invoice was cancelled");
     assert.equal(nextMonth.rows.find((row) => row.studentId === ids.ahmed)?.outcome, "ready");
+    // Broad class review must retain an approved paused pupil even after the
+    // historical enrollment was truncated. Prior-issued/cancelled invoices
+    // still take the existing outcome and cannot be reissued.
+    const broadPaused=invoicePreview.parse(await send("/finance/invoice-previews","next-month-broad-a",{
+      kind:"monthly",period:clock.nextMonth,classId:apple.id,
+    }));
+    assert.equal(broadPaused.rows.find(row=>row.studentId===ids.omar)?.outcome,"existing");
+    assert.equal(broadPaused.rows.find(row=>row.studentId===ids.omar)?.existingId,preissued);
+    assert.equal(broadPaused.rows.find(row=>row.studentId===ids.ahmed)?.outcome,"ready");
+    const broadSchool=invoicePreview.parse(await send("/finance/invoice-previews","next-month-broad-school",{kind:"monthly",period:clock.nextMonth}));
+    assert.equal(broadSchool.rows.find(row=>row.studentId===ids.omar)?.existingId,preissued);
     const futureBatch=invoiceBatch.parse(await send("/finance/invoice-batches","future-issue",{previewId:nextMonth.previewId,revision:nextMonth.revision}));
     assert.equal(futureBatch.issuedIds.length,1);
     const future=invoiceDetail.parse((await fixtureApi(school,`/finance/invoices/${futureBatch.issuedIds[0]}`,{token:payer})).payload.data);

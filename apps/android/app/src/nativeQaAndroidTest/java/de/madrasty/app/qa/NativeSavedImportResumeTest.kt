@@ -111,14 +111,33 @@ class NativeSavedImportResumeTest {
             }while(android.os.SystemClock.elapsedRealtime()<deadline)
             error("System document picker did not expose $label")
         }
-        fun systemClick(node:android.view.accessibility.AccessibilityNodeInfo){
+        fun clickableAncestor(node:android.view.accessibility.AccessibilityNodeInfo):android.view.accessibility.AccessibilityNodeInfo?{
             var action:android.view.accessibility.AccessibilityNodeInfo?=node
-            while(action!=null&&!action.isClickable)action=action.parent
-            assertNotNull("Expected real clickable DocumentsUI control",action)
+            while(action!=null){
+                if(action.isVisibleToUser&&action.isEnabled&&action.isClickable)return action
+                action=action.parent
+            }
+            return null
+        }
+        fun systemClick(node:android.view.accessibility.AccessibilityNodeInfo){
+            val action=clickableAncestor(node)
+            assertNotNull("Expected real enabled clickable DocumentsUI control",action)
             assertTrue(action!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
         }
         fun downloads(node:android.view.accessibility.AccessibilityNodeInfo)=
             node.text?.toString()?.trim()?.lowercase() in setOf("downloads","heruntergeladene dateien","التنزيلات")
+        fun currentDownloads(node:android.view.accessibility.AccessibilityNodeInfo):Boolean{
+            if(!downloads(node))return false
+            // A visible Downloads title alone can also belong to a root row.
+            // Only a breadcrumb/path/toolbar-owned title proves the existing destination.
+            var owner:android.view.accessibility.AccessibilityNodeInfo?=node
+            while(owner!=null){
+                val resource=owner.viewIdResourceName.orEmpty().substringAfterLast(':').substringAfterLast('/').lowercase()
+                if(resource.contains("breadcrumb")||resource.contains("pathbar")||resource=="toolbar"||resource=="action_bar")return true
+                owner=owner.parent
+            }
+            return false
+        }
         try{
             compose.setContent{
                 InterfaceLanguageProvider("de",{}){
@@ -170,10 +189,13 @@ class NativeSavedImportResumeTest {
                     node.viewIdResourceName?.endsWith(":id/home")==true)
             }
             systemFind("document picker filename",::fileNameNode)
-            val roots=systemNodes().firstOrNull(::rootsNode)
-            if(roots!=null||systemNodes().none(::downloads)){
-                systemClick(roots?:systemFind("navigation roots",::rootsNode))
-                systemClick(systemFind("Downloads root",::downloads))
+            if(systemNodes().none(::currentDownloads)){
+                systemClick(systemFind("navigation roots",::rootsNode))
+                // Wait for the drawer's actionable entry, not a similarly named
+                // non-actionable toolbar/title that can remain visible during animation.
+                systemClick(systemFind("actionable Downloads root"){node->
+                    downloads(node)&&!currentDownloads(node)&&clickableAncestor(node)!=null
+                })
             }
             val name=systemFind("document filename",::fileNameNode)
             val args=android.os.Bundle().apply{putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,outputName)}

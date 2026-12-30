@@ -16,7 +16,7 @@ test("monthly batch in one period: four authoritative outcomes, in-context repai
   try{
     await school.seed();
     const admin=await school.bearer("admin","admin"),finance=await school.bearer("finance","admin");
-    const {apple,ids}=await setUpCalendar(school,admin);
+    const {apple,berry,ids}=await setUpCalendar(school,admin);
     const auth={token:finance,persona:"admin" as const},adminAuth={token:admin,persona:"admin" as const};
     const payer=await school.bearer("guardian-ar","guardian"),stopGuardian=await school.bearer("guardian-other","guardian");
     const period=clock.nextMonth;
@@ -65,6 +65,18 @@ test("monthly batch in one period: four authoritative outcomes, in-context repai
     expect(Object.fromEntries(initial.rows.map(row=>[row.studentId,row.outcome]))).toEqual({
       [ids.ahmed]:"ready",[ids.omar]:"payer_missing",[ids.other]:"stopped",[existingStudent]:"existing",
     });
+    // The omission was specific to broad cohorts after the pause changed
+    // enrollment. Neither an explicit pupil workaround nor unrelated class
+    // membership can satisfy the review contract.
+    const classA=invoicePreview.parse(await send("/finance/invoice-previews","class-a",{kind:"monthly",period,classId:apple.id}));
+    expect(Object.fromEntries(classA.rows.map(row=>[row.studentId,row.outcome]))).toEqual({
+      [ids.ahmed]:"ready",[ids.omar]:"payer_missing",[existingStudent]:"existing",
+    });
+    const classB=invoicePreview.parse(await send("/finance/invoice-previews","class-b",{kind:"monthly",period,classId:berry.id}));
+    expect(classB.rows.map(row=>({studentId:row.studentId,outcome:row.outcome}))).toEqual([{studentId:ids.other,outcome:"stopped"}]);
+    const currentB=invoicePreview.parse(await send("/finance/invoice-previews","class-b-current",{kind:"monthly",period:clock.month,classId:berry.id}));
+    expect(currentB.rows.map(row=>({studentId:row.studentId,outcome:row.outcome}))).toEqual([{studentId:ids.other,outcome:"payer_missing"}]);
+    await fixtureApi(school,"/finance/invoice-previews",{token:stopGuardian,persona:"guardian",method:"POST",status:403,body:{kind:"monthly",period,classId:berry.id}});
     const list=async()=>invoiceSummary.array().parse((await fixtureApi(school,"/finance/invoices?limit=100&period="+period,auth)).payload.data);
     expect((await list()).map(row=>row.id)).toEqual([priorId]);
     const context=await browser.newContext({...devices["iPhone 13"],baseURL:localOrigin,locale:"de-DE"});

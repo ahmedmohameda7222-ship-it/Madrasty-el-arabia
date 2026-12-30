@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
+
+test("paused broad-month cohort uses only approved stop and affected enrollment provenance; existing posting classification is unchanged",()=>{
+  const previous=read("supabase/migrations/20261209000300_finance_custom_monthly.sql");
+  const next=read("supabase/migrations/20261230220000_monthly_preview_paused_cohort.sql");
+  const functionStart="create or replace function app.invoice_preview_rows(proposal jsonb)";
+  const functionEnd="\ncreate or replace function app.create_invoice_preview";
+  const old=previous.slice(previous.indexOf(functionStart),previous.indexOf(functionEnd));
+  const body=next.slice(next.indexOf(functionStart));
+  const scopeStart="  ), scoped_pupils as (";
+  const scopeEnd="  ), plan as (";
+  assert.equal(body.slice(0,body.indexOf(scopeStart)),old.slice(0,old.indexOf(scopeStart)));
+  assert.equal(body.slice(body.indexOf(scopeEnd)).trim(),old.slice(old.indexOf(scopeEnd)).trim());
+  const scope=body.slice(body.indexOf(scopeStart),body.indexOf(scopeEnd));
+  assert.match(scope,/cardinality\(k\.pupils\)=0 and \(/);
+  assert.match(scope,/k\.charge_kind='monthly'/);
+  assert.match(scope,/stop\.state='approved'/);
+  assert.match(scope,/k\.month_key<@daterange\(stop\.start_month,stop\.end_month,'\[\)'\)/);
+  assert.match(scope,/e\.ending_reason='fee_stop'/);
+  assert.match(scope,/e\.effective_until=stop\.start_month/);
+  assert.match(scope,/e\.voided_at>=stop\.resolved_at/);
+  assert.match(scope,/y\.starts_on<k\.month_key\+interval '1 month' and y\.ends_exclusive>k\.month_key/);
+  assert.match(scope,/k\.class_key is null or e\.class_id=k\.class_key/);
+  assert.match(body,/when issued\.id is not null then 'existing'\s+when app\.billing_stop_applies\(s\.id,s\.month_key\) then 'stopped'/);
+  assert.equal((next.match(/create or replace function/g)||[]).length,1);
+  assert.doesNotMatch(next,/\b(insert into|update app\.|delete from|grant execute|revoke all)\b/i);
+});
