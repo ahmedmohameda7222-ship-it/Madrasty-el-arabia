@@ -38,7 +38,7 @@ export const billingCopy={
   paid:"Bezahlt",partial:"Teilweise bezahlt",unpaid:"Offen",cancelled:"Storniert",allStates:"Alle Status",status:"Status",
   issueSnapshot:"Überweisungsdaten bei Ausstellung",ask:"Buchhaltung kontaktieren",reference:"Verwendungszweck",bank:"Zahlungskonto",clear:"Auswahl löschen",
   stale:"Die Rechnungsdaten haben sich geändert oder die Vorschau ist abgelaufen. Erstelle eine neue Vorschau.",
-  emptyPayer:"Für dieses Schülerprofil gibt es noch keine bestätigte Verknüpfung.",ready:"Bereit zur Ausstellung",stopped:"Abmeldung genehmigt",
+  emptyPayer:"Für dieses Schülerprofil gibt es noch keine bestätigte Verknüpfung.",ready:"Bereit zur Ausstellung",stopped:"Teilnahme in diesem Zeitraum ausgesetzt",
   not_enrolled:"Keine gültige Einschreibung in diesem Monat",payer_missing:"Zahlungspflichtige Person fehlt",
   payer_inactive:"Zahlungspflichtiges Konto wartet auf Aktivierung",bank_missing:"Zahlungskonto fehlt",tariff_missing:"Gültiger Gebührentarif fehlt",
   currency_mismatch:"Tarifwährung weicht von der Schulwährung ab",monthly_charge:"Die Position ist bereits einem Monatstarif zugeordnet",
