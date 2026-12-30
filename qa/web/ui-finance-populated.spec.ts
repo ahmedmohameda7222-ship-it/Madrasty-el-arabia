@@ -751,10 +751,12 @@ test("W29 cashbook month survives payment history and exact receipt Back without
     await expect(page).toHaveURL(url=>!url.searchParams.has("view")&&url.searchParams.get("month")===clock.month);
     await tabs.getByRole("link",{name:"Kasse",exact:true}).click();
     await expect(period).toHaveValue(clock.month);
-    const source=page.locator(`a[href*="receipt=${exact.receiptId}&returnCashbook=1&month=${clock.month}"]`);
+    const receiptUrl=`/de/school/more/receipts?receipt=${exact.receiptId}&returnCashbook=1&month=${clock.month}`;
+    const source=page.locator(`a[href="${receiptUrl}"]`);
     await expect(source).toBeVisible();
+    await expect(source).toHaveAttribute("href",receiptUrl);
     await source.click();
-    await expect(page).toHaveURL(url=>url.searchParams.get("receipt")===exact.receiptId);
+    await expect(page).toHaveURL(new URL(receiptUrl,localOrigin).href,{timeout:20_000});
     const back=page.getByRole("link",{name:"Zurück",exact:true});
     await expect(back).toHaveAttribute("href",cashbook);
     await back.click();

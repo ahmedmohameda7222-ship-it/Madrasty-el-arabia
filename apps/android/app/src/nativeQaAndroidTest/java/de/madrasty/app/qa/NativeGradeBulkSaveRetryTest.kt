@@ -12,6 +12,7 @@ import android.view.WindowInsets
 import android.view.inspector.WindowInspector
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -93,7 +94,7 @@ class NativeGradeBulkSaveRetryTest {
         }
         fun visible(matcher:SemanticsMatcher)=exact(matcher).let{if(!it.isDisplayed())it.performScrollTo();it.assertIsDisplayed()}
         fun open(m:SemanticsMatcher)=visible(m and hasClickAction()).assertIsEnabled().performTouchInput{click()}
-        val bulk=label("Ausgewählte Punkte speichern")
+        val bulk=label("Ausgewählte Punkte speichern") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
         val error=label("Daten konnten nicht geladen werden")
         val genericSaved=label("Gespeichert")
         val summary=hasText("Bewertete Schülerinnen und Schüler",substring=true) and hasText("1 / 2",substring=true)
@@ -127,7 +128,11 @@ class NativeGradeBulkSaveRetryTest {
             visible(edit).performTextReplacement("7")
             fun draft(){exact(edit).assertTextContains("7"); exact(untouched).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText,androidx.compose.ui.text.AnnotatedString("")))}
             fun checkPending(){
-                val action=visible(bulk).assertIsNotEnabled()
+                val action=visible(bulk)
+                // Separate actual rendered button, disabled action and semantic
+                // busy-state checks so the diagnostic identifies what failed.
+                action.assertIsDisplayed()
+                action.assertIsNotEnabled()
                 action.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Wird gespeichert"))
                 compose.onAllNodes(genericSaved).assertCountEquals(0)
                 compose.onAllNodes(summary).assertCountEquals(0)

@@ -19,8 +19,9 @@ for(const scenario of [
       await page.setViewportSize({width:scenario.width,height:844});
       await page.goto("/"+scenario.locale+"/school/more");
       if(scenario.persona==="guardian"){
+        // Isolated development server may still compile the redirected route after the first document.
+        await expect(page.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible({timeout:30_000});
         await expect(page).toHaveURL(url=>url.pathname==="/de/account/preferences");
-        await expect(page.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
         await expect(page.locator("section.more-group")).toHaveCount(0);
         await expect(page.getByRole("combobox",{name:"App-Sprache",exact:true})).toBeVisible();
         await expect(page.getByLabel("Sprache für Schulmitteilungen",{exact:true})).toBeVisible();
