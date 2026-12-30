@@ -151,6 +151,48 @@ fun ImportScreen(model:IdentityViewModel,invitations:(String)->Unit,initialJob:S
 }
 
 @Composable
+private fun ImportDiagnosticsExport(model:IdentityViewModel,review:JSONObject,current:Boolean){
+    val context=LocalContext.current
+    val coroutine=rememberCoroutineScope()
+    val actor=model.session?.actor
+    val job=review.getString("id")
+    val revision=review.getInt("revision")
+    val items=review.getJSONArray("rows").objects().flatMap{row->
+        val diagnostics=row.optJSONArray("diagnostics")?.objects().orEmpty().ifEmpty{listOf(row)}
+        diagnostics.map{issue->ImportDiagnostic(row.getInt("rowNo"),issue.optString("reason"),issue.optString("column"))}
+    }
+    val csv=importDiagnosticCsv(items)
+    val scopeKey="$job:$revision"
+    val latestScope by rememberUpdatedState(scopeKey)
+    val stillCurrent by rememberUpdatedState(current)
+    var request by remember(actor){mutableStateOf<Pair<String,String>?>(null)}
+    var feedback by remember(actor,scopeKey){mutableStateOf<Boolean?>(null)}
+    fun owns(claim:Pair<String,String>)=actor!=null&&model.session?.actor==actor&&stillCurrent&&claim.first==latestScope&&request===claim
+    val create=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->
+        val claim=request
+        if(uri==null||claim==null||!owns(claim))request=null
+        else coroutine.launch{
+            try{
+                if(!owns(claim))return@launch
+                withContext(Dispatchers.IO){
+                    if(!owns(claim))return@withContext
+                    requireNotNull(context.contentResolver.openOutputStream(uri,"w")).use{stream->stream.write(claim.second.toByteArray(Charsets.UTF_8))}
+                }
+                if(owns(claim))feedback=true
+            }catch(cancelled:CancellationException){throw cancelled}
+            catch(_:Exception){if(owns(claim))feedback=false}
+            finally{if(request===claim)request=null}
+        }
+    }
+    if(csv.contains("\r\n"))SchoolButton(fm("Fehlerbericht herunterladen","تنزيل تقرير الأخطاء"),enabled=current&&request==null,onClick={
+        if(!current||actor==null||model.session?.actor!=actor||request!=null)return@SchoolButton
+        feedback=null;request=scopeKey to csv;create.launch("import-diagnostics.csv")
+    })
+    feedback?.let{result->Text(if(result)fm("Fehlerbericht gespeichert","تم حفظ تقرير الأخطاء")else fm("Fehlerbericht konnte nicht gespeichert werden.","تعذّر حفظ تقرير الأخطاء."),
+        Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=if(result)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)}
+}
+
+@Composable
 private fun ImportWorkspace(model:IdentityViewModel,invitations:(String)->Unit,initialJob:String?,close:()->Unit,
     registerExit:(ImportExternalExit?)->Unit){
     val context=LocalContext.current
@@ -488,6 +530,7 @@ private fun ImportWorkspace(model:IdentityViewModel,invitations:(String)->Unit,i
                     dispositions.forEach{(state,label)->Text("${stringResource(label)} · ${counts.getInt(state)}")}
                 }
             }
+            ImportDiagnosticsExport(model,review,operation==null&&!reviewNeedsReload&&activeJob==id)
             ImportChoice(fm("Status filtern","تصفية الحالة"),filter,
                 listOf(ScopeOption("all",fm("Alle","الكل")))+dispositions.map{(value,label)->ScopeOption(value,stringResource(label))},
                 enabled=operation==null){next,origin->
