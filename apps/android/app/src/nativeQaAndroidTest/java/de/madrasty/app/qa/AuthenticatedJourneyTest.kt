@@ -1713,8 +1713,8 @@ class AuthenticatedJourneyTest {
         fun action(s:String)=hasText(s,substring=false) and hasClickAction()
         fun text(s:String)=compose.onNodeWithText(s,substring=false)
         fun shown(s:String)=text(s).performScrollTo().assertIsDisplayed()
-        fun stage(s:String,n:Int)=shown("$s · $n / 5")
-        fun name()=compose.onNode(hasSetTextAction() and hasText("Name",substring=false)).performScrollTo().assertIsDisplayed()
+        fun stage(s:String,n:Int)=shown("$s · $n / 2")
+        fun name(index:Int)=compose.onAllNodes(hasSetTextAction() and hasText("Name",substring=false))[index].performScrollTo().assertIsDisplayed()
         fun next()=click(action("Weiter"))
         fun previous()=click(hasTestTag("family-wizard-previous") and action("Zurück"))
         fun choice(label:String,option:String){
@@ -1744,29 +1744,33 @@ class AuthenticatedJourneyTest {
             shown("Schüler und Familien")
             click(action("+ Neue Familie"))
             phase="forward-identity"
-            stage("Familie",1);name().performTextReplacement(family);next()
-            stage("Sorgeberechtigte",2);name().performTextReplacement(adult);next()
-            stage("Kinder",3);name().performTextReplacement(beforeName)
+            stage("Familie und Personen",1)
+            name(0).performTextReplacement(family)
+            name(1).performTextReplacement(adult)
+            name(2).performTextReplacement(beforeName)
             phase="forward-scope"
-            choice("Schuljahr · Ohne Zuordnung",yearLabel)
+            val selectedYear="Schuljahr · $yearLabel"
+            if(compose.onAllNodesWithText(selectedYear,substring=false).fetchSemanticsNodes().isEmpty())
+                choice("Schuljahr · Ohne Zuordnung",yearLabel)
             choice("Klasse · Ohne Klasse",classLabel);next()
-            stage("Zugriffsrechte",4)
+            stage("Zuordnung und Prüfung",2)
             choice("Verknüpfung · Nicht neu verknüpfen","Bestätigt")
-            choice("Beziehung · Nicht angegeben","Mutter");next()
-            stage("Prüfen",5);shown(de.madrasty.app.ui.isolate(beforeName))
+            choice("Beziehung · Nicht angegeben","Mutter")
+            compose.onAllNodesWithText(de.madrasty.app.ui.isolate(beforeName),substring=false).onLast().performScrollTo().assertIsDisplayed()
             text("Speichern").performScrollTo().assertIsNotEnabled()
             phase="back-retained-grants"
-            previous();stage("Zugriffsrechte",4);shown(adult)
             shown("Verknüpfung · Bestätigt");shown("Beziehung · Mutter")
             phase="back-edit-child"
-            previous();stage("Kinder",3);name().assertTextContains(beforeName)
+            previous();stage("Familie und Personen",1)
+            name(0).assertTextContains(family);name(1).assertTextContains(adult);name(2).assertTextContains(beforeName)
             shown("Schuljahr · $yearLabel");shown("Klasse · $classLabel")
-            name().performTextReplacement(afterName);next()
+            name(2).performTextReplacement(afterName);next()
             phase="review-after-edit"
-            stage("Zugriffsrechte",4);shown(afterName);shown(adult)
-            shown("Verknüpfung · Bestätigt");shown("Beziehung · Mutter");next()
-            stage("Prüfen",5);shown(family);shown(de.madrasty.app.ui.isolate(afterName))
-            shown(de.madrasty.app.ui.isolate(adult)+" · Bestätigt")
+            stage("Zuordnung und Prüfung",2)
+            shown("Verknüpfung · Bestätigt");shown("Beziehung · Mutter")
+            shown(de.madrasty.app.ui.isolate(family))
+            compose.onAllNodesWithText(de.madrasty.app.ui.isolate(afterName),substring=false).onLast().performScrollTo().assertIsDisplayed()
+            shown(de.madrasty.app.ui.isolate(adult)+" · Mutter · Bestätigt")
             text(de.madrasty.app.ui.isolate(beforeName)).assertDoesNotExist()
             text("Speichern").performScrollTo().assertIsNotEnabled()
             phase="review-actual-consent-target"
@@ -1814,7 +1818,7 @@ class AuthenticatedJourneyTest {
             text("Speichern").assertIsNotEnabled()
             captureProfile("admin-de-family-wizard-consent-glyph-unchecked",fullWindow=true)
             noCreatedFamily()
-            shown(de.madrasty.app.ui.isolate(afterName))
+            compose.onAllNodesWithText(de.madrasty.app.ui.isolate(afterName),substring=false).onLast().performScrollTo().assertIsDisplayed()
             captureProfile("admin-de-family-wizard-review-edited",fullWindow=true)
             phase="one-return-to-students"
             click(hasTestTag("family-wizard-exit") and action("Zurück"))
@@ -1824,7 +1828,7 @@ class AuthenticatedJourneyTest {
                 assertEquals(WorkspacePage.Tabs,nav.page)
                 assertEquals(actor,model.session?.actor)
             }
-            text("Prüfen · 5 / 5").assertDoesNotExist()
+            text("Zuordnung und Prüfung · 2 / 2").assertDoesNotExist()
             shown("+ Neue Familie")
             captureProfile("admin-de-family-wizard-returned",fullWindow=true)
             noCreatedFamily()
@@ -6477,8 +6481,8 @@ class AuthenticatedJourneyTest {
             val lineDe="Native individuelle Monatsgebühr"
             val pupilInvoiceRead="/finance/invoices?limit=25&studentId=$child&period=$month"
             val familyRead="/finance/families/$family?period=$month"
-            val initialFamily=if(reviewEditOnly)read(familyRead).toString() else null
-            if(reviewEditOnly)assertTrue(rows(pupilInvoiceRead).isEmpty())
+            val initialFamily=read(familyRead).toString()
+            assertTrue("The synthetic pupil has no invoice before preview",rows(pupilInvoiceRead).isEmpty())
             val dueChooser=compose.onNode(dueControl)
             if(!dueChooser.isDisplayed())dueChooser.performScrollTo()
             dueChooser.assertIsDisplayed().assertIsEnabled().performClick()
@@ -6643,6 +6647,9 @@ class AuthenticatedJourneyTest {
                 return
             }
             captureWorkflowMatrix("admin-family-custom-review",language,dark,"Bereit zur Ausstellung","جاهزة للإصدار",scroll=true)
+            assertTrue("Preview can never issue the invoice",rows(pupilInvoiceRead).isEmpty())
+            assertEquals("Family scope unchanged until explicit confirmation",initialFamily,read(familyRead).toString())
+            compose.onNode(hasClickAction() and hasText("Ausstellung bestätigen",substring=false)).performScrollTo().assertIsDisplayed().assertIsEnabled()
             click("Ausstellung bestätigen")
             waitForText("Ausgestellt: 1 · Vorhanden: 0 · Übersprungen: 0")
             val created=rows("/finance/invoices?limit=25&studentId=$child&period=$month").single()
