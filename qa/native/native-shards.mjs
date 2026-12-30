@@ -117,7 +117,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.calendarCivilDate]:10,
   [optionalNativeJourneys.timetableDayReturn]:8,
   [optionalNativeJourneys.ownerTeacherHome]:3,
-  [optionalNativeJourneys.ownerScheduleAttendance]:2,
+  [optionalNativeJourneys.ownerScheduleAttendance]:3,
   [optionalNativeJourneys.ownerReportPeriod]:2,
   [optionalNativeJourneys.ownerReportManualRetry]:3,
   [optionalNativeJourneys.ownerMonthlyBatch]:4,
