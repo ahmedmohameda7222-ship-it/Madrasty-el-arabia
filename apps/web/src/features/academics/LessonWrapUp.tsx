@@ -1,5 +1,5 @@
 "use client";
-import {useState,type ReactNode} from "react";
+import {useEffect,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {activityEntry,attendanceClasses,attendanceSheetSchema,homeworkEntry,schoolDateSchema,teachingEntry,timetableTodaySchema,type CurriculumOffering,type Locale} from "@madrasty/contracts";
 import {NativeButton} from "@/ui/NativeControls";
@@ -29,8 +29,14 @@ export function LessonWrapUp({locale,offering,scopeReady,revision,blocked=false}
  const t=copy[locale],id=offering.id;
  const [opened,setOpened]=useState(false),[selected,setSelected]=useState<string>(),[refresh,setRefresh]=useState(0);
  const version=revision+refresh;
- const schoolDay=useTimetableRead(opened&&scopeReady?"/school/timetable?view=today":null,timetableTodaySchema,version);
- const today=!schoolDay.pending&&!schoolDay.value?.error&&schoolDay.value?.readRevision===version?schoolDay.value?.data?.date??undefined:undefined;
+ // The official school clock supplies the initial date. Subsequent record
+ // refreshes belong to that selected day: they must not temporarily clear the
+ // date and abort every independently revalidating record request.
+ const schoolDay=useTimetableRead(opened&&scopeReady?"/school/timetable?view=today":null,timetableTodaySchema,revision);
+ const today=!schoolDay.pending&&!schoolDay.value?.error&&schoolDay.value?.readRevision===revision?schoolDay.value?.data?.date??undefined:undefined;
+ useEffect(()=>{
+  if(opened&&scopeReady&&selected===undefined&&today&&today>=offering.yearStart&&today<offering.yearEnd)setSelected(today);
+ },[opened,scopeReady,selected,today,offering.yearStart,offering.yearEnd]);
  const day=selected??today;
  const valid=schoolDateSchema.safeParse(day).success&&!!day&&day>=offering.yearStart&&day<offering.yearEnd;
  const permitted=opened&&scopeReady&&valid;
@@ -47,7 +53,7 @@ export function LessonWrapUp({locale,offering,scopeReady,revision,blocked=false}
  const currentSheet=classAllowed&&!attendance.pending&&!attendance.value?.error&&attendance.value?.readRevision===version&&!!sheet&&sheet.classroom.id===offering.classId&&sheet.yearId===offering.yearId&&sheet.schoolDate===day&&new Set(sheet.rows.map(r=>r.id)).size===sheet.rows.length&&Object.values(sheet.counts).reduce((sum,n)=>sum+n,0)===sheet.rows.length;
  const labelDate=(value:string)=>guardianAcademicDate(locale,value);
  const number=(n:number)=>new Intl.NumberFormat(locale).format(n);
- return <section className="auth-card auth-form" data-lesson-wrap-up><NativeButton aria-expanded={opened} disabled={blocked} onClick={()=>setOpened(value=>!value)}>{t.title}</NativeButton>
+ return <section className="auth-card auth-form" data-lesson-wrap-up data-lesson-wrap-version={version}><NativeButton aria-expanded={opened} disabled={blocked} onClick={()=>setOpened(value=>!value)}>{t.title}</NativeButton>
  {!opened?null:<><p>{t.independent}</p>
   <label>{t.date}<input aria-label={t.date} type="date" min={offering.yearStart} max={offering.yearEnd} value={day??""} disabled={blocked} onChange={event=>setSelected(event.target.value)}/></label>
   <NativeButton disabled={blocked} onClick={()=>setRefresh(n=>n+1)}>{t.refresh}</NativeButton>

@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -94,8 +95,14 @@ internal fun NativeLessonWrapUp(model:IdentityViewModel,offering:JSONObject,lang
     val version=revision+refresh
     SchoolButton(stringResource(R.string.lesson_wrap_title),enabled=!blocked,onClick={opened=!opened})
     if(!opened)return
-    val dayRead=scheduleRead("/school/timetable?view=today".takeIf{scopeReady},version,{model.timetableObject(it)},retainedScope=actor)
+    // Keep the initial authorized school date anchored while independently
+    // refreshing this day's records; changing the read revision must not
+    // temporarily invalidate the date and cancel every pending section.
+    val dayRead=scheduleRead("/school/timetable?view=today".takeIf{scopeReady},revision,{model.timetableObject(it)},retainedScope=actor)
     val today=(dayRead as? AsyncState.Ready)?.content?.string("date")?.takeIf(::timetableDate)
+    LaunchedEffect(scopeReady,selected,today,id){
+        if(scopeReady&&selected==null&&today!=null&&today>=offering.getString("yearStart")&&today<offering.getString("yearEnd"))selected=today
+    }
     val day=selected?:today.orEmpty()
     val valid=scopeReady&&timetableDate(day)&&day>=offering.getString("yearStart")&&day<offering.getString("yearEnd")
     val path="?offeringId=${Uri.encode(id)}&limit=25"
