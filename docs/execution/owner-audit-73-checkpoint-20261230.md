@@ -167,7 +167,7 @@ Status PARTIAL means targeted code or measured evidence exists, not full accepta
 | W14 | نقل طالب | PARTIAL — existing class link and sole confirmed active year preselection; transfer outcome and permissions acceptance pending. |
 | W15 | إعداد المدرس | PARTIAL — Stale selected class cannot silently disappear from account provision: explicit reselect or intentionally choose none; native guard retained. Runtime acceptance pending. |
 | W16 | إصدار الشهر | PARTIAL — Reviewed invoice preview groups actual outcomes and totals ready rows only; existing financial submit guards unchanged. Runtime acceptance pending. |
-| W17 | قائمة المهام | PARTIAL — direct positive category/date links in both Home heroes; general Tasks preserved. Single-target shortcut and real fixture click-through open. |
+| W17 | قائمة المهام | CLOSED (functional, engine/emulator acceptance) — actual positive category/date and zero/multi fallback Web + signed API, scoped singleton Home/Tasks exact one Back on native, no authority expansion; physical device review separate. |
 | W18 | البحث عن الطلاب | PARTIAL — Directory search now distinguishes unsettled query/loading from confirmed empty/error; stale selection disabled; clear filters returns focus. Runtime acceptance pending. |
 | W19 | ملف الطالب | PARTIAL — Web profile header shows confirmed status, ID and current class without duplication; Native status and unknown class separate, frozen avatar geometry retained. Runtime acceptance pending. |
 | W20 | متابعة النواقص | PARTIAL — Confirmed schoolwide pending attendance queue count/date and actual review route Web/Android; stale/unknown data remains distinct. Per-class/pupil exact missing and no-lesson states not available from contract. Runtime acceptance pending. |

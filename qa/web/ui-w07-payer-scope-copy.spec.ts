@@ -19,7 +19,11 @@ test("linked siblings with different fees: payer scope, real clipboard and exact
     const auth={token:payer,persona:"guardian" as const},otherAuth={token:otherPayer,persona:"guardian" as const};
     const context=await browser.newContext({...devices["iPhone 13"],baseURL:localOrigin,locale:"de-DE"});
     try{
-      await context.grantPermissions(["clipboard-read"],{origin:new URL(localOrigin).origin});
+      // Chromium grants sanitized clipboard writes separately from read.
+      // WebKit exposes only clipboard-read to Playwright; the actual trusted
+      // click authorizes writing on that engine. No clipboard API is mocked.
+      const chromium=browser.browserType().name()==="chromium";
+      await context.grantPermissions(chromium?["clipboard-read","clipboard-write"]:["clipboard-read"],{origin:new URL(localOrigin).origin});
       await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:payer,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       const page=await context.newPage();
       const writes:string[]=[];
@@ -57,6 +61,17 @@ test("linked siblings with different fees: payer scope, real clipboard and exact
       const balance=page.locator('[data-invoice-section="balance"]');
       await expect(balance.locator("strong")).toHaveText(new Intl.NumberFormat("de-DE",{style:"currency",currency:own.currency}).format(20));
       const referenceRow=transfer.locator(".copy-value").filter({hasText:"Verwendungszweck"});
+      expect(await page.evaluate(()=>window.isSecureContext&&typeof navigator.clipboard?.writeText==="function"&&typeof navigator.clipboard?.readText==="function")).toBe(true);
+      if(chromium){
+        expect(await page.evaluate(async()=>[
+          (await navigator.permissions.query({name:"clipboard-read" as PermissionName})).state,
+          (await navigator.permissions.query({name:"clipboard-write" as PermissionName})).state,
+        ])).toEqual(["granted","granted"]);
+        // Verify a fresh clipboard before the real UI action; this is actual
+        // engine clipboard state, not a stub or a substitute success path.
+        await page.evaluate(()=>navigator.clipboard.writeText(""));
+        expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe("");
+      }
       await referenceRow.getByRole("button",{name:"Kopieren Verwendungszweck",exact:true}).click();
       await expect(referenceRow.getByRole("status")).toHaveText("Kopiert · Verwendungszweck");
       expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe(reference);

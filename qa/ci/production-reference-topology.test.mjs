@@ -227,7 +227,7 @@ test('canonical Exam Back uses the one presented responsive control',()=>{
   const journey=read('qa/web/ui-notice-deeplink-return-profiles.spec.ts','utf8');
   assert.match(journey,/fresh\.getByRole\("button"\)\.and\(fresh\.locator\('button\[data-academic-back="exams"\]'\)\)/);
   assert.match(journey,/await expect\(detailBack\)\.toHaveCount\(1\);\s*await open\(detailBack\);/);
-  assert.match(journey,/await expect\(fresh\)\.toHaveURL\(examURL\(ids\.ahmed\)\);/);
+  assert.match(journey,/await expect\(fresh\)\.toHaveURL\(url=>url\.pathname===examPath&&url\.searchParams\.get\("child"\)===ids\.ahmed&&!url\.searchParams\.has\("exam"\)\);/);
 });
 
 test('homework disclosure tests browser-localized count with its actual accessible name',()=>{

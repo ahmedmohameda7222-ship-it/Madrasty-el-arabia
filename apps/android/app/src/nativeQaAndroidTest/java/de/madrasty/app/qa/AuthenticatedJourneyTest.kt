@@ -1960,8 +1960,25 @@ class AuthenticatedJourneyTest {
             noCreatedFamily()
             compose.onAllNodesWithText(de.madrasty.app.ui.isolate(afterName),substring=false).onLast().performScrollTo().assertIsDisplayed()
             captureProfile("admin-de-family-wizard-review-edited",fullWindow=true)
+            phase="dirty-exit-cancel-retains-review"
+            click(hasTestTag("family-wizard-exit") and action("Zurück"))
+            // The real dirty editor must never discard an unsaved family just
+            // because the user taps Back. Cancellation preserves this review.
+            val keep=hasTestTag("profile-discard-cancel") and hasClickAction()
+            val discard=hasTestTag("profile-discard-confirm") and hasClickAction()
+            compose.waitUntil(25_000){compose.onAllNodes(keep).fetchSemanticsNodes().size==1&&
+                compose.onAllNodes(discard).fetchSemanticsNodes().size==1}
+            noCreatedFamily()
+            click(keep,scroll=false)
+            stage("Zuordnung und Prüfung",2)
+            shown("Verknüpfung · Bestätigt");shown("Beziehung · Mutter")
+            shown(de.madrasty.app.ui.isolate(family))
+            compose.onAllNodesWithText(de.madrasty.app.ui.isolate(afterName),substring=false).onLast().performScrollTo().assertIsDisplayed()
+            text("Speichern").assertIsNotEnabled()
+            noCreatedFamily()
             phase="one-return-to-students"
             click(hasTestTag("family-wizard-exit") and action("Zurück"))
+            click(discard,scroll=false)
             compose.waitUntil(25_000){compose.onAllNodesWithText("Schüler und Familien",substring=false).fetchSemanticsNodes().size==1}
             compose.runOnIdle{
                 assertEquals(SchoolTab.Students,nav.tab)

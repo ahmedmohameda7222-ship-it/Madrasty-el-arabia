@@ -1,6 +1,6 @@
 import {randomUUID} from "node:crypto";
 import {expect,test} from "@playwright/test";
-import {attendanceClasses} from "../../packages/contracts/src/attendance/sheets";
+import {attendanceClasses,attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
 import {timetablePreviewSchema,timetableSavedSchema,timetableWeekSchema} from "../../packages/contracts/src/school/timetable";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolClock as clock} from "../fixtures/clock";
@@ -79,9 +79,15 @@ test("W24 authenticated lesson vs same-day calendar event, exact class-day atten
     await expect(open(first)).toHaveAttribute("href",`/de/school/attendance?class=${apple.id}&date=${day}`);
     await expect(open(second)).toHaveCount(0);
     const classes=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/attendance/classes/${apple.id}/days/${day}`&&r.ok());
-    await open(first).click();await classes;
+    await open(first).click();const sheet=attendanceSheetSchema.parse((await (await classes).json()).data);
+    expect(sheet).toMatchObject({classroom:{id:apple.id},schoolDate:day,state:"unstarted"});
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/attendance"&&url.searchParams.get("class")===apple.id&&url.searchParams.get("date")===day);
-    await expect(page.getByRole("heading",{name:"Tägliche Anwesenheit",exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Anwesenheit",exact:true})).toBeVisible();
+    await expect(page.getByLabel("Anwesenheitstag",{exact:false})).toHaveValue(day);
+    await expect(page.locator("#daily-attendance-class")).toHaveValue(apple.id);
+    await expect(page.locator("#daily-attendance-sheet-heading")).toHaveText(apple.nameDe);
+    await expect(page.getByText("Die Liste wurde noch nicht geöffnet.",{exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Anwesenheitsliste öffnen",exact:true})).toBeEnabled();
     await page.goBack();await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/timetable"&&url.searchParams.get("weekOf")===day);
     await expect(open(first)).toBeVisible();expect(writes).toBe(0);
    }finally{release();}

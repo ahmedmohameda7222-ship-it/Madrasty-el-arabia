@@ -135,6 +135,7 @@ class NativeGuardianPauseTest {
         }
         val warningDe="Der Antrag gilt nur für den nächsten Monat. Die Pause beginnt erst nach bestätigter Genehmigung im Schulsystem. Der Beitrag für diesen Monat bleibt unverändert; Änderungen späterer Beiträge werden nach der Entscheidung bestätigt."
         val warningAr="الطلب للشهر القادم فقط. يبدأ التوقف فقط بعد تأكيد الموافقة في نظام المدرسة. رسوم الشهر الحالي لا تتغير؛ وأي تغيير في الرسوم اللاحقة يُؤكَّد بعد القرار."
+        var stage="w28-setup"
         try{
             compose.setContent {
                 InterfaceLanguageProvider(language.value,{language.value=it}) {
@@ -145,11 +146,13 @@ class NativeGuardianPauseTest {
                     }
                 }
             }
+            stage="w28-guardian-authority"
             signIn("guardian-ar",Persona.Guardian)
             val actor=requireNotNull(model.session).actor
             assertEquals(setOf(omar,ahmed),rows("/me/children?limit=100").map{it.getString("id")}.toSet())
             unchanged(current);unchanged(sibling);unchanged(future)
             assertTrue(rows("/enrollment-stops?limit=25&studentId="+omar).isEmpty())
+            stage="w28-select-target-child"
             tap(childrenTab())
             compose.waitUntil(25_000){nav.value.tab==SchoolTab.Children&&nav.value.child in names.keys}
             if(nav.value.child!=omar){
@@ -157,6 +160,7 @@ class NativeGuardianPauseTest {
                 tap(SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton) and hasText(omarName,substring=true))
                 compose.waitUntil(25_000){nav.value.child==omar}
             }
+            stage="w28-selected-child-pause-form"
             tap(action("Teilnahmepause"))
             compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops(student=omar)}
             shown(hasText(omarName,substring=true) and isSelected()).assertIsSelected()
@@ -165,9 +169,11 @@ class NativeGuardianPauseTest {
             showMonths()
             shown(label(warningDe))
             shown(action("Pausenantrag senden")).assertIsEnabled()
+            stage="w28-german-form-raster"
             capture("de-form")
             // Recompose real selection and warning in Arabic, then return to
             // German; the actual guarded child proposal must remain selected.
+            stage="w28-arabic-form"
             compose.runOnIdle{language.value="ar"}
             shown(label(warningAr))
             shown(hasText(omarName,substring=true) and isSelected()).assertIsSelected()
@@ -176,6 +182,7 @@ class NativeGuardianPauseTest {
             shown(label(warningDe))
             showMonths()
             shown(hasText(omarName,substring=true) and isSelected()).assertIsSelected()
+            stage="w28-authorized-submit"
             tap(action("Pausenantrag senden"))
             shown(label("Pause erfasst"))
             val stopRows=rows("/enrollment-stops?limit=25&studentId="+omar)
@@ -194,6 +201,7 @@ class NativeGuardianPauseTest {
             assertTrue(rows("/enrollment-stops?limit=25&studentId="+ahmed).isEmpty())
             unchanged(current);unchanged(sibling)
             capture("approved-receipt")
+            stage="w28-confirmed-detail"
             tap(action("Antrag öffnen"))
             compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops(id=stopId)}
             shown(label("Pause erfasst"));showMonths()
@@ -205,6 +213,7 @@ class NativeGuardianPauseTest {
 
             // Another signed Guardian must not see the selected pupil, stop or
             // invoice, or be able to submit a pause on that child's behalf.
+            stage="w28-other-guardian-denial"
             signIn("guardian-other",Persona.Guardian)
             assertEquals(setOf(other),rows("/me/children?limit=100").map{it.getString("id")}.toSet())
             denied404("/enrollment-stops/"+stopId)
@@ -222,6 +231,7 @@ class NativeGuardianPauseTest {
 
             // The authorized finance persona proves the actual ledger effect;
             // subsequent-month unpaid charge is canceled, not the current month.
+            stage="w28-finance-effect"
             signIn("finance",Persona.Admin)
             unchanged(current);unchanged(sibling)
             val cancelled=invoice(future.getString("id"))
@@ -232,11 +242,16 @@ class NativeGuardianPauseTest {
             assertEquals(future.getLong("totalMinor"),cancelled.getLong("totalMinor"))
             assertTrue(cancelled.getInt("revision")>future.getInt("revision"))
             signOut()
+            stage="w28-final-guardian-reread"
             signIn("guardian-ar",Persona.Guardian)
             val finalRows=rows("/enrollment-stops?limit=25&studentId="+omar)
             assertEquals(1,finalRows.size);assertEquals(stopId,finalRows.single().getString("id"))
             assertEquals("approved",finalRows.single().getString("state"))
             unchanged(current);unchanged(sibling)
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(NativeGuardianPauseTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native W28 stage="+stage+" sourceLine="+line+" type="+failure.javaClass.simpleName)
+            throw failure
         }finally{
             if(model.session!=null)signOut()
             instrumentation.runOnMainSync{store.clear()}

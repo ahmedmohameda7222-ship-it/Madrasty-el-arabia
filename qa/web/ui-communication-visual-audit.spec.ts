@@ -405,8 +405,9 @@ for(const scenario of cases){
           await broadcastForm.getByLabel(words.title,{exact:true}).fill(title[scenario.locale]);
           await broadcastForm.getByLabel(ar?"نص الإعلان":"Text der Mitteilung",{exact:true}).fill(body[scenario.locale]);
           await broadcastForm.getByRole("combobox",{name:ar?"اللغة":"Sprache",exact:true}).selectOption("translated");
-          await expect(broadcastForm.locator(".comms-segments")).toBeVisible();
-          const translation=broadcastForm.locator(".comms-segments").getByRole("button",{name:ar?"الألمانية":"Arabisch",exact:true});
+          const languageGroup=broadcastForm.getByRole("group",{name:ar?"لغة الإعلان":"Sprache der Mitteilung",exact:true});
+          await expect(languageGroup).toBeVisible();
+          const translation=languageGroup.getByRole("button",{name:ar?"الألمانية":"Arabisch",exact:true});
           await translation.click();
           await expect(translation).toHaveAttribute("aria-pressed","true");
           await broadcastForm.getByLabel(words.title,{exact:true}).fill(title[ar?"de":"ar"]);

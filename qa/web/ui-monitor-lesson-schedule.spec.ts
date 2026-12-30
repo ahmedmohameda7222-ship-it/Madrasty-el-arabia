@@ -6,6 +6,10 @@ import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {localOrigin,performanceProduction} from "../support/target";
 
+// Block the service worker only for this synthetic intercepted failure scenario.
+// WebKit otherwise permits service worker fetches to bypass page.route.
+test.use({serviceWorkers:"block"});
+
 test("Admin actual class monitor separates timetable and attendance; stale date never labels an unknown day as no lesson",async({page,context})=>{
  test.setTimeout(120_000);
  const school=schoolFixtures();
@@ -33,7 +37,7 @@ test("Admin actual class monitor separates timetable and attendance; stale date 
   const day=curriculumFixtureDay;
   let entered=false,fail=true;
   const gate=new Promise<void>(resolve=>{release=resolve;});
-  await page.route("**/api/v1/school/oversight?*",async route=>{
+  await context.route(url=>url.origin===localOrigin&&url.pathname==="/api/v1/school/oversight",async route=>{
    const url=new URL(route.request().url());
    if(url.searchParams.get("date")===day&&fail){
     entered=true;await gate;

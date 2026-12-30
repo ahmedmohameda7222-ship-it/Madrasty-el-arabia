@@ -145,7 +145,7 @@ test("UI-T04-06 actual Guardian exam notice, Back/Forward, direct entry and unav
     await test.step("browser history returns to the real notice chooser and reopens the same child on Forward",async()=>{
       await page.goBack({waitUntil:"domcontentloaded",timeout});
       await expect(page).toHaveURL(chooserURL,{timeout});
-      await expect(page.locator(`.comms-notifications a[href="${examURL(ids.ahmed)}"]`)).toBeVisible({timeout});
+      await expect(page.locator(`.comms-notifications a[href="${directURL}"]`)).toBeVisible({timeout});
       await expect(page.getByRole("heading",{name:title,exact:true})).toHaveCount(0);
       record("browser-back-to-chooser",page);
       await page.goForward({waitUntil:"domcontentloaded",timeout});
@@ -169,7 +169,7 @@ test("UI-T04-06 actual Guardian exam notice, Back/Forward, direct entry and unav
         await open(detailBack);
         await expect(fresh.getByRole("heading",{name:"Anstehende Prüfungen",exact:true})).toBeVisible();
         await expect(fresh.locator(".guardian-inline-scope").getByRole("button",{name:"Kind auswählen: "+childName,exact:true})).toBeVisible();
-        await expect(fresh).toHaveURL(examURL(ids.ahmed));
+        await expect(fresh).toHaveURL(url=>url.pathname===examPath&&url.searchParams.get("child")===ids.ahmed&&!url.searchParams.has("exam"));
         const backArea=fresh.locator(adapter==="web"?"#school-content":".school-header-context");
         const headerBack=backArea.getByRole("link",{name:"Zurück zu den Kindern",exact:true});
         await expect(headerBack).toBeVisible();

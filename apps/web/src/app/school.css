@@ -817,6 +817,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-hub .inbox-search input{min-inline-size:0;min-block-size:44px;max-inline-size:100%;font-size:16px}
 .comms-hub .inbox-filter-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible;padding-block-end:0}
 .comms-hub .inbox-filter-strip>button{min-inline-size:0;min-block-size:44px;white-space:normal;overflow-wrap:anywhere;padding:6px 3px;font-size:.8rem}
+.comms-hub .inbox-panel > .comms-segments{flex-wrap:wrap;min-inline-size:0}
+.comms-hub .inbox-panel > .comms-segments > button{flex:1 1 max-content;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;padding:6px 8px}
 .comms-hub-tabs a{min-inline-size:0;font-size:.9rem;padding-inline:4px}
 @media(max-width:360px){.comms-hub-tabs a{font-size:.8rem}.comms-hub .inbox-search>button{padding-inline:10px;font-size:.85rem}}
 
@@ -863,8 +865,9 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-calendar-day-actions{justify-content:space-between;gap:6px}
 .comms-calendar-day-actions>button{min-block-size:44px;min-inline-size:0;font-size:.8rem;padding:8px 12px;overflow-wrap:normal}
 .comms-calendar-day-actions>button:last-child{margin-inline-start:auto}
-.comms-feed .comms-feed-filters button{min-block-size:44px;min-inline-size:0;font-size:.9rem;padding:4px;white-space:normal;overflow-wrap:anywhere}
-.comms-feed .comms-feed-filters{gap:2px;padding:3px;flex-wrap:wrap}
+/* Keep localized labels intact at ordinary sizes; very long text may reflow at 200%. */
+.comms-feed .comms-feed-filters button{min-block-size:44px;min-inline-size:0;font-size:.9rem;padding:4px;white-space:normal;overflow-wrap:anywhere;flex:1 1 max-content;max-inline-size:100%;word-break:normal}
+.comms-feed .comms-feed-filters{gap:2px;padding:3px;flex-wrap:wrap;min-inline-size:0}
 .comms-feed .comms-feed-toolbar h1{font-size:1rem}
 .comms-thread-copy strong,.comms-person-label>.comms-person-name{display:block;white-space:normal;overflow-wrap:anywhere;text-align:start;font-size:var(--row-title-size);line-height:var(--row-title-line);font-weight:600}
 .comms-thread-meta{max-inline-size:60px;gap:4px}
@@ -974,6 +977,9 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-notice-controls button[aria-pressed=false]{color:var(--ink);background:var(--card)}
 .comms-notice-controls>.comms-notice-mark-all{grid-column:1/-1}
 .comms-notice-controls button[aria-pressed]:disabled{color:var(--on-disabled);background:var(--disabled-container);opacity:1}
+/* Fit the long German compound title without suppressing 200% reflow. */
+@container notice-list (max-width:400px){.comms-notifications[data-mode=list]:lang(de) > h1{--large-title-size:1.75rem}}
+@container notice-list (max-width:320px){.comms-notifications[data-mode=list]:lang(de) > h1{--large-title-size:1.5rem}}
 @container notice-list (max-width:22rem){.comms-notice-controls{grid-template-columns:minmax(0,1fr)}.comms-notice-action{padding-inline:16px}.comms-notice-action>.native-button{inline-size:100%}}
 .comms-publish-menu-items{max-inline-size:calc(100vw - 40px)}
 @media(max-width:360px){.comms-hub .comms-calendar{padding:8px}.comms-calendar .comms-month-heading h2{font-size:.875rem}.comms-calendar .school-month-grid>.comms-weekday{font-size:.7rem}.comms-feed .comms-feed-filters button{font-size:.85rem}}
@@ -1540,32 +1546,3 @@ dialog.native-overlay:not([open]) { display:none; }
 @keyframes comms-action-enter{from{opacity:0}to{opacity:1}}
 
 @media (max-width:359px){.family-wizard-actions{grid-template-columns:minmax(0,1fr)}}
-
-/* Communication filters adapt at the control boundary: equal-width segments
-   must not break localized labels just to keep a single row. At enlarged
-   text sizes a single exceptionally long label may still wrap within its
-   own full-width control rather than clip or create horizontal scrolling. */
-.comms-feed .comms-feed-filters,
-.comms-hub .inbox-panel > .comms-segments {
-  flex-wrap:wrap;
-  min-inline-size:0;
-}
-.comms-feed .comms-feed-filters > button,
-.comms-hub .inbox-panel > .comms-segments > button {
-  flex:1 1 max-content;
-  max-inline-size:100%;
-  white-space:normal;
-  overflow-wrap:anywhere;
-  word-break:normal;
-}
-.comms-hub .inbox-panel > .comms-segments > button { padding:6px 8px; }
-
-/* The German list title is one long compound word. Scale only its narrow
-   layout using rem-based limits, preserving the existing large title at
-   larger widths and permitting reflow when text is enlarged. */
-@container notice-list (max-width:400px) {
-  .comms-notifications[data-mode=list]:lang(de) > h1 { --large-title-size:1.75rem; }
-}
-@container notice-list (max-width:320px) {
-  .comms-notifications[data-mode=list]:lang(de) > h1 { --large-title-size:1.5rem; }
-}

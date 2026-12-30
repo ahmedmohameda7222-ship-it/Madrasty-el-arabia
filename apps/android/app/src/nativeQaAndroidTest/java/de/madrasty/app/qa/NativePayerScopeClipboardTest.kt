@@ -122,6 +122,7 @@ class NativePayerScopeClipboardTest {
         fun back()=instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         val ownRow=hasClickAction() and hasText(own.getString("invoiceNumber"),substring=true)
         val siblingRow=hasClickAction() and hasText(sibling.getString("invoiceNumber"),substring=true)
+        var stage="w07-setup"
         try{
             compose.setContent{
                 InterfaceLanguageProvider("de",{}){
@@ -130,11 +131,13 @@ class NativePayerScopeClipboardTest {
                     }}
                 }
             }
+            stage="w07-payer-authority"
             signIn("guardian-ar")
             val actor=requireNotNull(model.session).actor
             assertEquals(setOf(ownStudent,siblingStudent),rows("/me/children?limit=100").map{it.getString("id")}.toSet())
             verifyUnchanged(own,read(ownPath));denied(siblingPath)
             assertEquals(listOf(ownId),rows("/finance/invoices?limit=100&period="+period).map{it.getString("id")})
+            stage="w07-select-payer-child"
             tap(action("Kinder") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
             compose.waitUntil(25_000){nav.value.tab==SchoolTab.Children&&nav.value.child in setOf(ownStudent,siblingStudent)}
             if(nav.value.child!=ownStudent){
@@ -142,6 +145,7 @@ class NativePayerScopeClipboardTest {
                 tap(SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton) and hasText(ownStudentName,substring=true))
                 compose.waitUntil(25_000){nav.value.child==ownStudent}
             }
+            stage="w07-family-approved-scope"
             tap(action("Finanzen"))
             compose.waitUntil(25_000){nav.value.page==WorkspacePage.FinanceReport(student=ownStudent)}
             shown(ownRow);compose.onNode(siblingRow).assertDoesNotExist()
@@ -154,6 +158,7 @@ class NativePayerScopeClipboardTest {
             shown(ownRow);compose.onNode(siblingRow).assertDoesNotExist()
             shown(hasTestTag("finance-outstanding") and hasText("20,00",substring=true))
             capture("family-scope")
+            stage="w07-exact-invoice-clipboard"
             tap(ownRow)
             compose.waitUntil(30_000){nav.value.page==WorkspacePage.Invoices(id=ownId)}
             shown(hasText("Teilbezahlt",substring=false))
@@ -168,11 +173,13 @@ class NativePayerScopeClipboardTest {
             assertEquals(receipt.getString("id"),read(receiptPath).getString("id"))
             shown(hasText("Rechnungsinformationen",substring=false))
             capture("invoice-after-copy")
+            stage="w07-authorized-receipt"
             tap(action("Beleg öffnen 1"))
             compose.waitUntil(30_000){nav.value.page==WorkspacePage.Receipts(id=receipt.getString("id"))}
             shown(hasText(receipt.getString("receiptNumber"),substring=true))
             assertEquals(1200L,read(receiptPath).getLong("appliedMinor"))
             capture("receipt")
+            stage="w07-back-to-own-scope"
             back()
             compose.waitUntil(25_000){nav.value.page==WorkspacePage.Invoices(id=ownId)}
             back()
@@ -190,8 +197,13 @@ class NativePayerScopeClipboardTest {
             back()
             compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.child==ownStudent}
             signOut()
+            stage="w07-sibling-payer-denial"
             signIn("guardian-de")
             verifyUnchanged(sibling,read(siblingPath));denied(ownPath);denied(receiptPath)
+        }catch(failure:Throwable){
+            val line=failure.stackTrace.firstOrNull{it.className.startsWith(NativePayerScopeClipboardTest::class.java.name)}?.lineNumber?:-1
+            android.util.Log.e("MadrastyNativeQA","Native W07 stage="+stage+" sourceLine="+line+" type="+failure.javaClass.simpleName)
+            throw failure
         }finally{
             instrumentation.runOnMainSync{
                 if(clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()==reference)clipboard.clearPrimaryClip()
