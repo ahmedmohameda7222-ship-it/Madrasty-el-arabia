@@ -4,7 +4,7 @@ import {expect,test,type Page} from "@playwright/test";
 import {schoolFixtures,type FixtureSchool} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {fixtureApi} from "../support/api";
-import {fixtureEmail,localOrigin} from "../support/target";
+import {fixtureEmail,localOrigin,performanceProduction} from "../support/target";
 
 const out="qa-artifacts/comms-visual-audit";
 const cases=[
@@ -19,8 +19,8 @@ type Scenario=typeof cases[number];
 async function login(page:Page,school:FixtureSchool,scenario:Scenario,actor:string){
   if(scenario.persona==="admin"){
     await page.context().addCookies([
-      {name:"madrasty-session",value:actor,url:localOrigin,httpOnly:true,sameSite:"Lax"},
-      {name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:actor,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
     ]);
     await page.goto("/"+scenario.locale+"/school/home");
   }else{

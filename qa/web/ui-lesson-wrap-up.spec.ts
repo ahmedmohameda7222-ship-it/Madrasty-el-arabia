@@ -6,6 +6,9 @@ import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {localOrigin,performanceProduction} from "../support/target";
 
+// Network-fault QA must observe actual browser transport rather than a worker-controlled page.
+test.use({serviceWorkers:"block"});
+
 test("Teacher's actual lesson summary retains verified parts when homework read fails",async({page,context})=>{
  test.setTimeout(120_000);
  const school=schoolFixtures();
@@ -26,19 +29,21 @@ test("Teacher's actual lesson summary retains verified parts when homework read 
     {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
   ]);
   let writes=0,failHomework=false,failedHomeworkReads=0,successfulHomeworkReads=0;
+  const observedPaths=new Set<string>();
  const homeworkPath=(url:string,method:string)=>{
   const parsed=new URL(url);
   return parsed.origin===localOrigin&&method==="GET"&&parsed.pathname==="/api/v1/academics/homework"&&parsed.searchParams.get("offeringId")===id;
  };
-  await page.route("**/api/v1/**",async route=>{
+  context.on("response",response=>{if(homeworkPath(response.url(),response.request().method())&&response.status()===200)successfulHomeworkReads++;});
+  await context.route(url=>url.origin===new URL(localOrigin).origin&&url.pathname.startsWith("/api/v1/"),async route=>{
     const url=new URL(route.request().url()),method=route.request().method();
+    if(url.pathname.startsWith("/api/v1/academics/"))observedPaths.add(method+" "+url.pathname);
     if(method!=="GET"&&/^\/api\/v1\/(academics|attendance)\//.test(url.pathname))writes++;
     if(homeworkPath(route.request().url(),method)){
       if(failHomework){
         failedHomeworkReads++;
         return route.fulfill({status:503,contentType:"application/json",headers:{"Cache-Control":"no-store"},body:JSON.stringify({error:{code:"unavailable",messageKey:"error.unavailable"}})});
       }
-      successfulHomeworkReads++;
     }
     await route.continue();
   });
@@ -61,7 +66,7 @@ test("Teacher's actual lesson summary retains verified parts when homework read 
   await expect(log.getByText(note,{exact:true})).toBeHidden();
   await log.getByText("Lehrkraftnotizen (schulintern)",{exact:true}).click();
   await expect(log.getByText(note,{exact:true})).toBeVisible();
-  expect(successfulHomeworkReads).toBeGreaterThan(0);
+  expect(successfulHomeworkReads,`Observed intercepted API paths: ${[...observedPaths].join(", ")}`).toBeGreaterThan(0);
   failHomework=true;
   const before=await hub.getAttribute("data-lesson-wrap-version");
   expect(before).not.toBeNull();

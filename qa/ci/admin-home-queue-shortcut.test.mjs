@@ -6,7 +6,8 @@ test('W17: dashboard summaries open the exact confirmed date/category without by
  const home=read('apps/web/src/features/school/WorkQueues.tsx');
  const hero=read('apps/web/src/ui/RoleHero.tsx');
  const native=read('apps/android/app/src/main/java/de/madrasty/app/school/SchoolHomeScreen.kt');
- assert.match(home,/highlightLinks=\{active\.slice\(0,2\)\.map\(row=>queueRoute\(locale,row\.route,row\.filters\.asOf\)\)\}/);
+ assert.match(home,/highlightLinks=\{active\.slice\(0,2\)\.map\(row=>taskRoute\(locale,row\)\)\}/);
+ assert.match(home,/target&&target\.date<=row\.filters\.asOf\?.*class=\$\{target\.classId\}&date=\$\{target\.date\}.*:queueRoute\(locale,row\.route,row\.filters\.asOf\)/);
  assert.match(hero,/highlightLinks\?\.\[i\]&&!action\.disabled/);
- assert.match(native,/highlightActions=positiveQueues\.map\{row->\{ifCurrent\{openQueue\(WorkQueueSelection\(row\.getString\("key"\),summary\.getString\("asOf"\)\)\)\}\}\}/);
+ assert.match(native,/highlightActions=positiveQueues\.map\{row->\{ifCurrent\{\s*val asOf=summary\.getString\("asOf"\);val target=singleAttendanceTarget\(row,asOf\)\s*if\(target!=null&&openSingleAttendance!=null\)openSingleAttendance\(target\)\s*else openQueue\(WorkQueueSelection\(row\.getString\("key"\),asOf\)\)\s*\}\}\}/);
 });

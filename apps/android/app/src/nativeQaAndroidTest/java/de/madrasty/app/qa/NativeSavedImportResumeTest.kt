@@ -51,6 +51,152 @@ class NativeSavedImportResumeTest {
         }finally{bitmap.recycle()}
     }
 
+    @Test fun nativeW13ImportDiagnosticDocument(){
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertEquals("de.madrasty.app.nativeqa",context.packageName)
+        assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val item=fixture.getJSONObject("importDiagnostics")
+        val email=fixture.getJSONObject("emails").getString("admin")
+        check(email.matches(Regex("qa-[a-f0-9]{32}\\.admin@madrasty\\.invalid")))
+        val id=item.getString("id").also{check(it.matches(Regex("[a-f0-9-]{36}")))}
+        val key=item.getString("key").also{check(it.matches(Regex("[a-f0-9-]{36}")))}
+        val job="/school/family-imports/$id"
+        val outputName="qa-native-w13-$key.csv"
+        val outputPath="/sdcard/Download/$outputName"
+        val store=ViewModelStore()
+        val nav=SchoolNavigation()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun tap(node:SemanticsNodeInteraction){
+            if(!node.isDisplayed())node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+        }
+        fun exact(match:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(30_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            return compose.onNode(match)
+        }
+        fun label(text:String)=hasText(text,substring=false)
+        fun click(text:String)=exact(label(text) and hasClickAction())
+        fun shown(match:SemanticsMatcher)=exact(match).let{if(!it.isDisplayed())it.performScrollTo();it.assertIsDisplayed()}
+        fun authority(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path))}
+        fun noReceipt(){
+            try{authority("$job/receipt");fail("A diagnostic export must not commit an import")}
+            catch(problem:de.madrasty.app.identity.HttpFailure){assertEquals(409,problem.status)}
+        }
+        fun readExactOutput():String{
+            // This method is confined to the synthetic native QA package and
+            // the unique fixture-owned SAF destination; no filesystem scan.
+            return android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("cat '$outputPath'")).bufferedReader(Charsets.UTF_8).use{it.readText()}
+        }
+        fun systemNodes():List<android.view.accessibility.AccessibilityNodeInfo>{
+            val root=instrumentation.uiAutomation.rootInActiveWindow?:return emptyList()
+            if(!root.packageName.toString().endsWith("documentsui"))return emptyList()
+            val found=mutableListOf<android.view.accessibility.AccessibilityNodeInfo>()
+            fun visit(node:android.view.accessibility.AccessibilityNodeInfo){
+                found.add(node)
+                for(i in 0 until node.childCount)node.getChild(i)?.let(::visit)
+            }
+            visit(root)
+            return found.filter{it.isVisibleToUser}
+        }
+        fun systemFind(label:String,match:(android.view.accessibility.AccessibilityNodeInfo)->Boolean):android.view.accessibility.AccessibilityNodeInfo{
+            val deadline=android.os.SystemClock.elapsedRealtime()+30_000
+            do{
+                systemNodes().firstOrNull(match)?.let{return it}
+                android.os.SystemClock.sleep(150)
+            }while(android.os.SystemClock.elapsedRealtime()<deadline)
+            error("System document picker did not expose $label")
+        }
+        fun systemClick(node:android.view.accessibility.AccessibilityNodeInfo){
+            var action:android.view.accessibility.AccessibilityNodeInfo?=node
+            while(action!=null&&!action.isClickable)action=action.parent
+            assertNotNull("Expected real clickable DocumentsUI control",action)
+            assertTrue(action!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+        }
+        fun downloads(node:android.view.accessibility.AccessibilityNodeInfo)=
+            node.text?.toString()?.trim()?.lowercase() in setOf("downloads","heruntergeladene dateien","التنزيلات")
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider("de",{}){
+                    SchoolTheme(darkMode=false){Surface{model.session?.let{session->SchoolWorkspace(model,session,nav)}}}
+                }
+            }
+            instrumentation.runOnMainSync{model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val before=authority("$job/status").getJSONObject("data")
+            val preview=authority("$job/preview").getJSONObject("data")
+            assertEquals("review",before.getString("state"));assertEquals(item.getInt("revision"),before.getInt("revision"))
+            val diagnostic=preview.getJSONArray("rows").getJSONObject(0)
+            assertEquals(2,diagnostic.getInt("rowNo"));assertTrue(diagnostic.isNull("display"))
+            val issues=diagnostic.getJSONArray("diagnostics")
+            assertEquals(2,issues.length())
+            assertEquals("formula",issues.getJSONObject(0).getString("reason"));assertEquals("childKey",issues.getJSONObject(0).getString("column"))
+            assertEquals("invalid_value",issues.getJSONObject(1).getString("reason"));assertEquals("childName",issues.getJSONObject(1).getString("column"))
+            noReceipt()
+            tap(click("Schüler"))
+            compose.waitUntil(20_000){nav.tab==SchoolTab.Students}
+            tap(click("Familien importieren"))
+            compose.waitUntil(20_000){nav.page==WorkspacePage.Import()}
+            shown(hasText(item.getString("fileName"),substring=true))
+            tap(click("Vorschau anzeigen"))
+            shown(label("Zeilen prüfen · 3 / 4"))
+            shown(label("Ersetzen Sie die Formel durch einen Textwert. · Schülerschlüssel"))
+            shown(label("Prüfen Sie Dateityp, Größe und erforderliche Zeilen. · Schülername"))
+            val commit=label("Zeilen übernehmen") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+            shown(commit).assertIsNotEnabled()
+            capture("review","admin-de-import-diagnostics-")
+            tap(click("Fehlerbericht herunterladen"))
+            // Exercise the real Android Storage Access Framework chooser.
+            // No mocked activity result and no direct call to export helper.
+            fun fileNameNode(node:android.view.accessibility.AccessibilityNodeInfo)=
+                node.className.toString()=="android.widget.EditText"&&node.isEditable&&node.text?.toString()?.contains("import-diagnostics")==true
+            fun rootsNode(node:android.view.accessibility.AccessibilityNodeInfo):Boolean{
+                val desc=node.contentDescription?.toString()?.lowercase().orEmpty()
+                return node.isClickable&&(desc in setOf("show roots","open navigation drawer","navigation öffnen","wurzeln anzeigen","إظهار الجذور")||
+                    node.viewIdResourceName?.endsWith(":id/home")==true)
+            }
+            systemFind("document picker filename",::fileNameNode)
+            val roots=systemNodes().firstOrNull(::rootsNode)
+            if(roots!=null||systemNodes().none(::downloads)){
+                systemClick(roots?:systemFind("navigation roots",::rootsNode))
+                systemClick(systemFind("Downloads root",::downloads))
+            }
+            val name=systemFind("document filename",::fileNameNode)
+            val args=android.os.Bundle().apply{putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,outputName)}
+            assertTrue(name.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,args))
+            val save=systemFind("Save document"){node->node.isEnabled&&
+                node.text?.toString()?.trim()?.lowercase() in setOf("save","speichern","حفظ")}
+            systemClick(save)
+            shown(label("Fehlerbericht gespeichert"))
+            val expected="Row,Reason,Field\r\n2,formula,childKey\r\n2,invalid_value,childName"
+            val text=readExactOutput()
+            assertEquals(expected,text)
+            for(field in listOf("formula","guardianName","guardianKey","contact","key"))assertFalse(text.contains(item.getString(field)))
+            assertEquals(before.toString(),authority("$job/status").getJSONObject("data").toString())
+            assertEquals(preview.toString(),authority("$job/preview").getJSONObject("data").toString())
+            noReceipt()
+            assertEquals(0,authority("/school/families?query="+android.net.Uri.encode(key)).getJSONArray("data").length())
+            assertEquals(actor,model.session?.actor)
+            shown(commit).assertIsNotEnabled()
+            capture("saved","admin-de-import-diagnostics-")
+        }finally{
+            // Only the exact unique synthetic output from this test is removed.
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("rm -f '$outputPath'")).use{it.readBytes()}
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun uiT0606NativeSavedImportResumesWithoutWrites(){
         assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
         assertEquals("de.madrasty.app.nativeqa",context.packageName)
