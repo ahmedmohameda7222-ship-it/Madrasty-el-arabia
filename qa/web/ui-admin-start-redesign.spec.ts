@@ -79,21 +79,40 @@ test("admin dashboard is compact, localized, theme-safe and uses real notebook a
       }
       }finally{await page.close();}
     }
-    // Real restricted admin roles, not a mocked access response.
+    // Real ordinary Admins share operational permissions under the established
+    // membership contract; true non-Admins must never receive the quick actions.
+    const rootCaps=(await fixtureApi(school,"/auth/capabilities",{token:admin,persona:"admin"})).payload.data as string[];
     for(const principal of ["finance","office"] as const){
       const token=await school.bearer(principal,"admin");
       const scoped=(await fixtureApi(school,"/school/work-queues",{token,persona:"admin"})).payload.data;
-      expect(scoped.overview.students==null).toBe(true);
+      expect(scoped.overview.students).toBe(dashboard.overview.students);
+      const caps=(await fixtureApi(school,"/auth/capabilities",{token,persona:"admin"})).payload;
+      expect([...caps.data].sort()).toEqual(rootCaps.filter(key=>key!=="access.manage").sort());
+      expect(caps.meta.mayManageStaffAccess).toBe(false);
       await context.addCookies([{name:sessionCookie,value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       const page=await context.newPage();
       try{
         await page.setViewportSize({width:390,height:844});
         await page.goto("/de/school/home");
-        await expect(page.locator(".admin-start-hero .role-hero")).toBeVisible({timeout:30000});
-        await expect(page.locator('.admin-start-actions a[href$="/students"]')).toHaveCount(0);
-        await expect(page.locator('.admin-start-actions a[href$="/students?add=family"]')).toHaveCount(0);
-        if(principal==="office")await expect(page.locator('.admin-start-actions a[href$="/more/invoices?view=all&state=open"]')).toHaveCount(0);
-        if(principal==="finance")await expect(page.locator('.admin-start-actions a[href$="/more/issue-invoices"]')).toBeVisible();
+        await expect(page.locator(".admin-start-actions a")).toHaveCount(6,{timeout:30000});
+        await expect(page.locator('.admin-start-actions a[href$="/students"]')).toBeVisible();
+        await expect(page.locator('.admin-start-actions a[href$="/students?add=family"]')).toBeVisible();
+        await expect(page.locator('.admin-start-actions a[href$="/more/invoices?view=all&state=open"]')).toBeVisible();
+      }finally{await page.close();}
+    }
+    for(const [principal,persona] of [["teacher","teacher"],["guardian-de","guardian"]] as const){
+      const token=await school.bearer(principal,persona);
+      const denied=(await fixtureApi(school,"/school/work-queues",{token,persona})).payload.data;
+      expect(denied.queues).toEqual([]);expect(denied.overview).toBeUndefined();
+      expect((await fixtureApi(school,"/auth/capabilities",{token,persona})).payload.data).toEqual([]);
+      await context.addCookies([{name:sessionCookie,value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+      const page=await context.newPage();
+      try{
+        await page.setViewportSize({width:390,height:844});
+        await page.goto("/de/school/home");
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-persona",persona);
+        await expect(page.locator("[data-home-guide]")).toBeVisible({timeout:30000});
+        await expect(page.locator(".admin-start-actions")).toHaveCount(0);
       }finally{await page.close();}
     }
   }finally{await school.close();}

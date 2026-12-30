@@ -1811,9 +1811,9 @@ class AuthenticatedJourneyTest {
         instrumentation.runOnMainSync{
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
         }
-        fun signIn(principal:String){
+        fun signIn(principal:String,persona:Persona=Persona.Admin){
             instrumentation.runOnMainSync{model.signIn(email(principal),password)}
-            compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Admin}
+            compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==persona}
             assertNull(model.failure)
         }
         fun action(label:String)=hasText(label,substring=false) and hasClickAction() and isEnabled()
@@ -1825,10 +1825,15 @@ class AuthenticatedJourneyTest {
         fun projection()=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/school/work-queues")).getJSONObject("data").getJSONObject("overview")}
         try{
             compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
-                model.session?.takeIf{it.actor.persona==Persona.Admin}?.let{SchoolWorkspace(model,it,nav)}
+                model.session?.let{SchoolWorkspace(model,it,nav)}
             }}}}
             signIn("admin")
-            assertTrue(projection().getInt("students")>0)
+            val expected=fixture.getJSONObject("firstViewport")
+            val authoritative=projection()
+            assertEquals(expected.getInt("studentCount"),authoritative.getInt("students"))
+            assertEquals(expected.getInt("classCount"),authoritative.getInt("classes"))
+            assertEquals(expected.getInt("teacherCount"),authoritative.getInt("teachers"))
+            assertTrue(authoritative.getInt("students")>0)
             val search=ready("Schüler suchen")
             val family=ready("Familie hinzufügen")
             val collect=ready("Zahlung erfassen")
@@ -1861,23 +1866,38 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(25_000){nav.tab==SchoolTab.Home&&nav.page==WorkspacePage.Tabs}
             ready("Zahlung erfassen").assertIsDisplayed().performTouchInput{click()}
             compose.waitUntil(25_000){nav.page==WorkspacePage.Invoices(status="open",all=true)}
-            instrumentation.runOnMainSync{model.signOut(false)}
-            compose.waitUntil(30_000){!model.pending&&model.session==null}
-            compose.runOnIdle{nav.switchRoot(SchoolTab.Home)}
-            signIn("finance")
-            assertTrue(projection().isNull("students"))
-            waitForText("Aufgaben der Schule")
-            compose.onNodeWithText("Schüler suchen",substring=false).assertDoesNotExist()
-            compose.onNodeWithText("Familie hinzufügen",substring=false).assertDoesNotExist()
-            instrumentation.runOnMainSync{model.signOut(false)}
-            compose.waitUntil(30_000){!model.pending&&model.session==null}
-            compose.runOnIdle{nav.switchRoot(SchoolTab.Home)}
-            signIn("office")
-            assertTrue(projection().isNull("students"))
-            waitForText("Aufgaben der Schule")
-            compose.onNodeWithText("Schüler suchen",substring=false).assertDoesNotExist()
-            compose.onNodeWithText("Familie hinzufügen",substring=false).assertDoesNotExist()
-            compose.onNodeWithText("Zahlung erfassen",substring=false).assertDoesNotExist()
+            fun reset(){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(30_000){!model.pending&&model.session==null}
+                compose.runOnIdle{nav.switchRoot(SchoolTab.Home)}
+            }
+            // Ordinary Admins share the same approved operational powers.
+            for(principal in listOf("finance","office")){
+                reset();signIn(principal)
+                assertEquals(expected.getInt("studentCount"),projection().getInt("students"))
+                val capabilities=runBlocking(Dispatchers.Main.immediate){model.workspaceAccess()}
+                assertTrue("students.manage" in capabilities.keys&&"finance.post" in capabilities.keys)
+                assertFalse(capabilities.mayManageStaffAccess)
+                ready("Schüler suchen").assertIsDisplayed()
+                ready("Familie hinzufügen").assertIsDisplayed()
+                ready("Zahlung erfassen").assertIsDisplayed()
+                if(principal=="office")captureProfile("admin-native-w08-ordinary-admin-parity",fullWindow=true)
+            }
+            // Negative scope uses real non-Admins, not invented restricted grants.
+            for((principal,persona) in listOf("teacher" to Persona.Teacher,"guardian-de" to Persona.Guardian)){
+                reset();signIn(principal,persona)
+                runBlocking(Dispatchers.Main.immediate){
+                    assertTrue(model.workspaceAccess().keys.isEmpty())
+                    val denied=JSONObject(model.schoolRequest("/school/work-queues")).getJSONObject("data")
+                    assertEquals(0,denied.getJSONArray("queues").length())
+                    assertTrue(denied.isNull("overview"))
+                }
+                ready("Start").assertIsDisplayed()
+                compose.onNodeWithText("Schüler suchen",substring=false).assertDoesNotExist()
+                compose.onNodeWithText("Familie hinzufügen",substring=false).assertDoesNotExist()
+                compose.onNodeWithText("Zahlung erfassen",substring=false).assertDoesNotExist()
+                if(persona==Persona.Teacher)captureProfile("admin-native-w08-teacher-denied",fullWindow=true)
+            }
         }finally{
             if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(30_000){!model.pending}}
             instrumentation.runOnMainSync{store.clear()}

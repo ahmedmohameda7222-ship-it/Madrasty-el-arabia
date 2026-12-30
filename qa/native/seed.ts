@@ -163,6 +163,33 @@ try{
     return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeAdminDashboardQuickActionsFirstViewport"){
+    const adminAuth={token:admin,persona:"admin" as const};
+    const rootCaps=(await fixtureApi(school,"/auth/capabilities",adminAuth)).payload.data as string[];
+    assert.ok(rootCaps.includes("students.manage")&&rootCaps.includes("finance.post")&&rootCaps.includes("access.manage"));
+    const root=workQueuesSchema.parse((await fixtureApi(school,"/school/work-queues",adminAuth)).payload.data);
+    assert.ok(!root.setupRequired&&root.overview&&(root.overview.students??0)>0&&(root.overview.classes??0)>0&&(root.overview.teachers??0)>0);
+    // Current Admin parity: ordinary Admin accounts share operational access,
+    // NOT the root-only access-management capability.
+    for(const principal of ["finance","office"] as const){
+      const auth={token:await school.bearer(principal,"admin"),persona:"admin" as const};
+      const response=(await fixtureApi(school,"/auth/capabilities",auth)).payload;
+      assert.deepEqual([...response.data].sort(),rootCaps.filter(key=>key!=="access.manage").sort());
+      assert.equal(response.meta.mayManageStaffAccess,false);
+      const signed=workQueuesSchema.parse((await fixtureApi(school,"/school/work-queues",auth)).payload.data);
+      assert.ok(!signed.setupRequired&&signed.overview);
+      assert.equal(signed.overview.students,root.overview.students);
+    }
+    for(const [principal,persona] of [["teacher","teacher"],["guardian-de","guardian"]] as const){
+      const auth={token:await school.bearer(principal,persona),persona};
+      assert.deepEqual((await fixtureApi(school,"/auth/capabilities",auth)).payload.data,[]);
+      const denied=workQueuesSchema.parse((await fixtureApi(school,"/school/work-queues",auth)).payload.data);
+      assert.deepEqual(denied.queues,[]);assert.ok(denied.setupRequired||denied.overview===undefined);
+    }
+    const dashboardEmails=Object.fromEntries(["admin","finance","office","teacher","guardian-de"].map(name=>[name,fixtureEmail(school.run,name)]));
+    await writeFile(output,JSON.stringify({emails:dashboardEmails,password:school.password,firstViewport:{studentCount:root.overview.students,classCount:root.overview.classes,teacherCount:root.overview.teachers}}),{flag:"wx",mode:0o600});
+    console.log("W08 exact populated signed dashboard, ordinary Admin operational parity and denied non-Admin scope verified.");return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW16MonthlyBatchFourStatusesAndInlinePayerRetry"){
     const monthlyBatchAcceptance=await monthlyBatchFourStatuses(school,admin,apple,ids);
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,monthlyBatchAcceptance}),{flag:"wx",mode:0o600});
