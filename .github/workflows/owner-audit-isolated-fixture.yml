@@ -16,19 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [monthly]
+        group: [invitation]
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'df2c4214f848051daed4faa3b3a39a33ae7cd12e'
+          ref: '49512e5f31df8b90c5a64716a3aba8e675014576'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "df2c4214f848051daed4faa3b3a39a33ae7cd12e"
-          test "$(git rev-parse HEAD^{tree})" = "b24a0bec71fed3707268da9fb7524ae0b98f85d1"
+          test "$(git rev-parse HEAD)" = "49512e5f31df8b90c5a64716a3aba8e675014576"
+          test "$(git rev-parse HEAD^{tree})" = "0ed7678a01b2109995f035277d80cd8f70954fd9"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,7 +66,7 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={monthly:["ui-w16-monthly-batch-four-statuses.spec.ts"]};
+              const groups={invitation:["ui-w31-invitation-guide.spec.ts"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
               const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp30-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp32-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
