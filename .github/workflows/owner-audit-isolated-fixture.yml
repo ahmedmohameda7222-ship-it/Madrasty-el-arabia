@@ -16,19 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [communication, export, monitor, visual-de, visual-ar]
+        group: [directory, finance]
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'b3e646442a5fdc8524eaef2c666ae7d83cf2552b'
+          ref: '5dd860c36efd1f18db349df8a09d1f61d036b7ee'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "b3e646442a5fdc8524eaef2c666ae7d83cf2552b"
-          test "$(git rev-parse HEAD^{tree})" = "a914a0f3c5066080c950ff22676f867d22b3b6b6"
+          test "$(git rev-parse HEAD)" = "5dd860c36efd1f18db349df8a09d1f61d036b7ee"
+          test "$(git rev-parse HEAD^{tree})" = "18730f88410e34a74ab8041b4843b359f76f4f13"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,7 +66,7 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={"visual-de":["ui-communication-visual-audit.spec.ts","--grep","communication populated visual audit admin de"],"visual-ar":["ui-communication-visual-audit.spec.ts","--grep","communication populated visual audit admin ar"],export:["ui-family-import-diagnostics-export.spec.ts"],monitor:["ui-monitor-lesson-schedule.spec.ts"],directory:["ui-family-management.spec.ts","ui-work-queues-ready.spec.ts","ui-guardian-native-home.spec.ts"],communication:["ui-browser-microphone-denial.spec.ts","ui-lesson-wrap-up.spec.ts"],finance:["ui-finance-populated.spec.ts","--grep","W29 cashbook month survives"]};
+              const groups={directory:["ui-admin-oversight.spec.ts","--grep","Admin finds a pupil through linked guardian"],communication:["ui-browser-microphone-denial.spec.ts","ui-lesson-wrap-up.spec.ts"],finance:["ui-finance-populated.spec.ts","--grep","W29 cashbook month survives"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
               const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
@@ -79,12 +79,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp19-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp20-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
             qa-artifacts/family
-            qa-artifacts/comms-visual-audit
             qa-artifacts/ui-manifests
           if-no-files-found: warn
           retention-days: 7
