@@ -524,7 +524,10 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
             val data = (pupil as? AsyncState.Ready<JSONObject>)?.content
             if (data != null && data.getString("state") == "active") {
                 students = listOf(data)
-                if(!skipInitialPupil)selected = setOf(student)
+                // A profile entered for transfer already has a current class. Do not
+                // silently create an unrelated unsaved placement selection before the
+                // operator opens the transfer. Only a verified unplaced pupil is preselected.
+                if(!skipInitialPupil&&data.has("currentClass")&&data.isNull("currentClass"))selected = setOf(student)
             }
         }
     }
