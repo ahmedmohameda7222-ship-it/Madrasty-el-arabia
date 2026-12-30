@@ -15,7 +15,7 @@ import {headerNoticeCountFixture} from "../fixtures/header-notice-count";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
-import {schoolClock} from "../fixtures/clock";
+import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
 import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
 import {fixtureApi} from "../support/api";
@@ -159,7 +159,47 @@ try{
     console.log("Seeded exact signed Native civil Calendar year and authorized timetable class.");
     return;
   }
-  const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
+  const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW20MonitorLessonScheduleExact"){
+    const auth={token:admin,persona:"admin" as const};
+    const day=schoolClock.day,future=curriculumFixtureDay;
+    const slot={assignmentId:offering.id,roomId:room.id,weekday:schoolClock.weekday,start:600,end:660,
+      from:schoolClock.startsOn,untilExclusive:schoolClock.endsExclusive};
+    const preview=(await fixtureApi(school,"/school/timetable/preview",{...auth,method:"POST",body:{yearId:year.id,slots:[slot]}})).payload.data;
+    assert.equal(preview.canSave,true);
+    await calendarCommand("/school/timetable","native-w20-slot",{yearId:year.id,yearRevision:preview.yearRevision,
+      slots:preview.entries.map((entry:{slot:unknown})=>entry.slot)});
+    const teacher=await school.bearer("teacher","teacher"),otherTeacher=await school.bearer("teacher-other","teacher");
+    const act=(token:string,name:string)=>({token,persona:"teacher" as const,method:"POST" as const,key:school.run+".native-w20."+name});
+    const open=(token:string,klass:string,name:string)=>fixtureApi(school,`/attendance/classes/${klass}/days/${day}/open`,{...act(token,name),body:{},status:[200,201]});
+    const pending=attendanceSheetSchema.parse((await open(teacher,apple.id,"open-a")).payload.data);
+    const second=attendanceSheetSchema.parse((await open(otherTeacher,berry.id,"open-b")).payload.data);
+    assert.equal(pending.state,"open");assert.equal(second.state,"open");
+    await fixtureApi(school,`/attendance/sheets/${second.id}/mark-present`,{...act(otherTeacher,"mark-b"),
+      body:{rows:second.rows.map(row=>({rowId:row.id,revision:row.revision}))}});
+    const fresh=attendanceSheetSchema.parse((await fixtureApi(school,`/attendance/classes/${berry.id}/days/${day}`,{token:otherTeacher,persona:"teacher"})).payload.data);
+    const approved=attendanceSheetSchema.parse((await fixtureApi(school,`/attendance/sheets/${second.id}/approve`,{...act(otherTeacher,"approve-b"),
+      body:{approvalRevision:fresh.approvalRevision,expectedRows:fresh.rows.map(row=>({rowId:row.id,revision:row.revision}))}})).payload.data);
+    assert.equal(approved.state,"approved");
+    const current=(await fixtureApi(school,"/school/oversight?date="+day,auth)).payload.data;
+    const later=(await fixtureApi(school,"/school/oversight?date="+future,auth)).payload.data;
+    type Row={classId:string;yearId:string;lessonSchedule:string;lessonCount:number|null;attendanceFollowUp:string};
+    const expected=[{classId:apple.id,yearId:year.id,lessonSchedule:"scheduled",lessonCount:1,attendanceFollowUp:"awaiting_approval"},
+      {classId:berry.id,yearId:year.id,lessonSchedule:"none_scheduled",lessonCount:0,attendanceFollowUp:"approved"}];
+    const fields=(row:Row)=>({classId:row.classId,yearId:row.yearId,lessonSchedule:row.lessonSchedule,lessonCount:row.lessonCount,attendanceFollowUp:row.attendanceFollowUp});
+    assert.equal(current.date,day);assert.equal(current.classes.length,2);
+    for(const row of expected)assert.deepEqual(fields(current.classes.find((candidate:Row)=>candidate.classId===row.classId)),row);
+    assert.equal(later.date,future);assert.equal(later.classes.length,2);
+    for(const row of expected)assert.deepEqual(fields(later.classes.find((candidate:Row)=>candidate.classId===row.classId)),
+      {...row,lessonSchedule:"none_scheduled",lessonCount:0,attendanceFollowUp:"future"});
+    await fixtureApi(school,"/school/oversight?date="+day,{token:await school.bearer("guardian-ar","guardian"),persona:"guardian",status:403});
+    const rooms=adminMonitorClass.array().parse((await fixtureApi(school,"/school/monitor/classes?yearId="+year.id,auth)).payload.data);
+    assert.deepEqual(rooms.map(row=>row.classId).sort(),[apple.id,berry.id].sort());
+    await writeFile(output,JSON.stringify({emails,password:school.password,monitorLessonSchedule:{yearId:year.id,
+      startsOn:year.startsOn,endsExclusive:year.endsExclusive,day,future,rooms,expected}}),{flag:"wx",mode:0o600});
+    console.log("Verified signed class/year/date exact scheduled open sheet and no-lesson approved sheet; future date has no lessons in either class.");
+    return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeAdminDirectoryGuardianSearchAndShortcuts"){
     const auth={token:admin,persona:"admin" as const};
     const pupil=(await fixtureApi(school,"/school/students/"+ids.ahmed,auth)).payload.data;

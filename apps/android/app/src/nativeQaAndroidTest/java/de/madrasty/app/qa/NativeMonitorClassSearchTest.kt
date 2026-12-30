@@ -47,7 +47,7 @@ class NativeMonitorClassSearchTest {
         try{return focused&&root?.packageName?.toString()==context.packageName}finally{root?.recycle()}
     }
 
-    private fun capture(stage:String){
+    private fun capture(stage:String,prefix:String="admin-de-monitor-class-clear-"){
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
         compose.waitUntil(8_000){appOwnsActiveWindow()}
@@ -58,7 +58,7 @@ class NativeMonitorClassSearchTest {
         }
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
-            put(MediaStore.Downloads.DISPLAY_NAME,"admin-de-monitor-class-clear-$stage.png")
+            put(MediaStore.Downloads.DISPLAY_NAME,"$prefix$stage.png")
             put(MediaStore.Downloads.MIME_TYPE,"image/png")
             put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
             put(MediaStore.Downloads.IS_PENDING,1)
@@ -67,6 +67,162 @@ class NativeMonitorClassSearchTest {
             requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
             resolver.update(uri,ContentValues().apply{put(MediaStore.Downloads.IS_PENDING,0)},null,null)
         }finally{bitmap.recycle()}
+    }
+
+    @Test fun nativeW20MonitorLessonScheduleExact(){
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertEquals("de.madrasty.app.nativeqa",context.packageName)
+        assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val email=fixture.getJSONObject("emails").getString("admin")
+        check(email.matches(Regex("qa-[a-f0-9]{32}\\.admin@madrasty\\.invalid")))
+        val binding=fixture.getJSONObject("monitorLessonSchedule")
+        val year=binding.getString("yearId").also{check(it.matches(Regex("[a-f0-9-]{36}")))}
+        val day=binding.getString("day")
+        val future=binding.getString("future")
+        val rooms=binding.getJSONArray("rooms")
+        val records=(0 until rooms.length()).map(rooms::getJSONObject).associateBy{it.getString("code")}
+        assertEquals(setOf("QA_A","QA_B"),records.keys)
+        val store=ViewModelStore()
+        val nav=SchoolNavigation()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        val locale=java.util.Locale.GERMAN
+        fun date(value:String)=de.madrasty.app.ui.formatSchoolDate(value,locale)
+        fun clean(value:String)=value.replace(Regex("[\\u061c\\u200e\\u200f\\u2066-\\u2069]"),"")
+        fun texts(node:androidx.compose.ui.semantics.SemanticsNode):List<String> =
+            if(SemanticsProperties.Text in node.config)node.config[SemanticsProperties.Text].map{clean(it.text)}else emptyList()
+        fun exactLabel(value:String)=SemanticsMatcher("exact logical confirmed Monitor label"){node->value in texts(node)}
+        fun row(code:String):SemanticsMatcher{
+            val entity=requireNotNull(records[code])
+            return exactLabel(code+" · "+entity.getString("nameDe")) and hasClickAction()
+        }
+        fun completeRow(code:String,day:String,status:String,lesson:String)=row(code) and SemanticsMatcher("same class/date/attendance/timetable row"){node->
+            val content=texts(node)
+            date(day)+" · "+status in content&&lesson in content
+        }
+        fun shown(match:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(30_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            val node=compose.onNode(match)
+            if(!node.isDisplayed())node.performScrollTo()
+            return node.assertIsDisplayed()
+        }
+        fun click(match:SemanticsMatcher)=shown(match).assertIsEnabled().performTouchInput{click()}
+        fun action(label:String)=hasText(label,substring=false) and hasClickAction()
+        fun authority(day:String):Map<String,List<Any?>>{
+            val data=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/school/oversight?date="+day)).getJSONObject("data")}
+            assertEquals(day,data.getString("date"))
+            val classes=data.getJSONArray("classes")
+            assertEquals(2,classes.length())
+            return (0 until classes.length()).map(classes::getJSONObject).associate{record->
+                record.getString("classId") to listOf(record.getString("yearId"),record.getString("attendanceFollowUp"),
+                    record.getString("lessonSchedule"),record.optInt("lessonCount",-1))
+            }
+        }
+        val a=requireNotNull(records["QA_A"]).getString("classId")
+        val b=requireNotNull(records["QA_B"]).getString("classId")
+        val expectedToday=mapOf(
+            a to listOf(year,"awaiting_approval","scheduled",1),
+            b to listOf(year,"approved","none_scheduled",0))
+        val expectedFuture=mapOf(
+            a to listOf(year,"future","none_scheduled",0),
+            b to listOf(year,"future","none_scheduled",0))
+        val scheduled="Unterrichtsstunden laut Stundenplan: 1"
+        val none="Keine Stunde im Stundenplan für diesen Tag; Anwesenheit separat prüfen."
+        val pending="Freigabe ausstehend (1 Liste)"
+        val approved="Bestätigt"
+        val futureStatus="Zukünftiger Termin"
+        fun currentRows(){
+            shown(completeRow("QA_A",day,pending,scheduled)).assertIsEnabled()
+            shown(completeRow("QA_B",day,approved,none)).assertIsEnabled()
+            compose.onNode(completeRow("QA_A",day,pending,none)).assertDoesNotExist()
+            compose.onNode(completeRow("QA_B",day,approved,scheduled)).assertDoesNotExist()
+        }
+        fun futureRows(){
+            shown(completeRow("QA_A",future,futureStatus,none)).assertIsEnabled()
+            shown(completeRow("QA_B",future,futureStatus,none)).assertIsEnabled()
+            // A stale previous date cannot masquerade as an available schedule.
+            compose.onNode(completeRow("QA_A",day,pending,scheduled)).assertDoesNotExist()
+            compose.onNode(completeRow("QA_B",day,approved,none)).assertDoesNotExist()
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=false) {
+                        Box(Modifier.fillMaxSize()){
+                            model.session?.let{session->key(session.actor){SchoolWorkspace(model,session,nav)}}
+                        }
+                    }
+                }
+            }
+            compose.runOnIdle{model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            assertEquals(expectedToday,authority(day))
+            assertEquals(expectedFuture,authority(future))
+            click(action("Admin") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
+            compose.waitUntil(20_000){nav.tab==SchoolTab.More}
+            click(action("Klassenübersicht"))
+            compose.waitUntil(30_000){nav.page==WorkspacePage.AcademicMonitor}
+            shown(exactLabel(date(binding.getString("startsOn"))+" – "+date(binding.getString("endsExclusive"))) and isSelected()).assertIsSelected()
+            currentRows()
+            shown(completeRow("QA_A",day,pending,scheduled));capture("current-open","admin-de-monitor-lesson-schedule-")
+            shown(completeRow("QA_B",day,approved,none));capture("current-approved","admin-de-monitor-lesson-schedule-")
+            // Select the real future civil day using the platform date picker,
+            // not a mocked route or direct mutation of monitor browse state.
+            val pick=action("Anwesenheitstag (YYYY-MM-DD)")
+            click(pick)
+            val dialog=hasAnyAncestor(isDialog())
+            val localized=context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{setLocale(locale)})
+            fun material(name:String):String{
+                val res=localized.resources.getIdentifier("m3c_date_picker_"+name,"string",context.packageName)
+                assertTrue(res!=0)
+                return localized.getString(res)
+            }
+            fun formatter(skeleton:String)=android.icu.text.DateFormat.getInstanceForSkeleton(skeleton,locale).apply{
+                timeZone=android.icu.util.TimeZone.getTimeZone("UTC")
+            }
+            fun utc(value:java.time.LocalDate)=java.util.Date(value.atStartOfDay().toInstant(java.time.ZoneOffset.UTC).toEpochMilli())
+            val nextDate=java.time.LocalDate.parse(future)
+            val initialMonth=java.time.YearMonth.from(java.time.LocalDate.parse(day))
+            val targetMonth=java.time.YearMonth.from(nextDate)
+            val monthFormat=formatter("yMMMM")
+            var selectedMonth=initialMonth
+            while(selectedMonth!=targetMonth){
+                val forward=selectedMonth<targetMonth
+                click(hasContentDescription(material(if(forward)"switch_to_next_month" else "switch_to_previous_month"),substring=false) and hasClickAction() and dialog)
+                selectedMonth=if(forward)selectedMonth.plusMonths(1)else selectedMonth.minusMonths(1)
+                compose.waitUntil(20_000){compose.onAllNodes(hasText(monthFormat.format(utc(selectedMonth.atDay(1))),substring=false) and dialog).fetchSemanticsNodes().isNotEmpty()}
+            }
+            val full=formatter("yMMMMEEEEd").format(utc(nextDate))
+            click(hasText(full,substring=false) and hasClickAction() and dialog and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button))
+            click(action("Auswählen") and dialog)
+            compose.waitUntil(20_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
+            futureRows()
+            shown(completeRow("QA_A",future,futureStatus,none));capture("future-a","admin-de-monitor-lesson-schedule-")
+            shown(completeRow("QA_B",future,futureStatus,none));capture("future-b","admin-de-monitor-lesson-schedule-")
+            click(action("Aktualisieren"))
+            futureRows()
+            click(action("Heute"))
+            currentRows()
+            capture("restored","admin-de-monitor-lesson-schedule-")
+            assertEquals(expectedToday,authority(day))
+            assertEquals(expectedFuture,authority(future))
+            compose.runOnIdle{
+                assertEquals(WorkspacePage.AcademicMonitor,nav.page)
+                assertEquals(actor,model.session?.actor)
+            }
+        }finally{
+            if(model.session!=null){
+                compose.runOnIdle{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
     }
 
     @Test fun uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows(){
