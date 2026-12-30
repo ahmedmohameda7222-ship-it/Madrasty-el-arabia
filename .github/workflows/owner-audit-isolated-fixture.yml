@@ -60,7 +60,7 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           export PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/owner-audit/results.json"
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --screenshot=only-on-failure --output "$RUNNER_TEMP/owner-audit/screens" ui-family-group-search-clear.spec.ts ui-guardian-native-home.spec.ts ui-profile-confirmation-priority.spec.ts ui-teacher-attendance-polish.spec.ts ui-homework-create-held-retry.spec.ts ui-invoice-preview-edit.spec.ts
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --output "$RUNNER_TEMP/owner-audit/screens" ui-family-group-search-clear.spec.ts ui-guardian-native-home.spec.ts ui-profile-confirmation-priority.spec.ts ui-teacher-attendance-polish.spec.ts ui-homework-create-held-retry.spec.ts ui-invoice-preview-edit.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
