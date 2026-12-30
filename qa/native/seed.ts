@@ -504,6 +504,27 @@ try{
     console.log("Seeded 12 distinct real authorized Guardian Inbox rows at full-screen fixture scope.");
     return;
   }
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW13ImportDiagnosticDocument"){
+    const base="/school/family-imports",key=randomUUID(),fileName="qa-native-w13-"+key+".csv";
+    const formula="=987654321",guardianName="QA Private Guardian "+key,guardianKey="qa-guardian-"+key,contact=key+"@madrasty.invalid";
+    const csv=["childKey,childName,guardianKey,guardianName,email,communicationLocale",[formula,"",guardianKey,guardianName,contact,"de"].join(",")].join("\n");
+    const auth={token:admin,persona:"admin" as const};
+    const uploaded=(await fixtureApi(school,base,{...auth,method:"POST",key:key+".upload",status:201,
+      body:{fileName,mime:"text/csv",bytesBase64:Buffer.from(csv,"utf8").toString("base64")}})).payload.data;
+    const job=base+"/"+uploaded.id;
+    const mapped=importPreviewSchema.parse((await fixtureApi(school,job+"/mapping",{...auth,method:"PUT",key:key+".mapping",
+      body:{revision:uploaded.revision,columnMap:{childKey:1,childName:2,guardianKey:3,guardianName:4,email:5,communicationLocale:6}}})).payload.data);
+    assert.equal(mapped.rows.length,1);assert.equal(mapped.rows[0].rowNo,2);assert.equal(mapped.rows[0].display,null);
+    assert.deepEqual(mapped.rows[0].diagnostics,[{reason:"formula",column:"childKey"},{reason:"invalid_value",column:"childName"}]);
+    const saved=(await fixtureApi(school,job+"/status",auth)).payload.data;
+    assert.equal(saved.state,"review");assert.equal(saved.revision,mapped.revision);
+    await fixtureApi(school,job+"/receipt",{...auth,status:409});
+    assert.deepEqual((await fixtureApi(school,"/school/families?query="+encodeURIComponent(key),auth)).payload.data,[]);
+    await writeFile(output,JSON.stringify({emails,password:school.password,importDiagnostics:{id:uploaded.id,fileName,revision:saved.revision,key,
+      formula,guardianName,guardianKey,contact}}),{flag:"wx",mode:0o600});
+    console.log("Verified two exact structural diagnostics on a synthetic saved review; no import commit.");
+    return;
+  }
   const editSavedImport=process.env.QA_NATIVE_JOURNEY==="uiT0606NativeImportMappingEditCommitsExactReviewedRevision";
   if(editSavedImport||["uiT0606NativeSavedImportResumesWithoutWrites","uiT0205NativeImportReviewTogglesFromTextAndPassiveGlyph"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const base="/school/family-imports";
