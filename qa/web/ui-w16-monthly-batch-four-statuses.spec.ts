@@ -95,9 +95,18 @@ test("monthly batch in one period: four authoritative outcomes, in-context repai
       const count=async(label:string,n:number)=>expect(summary.locator("div").filter({has:page.getByText(label,{exact:true})}).locator("dd")).toHaveText(String(n));
       async function openSchool(){
         await page.goto(route);
-        await expect(page.getByLabel("Für wen?",{exact:true})).toBeVisible({timeout:30_000});
+        // The real implicit HTML label's textContent includes the option names.
+        // Its rendered accessibility tree exposes the exact combobox name.
+        const scope=page.getByRole("combobox",{name:"Für wen?",exact:true});
+        await expect(page.getByRole("heading",{name:"Rechnung erstellen",exact:true})).toBeVisible({timeout:30_000});
+        await expect(page.getByRole("combobox",{name:"Rechnungsart",exact:true})).toHaveValue("monthly");
+        await expect(scope).toBeVisible({timeout:30_000});
+        await expect(scope).toBeEnabled();
+        await expect(scope).toHaveValue("student");
+        await expect(page.getByLabel("Monat",{exact:true})).toHaveValue(period);
         const wait=previewResponse();
-        await page.getByLabel("Für wen?",{exact:true}).selectOption("school");
+        await scope.selectOption("school");
+        await expect(scope).toHaveValue("school");
         return invoicePreview.parse((await (await wait).json()).data);
       }
       const first=await openSchool();
@@ -118,8 +127,11 @@ test("monthly batch in one period: four authoritative outcomes, in-context repai
       await page.screenshot({path:info.outputPath("w16-four-states.png"),animations:"disabled"});
       await row(ids.omar).getByRole("button",{name:"Zahler festlegen",exact:true}).click();
       const editor=row(ids.omar).locator("form");
-      await expect(editor.getByLabel("Elternteil",{exact:true})).toBeVisible({timeout:30_000});
-      await editor.getByLabel("Elternteil",{exact:true}).selectOption(guardian.id);
+      const payerControl=editor.getByRole("combobox",{name:"Elternteil",exact:true});
+      await expect(payerControl).toBeVisible({timeout:30_000});
+      await expect(payerControl).toBeEnabled();
+      await payerControl.selectOption(guardian.id);
+      await expect(payerControl).toHaveValue(guardian.id);
       const refreshed=previewResponse();
       await editor.getByRole("button",{name:"Speichern und weiter",exact:true}).click();
       const second=invoicePreview.parse((await (await refreshed).json()).data);
