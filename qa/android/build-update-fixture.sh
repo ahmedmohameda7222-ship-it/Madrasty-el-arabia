@@ -11,7 +11,7 @@ chmod 700 "$ROOT"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Madrasty isolated update CA' -keyout "$ROOT/ca.key" -out "$ROOT/res/raw/update_qa_ca.pem"
 openssl req -new -newkey rsa:2048 -nodes -subj '/CN=127.0.0.1' -keyout "$ROOT/server.key" -out "$ROOT/server.csr"
 printf 'subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > "$ROOT/server.ext"
-openssl x509 -req -in "$ROOT/server.csr" -CA "$ROOT/res/raw/update_qa_ca.pem" -CAkey "$ROOT/ca.key" -CAcreateserial -days 1 -extfile "$ROOT/server.ext" -out "$ROOT/server.pem"
+openssl x509 -req -in "$ROOT/server.csr" -CA "$ROOT/res/raw/update_qa_ca.pem" -CAkey "$ROOT/ca.key" -CAserial "$ROOT/ca.srl" -CAcreateserial -days 1 -extfile "$ROOT/server.ext" -out "$ROOT/server.pem"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$ROOT/manifest.key"
 openssl pkey -in "$ROOT/manifest.key" -pubout -outform DER | base64 -w0 > "$ROOT/public-key"
 cat > "$ROOT/res/xml/update_qa_network_security.xml" <<'XML'

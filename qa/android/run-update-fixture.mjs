@@ -67,6 +67,7 @@ try{
   adb("reverse","tcp:4301","tcp:4301");
   adb("install",join(root,"old.apk"));adb("install",join(root,"tests.apk"));
   instrument("seedBefore");
+  adb("shell","appops","set",packageId,"REQUEST_INSTALL_PACKAGES","deny");
   adb("shell","am","start","-n",packageId+"/de.madrasty.app.MainActivity");
   await tap(/^تنزيل التحديث من المدرسة$|^Update über die Schule laden$/);
   await tap(/^تنزيل التحديث$|^Update herunterladen$/);
@@ -79,7 +80,7 @@ try{
   await until(()=>nodeMatching(screen(),/^فتح الإعدادات$|^Einstellungen öffnen$/),"Unknown-source permission was not requested");
   screenshot("permission-required");
   await tap(/^فتح الإعدادات$|^Einstellungen öffnen$/);
-  await until(()=>/com\.android\.settings/.test(adb("shell","dumpsys","activity","activities")),"Android settings did not open");
+  await until(()=>/(?:mResumedActivity|topResumedActivity)[^\n]*com\.android\.settings/.test(adb("shell","dumpsys","activity","activities")),"Android settings did not open");
   adb("shell","appops","set",packageId,"REQUEST_INSTALL_PACKAGES","allow");
   adb("shell","input","keyevent","KEYCODE_BACK");
   await tap(/^تثبيت التحديث$|^Update installieren$/);
