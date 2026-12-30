@@ -22,8 +22,9 @@ import { ConfirmedAt } from "@/ui/RecordValues";
 import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
-import { AcademicPageItems,AcademicReadError,AcademicScopeValue,guardianAcademicDate,groupAcademicRows,offeringText,useAcademicPage,
+import { AcademicPageItems,AcademicReadError,AcademicScopeValue,guardianAcademicDate,offeringText,useAcademicPage,
   loadAcademicGuardianChildren,useAcademicDraftExit,type AcademicDraftExitGate } from "./shared";
+import {guardianHomeworkGroups} from "./homework-priority";
 
 const copy={
   ar:{title:"الواجبات",child:"الطفل",offering:"المادة والفصل والسنة",newWork:"إضافة واجب",edit:"تعديل الواجب",
@@ -245,8 +246,8 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
           <AcademicPageItems locale={locale} page={page} moreDisabled={!workCurrent} emptyMessage={child
             ?(locale==="ar"?"لا توجد واجبات مسجلة لهذا الطفل حاليًا.":"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen.")
             :(locale==="ar"?"لم يتم تسجيل واجبات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Hausaufgaben eingetragen.")}>{()=>child?
-            <div className="auth-form">{groupAcademicRows(scoped??[],item=>item.subjectId).map(([subjectId,group])=>{
-              const rows=[...group].sort((a,b)=>b.dueOn.localeCompare(a.dueOn)||a.id.localeCompare(b.id)),subject=rows[0]!;
+            <div className="auth-form">{guardianHomeworkGroups(scoped??[]).map(([subjectId,rows])=>{
+              const subject=rows[0]!;
               return <details className="homework-subject-group" key={subjectId} open={!collapsed.includes(subjectId)} onToggle={event=>{
                 const open=event.currentTarget.open;
                 setCollapsed(old=>open?old.filter(key=>key!==subjectId):old.includes(subjectId)?old:[...old,subjectId]);

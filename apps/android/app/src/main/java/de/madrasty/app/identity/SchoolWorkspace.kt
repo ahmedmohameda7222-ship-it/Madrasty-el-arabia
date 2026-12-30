@@ -1279,7 +1279,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 registerCreateExit={guard->state.registerPublicationCreateExit(WorkspacePage.Tabs,guard)})
             SchoolTab.More -> SchoolManagement(model,session,state,rights,menuRead)
             SchoolTab.Messages -> Column(Modifier.fillMaxSize()) {
-                ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads,compose={
+                ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads,onStartConversation={state.open(WorkspacePage.Directory)},compose={
                     ContactInboxCompose(admin=session.actor.persona==Persona.Admin,
                         directory={state.open(WorkspacePage.Directory)},broadcast={state.open(WorkspacePage.Broadcasts())})
                 })

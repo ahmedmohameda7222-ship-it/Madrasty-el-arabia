@@ -91,6 +91,21 @@ import java.text.NumberFormat
 import java.util.Locale
 import org.json.JSONObject
 
+private fun guardianHomeworkGroups(rows:List<JSONObject>):List<Pair<String,List<JSONObject>>> {
+    val priority=Comparator<JSONObject>{a,b->
+        val pendingA=a.isNull("score")
+        val pendingB=b.isNull("score")
+        if(pendingA!=pendingB){if(pendingA)-1 else 1}
+        else{
+            val byDate=if(pendingA)a.getString("dueOn").compareTo(b.getString("dueOn"))
+                else b.getString("dueOn").compareTo(a.getString("dueOn"))
+            if(byDate!=0)byDate else a.getString("id").compareTo(b.getString("id"))
+        }
+    }
+    return rows.groupBy{it.getString("subjectId")}.map{(id,group)->id to group.sortedWith(priority)}
+        .sortedWith{a,b->priority.compare(a.second.first(),b.second.first()).takeIf{it!=0}?:a.first.compareTo(b.first)}
+}
+
 private fun homeworkChildChoice(items:List<ScopeOption>,requested:String?,remembered:String?):ScopeOption? =
     if(requested!=null)items.firstOrNull{it.id==requested}else items.firstOrNull{it.id==remembered}?:items.firstOrNull()
 
@@ -315,7 +330,9 @@ private fun HomeworkList(
             if(!homeworkCurrent)return
             val key=item.getString("id");origin=HomeworkOrigin(key,scroll.value);expectedOffering=offeringId;work=key;saved=null
         }
-        if(child!=null)page.data.groupBy{it.getString("subjectId")}.forEach{(subjectId,group)->
+        // Preserve the approved subject disclosure; prioritize the actual
+        // unassessed work by due date without inventing submission statuses.
+        if(child!=null)guardianHomeworkGroups(page.data).forEach{(subjectId,group)->
             val subject=group.first().getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
             val expanded=subjectId !in collapsed
             val disclosure=stringResource(if(expanded)R.string.school_section_expanded else R.string.school_section_collapsed)
@@ -328,7 +345,7 @@ private fun HomeworkList(
                 }
             }
             if(expanded)PolishGroup{
-                group.sortedByDescending{it.getString("dueOn")}.forEachIndexed{index,item->
+                group.forEachIndexed{index,item->
                     val key=item.getString("id")
                     key(key){
                         if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
