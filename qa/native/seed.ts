@@ -16,6 +16,7 @@ import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {w02TeacherHome} from "../fixtures/w02-teacher-home";
 import {monthlyBatchFourStatuses} from "../fixtures/monthly-batch-four-statuses";
+import {prepareW14TransferCapacity} from "../fixtures/w14-transfer-capacity";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
@@ -169,6 +170,13 @@ try{
     console.log("W02 signed contiguous all-day schedule, explicit overlap refusal, current authority and exact delegated expiry verified.");return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW14TransferDateCapacity"){
+    const fixture=await prepareW14TransferCapacity(school,admin,{year,berry,command:calendarCommand,ids});
+    const {second,destination,alternative,day,early,late,original,originalHistory,occupied,approved,attendancePath}=fixture;
+    await writeFile(output,JSON.stringify({emails,password:school.password,w14:{year,second,berry,destination,alternative,day,early,late,original,originalHistory,
+      student:ids.other,occupant:ids.revoked,occupantName:occupied[0].displayName,approved,attendancePath}}),{flag:"wx",mode:0o600});
+    console.log("W14 exact signed source class, second year, future full destination, free alternative and prior approved attendance verified.");return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeAdminDashboardQuickActionsFirstViewport"){
     const adminAuth={token:admin,persona:"admin" as const};
     const rootCaps=(await fixtureApi(school,"/auth/capabilities",adminAuth)).payload.data as string[];

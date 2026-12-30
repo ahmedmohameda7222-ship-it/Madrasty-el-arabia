@@ -884,7 +884,7 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
                 SchoolButton(stringResource(R.string.choose_guardian_for_student),modifier=Modifier.focusRequester(relationshipLauncher),
                     enabled=!editGate.pending,onClick={open(relationshipLauncher){pickGuardian(record.getString("displayName"))}})
                 val enrollment=remember{FocusRequester()}
-                SchoolButton(stringResource(R.string.place_students),modifier=Modifier.focusRequester(enrollment),
+                SchoolButton(if(record.optJSONObject("currentClass")!=null)fm("In eine andere Klasse versetzen","نقل إلى فصل آخر")else stringResource(R.string.place_students),modifier=Modifier.focusRequester(enrollment),
                     enabled=!editGate.pending,onClick={open(enrollment){openEnrollment(id)}})
                 openPayer?.let{go->
                     val origin=remember{FocusRequester()}

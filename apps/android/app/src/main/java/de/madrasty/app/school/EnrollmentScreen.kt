@@ -224,6 +224,9 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
     var yearWasSelected by remember { mutableStateOf(initialBrowse!=null) }
     var classes by remember { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
     var selectedClass by remember { mutableStateOf(initialBrowse?.classId.orEmpty()) }
+    var classWasSelected by remember { mutableStateOf(initialBrowse!=null) }
+    var sourceClassReadFailed by remember { mutableStateOf(false) }
+    val sourceActor=model.session?.actor
     var introducing by remember { mutableStateOf(false) }
     var editingClass by remember(selectedClass) { mutableStateOf(false) }
     var rollover by remember { mutableStateOf(false) }
@@ -280,6 +283,27 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
             }
         }
     }
+    LaunchedEffect(sourceActor,student,selectedYear,classReady){
+        // A student-profile entry owns the source class only while no manual
+        // class/year choice or retained browse position has taken precedence.
+        val requestedYear=selectedYear
+        val confirmed=classReady?.content
+        if(sourceActor==null||student==null||!manageEnrollment||yearWasSelected||classWasSelected||
+            requestedYear.isEmpty()||confirmed==null||selectedClass.isNotEmpty()||interaction.pending)return@LaunchedEffect
+        sourceClassReadFailed=false
+        try{
+            val pupil=decodeData(model.schoolRequest("/school/students/$student")){it as JSONObject}.data
+            check(pupil.getString("id")==student)
+            val current=pupil.optJSONObject("currentClass")
+            if(model.session?.actor==sourceActor&&
+                selectedYear==requestedYear&&!yearWasSelected&&!classWasSelected&&selectedClass.isEmpty()&&!interaction.pending){
+                val id=current?.getString("id")
+                if(id!=null&&confirmed.any{it.getString("id")==id&&it.getString("yearId")==requestedYear})selectedClass=id
+            }
+        }catch(error:CancellationException){throw error}
+        catch(error:HttpFailure){if(model.session?.actor==sourceActor&&selectedYear==requestedYear&&!yearWasSelected&&!classWasSelected&&selectedClass.isEmpty()&&!interaction.deny(error))sourceClassReadFailed=true}
+        catch(_:Exception){if(model.session?.actor==sourceActor&&selectedYear==requestedYear&&!yearWasSelected&&!classWasSelected&&selectedClass.isEmpty())sourceClassReadFailed=true}
+    }
     LaunchedEffect(yearReady,classReady,selectedYear,selectedClass,rosterRestored,restorePending,interaction.denied){
         if(restorePending&&initialBrowse!=null&&!interaction.denied&&yearReady!=null&&
             (selectedYear.isEmpty()||classReady!=null)&&(selectedClass.isEmpty()||rosterRestored||!manageEnrollment)){
@@ -332,12 +356,13 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
                     if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
                     PolishRow(title=yearLabel(year,locale),selected=id==selectedYear,modifier=EnrollmentFocus("year:$id"),enabled=!interaction.pending) {
                         if(id!=selectedYear)interaction.request {
-                            classes = AsyncState.InitialLoading();classReadFailed=false;classConfirmedAt=null;yearWasSelected=true;selectedYear = id;selectedClass = ""
+                            classes = AsyncState.InitialLoading();classReadFailed=false;classConfirmedAt=null;yearWasSelected=true;classWasSelected=true;sourceClassReadFailed=false;selectedYear = id;selectedClass = ""
                             introducing = false;editingClass=false;rollover = false;classReceipt=false;rolloverReceipt=false;rosterAnchor=null;restorePending=false
                         }
                     }
                 }
             }
+            if(sourceClassReadFailed)Text(if(locale=="ar")"تعذّر تأكيد الفصل الحالي. اختر الفصل يدويًا." else "Die aktuelle Klasse konnte nicht bestätigt werden. Wählen Sie die Klasse manuell.",Modifier.semantics{liveRegion=LiveRegionMode.Polite})
             val year = schoolYears.find { it.getString("id") == selectedYear }
             if(year!=null&&(classReadFailed||classes is AsyncState.Error)){
                 EnrollmentReadRetry("class-retry",classRetrying){classRetrying=true;classGeneration++}
@@ -356,12 +381,12 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
                         if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
                         PolishRow(title=classLabel(item,locale),selected=selectedClass==id,modifier=EnrollmentFocus("class:$id"),enabled=!interaction.pending) {
                             if(selectedClass!=id||introducing)interaction.request {
-                                selectedClass = id;introducing = false;editingClass=false;rollover=false;classReceipt=false;rosterAnchor=null;restorePending=false
+                                classWasSelected=true;sourceClassReadFailed=false;selectedClass = id;introducing = false;editingClass=false;rollover=false;classReceipt=false;rosterAnchor=null;restorePending=false
                             }
                         }
                     }
                 }
-                if (manageClasses && editable) TextButton(onClick = { if(!introducing)interaction.request {introducing = true;selectedClass = "";editingClass=false;rollover=false;classReceipt=false;rosterAnchor=null;restorePending=false} }, modifier = EnrollmentFocus("new-class").fillMaxWidth().heightIn(min = 48.dp),enabled=!interaction.pending) {
+                if (manageClasses && editable) TextButton(onClick = { if(!introducing)interaction.request {classWasSelected=true;sourceClassReadFailed=false;introducing = true;selectedClass = "";editingClass=false;rollover=false;classReceipt=false;rosterAnchor=null;restorePending=false} }, modifier = EnrollmentFocus("new-class").fillMaxWidth().heightIn(min = 48.dp),enabled=!interaction.pending) {
                     Text(stringResource(R.string.new_class))
                 }
                 if(manageClasses&&editable&&current!=null){
