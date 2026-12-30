@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.layout.fillMaxWidth
 import de.madrasty.app.ui.GuardianChildPicker
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
@@ -35,7 +33,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton

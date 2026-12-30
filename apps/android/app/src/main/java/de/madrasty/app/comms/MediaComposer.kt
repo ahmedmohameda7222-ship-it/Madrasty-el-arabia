@@ -93,7 +93,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 private class PreparedChatMedia {

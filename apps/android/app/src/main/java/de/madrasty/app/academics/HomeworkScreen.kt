@@ -39,8 +39,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,7 +69,6 @@ import de.madrasty.app.R
 import de.madrasty.app.comms.HomeworkConversation
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
-import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableDate
@@ -81,10 +78,8 @@ import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.GuardianChildPicker
-import de.madrasty.app.ui.rememberAuthorizedGuardianChild
 import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.PolishGroup
-import de.madrasty.app.ui.PolishEditor
 import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
