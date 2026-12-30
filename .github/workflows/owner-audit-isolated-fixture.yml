@@ -16,19 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [child-home-summary]
+        group: [profile-groups, guardian-stop-negative, invitation-recovery, homework-priority, child-home-summary]
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '3127c1764804a27deffcbe788f3d702311553a01'
+          ref: '46ddcdc7f1186f7c63dd7968cbd408fbc1ed9ff8'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "3127c1764804a27deffcbe788f3d702311553a01"
-          test "$(git rev-parse HEAD^{tree})" = "8418859b2a7c0f2fe372aed941b96a9faab9f80e"
+          test "$(git rev-parse HEAD)" = "46ddcdc7f1186f7c63dd7968cbd408fbc1ed9ff8"
+          test "$(git rev-parse HEAD^{tree})" = "528a0845407a91547e126868a41095f3bff80d0b"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,7 +66,7 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={"child-home-summary":["ui-w06-child-home-summary.spec.ts"]};
+              const groups={"profile-groups":["ui-w19-profile-role-groups.spec.ts"],"guardian-stop-negative":["ui-stop-request-period-effect.spec.ts"],"invitation-recovery":["ui-w04-invitation-recovery.spec.ts"],"homework-priority":["ui-w27-homework-due-priority.spec.ts"],"child-home-summary":["ui-w06-child-home-summary.spec.ts"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
               const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
@@ -79,13 +79,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp41-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp42-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
             qa-artifacts/family
             qa-artifacts/ui-manifests
             qa-artifacts/w06-child-home-summary
+            qa-artifacts/w19-profile-role-groups
+            qa-artifacts/w04-invitation-recovery
+            qa-artifacts/w27-homework-priority
           if-no-files-found: warn
           retention-days: 7
   api:
@@ -100,14 +103,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '3127c1764804a27deffcbe788f3d702311553a01'
+          ref: '46ddcdc7f1186f7c63dd7968cbd408fbc1ed9ff8'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "3127c1764804a27deffcbe788f3d702311553a01"
-          test "$(git rev-parse HEAD^{tree})" = "8418859b2a7c0f2fe372aed941b96a9faab9f80e"
+          test "$(git rev-parse HEAD)" = "46ddcdc7f1186f7c63dd7968cbd408fbc1ed9ff8"
+          test "$(git rev-parse HEAD^{tree})" = "528a0845407a91547e126868a41095f3bff80d0b"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -137,6 +140,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp41-api-${{ matrix.id }}
+          name: owner-audit-cp42-api-${{ matrix.id }}
           path: ${{ runner.temp }}/owner-audit
           retention-days: 7
