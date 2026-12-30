@@ -91,6 +91,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
     var classesRetry by remember(actor,year){mutableIntStateOf(0)}
     val currentYear by rememberUpdatedState(year)
     var confirmed by remember(actor){mutableStateOf(false)}
+    var createdFamilyReceipt by remember(actor){mutableStateOf<JSONObject?>(null)}
     val wizardHeading=remember{FocusRequester()}
     val headingPlacement=remember{BringIntoViewRequester()}
     val windowFocused=LocalWindowInfo.current.isWindowFocused
@@ -103,7 +104,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
     fun adultDirty(a:Adult)=a.existing!=null||a.name.isNotBlank()||a.email.isNotBlank()||a.phone.isNotBlank()||a.birth.isNotBlank()||a.address.isNotBlank()||a.language!=locale
     fun childDirty(c:Child)=c.existing!=null||c.name.isNotBlank()||c.birth.isNotBlank()||c.classroom.isNotBlank()||c.payer!=null||c.links.values.any{it.first!="none"}
     SideEffect{
-        gate.dirty=name.isNotBlank()||situation!="unknown"||adults.size!=1||children.size!=1||adults.any(::adultDirty)||children.any(::childDirty)||confirmed
+        gate.dirty=createdFamilyReceipt==null&&(name.isNotBlank()||situation!="unknown"||adults.size!=1||children.size!=1||adults.any(::adultDirty)||children.any(::childDirty)||confirmed)
     }
     fun returnPicker(){
         val origin=pickerOpener
@@ -145,6 +146,27 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
         classes=AsyncState.InitialLoading(SkeletonShape.List)
         val loaded=load("/school/classes?yearId=${Uri.encode(selected)}&limit=100"){classesRetry++}
         if(model.session?.actor==actor&&currentYear==selected)classes=loaded
+    }
+    createdFamilyReceipt?.let { receipt->
+        Text(fm("Die Familie mit ihren Kindern wurde gespeichert.","تم حفظ الأسرة والأطفال."),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+        Text(fm("Erfasste Kinder der Familie","الأطفال المسجلون في الأسرة"),style=MaterialTheme.typography.titleMedium)
+        PolishGroup {
+            receipt.getJSONArray("children").tableRows().forEachIndexed { index, child->
+                if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
+                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text(isolate(child.getString("displayName")),style=MaterialTheme.typography.titleMedium)
+                    Text(isolate(child.getString("studentNumber")))
+                    Text(child.optJSONObject("currentClass")?.let{isolate(classLabel(it,locale))}
+                        ?:if(child.has("currentClass")&&child.isNull("currentClass"))fm("Noch keine Klasse","بدون فصل حاليًا")
+                        else fm("Einschreibung im Familienprofil prüfen","راجع القيد في ملف الأسرة"))
+                }
+            }
+        }
+        Text(fm("Öffnen Sie das Familienprofil, um Verknüpfungen, Zahlungspflicht und Gebühren zu prüfen.","افتح ملف الأسرة لمراجعة الروابط ومسؤول السداد والرسوم."))
+        Text(fm("Einladungen werden nicht automatisch gesendet.","لا تُرسل الدعوات تلقائيًا."))
+        SchoolButton(fm("Familie öffnen","فتح ملف الأسرة"),variant=SchoolButtonVariant.Primary,modifier=Modifier.fillMaxWidth(),
+            enabled=!gate.pending,onClick={done(receipt.getString("familyId"))})
+        return
     }
     val availableYears=(years as? AsyncState.Ready)?.content.orEmpty().filter{it.optString("state")!="closed"}
     val availableClasses=(classes as? AsyncState.Ready)?.content.orEmpty()
@@ -328,7 +350,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                     }}))
                 val result=model.schoolCommand(requests,"/school/families","POST",body)
                 gate.dirty=false
-                done(result.getString("familyId"))
+                if(model.session?.actor==actor)createdFamilyReceipt=result
             }
         }
     }

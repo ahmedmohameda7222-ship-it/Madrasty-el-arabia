@@ -221,6 +221,7 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
     var yearConfirmedAt by remember{mutableStateOf<String?>(null)}
     var classConfirmedAt by remember{mutableStateOf<String?>(null)}
     var selectedYear by remember { mutableStateOf(initialBrowse?.year.orEmpty()) }
+    var yearWasSelected by remember { mutableStateOf(initialBrowse!=null) }
     var classes by remember { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
     var selectedClass by remember { mutableStateOf(initialBrowse?.classId.orEmpty()) }
     var introducing by remember { mutableStateOf(false) }
@@ -250,6 +251,9 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
             yearReadFailed=next is AsyncState.Error
             if(!(next is AsyncState.Error&&years is AsyncState.Ready))years=next
             if(next is AsyncState.Ready)yearConfirmedAt=Instant.now().toString()
+            if(student!=null&&next is AsyncState.Ready&&!yearWasSelected&&selectedYear.isEmpty()&&!interaction.pending){
+                next.content.filter{it.getString("state")=="active"}.singleOrNull()?.let { selectedYear=it.getString("id") }
+            }
         }finally{yearRetrying=false;if(retrying)interaction.changePending(false)}
         if(years is AsyncState.Forbidden){interaction.denied=true;storeBrowse(null)}
         else if(retrying)interaction.restoreFocus=if(yearReadFailed)"year-retry" else "heading"
@@ -328,7 +332,7 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
                     if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
                     PolishRow(title=yearLabel(year,locale),selected=id==selectedYear,modifier=EnrollmentFocus("year:$id"),enabled=!interaction.pending) {
                         if(id!=selectedYear)interaction.request {
-                            classes = AsyncState.InitialLoading();classReadFailed=false;classConfirmedAt=null;selectedYear = id;selectedClass = ""
+                            classes = AsyncState.InitialLoading();classReadFailed=false;classConfirmedAt=null;yearWasSelected=true;selectedYear = id;selectedClass = ""
                             introducing = false;editingClass=false;rollover = false;classReceipt=false;rolloverReceipt=false;rosterAnchor=null;restorePending=false
                         }
                     }

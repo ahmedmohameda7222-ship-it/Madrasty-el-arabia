@@ -130,6 +130,7 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
     if(actor.persona!=Persona.Teacher)return
     val language=if (LocalConfiguration.current.locales[0].language=="de") "de" else "ar"
     var chosen by remember(actor,initialClass) { mutableStateOf(initialClass.orEmpty()) }
+    var manualClassSelection by remember(actor,initialClass) { mutableStateOf(initialClass!=null) }
     var day by remember(actor,initialDate) { mutableStateOf(initialDate?.takeIf(::timetableDate).orEmpty()) }
     var input by remember(actor,initialDate) { mutableStateOf(initialDate?.takeIf(::timetableDate).orEmpty()) }
     var edit by remember(actor,chosen,day) { mutableStateOf(DailyScopeEdit()) }
@@ -175,6 +176,11 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
     }
     val snapshot=(classes as? AsyncState.WithContent)?.content
     val known=snapshot?.getString("date")
+    LaunchedEffect(catalogReady,chosen,manualClassSelection,edit.dirty,edit.busy,snapshot) {
+        if(catalogReady&&chosen.isEmpty()&&!manualClassSelection&&!edit.dirty&&!edit.busy){
+            snapshot?.getJSONArray("classes")?.tableRows()?.singleOrNull()?.let { chosen=it.getString("id") }
+        }
+    }
     val authorized=snapshot?.getJSONArray("classes")?.tableRows()?.any { it.getString("id")==chosen }==true
     SideEffect { if(catalogReady&&authorized&&known!=null)previouslyAuthorized=known }
     val denied=classes is AsyncState.Forbidden||catalogReady&&!authorized&&previouslyAuthorized==known
@@ -210,7 +216,7 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
                     Text(classLabel(it,language),style=MaterialTheme.typography.titleMedium)
                 }
                 if(catalogReady&&!edit.busy)PolishScopeSelector(options.map { ScopeOption(it.getString("id"),classLabel(it,language)) },chosen){
-                    if(it!=chosen)requestScope {chosen=it}
+                    if(it!=chosen)requestScope {manualClassSelection=true;chosen=it}
                 }
             }
         }

@@ -17,10 +17,10 @@ import { TimetableRead, useTimetableRead } from "@/features/school/timetable/sha
 const words={
   ar:{title:"عذر الغياب",date:"يوم الغياب",apply:"اعرض اليوم",reason:"سبب الغياب",draft:"عذر غير مُرسل",
     submit:"إرسال العذر للمدرسة",withdraw:"سحب العذر",confirm:"تأكيد السحب",closed:"لا يمكن إرسال عذر لليوم ده.",
-    pending:"تم استلام العذر",withdrawn:"تم سحب العذر",superseded:"تأكد الحضور الفعلي",notices:"أعذار اليوم",confirmed:"وصل العذر للمدرسة.",offline:"مسودات الأعذار على الجهاز",storage:"تعذّر حفظ المسودة على هذا الجهاز."},
+    pending:"تم استلام العذر",withdrawn:"تم سحب العذر",superseded:"تأكد الحضور الفعلي",notices:"أعذار اليوم",confirmed:"وصل العذر للمدرسة.",offline:"مسودات الأعذار على الجهاز",offlineSend:"أنت غير متصل بالإنترنت. لم يُرسل العذر إلى المدرسة؛ يمكنك إعادة المحاولة عند عودة الاتصال.",storage:"تعذّر حفظ المسودة على هذا الجهاز."},
   de:{title:"Abwesenheit entschuldigen",date:"Tag der Abwesenheit",apply:"Tag anzeigen",reason:"Grund der Abwesenheit",draft:"Entschuldigung nicht gesendet",
     submit:"Entschuldigung an die Schule senden",withdraw:"Entschuldigung zurückziehen",confirm:"Rücknahme bestätigen",closed:"Für diesen Tag kann keine Entschuldigung gesendet werden.",
-    pending:"Entschuldigung eingegangen",withdrawn:"Entschuldigung zurückgezogen",superseded:"Ankunft bestätigt",notices:"Entschuldigungen für diesen Tag",confirmed:"Die Schule hat die Entschuldigung erhalten.",offline:"Entschuldigungsentwürfe auf dem Gerät",storage:"Der Entwurf konnte auf diesem Gerät nicht gespeichert werden."},
+    pending:"Entschuldigung eingegangen",withdrawn:"Entschuldigung zurückgezogen",superseded:"Ankunft bestätigt",notices:"Entschuldigungen für diesen Tag",confirmed:"Die Schule hat die Entschuldigung erhalten.",offline:"Entschuldigungsentwürfe auf dem Gerät",offlineSend:"Sie sind offline. Die Entschuldigung wurde nicht an die Schule gesendet. Versuchen Sie es erneut, sobald die Verbindung besteht.",storage:"Der Entwurf konnte auf diesem Gerät nicht gespeichert werden."},
 } as const;
 
 export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:string;initialDate?:string}){
@@ -114,12 +114,14 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
         {showReason&&<form className="auth-form" onSubmit={(event)=>{
           event.preventDefault();
           if(busy||!reason.trim())return;
+          if(!navigator.onLine){setFeedback({text:text.offlineSend,problem:true});return;}
           void change("send",async()=>{
             const original=records.current.get(date);
-            if(!original||!navigator.onLine)return;
+            if(!original)return;
+            if(!navigator.onLine){setFeedback({text:text.offlineSend,problem:true});return;}
             const body={schoolDate:date,reason:reason.trim()};
             const attempt=original.inFlight?.reason===body.reason?original.inFlight:{key:crypto.randomUUID(),reason:body.reason};
-            await save({...original,inFlight:attempt});
+            if(!await save({...original,inFlight:attempt})){setFeedback({text:text.storage,problem:true});return;}
             await requestApi(base,familyExcuseCommandReceipt,{method:"POST",
               headers:{...webHeaders("guardian"),"Idempotency-Key":attempt.key},body:JSON.stringify(body)});
             await save({...original,reason:"",inFlight:undefined});

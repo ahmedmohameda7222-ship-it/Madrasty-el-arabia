@@ -508,8 +508,8 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
         }}>
           {locale === "ar" ? "اربط بولي أمر" : "Sorgeberechtigte zuordnen"}
         </Link>
-        <Link className="plain-button" href={`/${locale}/school/more/classes?student=${target}`}>
-          {locale === "ar" ? "سكّن في فصل" : "In eine Klasse einschreiben"}
+        <Link className="plain-button" href={`/${locale}/school/more/classes?student=${target}${data.currentClass?`&class=${data.currentClass.id}`:""}`}>
+          {data.currentClass?(locale === "ar" ? "نقل إلى فصل آخر" : "In eine andere Klasse versetzen"):(locale === "ar" ? "سكّن في فصل" : "In eine Klasse einschreiben")}
         </Link>
         {access.financeIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings?student=${target}`}>{locale==="ar"?"مسؤول السداد":"Zahlungsverantwortung"}</Link>}
         {access.financeRead&&<Link className="plain-button" href={`/${locale}/school/more/invoices?student=${target}`}>{locale==="ar"?"الفواتير والمدفوعات":"Rechnungen"}</Link>}

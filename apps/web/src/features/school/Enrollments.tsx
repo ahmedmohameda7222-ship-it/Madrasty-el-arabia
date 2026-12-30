@@ -108,6 +108,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
   const text = labels[locale],router=useRouter(),browse=useClassBrowse();
   const [initialBrowse]=useState<ClassBrowseAnchor|undefined>(()=>browse?.peek());
   const resumeBrowse=useRef(initialBrowse);
+  const manualYearSelection=useRef(false);
   const [years, setYears] = useState<SchoolYear[]>();
   const params = useSearchParams();
   const yearId = routeId.safeParse(params.get("year")).data ?? "";
@@ -200,6 +201,11 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
       }).finally(()=>{if(!request.signal.aborted)setClassReading(false);});
     return () => request.abort();
   }, [yearId, reload,!!years?.some(row=>row.id===yearId)]);
+  useEffect(()=>{
+    if(!student||yearId||params.has("year")||yearReading||failure||manualYearSelection.current||inspectExit()!=="clean")return;
+    const activeYears=years?.filter(row=>row.state==="active");
+    if(activeYears?.length===1)choose(activeYears[0].id,classId);
+  },[student,yearId,yearReading,failure,years,classId,params]);
   const [editingClass,setEditingClass]=useState<string>();
   const [classReceipt,setClassReceipt]=useState<string>();
   const year = years?.find((row) => row.id === yearId);
@@ -215,7 +221,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
     <section className="auth-card class-year-panel enrollment-surface">
       <label className="auth-form">{text.year}<select id="classes-year" value={year?.id??""} disabled={pending} onChange={(event) => {
         const next=event.currentTarget.value;
-        guardClassChange(()=>{browse?.forget();resumeBrowse.current=undefined;setRosterRestoring(false);setClassReceipt(undefined);setEditingClass(undefined);choose(next);setClasses(undefined);showRollover(false);},event.currentTarget);
+        guardClassChange(()=>{manualYearSelection.current=true;browse?.forget();resumeBrowse.current=undefined;setRosterRestoring(false);setClassReceipt(undefined);setEditingClass(undefined);choose(next);setClasses(undefined);showRollover(false);},event.currentTarget);
       }}>
         <option value="">{text.choose}</option>{years.map((row) => <option value={row.id} key={row.id}>{period(row)}</option>)}
       </select></label>
