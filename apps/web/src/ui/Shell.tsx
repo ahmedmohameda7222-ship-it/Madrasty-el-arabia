@@ -1,5 +1,7 @@
 "use client";
 
+import { guardianHomeReturn } from "@/features/school/guardian-home-return";
+
 import {compactPillStep,nativeMotionVars,titleCollapseProgress} from "./NativeMotion";
 import {NativeOverlay} from "./NativeOverlays";
 import {trackChatViewport} from "./chat-viewport";
@@ -532,6 +534,8 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const profileBack=<SchoolLink className="plain-button more-back-link" href={onNotifications?noticeBackHref:returnTo} replace><Icon name="back"/>{noticeDetail?(locale==="ar"?"العودة إلى الإشعارات":"Zurück zu den Benachrichtigungen"):text.back}</SchoolLink>;
   const childPath = pathname.startsWith(`${root}/children/`) ? pathname.slice(`${root}/children/`.length).split("/")[0] : undefined;
   const returnChild = actor.persona === "guardian" ? childScope.safeParse(routeParams.get("returnChild")).data ?? childScope.safeParse(childPath).data : undefined;
+  const homeReturnHref=guardianHomeReturn(locale,pathname,actor.persona,routeParams);
+  const homeBack=homeReturnHref?<SchoolLink className="plain-button more-back-link" href={homeReturnHref} replace><Icon name="back"/>{locale==="ar"?"العودة إلى الصفحة الرئيسية":"Zurück zu Start"}</SchoolLink>:null;
   const year = childScope.safeParse(routeParams.get("year")).data;
   const classId = childScope.safeParse(routeParams.get("class")).data;
   const returnClass = actor.persona === "admin" && routeParams.get("returnToClass")==="1" && year && classId
@@ -887,7 +891,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       }}>{roleName(role)}</button>)}
     </NativeOverlay>
   );
-  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} accountTrigger={accountTrigger} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={academicBack??(compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined)}>
+  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} accountTrigger={accountTrigger} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={academicBack??(compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack??homeBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined)}>
     {showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}
     {taskLanguage&&draftLanguageAction}
   </SchoolHeader>;
@@ -967,7 +971,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
           {canPullRefresh && <PullRefreshIndicator locale={locale} offset={refreshOffset} refreshing={refreshing}/>}
           {switchError && <p role="alert">{locale === "ar" ? "تعذر تغيير الواجهة. حاول مرة أخرى." : "Die Ansicht konnte nicht gewechselt werden. Bitte erneut versuchen."}</p>}
           {academicBack&&<div className="shell-context-back">{academicBack}</div>}
-          {showBack && (onProfile||onPreferences||noticeBack||invoiceBack||attendanceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
+          {showBack && (onProfile||onPreferences||noticeBack||invoiceBack||attendanceBack||homeBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack??homeBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
           {scopePicker && <div className="shell-scope-row">{scopePicker}</div>}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {!taskLanguage&&draftLanguageAction}

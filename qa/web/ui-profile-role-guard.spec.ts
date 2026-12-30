@@ -64,7 +64,7 @@ test("UI-T04-04 actual dual-role Profile hides a dirty cross-role exit and resto
     const back=page.getByRole("link",{name:"Zurück",exact:true});
     const discard=main.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     await back.click();
-    await discard.getByRole("button",{name:"Abbrechen",exact:true}).click();
+    await discard.getByRole("button",{name:"Weiter bearbeiten",exact:true}).click();
     await expect(back).toBeFocused();
     await expect(phone).toHaveValue("+491700000073");
     await expect(page).toHaveURL(exactProfile);

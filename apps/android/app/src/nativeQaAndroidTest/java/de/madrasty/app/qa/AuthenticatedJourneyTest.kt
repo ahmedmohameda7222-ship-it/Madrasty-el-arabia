@@ -2607,7 +2607,7 @@ class AuthenticatedJourneyTest {
                         val ar=locale=="ar"
                         compose.runOnIdle{language.value=locale}
                         val edit=if(ar)"تعديل" else "Bearbeiten"
-                        val cancel=if(ar)"إلغاء" else "Abbrechen"
+                        val cancel=if(ar)"متابعة التعديل" else "Weiter bearbeiten"
                         val verb=if(ar)"تجاهل التغييرات" else "Änderungen verwerfen"
                         val prompt=if(ar)"تجاهل التعديلات غير المحفوظة؟" else "Nicht gespeicherte Änderungen verwerfen?"
                         val phone=compose.onNode(hasSetTextAction() and hasText(if(ar)"رقم الهاتف" else "Handynummer",substring=false))
@@ -2907,7 +2907,7 @@ class AuthenticatedJourneyTest {
                         runCatching{captureProfile("guardian-de-light-profile-second-back-failure",fullWindow=true)}
                         throw problem
                     }
-                    compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertTextContains("Abbrechen").performClick()
+                    compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertTextContains("Weiter bearbeiten").performClick()
                     phone.performScrollTo().assertTextContains(staged).assertIsFocused()
                     assertUnchanged()
                     captureProfile("guardian-de-light-profile-system-back-kept")
@@ -2953,7 +2953,7 @@ class AuthenticatedJourneyTest {
                         "; editor still present="+compose.onAllNodes(hasSetTextAction() and hasText("Handynummer",substring=false)).fetchSemanticsNodes().size+
                         "; dialogs="+compose.onAllNodes(isDialog()).fetchSemanticsNodes().size,failure)
                 }
-                compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertIsEnabled().assertTextContains("Abbrechen").performClick()
+                compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertIsEnabled().assertTextContains("Weiter bearbeiten").performClick()
                 fun tapProfileSave(expectedPhone:String){
                     awaitFocusedImeHidden()
                     assertEquals(expectedPhone,phone.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
@@ -6909,7 +6909,7 @@ class AuthenticatedJourneyTest {
                 role.assertDoesNotExist()
                 click("Zurück")
                 val keep=compose.onNodeWithTag("profile-discard-cancel")
-                keep.assertIsDisplayed().assertTextContains("Abbrechen").performClick()
+                keep.assertIsDisplayed().assertTextContains("Weiter bearbeiten").performClick()
                 phone.performScrollTo().assertTextContains(staged).assertIsFocused()
                 assertEquals(teacherActor,model.session?.actor)
                 role.assertDoesNotExist()

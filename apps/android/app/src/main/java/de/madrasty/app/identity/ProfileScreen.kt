@@ -94,7 +94,7 @@ internal fun ProfileDiscardConfirmation(onDismiss:()->Unit,onConfirm:()->Unit,en
     // Dialog windows resolve their own Android resources. Capture the
     // owning Profile interface strings before entering the dialog content.
     val prompt=stringResource(R.string.profile_discard)
-    val cancelLabel=stringResource(R.string.cancel)
+    val cancelLabel=stringResource(R.string.publish_keep_editing)
     val discardLabel=stringResource(R.string.publish_discard_changes)
     val safeFocus=remember{FocusRequester()}
     AlertDialog(

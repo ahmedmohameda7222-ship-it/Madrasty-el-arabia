@@ -41,9 +41,16 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     const id = new URL(await openChild.getAttribute("href") ?? "", localOrigin).searchParams.get("child");
     expect(id).toBeTruthy();
     const shortcuts=main.locator("[data-guardian-home-actions]");
-    await expect(shortcuts.getByRole("link",{name:"Abwesenheit entschuldigen",exact:true})).toHaveAttribute("href",`/de/school/children/${id}/excuse?returnChild=${id}`);
-    await expect(shortcuts.getByRole("link",{name:"Finanzen",exact:true})).toHaveAttribute("href",`/de/school/more/finance-reports?returnChild=${id}&student=${id}`);
+    await expect(shortcuts.getByRole("link",{name:"Abwesenheit entschuldigen",exact:true})).toHaveAttribute("href",`/de/school/children/${id}/excuse?returnChild=${id}&from=home`);
+    await expect(shortcuts.getByRole("link",{name:"Finanzen",exact:true})).toHaveAttribute("href",`/de/school/more/finance-reports?returnChild=${id}&student=${id}&from=home`);
     await expect(shortcuts.getByRole("link")).toHaveCount(4);
+    await shortcuts.getByRole("link",{name:"Finanzen",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("student")===id);
+    const backHome=page.locator('a.more-back-link[href="/de/school/home"]:visible').first();
+    await expect(backHome).toBeVisible({timeout:15000});
+    await backHome.click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/home");
+    await expect(openChild).toHaveAttribute("href",`/de/school/children?child=${id}`);
     const greeting = await main.locator("h1").innerText();
     if (stage === "before" || stage === "after") {
       await page.screenshot({ path: `${directory}/home-long-name-${stage}.png`, animations: "disabled" });

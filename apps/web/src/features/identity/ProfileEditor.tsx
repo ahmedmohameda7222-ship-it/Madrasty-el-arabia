@@ -366,13 +366,13 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
   <NativeOverlay open={!!discardAction} trigger={discardTrigger} className={styles.discardConfirmation} aria-label={t.discard} restoreFallback shouldRestoreFocus={()=>!discardConfirmed.current} onDismiss={dismissDiscard}>
     <h2>{t.discard}</h2>
     <NativeActionGroup>
-      <NativeButton autoFocus onClick={dismissDiscard}>{t.cancel}</NativeButton>
+      <NativeButton autoFocus onClick={dismissDiscard}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
       <NativeButton variant="destructive" disabled={busy} onClick={()=>{
         if(!discardAction||busy||writeActive.current)return;
         discardConfirmed.current=true;setDiscardAction(undefined);
         if(typeof discardAction==="string")finishDiscard(discardAction);
         else{detachExitGuard.current?.();finishDiscard("cancel");discardAction.commit();}
-      }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
     </NativeActionGroup>
   </NativeOverlay>
  </div>

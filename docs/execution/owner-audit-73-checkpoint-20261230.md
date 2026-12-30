@@ -27,6 +27,12 @@
 - Exact checkpoint 3 source/pure verification: 30/30 focused tests, both contracts/Web TypeScript and 1091/1091 full static source predicates. Production build passed for directory slice before W34 addition; final W34-inclusive build pending. No device or authenticated rendered acceptance claimed.
 - Matrix: 17 W and 8 U PARTIAL; remaining 48 OPEN/contract dependency. Zero fully accepted. No merge/deploy or live writes.
 
+## Checkpoint 4 update
+
+- W32: four authorized guardian Home shortcuts now record a strict internal home origin; no arbitrary return URL and no change to protected contextual-back sanitizer. Existing nested invoice and academic back ownership retained. Native existing stack source inspected, device acceptance unexecuted. Browser fixture now explicitly tests Finance→Home preserving the child.
+- W35/U32: Profile discard choice labels distinguish keeping the draft vs discarding on both Web and Android; existing native shared helper safe focus and guarded mutation unchanged. Browser/native fixture expectations updated, not executed.
+- 33/33 cumulative focused source/pure checks, contracts/Web TypeScript and 1091/1091 predicates pass. Production build passed at W32 including W34; refreshed W35-inclusive build pending. 19 W and 9 U PARTIAL; remaining 45 OPEN/dependency. No fully accepted issues, release, or live writes.
+
 ## All 73 issue states
 
 Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN means not yet fixed/verified, including pre-existing capabilities requiring evidence.
@@ -64,7 +70,7 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | U29 | الرسومات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U30 | الدخول والترحيب | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U31 | أيقونة التطبيق وشاشة البدء | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U32 | لغة الواجهة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U32 | لغة الواجهة | PARTIAL — Profile discard language harmonized Arabic/German; app-wide vocabulary inventory pending. Runtime acceptance pending. |
 | U33 | الكمبيوتر | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U34 | التابلت | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U35 | الوضع الداكن | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
@@ -101,10 +107,10 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | W29 | الخزنة والبنك | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W30 | الصور والصوت | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W31 | أول استخدام | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| W32 | الرجوع | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W32 | الرجوع | PARTIAL — Direct confirmed guardian Home child shortcuts return to Home, retain authorized remembered child, and do not override existing nested detail back chains; browser scenario authored. Full navigation audit remains pending. Runtime acceptance pending. |
 | W33 | انقطاع الشبكة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W34 | تبديل الدور | PARTIAL — Multi-persona Web/Android home explicitly displays the current verified role; existing confirmation switch retained. Runtime acceptance pending. |
-| W35 | تأكيد القرارات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W35 | تأكيد القرارات | PARTIAL — Profile discard labels explicitly continue editing versus discard changes in both locales; existing safe focus, pending/write guard and native shared helper retained. Runtime acceptance pending. |
 | W36 | التصرف عند الفراغ | PARTIAL — Confirmed empty root directory/group offers authorized first-family CTA; filtered empty has explicit clear. Scoped routes preserve authority. Runtime acceptance pending. |
 
 **Next:** continue phase 0 shared state/interaction audit, stage 1 route/identity review, W17 task shortcut, W06 guardian home, W28 truthful pause wording, remaining attendance/admissions and finance; then academics/comms requiring existing contracts, and complete cross-platform synthetic integrated acceptance. Do not mark the entire audit passed while critical real fixture/physical-device gates remain unavailable.

@@ -173,10 +173,10 @@ function GuardianHome({locale}:{locale:Locale}){
       <section className="guardian-home-day auth-card" data-guardian-home-actions>
         <h2>{locale==="ar"?"إجراءات سريعة":"Schnellzugriff"}</h2>
         <ul className="group-list">{[
-          [locale==="ar"?"تبرير الغياب":"Abwesenheit entschuldigen",`${base}/children/${child.id}/excuse?returnChild=${child.id}`,"file"],
-          [locale==="ar"?"الواجبات":"Hausaufgaben",`${base}/more/homework?returnChild=${child.id}&child=${child.id}`,"file"],
-          [locale==="ar"?"الاختبارات":"Prüfungen",`${base}/more/exams?returnChild=${child.id}&child=${child.id}`,"calendar"],
-          [locale==="ar"?"الرسوم والمدفوعات":"Finanzen",`${base}/more/finance-reports?returnChild=${child.id}&student=${child.id}`,"receipt"],
+          [locale==="ar"?"تبرير الغياب":"Abwesenheit entschuldigen",`${base}/children/${child.id}/excuse?returnChild=${child.id}&from=home`,"file"],
+          [locale==="ar"?"الواجبات":"Hausaufgaben",`${base}/more/homework?returnChild=${child.id}&child=${child.id}&from=home`,"file"],
+          [locale==="ar"?"الاختبارات":"Prüfungen",`${base}/more/exams?returnChild=${child.id}&child=${child.id}&from=home`,"calendar"],
+          [locale==="ar"?"الرسوم والمدفوعات":"Finanzen",`${base}/more/finance-reports?returnChild=${child.id}&student=${child.id}&from=home`,"receipt"],
         ].map(([label,href,icon])=>{
           const content=<><Icon name={icon as "file"|"calendar"|"receipt"}/><span>{label}</span>{!readOnly&&<Icon name="chevron"/>}</>;
           return <li key={href}>{readOnly?<span className="group-row" aria-disabled="true">{content}</span>:<SchoolLink href={href} className="group-row">{content}</SchoolLink>}</li>;
