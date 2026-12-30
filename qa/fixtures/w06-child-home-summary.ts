@@ -91,5 +91,8 @@ export async function prepareW06ChildHome(school:FixtureSchool,admin:string,cale
  assert.equal(next.payload.data.length,1);assert.notEqual(firstPage.payload.data[0].id,next.payload.data[0].id);
  await fixtureApi(school,"/me/children?home=1",{...adminAuth,status:403});
  await fixtureApi(school,"/me/children?home=1",{...teacher,status:403});
- return {first,second,work,exam,hidden,visible,familyAuth,otherAuth,day:clock.day,a,b};
+ const firstDetail=await read("/school/students/"+first.id);
+ const link=firstDetail.guardianRelationships.find((row:{guardianId:string;state:string})=>row.guardianId===guardians[0].existingId&&row.state==="approved");
+ assert.ok(link,"Only the exact newly created first-child approved link may be revoked");
+ return {first,second,work,exam,hidden,visible,familyAuth,otherAuth,day:clock.day,a,b,link};
 }

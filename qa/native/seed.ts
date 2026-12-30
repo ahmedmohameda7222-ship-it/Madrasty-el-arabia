@@ -19,6 +19,7 @@ import {w11LessonSummary} from "../fixtures/w11-lesson-summary";
 import {monthlyBatchFourStatuses} from "../fixtures/monthly-batch-four-statuses";
 import {prepareW14TransferCapacity} from "../fixtures/w14-transfer-capacity";
 import {prepareW19Profiles} from "../fixtures/w19-profiles";
+import {prepareW06ChildHome} from "../fixtures/w06-child-home-summary";
 import {createW01AttendanceRoster} from "../fixtures/w01-attendance-roster";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
@@ -203,6 +204,11 @@ try{
     }
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,assessmentAcceptance}),{flag:"wx",mode:0o600});
     console.log("W25 isolated signed teacher course/roster, empty exam or unpublished evaluation authority verified.");return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW06ChildHomeRapidSwitch"){
+    const {first,second,work,exam,visible,day,a,b,link}=await prepareW06ChildHome(school,admin,await setUpCalendar(school,admin));
+    await writeFile(output,JSON.stringify({emails,password:school.password,w06:{first,second,work,exam,visible,day,a,b,link}}),{flag:"wx",mode:0o600});
+    console.log("W06 signed linked child Home summaries, private payer isolation and exact revocable synthetic link verified.");return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
   if(process.env.QA_NATIVE_JOURNEY==="nativeW19ProfileRoleGroups"){
