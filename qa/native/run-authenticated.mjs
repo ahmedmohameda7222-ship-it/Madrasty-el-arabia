@@ -277,7 +277,7 @@ const observeCredentialAuth=nativeCredentialSecurity?({method,url,status})=>{
   if(credentialWatch&&method==="POST"&&/^[/]auth[/]v1[/]token[?]grant_type=password$/.test(url))credentialGrant.push(status);
 }:undefined;
 const observeCredentialApp=nativeCredentialSecurity?({method,url,status})=>{
-  if(credentialWatch&&method==="POST"&&url==="/api/v1/auth/session")credentialSession.push(status);
+  if(credentialWatch&&method==="GET"&&url==="/api/v1/auth/session")credentialSession.push(status);
 }:undefined;
 const forbidCredentialWrites=nativeCredentialSecurity?({method,url})=>{
   if(credentialWatch&&!["GET","HEAD","OPTIONS"].includes(method)&&
