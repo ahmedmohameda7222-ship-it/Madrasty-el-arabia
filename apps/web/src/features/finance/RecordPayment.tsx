@@ -43,7 +43,7 @@ export function RecordPayment({locale,invoice,advanced=false,listQuery="",fromLi
   const router=useRouter(),recovery=usePaymentRecovery();
   const root=`/${locale}/school/more`,listHref=root+"/invoices"+(listQuery?"?"+listQuery:""),invoiceHref=invoice?root+"/invoices?invoice="+invoice+(listQuery?"&"+listQuery:""):listHref;
   const exitHref=invoice?(fromList?listHref:invoiceHref):advanced?root+"/receipts":listHref;
-  const discardLabel=ar?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const discardLabel=ar?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   const paymentPending=useRef(false),back=useRef<HTMLAnchorElement>(null),discardOrigin=useRef<HTMLElement|null>(null);
   const [blockingExit,setBlockingExit]=useState(false),[exitNotice,setExitNotice]=useState(false);
   const [dirty,setDirty]=useState(false),[discardDestination,setDiscardDestination]=useState<PaymentExit>();
@@ -110,13 +110,13 @@ export function RecordPayment({locale,invoice,advanced=false,listQuery="",fromLi
       className={css.paymentDiscardConfirmation} aria-label={discardLabel}>
       <h2>{discardLabel}</h2>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setDiscardDestination(undefined)}>{ar?"إلغاء":"Abbrechen"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setDiscardDestination(undefined)}>{ar?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{
           if(!discardDestination||paymentPending.current)return;
           const destination=discardDestination;detachExit.current?.();
           setDirty(false);setDiscardDestination(undefined);
           if("traverse" in destination)destination.traverse();else router.push(destination.href);
-        }}>{ar?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+        }}>{ar?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
   </section>;
@@ -167,7 +167,7 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
         return;
       }
       await recovery.complete();if(live.current.scope!==scope)return;setPendingProof(undefined);setFreezeAttempt(undefined);setError("");setReceipt(posted);
-    }catch(problem){if(live.current.scope===scope)explain(ar?"تعذّر التحقق من الإيصال بعد التسجيل. أعد التحقق، من غير تسجيل دفعة تانية.":"Der Beleg konnte noch nicht geprüft werden. Prüfe erneut, ohne eine weitere Zahlung zu erfassen.");}
+    }catch(problem){if(live.current.scope===scope)explain(ar?"تعذّر التحقق من الإيصال بعد التسجيل. أعد التحقق، دون تسجيل دفعة أخرى.":"Der Beleg konnte noch nicht geprüft werden. Prüfe erneut, ohne eine weitere Zahlung zu erfassen.");}
   }
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
@@ -190,7 +190,7 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
       setFreezeAttempt(undefined);
       if(!basicPaymentPostingMatches(posted,snapshot,intent)){
         setAmbiguous(true);
-        explain(ar?"الرد مش مطابق للسداد المطلوب. راجع سجل المدفوعات قبل إعادة التسجيل.":"Die Antwort entspricht nicht der erfassten Zahlung. Prüfe den Zahlungsverlauf vor einer erneuten Buchung.");
+        explain(ar?"الرد غير مطابق للسداد المطلوب. راجع سجل المدفوعات قبل إعادة التسجيل.":"Die Antwort entspricht nicht der erfassten Zahlung. Prüfe den Zahlungsverlauf vor einer erneuten Buchung.");
         return;
       }
       setPendingProof({posted,intent});
@@ -206,7 +206,7 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
         else explain(timetableError(locale,problem));
       }else{
         setFreezeAttempt({intent,initial:snapshot});
-        explain(ar?"الرد ماوصلش. إعادة المحاولة هتستخدم نفس بيانات السداد، من غير طلب مختلف.":"Die Antwort fehlt. Beim erneuten Versuch werden exakt dieselben Zahlungsdaten verwendet.");
+        explain(ar?"لم يصل الرد. ستستخدم إعادة المحاولة نفس بيانات السداد، دون إنشاء طلب مختلف.":"Die Antwort fehlt. Beim erneuten Versuch werden exakt dieselben Zahlungsdaten verwendet.");
       }
     }finally{submitting.current=false;onPending(false);setBusy(false);}
   }
@@ -336,7 +336,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
       if(latest.current.scope!==review.scope)return;
       if(!advancedPaymentDetailMatches(details,posted,review.intent)){
         setNeedsReceiptProof(undefined);setUncertainPosting(true);
-        explain(ar?"الإيصال مش مطابق للمراجعة. راجع سجل المدفوعات، من غير تسجيل دفعة تانية.":"Der Beleg stimmt nicht mit der Prüfung überein. Prüfe den Zahlungsverlauf ohne eine weitere Buchung.");
+        explain(ar?"الإيصال غير مطابق للمراجعة. راجع سجل المدفوعات، دون تسجيل دفعة أخرى.":"Der Beleg stimmt nicht mit der Prüfung überein. Prüfe den Zahlungsverlauf ohne eine weitere Buchung.");
         return;
       }
       await recovery.complete();if(latest.current.scope!==review.scope)return;setNeedsReceiptProof(undefined);setFrozenReview(undefined);setUncertainPosting(false);setError("");setReceipt(posted);
@@ -355,7 +355,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
       if(latest.current.scope!==lockedReview.scope)return;
       setFrozenReview(undefined);
       if(!advancedPaymentPostingMatches(posted,lockedReview)){
-        setUncertainPosting(true);explain(ar?"الرد مش مطابق للمراجعة. راجع سجل المدفوعات قبل تسجيل أي دفعة تانية.":"Die Antwort stimmt nicht mit der Prüfung überein. Prüfe vor einer erneuten Buchung den Zahlungsverlauf.");return;
+        setUncertainPosting(true);explain(ar?"الرد غير مطابق للمراجعة. راجع سجل المدفوعات قبل تسجيل أي دفعة أخرى.":"Die Antwort stimmt nicht mit der Prüfung überein. Prüfe vor einer erneuten Buchung den Zahlungsverlauf.");return;
       }
       setNeedsReceiptProof({posted,review:lockedReview});
       await verifyAdvancedReceipt(posted,lockedReview);
@@ -369,7 +369,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
       }else{
         // A retry is only safe for the same actor and immutable submitted body.
         setFrozenReview(lockedReview);
-        explain(ar?"الرد ماوصلش. أعد نفس عملية التسجيل بدون تغييرات.":"Die Antwort fehlt. Wiederhole dieselbe Buchung ohne Änderungen.");
+        explain(ar?"لم يصل الرد. أعد نفس عملية التسجيل بدون تغييرات.":"Die Antwort fehlt. Wiederhole dieselbe Buchung ohne Änderungen.");
       }
     }finally{confirming.current=false;onPending(false);setBusy(false);}
   }
@@ -409,7 +409,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
     {error&&<p ref={errorFocus} tabIndex={-1} role="alert">{error}</p>}
     {receipt?<div className="notice auth-form" role="status"><p ref={receiptFocus} tabIndex={-1}>{text.recorded} · <bdi>{receipt.receiptNumber}</bdi> · {text[receipt.state]}</p>
       <Link className="plain-button" href={`/${locale}/school/more/receipts?receipt=${receipt.id}`}>{text.open}</Link>
-      <NativeButton onClick={()=>{setReceipt(undefined);requestAnimationFrame(()=>formFocus.current?.focus());}}>{ar?"تسجيل دفعة تانية":"Weitere Zahlung erfassen"}</NativeButton>
+      <NativeButton onClick={()=>{setReceipt(undefined);requestAnimationFrame(()=>formFocus.current?.focus());}}>{ar?"تسجيل دفعة أخرى":"Weitere Zahlung erfassen"}</NativeButton>
     </div>:needsReceiptProof||uncertainPosting?<div className="auth-form">
       {needsReceiptProof&&<NativeButton variant="primary" busy={busy} busyLabel={text.record} onClick={()=>{
         if(confirming.current)return;
@@ -441,7 +441,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
         {options.cashEnabled&&<label>{ar?"طريقة الدفع":"Zahlungsart"}<select value={method} onChange={event=>setMethod(event.target.value==="cash"?"cash":"bank")}><option value="cash">{text.cash}</option><option value="bank">{text.bank}</option></select></label>}
         {!options.cashEnabled&&<p>{text.bank}</p>}
         <FinanceDateField locale={locale} label={text.received} type="date" value={date} min="1900-01-01" max={options.schoolDate} aria-invalid={!validDate} onChange={event=>setDate(event.target.value)} required/>
-        {!validDate&&<p role="alert">{ar?"اختر تاريخ استلام صحيح لحد النهارده.":"Wähle ein gültiges Eingangsdatum bis heute."}</p>}
+        {!validDate&&<p role="alert">{ar?"اختر تاريخ استلام صحيحًا، لا يتجاوز اليوم.":"Wähle ein gültiges Eingangsdatum bis heute."}</p>}
         </div>
         {method==="bank"&&<label>{text.reference}<input value={reference} dir="auto" maxLength={160} onChange={event=>setReference(event.target.value)} required/></label>}
         {rows.length>0&&<h2>{ar?"الفواتير المختارة":"Ausgewählte Rechnungen"}</h2>}

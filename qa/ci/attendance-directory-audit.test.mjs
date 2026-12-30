@@ -32,7 +32,7 @@ test('W12: Android refuses network send if scoped idempotency attempt cannot be 
 test('W14: student enrollment opens the existing class in the only confirmed active year when no year was selected',()=>{
  const profile=read('apps/web/src/features/school/Families.tsx');
  const source=read('apps/web/src/features/school/Enrollments.tsx');
- assert.match(profile,/classes\?student=\$\{target\}\$\{data\.currentClass\?/);
+ assert.match(profile,/classes\?student=\$\{target\}\$\{currentStudent\.currentClass\?/);
  assert.match(source,/if\(!student\|\|yearId\|\|params\.has\("year"\)\|\|yearReading\|\|failure\|\|manualYearSelection\.current\|\|inspectExit\(\)!=="clean"\)return/);
  assert.match(source,/const activeYears=years\?\.filter\(row=>row\.state==="active"\)/);
  assert.match(source,/if\(activeYears\?\.length===1\)choose\(activeYears\[0\]\.id,classId\)/);

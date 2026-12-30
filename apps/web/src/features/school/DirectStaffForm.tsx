@@ -73,7 +73,7 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
   const [discard,setDiscard]=useState<{commit:()=>void}>();
   const operationActive=useRef(false),dirtyRef=useRef(false),discardCommitted=useRef(false);
   const discardOpener=useRef<HTMLElement>(null),detachGuard=useRef<(()=>void)|undefined>(undefined);
-  const discardLabel=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const discardLabel=locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   useEffect(()=>setHydrated(true),[]);
   function requestExit(commit:()=>void,origin:HTMLElement|null){
     if(operationActive.current)return;
@@ -237,7 +237,7 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
           if(!discard)return;
           discardCommitted.current=true;dirtyRef.current=false;detachGuard.current?.();
           setDiscard(undefined);discard.commit();
-        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+        }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
   </section>;

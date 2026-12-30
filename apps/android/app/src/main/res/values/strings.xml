@@ -819,14 +819,14 @@
     <string name="finance_invoice_filtered_empty">لا توجد فواتير مطابقة للاختيار.</string>
     <string name="finance_invoice_cancelled_notice">تم إلغاء الفاتورة. لم يتم رد أي مبلغ.</string>
     <string name="finance_invoice_reason_invalid">اكتب سببًا من ٣ إلى ٥٠٠ حرف.</string>
-    <string name="receipt_proof_mismatch">الإيصال مش مطابق للسداد المطلوب. راجع سجل المدفوعات قبل ما تسجّل مرة تانية.</string>
+    <string name="receipt_proof_mismatch">الإيصال غير مطابق للسداد المطلوب. راجع سجل المدفوعات قبل تسجيل دفعة أخرى.</string>
     <string name="receipt_proof_retry_info">أُرسلت الدفعة، لكن التحقق من الإيصال لم يكتمل بعد. أعد التحقق فقط.</string>
     <string name="receipt_history_expanded">السجل معروض</string>
     <string name="receipt_history_collapsed">السجل مطوي</string>
     <string name="receipt_change_proof_pending">أُرسل التعديل، لكن سجل الإيصال لم يؤكده بعد. أعد التحقق دون إعادة الإرسال.</string>
     <string name="receipt_change_proof_mismatch">لا يطابق التعديل المسجّل العملية المطلوبة. راجع تفاصيل الإيصال قبل إجراء تعديل آخر.</string>
     <string name="receipt_proof_retry">تحقّق من الإيصال</string>
-    <string name="receipt_uncertain_info">الرد ماوصلش. أعد نفس المحاولة من غير تغيير البيانات.</string>
+    <string name="receipt_uncertain_info">لم يصل الرد. أعد نفس المحاولة دون تغيير البيانات.</string>
     <string name="receipt_retry_same_payment">أعد نفس محاولة التسجيل</string>
     <string name="receipt_accept_updated_invoice">راجعت المبلغ المحدّث</string>
     <string name="receipt_filter_empty">لا توجد مدفوعات مطابقة للاختيار.</string>
@@ -834,6 +834,6 @@
     <string name="cashbook_proof_pending">لم تظهر الحركة في السجل بعد. أعد التحقق دون إعادة الحفظ.</string>
     <string name="cashbook_proof_mismatch">لا تطابق الحركة البيانات. راجع السجل.</string>
     <string name="cashbook_proof_retry">تحقق من الحركة</string>
-    <string name="cashbook_uncertain">الرد ماوصلش. أعد نفس محاولة الحفظ من غير تغييرات.</string>
+    <string name="cashbook_uncertain">لم يصل الرد. أعد نفس محاولة الحفظ دون تغييرات.</string>
     <string name="cashbook_filtered_empty">لا توجد حركات مطابقة للبحث.</string>
 </resources>

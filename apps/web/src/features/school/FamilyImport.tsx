@@ -119,7 +119,7 @@ function ScopedFamilyImport({locale,job}:{locale:Locale;job?:string}){
   const draft=useRef(false);
   draft.current=stage===1&&!!file||stage===2&&!sameMapping(mapping,mappingBaseline)||stage===3&&(confirmed||dirtyRows.current.size>0);
   const stageObserved=useRef(1),lastRouteJob=useRef(job);
-  const discardLabel=tr("Nicht gespeicherte Änderungen verwerfen?","تجاهل التعديلات غير المحفوظة؟");
+  const discardLabel=tr("Nicht gespeicherte Änderungen verwerfen?","تجاهل التغييرات غير المحفوظة؟");
   useEffect(()=>{
     mounted.current=true;setFilePickerReady(true);
     return()=>{mounted.current=false;flight.current?.controller.abort();flight.current=null;};
@@ -508,7 +508,7 @@ function ScopedFamilyImport({locale,job}:{locale:Locale;job?:string}){
       <NativeActionGroup>
         <NativeButton autoFocus onClick={()=>setDiscard(undefined)}>{tr("Weiter bearbeiten","متابعة التعديل")}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{if(!discard)return;discardApplied.current=true;draft.current=false;setDiscard(undefined);discard.commit();}}>
-          {tr("Änderungen verwerfen","تجاهل التعديلات")}
+          {tr("Änderungen verwerfen","تجاهل التغييرات")}
         </NativeButton>
       </NativeActionGroup>
     </NativeOverlay>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="admin_start_task_count">%1$s مهام مفتوحة</string>
-    <string name="admin_start_done">كل المهام خلصت</string>
+    <string name="admin_start_done">تم إنجاز جميع المهام</string>
     <string name="admin_start_overview">نظرة على المدرسة</string>
     <string name="admin_start_classes">الفصول</string>
     <string name="admin_start_teachers">المدرسون</string>

@@ -72,9 +72,9 @@ export function useAcademicDraftExit({locale,gate,active,dirty,busy,flight,pendi
     return ()=>{release();if(detach.current===release)detach.current=null;window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};
   },[active,dirty,busy,requestExit]);
   const dialog=<NativeOverlay open={!!asking} trigger={trigger} restoreFallback shouldRestoreFocus={()=>!skipDiscardRestore.current} role="alertdialog" aria-labelledby={id} onDismiss={()=>setAsking(undefined)}>
-    <h3 id={id}>{locale==="ar"?"هل تريد تجاهل التعديلات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
+    <h3 id={id}>{locale==="ar"?"هل تريد تجاهل التغييرات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
     <NativeActionGroup>
-      <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"كمّل التعديل":"Weiter bearbeiten"}</NativeButton>
+      <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
       <NativeButton variant="destructive" onClick={()=>{
         const request=asking;
         // A local editor may restore its remounted opener. Do not let the
@@ -83,7 +83,7 @@ export function useAcademicDraftExit({locale,gate,active,dirty,busy,flight,pendi
         if(!request?.keepOwner){exiting.current=true;detach.current?.();}
         setAsking(undefined);request?.action();
       }}>
-        {locale==="ar"?"إلغاء التعديلات":"Änderungen verwerfen"}
+        {locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}
       </NativeButton>
     </NativeActionGroup>
   </NativeOverlay>;

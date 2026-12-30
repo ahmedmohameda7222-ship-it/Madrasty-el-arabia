@@ -34,7 +34,7 @@ const words={
     preview:"معاينة",edit:"تعديل",save:"حفظ",publish:"نشر",withdraw:"سحب من العرض",back:"عودة",open:"عرض التفاصيل",
     saved:"حُفظ التعديل.",publishedDone:"تم النشر.",withdrawnDone:"أُزيل من العرض.",busy:"جارٍ الحفظ",
     previous:"الشهر السابق",next:"الشهر التالي",month:"كل أحداث الشهر",today:"اليوم",emptyDay:"لا توجد أحداث في هذا اليوم.",
-    discardQuestion:"تجاهل التعديلات غير المحفوظة؟",keepDraft:"متابعة التعديل",discardDraft:"تجاهل التعديلات",withdrawQuestion:"تحب تسحب المنشور من العرض؟",noAudience:"لا توجد صلاحية نشر حالية.",allDayLabel:"طوال اليوم"},
+    discardQuestion:"تجاهل التغييرات غير المحفوظة؟",keepDraft:"متابعة التعديل",discardDraft:"تجاهل التغييرات",withdrawQuestion:"تحب تسحب المنشور من العرض؟",noAudience:"لا توجد صلاحية نشر حالية.",allDayLabel:"طوال اليوم"},
   de:{news:"Schulnachrichten",event:"Veranstaltungskalender",write:"Neuer Beitrag",writeEvent:"Neue Veranstaltung",managed:"Beiträge verwalten",
     feed:"Veröffentlichte Beiträge",draft:"Entwurf",published:"Veröffentlicht",withdrawn:"Zurückgezogen",school:"Ganze Schule",class:"Klasse",
     allClasses:"Alle Klassen",audience:"Zielgruppe",original:"Originalsprache",ar:"Arabisch",de:"Deutsch",title:"Titel",body:"Text",

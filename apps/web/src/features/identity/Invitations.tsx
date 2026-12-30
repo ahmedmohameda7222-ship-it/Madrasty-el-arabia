@@ -253,7 +253,7 @@ function ScopedInviteWorkspace({locale,guardians,batchId,invitationId,registerEx
   const batchPath=batchId&&guardians?`/invitations/batches/${batchId}?limit=50` as const:null;
   const invitationRead=useInviteRegion(endpoint,list,generation,!!(filter||invitationId||batchId),locale);
   const recipientRead=useInviteRegion<InviteRecipient>(batchPath,choices,generation,!!batchId,locale);
-  const discardLabel=tr("Nicht gespeicherte Änderungen verwerfen?","تجاهل التعديلات غير المحفوظة؟");
+  const discardLabel=tr("Nicht gespeicherte Änderungen verwerfen?","تجاهل التغييرات غير المحفوظة؟");
   useEffect(()=>{
     mounted.current=true;
     return()=>{mounted.current=false;flight.current?.controller.abort();flight.current=null;};
@@ -433,7 +433,7 @@ function ScopedInviteWorkspace({locale,guardians,batchId,invitationId,registerEx
       <NativeActionGroup>
         <NativeButton autoFocus onClick={()=>setDiscard(undefined)}>{tr("Weiter bearbeiten","متابعة التعديل")}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{if(!discard)return;didDiscard.current=true;setDiscard(undefined);discard.commit();}}>
-          {tr("Änderungen verwerfen","تجاهل التعديلات")}
+          {tr("Änderungen verwerfen","تجاهل التغييرات")}
         </NativeButton>
       </NativeActionGroup>
     </NativeOverlay>

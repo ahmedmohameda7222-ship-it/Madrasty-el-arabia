@@ -2359,7 +2359,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeProfileColdLoadTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeStaffFieldPurposeTest|NativeGuardianPauseTest|NativePayerScopeClipboardTest|NativeScheduleReportOwnerTest|NativeMonthlyBatchOwnerTest|NativeLessonSummaryOwnerTest|NativeTransferDateCapacityTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeProfileColdLoadTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeStaffFieldPurposeTest|NativeGuardianPauseTest|NativePayerScopeClipboardTest|NativeScheduleReportOwnerTest|NativeMonthlyBatchOwnerTest|NativeLessonSummaryOwnerTest|NativeTransferDateCapacityTest|NativeAttendanceRosterThirtyTest|NativeAssessmentPublicationOwnerTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(customInvoiceReviewEdit){
         console.error("Native revised invoice transport: "+JSON.stringify({
@@ -2616,6 +2616,7 @@ try{
         [optionalNativeJourneys.familyWizardBackEdit]: ["admin-de-family-wizard-",["review-edited","returned","consent-label-checked","consent-glyph-unchecked"]],
         [optionalNativeJourneys.gradeNumeric]: ["teacher-de-gradebook-numeric-",["recorded-zero","ungraded"]],
         [optionalNativeJourneys.attendanceNumeric]: ["guardian-de-attendance-numeric-",["unknown","confirmed"]],
+        [optionalNativeJourneys.ownerAttendanceThirty]: ["teacher-de-w01-attendance-",["conflict","bulk-review","approved"]],
         [optionalNativeJourneys.nativeAttendanceSaveRetry]: ["teacher-de-attendance-save-retry-",["held","queued","committed-held","confirmed"]],
         [optionalNativeJourneys.financeNumeric]: ["finance-de-numeric-",["confirmed-zero","signed-cashbook"]],
       }[selected[0]]);
@@ -2673,6 +2674,14 @@ try{
         command("adb",["pull","/sdcard/Download/madrasty-account-qa/.","qa-artifacts/native-account"]);
       }
       assert.ok(readdirSync("qa-artifacts/native-account").filter(name=>name.endsWith(".png")).length>=minimum,"Expected real screenshots for every selected visual journey");
+      if(!instrumentationFailure&&selected[0]===optionalNativeJourneys.ownerAttendanceThirty){
+        const timing=JSON.parse(command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat","files/native-qa-w01-attendance-timing.json"]));
+        assert.equal(timing.source,"signed isolated synthetic native UI");
+        assert.equal(timing.pupilCount,30);
+        assert.ok(Number.isInteger(timing.savedMs)&&timing.savedMs>0&&Number.isInteger(timing.approvedMs)&&timing.approvedMs>=timing.savedMs);
+        assert.deepEqual(timing.counts,{unmarked:0,present:28,late:1,absent_unexcused:1,absent_excused:0});
+        writeFileSync("qa-artifacts/native-account/w01-attendance-timing.json",JSON.stringify({...timing,candidate:command("git",["rev-parse","HEAD"]).trim(),widthDp:width}));
+      }
       if(!instrumentationFailure&&(familyWizardBackEdit||importChoiceTarget)){
         const owner=familyWizardBackEdit?"AK-075":"AK-076";
         const prefix=familyWizardBackEdit?"admin-de-family-wizard-consent-":"admin-de-import-choice-target-";

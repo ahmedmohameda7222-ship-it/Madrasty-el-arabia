@@ -106,7 +106,7 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     const canGuardHistory=browserName!=="webkit"&&await imports.evaluate(()=>
       typeof (window as Window&{navigation?:{traverseTo?:unknown}}).navigation?.traverseTo==="function");
     const back=imports.locator(".family-import .family-back");
-    const leave=imports.getByRole("dialog",{name:"تجاهل التعديلات غير المحفوظة؟",exact:true});
+    const leave=imports.getByRole("dialog",{name:"تجاهل التغييرات غير المحفوظة؟",exact:true});
     const importTaskUrl=imports.url();
     const requestLeave=async()=>{
       await back.focus();
@@ -124,7 +124,7 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     expect(await file.evaluate(el=>Array.from((el as HTMLInputElement).files??[]).map(f=>[f.name,f.size]))).toEqual([[filename,data.length]]);
     expect(writes).toBe(0);
     await requestLeave();
-    await leave.getByRole("button",{name:"تجاهل التعديلات",exact:true}).click();
+    await leave.getByRole("button",{name:"تجاهل التغييرات",exact:true}).click();
     await expect(leave).toBeHidden();
     await expect(imports).toHaveURL(/\/school\/students$/);
     await expect(imports.locator(".school-shell")).toHaveAttribute("data-persona","admin");

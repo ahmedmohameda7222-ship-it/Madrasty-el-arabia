@@ -9,7 +9,7 @@ import {localOrigin,performanceProduction} from "../support/target";
 const adapter=process.env.QA_V3_PROFILE_CONFIRMATION_ADAPTER??"android";
 const labels={
   de:{edit:"Bearbeiten",phone:"Handynummer",prompt:"Nicht gespeicherte Änderungen verwerfen?",cancel:"Weiter bearbeiten",discard:"Änderungen verwerfen"},
-  ar:{edit:"تعديل",phone:"رقم الهاتف",prompt:"تجاهل التعديلات غير المحفوظة؟",cancel:"متابعة التعديل",discard:"تجاهل التغييرات"},
+  ar:{edit:"تعديل",phone:"رقم الهاتف",prompt:"تجاهل التغييرات غير المحفوظة؟",cancel:"متابعة التعديل",discard:"تجاهل التغييرات"},
 } as const;
 
 test("UI-T07-07 signed own Profile chooses safe Continue editing and explicitly discards the unchanged authorized revision",async({browser,browserName})=>{

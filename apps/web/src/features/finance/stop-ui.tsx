@@ -6,7 +6,7 @@ import css from "./FinanceWorkspace.module.css";
 
 export const stopCopy={
   ar:{
-    filterStatus:"حالة الطلب",allStudents:"كل الطلاب",loading:"جارٍ التحميل",more:"عرض المزيد",discardEdit:"تجاهل التعديل؟",keepEditing:"متابعة التعديل",discardChanges:"تجاهل التعديل",childUnavailable:"اختار طالب من القائمة المتاحة.",
+    filterStatus:"حالة الطلب",allStudents:"كل الطلاب",loading:"جارٍ التحميل",more:"عرض المزيد",discardEdit:"تجاهل التغييرات؟",keepEditing:"متابعة التعديل",discardChanges:"تجاهل التغييرات",childUnavailable:"اختار طالب من القائمة المتاحة.",
     title:"وقف القيد",staffTitle:"فترات التوقف",newRequest:"تسجيل توقف مؤقت",child:"الطالب",last:"آخر شهر حضور",
     start:"يبدأ الوقف من",end:"القيد يستأنف من",indefinite:"لأجل غير محدد",one_month:"شهر واحد",duration:"مدة الوقف",
     reason:"سبب الطلب",note:"ملاحظة القرار",preview:"مراجعة",edit:"تعديل",submit:"إرسال طلب توقف",withdraw:"سحب الطلب",

@@ -14,7 +14,7 @@ import {
 import { dictionary } from "@/i18n";
 import { TimetableRead,useTimetableRead } from "@/features/school/timetable/shared";
 import { useAccountScope,useGuardianSelection } from "@/ui/AccountScope";
-import { NativeButton,NativeScopeSelect } from "@/ui/NativeControls";
+import { NativeAvatar,NativeButton,NativeScopeSelect } from "@/ui/NativeControls";
 import { ConfirmedAt } from "@/ui/RecordValues";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { AcademicPageItems,AcademicReadError,offeringText,useAcademicPage,loadAcademicGuardianChildren } from "./shared";
@@ -278,8 +278,13 @@ function ReportPanel({locale,pupil,period,revision,refresh}:{
       {subject&&Boolean(read.value.value?.error)&&<NativeButton onClick={()=>setSubject("")}>{text.allSubjects}</NativeButton>}
     </div>
     <ReportRead locale={locale} read={read}>{value=><>
-      <h2><bdi>{value.student.displayName}</bdi></h2>
-      <p><bdi dir="ltr">{value.student.studentNumber}</bdi> · <bdi>{reportDate(value.from,locale)} – {reportDate(value.to,locale)}</bdi></p>
+      <header className="guardian-child-identity" data-teacher-pupil-summary>
+        <NativeAvatar size={48} name={value.student.displayName} locale={locale}/>
+        <div className="guardian-child-identity-copy"><h2><bdi>{value.student.displayName}</bdi></h2>
+        <p><bdi dir="ltr">{value.student.studentNumber}</bdi> · <bdi>{reportDate(value.from,locale)} – {reportDate(value.to,locale)}</bdi></p>
+        {!!value.enrollments.length&&<p>{locale==="ar"?"الفصول في التقرير: ":"Klassen im Bericht: "}{[...new Map(value.enrollments.map(item=>[item.classId,item])).values()].map((item,index)=><span key={item.classId}>{index>0?" · ":""}<bdi>{item.classCode} · {locale==="ar"?item.classNameAr:item.classNameDe}</bdi></span>)}</p>}
+        </div>
+      </header>
       {value.subjects.length>0&&<label>{text.subject}<NativeScopeSelect value={subject} disabled={!read.reportSourceCurrent}
         onChange={event=>{const id=event.target.value;if(read.reportSourceCurrent&&(!id||value.subjects.some(row=>row.id===id)))setSubject(id);}}>
         <option value="">{text.allSubjects}</option>{value.subjects.map(item=><option key={item.id} value={item.id}>{locale==="ar"?item.nameAr:item.nameDe}</option>)}

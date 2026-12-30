@@ -77,7 +77,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
  const accountOpener=useRef<HTMLElement>(null),discardOpener=useRef<HTMLElement>(null);
  const operationActive=useRef(false),dirtyRef=useRef(false),discardCommitted=useRef(false);
  const detachGuard=useRef<(()=>void)|undefined>(undefined);
- const discardLabel=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+ const discardLabel=locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
  function closeEditor(){dirtyRef.current=false;setEditing(false);setProblem("");setProblemField(undefined);}
  function requestExit(commit:()=>void,origin:HTMLElement|null){
    if(operationActive.current)return;
@@ -351,7 +351,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
         if(!discard)return;
         discardCommitted.current=true;dirtyRef.current=false;detachGuard.current?.();
         setDiscard(undefined);closeEditor();discard.commit();
-      }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
     </NativeActionGroup>
   </NativeOverlay>
  </main>;

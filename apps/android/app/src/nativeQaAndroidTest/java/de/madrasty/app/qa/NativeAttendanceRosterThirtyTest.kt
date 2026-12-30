@@ -1,0 +1,168 @@
+package de.madrasty.app.qa
+
+import android.app.Application
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.os.Environment
+import android.os.SystemClock
+import android.provider.MediaStore
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.test.platform.app.InstrumentationRegistry
+import de.madrasty.app.BuildConfig
+import de.madrasty.app.identity.IdentityViewModel
+import de.madrasty.app.identity.SchoolNavigation
+import de.madrasty.app.identity.SchoolWorkspace
+import de.madrasty.app.identity.WorkspacePage
+import de.madrasty.app.ui.InterfaceLanguageProvider
+import de.madrasty.app.ui.Persona
+import de.madrasty.app.ui.SchoolTab
+import de.madrasty.app.ui.SchoolTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.util.UUID
+
+class NativeAttendanceRosterThirtyTest {
+    @get:Rule val compose=createComposeRule()
+    private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
+    private val context get()=instrumentation.targetContext
+
+    private fun capture(stage:String){
+        compose.waitForIdle()
+        compose.waitUntil(8000){instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString()==context.packageName}
+        val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        try{
+            assertEquals(context.packageName,instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString())
+            val resolver=context.contentResolver
+            val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
+                put(MediaStore.MediaColumns.DISPLAY_NAME,"teacher-de-w01-attendance-$stage.png")
+                put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
+                put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa")
+                put(MediaStore.MediaColumns.IS_PENDING,1)
+            }))
+            requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+            resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+        }finally{bitmap.recycle()}
+    }
+
+    @Test fun nativeW01AttendanceRosterThirty(){
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertEquals("de.madrasty.app.nativeqa",context.packageName)
+        assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val binding=fixture.getJSONObject("w01Attendance")
+        val classroom=binding.getJSONObject("classroom")
+        val classId=classroom.getString("id")
+        val path=binding.getString("path")
+        val late=binding.getJSONObject("late")
+        val absent=binding.getJSONObject("absent")
+        val sheetId=binding.getString("sheetId")
+        val lateId=late.getString("id")
+        val absentId=absent.getString("id")
+        val email=fixture.getJSONObject("emails").getString("teacher")
+        check(email.matches(Regex("qa-[a-f0-9]{32}\\.teacher@madrasty\\.invalid")))
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun named(label:String)=hasText(label,substring=false)
+        fun exact(m:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(40_000){compose.onAllNodes(m).fetchSemanticsNodes().size==1}
+            return compose.onNode(m)
+        }
+        fun shown(m:SemanticsMatcher)=exact(m).let{if(!it.isDisplayed())it.performScrollTo();it.assertIsDisplayed()}
+        fun tap(m:SemanticsMatcher)=shown(m).assertIsEnabled().performTouchInput{click()}
+        fun read()=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        fun row(value:JSONObject,id:String):JSONObject{
+            val rows=value.getJSONArray("rows")
+            return (0 until rows.length()).map(rows::getJSONObject).single{it.getString("id")==id}
+        }
+        fun status(id:String)=row(read(),id).optString("status")
+        fun shownCount(visible:Int)=shown(named("Angezeigte Schüler: $visible / 30"))
+        val save=named("Entwurf speichern") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+        val search=hasSetTextAction() and hasText("Name oder Schülernummer suchen",substring=true)
+        val lateTag=hasTestTag("attendance-mark-$lateId-late")
+        val absentTag=hasTestTag("attendance-mark-$absentId-absent_unexcused")
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Box(Modifier.fillMaxSize()){
+                model.session?.let{session->key(session.actor){SchoolWorkspace(model,session,nav)}}
+            }}}}
+            compose.runOnIdle{model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            assertEquals(Persona.Teacher,requireNotNull(model.session).actor.persona)
+            tap(hasClickAction() and hasContentDescription("Anwesenheit",substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
+            compose.waitUntil(20_000){nav.tab==SchoolTab.Attendance&&nav.page==WorkspacePage.Tabs}
+            val classChoice=hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and
+                hasText(classroom.getString("code"),substring=true) and hasText(classroom.getString("nameDe"),substring=true)
+            tap(named("Auswahl ändern") and hasClickAction())
+            shown(classChoice).assertIsEnabled().performClick()
+            shown(named("Anwesenheitsentwurf"));shownCount(30)
+            val initial=read();assertEquals(sheetId,initial.getString("id"));assertEquals("open",initial.getString("state"))
+            assertEquals(30,initial.getJSONArray("rows").length());assertEquals(30,initial.getJSONObject("counts").getInt("unmarked"))
+            val started=SystemClock.elapsedRealtime()
+            // Actual scroll to the final named pupil and then exact number search.
+            tap(lateTag);shown(lateTag).assertIsSelected()
+            shown(search).performTextReplacement(absent.getString("studentNumber"));shownCount(1)
+            tap(absentTag);shown(absentTag).assertIsSelected()
+            assertEquals(30,read().getJSONObject("counts").getInt("unmarked"))
+            // A real authorized competing write changes the row revision. The
+            // local explicitly dirty editor must never silently overwrite it.
+            val competing=JSONObject().put("edits",JSONArray().put(JSONObject().put("rowId",lateId).put("revision",late.getInt("revision")).put("status","present")))
+            runBlocking(Dispatchers.Main.immediate){model.schoolRequest("/attendance/sheets/$sheetId/rows",competing,"PATCH",UUID.randomUUID().toString())}
+            assertEquals("present",status(lateId))
+            // Save submits stale revision and must expose the conflict, while
+            // the nonconflicting absence persists. A live update may expose
+            // conflict sooner; either case still has authoritative readback.
+            tap(save)
+            val reapply=named("Eigene Auswahl mit der neuen Version übernehmen") and hasClickAction()
+            shown(reapply);shownCount(2)
+            assertEquals("present",status(lateId));assertEquals("absent_unexcused",status(absentId))
+            shown(reapply);capture("conflict");tap(reapply)
+            shownCount(1);tap(save)
+            shown(named("Gespeichert"))
+            val two=read();assertEquals("late",row(two,lateId).getString("status"));assertEquals("absent_unexcused",row(two,absentId).getString("status"))
+            assertEquals(28,two.getJSONObject("counts").getInt("unmarked"))
+            tap(named("Alle ohne Eintrag als anwesend markieren") and hasClickAction())
+            shown(named("Betroffene Schüler: 28"));assertEquals(28,read().getJSONObject("counts").getInt("unmarked"));capture("bulk-review")
+            tap(named("Sammelerfassung bestätigen") and hasClickAction())
+            shown(named("Anwesend · 28"));assertEquals(28,read().getJSONObject("counts").getInt("present"))
+            val savedMs=SystemClock.elapsedRealtime()-started
+            tap(named("Anwesenheit freigeben") and hasClickAction())
+            shown(named("Betroffene Schüler: 30"));assertEquals("open",read().getString("state"))
+            tap(named("Endgültige Anwesenheit bestätigen") and hasClickAction())
+            shown(named("Liste bestätigt"))
+            val final=read();assertEquals("approved",final.getString("state"));assertEquals(30,final.getJSONArray("rows").length())
+            val counts=final.getJSONObject("counts")
+            for((name,n) in mapOf("present" to 28,"late" to 1,"absent_unexcused" to 1,"unmarked" to 0,"absent_excused" to 0))assertEquals(n,counts.getInt(name))
+            assertEquals("late",row(final,lateId).getString("status"));assertEquals("absent_unexcused",row(final,absentId).getString("status"))
+            val approvedMs=SystemClock.elapsedRealtime()-started
+            // Return from filtered view and verify complete roster visible to
+            // the authorized UI without pretending all rows fit one viewport.
+            shown(search).performTextReplacement("");shownCount(30)
+            capture("approved")
+            context.filesDir.resolve("native-qa-w01-attendance-timing.json").writeText(JSONObject()
+                .put("source","signed isolated synthetic native UI")
+                .put("pupilCount",30).put("savedMs",savedMs).put("approvedMs",approvedMs)
+                .put("counts",counts).toString())
+            android.util.Log.i("MadrastyNativeQA","W01 signed synthetic 30-row attendance: savedMs=$savedMs approvedMs=$approvedMs present=28 absent=1 late=1")
+        }finally{
+            if(model.session!=null){compose.runOnIdle{model.signOut(false)};compose.waitUntil(30_000){!model.pending&&model.session==null}}
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+}

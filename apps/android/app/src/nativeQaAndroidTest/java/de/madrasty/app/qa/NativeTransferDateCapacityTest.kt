@@ -86,7 +86,7 @@ class NativeTransferDateCapacityTest {
         fun text(value:String)=exact(hasText(value,substring=false))
         fun field(label:String)=exact(hasText(label,substring=false) and hasSetTextAction()).performScrollTo()
         fun edit(label:String,value:String){
-            field(label).performTextReplacement(value).assertTextContains(value)
+            val input=field(label);input.performTextReplacement(value);input.assertTextContains(value)
             androidx.test.espresso.Espresso.closeSoftKeyboard()
             compose.waitForIdle()
         }

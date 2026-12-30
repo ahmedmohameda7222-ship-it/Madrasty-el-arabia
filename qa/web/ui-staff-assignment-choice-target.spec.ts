@@ -147,7 +147,7 @@ test("UI-T02-05 signed Staff Assignment capability toggles once from label and o
       }
       expect(captures[0].sha256).not.toBe(captures[1].sha256);
       const close=panel.getByRole("button",{name:label.close,exact:true});
-      const leave=page.getByRole("dialog",{name:locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?",exact:true});
+      const leave=page.getByRole("dialog",{name:locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?",exact:true});
       const keep=leave.getByRole("button",{name:locale==="ar"?"إلغاء":"Abbrechen",exact:true});
       await activate(close);
       await expect(keep).toBeFocused();
@@ -157,7 +157,7 @@ test("UI-T02-05 signed Staff Assignment capability toggles once from label and o
       await expect(panel.getByLabel(label.from,{exact:true})).toHaveValue(schoolClock.day);
       expect(await readDraft()).toEqual([]);
       await activate(close);
-      await activate(leave.getByRole("button",{name:locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen",exact:true}));
+      await activate(leave.getByRole("button",{name:locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen",exact:true}));
       await expect(panel).toHaveCount(0);
       await expect(opener).toBeFocused();
       await expect(opener).toBeVisible();

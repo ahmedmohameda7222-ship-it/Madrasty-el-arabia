@@ -132,7 +132,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
   const rolloverExitState=useRef<(()=>"clean"|"dirty"|"pending")|null>(null);
   const rolloverTrigger=useRef<HTMLButtonElement|null>(null);
   const [confirmRolloverClose,setConfirmRolloverClose]=useState(false);
-  const rolloverCloseTitle=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const rolloverCloseTitle=locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   const [classDirty,setClassDirty]=useState(false);
   const [classBusy,setClassBusy]=useState(false);
   const [classExit,setClassExit]=useState<{commit:()=>void;leave:boolean}>();
@@ -289,7 +289,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
           if(rolloverExitState.current?.()==="pending")return;
           setConfirmRolloverClose(false);
           showRollover(false);
-        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+        }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
   </>;
@@ -300,7 +300,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
       {content?<AsyncSurface locale={locale} state={(yearReading||classReading)&&!problem?{kind:"refreshing",content}:{kind:"ready",content}}/>:!problem&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>}
     </>}
     <NativeOverlay open={!!classExit&&!problem} trigger={classExitOrigin} restoreFallback onDismiss={()=>setClassExit(undefined)}
-      className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
+      className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
       <h2>{rolloverCloseTitle}</h2><p>{locale==="ar"?"لم تُحفَظ التعديلات بعد.":"Die Änderungen sind noch nicht gespeichert."}</p>
       <NativeActionGroup>
         <NativeButton autoFocus onClick={()=>setClassExit(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
@@ -309,7 +309,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
           if(!exit||inspectExit()==="pending")return;
           if(exit.leave){detachExitGuard.current?.();browse?.forget();}
           setClassExit(undefined);setClassDirty(false);exit.commit();
-        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+        }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
   </>;
@@ -411,7 +411,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
   const historyHeading=useRef<HTMLHeadingElement>(null);
   const moveExitOrigin=useRef<HTMLButtonElement|null>(null);
   const moveExitAccepted=useRef(false);
-  const discardMovePrompt=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const discardMovePrompt=locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   const [history, setHistory] = useState<Enrollment[]>([]);
   const action = useAction(locale), command = useAdminCommand();
   const [studentError,setStudentError] = useState<unknown>();
@@ -563,7 +563,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
           moveExitAccepted.current=true;if(moveExit.next)moveOpener.current=moveExitOrigin.current;
           setMove(moveExit.next);setMoveDirty(false);
           setMoveExit(undefined);
-        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+        }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
     {editable && <>
@@ -687,9 +687,9 @@ function Rollover({ locale, source, years, classes, confirmable, exitState, onEx
       </>}
     </div>
     <Feedback action={action} locale={locale} />
-    <NativeOverlay open={!!targetExit} trigger={targetOrigin} restoreFallback onDismiss={()=>setTargetExit(undefined)} className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
-      <h2>{locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}</h2>
-      <NativeActionGroup><NativeButton autoFocus onClick={()=>setTargetExit(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton><NativeButton variant="destructive" disabled={action.pending} onClick={()=>{if(!targetExit||action.pending)return;chooseTarget(targetExit.next);setTargetExit(undefined);}}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton></NativeActionGroup>
+    <NativeOverlay open={!!targetExit} trigger={targetOrigin} restoreFallback onDismiss={()=>setTargetExit(undefined)} className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
+      <h2>{locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}</h2>
+      <NativeActionGroup><NativeButton autoFocus onClick={()=>setTargetExit(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton><NativeButton variant="destructive" disabled={action.pending} onClick={()=>{if(!targetExit||action.pending)return;chooseTarget(targetExit.next);setTargetExit(undefined);}}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton></NativeActionGroup>
     </NativeOverlay>
   </section>;
 }

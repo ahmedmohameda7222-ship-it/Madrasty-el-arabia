@@ -18,8 +18,11 @@ import {w02TeacherHome} from "../fixtures/w02-teacher-home";
 import {w11LessonSummary} from "../fixtures/w11-lesson-summary";
 import {monthlyBatchFourStatuses} from "../fixtures/monthly-batch-four-statuses";
 import {prepareW14TransferCapacity} from "../fixtures/w14-transfer-capacity";
+import {prepareW19Profiles} from "../fixtures/w19-profiles";
+import {createW01AttendanceRoster} from "../fixtures/w01-attendance-roster";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
+import {evaluationEntry} from "../../packages/contracts/src/academics/evaluations";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
 import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
 import {invoiceDetail,invoicePreview,invoiceBatch} from "../../packages/contracts/src/finance/invoices";
@@ -54,6 +57,13 @@ try{
   const ids=await school.seed();
   for(const name of ["ahmed","omar","other","revoked","admin","admin-two","supervisor","teacher","dual-role","guardian-de","guardian-ar"]){
     assert.match(ids[name]??"",/^[0-9a-f-]{36}$/);
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW01AttendanceRosterThirty"){
+    const {classroom, day, path, sheet, late, absent}=await createW01AttendanceRoster(school,schoolClock.day);
+    await writeFile(output,JSON.stringify({emails:{teacher:fixtureEmail(school.run,"teacher")},password:school.password,
+      w01Attendance:{classroom,day,path,sheetId:sheet.id,late,absent}}),{flag:"wx",mode:0o600});
+    console.log("Verified exact 30-row unmarked synthetic signed Teacher roster.");
+    return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="nativeDenseGradebookTrace"){
     const {work,token,pupilNames}=await createDenseRoster(school);
@@ -175,7 +185,31 @@ try{
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,lessonSummaryAcceptance}),{flag:"wx",mode:0o600});
     console.log("W11 signed independent teaching, homework, activity and approved attendance with exact family/private projection verified.");return;
   }
+  if(["w25NativeTeacherExamCreateReviewAndPublish","w25NativeTeacherEvaluationEditReviewAndPublish"].includes(process.env.QA_NATIVE_JOURNEY??"")){
+    const {offering}=await setUpCalendar(school,admin);
+    const teacher={token:await school.bearer("teacher","teacher"),persona:"teacher" as const};
+    const guardian={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const assessmentAcceptance={offeringId:offering.offeringId,day:schoolClock.day,periodStart:schoolClock.startsOn,childId:ids.ahmed,otherChildId:ids.omar,strangerChildId:ids.other};
+    if(process.env.QA_NATIVE_JOURNEY==="w25NativeTeacherEvaluationEditReviewAndPublish"){
+      const title="QA W25 regelmäßige Beurteilung",strengths="QA W25 originale Stärken";
+      const receipt=(await fixtureApi(school,"/academics/evaluations",{...teacher,method:"POST",key:randomUUID(),status:201,body:{offeringId:offering.offeringId,studentId:ids.ahmed,title,strengths,improvements:"",participation:4,understanding:5,preparation:3,periodStart:schoolClock.startsOn,periodEnd:schoolClock.day}})).payload.data;
+      const draft=evaluationEntry.parse((await fixtureApi(school,`/academics/evaluations/${receipt.id}`,teacher)).payload.data);
+      assert.equal(draft.publishedId,null);assert.equal(draft.strengths,strengths);assert.equal(draft.participation,4);
+      await fixtureApi(school,`/academics/evaluations/${draft.id}?childId=${ids.ahmed}`,{...guardian,status:404});
+      Object.assign(assessmentAcceptance,{evaluationId:draft.id,title,strengths,revision:draft.revision});
+    }else{
+      const existing=(await fixtureApi(school,`/academics/exams?offeringId=${offering.offeringId}&limit=30`,teacher)).payload.data;
+      assert.deepEqual(existing,[]);
+    }
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,assessmentAcceptance}),{flag:"wx",mode:0o600});
+    console.log("W25 isolated signed teacher course/roster, empty exam or unpublished evaluation authority verified.");return;
+  }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW19ProfileRoleGroups"){
+    const {first,second,query,day,report,child,other,classId,classCode,reportPath}=await prepareW19Profiles(school,admin,{apple,ids,command:calendarCommand});
+    await writeFile(output,JSON.stringify({emails,password:school.password,w19:{first,second,query,day,child,other,classId,classCode,reportPath,reportStudent:report.student}}),{flag:"wx",mode:0o600});
+    console.log("W19 signed similar pupil identities, guardian child link and teacher report entitlement verified.");return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW14TransferDateCapacity"){
     const fixture=await prepareW14TransferCapacity(school,admin,{year,berry,command:calendarCommand,ids});
     const {second,destination,alternative,day,early,late,original,originalHistory,occupied,approved,attendancePath}=fixture;

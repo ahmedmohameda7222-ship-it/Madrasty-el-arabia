@@ -118,7 +118,7 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,canCreateAdmin=
   const taskPending=useRef(false),taskDirty=useRef(false),discardCommitted=useRef(false);
   const [discardTask,setDiscardTask]=useState<{commit:()=>void}>();
   const discardOpener=useRef<HTMLElement>(null);
-  const discardTitle=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const discardTitle=locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   function markDraft(value:boolean){taskDirty.current=value;setAssignmentDirty(value);}
   function clearDraft(){taskDirty.current=false;setAssignmentDirty(false);}
   function requestTaskExit(origin:HTMLElement|null,commit:()=>void,exitCommitted=false){
@@ -398,7 +398,7 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,canCreateAdmin=
       <h2>{discardTitle}</h2><NativeActionGroup>
         <NativeButton autoFocus onClick={()=>setDiscardTask(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{if(!discardTask)return;discardCommitted.current=true;clearDraft();setDiscardTask(undefined);discardTask.commit();}}>
-          {locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}
+          {locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}
         </NativeButton>
       </NativeActionGroup>
     </NativeOverlay>

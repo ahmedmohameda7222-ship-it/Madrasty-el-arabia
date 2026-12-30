@@ -220,7 +220,7 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
       <p>{scopeAfter?.blocked?(locale==="ar"?"الحفظ على الجهاز متعذّر. احفظ التعديلات أو راجعها قبل ما تغيّر الكشف.":"Der Entwurf konnte nicht lokal gespeichert werden. Speichern oder prüfen Sie die Änderungen vor dem Wechsel.")
         :(locale==="ar"?"تقدر تغيّر الكشف من غير ما تمسح المسودة المحلية.":"Sie können wechseln, ohne den lokalen Entwurf zu verwerfen.")}</p>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setScopeAfter(undefined)}>{locale==="ar"?"كمّل هنا":"Weiter bearbeiten"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setScopeAfter(undefined)}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
         {!scopeAfter?.blocked?<NativeButton variant="primary" onClick={()=>{const after=scopeAfter;setScopeAfter(undefined);after?.apply();}}>
           {locale==="ar"?"غيّر الكشف من غير حذف المسودة":"Wechseln, Entwurf behalten"}
         </NativeButton>:null}

@@ -5429,7 +5429,7 @@ class AuthenticatedJourneyTest {
                 back.assertIsDisplayed().performClick()
                 captureProfile("finance-de-light-dirty-payment-exit-probe",fullWindow=true)
                 remainInDraft()
-                compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false)).assertIsDisplayed().performClick()
+                compose.onNode(hasClickAction() and hasText("Weiter bearbeiten",substring=false)).assertIsDisplayed().performClick()
                 if(dirtyReview){
                     compose.onNode(hasClickAction() and hasText("Bestätigen",substring=false)).assertIsDisplayed().assertIsEnabled()
                     // The row is an isolated raw allocation, separate from the

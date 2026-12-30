@@ -28,7 +28,7 @@ const copy={
     password:"كلمة السر الحالية",wrongPassword:"كلمة السر غير صحيحة.",apply:"اعتماد حساب التحصيل",retry:"أعد المحاولة",
     saved:"تم تحديث حساب التحصيل",busy:"جارٍ التنفيذ",expired:"ابدأ تحققًا جديدًا لاعتماد التغيير.",
     stale:"تغيّرت بيانات حساب التحصيل. أنشئ معاينة جديدة.",invalidIban:"راجع صيغة الآيبان وأرقام التحقق.",
-    discard:"تجاهل التعديلات غير المحفوظة؟",cancel:"إلغاء",discardAction:"تجاهل التعديلات",waitExit:"انتظر انتهاء معالجة حساب التحصيل قبل المغادرة."},
+    discard:"تجاهل التغييرات غير المحفوظة؟",cancel:"إلغاء",discardAction:"تجاهل التغييرات",waitExit:"انتظر انتهاء معالجة حساب التحصيل قبل المغادرة."},
   de:{title:"Zahlungskonto",current:"Aktives Zahlungskonto",empty:"Das Zahlungskonto ist noch nicht eingerichtet.",propose:"Neues Zahlungskonto",
     review:"Daten prüfen",edit:"Daten bearbeiten",
     password:"Aktuelles Passwort",wrongPassword:"Das Passwort ist falsch.",apply:"Zahlungskonto freigeben",retry:"Erneut versuchen",

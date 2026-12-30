@@ -387,11 +387,11 @@ function TeachingForm({locale,offering,item,cancel,saved,refresh,sourceCurrent,r
       <NativeButton disabled={busy} onClick={event=>requestExit(cancel,event.currentTarget)}>{text.cancel}</NativeButton>
     </NativeActionGroup>
     <NativeOverlay open={!!asking} trigger={exitTrigger} restoreFallback role="alertdialog" aria-labelledby={guardTitle} onDismiss={()=>setAsking(undefined)}>
-      <h3 id={guardTitle}>{locale==="ar"?"هل تريد تجاهل التعديلات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
+      <h3 id={guardTitle}>{locale==="ar"?"هل تريد تجاهل التغييرات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"كمّل التعديل":"Weiter bearbeiten"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{const action=asking?.action;exiting.current=true;detachGuard.current?.();setAsking(undefined);action?.();}}>
-          {locale==="ar"?"إلغاء التعديلات":"Änderungen verwerfen"}
+          {locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}
         </NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
@@ -587,11 +587,11 @@ function NewActivity({locale,offering,current,cancel,saved,logGuard}:{
       <NativeButton disabled={busy} onClick={event=>requestExit(cancel,event.currentTarget)}>{text.cancel}</NativeButton>
     </NativeActionGroup>
     <NativeOverlay open={!!ask} trigger={trigger} restoreFallback role="alertdialog" aria-labelledby={guardId} onDismiss={()=>setAsk(undefined)}>
-      <h3 id={guardId}>{locale==="ar"?"هل تريد تجاهل التعديلات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
+      <h3 id={guardId}>{locale==="ar"?"هل تريد تجاهل التغييرات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setAsk(undefined)}>{locale==="ar"?"كمّل التعديل":"Weiter bearbeiten"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setAsk(undefined)}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{const action=ask;exiting.current=true;detach.current?.();setAsk(undefined);action?.();}}>
-          {locale==="ar"?"إلغاء التعديلات":"Änderungen verwerfen"}
+          {locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}
         </NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
@@ -748,11 +748,11 @@ function ActivityMark({locale,activity,row,current,logGuard,cancel,onPending,rev
       <NativeButton disabled={busy} onClick={event=>requestExit(cancel,event.currentTarget)}>{text.cancel}</NativeButton>
     </NativeActionGroup>
     <NativeOverlay open={!!asking} trigger={trigger} restoreFallback role="alertdialog" aria-labelledby={detailMarkGuard} onDismiss={()=>setAsking(undefined)}>
-      <h3 id={detailMarkGuard}>{locale==="ar"?"هل تريد تجاهل التعديلات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
+      <h3 id={detailMarkGuard}>{locale==="ar"?"هل تريد تجاهل التغييرات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"كمّل التعديل":"Weiter bearbeiten"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{const action=asking;exiting.current=true;detach.current?.();setAsking(undefined);action?.();}}>
-          {locale==="ar"?"إلغاء التعديلات":"Änderungen verwerfen"}
+          {locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}
         </NativeButton>
       </NativeActionGroup>
     </NativeOverlay>

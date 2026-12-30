@@ -152,7 +152,7 @@ internal fun RecordPayment(
         // The separate Android dialog window must not override app language.
         val prompt=stringResource(R.string.publish_unsaved_changes)
         val confirm=stringResource(R.string.publish_discard_changes)
-        val cancel=stringResource(R.string.cancel)
+        val cancel=stringResource(R.string.publish_keep_editing)
         val safeFocus=remember{FocusRequester()}
         LaunchedEffect(safeFocus){withFrameNanos{};runCatching{safeFocus.requestFocus()}}
         AlertDialog(

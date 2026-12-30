@@ -13,9 +13,9 @@ import {localOrigin,performanceProduction} from "../support/target";
 const adapter=process.env.QA_V3_PAYMENT_CONFIRMATION_ADAPTER??"android";
 const labels={
   de:{entry:"Zahlung erfassen",back:"Zurück",amount:"Erhaltener Betrag",prompt:"Nicht gespeicherte Änderungen verwerfen?",
-    cancel:"Abbrechen",discard:"Änderungen verwerfen"},
-  ar:{entry:"تسجيل سداد",back:"عودة",amount:"المبلغ المستلم",prompt:"تجاهل التعديلات غير المحفوظة؟",
-    cancel:"إلغاء",discard:"تجاهل التعديلات"},
+    cancel:"Weiter bearbeiten",discard:"Änderungen verwerfen"},
+  ar:{entry:"تسجيل سداد",back:"عودة",amount:"المبلغ المستلم",prompt:"تجاهل التغييرات غير المحفوظة؟",
+    cancel:"متابعة التعديل",discard:"تجاهل التغييرات"},
 } as const;
 
 test("UI-T07-07 signed Record Payment dirty confirmation defaults safely and exposes an explicit discard without recording",async({browser,browserName})=>{

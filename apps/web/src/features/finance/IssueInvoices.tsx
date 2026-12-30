@@ -269,8 +269,8 @@ function PayerFields({locale,profile,schoolMonth,period,close,saved,current,onSt
     <NativeOverlay open={discard} trigger={trigger} onDismiss={()=>setDiscard(false)} role="alertdialog" className="scope-sheet auth-form"
       aria-label={ar?"تجاهل تعديلات مسؤول السداد؟":"Änderungen am Zahler verwerfen?"}>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setDiscard(false)}>{ar?"كمّل التعديل":"Weiter bearbeiten"}</NativeButton>
-        <NativeButton variant="destructive" onClick={close}>{ar?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setDiscard(false)}>{ar?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
+        <NativeButton variant="destructive" onClick={close}>{ar?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
   </form>;

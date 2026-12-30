@@ -18,11 +18,11 @@ test("U07 U21 recording payment is primary and verified cancellation names invoi
  assert.match(n,/reply\?\.let\{Text\(stringResource\(it\)\+" · "\+isolate\(item.getString\("invoiceNumber"\)\)/);
 });
 
-test("U14 U05 U07 student profile preserves avatar size in compact header and disallows clean writes",()=>{
+test("U14 U05 U07 student profile uses role-appropriate avatar size in compact header and disallows clean writes",()=>{
  const w=read("apps/web/src/features/school/Families.tsx"),n=read("apps/android/app/src/main/java/de/madrasty/app/school/FamiliesScreen.kt");
  assert.match(w,/record&&!changed/);
  assert.match(w,/onConfirmed\(row.displayName\)/);
- assert.match(n,/Row\(Modifier.fillMaxWidth\(\).padding\(16.dp\),horizontalArrangement=Arrangement.spacedBy\(12.dp\),verticalAlignment=Alignment.CenterVertically\)\{\n\s*SchoolAvatar\(displayName,80.dp\)\n\s*Column\(Modifier.weight\(1f\)/);
+ assert.match(n,/Row\(Modifier.fillMaxWidth\(\).padding\(16.dp\),horizontalArrangement=Arrangement.spacedBy\(12.dp\),verticalAlignment=Alignment.CenterVertically\)\{\n\s*SchoolAvatar\(displayName,if\(isStudent\)48.dp else 80.dp\)\n\s*Column\(Modifier.weight\(1f\)/);
  assert.match(n,/Submit\(valid&&ready&&!clean&&!receipt/);
 });
 

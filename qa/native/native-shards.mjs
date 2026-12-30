@@ -24,6 +24,7 @@ export const nativeJourneys=[
 ];
 export const optionalNativeJourneys=Object.freeze({
   g5Preflight:"nativeDenseGradebookTrace",
+  ownerAttendanceThirty:"nativeW01AttendanceRosterThirty",
   bankDirty:"nativeAdminBankBeneficiaryDraftGuardsBackToFeeSettings",
   adminPositiveKpiRaster:"uiT0806NativeAdminPositiveTotalsHaveDecorativeRasterAndExactSemantics",
   adminWorkQueueKpi:"uiT0806NativeAdminWorkQueueConfirmedTotalChangesOnResume",
@@ -39,6 +40,7 @@ export const optionalNativeJourneys=Object.freeze({
   ownerAdminFirstViewport:"nativeAdminDashboardQuickActionsFirstViewport",
   ownerTransferDateCapacity:"nativeW14TransferDateCapacity",
   directoryGuardianShortcuts:"nativeAdminDirectoryGuardianSearchAndShortcuts",
+  ownerProfileRoleGroups:"nativeW19ProfileRoleGroups",
   staffCreationCancel:"nativeAdminStaffCreationCancelPreservesStaff",
   guardianCleanBrowse:"nativeGuardianCleanBrowseFiltersSurviveDifferentTabRoundTrip",
   guardianReportRevocation:"nativeGuardianReportRevocationDiscardsHeldAuthorizedRead",
@@ -68,6 +70,8 @@ export const optionalNativeJourneys=Object.freeze({
   timetableDayReturn:"uiT1006NativeTimetableReturnsFromActualLessonEditor",
   ownerTeacherHome:"w02ActualTeacherHomeCurrentLessonAndScopedActions",
   ownerLessonSummary:"w11NativeLessonSummaryFamilyAndAttendance",
+  ownerExamPublish:"w25NativeTeacherExamCreateReviewAndPublish",
+  ownerEvaluationPublish:"w25NativeTeacherEvaluationEditReviewAndPublish",
   ownerScheduleAttendance:"w24AuthorizedLessonOpensClassDayAndEventStaysEvent",
   ownerReportPeriod:"w26ActualReportCurrentRangeAndPublishedZero",
   ownerReportManualRetry:"w26ActualReportManualRangeFailureRetry",
@@ -122,7 +126,9 @@ export const screenshotMinimums={
   [optionalNativeJourneys.timetableDayReturn]:8,
   [optionalNativeJourneys.ownerTeacherHome]:3,
   [optionalNativeJourneys.ownerLessonSummary]:2,
-  [optionalNativeJourneys.ownerScheduleAttendance]:2,
+  [optionalNativeJourneys.ownerExamPublish]:4,
+  [optionalNativeJourneys.ownerEvaluationPublish]:2,
+  [optionalNativeJourneys.ownerScheduleAttendance]:3,
   [optionalNativeJourneys.ownerReportPeriod]:2,
   [optionalNativeJourneys.ownerReportManualRetry]:3,
   [optionalNativeJourneys.ownerMonthlyBatch]:4,
@@ -139,6 +145,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.ownerAdminFirstViewport]: 3,
   [optionalNativeJourneys.ownerTransferDateCapacity]: 3,
   [optionalNativeJourneys.directoryGuardianShortcuts]: 4,
+  [optionalNativeJourneys.ownerProfileRoleGroups]: 3,
   [optionalNativeJourneys.guardianCleanBrowse]: 6,
   [optionalNativeJourneys.guardianReportRevocation]: 3,
   [optionalNativeJourneys.canonicalExam]: 2,
@@ -183,6 +190,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.receiptVoid]: 3,
   [optionalNativeJourneys.receiptUnapply]: 3,
   [optionalNativeJourneys.nativeAttendanceSaveRetry]: 4,
+  [optionalNativeJourneys.ownerAttendanceThirty]: 3,
   [optionalNativeJourneys.adminCredentialSecurity]:2,
   [optionalNativeJourneys.bankPasswordProof]: 4,
   [optionalNativeJourneys.financeSummaryCold]: 2,
@@ -241,8 +249,10 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.calendarCivilDate)return "de.madrasty.app.qa.NativeCalendarCivilDateTest";
   if([optionalNativeJourneys.ownerTeacherHome,optionalNativeJourneys.ownerScheduleAttendance,optionalNativeJourneys.ownerReportPeriod,optionalNativeJourneys.ownerReportManualRetry].includes(name))return "de.madrasty.app.qa.NativeScheduleReportOwnerTest";
   if(name===optionalNativeJourneys.ownerLessonSummary)return "de.madrasty.app.qa.NativeLessonSummaryOwnerTest";
+  if([optionalNativeJourneys.ownerExamPublish,optionalNativeJourneys.ownerEvaluationPublish].includes(name))return "de.madrasty.app.qa.NativeAssessmentPublicationOwnerTest";
   if(name===optionalNativeJourneys.ownerMonthlyBatch)return "de.madrasty.app.qa.NativeMonthlyBatchOwnerTest";
   if(name===optionalNativeJourneys.ownerTransferDateCapacity)return "de.madrasty.app.qa.NativeTransferDateCapacityTest";
+  if(name===optionalNativeJourneys.ownerProfileRoleGroups)return "de.madrasty.app.qa.NativeProfileRoleGroupsTest";
   if(name===optionalNativeJourneys.timetableDayReturn)return "de.madrasty.app.qa.NativeTimetableDayReturnTest";
   if([optionalNativeJourneys.dirtyProfileTheme,optionalNativeJourneys.explicitProfileTheme].includes(name))return "de.madrasty.app.qa.NativeThemeContinuityTest";
   if(name===optionalNativeJourneys.headerNoticeScopeGeometry)return "de.madrasty.app.qa.NativeHeaderNoticeScopeGeometryTest";
@@ -256,6 +266,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.receiptVoid)return "de.madrasty.app.qa.NativeReceiptVoidTest";
   if(name===optionalNativeJourneys.receiptUnapply)return "de.madrasty.app.qa.NativeReceiptUnapplyTest";
   if(name===optionalNativeJourneys.receiptPartialRefund)return "de.madrasty.app.qa.NativeReceiptPartialRefundTest";
+  if(name===optionalNativeJourneys.ownerAttendanceThirty)return "de.madrasty.app.qa.NativeAttendanceRosterThirtyTest";
   if(name===optionalNativeJourneys.nativeAttendanceSaveRetry)return "de.madrasty.app.qa.NativeAttendanceSaveRetryTest";
   if(name===optionalNativeJourneys.gradeBulkRetry)return "de.madrasty.app.qa.NativeGradeBulkSaveRetryTest";
   if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";

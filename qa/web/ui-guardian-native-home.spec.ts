@@ -71,15 +71,15 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     expect(greeting).toMatch(/^(Guten Morgen|Guten Tag|Guten Abend)(, .+)?$/);
     const links = await actions.evaluateAll(nodes => nodes.map(node => (node as HTMLAnchorElement).href));
     const expected = [
-      ...["timetable", "reports", "exams", "evaluations", "homework", "academics", "curriculum"].map(
+      `more/homework?returnChild=${id}&child=${id}`, `children/${id}/excuse?returnChild=${id}`, `more/finance-reports?returnChild=${id}&student=${id}`,
+      ...["timetable", "reports", "exams", "evaluations", "academics", "curriculum"].map(
         name => `more/${name}?returnChild=${id}&child=${id}`,
       ),
-      `children/${id}/attendance?returnChild=${id}`, `children/${id}/excuse?returnChild=${id}`,
-      `more/finance-reports?returnChild=${id}&student=${id}`, `more/enrollment-stops?returnChild=${id}&student=${id}`,
+      `children/${id}/attendance?returnChild=${id}`, `more/enrollment-stops?returnChild=${id}&student=${id}`,
       `more/news?returnChild=${id}`, `calendar?returnChild=${id}`,
     ];
     expect(links).toEqual(expected.map(path => `${localOrigin}/de/school/${path}`));
-    for (const group of ["Lernen", "Anwesenheit", "Zahlungen und Teilnahme", "Schule"]) {
+    for (const group of ["Schnellzugriff", "Lernfortschritt", "Anwesenheit", "Zahlungen und Teilnahme", "Schule"]) {
       await expect(main.getByRole("heading", { name: group, exact: true })).toBeVisible();
     }
     stamp("click Lernbericht");

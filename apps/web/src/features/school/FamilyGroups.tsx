@@ -207,12 +207,12 @@ export function useFamilyNavigationExit({registerExit,guardInvitation,draft,flig
  return {requestExit,confirmation,discard,discardOpener,didDiscard,dismiss,confirm,abandon};
 }
 export function FamilyDiscardDialog({locale,exit}:{locale:Locale;exit:ReturnType<typeof useFamilyNavigationExit>}){
- const ar=locale==="ar",title=ar?"تجاهل التعديلات؟":"Änderungen verwerfen?";
+ const ar=locale==="ar",title=ar?"تجاهل التغييرات؟":"Änderungen verwerfen?";
  return <NativeOverlay open={!!exit.discard} trigger={exit.discardOpener} restoreFallback shouldRestoreFocus={()=>!exit.didDiscard.current}
    onDismiss={exit.dismiss} aria-label={title}>
    <h3>{title}</h3>
    <NativeActionGroup><NativeButton autoFocus onClick={exit.dismiss}>{ar?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
-   <NativeButton variant="destructive" onClick={exit.confirm}>{ar?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton></NativeActionGroup>
+   <NativeButton variant="destructive" onClick={exit.confirm}>{ar?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton></NativeActionGroup>
  </NativeOverlay>;
 }
 

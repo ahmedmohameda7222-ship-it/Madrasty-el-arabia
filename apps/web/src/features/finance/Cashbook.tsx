@@ -145,7 +145,7 @@ function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Local
       if(!actual){report(ar?"لم تظهر الحركة في السجل بعد. أعد التحقق دون إعادة الحفظ.":"Die Buchung ist noch nicht sichtbar. Prüfe sie erneut, ohne zu speichern.");return;}
       if(receipt.currency!==action.expect.currency||!cashbookEntryMatches(actual,id,action.expect)){
         setPendingProof(undefined);setMismatch(true);
-        report(ar?"الحركة مش مطابقة للبيانات. راجع السجل قبل أي محاولة تانية.":"Die Buchung stimmt nicht mit den Daten überein. Prüfe den Verlauf vor einem weiteren Versuch.");
+        report(ar?"الحركة غير مطابقة للبيانات. راجع السجل قبل أي محاولة أخرى.":"Die Buchung stimmt nicht mit den Daten überein. Prüfe den Verlauf vor einem weiteren Versuch.");
         return;
       }
       setPendingProof(undefined);setFrozenAction(undefined);close(actual);
@@ -175,7 +175,7 @@ function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Local
         setFrozenAction(undefined);report(timetableError(locale,problem));
       }else{
         setFrozenAction(action);
-        report(ar?"الرد ماوصلش. إعادة المحاولة هتستخدم نفس بيانات الحركة.":"Die Antwort fehlt. Wiederhole dieselbe Buchung ohne Änderungen.");
+        report(ar?"لم يصل الرد. ستستخدم إعادة المحاولة نفس بيانات الحركة.":"Die Antwort fehlt. Wiederhole dieselbe Buchung ohne Änderungen.");
       }
     }finally{lock.current=false;setBusy(false);setWaitExit(false);}
   }
