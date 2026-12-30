@@ -273,6 +273,7 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
  const [showFilters,setShowFilters]=useState(Boolean(initialState||initialClass));
  const [state,setState]=useState<PickerRead>(),[generation,setGeneration]=useState(0),[reading,setReading]=useState(true);
  const [busy,setBusy]=useState(false),[moreError,setMoreError]=useState("");
+ const [preview,setPreview]=useState<{scope:string;id:string}>();
  const pageFlight=useRef<AbortController|null>(null),filterOpener=useRef<HTMLButtonElement>(null),filterFocus=useRef<HTMLSelectElement>(null);
  const editFilterFocus=useRef(false),listAnchor=useRef<HTMLDivElement>(null),confirmed=useRef<{scope:string;at:string;pages:number}|undefined>(undefined);
  const classes=useRead(mode==="students"&&showFilters?"/school/classes?limit=100":null,classList);
@@ -358,6 +359,7 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
    if(reading||visible?.error||visible?.forbidden||!visible?.rows||returning?.scope!==scope)return;
    if(!browse)return;
    browse.current=undefined;
+   if(mode==="students"&&visible.rows.some(row=>row.id===returning.opener))setPreview({scope,id:returning.opener});
    const scroll=document.querySelector<HTMLElement>(".school-content");
    if(scroll)scroll.scrollTo(0,Math.min(returning.scroll,Math.max(0,scroll.scrollHeight-scroll.clientHeight)));
    const opener=visible.rows?.some(row=>row.id===returning.opener)?document.getElementById(rowKey(returning.opener)):undefined;
@@ -395,10 +397,18 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
 
  const hint=mode==="students"?text.query:text.guardianQuery;
  const classOptions=classes.data??[];
- const content=<ul className="group-list family-list">{visible?.rows?.map(row=><li key={row.id}><button type="button" className="family-list-row"
+ const previewRow=mode==="students"&&!reading&&!waitingQuery&&!visible?.forbidden&&!visible?.error&&preview?.scope===scope
+   ?visible?.rows?.find((row):row is Student=>"studentNumber" in row&&row.id===preview.id):undefined;
+ const content=<div className={mode==="students"?"family-directory-desktop":"family-directory-single"}><ul className="group-list family-list">{visible?.rows?.map(row=><li key={row.id} className={mode==="students"?"family-directory-entry":undefined}><button type="button" className="family-list-row"
    id={rowKey(row.id)} data-lines={"studentNumber" in row?3:2} disabled={reading||waitingQuery||!!visible.error} onClick={()=>selectRow(row.id)}>
    <NativeAvatar name={row.displayName} locale={locale}/><span className="family-row-label"><strong><bdi>{row.displayName}</bdi></strong>
-   {"studentNumber" in row?<><small><bdi>{row.studentNumber}</bdi> · {row.currentClass?(ar?row.currentClass.nameAr:row.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</small><small>{text[row.state]}</small></>:<small>{row.linkedAccount?text.attached:(ar?"لا يوجد حساب مفعّل":"Kein aktives Konto")}</small>}</span><Icon name="chevron"/></button></li>)}</ul>;
+   {"studentNumber" in row?<><small><bdi>{row.studentNumber}</bdi> · {row.currentClass?(ar?row.currentClass.nameAr:row.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</small><small>{text[row.state]}</small></>:<small>{row.linkedAccount?text.attached:(ar?"لا يوجد حساب مفعّل":"Kein aktives Konto")}</small>}</span><Icon name="chevron"/></button>
+   {mode==="students"&&"studentNumber" in row&&<button type="button" className="plain-button family-directory-preview-button" aria-label={`${ar?"معاينة":"Vorschau"} ${row.displayName} · ${row.studentNumber}`} aria-pressed={previewRow?.id===row.id} disabled={reading||waitingQuery||!!visible.error} onClick={()=>setPreview({scope,id:row.id})}>{ar?"معاينة":"Vorschau"}</button>}</li>)}</ul>
+   {mode==="students"&&<aside className="family-directory-preview" aria-label={ar?"ملخص الطالب":"Schülervorschau"}>
+     <h2>{ar?"ملخص الطالب":"Schülervorschau"}</h2>
+     {previewRow?<div key={previewRow.id} aria-live="polite" className="family-directory-preview-content"><div className="family-profile-header"><NativeAvatar name={previewRow.displayName} locale={locale} size={48}/><div><h3><bdi>{previewRow.displayName}</bdi></h3><small><bdi>{previewRow.studentNumber}</bdi></small></div></div><dl><div><dt>{ar?"الفصل":"Klasse"}</dt><dd>{previewRow.currentClass?(ar?previewRow.currentClass.nameAr:previewRow.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</dd></div><div><dt>{text.state}</dt><dd>{text[previewRow.state]}</dd></div></dl><NativeButton onClick={()=>selectRow(previewRow.id)}>{ar?"فتح ملف الطالب":"Schülerprofil öffnen"}</NativeButton></div>
+       :<p>{ar?"اختر معاينة من قائمة الطلاب.":"Wählen Sie eine Vorschau in der Schülerliste."}</p>}
+   </aside>}</div>;
  const lastRead=confirmed.current?.scope===scope?confirmed.current.at:undefined;
  const stateView:AsyncState=visible?.forbidden?{kind:"forbidden"}
   :(reading||waitingQuery)&&visible?.rows&&lastRead?{kind:"refreshing",content,lastConfirmed:lastRead}
