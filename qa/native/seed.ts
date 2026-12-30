@@ -329,7 +329,8 @@ try{
     await fixtureApi(school,"/finance/invoices/"+current.id,{token:other,persona:"guardian",status:404});
     const snapshot=(row:typeof current)=>({id:row!.id,studentId:row!.studentId,period:row!.period,revision:row!.revision,state:row!.state,
       totalMinor:row!.totalMinor,balanceMinor:row!.balanceMinor});
-    await writeFile(output,JSON.stringify({emails,password:school.password,ids,pauseAcceptance:{dayMonth,nextMonth,resumeMonth,children,
+    const enrollmentBefore=Object.fromEntries(await Promise.all([ids.omar,ids.ahmed].map(async id=>[id,(await fixtureApi(school,`/school/students/${id}/enrollments`,adminAuth)).payload.data])));
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,pauseAcceptance:{dayMonth,nextMonth,resumeMonth,children,enrollmentBefore,
       otherChildren,current:snapshot(current),sibling:snapshot(sibling),future:snapshot(future)}}),{flag:"wx",mode:0o600});
     console.log("Verified real signed current and next unpaid monthly charges, distinct sibling charge and exact Guardian child scope before pause instrumentation.");
     return;

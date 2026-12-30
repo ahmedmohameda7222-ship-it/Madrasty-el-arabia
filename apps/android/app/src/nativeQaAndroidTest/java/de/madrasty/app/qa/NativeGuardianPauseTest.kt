@@ -150,6 +150,21 @@ class NativeGuardianPauseTest {
             assertEquals(setOf(omar,ahmed),rows("/me/children?limit=100").map{it.getString("id")}.toSet())
             unchanged(current);unchanged(sibling);unchanged(future)
             assertTrue(rows("/enrollment-stops?limit=25&studentId="+omar).isEmpty())
+            stage="w28-unsupported-period-refusal"
+            for((duration,lastMonth) in listOf("indefinite" to months[0],"one_month" to months[1])){
+                val body=JSONObject().put("studentId",omar).put("lastAttendanceMonth",lastMonth).put("duration",duration).put("reason","Synthetic unsupported pause")
+                try{request("/enrollment-stops",body,"POST");fail("Unsupported pause was accepted")}catch(error:HttpFailure){assertEquals(422,error.status)}
+                assertTrue(rows("/enrollment-stops?limit=25&studentId="+omar).isEmpty());assertTrue(rows("/enrollment-stops?limit=25&studentId="+ahmed).isEmpty())
+                unchanged(current);unchanged(sibling);unchanged(future)
+            }
+            signOut();signIn("admin",Persona.Admin)
+            val enrollmentBefore=binding.getJSONObject("enrollmentBefore")
+            for(student in listOf(omar,ahmed)){
+                assertTrue(rows("/enrollment-stops?limit=25&studentId="+student).isEmpty())
+                val expected=enrollmentBefore.getJSONArray(student)
+                assertEquals((0 until expected.length()).map(expected::getJSONObject).map{it.toString()}.sorted(),rows("/school/students/$student/enrollments").map{it.toString()}.sorted())
+            }
+            signOut();signIn("guardian-ar",Persona.Guardian);assertEquals(actor.accountId,model.session?.actor?.accountId)
             stage="w28-select-target-child"
             tap(childrenTab())
             compose.waitUntil(25_000){nav.value.tab==SchoolTab.Children&&nav.value.child in names.keys}
