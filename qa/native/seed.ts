@@ -160,6 +160,32 @@ try{
     return;
   }
   const {year,apple,berry,offering,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeAdminDirectoryGuardianSearchAndShortcuts"){
+    const auth={token:admin,persona:"admin" as const};
+    const pupil=(await fixtureApi(school,"/school/students/"+ids.ahmed,auth)).payload.data;
+    const rel=pupil.guardianRelationships.find((row:{state:string;guardianName:string})=>row.state==="approved"&&row.guardianName);
+    assert.ok(rel,"Actual approved guardian link required");
+    const guardianName=rel.guardianName as string;
+    const matches=(await fixtureApi(school,"/school/students?query="+encodeURIComponent(guardianName)+"&limit=100",auth)).payload.data as {id:string;displayName:string}[];
+    assert.ok(matches.some(row=>row.id===ids.ahmed)&&matches.every(row=>!row.displayName.includes(guardianName)));
+    assert.ok(!matches.some(row=>row.id===ids.other));
+    const monitorPath="/school/monitor/classes/"+apple.id+"/students/"+ids.ahmed;
+    const monitor=(await fixtureApi(school,monitorPath,auth)).payload.data;
+    assert.equal(monitor.student.studentId,ids.ahmed);assert.equal(monitor.student.classId,apple.id);
+    await fixtureApi(school,monitorPath,{token:await school.bearer("guardian-ar","guardian"),persona:"guardian",status:403});
+    const teacher=await school.bearer("teacher","teacher");
+    const sheet=attendanceSheetSchema.parse((await fixtureApi(school,`/attendance/classes/${apple.id}/days/${schoolClock.day}/open`,{
+      token:teacher,persona:"teacher",method:"POST",key:randomUUID()})).payload.data);
+    assert.equal(sheet.state,"open");
+    const queue=workQueuesSchema.parse((await fixtureApi(school,"/school/work-queues?asOf="+schoolClock.day,auth)).payload.data);
+    const pending=queue.queues.find(row=>row.key==="unapproved_attendance");
+    assert.ok(pending?.state==="ready"&&pending.count===1);
+    assert.deepEqual(pending.singleAttendance,{kind:"attendance_sheet",classId:apple.id,date:schoolClock.day});
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,directoryShortcuts:{studentId:ids.ahmed,studentName:pupil.displayName,guardianName,
+      classId:apple.id,classCode:apple.code,day:schoolClock.day,sheetId:sheet.id,matches}}),{flag:"wx",mode:0o600});
+    console.log("Verified signed synthetic linked-guardian directory search, pupil monitor ACL and exact single attendance queue before instrumentation.");
+    return;
+  }
   if(["uiT0806NativeAdminWorkQueueConfirmedTotalChangesOnResume","uiT0806NativeAdminPositiveTotalsHaveDecorativeRasterAndExactSemantics"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const auth={token:admin,persona:"admin" as const};
     const read=async()=>workQueuesSchema.parse((await fixtureApi(school,"/school/work-queues",auth)).payload.data);
