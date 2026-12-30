@@ -303,7 +303,8 @@ test('the trusted WebKit discard replay uses a single real host-side signed PUT 
   assert.match(voice.strategy.matrix.include,/V3_WEB_VOICE_DISCARD_WEBKIT_PILOT' && '\[{"browser":"webkit","profile":"","variant":"discard"}\]'/);
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
   assert.match(runner,/const voiceRetryGate=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.ownerMediaRetry\?createVoiceUploadSendRetryGate\(\):undefined/);
-  assert.match(runner,/beforeForward:voiceRetryGate\?\.beforeStorage\?\?browserVoiceGate\?\.beforeForward/);
+  assert.match(runner,/const offlineExcuse=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.ownerOfflineExcuse/);
+  assert.match(runner,/beforeForward:w12Gate\?\.beforeAuth\?\?voiceRetryGate\?\.beforeStorage\?\?browserVoiceGate\?\.beforeForward/);
   assert.match(runner,/browserVoiceGate.verifyCompleted\(\)/);
 });
 

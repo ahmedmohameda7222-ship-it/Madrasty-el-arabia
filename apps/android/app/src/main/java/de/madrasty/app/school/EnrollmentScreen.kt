@@ -643,7 +643,8 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
             entry = null;interaction.restoreFocus=origin
         }
     } }
-    if (editable) {
+    // Transfer/withdraw owns its effective-date editor. Restore placement only after it closes.
+    if (editable && entry == null) {
         Text(stringResource(R.string.place_students),EnrollmentFocus("placement-heading").focusable().semantics{heading()},style = MaterialTheme.typography.titleLarge)
         if(pupil is AsyncState.Error)EnrollmentReadRetry("pupil-retry",pupilRetrying){pupilRetrying=true;pupilRetry++}
         else pupil?.let{AsyncSurface(it,SkeletonShape.Detail){} }

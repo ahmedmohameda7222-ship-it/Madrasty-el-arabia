@@ -164,6 +164,7 @@ fun SchoolHomeScreen(
     restoreTasksFocus:Boolean=false,onTasksFocusRestored:()->Unit={},
     openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?=null,
     singleAttendanceRoutingReady:Boolean=true,retrySingleAttendanceRouting:(()->Unit)?=null,
+    openTeachingFollowUp:((NativeHomeTeachingContext)->Unit)?=null,
 ) {
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
@@ -181,7 +182,7 @@ fun SchoolHomeScreen(
         when (persona) {
             Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
                 openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true},openSingleAttendance,singleAttendanceRoutingReady,retrySingleAttendanceRouting,openStudents,openNotificationPreferences)
-            Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true})
+            Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true},openTeachingFollowUp)
             Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,openGuardianExcuse,openGuardianHomework,openGuardianExams,openGuardianFinance,language,refresh,openUpdates,{dashboardSettled=true})
         }
         HomeGuide(model)
@@ -661,7 +662,7 @@ internal fun validateNativeHomeToday(value:JSONObject){
 
 @Composable
 private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Unit,schedule:(String?)->Unit,
-    openUpdates:()->Unit,language:String,refresh:Int,onDashboardSettled:()->Unit){
+    openUpdates:()->Unit,language:String,refresh:Int,onDashboardSettled:()->Unit,openTeachingFollowUp:((NativeHomeTeachingContext)->Unit)?){
     val actor=model.session?.actor
     val teacher=actor?.persona==Persona.Teacher
     var clockRevision by remember(actor){mutableIntStateOf(0)}
@@ -720,6 +721,15 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
                     else schedule(null)
                 }
             }
+            fun followUp(row:JSONObject):NativeHomeTeachingContext?{
+                if(openTeachingFollowUp==null||!dayRead.current||!assignments.current||activeLessonChoice==null||activeLessonChoice.kind!=HomeLessonKind.Current||activeLessonChoice.lessons.none{it.getString("id")==row.getString("id")})return null
+                return nativeHomeTeachingContext(row,eligible,day)
+            }
+            fun openFollowUp(row:JSONObject){
+                val local=zone?.let{nativeSchoolHomeClock(it,Instant.now())}
+                if(model.session?.actor==actor&&currentLessons&&currentAttendance&&liveSchoolDay==day&&local!=null&&local.day==day&&local.minute>=row.getInt("start")&&local.minute<row.getInt("end"))
+                    nativeHomeTeachingContext(row,liveAssignments,day)?.let{openTeachingFollowUp?.invoke(it)}
+            }
             if(next!=null){
                 val classId=next.getString("classId")
                 val opensAttendance=assignments.current&&eligible.any{it.getString("classId")==classId&&nativeTeacherAttendance(it,day)}
@@ -728,6 +738,7 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
                         " · "+isolate(next.getString("subjectName$suffix")),
                     stringResource(if(opensAttendance)R.string.home_open_lesson else R.string.timetable_title),
                     actionEnabled=dayRead.current){openLesson(classId)}
+                if(followUp(next)!=null)SchoolButton(stringResource(R.string.lesson_wrap_title),onClick={openFollowUp(next)})
             }
             PolishGroup{
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -741,6 +752,7 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
                         val selected=activeLessonChoice?.lessons?.any{it.getString("id")==row.getString("id")}==true
                         val status=if(selected)stringResource(if(activeLessonChoice?.kind==HomeLessonKind.Current)R.string.home_current_lesson else R.string.home_next_lesson)else null
                         HomeLesson(row,suffix,teacherLesson=true,status=status,enabled=dayRead.current,open={openLesson(row.getString("classId"))})
+                        if(next==null&&followUp(row)!=null)SchoolButton(stringResource(R.string.lesson_wrap_title),onClick={openFollowUp(row)})
                     }
                     FilledTonalButton(enabled=dayRead.current,onClick={if(currentLessons&&model.session?.actor==actor)schedule(null)}){
                         Text(stringResource(R.string.timetable_title))

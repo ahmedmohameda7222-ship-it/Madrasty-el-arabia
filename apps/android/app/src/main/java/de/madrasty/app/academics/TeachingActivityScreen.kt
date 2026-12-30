@@ -75,6 +75,7 @@ import de.madrasty.app.school.Submit
 import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableDate
+import de.madrasty.app.school.NativeHomeTeachingContext
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.Persona
@@ -84,7 +85,7 @@ import org.json.JSONObject
 internal data class NativeTeachingGate(val dirty:Boolean,val pending:Boolean,val requestExit:(()->Unit)->Unit)
 
 @Composable
-fun TeachingActivityScreen(model:IdentityViewModel,persona:Persona,initialChild:String?,activity:String?,close:()->Unit,openHomework:((String)->Unit)?=null,openLessonAttendance:((String,String)->Unit)?=null){
+fun TeachingActivityScreen(model:IdentityViewModel,persona:Persona,initialChild:String?,activity:String?,close:()->Unit,openHomework:((String)->Unit)?=null,openLessonAttendance:((String,String)->Unit)?=null,initialContext:NativeHomeTeachingContext?=null){
     val language=if(LocalConfiguration.current.locales[0].language=="de")"de" else "ar"
     val actor=model.session?.actor
     var refresh by remember(actor){mutableStateOf(0)}
@@ -112,7 +113,7 @@ fun TeachingActivityScreen(model:IdentityViewModel,persona:Persona,initialChild:
             PolishDetailHeader(if(persona==Persona.Guardian||activityDetailBack!=null)R.string.academic_activities else R.string.academic_work,
                 ::guardedExit,backEnabled=gate?.pending!=true)
             if(persona==Persona.Guardian)key(actor){FamilyActivities(model,initialChild,activity,language,refresh,scroll){activityDetailBack=it}}
-            else StaffActivityWork(model,activity,language,refresh,gate,{gate=it},scroll,{refresh++},openHomework,openLessonAttendance){activityDetailBack=it}
+            else key(actor,initialContext){StaffActivityWork(model,activity,language,refresh,gate,{gate=it},scroll,{refresh++},openHomework,openLessonAttendance,initialContext.takeIf{persona==Persona.Teacher}){activityDetailBack=it}}
         }
     }
 }
@@ -190,17 +191,30 @@ private fun nativeTeachingReceipt(receipt:JSONObject,previous:JSONObject?):Boole
         (previous==null||receipt.optString("id")==previous.getString("id")&&receipt.optInt("revision")>previous.getInt("revision"))
 
 @Composable
-private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:String,refresh:Int,gate:NativeTeachingGate?,publish:(NativeTeachingGate?)->Unit,scroll:ScrollState,refreshScope:()->Unit,openHomework:((String)->Unit)?,openLessonAttendance:((String,String)->Unit)?,detailBack:((() -> Unit)?)->Unit){
+private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:String,refresh:Int,gate:NativeTeachingGate?,publish:(NativeTeachingGate?)->Unit,scroll:ScrollState,refreshScope:()->Unit,openHomework:((String)->Unit)?,openLessonAttendance:((String,String)->Unit)?,initialContext:NativeHomeTeachingContext?,detailBack:((() -> Unit)?)->Unit){
     val actor=model.session?.actor
     var mode by remember(actor){mutableStateOf(if(activity==null)WorkMode.Teaching else WorkMode.Activities)}
     var chosen by remember(actor){mutableStateOf<String?>(null)}
     var activeActivityScope by remember(actor){mutableStateOf<String?>(null)}
-    var logChosen by remember(actor){mutableStateOf<String?>(null)}
+    var logChosen by remember(actor,initialContext){mutableStateOf(initialContext?.offeringId)}
+    var context by remember(actor,initialContext){mutableStateOf(initialContext)}
+    var contextConfirmed by remember(actor,initialContext){mutableStateOf(false)}
     var stableRefresh by remember(actor){mutableIntStateOf(refresh)}
     var summaryRefresh by remember(actor){mutableIntStateOf(0)}
     val available=scheduleRead("/academics/offerings",refresh,{VersionedAcademicScope(model.records(it),refresh)},retainConfirmed=true,retainedScope=actor)
     val subjects=academicRead("/academics/subjects?limit=100",refresh){model.records(it)}
-    val scopeReady=(available as? AsyncState.Ready)?.content?.revision==refresh
+    val baseScopeReady=(available as? AsyncState.Ready)?.content?.revision==refresh
+    val candidate=nativeTeachingOffering((available as? AsyncState.WithContent)?.content?.rows.orEmpty(),logChosen)
+    val route=context
+    val contextual=mode==WorkMode.Teaching&&route!=null
+    val contextOffering=route!=null&&candidate!=null&&candidate.optString("id")==route.offeringId&&candidate.optString("classId")==route.classId&&timetableDate(route.date)&&route.date>=candidate.optString("yearStart")&&route.date<candidate.optString("yearEnd")
+    val datedPath=if(contextual&&contextOffering&&baseScopeReady&&route!=null)"/academics/teaching-log/assignments?offeringId=${route.offeringId}&date=${route.date}" else null
+    val dated=scheduleRead(datedPath,refresh,{VersionedAcademicScope(model.records(it),refresh)},retainedScope=actor)
+    val datedRows=(dated as? AsyncState.Ready)?.content?.takeIf{it.revision==refresh}?.rows
+    val contextCurrent=contextual&&contextOffering&&baseScopeReady&&datedRows?.count{it.optString("id")==route?.assignmentId}==1
+    val contextDenied=contextual&&(baseScopeReady&&!contextOffering||datedRows!=null&&!contextCurrent||dated is AsyncState.Forbidden)
+    LaunchedEffect(contextCurrent,contextDenied){if(contextCurrent)contextConfirmed=true else if(contextDenied)contextConfirmed=false}
+    val scopeReady=baseScopeReady&&(!contextual||contextCurrent)
     LaunchedEffect(scopeReady,refresh){if(scopeReady)stableRefresh=refresh}
     fun change(action:()->Unit){if(gate!=null)gate.requestExit(action)else action()}
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -228,7 +242,7 @@ private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:
     if(mode==WorkMode.Teaching)AsyncSurface(available,SkeletonShape.Roster){source->
         val values=source.rows
         val options=values.filter{it.optBoolean("canLog")}
-        val currentTeachingOffering=nativeTeachingOffering(values,logChosen)
+        val currentTeachingOffering=if(contextual){candidate.takeIf{contextOffering&&!contextDenied&&(contextCurrent||contextConfirmed)}}else nativeTeachingOffering(values,logChosen)
         LaunchedEffect(scopeReady,currentTeachingOffering,logChosen){
             if(scopeReady&&logChosen==null&&currentTeachingOffering!=null)logChosen=currentTeachingOffering.getString("id")
         }
@@ -236,24 +250,25 @@ private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:
         else{
             Text(stringResource(R.string.academic_context),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
             currentTeachingOffering?.let{Text(label(it),style=MaterialTheme.typography.bodyMedium)}
-            if(scopeReady&&gate?.pending!=true)PolishScopeSelector(options.map{ScopeOption(it.getString("id"),label(it))},currentTeachingOffering?.getString("id")){id->
-                if(id!=logChosen)change{logChosen=id}
+            if(baseScopeReady&&gate?.pending!=true)PolishScopeSelector(options.map{ScopeOption(it.getString("id"),label(it))},currentTeachingOffering?.getString("id")){id->
+                if(id!=logChosen||context!=null)change{context=null;contextConfirmed=false;logChosen=id}
             }
-            if(currentTeachingOffering==null&&scopeReady)AsyncSurface<Nothing>(AsyncState.Forbidden()){}
+            if(contextDenied||!contextual&&currentTeachingOffering==null&&scopeReady)AsyncSurface<Nothing>(AsyncState.Forbidden()){}
+            if(contextual&&!contextDenied&&!contextCurrent&&datedPath!=null)AsyncSurface(dated,SkeletonShape.Detail){}
             currentTeachingOffering?.let{item->
                 val id=item.getString("id")
                 if(scopeReady){
                     PolishGroup{
                         Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                             Text(stringResource(R.string.academic_lesson_follow_up),style=MaterialTheme.typography.titleMedium)
-                            NativeLessonWrapUp(model,item,language,scopeReady,stableRefresh+summaryRefresh,gate?.pending==true||gate?.dirty==true,openAttendance=openLessonAttendance)
+                            key(context?.date){NativeLessonWrapUp(model,item,language,scopeReady,stableRefresh+summaryRefresh,gate?.pending==true||gate?.dirty==true,openAttendance=openLessonAttendance,initialDate=context.takeIf{contextCurrent}?.date)}
                             if(item.optBoolean("canGrade"))SchoolButton(stringResource(R.string.academic_lesson_same_activity),enabled=gate?.pending!=true,onClick={change{chosen=id;mode=WorkMode.Activities}})
                         }
                     }
                 }
                 if(scopeReady&&item.optBoolean("canPlan")&&gate==null&&openHomework!=null)
                     TextButton(onClick={openHomework(id)}){Text(stringResource(R.string.homework_new))}
-                key(actor,id){TeachingLog(model,id,language,stableRefresh,scopeReady,publish,onConfirmed={summaryRefresh++})}
+                key(actor,id){TeachingLog(model,id,language,stableRefresh,scopeReady,publish,onConfirmed={summaryRefresh++},initialContext=context)}
             }
         }
     }else{
@@ -362,7 +377,7 @@ internal fun teachingPager(model:IdentityViewModel,path:String,offering:String,r
 }
 
 @Composable
-private fun TeachingLog(model:IdentityViewModel,offering:String,language:String,refresh:Int,scopeReady:Boolean,publish:(NativeTeachingGate?)->Unit,onConfirmed:()->Unit){
+private fun TeachingLog(model:IdentityViewModel,offering:String,language:String,refresh:Int,scopeReady:Boolean,publish:(NativeTeachingGate?)->Unit,onConfirmed:()->Unit,initialContext:NativeHomeTeachingContext?=null){
     var editing by remember{mutableStateOf(false)}
     var record by remember{mutableStateOf<JSONObject?>(null)}
     var version by remember{mutableIntStateOf(0)}
@@ -389,7 +404,7 @@ private fun TeachingLog(model:IdentityViewModel,offering:String,language:String,
     if(confirmed)Text(stringResource(R.string.saved),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     if(editing)key(record?.getString("id")){
         TeachingForm(model,offering,record,language,refresh+version,sourceCurrent,latestPublish,close=::end,
-            reload={version++},onSave={end();confirmed=true;version++;onConfirmed()})
+            reload={version++},onSave={end();confirmed=true;version++;onConfirmed()},initialContext=initialContext.takeIf{record==null})
     }else{
         SchoolButton(stringResource(R.string.academic_log_lesson),onClick={record=null;originalOpener="new";editing=true;confirmed=false},
             modifier=Modifier.focusRequester(focus),enabled=sourceCurrent,variant=SchoolButtonVariant.Primary)
@@ -435,11 +450,13 @@ private fun plannedTitle(value:JSONObject,language:String):String?{
 
 @Composable
 private fun TeachingForm(model:IdentityViewModel,offering:String,value:JSONObject?,language:String,readVersion:Int,sourceCurrent:Boolean,
-    publish:(NativeTeachingGate?)->Unit,close:()->Unit,reload:()->Unit,onSave:()->Unit){
+    publish:(NativeTeachingGate?)->Unit,close:()->Unit,reload:()->Unit,onSave:()->Unit,initialContext:NativeHomeTeachingContext?=null){
     val actor=model.session?.actor
-    var date by remember{mutableStateOf(value?.string("actualDate").orEmpty())}
+    val initialDate=value?.string("actualDate")?:initialContext?.takeIf{it.offeringId==offering}?.date.orEmpty()
+    val initialAssignment=value?.string("assignmentId")?:initialContext?.takeIf{it.offeringId==offering}?.assignmentId
+    var date by remember{mutableStateOf(initialDate)}
     var notes by remember{mutableStateOf(value?.string("deliveredNotes").orEmpty())}
-    var assignment by remember{mutableStateOf(value?.string("assignmentId"))}
+    var assignment by remember{mutableStateOf(initialAssignment)}
     var lesson by remember{mutableStateOf(value?.string("lessonId"))}
     var publication by remember{mutableStateOf(value?.string("lessonVersionId"))}
     val originalPublication=value?.string("lessonVersionId")
@@ -451,8 +468,8 @@ private fun TeachingForm(model:IdentityViewModel,offering:String,value:JSONObjec
     val heading=remember{FocusRequester()}
     LaunchedEffect(heading){withFrameNanos{};runCatching{heading.requestFocus()}}
     val latestPublish by rememberUpdatedState(publish)
-    val dirty=date!=value?.string("actualDate").orEmpty()||notes!=value?.string("deliveredNotes").orEmpty()||
-        assignment!=value?.string("assignmentId")||lesson!=value?.string("lessonId")||publication!=originalPublication
+    val dirty=date!=initialDate||notes!=value?.string("deliveredNotes").orEmpty()||
+        assignment!=initialAssignment||lesson!=value?.string("lessonId")||publication!=originalPublication
     val latestDirty by rememberUpdatedState(dirty)
     fun requestExit(action:()->Unit){
         if(inFlight){issue=R.string.pending;return}

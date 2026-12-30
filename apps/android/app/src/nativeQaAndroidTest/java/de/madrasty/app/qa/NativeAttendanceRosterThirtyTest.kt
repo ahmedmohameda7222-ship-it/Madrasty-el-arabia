@@ -96,6 +96,25 @@ class NativeAttendanceRosterThirtyTest {
         fun status(id:String)=row(read(),id).optString("status")
         fun shownCount(visible:Int)=shown(named("Angezeigte Schüler: $visible / 30"))
         val save=named("Entwurf speichern") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+        fun review(count:Int,label:String,stage:String):SemanticsMatcher{
+            val dialog=hasAnyAncestor(isDialog())
+            val confirm=named(label) and hasClickAction() and dialog
+            try{
+                shown(named("Betroffene Schüler: $count") and dialog)
+                shown(confirm).assertIsEnabled()
+            }catch(problem:Throwable){
+                // Preserve exact dialog-owned evidence if authority or language
+                // differs; never continue through a disabled or stale review.
+                val text=compose.onAllNodes(dialog).fetchSemanticsNodes().mapNotNull{node->
+                    if(SemanticsProperties.Text in node.config)node.config[SemanticsProperties.Text].joinToString(" | "){it.text}.take(180)else null
+                }.take(12)
+                android.util.Log.e("MadrastyNativeQA","W01 review stage=$stage expectedCount=$count confirmEnabled="+
+                    compose.onAllNodes(confirm and isEnabled()).fetchSemanticsNodes().size+" dialogTexts="+text)
+                runCatching{capture(stage)}
+                throw problem
+            }
+            return confirm
+        }
         val search=hasSetTextAction() and hasText("Name oder Schülernummer suchen",substring=true)
         val lateTag=hasTestTag("attendance-mark-$lateId-late")
         val absentTag=hasTestTag("attendance-mark-$absentId-absent_unexcused")
@@ -179,13 +198,15 @@ class NativeAttendanceRosterThirtyTest {
             val two=read();assertEquals("late",row(two,lateId).getString("status"));assertEquals("absent_unexcused",row(two,absentId).getString("status"))
             assertEquals(28,two.getJSONObject("counts").getInt("unmarked"))
             tap(named("Alle ohne Eintrag als anwesend markieren") and hasClickAction())
-            shown(named("Betroffene Schüler: 28"));assertEquals(28,read().getJSONObject("counts").getInt("unmarked"));capture("bulk-review")
-            tap(named("Sammelerfassung bestätigen") and hasClickAction())
+            val bulkConfirm=review(28,"Sammelerfassung bestätigen","bulk-review")
+            assertEquals(28,read().getJSONObject("counts").getInt("unmarked"));capture("bulk-review")
+            tap(bulkConfirm)
             shown(named("Anwesend · 28"));assertEquals(28,read().getJSONObject("counts").getInt("present"))
             val savedMs=SystemClock.elapsedRealtime()-started
             tap(named("Anwesenheit freigeben") and hasClickAction())
-            shown(named("Betroffene Schüler: 30"));assertEquals("open",read().getString("state"))
-            tap(named("Endgültige Anwesenheit bestätigen") and hasClickAction())
+            val approvalConfirm=review(30,"Endgültige Anwesenheit bestätigen","approval-review")
+            assertEquals("open",read().getString("state"))
+            tap(approvalConfirm)
             shown(named("Liste bestätigt"))
             val final=read();assertEquals("approved",final.getString("state"));assertEquals(30,final.getJSONArray("rows").length())
             val counts=final.getJSONObject("counts")

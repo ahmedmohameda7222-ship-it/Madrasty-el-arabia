@@ -74,6 +74,9 @@ export const timetableTodaySchema = z.object({
   timezone: z.string().nullable(),
   slots: timetableWeekSchema.shape.slots,
 });
+/** Internal route context; clients must still revalidate dated assignment and offering authority. */
+export const homeTeachingContextSchema=z.object({assignmentId:z.uuid(),classId:z.uuid(),offeringId:z.uuid(),date:schoolDateSchema});
+export type HomeTeachingContext=z.infer<typeof homeTeachingContextSchema>;
 export type DraftSlot = z.infer<typeof timetableDraftSlot>;
 export type TimetableIssue = z.infer<typeof timetableIssue>;
 export type TimetableSlot = z.infer<typeof timetableSlot>;

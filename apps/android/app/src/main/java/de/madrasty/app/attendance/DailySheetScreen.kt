@@ -616,13 +616,16 @@ internal fun AttendanceConfirmationDialog(
 ){
     val label=stringResource(if(approval)R.string.attendance_confirm_approval else R.string.attendance_confirm_bulk)
     val cancel=stringResource(R.string.cancel)
+    val conflictLabel=stringResource(R.string.conflict)
+    val affectedLabel=if(affectedCount!=null)stringResource(R.string.attendance_affected_count,affectedCount)else null
+    val scopeLabel=stringResource(R.string.attendance_filter_scope)
     AlertDialog(
         onDismissRequest={if(!busy)onDismiss()},
         properties=DialogProperties(dismissOnBackPress=!busy,dismissOnClickOutside=!busy),
         title={Text(label)},
-        text=if(!canConfirm&&!busy) {{Text(stringResource(R.string.conflict))}} else if(affectedCount!=null) {{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text(stringResource(R.string.attendance_affected_count,affectedCount))
-            Text(stringResource(R.string.attendance_filter_scope))
+        text=if(!canConfirm&&!busy) {{Text(conflictLabel)}} else if(affectedLabel!=null) {{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(affectedLabel)
+            Text(scopeLabel)
         }}} else null,
         confirmButton={SchoolButton(label,onClick=onConfirm,variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true,enabled=canConfirm)},
         dismissButton={TextButton(enabled=!busy,onClick=onDismiss){Text(cancel)}},

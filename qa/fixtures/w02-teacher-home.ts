@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import {attendanceClasses,attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
+import {curriculumOffering} from "../../packages/contracts/src/academics/curriculum";
+import {teachingAssignmentChoice} from "../../packages/contracts/src/academics/teaching-activity";
 import {teachingViewSchema} from "../../packages/contracts/src/school/assignments";
 import {timetablePreviewSchema,timetableSavedSchema,timetableTodaySchema} from "../../packages/contracts/src/school/timetable";
 import {setUpCalendar} from "./calendar";
@@ -46,5 +48,16 @@ export async function w02TeacherHome(school:FixtureSchool,admin:string,calendar:
   assert.ok(delegation.some(row=>row.classId===apple.id&&row.substitute&&row.from===day&&row.untilExclusive===tomorrow));
   await fixtureApi(school,`/attendance/classes/${apple.id}/days/${day}`,delegate);
   await fixtureApi(school,`/attendance/classes/${apple.id}/days/${tomorrow}`,{...delegate,status:404});
-  return {teacher,empty,delegate,before,today,acceptance:{day,tomorrow,timezone:clock.timeZone,a:apple.id,b:berry.id,classAName:apple.nameDe,classBName:berry.nameDe,slotIds:saved.ids,times}};
+  // Derive exact offering identifiers only from the teacher's signed scope, never from translated labels.
+  const teaching=teachingViewSchema.array().parse((await fixtureApi(school,"/me/teaching",teacher)).payload.data);
+  const offerings=curriculumOffering.array().parse((await fixtureApi(school,"/academics/offerings",teacher)).payload.data);
+  const contexts=await Promise.all(today.slots.map(async slot=>{
+    const candidates=teaching.filter(row=>row.id===slot.assignmentId&&row.classId===slot.classId&&row.offeringId&&row.capabilities.includes("academics.log"));
+    assert.equal(candidates.length,1);const row=candidates[0];assert.ok(row.offeringId);
+    assert.ok(offerings.some(o=>o.id===row.offeringId&&o.classId===slot.classId&&o.canLog));
+    const dated=teachingAssignmentChoice.array().parse((await fixtureApi(school,`/academics/teaching-log/assignments?offeringId=${row.offeringId}&date=${day}`,teacher)).payload.data);
+    assert.equal(dated.filter(a=>a.id===row.id).length,1);
+    return {assignmentId:row.id,classId:row.classId,offeringId:row.offeringId,date:day,slotId:slot.id};
+  }));
+  return {teacher,empty,delegate,before,today,acceptance:{day,tomorrow,timezone:clock.timeZone,a:apple.id,b:berry.id,classAName:apple.nameDe,classBName:berry.nameDe,slotIds:saved.ids,times,contexts}};
 }

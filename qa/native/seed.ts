@@ -30,6 +30,7 @@ import {evaluationEntry} from "../../packages/contracts/src/academics/evaluation
 import {curriculumOffering} from "../../packages/contracts/src/academics/curriculum";
 import {homeworkEntry} from "../../packages/contracts/src/academics/homework";
 import {attendanceSheetSchema} from "../../packages/contracts/src/attendance/sheets";
+import {familyExcuseDay} from "../../packages/contracts/src/attendance/excuses";
 import {invoiceDetail,invoicePreview,invoiceBatch} from "../../packages/contracts/src/finance/invoices";
 import {fixtureApi} from "../support/api";
 import {fixtureEmail} from "../support/target";
@@ -200,6 +201,21 @@ try{
     const {acceptance:familyCreation}=await w03FamilyCreation(school,admin,await setUpCalendar(school,admin));
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,familyCreation}),{flag:"wx",mode:0o600});
     console.log("W03 signed exact dedicated class and two absent synthetic family identities; no family or invitation writes made.");return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="w12NativeOfflineTwoChildExcuseAndApproval"){
+    const {apple}=await setUpCalendar(school,admin);
+    const guardian={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const teacher={token:await school.bearer("teacher","teacher"),persona:"teacher" as const};
+    const children=(await fixtureApi(school,"/me/children?limit=100",guardian)).payload.data as {id:string}[];
+    assert.deepEqual(children.map(c=>c.id).sort(),[ids.ahmed,ids.omar].sort());
+    const a=familyExcuseDay.parse((await fixtureApi(school,`/children/${ids.ahmed}/attendance/excuses`,guardian)).payload.data);
+    const day=a.schoolDate;
+    const b=familyExcuseDay.parse((await fixtureApi(school,`/children/${ids.omar}/attendance/excuses?date=${day}`,guardian)).payload.data);
+    assert.ok(a.teachingDay&&b.teachingDay);assert.deepEqual(a.receipts,[]);assert.deepEqual(b.receipts,[]);
+    const sheet=attendanceSheetSchema.parse((await fixtureApi(school,`/attendance/classes/${apple.id}/days/${day}/open`,{...teacher,method:"POST",key:randomUUID(),body:{},status:[200,201]})).payload.data);
+    assert.equal(sheet.state,"open");assert.deepEqual(sheet.rows.map(r=>r.studentId).sort(),[ids.ahmed,ids.omar].sort());
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,offlineExcuse:{childId:ids.ahmed,siblingId:ids.omar,childName:a.child.displayName,siblingName:b.child.displayName,day,classId:apple.id,sheetId:sheet.id,reason:"QA W12 nur Ahmad",revisedReason:"QA W12 nur Ahmad offline geändert"}}),{flag:"wx",mode:0o600});
+    console.log("W12 signed authorized two children, same real teaching day, no excuse receipts and exact open teacher sheet verified.");return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="w31NativeInvitationHandoffAndFirstUseGuide"){
     const expired=await school.seedInvitationClaim("native",true),valid=await school.seedInvitationClaim("native",false);

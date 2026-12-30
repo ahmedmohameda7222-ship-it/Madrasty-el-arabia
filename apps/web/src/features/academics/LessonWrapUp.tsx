@@ -25,9 +25,10 @@ function Records<T extends DatedRow>({locale,title,page,offering,day,date,versio
   </>}
  </section>;
 }
-export function LessonWrapUp({locale,offering,scopeReady,revision,blocked=false}:{locale:Locale;offering:CurriculumOffering;scopeReady:boolean;revision:number;blocked?:boolean}){
+export function LessonWrapUp({locale,offering,scopeReady,revision,blocked=false,initialDate}:{locale:Locale;offering:CurriculumOffering;scopeReady:boolean;revision:number;blocked?:boolean;initialDate?:string}){
  const t=copy[locale],id=offering.id;
- const [opened,setOpened]=useState(false),[selected,setSelected]=useState<string>(),[refresh,setRefresh]=useState(0);
+ const validInitial=schoolDateSchema.safeParse(initialDate).success&&!!initialDate&&initialDate>=offering.yearStart&&initialDate<offering.yearEnd?initialDate:undefined;
+ const [opened,setOpened]=useState(!!validInitial),[selected,setSelected]=useState<string|undefined>(validInitial),[refresh,setRefresh]=useState(0);
  const version=revision+refresh;
  // The official school clock supplies the initial date. Subsequent record
  // refreshes belong to that selected day: they must not temporarily clear the

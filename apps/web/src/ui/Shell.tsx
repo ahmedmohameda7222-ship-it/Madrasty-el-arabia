@@ -1,6 +1,6 @@
 "use client";
 
-import { guardianHomeReturn } from "@/features/school/guardian-home-return";
+import { guardianHomeReturn,teacherLessonHomeReturn } from "@/features/school/guardian-home-return";
 
 import {compactPillStep,nativeMotionVars,titleCollapseProgress} from "./NativeMotion";
 import {NativeOverlay} from "./NativeOverlays";
@@ -535,7 +535,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const profileBack=<SchoolLink className="plain-button more-back-link" href={onNotifications?noticeBackHref:returnTo} replace><Icon name="back"/>{noticeDetail?(locale==="ar"?"العودة إلى الإشعارات":"Zurück zu den Benachrichtigungen"):text.back}</SchoolLink>;
   const childPath = pathname.startsWith(`${root}/children/`) ? pathname.slice(`${root}/children/`.length).split("/")[0] : undefined;
   const returnChild = actor.persona === "guardian" ? childScope.safeParse(routeParams.get("returnChild")).data ?? childScope.safeParse(childPath).data : undefined;
-  const homeReturnHref=guardianHomeReturn(locale,pathname,actor.persona,routeParams);
+  const homeReturnHref=guardianHomeReturn(locale,pathname,actor.persona,routeParams)??teacherLessonHomeReturn(locale,pathname,actor.persona,routeParams);
   const homeBack=homeReturnHref?<SchoolLink className="plain-button more-back-link" href={homeReturnHref} replace><Icon name="back"/>{locale==="ar"?"العودة إلى الصفحة الرئيسية":"Zurück zu Start"}</SchoolLink>:null;
   const year = childScope.safeParse(routeParams.get("year")).data;
   const classId = childScope.safeParse(routeParams.get("class")).data;

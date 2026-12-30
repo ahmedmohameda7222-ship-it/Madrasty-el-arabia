@@ -5,7 +5,7 @@ import {prepareW06ChildHome} from "../fixtures/w06-child-home-summary";
 import {fixtureApi} from "../support/api";
 import {localOrigin,performanceProduction} from "../support/target";
 
-test.use({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"});
+test.use({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce",serviceWorkers:"block"});
 test("W06 rapidly selected linked children retain only their signed Home summary through an old timetable response and revocation",async({page,context},info)=>{
  test.setTimeout(180000);
  const school=schoolFixtures();
@@ -16,6 +16,21 @@ test("W06 rapidly selected linked children retain only their signed Home summary
   const scope=await prepareW06ChildHome(school,admin,calendar);
   const {first,second,work,exam,visible,link}=scope;
   await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:scope.familyAuth.token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"de",url:localOrigin}]);
+  let armed=false,entered=false,finished=false,claimed=false;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  await context.route(url=>url.pathname==="/api/v1/school/timetable"&&url.searchParams.get("view")==="today"&&url.searchParams.get("childId")===first.id,async route=>{
+   if(!armed||claimed){await route.continue();return;}
+   claimed=true;
+   const response=await route.fetch();
+   expect(response.status()).toBe(200);
+   entered=true;await gate;
+   // If the app canceled the old scope, transport abort is legitimate.
+   try{await route.fulfill({response});}catch(error){
+    const reason=route.request().failure()?.errorText??String(error);
+    expect(reason).toMatch(/cancel|abort|interception|already handled/i);
+   }finally{finished=true;}
+  });
+
   await page.goto("/de/school/home");
   const hero=page.locator('.role-hero[data-persona="guardian"]');
   const summary=page.locator("[data-home-summary]");
@@ -51,19 +66,8 @@ test("W06 rapidly selected linked children retain only their signed Home summary
   await pick(second);await secondVisible();
   // Clear only the document/client cache with a real reload, preserve selected child.
   await page.reload();await expect(hero.locator("a.hero-action")).toHaveAttribute("href",`/de/school/children?child=${second.id}`);await secondVisible();
-  let entered=false,finished=false;
-  const gate=new Promise<void>(resolve=>{release=resolve;});
-  await page.route(url=>url.pathname==="/api/v1/school/timetable"&&url.searchParams.get("view")==="today"&&url.searchParams.get("childId")===first.id,async route=>{
-   if(entered){await route.continue();return;}
-   const response=await route.fetch();
-   expect(response.status()).toBe(200);
-   entered=true;await gate;
-   // If the app canceled the old scope, transport abort is legitimate.
-   try{await route.fulfill({response});}catch(error){
-    const reason=route.request().failure()?.errorText??String(error);
-    expect(reason).toMatch(/cancel|abort|interception|already handled/i);
-   }finally{finished=true;}
-  });
+  await expect(page.getByRole("region",{name:`Unterricht heute · ${second.displayName}`,exact:true}).getByRole("link",{name:"Wochenplan öffnen",exact:true})).toBeVisible();
+  armed=true;
   const began=performance.now();await pick(first);await firstVisible();
   await expect.poll(()=>entered,{timeout:15000}).toBe(true);
   await pick(second);await secondVisible();

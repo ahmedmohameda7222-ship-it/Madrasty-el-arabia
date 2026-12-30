@@ -154,6 +154,21 @@ class NativeScheduleReportOwnerTest {
                 androidx.test.espresso.Espresso.pressBack()
                 compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Home}
             }
+            // The currently running lesson has a second exact, signed academic destination;
+            // it must not select another class or open a generic offering fallback.
+            val active=currentId()
+            val follow=binding.getJSONArray("contexts").rows().single{it.getString("classId")==active}
+            val offeringId=follow.getString("offeringId");val assignmentId=follow.getString("assignmentId")
+            val academicBefore=list("/academics/teaching-log/assignments?offeringId=$offeringId&date=$day")
+            assertEquals(1,academicBefore.count{it.getString("id")==assignmentId})
+            val followAction=text("Unterricht nachbereiten") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+            shown(followAction).assertIsEnabled();touch(followAction)
+            compose.waitUntil(25_000){(nav.value.page as? WorkspacePage.AcademicWork)?.context?.let{it.offeringId==offeringId&&it.assignmentId==assignmentId&&it.classId==active&&it.date==day}==true}
+            shown(text("Datum der Einträge"))
+            assertEquals(actor,model.session?.actor);screenshot("w02-exact-academic-follow-up")
+            androidx.test.espresso.Espresso.pressBack()
+            compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Home}
+            assertEquals(academicBefore.map{it.toString()},list("/academics/teaching-log/assignments?offeringId=$offeringId&date=$day").map{it.toString()})
             touch(first);compose.waitUntil(25_000){nav.value.tab==SchoolTab.Attendance&&nav.value.attendanceClass==a&&nav.value.attendanceDate==day}
             val after=obj("/attendance/classes/$a/days/$day");assertEquals(before.getString("state"),after.getString("state"));assertEquals(before.getJSONArray("rows").toString(),after.getJSONArray("rows").toString())
             touch(tab("Start"));touch(second);compose.waitUntil(25_000){nav.value.page is WorkspacePage.Timetable};assertEquals(actor,model.session?.actor);screenshot("w02-subject-only")

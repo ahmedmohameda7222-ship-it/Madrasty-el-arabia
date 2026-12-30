@@ -54,6 +54,7 @@ export const optionalNativeJourneys=Object.freeze({
   homeworkEmpty:"uiT0908_nativeGuardianHomeworkShowsAuthorizedTrueZero",
   homeworkDisclosure:"uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow",
   ownerHomeworkPriority:"w27GuardianHomeworkDuePriorityAndExactMarks",
+  ownerOfflineExcuse:"w12NativeOfflineTwoChildExcuseAndApproval",
   ownerInvitationGuide:"w31NativeInvitationHandoffAndFirstUseGuide",
   ownerFamilyCreation:"w03NativeFamilyCreateConfirmedReceipt",
   ownerFirstContact:"w21NativeFirstContactFromConfirmedEmpty",
@@ -182,6 +183,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.homeworkEmpty]: 2,
   [optionalNativeJourneys.homeworkDisclosure]: 4,
   [optionalNativeJourneys.ownerHomeworkPriority]: 2,
+  [optionalNativeJourneys.ownerOfflineExcuse]: 3,
   [optionalNativeJourneys.ownerInvitationGuide]: 5,
   [optionalNativeJourneys.ownerFamilyCreation]: 2,
   [optionalNativeJourneys.ownerFirstContact]: 2,
@@ -257,6 +259,7 @@ export function nativeTestClass(name){
   assert.ok(acceptedNativeJourney(name),"Unknown native journey");
   if([optionalNativeJourneys.directoryTrueEmpty,optionalNativeJourneys.directoryFilteredEmpty].includes(name))return "de.madrasty.app.qa.NativeDirectoryEmptyTest";
   if([optionalNativeJourneys.homeworkDisclosure,optionalNativeJourneys.homeworkEmpty,optionalNativeJourneys.ownerHomeworkPriority].includes(name))return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";
+  if(name===optionalNativeJourneys.ownerOfflineExcuse)return "de.madrasty.app.qa.NativeOfflineExcuseOwnerTest";
   if(name===optionalNativeJourneys.ownerInvitationGuide)return "de.madrasty.app.qa.NativeInvitationGuideOwnerTest";
   if(name===optionalNativeJourneys.ownerFamilyCreation)return "de.madrasty.app.qa.NativeFamilyCreationOwnerTest";
   if([optionalNativeJourneys.ownerFirstContact,optionalNativeJourneys.ownerClassBroadcast].includes(name))return "de.madrasty.app.qa.NativeCommsOwnerTest";

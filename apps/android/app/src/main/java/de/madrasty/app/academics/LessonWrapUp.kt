@@ -83,13 +83,14 @@ private fun NativeLessonRecords(section:String,title:Int,page:TeachingPageState,
 /** A read-only view over the existing independent dated records. Opening it does
  * not open/approve attendance, publish a lesson or write a score. */
 @Composable
-internal fun NativeLessonWrapUp(model:IdentityViewModel,offering:JSONObject,language:String,scopeReady:Boolean,revision:Int,blocked:Boolean,openAttendance:((String,String)->Unit)?=null){
+internal fun NativeLessonWrapUp(model:IdentityViewModel,offering:JSONObject,language:String,scopeReady:Boolean,revision:Int,blocked:Boolean,openAttendance:((String,String)->Unit)?=null,initialDate:String?=null){
     val actor=model.session?.actor
     val id=offering.getString("id")
     val classId=offering.getString("classId")
     val yearId=offering.getString("yearId")
-    var opened by remember(actor,id){mutableStateOf(false)}
-    var selected by remember(actor,id){mutableStateOf<String?>(null)}
+    val validInitial=initialDate?.takeIf{timetableDate(it)&&it>=offering.getString("yearStart")&&it<offering.getString("yearEnd")}
+    var opened by remember(actor,id,initialDate){mutableStateOf(validInitial!=null)}
+    var selected by remember(actor,id,initialDate){mutableStateOf(validInitial)}
     var refresh by remember(actor,id){mutableIntStateOf(0)}
     var logsRetry by remember(actor,id){mutableIntStateOf(0)}
     var activitiesRetry by remember(actor,id){mutableIntStateOf(0)}
