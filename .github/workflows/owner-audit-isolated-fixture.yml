@@ -24,14 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'fb77aeda4b31bcd90d1bb9aef6331162de730a91'
+          ref: 'c6c5168955e0d16bc2aae9fcd56109a80563c5a6'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "fb77aeda4b31bcd90d1bb9aef6331162de730a91"
-          test "$(git rev-parse HEAD^{tree})" = "675fa6ee23523c2f6c48b0bfbaf566f0911b5b63"
+          test "$(git rev-parse HEAD)" = "c6c5168955e0d16bc2aae9fcd56109a80563c5a6"
+          test "$(git rev-parse HEAD^{tree})" = "086277717c8cf19ab7cf7a6820c248b8118720eb"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -51,6 +51,10 @@ jobs:
       - name: Run real synthetic authenticated candidate workflows
         env:
           QA_V3_PROFILE_CONFIRMATION_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_FAMILY_GROUP_CLEAR_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_HOMEWORK_CREATE_RETRY_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_EDITOR_WEB_PROFILE: ${{ matrix.adapter }}
         shell: bash
         run: |
           set -euo pipefail
@@ -60,7 +64,7 @@ jobs:
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
           export PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/owner-audit/results.json"
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --output "$RUNNER_TEMP/owner-audit/screens" ui-family-group-search-clear.spec.ts ui-guardian-native-home.spec.ts ui-profile-confirmation-priority.spec.ts ui-teacher-attendance-polish.spec.ts ui-homework-create-held-retry.spec.ts ui-invoice-preview-edit.spec.ts
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --output "$RUNNER_TEMP/owner-audit/screens" ui-family-group-search-clear.spec.ts ui-guardian-native-home.spec.ts ui-profile-confirmation-priority.spec.ts ui-teacher-attendance-polish.spec.ts ui-homework-create-held-retry.spec.ts ui-invoice-preview-edit.spec.ts ui-owner-audit-navigation.spec.ts ui-desktop-layout.spec.ts ui-more-disclosure.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
