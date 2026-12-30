@@ -86,5 +86,32 @@ test("UI-T04-04 actual dual-role Profile hides a dirty cross-role exit and resto
     expect([final.accountId,final.sessionId,final.activePersona]).toEqual([initial.accountId,initial.sessionId,"teacher"]);
     expect(roleWrites).toBe(1);
     expect(profileWrites).toBe(0);
+    // The verified role owns a distinct first-use preference. Returning to the
+    // prior role must not revive its dismissed guide or display teacher guidance.
+    const guide=page.locator("[data-home-guide]");
+    await expect(shell.locator('[data-active-role="teacher"]')).toBeVisible();
+    await expect(guide).toContainText("Prüfen Sie auf der Startseite Ihre Klassen");
+    await guide.getByRole("button",{name:"Anleitung ausblenden",exact:true}).click();
+    await fixtureApi(school,"/me/teaching",{token,persona:"teacher"});
+    await fixtureApi(school,"/me/children?limit=100",{token,persona:"teacher",status:403});
+    await account.click();
+    await expect(role).toBeEnabled();
+    const returned=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/auth/persona"&&r.request().method()==="POST");
+    await role.click();
+    expect((await returned).ok()).toBe(true);
+    await expect(shell).toHaveAttribute("data-persona","guardian");
+    await expect(shell.locator('[data-active-role="guardian"]')).toBeVisible();
+    await expect(guide).toContainText("Wählen Sie das Kind aus");
+    await expect(guide).not.toContainText("Prüfen Sie auf der Startseite Ihre Klassen");
+    await guide.getByRole("button",{name:"Anleitung ausblenden",exact:true}).click();
+    await account.click();
+    const again=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/auth/persona"&&r.request().method()==="POST");
+    await role.click();
+    expect((await again).ok()).toBe(true);
+    await expect(shell).toHaveAttribute("data-persona","teacher");
+    await expect(guide.getByRole("button",{name:"Erste Schritte anzeigen",exact:true})).toBeVisible();
+    await expect(guide.locator("ol li")).toHaveCount(0);
+    expect(roleWrites).toBe(3);
+    expect(profileWrites).toBe(0);
   }finally{await school.close();}
 });
