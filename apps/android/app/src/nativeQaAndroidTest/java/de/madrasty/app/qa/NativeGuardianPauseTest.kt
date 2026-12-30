@@ -55,6 +55,123 @@ class NativeGuardianPauseTest {
         }finally{bitmap.recycle()}
     }
 
+    @Test fun nativeW28HistoricalStopStates(){
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertEquals("de.madrasty.app.nativeqa",context.packageName)
+        assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val history=fixture.getJSONObject("historicalStops")
+        val pending=history.getJSONObject("pending");val rejected=history.getJSONObject("rejected")
+        val originals=listOf(pending,rejected)
+        val nav=mutableStateOf(SchoolNavigation())
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String,persona:Persona){
+            val email=fixture.getJSONObject("emails").getString(principal)
+            check(email.matches(Regex("qa-[a-f0-9]{32}\\.[a-z-]+@madrasty\\.invalid")))
+            compose.runOnIdle{nav.value=SchoolNavigation();model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            assertNull(model.failure);assertEquals(persona,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            compose.runOnIdle{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending&&model.session==null}
+            assertNull(model.failure)
+        }
+        fun request(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path,null,"GET",null))}
+        fun read(path:String)=request(path).getJSONObject("data")
+        fun rows(path:String)=request(path).getJSONArray("data").let{array->(0 until array.length()).map(array::getJSONObject)}
+        fun clean(value:String)=value.replace(Regex("[\\u061c\\u200e\\u200f\\u2066-\\u2069]"),"")
+        fun logical(value:String,exact:Boolean=true)=SemanticsMatcher("logical historical pause text"){node->
+            SemanticsProperties.Text in node.config&&node.config[SemanticsProperties.Text].any{
+                if(exact)clean(it.text)==value else clean(it.text).contains(value)
+            }
+        }
+        fun shown(match:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(30_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            val node=compose.onNode(match)
+            if(!node.isDisplayed())node.performScrollTo()
+            return node.assertIsDisplayed()
+        }
+        fun action(value:String)=logical(value) and hasClickAction()
+        fun tap(match:SemanticsMatcher)=shown(match).assertIsEnabled().performTouchInput{click()}
+        fun checkSigned(record:JSONObject,staff:Boolean){
+            val id=record.getString("id");val student=record.getString("studentId");val state=record.getString("state")
+            val actual=read("/enrollment-stops/$id")
+            val expected=JSONObject(record.toString()).put("canWithdraw",!staff&&state=="pending").put("canDecide",staff&&state=="pending")
+            assertEquals(expected.toString(),actual.toString())
+            assertEquals(listOf(id),rows("/enrollment-stops?limit=25&studentId=$student&status=$state").map{it.getString("id")})
+            val other=if(state=="pending")"rejected" else "pending"
+            assertTrue(rows("/enrollment-stops?limit=25&studentId=$student&status=$other").isEmpty())
+        }
+        var stage="w28-historical-setup"
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                    model.session?.let{session->key(session.actor,nav.value){SchoolWorkspace(model,session,nav.value)}}
+                }}}
+            }
+            for((principal,persona) in listOf("guardian-ar" to Persona.Guardian,"admin" to Persona.Admin)){
+                stage="w28-historical-$principal-list";signIn(principal,persona)
+                val staff=persona==Persona.Admin
+                originals.forEach{checkSigned(it,staff)}
+                tap(action("Mehr") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
+                compose.waitUntil(25_000){nav.value.tab==SchoolTab.More}
+                tap(action("Teilnahmepause"));compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops()}
+                val labels=listOf("Entscheidung ausstehend","Abgelehnt")
+                for((index,record) in originals.withIndex()){
+                    val id=record.getString("id");val name=record.getString("studentName");val label=labels[index]
+                    val row=hasClickAction() and logical(name,false) and logical(label,false)
+                    stage="w28-historical-$principal-${record.getString("state")}"
+                    val other=originals[1-index]
+                    val otherRow=hasClickAction() and logical(other.getString("studentName"),false) and logical(labels[1-index],false)
+                    shown(row);shown(otherRow)
+                    tap(action(label));shown(action(label) and isSelected())
+                    shown(row).assertIsEnabled();compose.waitUntil(25_000){compose.onAllNodes(otherRow).fetchSemanticsNodes().isEmpty()}
+                    tap(row);compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops(id=id)}
+                    shown(logical(label));shown(logical(name,false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+                    shown(logical("Unbefristet",false));shown(logical(record.getString("reason"),false))
+                    if(index==0)shown(action(if(staff)"Antrag ablehnen" else "Antrag zurückziehen")).assertIsEnabled()
+                    else{
+                        shown(logical("QA historical refusal",false))
+                        for(button in listOf("Antrag genehmigen","Antrag ablehnen","Antrag zurückziehen"))compose.onAllNodes(action(button)).assertCountEquals(0)
+                    }
+                    capture("historical-$principal-${record.getString("state")}")
+                    tap(action("Zurück"));compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops()}
+                    shown(row).assertIsEnabled();tap(action("Alle Status"));shown(otherRow).assertIsEnabled()
+                }
+                originals.forEach{checkSigned(it,staff)}
+                if(staff){
+                    val before=history.getJSONArray("before")
+                    for(i in 0 until before.length()){
+                        val invoice=before.getJSONObject(i);val actual=read("/finance/invoices/"+invoice.getString("id"))
+                        for(field in listOf("id","studentId","period","state"))assertEquals(invoice.getString(field),actual.getString(field))
+                        for(field in listOf("revision","totalMinor","balanceMinor","allocatedMinor"))assertEquals(invoice.getLong(field),actual.getLong(field))
+                    }
+                    for(record in originals){
+                        val child=record.getString("studentId");val expected=history.getJSONObject("placements").getJSONArray(child)
+                        assertEquals((0 until expected.length()).map{expected.getJSONObject(it).toString()}.sorted(),rows("/school/students/$child/enrollments").map{it.toString()}.sorted())
+                    }
+                }
+                signOut()
+            }
+            for(principal in listOf("guardian-de","guardian-other")){
+                stage="w28-historical-denied-$principal";signIn(principal,Persona.Guardian)
+                for(record in originals){
+                    try{read("/enrollment-stops/"+record.getString("id"));fail("Foreign historical stop was readable")}
+                    catch(error:HttpFailure){assertEquals(404,error.status)}
+                    assertTrue(rows("/enrollment-stops?limit=25&studentId="+record.getString("studentId")).isEmpty())
+                }
+                signOut()
+            }
+        }catch(failure:Throwable){android.util.Log.e("MadrastyNativeQA","W28 historical phase=$stage type=${failure.javaClass.simpleName}");throw failure}
+        finally{instrumentation.runOnMainSync{store.clear()}}
+    }
+
     @Test fun nativeW28GuardianSelectedChildPause(){
         assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
         assertEquals("de.madrasty.app.nativeqa",context.packageName)

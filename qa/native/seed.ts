@@ -16,6 +16,7 @@ import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {w02TeacherHome} from "../fixtures/w02-teacher-home";
 import {w11LessonSummary} from "../fixtures/w11-lesson-summary";
+import {w28HistoricalStops} from "../fixtures/w28-historical-stops";
 import {w27HomeworkOrder} from "../fixtures/w27-homework-order";
 import {w03FamilyCreation} from "../fixtures/w03-family-create";
 import {w21w22ContactAudience} from "../fixtures/w21-w22-contact-audience";
@@ -401,6 +402,12 @@ try{
     const payerScope=await seedW07PayerScope(school,admin,ids);
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,payerScope}),{flag:"wx",mode:0o600});
     console.log("Verified real linked sibling invoices with distinct payer permissions, partial receipt and differing amounts.");
+    return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW28HistoricalStopStates"){
+    const history=await w28HistoricalStops(school,admin,ids);
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,historicalStops:{pending:history.pending,rejected:history.rejected,before:history.before,placements:history.placements}}),{flag:"wx",mode:0o600});
+    console.log("Verified synthetic historical pending/rejected stop records through signed scoped provider, and unchanged two real invoice/enrollment snapshots.");
     return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW28GuardianSelectedChildPause"){
