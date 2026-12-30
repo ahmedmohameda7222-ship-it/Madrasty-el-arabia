@@ -1116,10 +1116,19 @@ const reportManualRangeGate=reportManualRange?createReportManualRangeRecoveryGat
 }):undefined;
 const familyWizardBackEdit=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.familyWizardBackEdit;
 let familyPostAttempts=0;
-const observeFamilyWizard=familyWizardBackEdit?({method,url})=>{
-  if(method==="POST"&&/^[/]api[/]v1[/]school[/](?:families|invitations)(?:[/?]|$)/.test(url)){
+const familyCreation=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.ownerFamilyCreation;
+let familyCreateAttempts=0;
+const observeFamilyWizard=(familyWizardBackEdit||familyCreation)?({method,url})=>{
+  if(familyWizardBackEdit&&method==="POST"&&/^[/]api[/]v1[/]school[/](?:families|invitations)(?:[/?]|$)/.test(url)){
     familyPostAttempts++;
     throw Error("Isolated Family draft must not submit or invite");
+  }
+  if(familyCreation&&!["GET","HEAD","OPTIONS"].includes(method)){
+    const path=url.split("?",1)[0];
+    if(method==="POST"&&path==="/api/v1/school/families"){
+      familyCreateAttempts++;
+      if(familyCreateAttempts>2)throw Error("Unexpected duplicate Native family creation");
+    }else if(/^[/]api[/]v1[/](?:school[/](?:families|guardians|students|invitations)|finance|invitations)(?:[/]|$)/.test(path))throw Error("Unexpected Native family-related write outside explicit create");
   }
 }:undefined;
 let staffProvisionRequests=0;
@@ -1905,6 +1914,7 @@ try{
     let xml;
     try{
       xml=verifyNativeInstrumentation(raw,selected[0]);
+      if(familyCreation){assert.equal(familyCreateAttempts,2,"Expected two explicit Native family creates");console.log("W03 verified exactly two real family POST attempts and no other family/fee/invitation writes.");}
       if(direct&&selected[0]===optionalNativeJourneys.ownerInvitationGuide){
         await run("pnpm",["exec","tsx","qa/native/invitation-claim-readback.ts",fixturePath],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
       }

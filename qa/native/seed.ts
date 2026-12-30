@@ -17,6 +17,7 @@ import {setUpCalendar} from "../fixtures/calendar";
 import {w02TeacherHome} from "../fixtures/w02-teacher-home";
 import {w11LessonSummary} from "../fixtures/w11-lesson-summary";
 import {w27HomeworkOrder} from "../fixtures/w27-homework-order";
+import {w03FamilyCreation} from "../fixtures/w03-family-create";
 import {w21w22ContactAudience} from "../fixtures/w21-w22-contact-audience";
 import {monthlyBatchFourStatuses} from "../fixtures/monthly-batch-four-statuses";
 import {prepareW14TransferCapacity} from "../fixtures/w14-transfer-capacity";
@@ -182,6 +183,11 @@ try{
     const {acceptance:teacherHomeAcceptance}=await w02TeacherHome(school,admin,await setUpCalendar(school,admin),true);
     await writeFile(output,JSON.stringify({emails:{...emails,substitute:fixtureEmail(school.run,"substitute")},password:school.password,ids,teacherHomeAcceptance}),{flag:"wx",mode:0o600});
     console.log("W02 signed contiguous all-day schedule, explicit overlap refusal, current authority and exact delegated expiry verified.");return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="w03NativeFamilyCreateConfirmedReceipt"){
+    const {acceptance:familyCreation}=await w03FamilyCreation(school,admin,await setUpCalendar(school,admin));
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,familyCreation}),{flag:"wx",mode:0o600});
+    console.log("W03 signed exact dedicated class and two absent synthetic family identities; no family or invitation writes made.");return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="w31NativeInvitationHandoffAndFirstUseGuide"){
     const expired=await school.seedInvitationClaim("native",true),valid=await school.seedInvitationClaim("native",false);
