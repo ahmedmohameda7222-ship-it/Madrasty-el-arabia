@@ -1,4 +1,5 @@
 "use client";
+import {LessonWrapUp} from "./LessonWrapUp";
 
 import { NativeActionGroup,NativeButton,NativeScopeSelect } from "../../ui/NativeControls";
 import { useAcademicBack } from "../../ui/Shell";
@@ -153,6 +154,7 @@ function StaffWork({locale,refresh,initialActivity,polished,logGuard}:{
   const [type,setType]=useState<"teaching"|"activity">(initialActivity?"activity":"teaching");
   const [offering,setOffering]=useState("");
   const [logOffering,setLogOffering]=useState("");
+  const [summaryRevision,setSummaryRevision]=useState(0);
   const source=options.value?.data??[];
   const usable=source.filter(item=>type==="teaching"?item.canLog:item.canGrade);
   const scopeReady=!!options.value?.data&&!options.value?.error&&!options.pending&&options.value.readRevision===refresh;
@@ -206,20 +208,19 @@ function StaffWork({locale,refresh,initialActivity,polished,logGuard}:{
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
     {type==="teaching"&&scopeReady&&logOffering&&!currentTeachingOffering&&usable.length>0&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {type==="teaching"&&scopeReady&&selected&&<section className="auth-card auth-form">
-      <h2>{locale==="ar"?"متابعة إنهاء الحصة":"Unterricht nachbereiten"}</h2>
-      <p>{locale==="ar"?"سجّل الشرح أدناه. يمكنك تسجيل نشاط أو إضافة واجب لهذا الفصل والمادة عند الحاجة. كل جزء يُحفظ ويُراجع بشكل مستقل، ولا يُغلق هذا الحضور أو ينشر درجات تلقائيًا.":"Dokumentiere den Unterricht unten. Bei Bedarf kannst du für dieselbe Klasse und dasselbe Fach eine Aktivität oder Hausaufgabe anlegen. Jeder Teil wird separat gespeichert und geprüft; Anwesenheit und Noten werden dadurch nicht automatisch abgeschlossen oder veröffentlicht."}</p>
+      <LessonWrapUp key={selected.id} locale={locale} offering={selected} scopeReady={scopeReady} revision={refresh+summaryRevision} blocked={!!logGuard.current?.pending||!!logGuard.current?.dirty}/>
       {selected.canGrade&&<NativeButton onClick={event=>beginLessonActivity(event.currentTarget)}>{locale==="ar"?"أنشطة نفس الفصل والمادة":"Aktivitäten für diese Klasse und dieses Fach"}</NativeButton>}
     </section>}
     {type==="teaching"&&selected&&<TeachingPanel key={selected.id} locale={locale} offering={selected.id}
-      scopeReady={scopeReady} refresh={options.value?.readRevision??0} logGuard={logGuard} canPlan={selected.canPlan}/>}
+      scopeReady={scopeReady} refresh={options.value?.readRevision??0} logGuard={logGuard} canPlan={selected.canPlan} onConfirmed={()=>setSummaryRevision(n=>n+1)}/>}
     {type==="activity"&&scopeReady&&offering&&!currentActivityScope&&usable.length>0&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {type==="activity"&&(selected||initialActivity&&!offering)&&<ActivitiesPanel key={selected?.id??"detail"} locale={locale} offering={selected?.id}
       refresh={options.value?.readRevision??0} initial={!offering?initialActivity:undefined} scopeReady={scopeReady} logGuard={logGuard}/>}
   </>;
 }
 
-function TeachingPanel({locale,offering,refresh,scopeReady,logGuard,canPlan}:{
-  locale:Locale;offering:string;refresh:number;scopeReady:boolean;logGuard:RefObject<LogEditorGate|null>;canPlan:boolean;
+function TeachingPanel({locale,offering,refresh,scopeReady,logGuard,canPlan,onConfirmed}:{
+  locale:Locale;offering:string;refresh:number;scopeReady:boolean;logGuard:RefObject<LogEditorGate|null>;canPlan:boolean;onConfirmed?:()=>void;
 }){
   const text=copy[locale],teacher=useAccountScope().persona==="teacher";
   const [changed,setChanged]=useState(0),[confirmed,setConfirmed]=useState(false);
@@ -239,7 +240,7 @@ function TeachingPanel({locale,offering,refresh,scopeReady,logGuard,canPlan}:{
   function finish(saved:boolean){
     const target=openFrom.current;
     setEditing(undefined);openFrom.current=undefined;
-    if(saved){setChanged(value=>value+1);setConfirmed(true);}
+    if(saved){setChanged(value=>value+1);setConfirmed(true);onConfirmed?.();}
     requestAnimationFrame(()=>{
       const control=target&&document.getElementById(target);
       (control instanceof HTMLButtonElement&&control.isConnected&&!control.disabled?control:heading.current)?.focus({preventScroll:true});
