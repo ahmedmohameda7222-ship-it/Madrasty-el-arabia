@@ -40,6 +40,13 @@ test("family onboarding creates approved guardian links and optional classroom e
       assert.ok(record.data.links.every((link:{state:string})=>link.state==="approved"));
     }
     const first=output.children[0],second=output.children[1];
+    const firstResult=output.registrationResults?.find(row=>row.studentId===first.id),secondResult=output.registrationResults?.find(row=>row.studentId===second.id);
+    assert.ok(firstResult&&secondResult);
+    assert.equal(firstResult.profile,"created");assert.equal(firstResult.approvedLinks,2);assert.equal(firstResult.pendingLinks,0);
+    assert.equal(firstResult.placement?.classId,apple.id);assert.equal(secondResult.placement,null);
+    for(const result of [firstResult,secondResult]){
+      assert.equal(result.payer,"not_designated_in_registration");assert.equal(result.fees,"not_issued");assert.equal(result.invitation,"not_sent");
+    }
     const getClasses=async(studentId:string)=>(await fixtureApi(school,`/school/students/${studentId}/enrollments`,{token})).payload.data;
     assert.equal((await getClasses(first.id)).some((entry:{classId:string})=>entry.classId===apple.id),true);
     assert.equal((await getClasses(second.id)).length,0);

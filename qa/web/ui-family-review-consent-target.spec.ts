@@ -51,16 +51,14 @@ test("UI-T02-05 signed Family review authorization choice toggles once from its 
     const verifyStep=async(step:number)=>await expect(wizard.locator("li[aria-current=step] span")).toHaveText(String(step));
     const next=wizard.getByRole("button",{name:t.next,exact:true});
     await verifyStep(1);await wizard.getByRole("textbox",{name:t.family,exact:true}).fill(familyName);
-    await activate(next);await verifyStep(2);
     await wizard.locator('input[name="guardian1Name"]').fill("QA Adult Consent "+suffix);
-    await activate(next);await verifyStep(3);
-    await wizard.getByRole("textbox",{name:t.name,exact:true}).fill("QA Child Consent "+suffix);
+    await wizard.locator('input[name="child1Name"]').fill("QA Child Consent "+suffix);
     await wizard.locator("select").filter({has:page.locator("option[value="+JSON.stringify(year.id)+"]")}).selectOption(year.id);
     await wizard.locator("select").filter({has:page.locator("option[value="+JSON.stringify(apple.id)+"]")}).selectOption(apple.id);
-    await activate(next);await verifyStep(4);
+    await activate(next);await verifyStep(2);
     await wizard.getByRole("combobox",{name:t.access,exact:true}).selectOption("approved");
     await wizard.getByRole("combobox",{name:t.relation,exact:true}).selectOption("mother");
-    await activate(next);await verifyStep(5);
+    await verifyStep(2);
     const checkbox=wizard.getByRole("checkbox",{name:t.consent,exact:true});
     const row=wizard.locator("label.native-choice-row").filter({has:page.getByRole("checkbox",{name:t.consent,exact:true})});
     const submit=wizard.locator(".family-wizard-actions button[type=submit]");
@@ -93,7 +91,7 @@ test("UI-T02-05 signed Family review authorization choice toggles once from its 
      const bytes=await row.screenshot({path,animations:"disabled"});
      screenshots.push({path,sha256:createHash("sha256").update(bytes).digest("hex")});
     }
-    await verifyStep(5);expect(writes).toBe(0);
+    await verifyStep(2);expect(writes).toBe(0);
     expect(await familyAuthority(familyName)).toEqual(before);
     evidence.push({locale,height:geom.height,oneTrustedChangePerHit:true,writes,screenshots});
    }finally{await context.close();}

@@ -28,12 +28,10 @@ test("family-first dashboard opens one guardian-and-children form with optional 
     await expect(page.getByRole("button",{name:"Schüler hinzufügen",exact:true})).toHaveCount(0);
     const seed=Date.now();
     await page.getByRole("textbox",{name:"Familienname",exact:true}).fill("QA Group "+seed);
-    await page.getByRole("button",{name:"Weiter",exact:true}).click();
     await page.locator('input[name="guardian1Name"]').fill("QA Family "+seed);
     await page.locator('input[name="guardian1Email"]').fill(`qa-family-${seed}@madrasty.invalid`);
-    await page.getByRole("button",{name:"Weiter",exact:true}).click();
     await page.getByRole("combobox",{name:"Schuljahr für die Klassenauswahl"}).selectOption(year.id);
-    await page.getByRole("textbox",{name:"Name",exact:true}).last().fill("QA Child "+seed);
+    await page.locator('input[name="child1Name"]').fill("QA Child "+seed);
     const familyClass=page.getByRole("combobox",{name:"Klasse (optional)"});
     await expect(familyClass.locator(`option[value="${berry.id}"]`)).toHaveCount(1);
     await expect(familyClass.locator(`option[value="${apple.id}"]`)).toHaveCount(1);
@@ -45,12 +43,13 @@ test("family-first dashboard opens one guardian-and-children form with optional 
     await page.getByRole("button",{name:"Weiter",exact:true}).click();
     await page.getByRole("combobox",{name:"Zugang zum Kind",exact:true}).selectOption("approved");
     await page.getByRole("combobox",{name:"Beziehung zum Kind",exact:true}).selectOption("mother");
-    await page.getByRole("button",{name:"Weiter",exact:true}).click();
     await expect(page.getByText("UI Familienklasse",{exact:true})).toBeVisible();
     await page.getByRole("checkbox",{name:"Ich habe die Angaben und Berechtigungen geprüft."}).check();
     await page.getByRole("button",{name:"Familie und Kinder speichern",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Die Familie mit ihren Kindern wurde gespeichert."})).toBeVisible();
     await expect(page.getByRole("list",{name:"Registrierungsergebnis"}).getByText("QA Child "+seed,{exact:true})).toBeVisible();
+    await expect(page.getByRole("list",{name:"Registrierungsergebnis"})).toContainText("UI Familienklasse");
+    await expect(page.getByRole("list",{name:"Registrierungsergebnis"})).toContainText("Bestätigte Verknüpfungen: 1");
     await expect(page.getByText("Einladungen werden nicht automatisch versendet.",{exact:false})).toBeVisible();
     await expect(page.getByRole("button",{name:"Familie und Kinder speichern",exact:true})).toHaveCount(0);
     await page.getByRole("button",{name:"Familie öffnen",exact:true}).click();
