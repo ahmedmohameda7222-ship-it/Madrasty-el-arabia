@@ -21,5 +21,5 @@ test("U21 confirmed successful movement summarizes actual verified entry only",(
   assert.match(read(web),/confirmed\.description/);
   assert.match(read(native),/closed\(NativeCashConfirmation\(match\.getString\("description"\)/);
   assert.match(read(native),/confirmed\?\.let\{entry->/);
-  assert.match(read(native),/month=it;confirmed=null/);
+  assert.match(read(native),/onMonthChange\(it\);confirmed=null/);
 });

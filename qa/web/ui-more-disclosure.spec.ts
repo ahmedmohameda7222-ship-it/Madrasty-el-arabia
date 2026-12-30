@@ -10,7 +10,7 @@ for(const scenario of [
   {actor:"teacher",persona:"teacher",locale:"ar",width:390},
   {actor:"admin",persona:"admin",locale:"de",width:1280},
 ] as const){
-  test(scenario.locale+" More links are visible without disclosure at "+scenario.width,async({page,context})=>{
+  test(scenario.persona+" "+scenario.locale+" More links are visible without disclosure at "+scenario.width,async({page,context})=>{
     const school=schoolFixtures();
     try {
       await school.seed();

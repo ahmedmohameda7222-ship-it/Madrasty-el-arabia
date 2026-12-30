@@ -2802,7 +2802,7 @@ def web_receipts_browse_checks():
     return {
       'receipt browse retains authorized filter and exact state/identity with real empty/loading/failure and original authorized actions': all(v in f for v in ['receiptListMatches','item.state===filter','filteredEmpty={!!state}','AsyncRegion shape="records"','viewOnly','enabled&&','record-payment?advanced=1']),
       'receipt rows use original current amount/remainder/method with accessible bilingual values and whole actions': all(v in f for v in ['financeDate(item.receivedDate,locale)','item.activeMinor','item.state!=="voided"','className={css.recordRow}','dir="ltr"','item.receiptNumber']),
-      'receipt filters restore concrete actor-scoped result row and bounded list back without modifying protected navigation or invoice return': all(v in f for v in ['restoreReceipt','receiptRows','focusReceipt','listState','window.history.replaceState','boundedReceiptRows']) and all(v in r for v in ['receiptBrowseReturn','query.listState','focusReceipt','returnHref={returnHref??receiptBrowseReturn}']),
+      'receipt filters restore concrete actor-scoped result row and bounded list back without modifying protected navigation or invoice return': all(v in f for v in ['restoreReceipt','receiptRows','focusReceipt','listState','window.history.replaceState','boundedReceiptRows']) and all(v in r for v in ['receiptBrowseReturn','query.listState','focusReceipt','returnHref={returnHref??cashbookReturn??receiptBrowseReturn}', 'query.returnCashbook==="1"&&cashbookReturnMonth', 'billingMonth.safeParse(query.month).data']),
     }
 
 def native_reconciliation_browse_checks():

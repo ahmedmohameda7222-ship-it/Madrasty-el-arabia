@@ -73,6 +73,7 @@ internal fun Reconciliation(model:IdentityViewModel,initial:String?,canPost:Bool
     val browseAnchor=remember(route){ReconciliationBrowseMemory.load(route)}
     var state by remember(route){mutableStateOf(browseAnchor?.status?:initial?.takeIf{it in reconciliationStates}.orEmpty())}
     var cashbook by remember(route){mutableStateOf(browseAnchor==null&&initial==null)}
+    var cashbookMonth by remember(route){mutableStateOf("")}
     var showOptions by remember(route){mutableStateOf(false)}
     var cashbookGate by remember(route){mutableStateOf<NativeCashbookGate?>(null)}
     var showFilters by remember(route){mutableStateOf(false)}
@@ -92,7 +93,7 @@ internal fun Reconciliation(model:IdentityViewModel,initial:String?,canPost:Bool
             FilterChip(!cashbook,{cashbook=false},label={Text(stringResource(R.string.finance_payment_history))})
             FilterChip(cashbook,{cashbook=true},label={Text(stringResource(R.string.cashbook_title))})
         }
-        if(cashbook){CashbookPanel(model,openReceipt=open,onTaskGate={cashbookGate=it})}else{
+        if(cashbook){CashbookPanel(model,openReceipt=open,onTaskGate={cashbookGate=it},month=cashbookMonth,onMonthChange={cashbookMonth=it})}else{
             val receiptOptionsState=stringResource(if(showOptions)R.string.school_section_expanded else R.string.school_section_collapsed)
             TextButton(onClick={showOptions=!showOptions},modifier=Modifier.semantics{stateDescription=receiptOptionsState}){
                 Text(stringResource(R.string.finance_more_details))

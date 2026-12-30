@@ -10,7 +10,7 @@ import { mayUseMany} from "@/server/access/capabilities";
 import {webSchoolSession} from "@/server/identity/web-session";
 
 export default async function ReceiptsPage({params,searchParams}:{
-  params:Promise<{locale:Locale}>;searchParams:Promise<{receipt?:string;state?:string;view?:string;month?:string;invoice?:string;period?:string;q?:string;student?:string;listState?:string;receiptRows?:string;returnFinanceOverview?:string;returnChild?:string;returnFamily?:string}>;
+  params:Promise<{locale:Locale}>;searchParams:Promise<{receipt?:string;state?:string;view?:string;month?:string;invoice?:string;period?:string;q?:string;student?:string;listState?:string;receiptRows?:string;returnFinanceOverview?:string;returnChild?:string;returnFamily?:string;returnCashbook?:string}>;
 }){
   const [{locale},query,session]=await Promise.all([presentationParams(params),searchParams,webSchoolSession()]);
   if(!session)redirect(`/${locale}/account/sign-in`);
@@ -37,7 +37,9 @@ export default async function ReceiptsPage({params,searchParams}:{
     receiptBack.set("focusReceipt",id);receiptBack.set("receiptRows",query.receiptRows);
   }
   const receiptBrowseReturn=`/${locale}/school/more/receipts${receiptBack.size?"?"+receiptBack:""}`;
-  if(id)return <><FinanceNavigation locale={locale} section="cash" read={read} post={post} issue={issue} bank={bank}/><ReceiptDetails locale={locale} id={id} staff returnHref={returnHref??receiptBrowseReturn}/></>;
+  const cashbookReturnMonth=billingMonth.safeParse(query.month).data;
+  const cashbookReturn=query.returnCashbook==="1"&&cashbookReturnMonth?`/${locale}/school/more/receipts?view=cashbook&month=${cashbookReturnMonth}`:undefined;
+  if(id)return <><FinanceNavigation locale={locale} section="cash" read={read} post={post} issue={issue} bank={bank}/><ReceiptDetails locale={locale} id={id} staff returnHref={returnHref??cashbookReturn??receiptBrowseReturn}/></>;
   const cash=query.view==="cashbook";
   return <><FinanceNavigation locale={locale} section="cash" read={read} post={post} issue={issue} bank={bank}/><div className="auth-form">
     <CashBrowseTabs locale={locale} cash={cash}/>

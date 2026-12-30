@@ -95,7 +95,7 @@ function CashbookContents({locale,data,version,current,onEditing,refresh}:{local
       <AcademicPageItems locale={locale} page={ledger} filteredEmpty={!!query||!!channel} emptyMessage={query||channel?undefined:t.empty}>{items=><ul className={css.entries}>{items.map(entry=><li key={entry.id}>
        <div><strong>{entry.reversalOf?(ar?"تصحيح حركة":"Buchungskorrektur"):entry.kind==="fee"&&entry.channel==="bank"?(ar?"اشتراك بتحويل بنكي":"Schulgebühr per Überweisung"):t[entry.kind]}</strong>
         <small>{entry.channel==="bank"?(ar?"البنك":"Bank"):entry.channel==="transfer"?(ar?"نقل بين الحسابين":"Umbuchung"):(ar?"الخزنة":"Kasse")} · <bdi>{financeDate(entry.date,locale)}</bdi></small><small><bdi>{entry.description}</bdi></small>
-        {entry.receiptId&&<a href={"/"+locale+"/school/more/receipts?receipt="+entry.receiptId}>{ar?"فتح الإيصال":"Beleg öffnen"}</a>}
+        {entry.receiptId&&<a href={"/"+locale+"/school/more/receipts?receipt="+entry.receiptId+"&returnCashbook=1&month="+data.month}>{ar?"فتح الإيصال":"Beleg öffnen"}</a>}
         {data.canPost&&entry.canReverse&&!activeEditor&&<button id={"cashbook-correct-"+entry.id} type="button" disabled={!current} className="plain-button" onClick={event=>openEditor(entry.id,event.currentTarget,entry)}>
           {ar?"تصحيح الحركة":"Buchung korrigieren"}</button>}
        </div>

@@ -252,9 +252,8 @@ private fun nativeCashEntryMatches(row:JSONObject,proof:NativeCashProof):Boolean
 }
 
 @Composable
-internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String)->Unit,onTaskGate:(NativeCashbookGate?)->Unit){
+internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String)->Unit,onTaskGate:(NativeCashbookGate?)->Unit,month:String,onMonthChange:(String)->Unit){
     val actor=model.session?.actor?:return
-    var month by remember(actor){mutableStateOf("")}
     var refresh by remember(actor){mutableIntStateOf(0)}
     var activeEditor by remember(actor){mutableStateOf<String?>(null)}
     var selectedMovement by remember(actor){mutableStateOf<JSONObject?>(null)}
@@ -274,7 +273,7 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String)->Unit,on
         val schoolDate=data.getString("schoolDate")
         val locale=LocalConfiguration.current.locales[0]
         val maxMonth=schoolDate.take(7)
-        FinanceMonthPicker(shownMonth,defaultPeriod=maxMonth,enabled=activeEditor==null,label=R.string.cashbook_month,allowed={it<=maxMonth}){month=it;confirmed=null}
+        FinanceMonthPicker(shownMonth,defaultPeriod=maxMonth,enabled=activeEditor==null,label=R.string.cashbook_month,allowed={it<=maxMonth}){onMonthChange(it);confirmed=null}
         FinanceBalanceCard(stringResource(R.string.cashbook_balance),financeMoney(data.getLong("balanceMinor"),currency),primaryMetric=true)
         FinanceDocumentGroup{
             Text(isolate(YearMonth.parse(shownMonth).format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))),

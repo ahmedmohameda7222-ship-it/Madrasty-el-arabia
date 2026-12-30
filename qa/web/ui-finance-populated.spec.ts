@@ -726,3 +726,39 @@ test("UI-T04-04 staged payment amount requires explicit discard before returning
     expect(receipts).toBe(0);
   }finally{await context.close();await school.close();}
 });
+
+test("W29 cashbook month survives payment history and exact receipt Back without a write",async({browser,browserName})=>{
+  const school=schoolFixtures();
+  const context=await browser.newContext({...browserOptionsFor(browserName==="webkit"?"ios":"android"),baseURL:localOrigin,serviceWorkers:"block"});
+  const writes:string[]=[];
+  try{
+    const records=await seedFinance(school);
+    const exact=records.find(row=>row.label==="A")!;
+    expect(exact.receiptId).toBeTruthy();
+    const token=await school.bearer("finance","admin");
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"de",url:localOrigin}]);
+    await context.route(url=>url.origin===localOrigin&&url.pathname.startsWith("/api/v1/finance/"),async route=>{
+      if(!["GET","HEAD","OPTIONS"].includes(route.request().method())){writes.push(route.request().method());await route.abort();return;}
+      await route.continue();
+    });
+    const page=await context.newPage();
+    const cashbook="/de/school/more/receipts?view=cashbook&month="+clock.month;
+    const period=page.getByLabel("Monat",{exact:true});
+    expect((await page.goto(cashbook))?.status()).toBe(200);
+    await expect(period).toHaveValue(clock.month);
+    const tabs=page.getByRole("navigation",{name:"Kasse & Bank",exact:true});
+    await tabs.getByRole("link",{name:"Zahlungsverlauf",exact:true}).click();
+    await expect(page).toHaveURL(url=>!url.searchParams.has("view")&&url.searchParams.get("month")===clock.month);
+    await tabs.getByRole("link",{name:"Kasse",exact:true}).click();
+    await expect(period).toHaveValue(clock.month);
+    const source=page.locator(`a[href*="receipt=${exact.receiptId}&returnCashbook=1&month=${clock.month}"]`);
+    await expect(source).toBeVisible();
+    await source.click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("receipt")===exact.receiptId);
+    const back=page.getByRole("link",{name:"Zurück",exact:true});
+    await expect(back).toHaveAttribute("href",cashbook);
+    await back.click();
+    await expect(period).toHaveValue(clock.month);
+    expect(writes).toEqual([]);
+  }finally{await context.close();await school.close();}
+});
