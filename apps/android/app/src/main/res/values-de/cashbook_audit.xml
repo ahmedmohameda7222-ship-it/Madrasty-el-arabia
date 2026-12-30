@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cashbook_opening_period">Anfangsbestand des Monats</string>
+    <string name="cashbook_closing_period">Endbestand des Monats</string>
+    <string name="cashbook_current_not_filtered">Der Kontofilter ändert nur die Buchungsliste, nicht den Kassenbestand oben.</string>
+</resources>

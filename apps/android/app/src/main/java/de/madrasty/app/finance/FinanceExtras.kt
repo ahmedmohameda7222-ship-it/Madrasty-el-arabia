@@ -237,6 +237,7 @@ private data class NativeCashbookSnapshot(val body:JSONObject,val version:Int)
 private data class NativeCashClaim(val input:JSONObject,val path:String,val actorId:String,val currency:String,val kind:String,
     val signedMinor:Long,val description:String,val month:String,val date:String?=null,val reversalOf:String?=null)
 private data class NativeCashProof(val id:String,val claim:NativeCashClaim)
+private data class NativeCashConfirmation(val description:String,val date:String,val signedMinor:Long,val currency:String)
 
 private fun nativeCashLedgerMatches(rows:List<JSONObject>,month:String,channel:String)=
     rows.map{it.optString("id")}.toSet().size==rows.size&&rows.all{entry->
@@ -251,14 +252,14 @@ private fun nativeCashEntryMatches(row:JSONObject,proof:NativeCashProof):Boolean
 }
 
 @Composable
-internal fun CashbookPanel(model:IdentityViewModel,onTaskGate:(NativeCashbookGate?)->Unit){
+internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String)->Unit,onTaskGate:(NativeCashbookGate?)->Unit){
     val actor=model.session?.actor?:return
     var month by remember(actor){mutableStateOf("")}
     var refresh by remember(actor){mutableIntStateOf(0)}
     var activeEditor by remember(actor){mutableStateOf<String?>(null)}
     var selectedMovement by remember(actor){mutableStateOf<JSONObject?>(null)}
     var restore by remember(actor){mutableStateOf<String?>(null)}
-    var confirmed by remember(actor){mutableStateOf(false)}
+    var confirmed by remember(actor){mutableStateOf<NativeCashConfirmation?>(null)}
     val editorOrigin=remember{FocusRequester()}
     val headingFocus=remember{FocusRequester()}
     val read=scheduleRead("/finance/cashbook"+if(validBillingMonth(month))"?month=$month" else "",refresh,{path->
@@ -273,30 +274,34 @@ internal fun CashbookPanel(model:IdentityViewModel,onTaskGate:(NativeCashbookGat
         val schoolDate=data.getString("schoolDate")
         val locale=LocalConfiguration.current.locales[0]
         val maxMonth=schoolDate.take(7)
-        FinanceMonthPicker(shownMonth,defaultPeriod=maxMonth,enabled=activeEditor==null,label=R.string.cashbook_month,allowed={it<=maxMonth}){month=it}
+        FinanceMonthPicker(shownMonth,defaultPeriod=maxMonth,enabled=activeEditor==null,label=R.string.cashbook_month,allowed={it<=maxMonth}){month=it;confirmed=null}
         FinanceBalanceCard(stringResource(R.string.cashbook_balance),financeMoney(data.getLong("balanceMinor"),currency),primaryMetric=true)
         FinanceDocumentGroup{
             Text(isolate(YearMonth.parse(shownMonth).format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))),
                 Modifier.focusRequester(headingFocus).focusable().semantics{heading()})
-            for((field,label) in listOf("incomeMinor" to R.string.cashbook_income,"expenseMinor" to R.string.cashbook_expense,"depositsMinor" to R.string.cashbook_deposit)){
+            for((field,label) in listOf("openingMinor" to R.string.cashbook_opening_period,"incomeMinor" to R.string.cashbook_income,"expenseMinor" to R.string.cashbook_expense,"depositsMinor" to R.string.cashbook_deposit,"refundsMinor" to R.string.finance_report_refunded,"correctionsMinor" to R.string.cashbook_correction,"closingMinor" to R.string.cashbook_closing_period)){
                 Text(stringResource(label)+" · "+financeMoney(data.getLong(field),currency))
             }
         }
-        if(confirmed)Text(stringResource(R.string.cashbook_saved_verified),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        confirmed?.let{entry->FinanceDocumentGroup{
+            Text(stringResource(R.string.cashbook_saved_verified),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+            Text(isolate(entry.description)+" · "+isolate(formatSchoolDate(entry.date,locale))+" · "+financeMoney(entry.signedMinor,entry.currency))
+        }}
         val editor=activeEditor
         if(data.getBoolean("canPost")&&editor==null)SchoolButton(stringResource(R.string.finance_new_movement),
             enabled=cashbookCurrent,variant=SchoolButtonVariant.Primary,
             modifier=if(restore=="new")Modifier.focusRequester(editorOrigin) else Modifier,
-            onClick={selectedMovement=null;activeEditor="new";confirmed=false})
+            onClick={selectedMovement=null;activeEditor="new";confirmed=null})
         if(editor!=null)key(editor){
             NativeCashbookEditor(model,data,selectedMovement,cashbookCurrent&&data.getBoolean("canPost"),{model.session?.actor==actor},
                 onTaskGate=onTaskGate,closed={saved->
                     restore=editor;activeEditor=null;selectedMovement=null
-                    if(saved){confirmed=true;refresh++}
+                    if(saved!=null){confirmed=saved;refresh++}
                 })
         }
         var search by remember(actor,shownMonth){mutableStateOf("")}
         var channel by remember(actor,shownMonth){mutableStateOf("")}
+        Text(stringResource(R.string.cashbook_current_not_filtered),style=MaterialTheme.typography.bodySmall)
         SchoolSearchField(R.string.finance_ledger_search,search,{search=it.take(100)},enabled=editor==null)
         val channels=mapOf("" to R.string.fee_all_states,"cash" to R.string.finance_ledger_cash,"bank" to R.string.finance_ledger_bank,"transfer" to R.string.finance_ledger_transfer)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){for((wire,label) in channels)FilterChip(channel==wire,{channel=wire},
@@ -318,9 +323,12 @@ internal fun CashbookPanel(model:IdentityViewModel,onTaskGate:(NativeCashbookGat
                                     if(!entry.isNull("reversalOf"))Text(stringResource(R.string.cashbook_correction),style=MaterialTheme.typography.titleMedium)
                                     Text(isolate(entry.getString("description"))+" · "+isolate(formatSchoolDate(entry.getString("date"),locale)))
                                     Text(stringResource(channels.getValue(entry.getString("channel")))+" · "+financeMoney(entry.getLong("signedMinor"),entry.getString("currency")))
+                                    if(editor==null)entry.string("receiptId")?.let{receiptId->
+                                        TextButton(onClick={openReceipt(receiptId)}){Text(stringResource(R.string.receipt_open))}
+                                    }
                                     if(editor==null&&data.getBoolean("canPost")&&entry.optBoolean("canReverse")){
                                         TextButton(enabled=cashbookCurrent,modifier=if(restore==id)Modifier.focusRequester(editorOrigin) else Modifier,
-                                            onClick={selectedMovement=entry;activeEditor=id;confirmed=false}){Text(stringResource(R.string.cashbook_correct))}
+                                            onClick={selectedMovement=entry;activeEditor=id;confirmed=null}){Text(stringResource(R.string.cashbook_correct))}
                                     }
                                 }
                             }
@@ -343,7 +351,7 @@ internal fun CashbookPanel(model:IdentityViewModel,onTaskGate:(NativeCashbookGat
 
 @Composable
 private fun NativeCashbookEditor(model:IdentityViewModel,data:JSONObject,entry:JSONObject?,current:Boolean,accountCurrent:()->Boolean,
-    onTaskGate:(NativeCashbookGate?)->Unit,closed:(Boolean)->Unit){
+    onTaskGate:(NativeCashbookGate?)->Unit,closed:(NativeCashConfirmation?)->Unit){
     val actor=model.session?.actor?:return
     val kinds=linkedMapOf("income" to R.string.cashbook_income,"donation" to R.string.cashbook_donation,"expense" to R.string.cashbook_expense,"bank_deposit" to R.string.cashbook_deposit)
     val currency=data.getString("currency")
@@ -392,7 +400,7 @@ private fun NativeCashbookEditor(model:IdentityViewModel,data:JSONObject,entry:J
             if(snapshot.optString("currency")!=claim.currency||!nativeCashEntryMatches(match,proof)){
                 mismatch=true;cashProof=null;error=R.string.cashbook_proof_mismatch;return
             }
-            cashProof=null;frozenCashAction=null;closed(true)
+            cashProof=null;frozenCashAction=null;closed(NativeCashConfirmation(match.getString("description"),match.getString("date"),match.getLong("signedMinor"),claim.currency))
         }catch(c:CancellationException){throw c}
         catch(_:Exception){if(accountCurrent())error=R.string.cashbook_proof_pending}
     }
@@ -403,7 +411,7 @@ private fun NativeCashbookEditor(model:IdentityViewModel,data:JSONObject,entry:J
         val proof=cashProof
         if(proof!=null||mismatch){
             if(proof!=null)Submit(!busy,R.string.cashbook_proof_retry,success=null,onPendingChange={busy=it}){verifyNativeCash(proof)}
-            TextButton(enabled=!busy,onClick={gate{closed(false)}}){Text(stringResource(R.string.back))}
+            TextButton(enabled=!busy,onClick={gate{closed(null)}}){Text(stringResource(R.string.back))}
         }else{
             val editable=current&&!busy&&frozenCashAction==null
             val minor=financeMinor(amount,currency,100_000_000_000_000L)
@@ -451,7 +459,7 @@ private fun NativeCashbookEditor(model:IdentityViewModel,data:JSONObject,entry:J
                     }
                 }catch(_:Exception){if(accountCurrent()){frozenCashAction=claim;error=R.string.cashbook_uncertain}}
             }
-            TextButton(enabled=!busy,onClick={gate{closed(false)}}){Text(stringResource(R.string.cancel))}
+            TextButton(enabled=!busy,onClick={gate{closed(null)}}){Text(stringResource(R.string.cancel))}
         }
     }
 }
