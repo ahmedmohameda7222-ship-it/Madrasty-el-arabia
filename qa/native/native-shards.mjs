@@ -48,6 +48,7 @@ export const optionalNativeJourneys=Object.freeze({
   profileColdOwn:"uiT0914_nativeOwnProfileCapturesLiveColdAndReadyIdentity",
   homeworkEmpty:"uiT0908_nativeGuardianHomeworkShowsAuthorizedTrueZero",
   homeworkDisclosure:"uiF15_nativeGuardianHomeworkSubjectDisclosureUsesWholeRow",
+  ownerHomeworkPriority:"w27GuardianHomeworkDuePriorityAndExactMarks",
   invoiceHistoryDisclosure:"uiT0203NativeInvoiceHistoryDisclosureUsesOneRealAction",
   classDisclosureTarget:"uiT0203_nativeClassSettingsWholeRowOpensForTouchAndKeyboard",
   nativeDirectoryDetailReselect:"uiT0403_nativeCleanDirectoryReselectionPopsToItsAuthorizedInbox",
@@ -167,6 +168,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.profileColdOwn]: 2,
   [optionalNativeJourneys.homeworkEmpty]: 2,
   [optionalNativeJourneys.homeworkDisclosure]: 4,
+  [optionalNativeJourneys.ownerHomeworkPriority]: 2,
   [optionalNativeJourneys.invoiceHistoryDisclosure]: 2,
   [optionalNativeJourneys.calendarDayActionLabel]:2,
   [optionalNativeJourneys.calendarInlineFocus]: 2,
@@ -236,7 +238,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.g5Preflight)return "de.madrasty.app.qa.NativeDenseGradebookTraceTest";
   assert.ok(acceptedNativeJourney(name),"Unknown native journey");
   if([optionalNativeJourneys.directoryTrueEmpty,optionalNativeJourneys.directoryFilteredEmpty].includes(name))return "de.madrasty.app.qa.NativeDirectoryEmptyTest";
-  if([optionalNativeJourneys.homeworkDisclosure,optionalNativeJourneys.homeworkEmpty].includes(name))return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";
+  if([optionalNativeJourneys.homeworkDisclosure,optionalNativeJourneys.homeworkEmpty,optionalNativeJourneys.ownerHomeworkPriority].includes(name))return "de.madrasty.app.qa.NativeHomeworkDisclosureTest";
   if(name===optionalNativeJourneys.invoiceHistoryDisclosure)return "de.madrasty.app.qa.NativeInvoiceHistoryDisclosureTest";
   if(name===optionalNativeJourneys.classDisclosureTarget)return "de.madrasty.app.qa.NativeClassDisclosureTargetTest";
   if([optionalNativeJourneys.nativeDirectoryDetailReselect,optionalNativeJourneys.nativeAttendanceDetailReselect].includes(name))return "de.madrasty.app.qa.NativeOwnedDetailReselectionTest";
