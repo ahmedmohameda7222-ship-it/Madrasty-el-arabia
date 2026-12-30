@@ -1838,6 +1838,20 @@ class AuthenticatedJourneyTest {
             click(action(label))
             click(action(option) and hasAnyAncestor(isPopup()),scroll=false)
         }
+        // NativeStudentScope owns a modal scope sheet, unlike the relationship
+        // dropdown. Require its exact isolated option and real Selected state.
+        fun scopeChoice(label:String,option:String,alreadySelected:Boolean){
+            click(action(label))
+            val row=hasText(de.madrasty.app.ui.isolate(option),substring=false) and hasClickAction() and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+            compose.waitUntil(25_000){compose.onAllNodes(row).fetchSemanticsNodes().size==1}
+            val target=compose.onNode(row)
+            if(!target.isDisplayed())target.performScrollTo()
+            target.assertIsDisplayed().assertIsEnabled()
+            if(alreadySelected)target.assertIsSelected()else target.assertIsNotSelected()
+            target.performTouchInput{click()}
+            compose.waitUntil(25_000){compose.onAllNodes(row).fetchSemanticsNodes().isEmpty()}
+        }
         try{
             compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
                 model.session?.takeIf{it.actor.persona==Persona.Admin}?.let{SchoolWorkspace(model,it,nav)}
@@ -1854,6 +1868,12 @@ class AuthenticatedJourneyTest {
             }.single()
             val yearLabel=year.getString("startsOn")+" – "+year.getString("endsExclusive")
             val classLabel=de.madrasty.app.school.classLabel(klass,"de")
+            // Prove the rendered labels resolve to the one actual signed year
+            // and class from the fixture, never a similarly named class.
+            assertEquals(year.getString("id"),records("/school/years").filter{it.optString("state")!="closed"}
+                .single{it.getString("startsOn")+" – "+it.getString("endsExclusive")==yearLabel}.getString("id"))
+            assertEquals(classId,records("/school/classes?yearId=${year.getString("id")}&limit=100")
+                .single{de.madrasty.app.school.classLabel(it,"de")==classLabel}.getString("id"))
             noCreatedFamily()
             phase="open-students"
             click(action("Schüler"),scroll=false)
@@ -1868,8 +1888,11 @@ class AuthenticatedJourneyTest {
             phase="forward-scope"
             val selectedYear="Schuljahr · $yearLabel"
             if(compose.onAllNodesWithText(selectedYear,substring=false).fetchSemanticsNodes().isEmpty())
-                choice("Schuljahr · Ohne Zuordnung",yearLabel)
-            choice("Klasse · Ohne Klasse",classLabel);next()
+                scopeChoice("Schuljahr · Ohne Zuordnung",yearLabel,false)
+            scopeChoice(selectedYear,yearLabel,true)
+            scopeChoice("Klasse · Ohne Klasse",classLabel,false)
+            scopeChoice("Klasse · $classLabel",classLabel,true)
+            next()
             stage("Zuordnung und Prüfung",2)
             choice("Verknüpfung · Nicht neu verknüpfen","Bestätigt")
             choice("Beziehung · Nicht angegeben","Mutter")
@@ -6694,7 +6717,12 @@ class AuthenticatedJourneyTest {
                     visible(hasText(childName,substring=true))
                     visible(hasText(dueLabel,substring=true) and hasText("$month-25",substring=true))
                     visible(hasText(lineDe,substring=true))
-                    visible(hasText("Gesamt",substring=true) and hasText(minor,substring=true))
+                    val total=hasText("Gesamt",substring=true) and hasText(minor,substring=true)
+                    // Both the aggregate review and selected pupil expose the
+                    // same total for this exact one-pupil preview. Check each
+                    // real rendering independently, never an arbitrary first.
+                    visible(hasTestTag("finance-preview-summary-total-EUR") and total)
+                    visible(hasTestTag("finance-preview-pupil-total-$child") and total)
                     visible(hasText("Bereit zur Ausstellung")).let{captureProfile("finance-custom-review-edit-"+stage,region=it)}
                     assertNoIssue()
                     visible(hasClickAction() and hasText("Ausstellung bestätigen")).assertIsEnabled()
