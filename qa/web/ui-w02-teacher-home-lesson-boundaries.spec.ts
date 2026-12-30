@@ -59,7 +59,7 @@ test("W02 real teacher Home resolves school-local boundaries, consecutive lesson
       await expect(page.getByLabel("Datum der Einträge")).toHaveValue(day);
       await page.getByRole("button",{name:"Unterricht dokumentieren",exact:true}).click();
       await expect(page.getByLabel("Tatsächliches Datum")).toHaveValue(day);
-      await expect(page.getByLabel("Lehrauftrag",{exact:true})).toHaveValue(current.assignmentId);
+      await expect(page.getByRole("combobox",{name:"Lehrauftrag",exact:true})).toHaveValue(current.assignmentId);
       await page.getByRole("button",{name:"Abbrechen",exact:true}).click();
       await page.getByRole("link",{name:"Zurück zu Start",exact:true}).click();
       await expect(page).toHaveURL(/\/de\/school\/home$/);
