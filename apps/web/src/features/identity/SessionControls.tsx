@@ -56,6 +56,7 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
   const text = labels[locale];
   const router = useRouter();
   const [hydrated, setHydrated] = useState(false);
+  const submissionActive=useRef(false);
   const [pending, setPending] = useState(refreshable);
   const [failure, setFailure] = useState("");
   const [invalidField,setInvalidField]=useState<"email"|"password"|null>(null);
@@ -89,6 +90,8 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(submissionActive.current||pending||!hydrated)return;
+    submissionActive.current=true;
     const fields = new FormData(event.currentTarget);
     setPending(true);
     setFailure("");
@@ -106,6 +109,7 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
       }
       setFailure(error instanceof ApiResponseError && error.status === 401 && error.code === "unauthenticated"
         ? text.invalidCredentials : errorText(locale, error));
+      submissionActive.current=false;
       setPending(false);
     }
   }

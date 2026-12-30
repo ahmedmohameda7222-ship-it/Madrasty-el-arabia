@@ -405,7 +405,7 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen,allowed,onOpen
       if(!event.defaultPrevented&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)onOpen(event);
     }}>
         <NativeAvatar name={title(locale,item)} locale={locale} size={48}/>
-        <span className="comms-thread-info"><span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong><small dir="auto">{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
+        <span className="comms-thread-info"><span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong>{item.kind==="office"&&item.contactName&&<small>{locale==="ar"?"محادثة رسمية":"Offizieller Kontakt"}</small>}{item.latestSource==="system"&&<small>{locale==="ar"?"رسالة من النظام":"Systemnachricht"}</small>}<small dir="auto">{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
         <span className="comms-thread-meta">
           {(item.pinned||item.muted||item.archived)&&<span className="comms-thread-indicators">
             {item.pinned&&<span role="img" aria-label={ar?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}

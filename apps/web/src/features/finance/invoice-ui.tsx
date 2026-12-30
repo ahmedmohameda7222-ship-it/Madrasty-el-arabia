@@ -107,14 +107,15 @@ export function InvoiceSummaryRow({locale,item,href,staff=false,onOpen}:{locale:
       <strong><bdi>{item.studentName}</bdi></strong>
       <small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small>
       <small data-state={item.state}>{text[item.state]}</small>
+      {item.balanceMinor>0&&item.state!=="cancelled"&&<small>{text.due} · <bdi>{financeDate(item.dueDate,locale)}</bdi></small>}
     </span>
     <span className={css.payerInvoiceValue}>
       <strong aria-label={text.total+": "+financeAmount(item.totalMinor,item.currency,locale)}><bdi dir="ltr">{financeAmount(item.totalMinor,item.currency,locale)}</bdi></strong>
-      {item.state==="partial"&&<small>{locale==="ar"?"متبقي":"Offen"}: <bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></small>}
+      {item.state==="partial"&&<><small>{text.allocated}: <bdi dir="ltr">{financeAmount(item.allocatedMinor,item.currency,locale)}</bdi></small><small>{text.balance}: <bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></small></>}
     </span><span className={css.chevron} aria-hidden="true"/>
   </Link>;
   return <Link className={`${css.recordRow} ${css.invoiceRow}`} href={href} onClick={onOpen} data-invoice-id={item.id}>
-    <span><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small></span>
-    <span className={css.recordValue}><small>{outstanding?text.balance:text.total}</small><strong><bdi dir="ltr">{financeAmount(outstanding?item.balanceMinor:item.totalMinor,item.currency,locale)}</bdi></strong><small data-state={item.state}>{text[item.state]}</small>{!staff&&item.state==="partial"&&<small>{text.balance}: <bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></small>}</span><span className={css.chevron} aria-hidden="true"/>
+    <span><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small>{item.balanceMinor>0&&item.state!=="cancelled"&&<small>{text.due} · <bdi>{financeDate(item.dueDate,locale)}</bdi></small>}</span>
+    <span className={css.recordValue}><small>{outstanding?text.balance:text.total}</small><strong><bdi dir="ltr">{financeAmount(outstanding?item.balanceMinor:item.totalMinor,item.currency,locale)}</bdi></strong><small data-state={item.state}>{text[item.state]}</small>{item.state==="partial"&&<><small>{text.total}: <bdi dir="ltr">{financeAmount(item.totalMinor,item.currency,locale)}</bdi></small><small>{text.allocated}: <bdi dir="ltr">{financeAmount(item.allocatedMinor,item.currency,locale)}</bdi></small></>}</span><span className={css.chevron} aria-hidden="true"/>
   </Link>;
 }

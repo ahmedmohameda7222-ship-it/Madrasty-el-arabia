@@ -152,10 +152,15 @@ internal fun ParentInvoiceRow(item:JSONObject,modifier:Modifier=Modifier,onClick
     }
     fun amount(key:String)=isolate(money.format(java.math.BigDecimal(financePlainAmount(item.getLong(key),currency))))
     val reference=isolate(period)+" · "+isolate(item.getString("invoiceNumber"))
-    PolishRow(title=isolate(item.getString("studentName")),modifier=modifier,subtitle=reference+"\n"+stringResource(status),trailing={
+    val due=if(item.getLong("balanceMinor")>0L&&state!="cancelled")"\n"+stringResource(R.string.parent_invoice_due)+" "+isolate(de.madrasty.app.ui.formatSchoolDate(item.getString("dueDate"),locale))else ""
+    PolishRow(title=isolate(item.getString("studentName")),modifier=modifier,subtitle=reference+"\n"+stringResource(status)+due,trailing={
         Column(Modifier.widthIn(max=120.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Text(amount("totalMinor"),modifier=Modifier.testTag("payer-invoice-total"),style=MaterialTheme.typography.titleSmall,textAlign=TextAlign.End)
-            if(state=="partial")Text(stringResource(R.string.parent_finance_open)+" · "+amount("balanceMinor"),modifier=Modifier.testTag("payer-invoice-remainder"),style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.End)
+            Text(stringResource(R.string.parent_invoice_total),style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.End)
+            Text(amount("totalMinor"),modifier=Modifier.testTag("payer-invoice-total"),style=MaterialTheme.typography.titleSmall.copy(fontFeatureSettings="tnum"),textAlign=TextAlign.End)
+            if(state=="partial"){
+                Text(stringResource(R.string.parent_invoice_allocated)+" · "+amount("allocatedMinor"),style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.End)
+                Text(stringResource(R.string.parent_finance_open)+" · "+amount("balanceMinor"),modifier=Modifier.testTag("payer-invoice-remainder"),style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.End)
+            }
         }
     },onClick=onClick)
 }

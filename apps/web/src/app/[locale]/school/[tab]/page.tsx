@@ -78,17 +78,19 @@ export default async function SchoolPage({ params, searchParams }: {
       {tab === "attendance" && session.activePersona === "teacher" && <DailyAttendance locale={locale} initialClass={z.uuid().safeParse(search.class).data} initialDate={schoolDateSchema.safeParse(search.date).data} />}
       {tab === "more" && <div className="more-index">
         {!showLearning&&!showAdmissions&&!showFinance&&<AsyncSurface locale={locale} state={{kind:"empty"}}/>}
-        {showLearning&&<MoreGroup group="learning" title={<><Icon name="school"/>{locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit"}</>}>
+        {session.activePersona==="teacher"&&<MoreGroup group="teaching" title={<><Icon name="school"/>{locale==="ar"?"التدريس":"Unterricht"}</>}><div className="more-rows">
+            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/homework`}>{locale==="ar"?"الواجبات":"Hausaufgaben"}</MoreLink>}
+            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/grading`}>{locale==="ar"?"تصحيح الواجبات":"Hausaufgaben korrigieren"}</MoreLink>}
+            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/exams`}>{locale==="ar"?"الامتحانات":"Prüfungen"}</MoreLink>}
+            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/evaluations`}>{locale==="ar"?"التقييمات الدورية":"Regelmäßige Beurteilungen"}</MoreLink>}
+        </div></MoreGroup>}
+        {showLearning&&<MoreGroup group="learning" title={<><Icon name="school"/>{session.activePersona==="teacher"?(locale==="ar"?"إدارة الفصل والتقارير":"Klasse und Berichte"):(locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit")}</>}>
           <div className="more-rows">
             {session.activePersona==="admin" && (academic && attendance) &&
               <MoreLink href={`/${locale}/school/more/oversight`}>
                 {locale==="ar"?"متابعة الفصول":"Klassen im Blick"}
               </MoreLink>}
-            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/grading`}>{locale==="ar"?"تصحيح الواجبات":"Hausaufgaben korrigieren"}</MoreLink>}
             {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/reports`}>{locale==="ar"?"التقرير الأكاديمي":"Lernbericht"}</MoreLink>}
-            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/exams`}>{locale==="ar"?"الامتحانات":"Prüfungen"}</MoreLink>}
-            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/evaluations`}>{locale==="ar"?"التقييمات الدورية":"Regelmäßige Beurteilungen"}</MoreLink>}
-            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/homework`}>{locale==="ar"?"الواجبات":"Hausaufgaben"}</MoreLink>}
             {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/academics`}>{locale==="ar"?"الشرح والأنشطة":"Unterricht und Aktivitäten"}</MoreLink>}
             {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/curriculum`}>{locale==="ar"?"المواد والدروس":"Fächer und Unterricht"}</MoreLink>}
             {moderation&&<MoreLink href={`/${locale}/school/more/message-reports`}>{locale==="ar"?"بلاغات الرسائل":"Gemeldete Nachrichten"}</MoreLink>}

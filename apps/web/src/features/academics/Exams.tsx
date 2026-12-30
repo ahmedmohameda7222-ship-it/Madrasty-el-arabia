@@ -118,6 +118,7 @@ export function Exams({locale}:{locale:Locale}){
   const offline=guardian&&!linked.value?.data&&!!linked.value?.error&&typeof navigator!=="undefined"&&!navigator.onLine&&!denied(linked.value.error);
   return <>
     <h1>{text.heading}</h1>
+    <p>{locale==="ar"?"مواعيد الاختبارات والإعلانات ونتائجها المنشورة":"Prüfungstermine, Ankündigungen und veröffentlichte Ergebnisse"}</p>
     {guardian?<>
       {offline?<AsyncSurface locale={locale} state={{kind:"offline",retry:linked.retry}}/>:
         <TimetableRead locale={locale} result={linked} shape="roster" showRefresh>{(items)=>items.length?
@@ -249,7 +250,7 @@ function ExamList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
         examPath&&<ExamPageFeedback locale={locale} page={page} rows={rows} current={current}>{items=><ul className="group-list">{items.map(item=><li key={item.id}>
           <button id={`exam-row-${item.id}`} className="group-row" type="button" aria-disabled={!current||undefined} onClick={event=>{if(current)open(item,event.currentTarget,event.detail===0);}}>
             <bdi>{item.title}</bdi><span>{text[item.kind]}</span><bdi>{dateAndTime(item.date,item.time,locale)}</bdi>
-            <span>{item.announcementId?text.announced:text.draft}</span>
+            <span className="academic-record-state" style={item.announcementId?{color:"var(--success)"}:undefined}><span aria-hidden="true">{item.announcementId?"✓":"○"}</span> {item.announcementId?text.announced:text.draft}</span>
           </button></li>)}</ul>}</ExamPageFeedback>}
     </div></div>
     {examCreateScope&&<ExamForm key={examCreateScope} locale={locale} offering={examCreateScope}

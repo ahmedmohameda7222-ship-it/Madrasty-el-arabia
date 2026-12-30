@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="family_optional_phone">رقم الهاتف (اختياري)</string>
+    <string name="family_optional_birth">تاريخ الميلاد (اختياري)</string>
+    <string name="family_optional_address">عنوان الطوارئ (اختياري)</string>
+</resources>

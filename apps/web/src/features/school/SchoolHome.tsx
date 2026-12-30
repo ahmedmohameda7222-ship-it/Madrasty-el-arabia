@@ -19,6 +19,7 @@ import { AdminWork } from "./WorkQueues";
 import { collectChildPages } from "./child-list";
 import { minutes, TimetableRead, timetableError, useTimetableRead } from "./timetable/shared";
 import {prioritizeHomeLessons} from "./home-lesson-priority";
+import {HomeGuide} from "./HomeGuide";
 
 const copy={
   ar:{today:"دروس اليوم",schedule:"افتح الجدول",attendance:"افتح الحضور",assignments:"تكليفاتي الحالية",
@@ -38,6 +39,7 @@ export function SchoolHome({locale,asOf,canPost=false}:{locale:Locale;asOf?:stri
     <NotificationOnboarding locale={locale}/>
     {persona==="admin"?<AdminWork locale={locale} initialDay={asOf} canPost={canPost}/>:
       persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>}
+    <HomeGuide locale={locale}/>
   </div>;
 }
 

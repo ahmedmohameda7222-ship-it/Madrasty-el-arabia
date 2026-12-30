@@ -446,6 +446,7 @@ private fun SignInScreen(model: IdentityViewModel) {
             variant=SchoolButtonVariant.Primary,busy=model.pending,reserveBusy=true,busyLabel=stringResource(R.string.loading),
         )
         RecoveryLink()
+        Text(stringResource(R.string.sign_in_invitation_guidance),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
     }
 }

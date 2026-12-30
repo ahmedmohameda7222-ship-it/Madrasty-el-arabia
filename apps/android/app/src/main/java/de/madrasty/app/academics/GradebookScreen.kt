@@ -185,6 +185,7 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
             verticalArrangement=Arrangement.spacedBy(8.dp)){
             val title=if(id==null)R.string.gradebook_title else R.string.gradebook_sheet
             PolishDetailHeader(title,back,backEnabled=exit.pending.isEmpty())
+            if(teacher&&id==null)Text(stringResource(R.string.academic_grades_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(!teacher)AsyncSurface<Nothing>(AsyncState.Forbidden()){}
             else if(id==null){
                 Column(Modifier.weight(1f).verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(8.dp)){

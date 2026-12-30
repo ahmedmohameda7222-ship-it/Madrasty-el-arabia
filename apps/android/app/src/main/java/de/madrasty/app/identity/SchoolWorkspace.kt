@@ -1312,15 +1312,19 @@ private fun SchoolManagement(model:IdentityViewModel,session:SchoolSession,state
             add(ManagementEntry(R.string.drafts_on_device) { OpenPage(state,WorkspacePage.OfflineAttendance,R.string.drafts_on_device) })
         }
         if(menuRead !is AsyncState.Ready)AsyncSurface(menuRead,SkeletonShape.Settings){}
-        if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.staffProvisioning||rights.attendance){
-            SettingsGroup(R.string.settings_group_school) {
-                if(rights.monitor)add(ManagementEntry(R.string.monitor_title) { OpenPage(state,WorkspacePage.AcademicMonitor,R.string.monitor_title) })
-                if(rights.persona!=Persona.Admin){
-                if(rights.allows(WorkspacePage.Gradebook()))add(ManagementEntry(R.string.gradebook_title) { OpenPage(state,WorkspacePage.Gradebook(),R.string.gradebook_title) })
+        if(rights.persona!=Persona.Admin){
+            SettingsGroup(R.string.more_group_teaching) {
                 if(rights.allows(WorkspacePage.Homework()))add(ManagementEntry(R.string.homework_title) { OpenPage(state,WorkspacePage.Homework(),R.string.homework_title) })
-                if(rights.allows(WorkspacePage.Report()))add(ManagementEntry(R.string.report_title) { OpenPage(state,WorkspacePage.Report(),R.string.report_title) })
+                if(rights.allows(WorkspacePage.Gradebook()))add(ManagementEntry(R.string.gradebook_title) { OpenPage(state,WorkspacePage.Gradebook(),R.string.gradebook_title) })
                 if(rights.allows(WorkspacePage.Exams()))add(ManagementEntry(R.string.exam_title) { OpenPage(state,WorkspacePage.Exams(),R.string.exam_title) })
                 if(rights.allows(WorkspacePage.Evaluations()))add(ManagementEntry(R.string.evaluation_title) { OpenPage(state,WorkspacePage.Evaluations(),R.string.evaluation_title) })
+            }
+        }
+        if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.staffProvisioning||rights.attendance){
+            SettingsGroup(if(rights.persona==Persona.Teacher)R.string.more_group_class_reports else R.string.settings_group_school) {
+                if(rights.monitor)add(ManagementEntry(R.string.monitor_title) { OpenPage(state,WorkspacePage.AcademicMonitor,R.string.monitor_title) })
+                if(rights.persona!=Persona.Admin){
+                if(rights.allows(WorkspacePage.Report()))add(ManagementEntry(R.string.report_title) { OpenPage(state,WorkspacePage.Report(),R.string.report_title) })
                 if(rights.allows(WorkspacePage.AcademicWork()))add(ManagementEntry(R.string.academic_work) { OpenPage(state,WorkspacePage.AcademicWork(),R.string.academic_work) })
                 if(rights.allows(WorkspacePage.Curriculum()))add(ManagementEntry(R.string.curriculum_title) { OpenPage(state,WorkspacePage.Curriculum(),R.string.curriculum_title) })
                 }
@@ -1362,7 +1366,7 @@ private data class ManagementEntry(val label:Int, val content:@Composable () -> 
 private fun SettingsGroup(label:Int, content:MutableList<ManagementEntry>.() -> Unit) {
     val sectionIcon = when (label) {
         R.string.settings_group_account -> R.drawable.ic_settings
-        R.string.settings_group_school -> R.drawable.ic_home
+        R.string.settings_group_school,R.string.more_group_teaching,R.string.more_group_class_reports -> R.drawable.ic_home
         R.string.settings_group_finance -> R.drawable.ic_comms_compose
         else -> R.drawable.ic_more
     }

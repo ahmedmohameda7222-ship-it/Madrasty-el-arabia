@@ -497,7 +497,11 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                     trailingIconColor=MaterialTheme.colorScheme.onSecondaryContainer)
                 else androidx.compose.material3.ListItemDefaults.colors(),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
-                supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=2,overflow=TextOverflow.Ellipsis)}},
+                supportingContent={Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
+                    if(thread.optString("kind")=="office"&&thread.string("contactName")!=null)Text(stringResource(R.string.thread_office_context),style=MaterialTheme.typography.labelMedium)
+                    if(thread.string("latestSource")=="system")Text(stringResource(R.string.thread_system_context),style=MaterialTheme.typography.labelMedium)
+                    thread.string("latestPreview")?.let{Text(isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=2,overflow=TextOverflow.Ellipsis)}
+                }},
                 leadingContent={Box(Modifier.testTag("thread-row-avatar-$threadId")){ThreadAvatar(thread)}},
                 trailingContent={
                     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){

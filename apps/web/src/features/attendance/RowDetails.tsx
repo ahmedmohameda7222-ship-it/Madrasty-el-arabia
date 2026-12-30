@@ -21,9 +21,9 @@ const words={
 
 type RowSnapshot=ReturnType<typeof attendanceRowDetail.parse>;
 
-export function RowDetails({locale,id,sheetId,markable,changed,revision,authority,canOpen,inheritedBusy=false,dispatch}:{
+export function RowDetails({locale,id,sheetId,markable,changed,revision,authority,canOpen,inheritedBusy=false,dispatch,onOpenChange}:{
   locale:Locale;id:string;sheetId:string;markable:boolean;changed:(row:AttendanceRow)=>void;revision:number;
-  authority:boolean;canOpen:boolean;inheritedBusy?:boolean;dispatch:(run:()=>Promise<void>)=>Promise<void>;
+  authority:boolean;canOpen:boolean;inheritedBusy?:boolean;dispatch:(run:()=>Promise<void>)=>Promise<void>;onOpenChange?:(open:boolean)=>void;
 }){
   const text=words[locale],common=dictionary(locale),{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const [open,setOpen]=useState(false);
@@ -60,7 +60,7 @@ export function RowDetails({locale,id,sheetId,markable,changed,revision,authorit
 
   function close(){
     if(pin.current||pending)return;
-    setOpen(false);setReview(undefined);setPicked(undefined);setMessage(undefined);setRestoreFocus(true);
+    setOpen(false);onOpenChange?.(false);setReview(undefined);setPicked(undefined);setMessage(undefined);setRestoreFocus(true);
   }
   async function submit(status:"present"|"late",expected:number){
     if(pin.current||inheritedBusy||!live.current.current||!live.current.markable||live.current.revision!==expected)return;
@@ -84,7 +84,7 @@ export function RowDetails({locale,id,sheetId,markable,changed,revision,authorit
   }
 
   if(!open)return canOpen?<NativeButton disabled={!authority||inheritedBusy} onClick={event=>{
-    openedFrom.current=event.currentTarget;setOpen(true);
+    openedFrom.current=event.currentTarget;setOpen(true);onOpenChange?.(true);
   }}>{text.details}</NativeButton>:null;
   return <section className="attendance-row-detail auth-form">
     <h4 ref={heading} tabIndex={-1}>{text.details}</h4>

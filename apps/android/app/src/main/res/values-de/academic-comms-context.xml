@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="broadcast_open_confirmed">Mitteilung ansehen</string>
+    <string name="broadcast_delivery_separate">Die Mitteilung wird nach Bestätigung veröffentlicht. Der Zustellstatus erscheint getrennt im Verlauf.</string>
+    <string name="broadcast_history_record_not_visible">Die Mitteilung ist auf dieser Seite nicht sichtbar. Aktualisiere die Liste oder zeige weitere Einträge an.</string>
+    <string name="thread_office_context">Offizieller Kontakt</string>
+    <string name="thread_system_context">Systemnachricht</string>
+    <string name="chat_media_check_upload">Anhang wird überprüft</string>
+    <string name="chat_media_retry_check">Anhang erneut prüfen</string>
+    <string name="chat_media_upload_bytes">Anhang wird hochgeladen</string>
+    <string name="chat_media_text_fallback">Du kannst eine Textnachricht schreiben und senden.</string>
+    <string name="academic_exam_context">Prüfungstermine, Ankündigungen und veröffentlichte Ergebnisse</string>
+    <string name="academic_evaluation_context">Beurteilung eines Zeitraums: Mitarbeit, Verständnis und Vorbereitung, getrennt von Prüfungsnoten.</string>
+    <string name="academic_grades_context">Punkte für bestehende Arbeiten und Prüfungen erfassen. Null Punkte sind nicht dasselbe wie fehlende Punkte.</string>
+</resources>
