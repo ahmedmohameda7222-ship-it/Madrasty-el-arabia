@@ -12,7 +12,7 @@ import {ApiResponseError} from "@/api/client";
 import {monitorNavigation,monitorAttendanceRows,monitorDefaultYear} from "./monitor-context";
 import {
   yearSchema,schoolDateSchema,adminMonitorClass,adminMonitorDashboard,adminMonitorStudent,workQueuesSchema,adminClassOversight,
-  type Locale,type AdminMonitorDashboard,type AdminMonitorStudent,
+  type Locale,type AdminMonitorDashboard,type AdminMonitorStudent,type AdminClassOversight,
 } from "@madrasty/contracts";
 import {useTimetableRead,TimetableRead} from "@/features/school/timetable/shared";
 import styles from "./AdminClassMonitor.module.css";
@@ -131,10 +131,12 @@ function PublishedResults({locale,rows,openStudent,anchor,current}:{
  </details>;
 }
 
-function ClassDetails({locale,report,section,setSection,openStudent,attendanceDate,clearAttendanceDate,current,pupilQuery,setPupilQuery,focusClassTitle}:{
+type AttendanceFollowUp=NonNullable<AdminClassOversight["classes"][number]["attendanceFollowUp"]>;
+type DatedAttendanceState=AttendanceFollowUp|"loading"|"unavailable";
+function ClassDetails({locale,report,section,setSection,openStudent,attendanceDate,clearAttendanceDate,current,pupilQuery,setPupilQuery,focusClassTitle,datedAttendance,refreshDatedAttendance}:{
  locale:Locale;report:AdminMonitorDashboard;section:Section;setSection:(value:Section)=>void;
  openStudent:(id:string,anchor:string)=>void;attendanceDate?:string;clearAttendanceDate:()=>void;current:boolean;
- pupilQuery:string;setPupilQuery:(value:string)=>void;focusClassTitle:(heading:HTMLHeadingElement|null)=>void;
+ pupilQuery:string;setPupilQuery:(value:string)=>void;focusClassTitle:(heading:HTMLHeadingElement|null)=>void;datedAttendance:DatedAttendanceState;refreshDatedAttendance:()=>void;
 }){
  const t=copy[locale],pupilNames=new Map(report.students.map(row=>[row.studentId,row.name]));
  const shownStudents=report.students.filter(row=>[row.name,row.number].join(" ").toLocaleLowerCase(locale).includes(pupilQuery.trim().toLocaleLowerCase(locale)));
@@ -150,6 +152,17 @@ function ClassDetails({locale,report,section,setSection,openStudent,attendanceDa
  }
  const resultCount=report.exams.reduce((sum,row)=>sum+row.publishedCount,0);
  const attendance=monitorAttendanceRows(report.attendance,attendanceDate);
+ // The history API contains only approved rows. If independent snapshots
+ // disagree, ask for a new read rather than displaying a misleading pending label.
+ const datedState=attendance.length>0&&datedAttendance!=="approved"&&datedAttendance!=="loading"&&datedAttendance!=="unavailable"?"unavailable":datedAttendance;
+ const datedLabel={approved:locale==="ar"?"كشف الحضور معتمد.":"Anwesenheitsliste bestätigt.",
+  awaiting_approval:locale==="ar"?"كشف الحضور بانتظار الاعتماد. لا تظهر بيانات الطلاب قبل الاعتماد.":"Anwesenheitsfreigabe ausstehend. Angaben einzelner Schüler werden erst nach Bestätigung angezeigt.",
+  not_started:locale==="ar"?"لم يُفتح كشف الحضور لهذا اليوم.":"Für diesen Tag wurde keine Anwesenheitsliste geöffnet.",
+  calendar_closed:locale==="ar"?"اليوم مغلق وفق التقويم.":"Kein Unterrichtstag laut Kalender.",
+  future:locale==="ar"?"موعد مستقبلي.":"Zukünftiger Termin.",
+  not_available:locale==="ar"?"حالة كشف الحضور غير متاحة للتحقق.":"Status der Anwesenheitsliste nicht zur Prüfung verfügbar.",
+  loading:locale==="ar"?"جارٍ التحقق من حالة كشف الحضور.":"Status der Anwesenheitsliste wird geprüft.",
+  unavailable:locale==="ar"?"تعذّر التحقق من الحالة الحالية لكشف الحضور.":"Der aktuelle Status der Anwesenheitsliste konnte nicht bestätigt werden."}[datedState];
  return <>
   <header className={styles.header}>
    <h1 id="monitor-class-dashboard" ref={focusClassTitle} tabIndex={-1}>{t.dashboard}</h1>
@@ -192,7 +205,12 @@ function ClassDetails({locale,report,section,setSection,openStudent,attendanceDa
    {section==="attendance"&&<>
     <p className={styles.muted}>{t.attendanceHelp}</p>
     {attendanceDate&&<div className={styles.toolbar}><p>{t.date}: <bdi>{dateLabel(attendanceDate,locale)}</bdi></p><button className={styles.back} type="button" onClick={clearAttendanceDate}>{t.allDates}</button></div>}
-    {attendance.length===0?<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!attendanceDate,message:t.noAttendance}}/>:<div className={styles.list}>
+    {attendanceDate&&<div className={styles.attendanceSummary} data-attendance-follow-up={datedState}>
+     <p role="status">{datedLabel}</p>
+     {datedState==="approved"&&!attendance.length&&<p>{locale==="ar"?"لا توجد بيانات حضور منشورة للطلاب في هذا التاريخ.":"Für dieses Datum sind keine veröffentlichten Anwesenheitseinträge vorhanden."}</p>}
+     <NativeButton disabled={datedState==="loading"} onClick={refreshDatedAttendance}>{locale==="ar"?"تحديث حالة الحضور":"Anwesenheitsstatus aktualisieren"}</NativeButton>
+    </div>}
+    {attendance.length===0?(attendanceDate?null:<AsyncSurface locale={locale} state={{kind:"empty",message:t.noAttendance}}/>):<div className={styles.list}>
       {attendance.map((row,index)=><Topic key={row.studentId+"-"+row.date+"-"+index}
        title={pupilNames.get(row.studentId)??t.name} meta={dateLabel(row.date,locale)}>
        <span className={styles.status}>{labelStatus(row.status,t)}</span>
@@ -366,6 +384,28 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
  const classIsCurrent=!!classReport&&!classRead.pending&&!classRead.value?.error&&
   (classReport as AdminMonitorDashboard&{monitorClassRevision?:number}).monitorClassRevision===monitorClassRevision;
  const classScope=actorKey+JSON.stringify([classId,classReport?.classroom.yearId??yearId]);
+ const classAttendanceScope=JSON.stringify([actorKey,classId,attendanceDate,yearId,monitorClassRevision]);
+ const loadClassAttendance=useCallback<NonNullable<Parameters<typeof useTimetableRead<AdminClassOversight>>[3]>>(async(path,read)=>{
+  const {data}=await read(path);
+  if(data.date!==attendanceDate||new Set(data.classes.map(row=>row.classId)).size!==data.classes.length)
+   throw new ApiResponseError(404,"not_found","error.unavailable");
+  return {...data,classAttendanceScope};
+ },[attendanceDate,classAttendanceScope]);
+ const classAttendanceRead=useTimetableRead(persona==="admin"&&classId&&!studentId&&attendanceDate&&section==="attendance"
+  ?`/school/oversight?date=${encodeURIComponent(attendanceDate)}`:null,adminClassOversight,monitorClassRevision,loadClassAttendance,true);
+ const classAttendanceData=classAttendanceRead.value?.data;
+ const classAttendanceCurrent=!!classAttendanceData&&!classAttendanceRead.pending&&!classAttendanceRead.value?.error&&
+  classAttendanceRead.value?.readRevision===monitorClassRevision&&classAttendanceData.date===attendanceDate&&
+  (classAttendanceData as AdminClassOversight&{classAttendanceScope?:string}).classAttendanceScope===classAttendanceScope;
+ const classAttendanceRow=classAttendanceCurrent?classAttendanceData.classes.find(row=>row.classId===classId):undefined;
+ function resolveDatedAttendance(report:AdminMonitorDashboard):DatedAttendanceState{
+  if(classIsCurrent&&classAttendanceCurrent){
+   return classAttendanceRow&&classAttendanceRow.yearId===report.classroom.yearId&&report.classroom.classId===classId
+     ?classAttendanceRow.attendanceFollowUp??"unavailable":"unavailable";
+  }
+  return classAttendanceRead.value?.error||classRead.value?.error?"unavailable":"loading";
+ }
+ function refreshDatedAttendance(){setMonitorClassRevision(revision=>revision+1);}
  const pupilQuery=pupilSearch?.scope===classScope?pupilSearch.query:"";
  const classOffline=!!classRead.value?.error&&!classReport&&typeof navigator!=="undefined"&&!navigator.onLine;
  const loadStudent=useCallback<NonNullable<Parameters<typeof useTimetableRead<AdminMonitorStudent>>[3]>>(async(path,read)=>{
@@ -592,6 +632,7 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
     <TimetableRead locale={locale} result={classRead} shape="detail" showRefresh>{report=>
      <ClassDetails key={report.classroom.classId} locale={locale} report={report} section={section} setSection={changeMonitorSection}
       attendanceDate={attendanceDate} clearAttendanceDate={clearAttendanceDate} current={classIsCurrent}
+      datedAttendance={resolveDatedAttendance(report)} refreshDatedAttendance={refreshDatedAttendance}
       pupilQuery={pupilQuery} setPupilQuery={query=>setPupilSearch({scope:classScope,query})} focusClassTitle={focusClassTitle}
       openStudent={openMonitorStudent}/>}</TimetableRead>}
   </>}
