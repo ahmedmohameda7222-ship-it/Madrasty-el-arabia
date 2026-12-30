@@ -604,7 +604,7 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
     }
     entry?.let { (record, operation) -> key(record.getString("id"), operation) {
         val origin="$operation:${record.getString("id")}"
-        TransferForm(classes.filter { it.getString("id") != id }, locale, operation == "transfer",
+        TransferForm(model,record,classes.filter { it.getString("id") != id }, locale, operation == "transfer",
             studentName=rows?.optJSONArray("rows")?.objects()?.firstOrNull{it.getJSONObject("enrollment").optString("id")==record.optString("id")}?.optString("displayName").orEmpty(),
             sourceClass=classLabel(current,locale),
             close = { interaction.request { entry = null;interaction.restoreFocus=origin } }) { payload ->
@@ -648,7 +648,7 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
 }
 
 @Composable
-private fun TransferForm(classes: List<JSONObject>, locale: String, transfer: Boolean, studentName:String, sourceClass:String,
+private fun TransferForm(model:IdentityViewModel,source:JSONObject,classes: List<JSONObject>, locale: String, transfer: Boolean, studentName:String, sourceClass:String,
     close: () -> Unit, submit: suspend (JSONObject) -> Unit,
 ) {
     var date by remember { mutableStateOf("") }
@@ -668,6 +668,8 @@ private fun TransferForm(classes: List<JSONObject>, locale: String, transfer: Bo
         val id = item.getString("id")
         PolishRow(title=classLabel(item,locale)+(if(!item.isNull("capacity"))" · "+(if(locale=="ar")"السعة" else "Kapazität")+": "+isolate(item.optInt("capacity").toString()) else ""),selected=to == id,modifier=EnrollmentFocus("transfer-class:$id"),enabled=!interaction.pending){if(!interaction.pending){to = id;if(serverField=="toClassId")serverField=null}}
     }
+    if(transfer&&dateOk(date)&&date>=source.getString("effectiveFrom")&&date<source.getString("effectiveUntil"))
+        classes.firstOrNull{it.optString("id")==to}?.let{TransferSeatStatus(model,it,date,locale)}
     if(transfer&&dateOk(date)&&reason.trim().isNotEmpty())classes.firstOrNull{it.optString("id")==to}?.let{destination->
         Text((if(locale=="ar")"راجع النقل قبل الحفظ: " else "Wechsel vor dem Speichern prüfen: ")+isolate(sourceClass)+" → "+isolate(classLabel(destination,locale))+" · "+isolate(date),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
     }
@@ -681,6 +683,40 @@ private fun TransferForm(classes: List<JSONObject>, locale: String, transfer: Bo
     }
     SchoolButton(stringResource(R.string.close),close,modifier=EnrollmentFocus("transfer-close"),enabled=!interaction.pending)
     } }
+}
+
+@Composable
+private fun TransferSeatStatus(model:IdentityViewModel,target:JSONObject,date:String,locale:String){
+    val actor=model.session?.actor?:return
+    if(actor.persona!=de.madrasty.app.ui.Persona.Admin)return
+    val classId=target.getString("id")
+    val yearId=target.getString("yearId")
+    var retry by remember(actor,classId,yearId,date){mutableStateOf(0)}
+    var seats by remember(actor,classId,yearId,date,retry){mutableStateOf<TransferDateSeats?>(null)}
+    var failed by remember(actor,classId,yearId,date,retry){mutableStateOf(false)}
+    LaunchedEffect(actor,classId,yearId,date,retry){
+        try{
+            val result=countTransferDateSeats(classId,yearId,date){cursor->
+                check(model.session?.actor==actor)
+                val route="/school/classes/$classId/roster?date=${Uri.encode(date)}&limit=$transferSeatPageLimit"+(cursor?.let{"&cursor=${Uri.encode(it)}"}?:"")
+                decodeData(model.schoolRequest(route)){it as JSONObject}
+            }
+            if(model.session?.actor==actor)seats=result
+        }catch(error:CancellationException){throw error}
+        catch(_:Exception){if(model.session?.actor==actor)failed=true}
+    }
+    val ar=locale=="ar"
+    val result=seats
+    Text(when{
+        failed->if(ar)"تعذّر تأكيد عدد المقاعد." else "Platzanzahl nicht bestätigt."
+        result==null->if(ar)"جارٍ التحقق من المقاعد…" else "Plätze werden geprüft…"
+        result.capacity==null->if(ar)"لا يوجد حد سعة محدد للفصل." else "Für diese Klasse ist keine Kapazität festgelegt."
+        else->(if(ar)"المقاعد المتاحة في " else "Freie Plätze am ")+isolate(date)+": "+isolate(result.available.toString())+
+            (if(ar)" من " else " von ")+isolate(result.capacity.toString())+"."
+    },Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    if(failed)SchoolButton(stringResource(R.string.retry),onClick={retry++})
+    if(result!=null)Text(if(ar)"هذه قراءة للتاريخ المحدد فقط. يُتحقق من السعة طوال فترة النقل عند الحفظ." else
+        "Diese Angabe gilt nur für das gewählte Datum. Beim Speichern wird die Kapazität für den gesamten Zeitraum geprüft.",style=MaterialTheme.typography.bodySmall)
 }
 
 @Composable
