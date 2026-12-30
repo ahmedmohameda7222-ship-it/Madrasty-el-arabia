@@ -41,9 +41,7 @@ class NativePayerScopeClipboardTest {
     private fun capture(stage:String){
         compose.waitForIdle()
         instrumentation.waitForIdleSync()
-        val root=instrumentation.uiAutomation.rootInActiveWindow
-        assertEquals(context.packageName,root?.packageName?.toString())
-        val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val bitmap=captureStableAppOwnedRaster(instrumentation,context.packageName,stage)
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.Downloads.DISPLAY_NAME,"guardian-w07-payer-$stage.png")
