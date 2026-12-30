@@ -1,4 +1,4 @@
-name: Owner audit isolated contract/API fixture checkpoint
+name: Owner audit isolated fixture checkpoint
 on:
   push:
     branches: [qa/madrasty-owner-audit-fixture-20261230]
@@ -6,24 +6,32 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: owner-audit-contract-fixture-${{ github.sha }}
+  group: owner-audit-fixture-${{ github.sha }}
   cancel-in-progress: false
 jobs:
-  contract-fixtures:
+  browser:
     if: github.repository == 'ahmedmohameda7222-ship-it/Madrasty-el-arabia' && github.ref == 'refs/heads/qa/madrasty-owner-audit-fixture-20261230'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            adapter: android
+          - browser: webkit
+            adapter: ios
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '80237da90a49cebbc0a4b48618b6ebb0e9cb9538'
+          ref: '4bc5cc536c434da7cc609b04a762b10370852405'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "80237da90a49cebbc0a4b48618b6ebb0e9cb9538"
-          test "$(git rev-parse HEAD^{tree})" = "47284170b16b8c8ec22daa4e73883b7891c75041"
+          test "$(git rev-parse HEAD)" = "4bc5cc536c434da7cc609b04a762b10370852405"
+          test "$(git rev-parse HEAD^{tree})" = "0d41d8c34e1374f71c643043c72897cbbff2276c"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -39,7 +47,18 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - name: Real isolated W13 and W20 API fixtures
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+      - name: Run real synthetic authenticated candidate workflows
+        env:
+          QA_V3_PROFILE_CONFIRMATION_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_FAMILY_GROUP_CLEAR_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_HOMEWORK_CREATE_RETRY_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_EDITOR_WEB_PROFILE: ${{ matrix.adapter }}
+          QA_V3_MIC_PERMISSION_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_FAMILY_WIZARD_RESUME_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_IMPORT_MAPPING_EDIT_ADAPTER: ${{ matrix.adapter }}
+          QA_V3_GRADE_INDIVIDUAL_RETRY_ADAPTER: ${{ matrix.adapter }}
         shell: bash
         run: |
           set -euo pipefail
@@ -48,10 +67,21 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/school/imports.test.ts qa/academics/admin-class-monitoring.test.ts | tee "$RUNNER_TEMP/owner-audit/api-results.txt"
+          export PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/owner-audit/results.json"
+          set +e
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --output "$RUNNER_TEMP/owner-audit/screens" ui-family-group-search-clear.spec.ts ui-guardian-native-home.spec.ts ui-profile-confirmation-priority.spec.ts ui-teacher-attendance-polish.spec.ts ui-homework-create-held-retry.spec.ts ui-invoice-preview-edit.spec.ts ui-owner-audit-navigation.spec.ts ui-desktop-layout.spec.ts ui-more-disclosure.spec.ts ui-browser-microphone-denial.spec.ts ui-family-import-mapping-edit.spec.ts ui-grade-individual-save-retry.spec.ts
+          first=$?
+          export PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/owner-audit/finance-context-results.json"
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --output "$RUNNER_TEMP/owner-audit/finance-screens" ui-finance-populated.spec.ts --grep='W29 cashbook month survives'
+          second=$?
+          test "$first" -eq 0 && test "$second" -eq 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-contract-api
-          path: ${{ runner.temp }}/owner-audit
+          name: owner-audit-fixture-${{ matrix.browser }}
+          path: |
+            ${{ runner.temp }}/owner-audit
+            qa-artifacts/ui-after
+            qa-artifacts/ui-manifests
+          if-no-files-found: warn
           retention-days: 7
