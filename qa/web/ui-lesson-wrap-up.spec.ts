@@ -25,12 +25,20 @@ test("Teacher's actual lesson summary retains verified parts when homework read 
     {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
     {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
   ]);
-  let writes=0,failHomework=false;
+  let writes=0,failHomework=false,failedHomeworkReads=0,successfulHomeworkReads=0;
+ const homeworkPath=(url:string,method:string)=>{
+  const parsed=new URL(url);
+  return parsed.origin===localOrigin&&method==="GET"&&parsed.pathname==="/api/v1/academics/homework"&&parsed.searchParams.get("offeringId")===id;
+ };
   await page.route("**/api/v1/**",async route=>{
     const url=new URL(route.request().url()),method=route.request().method();
     if(method!=="GET"&&/^\/api\/v1\/(academics|attendance)\//.test(url.pathname))writes++;
-    if(failHomework&&method==="GET"&&url.pathname==="/api/v1/academics/homework"&&url.searchParams.get("offeringId")===id){
-      return route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:{code:"unavailable",messageKey:"error.unavailable"}})});
+    if(homeworkPath(route.request().url(),method)){
+      if(failHomework){
+        failedHomeworkReads++;
+        return route.fulfill({status:503,contentType:"application/json",headers:{"Cache-Control":"no-store"},body:JSON.stringify({error:{code:"unavailable",messageKey:"error.unavailable"}})});
+      }
+      successfulHomeworkReads++;
     }
     await route.continue();
   });
@@ -40,7 +48,12 @@ test("Teacher's actual lesson summary retains verified parts when homework read 
   await selector.selectOption(id);
   const hub=page.locator("[data-lesson-wrap-up]");
   await hub.getByRole("button",{name:"Unterricht nachbereiten",exact:true}).click();
-  await hub.getByLabel("Datum der Einträge").fill(clock.day);
+  const date=hub.getByLabel("Datum der Einträge");
+  // Select the real official date if needed, but a same-value fill is not
+  // relied on to emit an input/change event (notably on WebKit).
+  await expect(date).toBeVisible();
+  if(await date.inputValue()!==clock.day)await date.fill(clock.day);
+  await expect(date).toHaveValue(clock.day);
   const log=hub.getByRole("region",{name:"Unterrichtsdokumentation"}),activities=hub.getByRole("region",{name:"Aktivitäten"}),homework=hub.getByRole("region",{name:"Hausaufgaben"});
   await expect(log.getByText("Vorschau der für Familien sichtbaren Angaben",{exact:false})).toBeVisible({timeout:25_000});
   await expect(activities.getByText(title+" activity")).toBeVisible();
@@ -48,14 +61,27 @@ test("Teacher's actual lesson summary retains verified parts when homework read 
   await expect(log.getByText(note,{exact:true})).toBeHidden();
   await log.getByText("Lehrkraftnotizen (schulintern)",{exact:true}).click();
   await expect(log.getByText(note,{exact:true})).toBeVisible();
+  expect(successfulHomeworkReads).toBeGreaterThan(0);
   failHomework=true;
+  const before=await hub.getAttribute("data-lesson-wrap-version");
+  expect(before).not.toBeNull();
+  const rejected=page.waitForResponse(response=>homeworkPath(response.url(),response.request().method())&&response.status()===503,{timeout:25_000});
   await hub.getByRole("button",{name:"Übersicht aktualisieren"}).click();
+  await expect(hub).not.toHaveAttribute("data-lesson-wrap-version",before!);
+  await expect(date).toHaveValue(clock.day);
+  await rejected;
+  expect(failedHomeworkReads).toBeGreaterThan(0);
   await expect(homework.getByText("Dieser Teil kann derzeit nicht bestätigt werden.")).toBeVisible({timeout:25_000});
   await expect(activities.getByText(title+" activity")).toBeVisible();
   await expect(log.getByText("Vorschau der für Familien sichtbaren Angaben",{exact:false})).toBeVisible();
   expect(writes).toBe(0);
   failHomework=false;
+  const successfulBefore=successfulHomeworkReads;
+  const recovered=page.waitForResponse(response=>homeworkPath(response.url(),response.request().method())&&response.status()===200,{timeout:25_000});
   await homework.getByRole("button",{name:"Erneut versuchen"}).click();
+  await recovered;
+  expect(successfulHomeworkReads).toBeGreaterThan(successfulBefore);
+  await expect(date).toHaveValue(clock.day);
   await expect(homework.getByText(title+" homework")).toBeVisible();
  }finally{await school.close();}
 });
