@@ -131,12 +131,25 @@ class NativeScheduleReportOwnerTest {
             else {
                 // The hero and lower timetable CTA share the label. Prove the
                 // upper action follows the actual hero heading, then touch it.
-                shown(heading)
+                val heroHeading=shown(heading)
                 val timetableButtons=compose.onAllNodes(text(action) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button))
                 timetableButtons.assertCountEquals(2)
-                val bounds=timetableButtons.fetchSemanticsNodes().map{it.boundsInRoot.top}
-                assertTrue(bounds[0]<bounds[1]);val top=timetableButtons[0]
-                if(!top.isDisplayed())top.performScrollTo();top.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                val top=timetableButtons[0]
+                if(!top.isDisplayed())top.performScrollTo()
+                top.assertIsDisplayed().assertIsEnabled()
+                heroHeading.assertIsDisplayed()
+                val heroBounds=heroHeading.fetchSemanticsNode().boundsInWindow
+                val actionBounds=top.fetchSemanticsNode().boundsInWindow
+                assertFalse(heroBounds.isEmpty);assertFalse(actionBounds.isEmpty)
+                assertTrue(heroBounds.bottom<=actionBounds.top)
+                // Off-screen controls can have clipped/empty bounds in Compose.
+                // Only compare actual visible geometry, never an invisible CTA.
+                val lower=timetableButtons[1]
+                if(lower.isDisplayed()){
+                    val lowerBounds=lower.fetchSemanticsNode().boundsInWindow
+                    assertFalse(lowerBounds.isEmpty);assertTrue(actionBounds.bottom<=lowerBounds.top)
+                }
+                top.performTouchInput{click()}
                 compose.waitUntil(25_000){nav.value.page is WorkspacePage.Timetable}
                 androidx.test.espresso.Espresso.pressBack()
                 compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Home}
