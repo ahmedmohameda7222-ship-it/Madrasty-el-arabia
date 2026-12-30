@@ -63,7 +63,8 @@ class NativeSavedImportResumeTest {
         val key=item.getString("key").also{check(it.matches(Regex("[a-f0-9-]{36}")))}
         val job="/school/family-imports/$id"
         val outputName="qa-native-w13-$key.csv"
-        val outputPath="/sdcard/Download/$outputName"
+        val downloadsPath=Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
+        val outputPath="$downloadsPath/$outputName"
         val store=ViewModelStore()
         val nav=SchoolNavigation()
         lateinit var model:IdentityViewModel
@@ -87,10 +88,31 @@ class NativeSavedImportResumeTest {
             try{authority("$job/receipt");fail("A diagnostic export must not commit an import")}
             catch(problem:de.madrasty.app.identity.HttpFailure){assertEquals(409,problem.status)}
         }
-        fun readExactOutput():String{
-            // This method is confined to the synthetic native QA package and
-            // the unique fixture-owned SAF destination; no filesystem scan.
-            return android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("cat '$outputPath'")).bufferedReader(Charsets.UTF_8).use{it.readText()}
+        fun shellBytes(command:String):ByteArray=
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use{it.readBytes()}
+        fun exactFile(path:String,nonempty:Boolean=false)=shellBytes(
+            "if [ "+(if(nonempty)"-s" else "-f")+" '$path' ]; then printf present; fi"
+        ).toString(Charsets.UTF_8)=="present"
+        fun sha256(bytes:ByteArray)=java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){byte->"%02x".format(byte.toInt() and 0xff)}
+        fun readExactOutput(expected:ByteArray):ByteArray{
+            // Bounded wait for the real, exact synthetic Downloads file; do not
+            // list a directory, select an alternate path or normalize the data.
+            val deadline=android.os.SystemClock.elapsedRealtime()+5_000
+            while(!exactFile(outputPath,true)&&android.os.SystemClock.elapsedRealtime()<deadline)android.os.SystemClock.sleep(150)
+            val present=exactFile(outputPath)
+            if(!present){
+                android.util.Log.e("MadrastyNativeQA","Native W13 exact-output present=false extraCsv="+exactFile("$outputPath.csv")+
+                    " noExtension="+exactFile(outputPath.removeSuffix(".csv"))+" defaultPresent="+exactFile("$downloadsPath/import-diagnostics.csv"))
+            }
+            assertTrue("Actual SAF save must materialize the exact chosen Downloads file",present)
+            val bytes=shellBytes("cat '$outputPath'")
+            if(!bytes.contentEquals(expected)){
+                val observed=bytes.toString(Charsets.UTF_8)
+                android.util.Log.e("MadrastyNativeQA","Native W13 exact-output present=true length="+bytes.size+" expectedLength="+expected.size+
+                    " sha256="+sha256(bytes)+" expectedSha256="+sha256(expected)+" crlf="+Regex("\\r\\n").findAll(observed).count()+
+                    " lf="+observed.count{it=='\n'}+" header="+observed.startsWith("Row,Reason,Field"))
+            }
+            return bytes
         }
         fun systemNodes():List<android.view.accessibility.AccessibilityNodeInfo>{
             val root=instrumentation.uiAutomation.rootInActiveWindow?:return emptyList()
@@ -181,8 +203,10 @@ class NativeSavedImportResumeTest {
             tap(click("Fehlerbericht herunterladen"))
             // Exercise the real Android Storage Access Framework chooser.
             // No mocked activity result and no direct call to export helper.
+            fun fileNameEditor(node:android.view.accessibility.AccessibilityNodeInfo)=
+                node.className.toString()=="android.widget.EditText"&&node.isEditable
             fun fileNameNode(node:android.view.accessibility.AccessibilityNodeInfo)=
-                node.className.toString()=="android.widget.EditText"&&node.isEditable&&node.text?.toString()?.contains("import-diagnostics")==true
+                fileNameEditor(node)&&node.text?.toString()?.contains("import-diagnostics")==true
             fun rootsNode(node:android.view.accessibility.AccessibilityNodeInfo):Boolean{
                 val desc=node.contentDescription?.toString()?.lowercase().orEmpty()
                 return node.isClickable&&(desc in setOf("show roots","open navigation drawer","navigation öffnen","wurzeln anzeigen","إظهار الجذور")||
@@ -200,13 +224,16 @@ class NativeSavedImportResumeTest {
             val name=systemFind("document filename",::fileNameNode)
             val args=android.os.Bundle().apply{putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,outputName)}
             assertTrue(name.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,args))
+            systemFind("exact renamed document filename"){node->fileNameEditor(node)&&node.text?.toString()==outputName}
             val save=systemFind("Save document"){node->node.isEnabled&&
                 node.text?.toString()?.trim()?.lowercase() in setOf("save","speichern","حفظ")}
             systemClick(save)
             shown(label("Fehlerbericht gespeichert"))
             val expected="Row,Reason,Field\r\n2,formula,childKey\r\n2,invalid_value,childName"
-            val text=readExactOutput()
-            assertEquals(expected,text)
+            val expectedBytes=expected.toByteArray(Charsets.UTF_8)
+            val bytes=readExactOutput(expectedBytes)
+            assertArrayEquals(expectedBytes,bytes)
+            val text=bytes.toString(Charsets.UTF_8)
             for(field in listOf("formula","guardianName","guardianKey","contact","key"))assertFalse(text.contains(item.getString(field)))
             assertEquals(before.toString(),authority("$job/status").getJSONObject("data").toString())
             assertEquals(preview.toString(),authority("$job/preview").getJSONObject("data").toString())
