@@ -66,6 +66,7 @@ export const optionalNativeJourneys=Object.freeze({
   calendarCivilDate:"uiT1004NativeCalendarCivilDateKeepsLeapAndYearAcrossLocale",
   timetableDayReturn:"uiT1006NativeTimetableReturnsFromActualLessonEditor",
   ownerTeacherHome:"w02ActualTeacherHomeCurrentLessonAndScopedActions",
+  ownerLessonSummary:"w11NativeLessonSummaryFamilyAndAttendance",
   ownerScheduleAttendance:"w24AuthorizedLessonOpensClassDayAndEventStaysEvent",
   ownerReportPeriod:"w26ActualReportCurrentRangeAndPublishedZero",
   ownerReportManualRetry:"w26ActualReportManualRangeFailureRetry",
@@ -117,6 +118,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.calendarCivilDate]:10,
   [optionalNativeJourneys.timetableDayReturn]:8,
   [optionalNativeJourneys.ownerTeacherHome]:3,
+  [optionalNativeJourneys.ownerLessonSummary]:2,
   [optionalNativeJourneys.ownerScheduleAttendance]:2,
   [optionalNativeJourneys.ownerReportPeriod]:2,
   [optionalNativeJourneys.ownerReportManualRetry]:3,
@@ -234,6 +236,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.accountSignOutPriority)return "de.madrasty.app.qa.NativeAccountSignOutPriorityTest";
   if(name===optionalNativeJourneys.calendarCivilDate)return "de.madrasty.app.qa.NativeCalendarCivilDateTest";
   if([optionalNativeJourneys.ownerTeacherHome,optionalNativeJourneys.ownerScheduleAttendance,optionalNativeJourneys.ownerReportPeriod,optionalNativeJourneys.ownerReportManualRetry].includes(name))return "de.madrasty.app.qa.NativeScheduleReportOwnerTest";
+  if(name===optionalNativeJourneys.ownerLessonSummary)return "de.madrasty.app.qa.NativeLessonSummaryOwnerTest";
   if(name===optionalNativeJourneys.ownerMonthlyBatch)return "de.madrasty.app.qa.NativeMonthlyBatchOwnerTest";
   if(name===optionalNativeJourneys.timetableDayReturn)return "de.madrasty.app.qa.NativeTimetableDayReturnTest";
   if([optionalNativeJourneys.dirtyProfileTheme,optionalNativeJourneys.explicitProfileTheme].includes(name))return "de.madrasty.app.qa.NativeThemeContinuityTest";

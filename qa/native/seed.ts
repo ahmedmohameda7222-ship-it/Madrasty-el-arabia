@@ -15,6 +15,7 @@ import {headerNoticeCountFixture} from "../fixtures/header-notice-count";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {w02TeacherHome} from "../fixtures/w02-teacher-home";
+import {w11LessonSummary} from "../fixtures/w11-lesson-summary";
 import {monthlyBatchFourStatuses} from "../fixtures/monthly-batch-four-statuses";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
@@ -167,6 +168,11 @@ try{
     const {acceptance:teacherHomeAcceptance}=await w02TeacherHome(school,admin,await setUpCalendar(school,admin),true);
     await writeFile(output,JSON.stringify({emails:{...emails,substitute:fixtureEmail(school.run,"substitute")},password:school.password,ids,teacherHomeAcceptance}),{flag:"wx",mode:0o600});
     console.log("W02 signed contiguous all-day schedule, explicit overlap refusal, current authority and exact delegated expiry verified.");return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="w11NativeLessonSummaryFamilyAndAttendance"){
+    const {acceptance:lessonSummaryAcceptance}=await w11LessonSummary(school,await setUpCalendar(school,admin));
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,lessonSummaryAcceptance}),{flag:"wx",mode:0o600});
+    console.log("W11 signed independent teaching, homework, activity and approved attendance with exact family/private projection verified.");return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
   if(process.env.QA_NATIVE_JOURNEY==="nativeAdminDashboardQuickActionsFirstViewport"){

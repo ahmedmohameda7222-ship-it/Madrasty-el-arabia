@@ -1110,7 +1110,12 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Exams -> ExamScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.Evaluations -> EvaluationScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.AcademicWork -> TeachingActivityScreen(model,session.actor.persona,page.child,page.activity,state::back,
-            openHomework={state.open(WorkspacePage.Homework(offering=it,create=true))})
+            openHomework={state.open(WorkspacePage.Homework(offering=it,create=true))},
+            openLessonAttendance=if(rights.persona==Persona.Teacher)({classId,date->
+                if(state.page==page&&model.session?.actor==session.actor){
+                    state.switchRoot(SchoolTab.Attendance);state.attendanceClass=classId;state.attendanceDate=date
+                }
+            })else null)
         is WorkspacePage.Report -> AcademicReportScreen(model,session.actor.persona,page.pupil,state::openReportSource,state::back,page.yearId){child,year->state.replace(WorkspacePage.Report(child,year))}
         is WorkspacePage.Curriculum -> CurriculumScreen(model,session.actor.persona,page.child,page.lesson,state::back)
         is WorkspacePage.Homework -> HomeworkScreen(model,session.actor.persona,page.child,page.work,
