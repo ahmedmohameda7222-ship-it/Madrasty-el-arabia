@@ -194,10 +194,25 @@ export function Families({locale,access,invitationExit}:{locale:Locale;access:Fa
  const list=(next:Mode,legacyView=false)=>go({view:next==="students"?"students":legacyView?"legacy":"guardians"});
  const openGroup=(id:string,beforeNavigate?:()=>void)=>go({view:"guardians",family:id,familyAction:action==="student"?"child":action},false,beforeNavigate);
  const openPerson=(kind:Mode,id:string,replace=false,beforeNavigate?:()=>void)=>go({view:kind,guardian:kind==="guardians"?id:undefined,student:kind==="students"?id:undefined,forStudent:kind==="guardians"?forStudent:undefined,fromFamily:group??fromFamily,returnStudent:kind==="guardians"&&id===guardian?returnStudent:undefined},replace,beforeNavigate);
- const back=()=>go(group&&!target&&returnStudent?{view:"students",student:returnStudent,fromFamily}
-   : mode==="guardians"&&forStudent&&!(guardian&&returnStudent)
-   ? guardian?{view:"guardians",forStudent,fromFamily}:{view:"students",student:forStudent,fromFamily}
-   : directoryBackTarget({mode,legacy,guardian,group,fromFamily,returnStudent}));
+ const back=()=>{
+   const destination:Record<string,string|undefined>=group&&!target&&returnStudent?{view:"students",student:returnStudent,fromFamily}
+     : mode==="guardians"&&forStudent&&!(guardian&&returnStudent)
+     ? guardian?{view:"guardians",forStudent,fromFamily}:{view:"students",student:forStudent,fromFamily}
+     : directoryBackTarget({mode,legacy,guardian,group,fromFamily,returnStudent});
+   go(destination,false,()=>{
+     // A full route hop (e.g. Schülerakte and browser Back) remounts this
+     // workspace, so its original browse ref may be gone. Reconstruct only
+     // the validated current student identity and current URL filter scope.
+     // The picker restores preview/focus ONLY after a new authorized list
+     // confirms that exact row; no profile data or cross-account state is kept.
+     if(mode==="students"&&target&&destination.view==="students"&&!destination.student){
+       const path=directoryReadPath("students",readDirectorySearch(search,"students"),studentStateParam(search.get("studentState")),studentClassParam(search.get("studentClass")),false);
+       const scope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,path]);
+       if(studentBrowse.current?.scope!==scope||studentBrowse.current?.opener!==target)
+         studentBrowse.current={scope,opener:target,scroll:0,pages:1};
+     }
+   });
+ }
  const returnThread=search.get("from")==="contact"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search.get("thread")??"")?search.get("thread"):null;
  const cancelRecord=()=>returnThread?exitDirectoryTask(()=>router.push(`/${locale}/school/messages?thread=${returnThread}`)):back();
  const relationshipHref=(studentId:string,guardianId:string,linkId:string)=>`/${locale}/school/students?${guardianRelationshipDestination(new URLSearchParams(search.toString()),studentId,guardianId,linkId,fromFamily)}`;
@@ -257,6 +272,8 @@ export function Families({locale,access,invitationExit}:{locale:Locale;access:Fa
 }
 const studentStateParam=(raw:string|null)=>raw==="active"||raw==="inactive"?raw:"";
 const studentClassParam=(raw:string|null)=>raw==="none"?raw:recordId.safeParse(raw).data??"";
+const directoryReadPath=(mode:Mode,filter:string,stateFilter:string,classFilter:string,ungrouped:boolean)=>
+ `/school/${mode}?sort=name&query=${encodeURIComponent(filter)}${mode==="students"&&stateFilter?"&state="+encodeURIComponent(stateFilter):""}${mode==="students"&&classFilter?"&classId="+encodeURIComponent(classFilter):""}${ungrouped?"&ungrouped=true":""}` as const;
 type PickerItem=Student|Guardian;
 type PickerRead={scope:string;rows?:PickerItem[];next?:string;error?:unknown;forbidden?:boolean};
 const accessRefused=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
@@ -277,7 +294,7 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
  const pageFlight=useRef<AbortController|null>(null),filterOpener=useRef<HTMLButtonElement>(null),filterFocus=useRef<HTMLSelectElement>(null);
  const editFilterFocus=useRef(false),listAnchor=useRef<HTMLDivElement>(null),confirmed=useRef<{scope:string;at:string;pages:number}|undefined>(undefined);
  const classes=useRead(mode==="students"&&showFilters?"/school/classes?limit=100":null,classList);
- const path=`/school/${mode}?sort=name&query=${encodeURIComponent(filter)}${mode==="students"&&stateFilter?"&state="+encodeURIComponent(stateFilter):""}${mode==="students"&&classFilter?"&classId="+encodeURIComponent(classFilter):""}${ungrouped?"&ungrouped=true":""}` as const;
+ const path=directoryReadPath(mode,filter,stateFilter,classFilter,ungrouped);
  const actorPathScope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,path]);
  const scope=pickerContext?JSON.stringify([actorPathScope,pickerContext]):actorPathScope;
  const visible=state?.scope===scope?state:undefined;

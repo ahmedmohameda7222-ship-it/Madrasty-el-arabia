@@ -1078,16 +1078,58 @@ private fun GuardianInvitationStatus(model:IdentityViewModel,record:JSONObject,r
     val actor=model.session?.actor
     val guardian=record.getString("id")
     var retry by remember(actor,guardian){mutableStateOf(0)}
-    var rows by remember(actor,guardian,record.optInt("revision"),retry){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading(SkeletonShape.List))}
+    var confirmedAt by remember(actor,guardian,record.optInt("revision")){mutableStateOf<String?>(null)}
+    var rows by remember(actor,guardian,record.optInt("revision")){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading(SkeletonShape.List))}
+    fun validateInvitation(invite:JSONObject){
+        check(invite.optString("recipientId")==guardian&&invite.optString("kind")=="guardian")
+        val id=invite.getString("id")
+        check(java.util.UUID.fromString(id).toString()==id&&invite.getInt("revision")>=1&&invite.getInt("generation")>=1)
+        check(invite.getString("validity") in setOf("pending","expired","replaced","revoked","activated"))
+        check(invite.getString("delivery") in setOf("ready","queued","sent","bounced"))
+    }
     LaunchedEffect(actor,guardian,record.optInt("revision"),retry){
+        val previous=(rows as? AsyncState.WithContent<List<JSONObject>>)?.content
+        val lastAt=confirmedAt
+        rows=if(previous!=null&&lastAt!=null)AsyncState.Refreshing(previous,lastAt)else AsyncState.InitialLoading(SkeletonShape.List)
         val result=try{
             val list=model.records("/school/guardians/$guardian/invitations")
             if(list.any{it.optString("recipientId")!=guardian||it.optString("kind")!="guardian"})AsyncState.Forbidden()
-            else AsyncState.Ready(list)
+            else{list.forEach(::validateInvitation);AsyncState.Ready(list)}
         }catch(e:CancellationException){throw e}
-        catch(e:HttpFailure){if(e.status in listOf(401,403,404))AsyncState.Forbidden()else AsyncState.Error({retry++})}
-        catch(_:Exception){if(!model.hasValidatedNetwork())AsyncState.Offline{retry++}else AsyncState.Error({retry++})}
-        if(model.session?.actor==actor)rows=result
+        catch(e:HttpFailure){
+            if(e.status in listOf(401,403,404))AsyncState.Forbidden()
+            else if(previous!=null&&lastAt!=null)AsyncState.Stale(previous,lastAt){retry++}
+            else AsyncState.Error({retry++})
+        }catch(_:Exception){
+            if(previous!=null&&lastAt!=null)AsyncState.Stale(previous,lastAt){retry++}
+            else if(!model.hasValidatedNetwork())AsyncState.Offline{retry++}else AsyncState.Error({retry++})
+        }
+        if(model.session?.actor==actor){
+            if(result is AsyncState.Ready)confirmedAt=java.time.Instant.now().toString()
+            if(result is AsyncState.Forbidden)confirmedAt=null
+            rows=result
+        }
+    }
+    suspend fun issueOrReissue(latest:JSONObject?){
+        val priorId=latest?.getString("id")
+        val path=if(priorId==null)"/invitations" else "/invitations/$priorId/reissue"
+        val body=if(priorId==null)JSONObject().put("kind","guardian").put("recipientId",guardian).put("locale",record.getString("correspondenceLocale"))
+            else JSONObject().put("revision",requireNotNull(latest).getInt("revision"))
+        var receipt:JSONObject?=null
+        gate.guardedWrite{
+            receipt=model.schoolCommand(requests,path,"POST",body){confirmed->
+                validateInvitation(confirmed)
+                check(confirmed.getString("validity")=="pending"&&confirmed.getString("email").equals(record.getString("contactEmail"),ignoreCase=true))
+                if(latest!=null)check(confirmed.getString("id")!=priorId&&confirmed.getInt("generation")==latest.getInt("generation")+1)
+            }
+        }
+        // The confirmed command result belongs to this exact actor/recipient.
+        // Keep it visibly confirmed while the authoritative list is refreshed.
+        // Never replay automatically if the command response was lost.
+        if(model.session?.actor==actor)receipt?.let{result->
+            val at=java.time.Instant.now().toString();confirmedAt=at
+            rows=AsyncState.Refreshing(listOf(result),at);retry++
+        }
     }
     Text(fm("Elternzugang","حساب ولي الأمر"),style=MaterialTheme.typography.titleMedium)
     AsyncSurface(rows){list->
@@ -1108,24 +1150,16 @@ private fun GuardianInvitationStatus(model:IdentityViewModel,record:JSONObject,r
             "bounced"->fm("Einladung konnte nicht zugestellt werden","تعذّر تسليم الدعوة")
             else->fm("Versandstatus nicht verfügbar","حالة الإرسال غير متاحة")
         })}
-        val canWrite=ready&&rows is AsyncState.Ready&&!gate.pending&&!linked&&eligible&&!record.isNull("contactEmail")
-        if(latest==null&&canWrite)Submit(canWrite,R.string.invite_queue,success=null){
-            gate.guardedWrite{
-                model.schoolCommand(requests,"/invitations","POST",JSONObject().put("kind","guardian")
-                    .put("recipientId",guardian).put("locale",record.getString("correspondenceLocale")))
-                retry++
-            }
-        }
-        else if(latest!=null&&canWrite&&latest.optString("validity") in setOf("pending","expired")){
+        // Keep the actual Submit composition mounted while guardedWrite sets
+        // pending=true. Removing it would cancel its coroutine after dispatch.
+        val eligibleAction=!linked&&eligible&&!record.isNull("contactEmail")
+        val canWrite=ready&&rows is AsyncState.Ready&&eligibleAction&&!gate.pending&&gate.discard==null
+        if(latest==null&&eligibleAction)Submit(canWrite,R.string.invite_queue,success=null){issueOrReissue(null)}
+        else if(latest!=null&&eligibleAction&&latest.optString("validity") in setOf("pending","expired")){
             Text(fm("Korrigieren Sie bei Bedarf zuerst die E-Mail-Adresse im Profil.","صحّح البريد الإلكتروني في الملف أولًا عند الحاجة."))
-            Submit(canWrite,R.string.invite_reissue,success=null){
-                gate.guardedWrite{
-                    model.schoolCommand(requests,"/invitations/${latest.getString("id")}/reissue","POST",JSONObject().put("revision",latest.getInt("revision")))
-                    retry++
-                }
-            }
+            Submit(canWrite,R.string.invite_reissue,success=null){issueOrReissue(latest)}
         }
-        if(rows is AsyncState.Ready)SchoolButton(fm("Einladungsstatus aktualisieren","تحديث حالة الدعوة"),enabled=!gate.pending,onClick={retry++})
+        SchoolButton(fm("Einladungsstatus aktualisieren","تحديث حالة الدعوة"),enabled=rows is AsyncState.Ready&&!gate.pending,onClick={retry++})
     }
 }
 

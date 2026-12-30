@@ -116,6 +116,9 @@ class NativeGuardianInvitationRecoveryTest {
    val first=rows().getJSONObject(0)
    assertEquals(guardian,first.getString("recipientId"));assertEquals(email,first.getString("email"))
    shown(hasText(transport(first),substring=false))
+   // Reissue is enabled only after the actual authoritative post-command list GET.
+   action("Neu ausstellen").assertIsEnabled()
+   compose.onNodeWithText("Einladung zum Versand vormerken",substring=false).assertDoesNotExist()
    capture("queued")
    tap(action("Neu ausstellen"))
    val deadline=android.os.SystemClock.elapsedRealtime()+25_000
@@ -128,7 +131,7 @@ class NativeGuardianInvitationRecoveryTest {
    assertEquals("replaced",replaced.getString("validity"))
    assertEquals(first.getInt("generation")+1,latest.getInt("generation"))
    assertEquals(guardian,latest.getString("recipientId"));assertEquals(email,latest.getString("email"))
-   shown(hasText(transport(latest),substring=false));unchangedChildren()
+   shown(hasText(transport(latest),substring=false));action("Neu ausstellen").assertIsEnabled();unchangedChildren()
    capture("reissued")
    signOut();signIn("guardian-de",Persona.Guardian)
    try{read(path);fail("Out-of-scope invitation read succeeded")}catch(error:HttpFailure){assertEquals(403,error.status)}
