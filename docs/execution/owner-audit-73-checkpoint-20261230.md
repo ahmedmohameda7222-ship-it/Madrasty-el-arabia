@@ -56,25 +56,34 @@
 - Actual hosted browser checkpoint6 run `52818266829` isolated local Supabase + browser installation and health check passed; no browser scenario executed because unsupported Playwright CLI flag in temporary workflow. Corrected QA-only temporary branch rerun `52819419402` pending; not on candidate release tree. No remote production data access, no merge/deploy/publish/main changes.
 - Matrix: 36 W and 20 U PARTIAL; remaining 17 OPEN/dependency. No fully accepted issues; further shared UI and authenticated runtime acceptance underway.
 
+## Checkpoint 8 integrated update
+
+- Exact measured shared UI patch `3fe415b2647d6e99e40432c5aeae343ad1dc718d`, patch SHA256 `563072cb573605b3c41ab4e720f6134c1ec241601eb26f73c4c81a1f97ba5b80`: real Chromium RED→GREEN action label overflow, Arabic fallback diacritic loss, unread badge text scaling. Integrated and independently reran 32 actual standalone rendered NativeControls combinations at 200% (4 widths × 2 locales × 2 themes × 2 platform adapters), including 9 contrast pairs, busy, search clear focus, dialog/choice, badge and avatar checks. Detailed `docs/execution/owner-audit-shared-primitives-20261230.md`. This is not authenticated device UI acceptance.
+- Actual production-build public sign-in loopback browser 12/12 scenarios (320/390/1366; Arabic/German; light/dark); HTTP200, zero horizontal overflow, two fields, visible logo, functional password visibility, localized first-use guidance, zero external requests and writes. Reproducible `qa/public-sign-in-rendered.test.ts`; evidence ZIP library `libfile_398de8e495ac8191bed194bab50073e0`, SHA256 `82f36a260c623a57de34a5d019c2a4ee7c999263af87877a450632173a5d509d`. Inspected Arabic 320 and German dark 1366 captures. No actual login attempted.
+- Hosted checkpoint6 authenticated browser run 52819419402: Chromium 8/10 passed; WebKit 5/10 passed, 3 incorrect adapter harness settings. Both engines failed attendance Save geometry and conflict flow: task shell hides nav while editing, stale test expected visible nav, and explicit roster refresh disabled if drafts existed. Integrated `432a4f7073364b9b64eb40898fc5312e62771863` exact repair: same-roster refresh retains drafts/in-flight, pending and confirmation blocked; viewport geometry/trial action and post-approval nav assertions; no timeout increase. Corrected adapter and exact checkpoint8 rerun required.
+- Hosted checkpoint7 native run 52820420353 compile + 25/25 JUnit, actual debug app and androidTest APK assembled unchanged SDK37, job 163504474286 passed. Native authenticated emulator fixture lanes running; first lane guardian-payment-receipt failed pre-instrumentation cold auth-config setup timeout (job 163507076902), not a product assertion; correction and retest pending. Checkpoint8 edits are Web/tests/docs only, native code remains exact checkpoint7. No physical device acceptance claim.
+- Combined 69/69 source/pure checks, contracts/Web TypeScript and 1091/1091 full predicates pass; explicit refresh predicate retains protected draft and scope guard. Actual production-mode Web build rerun after final attendance repair compiled and exited 0. Actual responsive/keyboard, tablet/desktop selected-child and header/nav browser fixture authored to test exact existing semantics. New design assets not invented; frozen artwork/icon manifest retained.
+- Entire 73-row matrix reviewed: 36 W + 32 U partial and 5 U existing design/capability reviewed; 0 unreviewed. No fully accepted issues yet. Authenticated/physical acceptance, remaining contract and visual residuals explicit. No main/merge/publish/deploy/live writes.
+
 ## All 73 issue states
 
-Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN means not yet fixed/verified, including pre-existing capabilities requiring evidence.
+Status PARTIAL means targeted code or measured evidence exists, not full acceptance. REVIEWED means existing design/capability specifically verified or inspected and retained; outstanding visual/device/contract acceptance is explicit. OPEN would mean unreviewed or not yet addressed.
 
 | ID | Owner audit topic | Current checkpoint |
 |---|---|---|
 | U01 | ترتيب الاهتمام | PARTIAL — Dashboard action hierarchy, compact roster tally and direct review focus improved; full screen-by-screen visual hierarchy remains pending. Runtime acceptance pending. |
-| U02 | نظام التصميم | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U03 | الخطوط | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U04 | الألوان | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U02 | نظام التصميم | PARTIAL — Existing semantic tokens and NativeControls reused; 32 rendered primitive combinations validate actual shared colors/hit geometry and nine contrast pairs; no layout rewrite. Feature-wide acceptance pending. |
+| U03 | الخطوط | PARTIAL — Fixed measured 200% long German action-label overflow (456px label inside 288px control); shared control wraps without reducing hit target. Actual 32 primitive cases pass. |
+| U04 | الألوان | PARTIAL — Approved semantic status/brand tokens preserved; nine measured contrast pairs across two themes pass. Feature-wide status screenshots pending. |
 | U05 | البطاقات | PARTIAL — Profile metadata side-by-side with existing frozen 80dp avatar, no added duplicate frames. Broader card system visual audit pending. Runtime acceptance pending. |
 | U06 | المسافات | PARTIAL — Roster compact tally, inline identity and filter count, open arrival detail retained under filtering; full 30-row and responsive visual proof outstanding. Runtime acceptance pending. |
 | U07 | الأزرار | PARTIAL — Invoice primary permitted Record Payment near balance, no-op profile saves disabled, duplicate pre-render sign-in submit guarded; full shared button audit pending. Runtime acceptance pending. |
-| U08 | رأس الصفحة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U09 | التنقل السفلي | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U08 | رأس الصفحة | REVIEWED — Existing contextual Back hides brand on compact detail, account contains language/settings and task root owns actions. Source predicate pass and actual public sign-in captures; new authenticated width/keyboard fixture pending. No redundant redesign. |
+| U09 | التنقل السفلي | PARTIAL — Unread 99+ badge now scales from equivalent rem values; measured at 200% with no clipping and existing aria-describedby preserved. Authenticated nav width fixture authored. |
 | U10 | لوحة الإدارة | PARTIAL — dashboard quick action priority improved, not full dashboard redesign or visual acceptance. |
 | U11 | لوحة المدرس | PARTIAL — current lesson and overlapping choices; full teacher dashboard design review pending. |
 | U12 | لوحة الأسرة | PARTIAL — selected-child actions moved above updates; no fabricated status, full visual acceptance and design remain open. |
-| U13 | تصميم الكشف | PARTIAL — Roster search by confirmed name/number, unmarked/absent filters, open arrival detail pinned, full-roster approval/write scope explicit. Real 30-row/device visual acceptance pending. Runtime acceptance pending. |
+| U13 | تصميم الكشف | PARTIAL — Roster search by confirmed name/number, unmarked/absent filters, open arrival detail pinned, full-roster approval/write scope explicit. Real checkpoint6 Save geometry test assumed absent task nav; corrected actual viewport/approval acceptance with trial clicks. Exact retest pending. |
 | U14 | تصميم الملف | PARTIAL — Profile compact header metadata, actual confirmed status/ID/class; profile no-op saves prevented; unified tabs/desktop side preview remains open. Runtime acceptance pending. |
 | U15 | النماذج | PARTIAL — Essential fields first, explicit optional admission details, localized native class ordering; further form field/keyboard acceptance pending. Runtime acceptance pending. |
 | U16 | القوائم والمزيد | PARTIAL — Teacher More groups homework/grading/exams/evaluations separately from class/report, exact existing routes/rights retained on both clients. Runtime acceptance pending. |
@@ -84,22 +93,22 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | U20 | التحميل | PARTIAL — Native secondary family picker distinguishes class lookup loading from error/forbidden/confirmed empty; no fake zeros. Full shared skeleton audit pending. Runtime acceptance pending. |
 | U21 | النجاح | PARTIAL — Profile verified receipt and confirmed server-returned name; verified cash entry and invoice preview, precise invoice cancellation identity. Full success feedback parity pending. Runtime acceptance pending. |
 | U22 | الخطأ | PARTIAL — Scoped summary/read error and native secondary picker distinguishes loader/error/forbidden/empty with retry; integrated native compile fix hoists composable localization outside coroutine. Runtime acceptance pending. |
-| U23 | الأيقونات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U24 | الصور الشخصية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U23 | الأيقونات | REVIEWED — Existing Icon/AccountIcon and Compose drawable library retained; common controls and decorative semantics verified in actual primitive fixture. All feature-specific icon labels need authenticated visual acceptance. |
+| U24 | الصور الشخصية | PARTIAL — Actual unsupported Intl.Segmenter fallback stripped Arabic combining mark; corrected and measured deterministic initials, preserved existing 40/48/80 sizes and no unauthorized images. |
 | U25 | شارات الحالة | PARTIAL — Actual publication status text/icon and semantic success token; exam/evaluation state clarity. Cross-app badge family pending. Runtime acceptance pending. |
-| U26 | نوافذ الاختيار | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U27 | الحركة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U28 | هوية المدرسة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U29 | الرسومات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U30 | الدخول والترحيب | PARTIAL — Existing brand, credentials and recovery preserved; localized first-entry invitation guidance and optional role-specific Home guide; no fabricated account creation. Runtime acceptance pending. |
-| U31 | أيقونة التطبيق وشاشة البدء | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U26 | نوافذ الاختيار | PARTIAL — Existing bottom-sheet/dialog and focus behavior exercised in actual shared fixture, search clear returns focus and dialog opens/closes. OS keyboard and feature-specific overlay runtime outstanding. |
+| U27 | الحركة | PARTIAL — Existing reduced-motion behavior actual shared fixture verified 0s transition; action busy disables duplicate input. Actual feature motion timing/physical screen-reader acceptance pending. |
+| U28 | هوية المدرسة | REVIEWED — Approved school seal and role-specific notebook identity retained, valid assets; 12 real sign-in snapshots confirm logo visible. New decorative branding was not invented; role-specific visual review pending. |
+| U29 | الرسومات | REVIEWED — Three distinct original role-specific notebook SVGs and native PNGs verified exact sizes and decorative role; no unauthorized artwork redesign. Context illustrations beyond frozen design remain a visual/product design residual. |
+| U30 | الدخول والترحيب | PARTIAL — Actual production public sign-in 12 combinations 320/390/1366 × Arabic/German × light/dark all HTTP200, zero overflow, real logo, fields and password visibility. Invitation guidance and optional role-specific Home guide; account invitation acceptance still pending. |
+| U31 | أيقونة التطبيق وشاشة البدء | REVIEWED — PWA manifest icon PNG dimensions 192/512 and Apple 180, native seal 192 verified; public logo renders in all 12 cases. Native manifest/frozen launch identity unchanged, physical install/splash visual acceptance pending. |
 | U32 | لغة الواجهة | PARTIAL — Profile discard language harmonized Arabic/German; app-wide vocabulary inventory pending. Runtime acceptance pending. |
-| U33 | الكمبيوتر | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U34 | التابلت | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U35 | الوضع الداكن | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U36 | العربية والألمانية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U37 | الوصول | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| W01 | تسجيل الحضور | PARTIAL — chooses sole confirmed authorized class; explicit selection/draft/pending guards preserved; new browser assertion authored. |
+| U33 | الكمبيوتر | PARTIAL — Actual shared long German action reflow fixed at narrow and desktop sizes; existing 960px sidebar preserved; expanded responsive actual authenticated desktop fixture to 1366px and selected-child behavior. |
+| U34 | التابلت | PARTIAL — Existing native width >=600dp rail and Web adaptive layout verified source; 768px primitive render passes; added authenticated width/rotation tests, actual tablet fixture pending. |
+| U35 | الوضع الداكن | PARTIAL — Actual dark/light rendered sign-in and 32 shared combinations pass contrast/reflow; frozen color tokens unchanged. Full authenticated dark feature screenshots pending. |
+| U36 | العربية والألمانية | PARTIAL — Arabic combining-mark initials fixed and long German action wrapping verified at 200%; 12 public actual Arabic/German RTL/LTR cases pass. Full mixed-data screens pending. |
+| U37 | الوصول | PARTIAL — 32 real shared 200% Chromium cases verify 44/48px controls, non-clipped text, contrast, keyboard focus/search clear, busy state and reduced motion. Authenticated responsive keyboard/physical screen reader tests outstanding. |
+| W01 | تسجيل الحضور | PARTIAL — Sole confirmed authorized class selection, roster current-scope controls and explicit dirty same-roster refresh preserving drafts/revisions. Hosted checkpoint6 two attendance scenarios failed; revised actual component/test trace and exact checkpoint8 rerun pending. |
 | W02 | الحصة الحالية | PARTIAL — running-before-upcoming, inclusive start/exclusive end and simultaneous choices; web/native row action. Seven pure minute cases and source check. |
 | W03 | إضافة طالب وأسرة | PARTIAL — Sole active year default in family wizard both clients without overriding manual/explicit; full two-step redesign remains open. Runtime acceptance pending. |
 | W04 | بعد التسجيل | PARTIAL — creation receipt displays server-returned children before explicit navigation; no automatic invitation. Browser test authored. |

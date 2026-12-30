@@ -450,7 +450,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
       <div className="header-actions">
         <h2 id="daily-attendance-sheet-heading" tabIndex={-1}><bdi>{locale==="ar"?value.classroom.nameAr:value.classroom.nameDe}</bdi></h2>
         <time dateTime={value.schoolDate}><bdi>{new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(value.schoolDate+"T12:00:00Z"))}</bdi></time>
-        <NativeButton disabled={pending||edits.length>0} busy={current.pending} busyLabel={dictionary(locale).loading} onClick={()=>update()}>{text.refresh}</NativeButton>
+        <NativeButton disabled={pending||!!confirm} busy={current.pending} busyLabel={dictionary(locale).loading} onClick={()=>update(true)}>{text.refresh}</NativeButton>
       </div>
       {!value.teachingDay&&<p className="notice">{text.closed}{value.closedReason&&<> <bdi>{value.closedReason}</bdi></>}</p>}
       {value.state==="unstarted"&&<>
@@ -464,7 +464,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
       </>}
       {id&&<>
         <h3>{value.state==="approved"?text.approved:text.draft}</h3>
-        {!editable&&edits.length>0&&<p role="status">{text.closedDraft}</p>}
+        {(value.state!=="open"||!value.teachingDay||!value.canMark)&&edits.length>0&&<p role="status">{text.closedDraft}</p>}
         {value.approvedAt&&<bdi>{new Date(value.approvedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi>}
         {value.state==="open"&&!editable&&!value.canApprove&&value.teachingDay&&<p>{text.readonly}</p>}
         <ul className={styles.tally} aria-label={text.tally}>
