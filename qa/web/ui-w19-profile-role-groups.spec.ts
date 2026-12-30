@@ -75,7 +75,9 @@ test("W19 exact pupil profile actions, similar-name return and role-scoped guard
   await expect(panel.getByRole("link")).toHaveCount(13);
   await quick.getByRole("link",{name:"Hausaufgaben",exact:true}).click();
   await expect(page).toHaveURL(url=>url.pathname.endsWith("/homework")&&url.searchParams.get("child")===scope.child&&url.searchParams.get("returnChild")===scope.child);
-  const childReturn=page.getByRole("main").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true});
+  // The mobile shell owns the sole contextual return link in its banner.
+  const childReturn=page.getByRole("banner").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true});
+  await expect(page.getByRole("link",{name:"Zurück zum Kinderprofil",exact:true})).toHaveCount(1);
   await expect(childReturn).toHaveCount(1);
   await expect(childReturn).toHaveAttribute("href",`/de/school/children?child=${scope.child}`);
   await childReturn.click();
