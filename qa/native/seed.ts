@@ -204,7 +204,17 @@ try{
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,assessmentAcceptance}),{flag:"wx",mode:0o600});
     console.log("W25 isolated signed teacher course/roster, empty exam or unpublished evaluation authority verified.");return;
   }
-  const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  const {year,apple,berry,offering,room,primary,substitute,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW15StaffAssignmentStatus"){
+    const auth={token:admin,persona:"admin" as const};
+    const read=async()=>staffSchema.array().parse((await fixtureApi(school,"/school/staff?limit=100",auth)).payload.data);
+    const target=(await read()).find(row=>row.id===substitute.id)!;
+    assert.deepEqual(target.assignmentToday,{asOf:schoolClock.day,state:"missing"});
+    await calendarCommand(`/school/assignments/${offering.id}/substitutes`,"w15-native-future-cover",{staffId:substitute.id,from:schoolClock.holiday,untilExclusive:schoolClock.endsExclusive,revision:offering.revision,capabilities:["academics.plan"]});
+    assert.deepEqual((await read()).find(row=>row.id===substitute.id)?.assignmentToday,{asOf:schoolClock.day,state:"missing"});
+    await writeFile(output,JSON.stringify({emails,password:school.password,w15:{target,primary,classId:apple.id,day:schoolClock.day,tomorrow:schoolClock.holiday}}),{flag:"wx",mode:0o600});
+    console.log("W15 signed future substitute exists but today has no assignment.");return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW19ProfileRoleGroups"){
     const {first,second,query,day,report,child,other,classId,classCode,reportPath}=await prepareW19Profiles(school,admin,{apple,ids,command:calendarCommand});
     await writeFile(output,JSON.stringify({emails,password:school.password,w19:{first,second,query,day,child,other,classId,classCode,reportPath,reportStudent:report.student}}),{flag:"wx",mode:0o600});
