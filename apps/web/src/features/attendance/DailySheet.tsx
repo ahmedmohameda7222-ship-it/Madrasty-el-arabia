@@ -25,6 +25,7 @@ import { sheetSlot } from "./draft-store";
 import { useAttendanceDrafts } from "./useAttendanceDrafts";
 import {readDailyAttendanceContext,writeDailyAttendanceContext,type DailyAttendanceContext} from "./daily-context";
 import {soleAttendanceClass} from "./sole-class";
+import {attendanceLiveLease} from "./live-lease";
 import styles from "./DailyRoster.module.css";
 
 const words={
@@ -319,6 +320,12 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
   const authorityRef=useRef(false);
   authorityRef.current=authoritative;
   const owner=`${actor.accountId}/${actor.sessionId}/${classId}/${day}`;
+  // Retain only the already-authorized same-roster transport during a read.
+  // Closing and reopening SSE on every snapshot-triggered refresh otherwise
+  // causes the initial empty snapshot to restart that read indefinitely.
+  const streamLease=useRef<string|null>(null);
+  const streamKey=sheet?.state==="open"&&sheet.id?JSON.stringify([owner,actor.persona,sheet.id]):null;
+  streamLease.current=attendanceLiveLease(streamLease.current,streamKey,authoritative,lost);
   const dirty=Object.keys(drafts).length>0;
   const recover=!!privateDraft.local&&!authorityRef.current&&!lost&&(typeof navigator!=="undefined"&&!navigator.onLine||privateDraft.local.sync);
   const unsafe=privateDraft.storageUnavailable;
@@ -346,7 +353,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
       return changes;
     });
   }
-  useLiveAttendance(path,sheet?.state==="open"&&!lost&&catalogReady?sheet.id:null,persona,{patch:patchRows,refresh:()=>update()});
+  useLiveAttendance(path,streamLease.current?sheet?.id??null:null,persona,{patch:patchRows,refresh:()=>update()});
   useEffect(()=>{
     if(lost){privateDraft.forget();setPatches({});setIssues([]);setConfirm(undefined);}
   },[lost,privateDraft.forget]);
@@ -426,7 +433,8 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
     const counts={unmarked:0,present:0,late:0,absent_unexcused:0,absent_excused:0};
     for(const row of rows)counts[row.status??"unmarked"]++;
     const value={...confirmed,rows,counts};
-    const editable=authoritative&&value.state==="open"&&value.teachingDay&&value.canMark;
+    const sheetIsEditable=value.state==="open"&&value.teachingDay&&value.canMark;
+    const editable=authoritative&&sheetIsEditable;
     const rowsById=new Map(value.rows.map((row)=>[row.id,row]));
     const remaining=Object.keys(drafts).filter((id)=>!rowsById.has(id));
     const search=rosterSearch.trim().toLocaleLowerCase(locale);
@@ -446,7 +454,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
     return <section className={persona === "teacher" ? "auth-card auth-form teacher-attendance-sheet" : "auth-card auth-form"} data-approval-ready={persona==="teacher"?approvalReady:undefined}>
       {/* The initial Open and approve-only actions are not editable yet,
           but their authoritative result must not race a persona or tab exit. */}
-      {(editable||pending||!!confirm||dirty) && <ActiveTask/>}
+      {(editable||sheetIsEditable&&streamLease.current!==null||pending||!!confirm||dirty) && <ActiveTask/>}
       <div className="header-actions">
         <h2 id="daily-attendance-sheet-heading" tabIndex={-1}><bdi>{locale==="ar"?value.classroom.nameAr:value.classroom.nameDe}</bdi></h2>
         <time dateTime={value.schoolDate}><bdi>{new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(value.schoolDate+"T12:00:00Z"))}</bdi></time>
