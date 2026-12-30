@@ -563,10 +563,14 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
   data-oversight-state={classId?undefined:listStatus} data-oversight-scope={classId?undefined:browseScope}>
   {!classId?<><header className={styles.header}><span className={styles.eyebrow}>{t.refresh}</span>
    <h1 id="monitor-classes-heading" ref={monitorClassListFocus} tabIndex={-1}>{t.classes}</h1></header>
-   <div className={styles.toolbar}><label className={styles.field}>{locale==="ar"?"تاريخ المتابعة":"Datum der Anwesenheitsübersicht"}<input type="date" value={attendanceDate??(oversightCurrent?oversightData?.date:"")??""} onChange={event=>{
-     const next=schoolDateSchema.safeParse(event.target.value);if(!next.success)return;
+   <div className={styles.toolbar}><form className={styles.monitorDateForm} key={JSON.stringify([actorKey,attendanceDate??"today"])} onSubmit={event=>{
+     event.preventDefault();
+     // Read the committed native date control, rather than routing from partial
+     // change events while a mobile/browser date picker is still being edited.
+     const next=schoolDateSchema.safeParse(new FormData(event.currentTarget).get("date"));if(!next.success)return;
      const params=new URLSearchParams(window.location.search);params.set("date",next.data);replaceMonitorQuery(params);monitorListReturn.current=null;
-   }}/></label>{attendanceDate&&<NativeButton onClick={clearAttendanceDate}>{locale==="ar"?"اليوم":"Heute"}</NativeButton>}
+   }}><label className={styles.field}>{locale==="ar"?"تاريخ المتابعة":"Datum der Anwesenheitsübersicht"}<input type="date" name="date" required defaultValue={attendanceDate??(oversightCurrent?oversightData?.date:"")??""}/></label>
+    <NativeButton type="submit">{locale==="ar"?"عرض اليوم":"Tag anzeigen"}</NativeButton></form>{attendanceDate&&<NativeButton onClick={clearAttendanceDate}>{locale==="ar"?"اليوم":"Heute"}</NativeButton>}
     <NativeButton aria-pressed={followUpFirst} onClick={()=>setFollowUpFirst(value=>!value)} disabled={!oversightCurrent}>{locale==="ar"?"النواقص أولًا":"Handlungsbedarf zuerst"}</NativeButton></div>
    {oversight.value?.error&&<p role="status">{locale==="ar"?"تعذّر تحميل حالة الحضور للفصول.":"Anwesenheitsstatus der Klassen konnte nicht geladen werden."} <NativeButton onClick={oversight.retry}>{locale==="ar"?"إعادة المحاولة":"Erneut versuchen"}</NativeButton></p>}
    {oversight.pending&&!oversightCurrent&&<p role="status">{locale==="ar"?"جارٍ تحميل حالة الحضور للفصول":"Anwesenheitsstatus der Klassen wird geladen"}</p>}
