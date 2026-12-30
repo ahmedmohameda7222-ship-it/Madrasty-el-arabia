@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
+test("manual report recovery is distinct actual native UI and exact isolated proxy evidence",()=>{
+  const native=read("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeScheduleReportOwnerTest.kt");
+  const original=native.split("@Test fun w26ActualReportCurrentRangeAndPublishedZero(){")[1].split("@Test fun w26ActualReportManualRangeFailureRetry(){")[0];
+  const manual=native.split("@Test fun w26ActualReportManualRangeFailureRetry(){")[1];
+  assert.ok(original.includes("results/publish")&&original.includes("w26-family-zero"));
+  assert.match(manual,/dateField\("Ab Datum",defaults\)[\s\S]*?selectStart\(\);touch\(text\("Zeitraum anzeigen"\)\)/);
+  assert.match(manual,/armed\.createNewFile\(\)\);touch\(row\)[\s\S]*?shown\(failed\)[\s\S]*?onAllNodes\(empty\)\.assertCountEquals\(0\)/);
+  assert.match(manual,/retried\.createNewFile\(\)\);touch\(text\("Bericht aktualisieren"\)\)[\s\S]*?"0 \/ 25"/);
+  assert.doesNotMatch(manual,/obj\("\/academics\/reports\/students\//);
+  assert.match(manual,/dateField\("Ab Datum",manual\);dateField\("Bis Datum",today\)[\s\S]*?assertEquals\(actor,model\.session\?\.actor\)/);
+  const transport=read("qa/performance/production-transport.mjs");
+  assert.match(transport,/isolatedReportReadRecovery\?\.matches\(req\.method,req\.url\)[\s\S]*?req\.headers\["x-school-persona"\]!=="teacher"[\s\S]*?res\.once\("finish",[\s\S]*?res\.writeHead\(503/);
+  const runner=read("qa/native/run-authenticated.mjs");
+  assert.match(runner,/direct&&process\.env\.QA_NATIVE_JOURNEY===optionalNativeJourneys\.ownerReportManualRetry/);
+  assert.match(runner,/reportManualRangeGate\.bind\(\{pupil:seeded\.ids\.ahmed,from:seeded\.reportAcceptance\.manualFrom,to:seeded\.reportAcceptance\.day\}\)/);
+  assert.match(runner,/isolatedReportReadRecovery:reportManualRangeGate/);
+  assert.match(runner,/reportManualRangeGate\.verifyCompleted\(\)/);
+  assert.match(runner,/\["native-owner-w26-manual-",\["selected","failed","retry"\]\]/);
+});
