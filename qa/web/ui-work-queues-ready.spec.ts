@@ -3,6 +3,7 @@ import {expect,test} from "@playwright/test";
 import {dashboardModuleKeySchema,schoolQueueKeySchema,workQueuesSchema} from "../../packages/contracts/src/school/work-queues";
 import {setUpCalendar} from "../fixtures/calendar";
 import {schoolFixtures} from "../fixtures/school";
+import {schoolClock as clock} from "../fixtures/clock";
 import {fixtureApi} from "../support/api";
 import {localOrigin,performanceProduction} from "../support/target";
 
@@ -69,5 +70,41 @@ test("configured administrator sees scoped queue counts and opens every authoriz
     }
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
     expect(overflow,"mobile administration work list must not overflow").toBeLessThanOrEqual(1);
+  }finally{await school.close();}
+});
+
+test("single pending attendance has exact direct Home and Tasks links; multiple pending sheets retain queue",async({page,context})=>{
+  test.setTimeout(120_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const token=await school.bearer("admin","admin");
+    const {apple,berry}=await setUpCalendar(school,token);
+    const teacher=await school.bearer("teacher","teacher");
+    const otherTeacher=await school.bearer("teacher-other","teacher");
+    const open=async(classId:string,teacherToken:string,key:string)=>fixtureApi(school,`/attendance/classes/${classId}/days/${clock.day}/open`,{
+      token:teacherToken,persona:"teacher",method:"POST",key:school.run+".direct-web."+key});
+    await open(apple.id,teacher,"apple");
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+    await page.goto("/de/school/home");
+    const exact=`/de/school/more/attendance?class=${apple.id}&date=${clock.day}`;
+    const home=page.locator(".admin-start-hero .hero-highlight-link").filter({hasText:"Offene Anwesenheitsfreigaben"});
+    await expect(home).toHaveAttribute("href",exact);
+    await home.click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/attendance"&&url.searchParams.get("class")===apple.id&&url.searchParams.get("date")===clock.day);
+    await page.goBack();
+    await expect(home).toHaveAttribute("href",exact);
+    await page.locator("#admin-home-open-tasks").click();
+    const row=page.locator("#admin-task-unapproved_attendance");
+    await expect(row).toHaveAttribute("href",exact);
+    await row.click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/attendance"&&url.searchParams.get("class")===apple.id&&url.searchParams.get("date")===clock.day);
+    await page.goBack();
+    await expect(row).toHaveAttribute("href",exact);
+    await open(berry.id,otherTeacher,"berry");
+    await page.reload();
+    await expect(row).toHaveAttribute("href",`/de/school/home/queues/unapproved_attendance?asOf=${clock.day}`);
+    await row.click();
+    await expect(page.locator(".admin-queue-row")).toHaveCount(2);
   }finally{await school.close();}
 });

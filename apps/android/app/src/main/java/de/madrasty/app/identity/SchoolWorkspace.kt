@@ -1119,7 +1119,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         is WorkspacePage.Import -> ImportScreen(model,{state.open(WorkspacePage.Invitations(it))},page.job,state::back,
             registerExit={guard->state.registerImportExit(page,guard)})
         is WorkspacePage.Family -> FamilyWorkspace(model,page,state::back,rights,state)
-        WorkspacePage.AdminTasks -> AdminTasksScreen(model,state.adminTasksBrowse,{state.open(WorkspacePage.Queue(it))},state::back)
+        WorkspacePage.AdminTasks -> AdminTasksScreen(model,state.adminTasksBrowse,{state.open(WorkspacePage.Queue(it))},state::back,
+            openSingleAttendance=if(rights.attendance&&rights.academic)({target->state.openWork(target)})else null)
         is WorkspacePage.Queue -> SchoolWorkQueueScreen(model,page.selection,state.nativeWorkQueueBrowse(page.selection),state::openWork,state::back)
     }
     }
@@ -1228,6 +1229,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
             SchoolTab.Home -> SchoolHomeScreen(
                 model,session.actor.persona,state.workDate,{state.workDate=it},
                 openQueue={state.open(WorkspacePage.Queue(it))},
+                openSingleAttendance=if(rights.attendance&&rights.academic)({target->state.openWork(target)})else null,
                 openTasks=state::openAdminTasks,
                 openFinance={state.open(WorkspacePage.FinanceReport())},
                 openPayment=if(rights.posting)({state.open(WorkspacePage.Invoices(status="open",all=true))})else null,

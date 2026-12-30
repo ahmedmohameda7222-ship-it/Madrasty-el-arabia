@@ -9,9 +9,10 @@ export const workQueueKeySchema = z.union([schoolQueueKeySchema,dashboardModuleK
 export type WorkQueueKey = z.infer<typeof workQueueKeySchema>;
 export type SchoolQueueKey = z.infer<typeof schoolQueueKeySchema>;
 
+export const attendanceQueueTargetSchema=z.object({kind:z.literal("attendance_sheet"),classId:z.uuid(),date:schoolDateSchema});
 const target = z.discriminatedUnion("kind",[
   z.object({kind:z.literal("bounced_invite"),invitationId:z.uuid()}),
-  z.object({kind:z.literal("attendance_sheet"),classId:z.uuid(),date:schoolDateSchema}),
+  attendanceQueueTargetSchema,
   z.object({kind:z.literal("enrollment_stop"),requestId:z.uuid()}),
   z.object({kind:z.literal("receipt_match"),receiptId:z.uuid()}),
   z.object({kind:z.literal("guardian_link"),guardianId:z.uuid(),linkId:z.uuid()}),
@@ -30,7 +31,7 @@ const queueTarget = z.object({
   filters:z.object({asOf:schoolDateSchema}),
 });
 export const queueSummarySchema = z.discriminatedUnion("state",[
-  queueTarget.extend({state:z.literal("ready"),count:z.int().nonnegative()}),
+  queueTarget.extend({state:z.literal("ready"),count:z.int().nonnegative(),singleAttendance:attendanceQueueTargetSchema.optional()}),
   queueTarget.extend({state:z.literal("unavailable")}),
 ]);
 export const workQueuesSchema = z.union([
