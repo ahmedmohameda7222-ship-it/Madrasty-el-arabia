@@ -229,16 +229,18 @@ export function Families({locale,access,invitationExit}:{locale:Locale;access:Fa
    studentFamilyHref={studentFamilyHref} openStudentMember={openStudentMember} registerStudentExit={registerGroupExit} guardInvitation={guardInvitation}
    cancel={cancelRecord} saved={id=>{openPerson(mode,id,true);overview.retry();}}/></div>;
  return <div className="family-workspace">
-   <header className="family-workspace-heading"><h1>{ar?"الطلاب والأسر":"Schüler und Familien"}</h1>
-     <button className="family-primary-icon" type="button" aria-label={ar?"إضافة":"Hinzufügen"} aria-expanded={menu} aria-controls={menu?"family-add-options":undefined} ref={menuOpener} onClick={()=>setMenu(v=>!v)}><Icon name={menu?"close":"plus"}/></button>
-   </header>
-   {menu&&<div className="family-action-menu" id="family-add-options" role="group" aria-label={ar?"إضافة":"Hinzufügen"} onKeyDown={event=>{
+   <header className="family-workspace-heading"><h1>{ar?"الطلاب والأسر":"Schüler und Familien"}</h1></header>
+   <NativeActionGroup>
+     <button className="primary-button native-button" type="button" aria-expanded={menu} aria-controls={menu?"family-add-options":undefined} ref={menuOpener}
+       onClick={()=>setMenu(v=>!v)} onKeyDown={event=>{if(event.key==="Escape"&&menu){event.preventDefault();setMenu(false);}}}><span>{text.createPupil}</span></button>
+     <Link className="family-import-link plain-button" href={`/${locale}/school/students/import`}>{ar?"استيراد الأسر":"Familien importieren"}</Link>
+     <NativeButton onClick={()=>go({view:"guardians",familyAction:"guardian"})}>{ar?"إضافة ولي أمر لأسرة":"Person zur Familie hinzufügen"}</NativeButton>
+   </NativeActionGroup>
+   {menu&&<div className="family-action-menu" id="family-add-options" role="group" aria-label={text.createPupil} onKeyDown={event=>{
      if(event.key==="Escape"){event.preventDefault();setMenu(false);menuOpener.current?.focus();}
    }}>
      <button type="button" className="family-list-row" onClick={()=>go({view:"guardians",add:"family"})}><span>{ar?"إضافة أسرة جديدة":"Neue Familie hinzufügen"}</span><Icon name="chevron"/></button>
-     <button type="button" className="family-list-row" onClick={()=>go({view:"guardians",familyAction:"child"})}><span>{ar?"إضافة طفل لأسرة":"Kind zur Familie hinzufügen"}</span><Icon name="chevron"/></button>
-     <button type="button" className="family-list-row" onClick={()=>go({view:"guardians",familyAction:"guardian"})}><span>{ar?"إضافة ولي أمر لأسرة":"Person zur Familie hinzufügen"}</span><Icon name="chevron"/></button>
-     <Link className="family-list-row" href={`/${locale}/school/students/import`}><span>{ar?"استيراد الأسر":"Familien importieren"}</span><Icon name="chevron"/></Link>
+     <button type="button" className="family-list-row" onClick={()=>go({view:"guardians",familyAction:"child"})}><span>{ar?"إضافة طالب لأسرة موجودة":"Schüler zu bestehender Familie hinzufügen"}</span><Icon name="chevron"/></button>
    </div>}
    {overview.error!=null&&<AsyncSurface locale={locale} state={overview.error instanceof ApiResponseError&&[401,403,404].includes(overview.error.status)
      ?{kind:"forbidden"}:{kind:"error",message:ar?"تعذّر تحميل ملخص الطلاب والأسر":"Übersicht zu Schülern und Familien konnte nicht geladen werden",retry:overview.retry}}/>}
@@ -251,7 +253,6 @@ export function Families({locale,access,invitationExit}:{locale:Locale;access:Fa
       <FamilyGroupList locale={locale} select={openGroup} browse={groupBrowse} onEmpty={!action&&!overview.error&&overview.data?()=>go({view:"guardians",add:"family"}):undefined}/>
       <button className="plain-button family-legacy-link" ref={legacyDirectoryOpener} type="button" onClick={()=>list("guardians",true)}>{ar?"أولياء أمور بدون أسرة مسجلة":"Nicht zugeordnete Sorgeberechtigte"} {overview.data&&<small>({overview.data.ungroupedGuardians})</small>}<Icon name="chevron"/></button>
     </>}
-    <Link className="family-import-link plain-button" href={`/${locale}/school/students/import`}>{ar?"استيراد الأسر":"Familien importieren"}</Link>
  </div>;
 }
 const studentStateParam=(raw:string|null)=>raw==="active"||raw==="inactive"?raw:"";

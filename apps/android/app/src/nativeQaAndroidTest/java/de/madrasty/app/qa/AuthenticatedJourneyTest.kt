@@ -1879,7 +1879,17 @@ class AuthenticatedJourneyTest {
             click(action("Schüler"),scroll=false)
             compose.waitUntil(25_000){nav.tab==SchoolTab.Students&&nav.page==WorkspacePage.Tabs}
             shown("Schüler und Familien")
-            click(action("+ Neue Familie"))
+            shown("Familien importieren")
+            click(action("Schüler hinzufügen"))
+            val existingFamily=action(de.madrasty.app.ui.isolate("Schüler zu bestehender Familie hinzufügen"))
+            val newFamily=action(de.madrasty.app.ui.isolate("Neue Familie hinzufügen"))
+            click(existingFamily)
+            shown("Wählen Sie zuerst die Familie aus.")
+            click(action("Zurück"))
+            shown("Schüler hinzufügen")
+            noCreatedFamily()
+            click(action("Schüler hinzufügen"))
+            click(newFamily)
             phase="forward-identity"
             stage("Familie und Personen",1)
             name(0).performTextReplacement(family)
@@ -1969,7 +1979,8 @@ class AuthenticatedJourneyTest {
                 assertEquals(actor,model.session?.actor)
             }
             text("Zuordnung und Prüfung · 2 / 2").assertDoesNotExist()
-            shown("+ Neue Familie")
+            shown("Schüler hinzufügen")
+            shown("Familien importieren")
             captureProfile("admin-de-family-wizard-returned",fullWindow=true)
             noCreatedFamily()
         }catch(failure:Throwable){
