@@ -1686,6 +1686,123 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun nativeAdminDirectoryGuardianSearchAndShortcuts(){
+        val nav=SchoolNavigation()
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val data=fixture.getJSONObject("directoryShortcuts")
+        val studentId=data.getString("studentId")
+        val studentName=data.getString("studentName")
+        val guardianName=data.getString("guardianName")
+        val classId=data.getString("classId")
+        val classCode=data.getString("classCode")
+        val day=data.getString("day")
+        val sheetId=data.getString("sheetId")
+        val rows=data.getJSONArray("matches")
+        val expectedNames=(0 until rows.length()).map{rows.getJSONObject(it).getString("displayName")}
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        fun clickNode(match:SemanticsMatcher){
+            compose.waitUntil(30_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            val node=compose.onNode(match)
+            if(!node.isDisplayed())node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+        }
+        fun action(label:String,substring:Boolean=false)=hasClickAction() and hasText(label,substring=substring)
+        fun assertSingleQueue(){
+            val summary=read("/school/work-queues?asOf="+day)
+            val items=summary.getJSONArray("queues")
+            val pending=(0 until items.length()).map(items::getJSONObject).single{it.optString("key")=="unapproved_attendance"}
+            assertEquals(1,pending.getInt("count"))
+            val target=pending.getJSONObject("singleAttendance")
+            assertEquals(classId,target.getString("classId"));assertEquals(day,target.getString("date"))
+            val list=read("/school/work-queues/unapproved_attendance?asOf="+day).getJSONArray("items")
+            assertEquals(1,list.length());assertEquals(sheetId,list.getJSONObject(0).getString("id"))
+        }
+        fun backFromAttendance(caller:WorkspacePage){
+            // Direct queue links must return to the owning caller in a single Back.
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(30_000){nav.page==caller}
+        }
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                model.session?.takeIf{it.actor.persona==Persona.Admin}?.let{SchoolWorkspace(model,it,nav)}
+            }}}}
+            instrumentation.runOnMainSync{model.signIn(email("admin"),password)}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            assertNull(model.failure)
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val baseline=read("/school/students/"+studentId)
+            val monitor=read("/school/monitor/classes/"+classId+"/students/"+studentId).getJSONObject("student")
+            assertEquals(studentName,monitor.getString("name"))
+            assertEquals(studentId,monitor.getString("studentId"))
+            assertEquals(classId,monitor.getString("classId"))
+            assertSingleQueue()
+            val expectedAttendance=WorkspacePage.AttendanceReview(classId,day)
+            clickNode(action("Offene Anwesenheitsfreigaben",substring=true))
+            compose.waitUntil(30_000){nav.page==expectedAttendance}
+            compose.waitUntil(30_000){compose.onAllNodes(hasText(classCode,substring=true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().size==1}
+            compose.waitUntil(30_000){compose.onAllNodesWithText("Die Anwesenheitsliste wartet auf die Bestätigung der Lehrkraft.",substring=true).fetchSemanticsNodes().size==1}
+            captureProfile("admin-native-directory-shortcuts-home-attendance",fullWindow=true)
+            backFromAttendance(WorkspacePage.Tabs)
+            compose.runOnIdle{assertEquals(SchoolTab.Home,nav.tab)}
+            clickNode(action("Aufgaben öffnen"))
+            compose.waitUntil(30_000){nav.page==WorkspacePage.AdminTasks}
+            clickNode(action("Offene Anwesenheitsfreigaben"))
+            compose.waitUntil(30_000){nav.page==expectedAttendance}
+            compose.waitUntil(30_000){compose.onAllNodes(hasText(classCode,substring=true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().size==1}
+            compose.waitUntil(30_000){compose.onAllNodesWithText("Die Anwesenheitsliste wartet auf die Bestätigung der Lehrkraft.",substring=true).fetchSemanticsNodes().size==1}
+            captureProfile("admin-native-directory-shortcuts-task-attendance",fullWindow=true)
+            backFromAttendance(WorkspacePage.AdminTasks)
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(30_000){nav.page==WorkspacePage.Tabs}
+            clickNode(action("Schüler"))
+            compose.waitUntil(30_000){nav.tab==SchoolTab.Students&&nav.page==WorkspacePage.Tabs}
+            val field=hasSetTextAction() and hasText("Nach Name, Schülernummer oder Erziehungsberechtigten suchen",substring=false)
+            compose.waitUntil(30_000){compose.onAllNodes(field).fetchSemanticsNodes().size==1}
+            compose.onNode(field).performScrollTo().performTextReplacement(guardianName)
+            awaitFocusedImeHidden()
+            clickNode(action("Suchen"))
+            val directoryRows=hasTestTag("native-student-directory-row")
+            compose.waitUntil(30_000){compose.onAllNodes(directoryRows and isEnabled()).fetchSemanticsNodes().size==expectedNames.size}
+            compose.onAllNodes(directoryRows).assertCountEquals(expectedNames.size)
+            for(name in expectedNames)compose.onNode(directoryRows and hasText(de.madrasty.app.ui.isolate(name),substring=false)).performScrollTo().assertIsDisplayed()
+            captureProfile("admin-native-directory-shortcuts-guardian-search",fullWindow=true)
+            clickNode(directoryRows and hasText(de.madrasty.app.ui.isolate(studentName),substring=false))
+            val oversight=action("Schülerakte")
+            compose.waitUntil(30_000){compose.onAllNodes(oversight).fetchSemanticsNodes().size==1}
+            val studentNameField=hasAnyAncestor(hasTestTag("native-student-editor")) and hasSetTextAction() and hasText("Name",substring=false)
+            compose.onNode(studentNameField).performScrollTo().assertTextContains(studentName).performTextReplacement("QA uncommitted student edit")
+            awaitFocusedImeHidden()
+            clickNode(oversight)
+            compose.waitUntil(20_000){compose.onAllNodesWithTag("profile-discard-cancel").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("profile-discard-cancel").assertIsDisplayed().assertIsEnabled().performClick()
+            compose.onNode(studentNameField).performScrollTo().assertTextContains("QA uncommitted student edit")
+            clickNode(oversight)
+            compose.waitUntil(20_000){compose.onAllNodesWithTag("profile-discard-confirm").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("profile-discard-confirm").assertIsDisplayed().assertIsEnabled().performClick()
+            compose.waitUntil(30_000){nav.page==WorkspacePage.StudentMonitor(classId,studentId)}
+            val reportName=hasText(de.madrasty.app.ui.isolate(studentName),substring=false)
+            compose.waitUntil(30_000){compose.onAllNodes(reportName).fetchSemanticsNodes().size==1}
+            compose.onNode(reportName).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Nur ansehen",substring=true).assertExists()
+            captureProfile("admin-native-directory-shortcuts-pupil-monitor",fullWindow=true)
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(30_000){nav.page==WorkspacePage.Family(student=studentId)}
+            compose.waitUntil(30_000){compose.onAllNodes(studentNameField).fetchSemanticsNodes().size==1}
+            compose.onNode(studentNameField).performScrollTo().assertTextContains(studentName)
+            compose.runOnIdle{assertEquals(actor,model.session?.actor)}
+            val after=read("/school/students/"+studentId)
+            assertEquals(baseline.toString(),after.toString())
+            assertSingleQueue()
+            captureProfile("admin-native-directory-shortcuts-pupil-return",fullWindow=true)
+        }finally{instrumentation.runOnMainSync{store.clear()}}
+    }
+
     @Test fun nativeAdminFamilyWizardBackEditRetainsClassAndReturnsToStudents(){
         val nav=SchoolNavigation()
         val store=ViewModelStore()

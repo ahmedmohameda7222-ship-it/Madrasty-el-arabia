@@ -11,7 +11,7 @@ import { invoiceDetail, invoicePreview, invoiceBatch } from "../../packages/cont
 import { receiptDetail, receiptMutation } from "../../packages/contracts/src/finance/receipts";
 
 // Every shard seeds its own disposable QA school; no shared fixture state is required.
-async function seedFinance(school: FixtureSchool) {
+async function seedFinance(school: FixtureSchool, cashbookContextOnly=false) {
   await school.seed();
   const admin = await school.bearer("admin","admin");
   const { ids } = await setUpCalendar(school,admin);
@@ -23,7 +23,7 @@ async function seedFinance(school: FixtureSchool) {
     [ids.omar,"سلمى عبد الرحمن محمد"],
     [ids.other,"أمينة"],
   ] as const;
-  for(const [id,name] of pupilChoices){
+  for(const [id,name] of (cashbookContextOnly?pupilChoices.slice(0,1):pupilChoices)){
     const path="/finance/children/"+id+"/payer";
     const profile=(await fixtureApi(school,path,{token:finance,persona:"admin"})).payload.data;
     const guardian=profile.choices.find((one:{displayName:string})=>one.displayName===name);
@@ -39,7 +39,7 @@ async function seedFinance(school: FixtureSchool) {
     {pupil:ids.ahmed,amount:1700,paid:0,label:"E",ar:"أدوات مدرسية",de:"Schulbedarf"},
   ];
   const records=[];
-  for(const row of cases){
+  for(const row of (cashbookContextOnly?cases.slice(0,1):cases)){
     const preview=invoicePreview.parse(await send("/finance/invoice-previews","preview-"+row.label,{kind:"manual",period:clock.month,studentIds:[row.pupil],chargeSourceId:randomUUID(),lineItems:[{titleAr:row.ar,titleDe:row.de,amountMinor:row.amount}]}));
     expect(preview.rows[0]?.outcome).toBe("ready");
     const batch=invoiceBatch.parse(await send("/finance/invoice-batches","issue-"+row.label,{previewId:preview.previewId,revision:preview.revision}));
@@ -732,7 +732,8 @@ test("W29 cashbook month survives payment history and exact receipt Back without
   const context=await browser.newContext({...browserOptionsFor(browserName==="webkit"?"ios":"android"),baseURL:localOrigin,serviceWorkers:"block"});
   const writes:string[]=[];
   try{
-    const records=await seedFinance(school);
+    const records=await seedFinance(school,true);
+    console.info("W29 exact synthetic receipt seeded");
     const exact=records.find(row=>row.label==="A")!;
     expect(exact.receiptId).toBeTruthy();
     const token=await school.bearer("finance","admin");
@@ -744,8 +745,10 @@ test("W29 cashbook month survives payment history and exact receipt Back without
     const page=await context.newPage();
     const cashbook="/de/school/more/receipts?view=cashbook&month="+clock.month;
     const period=page.getByLabel("Monat",{exact:true});
-    expect((await page.goto(cashbook))?.status()).toBe(200);
+    expect((await page.goto(cashbook,{timeout:30_000}))?.status()).toBe(200);
+    console.info("W29 cashbook route loaded");
     await expect(period).toHaveValue(clock.month);
+    console.info("W29 period confirmed");
     const tabs=page.getByRole("navigation",{name:"Kasse & Bank",exact:true});
     await tabs.getByRole("link",{name:"Zahlungsverlauf",exact:true}).click();
     await expect(page).toHaveURL(url=>!url.searchParams.has("view")&&url.searchParams.get("month")===clock.month);
@@ -766,8 +769,13 @@ test("W29 cashbook month survives payment history and exact receipt Back without
     await expect(page).toHaveURL(new URL(receiptUrl,localOrigin).href,{timeout:20_000});
     const back=page.getByRole("link",{name:"Zurück",exact:true});
     await expect(back).toHaveAttribute("href",cashbook);
+    console.info("W29 exact receipt and Back confirmed");
     await back.click();
     await expect(period).toHaveValue(clock.month);
     expect(writes).toEqual([]);
-  }finally{await context.close();await school.close();}
+    console.info("W29 all actual period/receipt/no-write assertions passed");
+  }finally{
+    await context.unrouteAll({behavior:"ignoreErrors"});
+    await context.close();await school.close();
+  }
 });

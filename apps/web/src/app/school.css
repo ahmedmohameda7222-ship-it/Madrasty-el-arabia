@@ -1540,3 +1540,32 @@ dialog.native-overlay:not([open]) { display:none; }
 @keyframes comms-action-enter{from{opacity:0}to{opacity:1}}
 
 @media (max-width:359px){.family-wizard-actions{grid-template-columns:minmax(0,1fr)}}
+
+/* Communication filters adapt at the control boundary: equal-width segments
+   must not break localized labels just to keep a single row. At enlarged
+   text sizes a single exceptionally long label may still wrap within its
+   own full-width control rather than clip or create horizontal scrolling. */
+.comms-feed .comms-feed-filters,
+.comms-hub .inbox-panel > .comms-segments {
+  flex-wrap:wrap;
+  min-inline-size:0;
+}
+.comms-feed .comms-feed-filters > button,
+.comms-hub .inbox-panel > .comms-segments > button {
+  flex:1 1 max-content;
+  max-inline-size:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+.comms-hub .inbox-panel > .comms-segments > button { padding:6px 8px; }
+
+/* The German list title is one long compound word. Scale only its narrow
+   layout using rem-based limits, preserving the existing large title at
+   larger widths and permitting reflow when text is enlarged. */
+@container notice-list (max-width:400px) {
+  .comms-notifications[data-mode=list]:lang(de) > h1 { --large-title-size:1.75rem; }
+}
+@container notice-list (max-width:320px) {
+  .comms-notifications[data-mode=list]:lang(de) > h1 { --large-title-size:1.5rem; }
+}

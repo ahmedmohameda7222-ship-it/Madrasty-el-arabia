@@ -71,7 +71,7 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
     importPage.waitForResponse(response=>new URL(response.url()).pathname===importApi&&response.request().method()==="GET"&&response.ok(),{timeout:30000}),
     importPage.goto(`/${locale}/school/students/import`,{waitUntil:"domcontentloaded"}),
    ]);
-   await expect(importPage.locator(".family-import")).toBeVisible();await importNoOverflow();await importPage.screenshot({path:prefix+"-import.png",animations:"disabled"});
+   await expect(importPage.locator(".family-import")).toHaveCount(1,{timeout:10_000});await expect(importPage.locator(".family-import")).toBeVisible();await importNoOverflow();await importPage.screenshot({path:prefix+"-import.png",animations:"disabled"});
    const id=crypto.randomUUID();
    const csv="familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale\n"+[id,"QA Import "+id.slice(0,6),id+"-c","QA Imported Child",id+"-g","QA Imported Parent",id+"@madrasty.invalid",locale].join(",");
    await expect(importPage.locator('input[type="file"]')).toBeEnabled();

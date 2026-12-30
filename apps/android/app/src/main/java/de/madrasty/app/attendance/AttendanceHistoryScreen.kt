@@ -181,13 +181,16 @@ fun SupervisorAttendanceScreen(model:IdentityViewModel,initialClass:String?=null
         (!supervisorClassCurrent||available!=null&&available.day==scoped.day&&available.rooms.any{it.getString("id")==scoped.id})){
         key(scoped.id,scoped.day){
             val state=remember{StaffHistoryBrowse(scoped.day)}
-            AttendanceHistoryScreen(model,null,scoped.id,null,{_,_->},{},::returnReview,initialDate=scoped.day,classTitle=scoped.label,
+            // Exact queue deep links return to their real caller; a class
+            // picked from this screen retains the normal browse origin.
+            AttendanceHistoryScreen(model,null,scoped.id,null,{_,_->},{},
+                {if(initialClass!=null&&supervisorBrowseOrigin==null)close()else returnReview()},initialDate=scoped.day,classTitle=scoped.label,
                 retainedStaffBrowse=state)
         }
         return
     }
     val refused=!staff||supervisorClassCurrent&&requested!=null&&(matching==null||scoped!=null&&scoped.day!=available?.day)
-    fun back(){if(requested!=null||supervisorReviewScope!=null)returnReview()else close()}
+    fun back(){if(initialClass!=null&&supervisorBrowseOrigin==null)close()else if(requested!=null||supervisorReviewScope!=null)returnReview()else close()}
     BackHandler(onBack=::back)
     LaunchedEffect(supervisorReturn,supervisorClassCurrent,refused){
         val old=supervisorReturn?:return@LaunchedEffect
@@ -379,6 +382,8 @@ private fun StaffAttendanceHistoryScreen(model:IdentityViewModel,classId:String?
             if(id==null){
                 classTitle?.let{Text(isolate(it),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)}
                 if(role!=Persona.Teacher)Text(stringResource(R.string.attendance_approved_only))
+                if(role==Persona.Admin&&classId!=null&&browse.filters.from==browse.filters.to&&timetableDate(browse.filters.from))
+                    ScopedAttendanceFollowUp(model,classId,browse.filters.from)
                 StaffAttendanceHistoryList(model,classId,browse,scroll,historyHeading,
                     openRow=if(role==Persona.Teacher)({value->browse.returnId=value;browse.offset=scroll.value;browse.ready=false;selected=value})else null)
             }else key(actor,id){
@@ -386,6 +391,26 @@ private fun StaffAttendanceHistoryScreen(model:IdentityViewModel,classId:String?
             }
         }
     }
+}
+
+/** Show only the admin-authorized public completion status for the exact day,
+ * never fetch the teacher's private draft rows or imply approval authority. */
+@Composable
+private fun ScopedAttendanceFollowUp(model:IdentityViewModel,classId:String,day:String){
+    val actor=model.session?.actor
+    val language=LocalConfiguration.current.locales[0].language
+    val revision=model.attendanceNetworkRevision
+    val state=scheduleRead(if(actor?.persona==Persona.Admin&&examUuid.matches(classId)&&timetableDate(day))"/school/oversight?date=${Uri.encode(day)}" else null,
+        revision,{path->
+            val response=model.timetableObject(path)
+            if(response.optString("date")!=day)throw HttpFailure(404,"not_found")
+            val matching=response.getJSONArray("classes").tableRows().filter{it.optString("classId")==classId}
+            if(matching.size!=1)throw HttpFailure(404,"not_found")
+            Pair(revision,matching.single().optString("attendanceFollowUp"))
+        },retainConfirmed=false,retainedScope=actor)
+    val status=(state as? AsyncState.Ready)?.content?.takeIf{it.first==revision}?.second
+    if(status=="awaiting_approval")Text(if(language=="ar")"كشف الحضور بانتظار اعتماد المعلم. ستظهر السجلات المعتمدة هنا." else "Die Anwesenheitsliste wartet auf die Bestätigung der Lehrkraft. Bestätigte Einträge erscheinen hier.",
+        Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private fun staffHistoryPath(classId:String?,filters:HistoryFilters)="/attendance/history?"+filters.query(classId?.let(Uri::encode))

@@ -88,17 +88,18 @@ test("single pending attendance has exact direct Home and Tasks links; multiple 
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.goto("/de/school/home");
     const exact=`/de/school/more/attendance?class=${apple.id}&date=${clock.day}`;
+    // Existing server-authorized attendance route redirects admin to canonical oversight.
     const home=page.locator(".admin-start-hero .hero-highlight-link").filter({hasText:"Offene Anwesenheitsfreigaben"});
     await expect(home).toHaveAttribute("href",exact);
     await home.click();
-    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/attendance"&&url.searchParams.get("class")===apple.id&&url.searchParams.get("date")===clock.day);
+    await expect(page).toHaveURL(url=>["/de/school/more/attendance","/de/school/more/oversight"].includes(url.pathname)&&url.searchParams.get("class")===apple.id&&url.searchParams.get("date")===clock.day);
     await page.goBack();
     await expect(home).toHaveAttribute("href",exact);
     await page.locator("#admin-home-open-tasks").click();
     const row=page.locator("#admin-task-unapproved_attendance");
     await expect(row).toHaveAttribute("href",exact);
     await row.click();
-    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/attendance"&&url.searchParams.get("class")===apple.id&&url.searchParams.get("date")===clock.day);
+    await expect(page).toHaveURL(url=>["/de/school/more/attendance","/de/school/more/oversight"].includes(url.pathname)&&url.searchParams.get("class")===apple.id&&url.searchParams.get("date")===clock.day);
     await page.goBack();
     await expect(row).toHaveAttribute("href",exact);
     await open(berry.id,otherTeacher,"berry");
