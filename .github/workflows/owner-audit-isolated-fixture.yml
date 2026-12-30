@@ -16,19 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [teacher-context, family-create]
+        group: [historical-stops]
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '76ab6aba2e243d98168db610f9d6102c8404bdda'
+          ref: '9f9d1fba890df40691eef69a786e1199dd1cb629'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "76ab6aba2e243d98168db610f9d6102c8404bdda"
-          test "$(git rev-parse HEAD^{tree})" = "33014f526603a5ff5e51cdbfff7dfca1b42f213f"
+          test "$(git rev-parse HEAD)" = "9f9d1fba890df40691eef69a786e1199dd1cb629"
+          test "$(git rev-parse HEAD^{tree})" = "78ac8444880a54b831662209ca92c69c8a3a2afb"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,7 +66,7 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={"teacher-context":["ui-w02-teacher-home-lesson-boundaries.spec.ts"],"family-create":["ui-w03-family-create-confirmed-receipt.spec.ts"]};
+              const groups={"historical-stops":["ui-w28-historical-stop-states.spec.ts"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
               const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
@@ -79,13 +79,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp45-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp46-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
             qa-artifacts/family
             qa-artifacts/ui-manifests
-            qa-artifacts/w02
-            qa-artifacts/w03
+            qa-artifacts/w28-historical-stops
           if-no-files-found: warn
           retention-days: 7
