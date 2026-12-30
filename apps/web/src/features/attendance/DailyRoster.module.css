@@ -1,4 +1,4 @@
-.tally{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr));gap:8px;margin:0}
+.tally{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:8px;margin:0}
 .metric{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:8px;border-block-end:1px solid currentColor}
 .metric span{min-width:0;overflow-wrap:anywhere}
 .filters{display:flex;flex-wrap:wrap;gap:8px}

@@ -55,11 +55,19 @@ test("U13: signed approved attendance tally keeps whole words at standard text s
        numberInside:n.left>=outer.left-1&&n.right<=outer.right+1&&n.top>=outer.top-1&&n.bottom<=outer.bottom+1};
      });
      const main=el.closest("main")!;
-     return {rows:out,tallyOverflow:el.scrollWidth-el.clientWidth,pageOverflow:main.scrollWidth-main.clientWidth,rootFont:getComputedStyle(document.documentElement).fontSize};
+     const mainBounds=main.getBoundingClientRect();
+     const overflowNodes=Array.from(main.querySelectorAll<HTMLElement>("*")).flatMap(node=>{
+      const bounds=node.getBoundingClientRect(),style=getComputedStyle(node);
+      if(!bounds.width||!bounds.height||style.position==="absolute"||style.position==="fixed")return [];
+      const excess=Math.max(mainBounds.left-bounds.left,bounds.right-mainBounds.right,node.scrollWidth-node.clientWidth);
+      return excess>1?[{name:node.tagName+"."+String(node.className),text:node.childElementCount===0?node.textContent?.slice(0,60):undefined,excess,width:bounds.width,scrollWidth:node.scrollWidth,clientWidth:node.clientWidth,minInlineSize:style.minInlineSize,overflowWrap:style.overflowWrap}]:[];
+     }).sort((a,b)=>b.excess-a.excess).slice(0,10);
+     return {rows:out,tallyOverflow:el.scrollWidth-el.clientWidth,pageOverflow:main.scrollWidth-main.clientWidth,rootFont:getComputedStyle(document.documentElement).fontSize,overflowNodes};
     });
     const observation={locale,width,scale,...measurement};observations.push(observation);
     const picture=`qa-artifacts/w01-tally-scale/${browserName}-${locale}-${width}-${scale}.png`;
     await tally.screenshot({path:picture,animations:"disabled"});
+    if(measurement.pageOverflow>1)await page.screenshot({path:picture.replace(".png","-page-overflow.png"),animations:"disabled"});
     expect.soft(measurement.tallyOverflow,JSON.stringify(observation)).toBeLessThanOrEqual(1);
     expect.soft(measurement.pageOverflow,JSON.stringify(observation)).toBeLessThanOrEqual(1);
     for(const row of measurement.rows){
@@ -67,7 +75,7 @@ test("U13: signed approved attendance tally keeps whole words at standard text s
      expect.soft(row.numberInside).toBe(true);expect.soft(row.rowOverflow).toBeLessThanOrEqual(1);
      for(const word of row.words){expect.soft(word.inside).toBe(true);if(scale===100)expect.soft(word.lines,JSON.stringify({locale,width,word})).toBe(1);}
     }
-    expect(measurement.rows.map(row=>row.count)).toEqual([0,28,1,1,0].map(n=>new Intl.NumberFormat(locale).format(n)));
+    expect(measurement.rows.map(row=>row.count)).toEqual(await page.evaluate(locale=>[0,28,1,1,0].map(n=>new Intl.NumberFormat(locale).format(n)),locale));
    }
   }
   writeFileSync(`qa-artifacts/w01-tally-scale/${browserName}-geometry.json`,JSON.stringify(observations,null,2));
