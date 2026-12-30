@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8');
+test('W06 every Home summary is opt-in and belongs only to the currently confirmed selected child, with distinct absence of payer-visible invoice',()=>{
+ const web=read('apps/web/src/features/school/SchoolHome.tsx');
+ const native=read('apps/android/app/src/main/java/de/madrasty/app/school/SchoolHomeScreen.kt');
+ assert.match(web,/me\/children\?limit=100&home=1/);
+ assert.match(web,/readOnly\?undefined:child\.homeSummary/);
+ assert.match(web,/no_visible_open_invoice/);
+ assert.match(web,/not_recorded/);
+ assert.match(web,/ConfirmedAt locale=\{locale\} value=\{summary\.checkedAt\}/);
+ assert.match(web,/aria-describedby=\{hint\?hintId:undefined\}/);
+ assert.match(native,/me\/children\?limit=100&home=1/);
+ assert.match(native,/parseGuardianHomeHints\(child\.optJSONObject\("homeSummary"\),scopeReady,locale\)/);
+ assert.match(native,/"no_visible_open_invoice"/);
+ assert.match(native,/"not_recorded"/);
+ assert.match(native,/ConfirmedAt\(summary\.checkedAt\)/);
+ assert.match(native,/activeChild==childScope&&model\.session\?\.actor==actor/);
+});

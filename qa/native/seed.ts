@@ -21,6 +21,7 @@ import {w21w22ContactAudience} from "../fixtures/w21-w22-contact-audience";
 import {monthlyBatchFourStatuses} from "../fixtures/monthly-batch-four-statuses";
 import {prepareW14TransferCapacity} from "../fixtures/w14-transfer-capacity";
 import {prepareW19Profiles} from "../fixtures/w19-profiles";
+import {prepareW06ChildHome} from "../fixtures/w06-child-home-summary";
 import {createW01AttendanceRoster} from "../fixtures/w01-attendance-roster";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
@@ -182,6 +183,14 @@ try{
     await writeFile(output,JSON.stringify({emails:{...emails,substitute:fixtureEmail(school.run,"substitute")},password:school.password,ids,teacherHomeAcceptance}),{flag:"wx",mode:0o600});
     console.log("W02 signed contiguous all-day schedule, explicit overlap refusal, current authority and exact delegated expiry verified.");return;
   }
+  if(process.env.QA_NATIVE_JOURNEY==="w31NativeInvitationHandoffAndFirstUseGuide"){
+    const expired=await school.seedInvitationClaim("native",true),valid=await school.seedInvitationClaim("native",false);
+    const expiredBefore=await expired.read(),validBefore=await valid.read();
+    assert.deepEqual(expiredBefore,{id:expired.id,validity:"pending",revision:1,expired:true,accountId:null,consumed:false,teacherGranted:false});
+    assert.deepEqual(validBefore,{id:valid.id,validity:"pending",revision:1,expired:false,accountId:null,consumed:false,teacherGranted:false});
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,invitationGuide:{expired:{id:expired.id,email:expired.email,token:expired.token,before:expiredBefore},valid:{id:valid.id,email:valid.email,token:valid.token,before:validBefore}}}),{flag:"wx",mode:0o600});
+    console.log("W31 verified synthetic confirmed Auth identities, no membership/no dispatch, expired and valid private invitation fixtures.");return;
+  }
   if(["w21NativeFirstContactFromConfirmedEmpty","w22NativeExactClassPublicationAndReceipt"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const {acceptance:contactAudience}=await w21w22ContactAudience(school,await setUpCalendar(school,admin));
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,contactAudience}),{flag:"wx",mode:0o600});
@@ -215,6 +224,11 @@ try{
     }
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,assessmentAcceptance}),{flag:"wx",mode:0o600});
     console.log("W25 isolated signed teacher course/roster, empty exam or unpublished evaluation authority verified.");return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="nativeW06ChildHomeRapidSwitch"){
+    const {first,second,work,exam,visible,day,a,b,link}=await prepareW06ChildHome(school,admin,await setUpCalendar(school,admin));
+    await writeFile(output,JSON.stringify({emails,password:school.password,w06:{first,second,work,exam,visible,day,a,b,link}}),{flag:"wx",mode:0o600});
+    console.log("W06 signed linked child Home summaries, private payer isolation and exact revocable synthetic link verified.");return;
   }
   const {year,apple,berry,offering,room,primary,substitute,command:calendarCommand}=await setUpCalendar(school,admin);
   if(process.env.QA_NATIVE_JOURNEY==="nativeW15StaffAssignmentStatus"){

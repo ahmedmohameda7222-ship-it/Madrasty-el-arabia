@@ -6061,6 +6061,130 @@ class AuthenticatedJourneyTest {
         }
     }
 
+    @Test fun nativeW30UploadAndSendRetryRecipientPlayback(){
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        val chat=fixture.getJSONObject("chat")
+        val thread=chat.getString("thread")
+        val greeting=chat.getString("greeting")
+        val root="/threads/$thread"
+        val navigation=mutableStateOf(SchoolNavigation())
+        instrumentation.runOnMainSync{
+            val app=context.applicationContext as Application
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
+        }
+        fun signIn(principal:String,persona:Persona){
+            instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertEquals(persona,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending}
+            assertNull(model.failure);assertNull(model.session)
+            compose.runOnIdle{navigation.value=SchoolNavigation()}
+        }
+        fun rows(path:String)=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest(path))}.let{value->(0 until value.length()).map(value::getJSONObject)}
+        fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        fun textNode(label:String,substring:Boolean=false):SemanticsNodeInteraction{
+            val matcher=hasClickAction() and hasText(label,substring=substring) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            return compose.onNode(matcher)
+        }
+        fun clickText(label:String,substring:Boolean=false){
+            val node=textNode(label,substring)
+            if(!node.isDisplayed())node.performScrollTo()
+            node.assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        fun clickIcon(label:String){
+            val matcher=hasContentDescription(label,substring=false) and hasClickAction() and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            compose.onNode(matcher).assertIsDisplayed().performClick()
+        }
+        fun waitVoice(){
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("chat-voice-action").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("chat-voice-action").assertIsDisplayed().assertIsEnabled()
+        }
+        fun elapsed(){
+            val timer=hasText("Aufnahme läuft",substring=true) and
+                (hasText("0:01",substring=true) or hasText("0:02",substring=true) or hasText("0:03",substring=true) or hasText("0:04",substring=true))
+            compose.waitUntil(20_000){compose.onAllNodes(timer).fetchSemanticsNodes().isNotEmpty()}
+        }
+        fun openContact(preview:String){
+            clickText("Kontakt")
+            clickText(preview,true)
+            compose.waitUntil(30_000){navigation.value.page==WorkspacePage.Thread(thread)}
+        }
+        try{
+            compose.setContent {
+                InterfaceLanguageProvider("de",{}) {
+                    SchoolTheme(darkMode=true) {
+                        Surface { model.session?.let{SchoolWorkspace(model,it,navigation.value)} }
+                    }
+                }
+            }
+            signIn("guardian-ar",Persona.Guardian)
+            openContact(greeting)
+            waitVoice()
+            val before=rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet()
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName,android.Manifest.permission.RECORD_AUDIO)
+            compose.onNodeWithTag("chat-voice-action").performClick()
+            elapsed()
+            clickIcon("Senden")
+            waitForText("Der Anhang konnte nicht hochgeladen werden. Du kannst es erneut versuchen.")
+            assertEquals(before,rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet())
+            captureProfile("guardian-de-w30-voice-upload-failed")
+            clickText("Erneut versuchen")
+            waitForText("Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.")
+            waitForText("Anhang ist sendebereit")
+            assertEquals(before,rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet())
+            captureProfile("guardian-de-w30-voice-send-failed")
+            clickIcon("Erneut senden")
+            waitVoice()
+            val delivered=rows(root+"/messages?mediaOnly=true&limit=100").filter{it.getString("id") !in before}
+            assertEquals(1,delivered.size)
+            val message=delivered.single()
+            assertTrue(message.getBoolean("own"))
+            val attachments=message.getJSONArray("attachments")
+            assertEquals(1,attachments.length())
+            val media=attachments.getJSONObject(0)
+            assertEquals("voice",media.getString("kind"))
+            assertEquals("audio/wav",media.getString("contentType"))
+            assertTrue(media.getInt("durationMs")>0)
+            assertTrue(media.getInt("bytes")>44)
+            captureProfile("guardian-de-w30-voice-sent")
+            signOut()
+            signIn("teacher",Persona.Teacher)
+            val voice=rows(root+"/messages?limit=30").single{it.getString("id")==message.getString("id")}
+            assertFalse(voice.getBoolean("own"))
+            val received=voice.getJSONArray("attachments").getJSONObject(0)
+            assertEquals(media.getString("id"),received.getString("id"))
+            assertEquals(media.getInt("bytes"),received.getInt("bytes"))
+            assertEquals(media.getInt("durationMs"),received.getInt("durationMs"))
+            openContact(read(root).getString("contactName"))
+            val bytes=runBlocking(Dispatchers.Main.immediate){model.schoolPrivateMedia(root+"/media/"+media.getString("id"),"audio/wav",10*1024*1024)}
+            assertEquals(media.getInt("bytes"),bytes.size)
+            assertEquals("RIFF",String(bytes.copyOfRange(0,4),Charsets.US_ASCII))
+            clickText("Sprachnachricht öffnen")
+            textNode("Audio abspielen").assertIsDisplayed()
+            clickText("Audio abspielen")
+            textNode("Audio stoppen").assertIsDisplayed()
+            captureProfile("teacher-de-w30-real-playback")
+            textNode("Audio abspielen").assertIsDisplayed()
+            compose.onNodeWithText("Der Anhang konnte nicht geöffnet werden.").assertDoesNotExist()
+            signOut()
+            signIn("guardian-other",Persona.Guardian)
+            runBlocking{denied(404){model.schoolRequest(root+"/media/"+media.getString("id"))}}
+            signOut()
+        }finally{
+            if(model.session!=null){
+                instrumentation.runOnMainSync{model.signOut(false)}
+                compose.waitUntil(45_000){!model.pending}
+            }
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
     @Test fun nativeContactVoiceDeliveryAndRecipientPlayback(){
         val store=ViewModelStore()
         lateinit var model:IdentityViewModel

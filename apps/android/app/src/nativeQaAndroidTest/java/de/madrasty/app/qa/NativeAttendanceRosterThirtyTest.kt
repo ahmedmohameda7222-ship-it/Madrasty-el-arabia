@@ -66,6 +66,7 @@ class NativeAttendanceRosterThirtyTest {
         val binding=fixture.getJSONObject("w01Attendance")
         val classroom=binding.getJSONObject("classroom")
         val classId=classroom.getString("id")
+        val day=binding.getString("day")
         val path=binding.getString("path")
         val late=binding.getJSONObject("late")
         val absent=binding.getJSONObject("absent")
@@ -107,12 +108,52 @@ class NativeAttendanceRosterThirtyTest {
             assertEquals(Persona.Teacher,requireNotNull(model.session).actor.persona)
             tap(hasClickAction() and hasContentDescription("Anwesenheit",substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
             compose.waitUntil(20_000){nav.tab==SchoolTab.Attendance&&nav.page==WorkspacePage.Tabs}
+            // Bind the actual civil date to the signed fixture, not the current
+            // date at instrumentation time (a hosted emulator can cross midnight).
+            tap(named("Anwesenheitstag (YYYY-MM-DD)") and hasClickAction())
+            val dialog=hasAnyAncestor(isDialog())
+            val locale=java.util.Locale.GERMAN
+            val localized=context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{setLocale(locale)})
+            fun material(name:String):String{
+                val res=localized.resources.getIdentifier("m3c_date_picker_"+name,"string",context.packageName)
+                assertTrue(res!=0)
+                return localized.getString(res)
+            }
+            fun formatter(skeleton:String)=android.icu.text.DateFormat.getInstanceForSkeleton(skeleton,locale).apply{
+                timeZone=android.icu.util.TimeZone.getTimeZone("UTC")
+            }
+            fun utc(value:java.time.LocalDate)=java.util.Date(value.atStartOfDay().toInstant(java.time.ZoneOffset.UTC).toEpochMilli())
+            val targetDate=java.time.LocalDate.parse(day)
+            val targetMonth=java.time.YearMonth.from(targetDate)
+            val monthFormat=formatter("yMMMM")
+            val nowMonth=java.time.YearMonth.now(java.time.Clock.systemUTC())
+            val possibleMonths=listOf(nowMonth.minusMonths(1),nowMonth,nowMonth.plusMonths(1))
+            fun displayed(month:java.time.YearMonth)=hasText(monthFormat.format(utc(month.atDay(1))),substring=false) and dialog
+            compose.waitUntil(20_000){possibleMonths.any{compose.onAllNodes(displayed(it)).fetchSemanticsNodes().isNotEmpty()}}
+            var shownMonth=possibleMonths.single{compose.onAllNodes(displayed(it)).fetchSemanticsNodes().isNotEmpty()}
+            assertTrue(kotlin.math.abs(java.time.temporal.ChronoUnit.MONTHS.between(shownMonth,targetMonth))<=2)
+            while(shownMonth!=targetMonth){
+                val forward=shownMonth<targetMonth
+                tap(hasContentDescription(material(if(forward)"switch_to_next_month" else "switch_to_previous_month"),substring=false) and hasClickAction() and dialog)
+                shownMonth=if(forward)shownMonth.plusMonths(1)else shownMonth.minusMonths(1)
+                compose.waitUntil(20_000){compose.onAllNodes(displayed(shownMonth)).fetchSemanticsNodes().isNotEmpty()}
+            }
+            val exactDate=formatter("yMMMMEEEEd").format(utc(targetDate))
+            tap(hasText(exactDate,substring=false) and hasClickAction() and dialog and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button))
+            tap(named("Auswählen") and hasClickAction() and dialog)
+            compose.waitUntil(20_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
+            tap(named("Tag anzeigen") and hasClickAction())
+            val dayCatalog=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/attendance/classes?date=$day")).getJSONObject("data")}
+            assertEquals(day,dayCatalog.getString("date"))
+            val catalogRows=dayCatalog.getJSONArray("classes")
+            assertTrue((0 until catalogRows.length()).map(catalogRows::getJSONObject).any{it.getString("id")==classId})
             val classChoice=hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and
                 hasText(classroom.getString("code"),substring=true) and hasText(classroom.getString("nameDe"),substring=true)
             tap(named("Auswahl ändern") and hasClickAction())
             shown(classChoice).assertIsEnabled().performClick()
             shown(named("Anwesenheitsentwurf"));shownCount(30)
             val initial=read();assertEquals(sheetId,initial.getString("id"));assertEquals("open",initial.getString("state"))
+            assertEquals(day,initial.getString("schoolDate"));assertEquals(classId,initial.getJSONObject("classroom").getString("id"))
             assertEquals(30,initial.getJSONArray("rows").length());assertEquals(30,initial.getJSONObject("counts").getInt("unmarked"))
             val started=SystemClock.elapsedRealtime()
             // Actual scroll to the final named pupil and then exact number search.

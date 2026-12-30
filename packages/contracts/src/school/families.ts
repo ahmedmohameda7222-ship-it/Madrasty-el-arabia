@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { localeSchema, pageQuerySchema, revisionSchema } from "../http";
+import { localeSchema, pageQuerySchema, revisionSchema, schoolDateSchema } from "../http";
 
 const name = z.string().trim().min(1).max(200);
 const reason = z.string().trim().min(1).max(400);
@@ -80,8 +80,24 @@ export const familyQuerySchema = pageQuerySchema.extend({
   classId:z.union([z.uuid(),z.literal("none")]).optional(),
   ungrouped:z.literal("true").optional(),
 });
+/** Opt-in guardian Home projection, not a task-completion or all-family finance count. */
+export const childHomeSummarySchema=z.discriminatedUnion("state",[
+  z.object({state:z.literal("unavailable")}),
+  z.object({state:z.literal("ready"),schoolDate:schoolDateSchema,checkedAt:z.iso.datetime(),
+    attendance:z.union([
+      z.object({state:z.literal("recorded"),status:z.enum(["present","late","absent_unexcused","absent_excused"])}),
+      z.object({state:z.enum(["not_recorded","cancelled","unavailable"])}),
+    ]),
+    homework:z.union([z.object({state:z.literal("upcoming"),id:z.uuid(),title:z.string().min(1).max(200),dueDate:schoolDateSchema}),z.object({state:z.literal("none")})]),
+    exam:z.union([z.object({state:z.literal("upcoming"),id:z.uuid(),title:z.string().min(1).max(200),date:schoolDateSchema,time:z.string().regex(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/).nullable()}),z.object({state:z.literal("none")})]),
+    fee:z.union([z.object({state:z.literal("open"),id:z.uuid(),dueDate:schoolDateSchema,currency:z.string().regex(/^[A-Z]{3}$/),balanceMinor:z.int().positive()}),z.object({state:z.literal("no_visible_open_invoice")})]),
+  }),
+]);
+export type ChildHomeSummary=z.infer<typeof childHomeSummarySchema>;
+
 export const childSummarySchema = studentSchema.pick({ id: true, studentNumber: true, displayName: true }).extend({
   currentClass: z.object({ id: z.uuid(), code: z.string(), nameAr: z.string(), nameDe: z.string() }).nullable().optional(),
+  homeSummary:childHomeSummarySchema.optional(),
 });
 
 export type Student = z.infer<typeof studentSchema>;

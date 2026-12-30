@@ -72,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -95,6 +96,8 @@ import de.madrasty.app.ui.RoleHero
 import de.madrasty.app.ui.AdminRoleHero
 import de.madrasty.app.ui.isolate
 import de.madrasty.app.ui.formatMoney
+import de.madrasty.app.ui.formatSchoolDate
+import de.madrasty.app.ui.ConfirmedAt
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -815,6 +818,55 @@ private suspend fun collectGuardianHomeChildren(model:IdentityViewModel,path:Str
     return actual.values.toList()
 }
 
+private data class GuardianHomeHints(val schoolDate:String,val checkedAt:String,val attendance:String,val homework:String,val exam:String,val fee:String)
+
+// Only the confirmed selected-child response can create hints. A malformed
+// or unavailable section never turns into a false absence or zero balance.
+private fun parseGuardianHomeHints(row:JSONObject?,current:Boolean,locale:Locale):GuardianHomeHints?{
+    if(!current||row?.optString("state")!="ready")return null
+    val ar=locale.language=="ar"
+    fun word(de:String,arabic:String)=if(ar)arabic else de
+    fun date(value:String):String{check(timetableDate(value));return isolate(formatSchoolDate(value,locale))}
+    fun title(value:JSONObject):String{canonicalWorkId(value.getString("id"));val text=value.getString("title");check(text.isNotBlank()&&text.length<=200);return isolate(text)}
+    return runCatching{
+        val schoolDate=row.getString("schoolDate");check(timetableDate(schoolDate))
+        val checkedAt=row.getString("checkedAt");Instant.parse(checkedAt)
+        val attendance=row.getJSONObject("attendance")
+        val status=when(attendance.getString("state")){
+            "recorded"->when(attendance.getString("status")){
+                "present"->word("Anwesend","حاضر")
+                "late"->word("Verspätet","متأخر")
+                "absent_unexcused"->word("Unentschuldigt abwesend","غائب دون عذر")
+                "absent_excused"->word("Entschuldigt abwesend","غائب بعذر")
+                else->error("Unknown attendance status")
+            }
+            "not_recorded"->word("Nicht erfasst","غير مسجل")
+            "cancelled"->word("Ausgefallen","ملغى")
+            "unavailable"->word("Nicht verfügbar","غير متاح")
+            else->error("Unknown attendance state")
+        }
+        val work=row.getJSONObject("homework")
+        val homework=when(work.getString("state")){
+            "upcoming"->title(work)+" · "+date(work.getString("dueDate"))
+            "none"->word("Keine kommende Hausaufgabe","لا يوجد واجب قادم")
+            else->error("Unknown homework state")
+        }
+        val examRow=row.getJSONObject("exam")
+        val exam=when(examRow.getString("state")){
+            "upcoming"->{val time=if(examRow.isNull("time"))null else examRow.getString("time").also{check(Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]").matches(it))};title(examRow)+" · "+date(examRow.getString("date"))+(time?.let{" · "+isolate(it)}?:"")}
+            "none"->word("Keine kommende Prüfung","لا يوجد اختبار قادم")
+            else->error("Unknown exam state")
+        }
+        val invoice=row.getJSONObject("fee")
+        val fee=when(invoice.getString("state")){
+            "open"->{canonicalWorkId(invoice.getString("id"));val value=invoice.get("balanceMinor");check(value is Number);val amount=value.toDouble();check(amount.isFinite()&&amount>0&&amount<=9007199254740991.0&&amount%1.0==0.0);val currency=invoice.getString("currency");check(Regex("[A-Z]{3}").matches(currency));isolate(formatMoney(amount.toLong(),currency,locale))+" · "+date(invoice.getString("dueDate"))}
+            "no_visible_open_invoice"->word("Keine sichtbare offene Rechnung","لا توجد فاتورة مفتوحة ضمن صلاحياتك")
+            else->error("Unknown fee state")
+        }
+        GuardianHomeHints(schoolDate,checkedAt,status,homework,exam,fee)
+    }.getOrNull()
+}
+
 @Composable
 private fun GuardianHome(
     model:IdentityViewModel,chosen:String?,pick:(String)->Unit,profile:(String)->Unit,
@@ -826,7 +878,7 @@ private fun GuardianHome(
     var clockRevision by remember(actor){mutableIntStateOf(0)}
     val revision=refresh+clockRevision+model.attendanceNetworkRevision
     var confirmedChild by remember(actor){mutableStateOf<String?>(null)}
-    val roster=timetablePickerRead(model,"/me/children?limit=100".takeIf{guardian},revision,expectedPersona=Persona.Guardian){path->
+    val roster=timetablePickerRead(model,"/me/children?limit=100&home=1".takeIf{guardian},revision,expectedPersona=Persona.Guardian){path->
         collectGuardianHomeChildren(model,path)
     }
     val rows=(roster.value as? AsyncState.WithContent)?.content
@@ -891,13 +943,22 @@ private fun GuardianHome(
                     ::choose,actionEnabled=scopeReady,pickerEnabled=scopeReady){
                     if(guardianCurrent&&activeChild==childScope&&model.session?.actor==actor)profile(childScope)
                 }
+                val summary=parseGuardianHomeHints(child.optJSONObject("homeSummary"),scopeReady,locale)
                 Text(stringResource(R.string.home_guardian_actions),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                 PolishGroup{
                     Column(Modifier.fillMaxWidth()){
+                        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            if(summary!=null){
+                                val label=if(language=="ar")"الحضور" else "Anwesenheit"
+                                Text(label+" · "+isolate(formatSchoolDate(summary.schoolDate,locale))+": "+summary.attendance,Modifier.testTag("home-summary-attendance").semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
+                                ConfirmedAt(summary.checkedAt)
+                            }else Text(if(language=="ar")"تعذر التحقق من ملخص الطفل" else "Kinderübersicht derzeit nicht verfügbar",Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
+                        }
                         listOf(R.string.excuse_title to excuse,R.string.homework_title to homework,R.string.exam_title to exams,R.string.parent_finance to finance)
                             .forEachIndexed{index,(label,action)->
                                 if(index>0)HorizontalDivider(Modifier.padding(start=16.dp,end=16.dp))
-                                PolishRow(title=stringResource(label),enabled=scopeReady,onClick={
+                                val (part,hint)=when(label){R.string.homework_title->"homework" to summary?.homework;R.string.exam_title->"exam" to summary?.exam;R.string.parent_finance->"fee" to summary?.fee;else->null to null}
+                                PolishRow(title=stringResource(label),subtitle=hint,modifier=if(part!=null)Modifier.testTag("home-summary-$part") else Modifier,enabled=scopeReady,onClick={
                                     if(guardianCurrent&&activeChild==childScope&&model.session?.actor==actor)action(childScope)
                                 })
                             }

@@ -1,9 +1,9 @@
 "use client";
 
 import { AsyncRegion } from "@/ui/AsyncSurface";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import {
-  childSummarySchema, schoolDateSchema, teachingViewSchema, timetableTodaySchema, type Locale,
+  childSummarySchema, schoolDateSchema, teachingViewSchema, timetableTodaySchema, type Locale, type ChildHomeSummary,
 } from "@madrasty/contracts";
 import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
 import { SchoolRefreshRevision } from "@/ui/PullToRefresh";
@@ -20,6 +20,7 @@ import { collectChildPages } from "./child-list";
 import { minutes, TimetableRead, timetableError, useTimetableRead } from "./timetable/shared";
 import {prioritizeHomeLessons} from "./home-lesson-priority";
 import {HomeGuide} from "./HomeGuide";
+import {ConfirmedAt,formatMoney,formatSchoolDate} from "@/ui/RecordValues";
 
 const copy={
   ar:{today:"دروس اليوم",schedule:"افتح الجدول",attendance:"افتح الحضور",assignments:"تكليفاتي الحالية",
@@ -132,14 +133,30 @@ function selectGuardianHomeChild(rows:GuardianHomeChild[]|undefined,requested:st
   return child?{status:"readOnly",child} as const:{status:"pending"} as const;
 }
 
+const guardianSummaryCopy={
+  ar:{attendance:"الحضور",present:"حاضر",late:"متأخر",absent_unexcused:"غائب دون عذر",absent_excused:"غائب بعذر",not_recorded:"غير مسجل",cancelled:"ملغى",unavailable:"غير متاح",summaryUnavailable:"تعذر التحقق من ملخص الطفل",noHomework:"لا يوجد واجب قادم",noExam:"لا يوجد اختبار قادم",noInvoice:"لا توجد فاتورة مفتوحة ضمن صلاحياتك"},
+  de:{attendance:"Anwesenheit",present:"Anwesend",late:"Verspätet",absent_unexcused:"Unentschuldigt abwesend",absent_excused:"Entschuldigt abwesend",not_recorded:"Nicht erfasst",cancelled:"Ausgefallen",unavailable:"Nicht verfügbar",summaryUnavailable:"Kinderübersicht derzeit nicht verfügbar",noHomework:"Keine kommende Hausaufgabe",noExam:"Keine kommende Prüfung",noInvoice:"Keine sichtbare offene Rechnung"},
+} as const;
+function guardianHomeHints(summary:ChildHomeSummary|undefined,locale:Locale){
+  if(summary?.state!=="ready")return undefined;
+  const t=guardianSummaryCopy[locale];
+  const date=(day:string)=>formatSchoolDate(day,locale);
+  return {
+    attendance:t[summary.attendance.state==="recorded"?summary.attendance.status:summary.attendance.state],
+    homework:summary.homework.state==="upcoming"?<><bdi>{summary.homework.title}</bdi> · <bdi>{date(summary.homework.dueDate)}</bdi></>:t.noHomework,
+    exam:summary.exam.state==="upcoming"?<><bdi>{summary.exam.title}</bdi> · <bdi>{date(summary.exam.date)}{summary.exam.time?` · ${summary.exam.time}`:""}</bdi></>:t.noExam,
+    fee:summary.fee.state==="no_visible_open_invoice"?t.noInvoice:<><bdi>{formatMoney(summary.fee.balanceMinor,summary.fee.currency,locale)}</bdi> · <bdi>{date(summary.fee.dueDate)}</bdi></>,
+  };
+}
 function GuardianHome({locale}:{locale:Locale}){
   const text=copy[locale],base=`/${locale}/school`,actor=useAccountScope();
+  const hintRoot=useId();
   const baseRefresh=useHomeRefresh();
   const [reload,setReload]=useState(0);
   const refresh=baseRefresh+reload;
   const retry=useCallback(()=>setReload(value=>value+1),[]);
   const {ready,childId,rememberChild}=useGuardianSelection();
-  const children=useTimetableRead(actor.persona==="guardian"?"/me/children?limit=100":null,myChildren,refresh,collectChildPages,true);
+  const children=useTimetableRead(actor.persona==="guardian"?"/me/children?limit=100&home=1":null,myChildren,refresh,collectChildPages,true);
   const rows=children.value?.data;
   const error=children.value?.error;
   const denied=actor.persona!=="guardian"||error instanceof ApiResponseError&&[401,403,404].includes(error.status);
@@ -168,20 +185,26 @@ function GuardianHome({locale}:{locale:Locale}){
     const child=shown.child;
     const readOnly=shown.status==="readOnly";
     const classroom=child.currentClass&&(locale==="ar"?child.currentClass.nameAr:child.currentClass.nameDe);
+    const summary=readOnly?undefined:child.homeSummary;
+    const hints=guardianHomeHints(summary,locale),t=guardianSummaryCopy[locale];
     return <>
       <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
         titleContent={<GuardianChildMenu locale={locale} choices={rows??[]} selected={child} onSelect={choose} enabled={!readOnly}/>}
         action={{href:`${base}/children?child=${encodeURIComponent(child.id)}`,label:text.profile,disabled:readOnly}}/>
       <section className="guardian-home-day auth-card" data-guardian-home-actions>
         <h2>{locale==="ar"?"إجراءات سريعة":"Schnellzugriff"}</h2>
-        <ul className="group-list">{[
-          [locale==="ar"?"تبرير الغياب":"Abwesenheit entschuldigen",`${base}/children/${child.id}/excuse?returnChild=${child.id}&from=home`,"file"],
-          [locale==="ar"?"الواجبات":"Hausaufgaben",`${base}/more/homework?returnChild=${child.id}&child=${child.id}&from=home`,"file"],
-          [locale==="ar"?"الاختبارات":"Prüfungen",`${base}/more/exams?returnChild=${child.id}&child=${child.id}&from=home`,"calendar"],
-          [locale==="ar"?"الرسوم والمدفوعات":"Finanzen",`${base}/more/finance-reports?returnChild=${child.id}&student=${child.id}&from=home`,"receipt"],
-        ].map(([label,href,icon])=>{
-          const content=<><Icon name={icon as "file"|"calendar"|"receipt"}/><span>{label}</span>{!readOnly&&<Icon name="chevron"/>}</>;
-          return <li key={href}>{readOnly?<span className="group-row" aria-disabled="true">{content}</span>:<SchoolLink href={href} className="group-row">{content}</SchoolLink>}</li>;
+        <div data-home-summary aria-live="polite">
+          {summary?.state==="ready"&&hints?<><p data-home-summary-part="attendance">{t.attendance} · <bdi>{formatSchoolDate(summary.schoolDate,locale)}</bdi>: <strong>{hints.attendance}</strong></p><ConfirmedAt locale={locale} value={summary.checkedAt}/></>:<p role="status">{t.summaryUnavailable}</p>}
+        </div>
+        <ul className="group-list">{([
+          [locale==="ar"?"تبرير الغياب":"Abwesenheit entschuldigen",`${base}/children/${child.id}/excuse?returnChild=${child.id}&from=home`,"file",undefined],
+          [locale==="ar"?"الواجبات":"Hausaufgaben",`${base}/more/homework?returnChild=${child.id}&child=${child.id}&from=home`,"file","homework"],
+          [locale==="ar"?"الاختبارات":"Prüfungen",`${base}/more/exams?returnChild=${child.id}&child=${child.id}&from=home`,"calendar","exam"],
+          [locale==="ar"?"الرسوم والمدفوعات":"Finanzen",`${base}/more/finance-reports?returnChild=${child.id}&student=${child.id}&from=home`,"receipt","fee"],
+        ] as const).map(([label,href,icon,part])=>{
+          const hint=part?hints?.[part]:undefined,hintId=`${hintRoot}-${part}`;
+          const content=<><Icon name={icon as "file"|"calendar"|"receipt"}/><span className="family-row-label"><span>{label}</span>{hint&&<small data-home-summary-part={part} id={hintId}>{hint}</small>}</span>{!readOnly&&<Icon name="chevron"/>}</>;
+          return <li key={href}>{readOnly?<span className="group-row" aria-disabled="true">{content}</span>:<SchoolLink href={href} className="group-row" aria-label={label} aria-describedby={hint?hintId:undefined}>{content}</SchoolLink>}</li>;
         })}</ul>
       </section>
       <section aria-label={`${text.today} · ${child.displayName}`}>
