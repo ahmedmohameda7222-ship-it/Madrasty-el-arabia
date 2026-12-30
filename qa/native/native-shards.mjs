@@ -51,6 +51,7 @@ export const optionalNativeJourneys=Object.freeze({
   teacherAttendanceReselect:"uiT0403TeacherApprovedAttendanceReselectionResetsItsOwnRosterViewport",
   monitorClassClear:"uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows",
   monitorLessonScheduleExact:"nativeW20MonitorLessonScheduleExact",
+  guardianSelectedChildPause:"nativeW28GuardianSelectedChildPause",
   inboxUnreadExact:"uiT0108NativeInboxAndContactTabExposeExactUnreadCounts",
   headerNoticeScopeGeometry:"uiT0108NativeHomeLongScopeCoexistsWithExactHeaderNotice",
   dirtyProfileTheme:"uiT0112NativeRealUIModeRetainsDirtyProfileFocus",
@@ -124,6 +125,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.canonicalExam]: 2,
   [optionalNativeJourneys.monitorClassClear]: 2,
   [optionalNativeJourneys.monitorLessonScheduleExact]: 5,
+  [optionalNativeJourneys.guardianSelectedChildPause]: 5,
   [optionalNativeJourneys.inboxUnreadExact]: 8,
   [optionalNativeJourneys.headerNoticeScopeGeometry]: 2,
   [optionalNativeJourneys.headerNoticeExact]: 8,
@@ -212,6 +214,7 @@ export function nativeTestClass(name){
   if([optionalNativeJourneys.nativeDirectoryDetailReselect,optionalNativeJourneys.nativeAttendanceDetailReselect].includes(name))return "de.madrasty.app.qa.NativeOwnedDetailReselectionTest";
   if(name===optionalNativeJourneys.teacherAttendanceReselect)return "de.madrasty.app.qa.NativeTeacherAttendanceReselectionTest";
   if([optionalNativeJourneys.monitorClassClear,optionalNativeJourneys.monitorLessonScheduleExact].includes(name))return "de.madrasty.app.qa.NativeMonitorClassSearchTest";
+  if(name===optionalNativeJourneys.guardianSelectedChildPause)return "de.madrasty.app.qa.NativeGuardianPauseTest";
   if(name===optionalNativeJourneys.inboxUnreadExact)return "de.madrasty.app.qa.NativeInboxUnreadBadgeTest";
   if(name===optionalNativeJourneys.accountSignOutPriority)return "de.madrasty.app.qa.NativeAccountSignOutPriorityTest";
   if(name===optionalNativeJourneys.calendarCivilDate)return "de.madrasty.app.qa.NativeCalendarCivilDateTest";

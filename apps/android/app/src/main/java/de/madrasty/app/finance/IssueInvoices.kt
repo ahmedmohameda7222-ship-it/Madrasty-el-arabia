@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicRead
@@ -325,7 +326,8 @@ private fun InvoiceIssueReview(model:IdentityViewModel,preview:JSONObject,firstM
             for((currency,total) in readyTotals){
                 val scale=java.util.Currency.getInstance(currency).defaultFractionDigits.coerceAtLeast(0)
                 val amount=java.math.BigDecimal(total,scale).toPlainString()
-                Text(stringResource(R.string.fee_total)+" · "+isolate(amount+" "+currency),style=MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.fee_total)+" · "+isolate(amount+" "+currency),
+                    modifier=Modifier.testTag("finance-preview-summary-total-$currency"),style=MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -339,7 +341,8 @@ private fun InvoiceIssueReview(model:IdentityViewModel,preview:JSONObject,firstM
             row.string("dueDate")?.let{Text(stringResource(R.string.fee_due)+" · "+isolate(it))}
             row.string("currency")?.takeIf{row.getJSONArray("lines").length()>0}?.let{currency->
                 FeeLineSummary(row.financeRows("lines"),currency)
-                Text(stringResource(R.string.fee_total)+" · "+financeMoney(row.getLong("totalMinor"),currency))
+                Text(stringResource(R.string.fee_total)+" · "+financeMoney(row.getLong("totalMinor"),currency),
+                    modifier=Modifier.testTag("finance-preview-pupil-total-${row.getString("studentId")}"))
             }
             if(outcome in setOf("payer_missing","payer_inactive")){
                 val student=row.getString("studentId")
