@@ -85,9 +85,7 @@ class NativeScheduleReportOwnerTest {
     private fun tab(label:String)=text(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
     private fun screenshot(stage:String){
         compose.waitForIdle();instrumentation.waitForIdleSync()
-        val activeRoot=instrumentation.uiAutomation.rootInActiveWindow
-        try{assertEquals("Raster must belong to the actual fixture app",context.packageName,activeRoot?.packageName?.toString())}finally{activeRoot?.recycle()}
-        val pixels=requireNotNull(instrumentation.uiAutomation.takeScreenshot());val resolver=context.contentResolver
+        val pixels=captureStableAppOwnedRaster(instrumentation,context.packageName,stage);val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.MediaColumns.DISPLAY_NAME,"native-owner-$stage.png");put(MediaStore.MediaColumns.MIME_TYPE,"image/png")
             put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa");put(MediaStore.MediaColumns.IS_PENDING,1)
