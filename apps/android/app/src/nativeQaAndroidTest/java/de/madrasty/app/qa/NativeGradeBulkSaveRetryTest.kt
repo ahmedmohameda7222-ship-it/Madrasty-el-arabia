@@ -92,13 +92,25 @@ class NativeGradeBulkSaveRetryTest {
             assertTrue("Missing exact host marker $name",flag(name).isFile)
             timing(name)
         }
-        fun imeVisible():Boolean?{
-            var result:Boolean?=null
+        data class ImeWitness(val shownRoots:Int,val focusedRoots:Int,val insetOwners:Int,val visible:Boolean?,val bottomPx:Int)
+        fun imeWitness():ImeWitness{
+            var result=ImeWitness(0,0,0,null,0)
             instrumentation.runOnMainSync{
-                val owners=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()}.mapNotNull{it.rootWindowInsets}
-                if(owners.size==1)result=owners.single().isVisible(WindowInsets.Type.ime())
+                val shown=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown}
+                val focused=shown.filter{it.hasWindowFocus()}
+                val owners=focused.mapNotNull{it.rootWindowInsets}
+                result=ImeWitness(shown.size,focused.size,owners.size,
+                    if(owners.isEmpty())null else owners.any{it.isVisible(WindowInsets.Type.ime())},
+                    owners.maxOfOrNull{it.getInsets(WindowInsets.Type.ime()).bottom}?:0)
             }
             return result
+        }
+        fun appOwnsActiveWindow():Boolean{
+            val root=instrumentation.uiAutomation.rootInActiveWindow
+            try{return imeWitness().focusedRoots>0&&root?.packageName?.toString()==context.packageName}finally{root?.recycle()}
+        }
+        fun imeLog(stage:String,witness:ImeWitness=imeWitness()){
+            Log.e("MadrastyNativeQA","grade-bulk-ime stage=$stage shown=${witness.shownRoots} focused=${witness.focusedRoots} owners=${witness.insetOwners} visible=${witness.visible} bottomPx=${witness.bottomPx}")
         }
         fun rows():Map<String,JSONObject>{
             val data=runBlocking(Dispatchers.Main.immediate){
@@ -135,6 +147,9 @@ class NativeGradeBulkSaveRetryTest {
             val other=before.keys.single{it!=pupil}
             val edit=hasSetTextAction() and hasContentDescription(isolate(target.getString("studentNumber")),substring=false)
             val untouched=hasSetTextAction() and hasContentDescription(isolate(before.getValue(other).getString("studentNumber")),substring=false)
+            val pendingEditable=SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText) and isNotEnabled()
+            val pendingEdit=pendingEditable and hasContentDescription(isolate(target.getString("studentNumber")),substring=false)
+            val pendingUntouched=pendingEditable and hasContentDescription(isolate(before.getValue(other).getString("studentNumber")),substring=false)
             phase="actual-bulk-roster"
             open(label("Mehr"))
             open(label("Hausaufgaben korrigieren"))
@@ -148,19 +163,27 @@ class NativeGradeBulkSaveRetryTest {
             fun draft(){exact(edit).assertTextContains("7"); exact(untouched).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText,androidx.compose.ui.text.AnnotatedString("")))}
             fun prepareBulkTouch(){
                 // Close only a real owned IME, before arming the bounded hold.
-                compose.waitUntil(10_000){imeVisible()!=null}
-                if(imeVisible()==true)instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                var last:androidx.compose.ui.geometry.Rect?=null
-                var since=0L
-                visible(bulk).assertIsEnabled()
-                compose.waitUntil(10_000){
-                    val bounds=compose.onAllNodes(bulk and isEnabled()).fetchSemanticsNodes().singleOrNull()?.boundsInWindow
-                    val ready=imeVisible()==false&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&compose.onNode(bulk).isDisplayed()
-                    if(!ready){last=null;false}else{
-                        if(last!=bounds){last=bounds;since=SystemClock.elapsedRealtime()}
-                        SystemClock.elapsedRealtime()-since>=180
+                try{
+                    visible(bulk).assertIsEnabled()
+                    // Multiple focused app roots are not a missing owner. A
+                    // missing focused inset or an external active window is
+                    // still an explicit failed witness, never assumed hidden.
+                    compose.waitUntil(10_000){imeWitness().visible!=null}
+                    val before=imeWitness();imeLog("before-back",before)
+                    if(before.visible==true)instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                    visible(bulk).assertIsEnabled()
+                    var last:androidx.compose.ui.geometry.Rect?=null
+                    var since=0L
+                    compose.waitUntil(10_000){
+                        val bounds=compose.onAllNodes(bulk and isEnabled()).fetchSemanticsNodes().singleOrNull()?.boundsInWindow
+                        val ready=imeWitness().visible==false&&appOwnsActiveWindow()&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&compose.onNode(bulk).isDisplayed()
+                        if(!ready){last=null;false}else{
+                            if(last!=bounds){last=bounds;since=SystemClock.elapsedRealtime()}
+                            SystemClock.elapsedRealtime()-since>=180
+                        }
                     }
-                }
+                    imeLog("settled-before-arm")
+                }catch(problem:Throwable){imeLog("blocked-before-arm");throw problem}
                 draft()
                 compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Gradebook(),navigation.page)}
                 exact(bulk).assertIsDisplayed().assertIsEnabled()
@@ -189,8 +212,8 @@ class NativeGradeBulkSaveRetryTest {
                 assertEquals(0,nodes.count{genericSaved.matches(it)})
                 assertEquals(0,nodes.count{summary.matches(it)})
                 assertEquals(2,nodes.count{pendingMark.matches(it)})
-                assertEquals(androidx.compose.ui.text.AnnotatedString("7"),unique(edit).config[SemanticsProperties.EditableText])
-                assertEquals(androidx.compose.ui.text.AnnotatedString(""),unique(untouched).config[SemanticsProperties.EditableText])
+                assertEquals(androidx.compose.ui.text.AnnotatedString("7"),unique(pendingEdit).config[SemanticsProperties.EditableText])
+                assertEquals(androidx.compose.ui.text.AnnotatedString(""),unique(pendingUntouched).config[SemanticsProperties.EditableText])
                 instrumentation.runOnMainSync{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Gradebook(),navigation.page)}
                 return action
             }

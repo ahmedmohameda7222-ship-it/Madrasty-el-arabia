@@ -126,6 +126,10 @@ class NativeHomeworkCreateRetryTest {
         fun button(text:String)=named(text) and hasClickAction()
         fun tap(match:SemanticsMatcher)=shown(match).assertIsEnabled().performTouchInput{click()}
         fun field(text:String)=named(text) and hasSetTextAction()
+        // While the real form is disabled, Compose need not expose SetText or
+        // Click actions. Identify the same exact label and value semantics.
+        fun pendingField(text:String)=named(text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText) and isNotEnabled()
+        fun pendingDate(text:String)=named(text) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button) and isNotEnabled()
         fun step(name:String,block:()->Unit){
             try{block()}catch(error:Throwable){
                 android.util.Log.e("MadrastyNativeQA","Native Homework create stage="+name+" failure="+error.javaClass.simpleName)
@@ -231,10 +235,10 @@ class NativeHomeworkCreateRetryTest {
                 assertEquals("Wird gespeichert",saveNode.config[SemanticsProperties.StateDescription])
                 timing("disabled-busy-confirmed")
                 // Same exact mounted form assertions, one coherent UI snapshot.
-                assertEquals(androidx.compose.ui.text.AnnotatedString(title),unique(field("Titel der Hausaufgabe")).config[SemanticsProperties.EditableText])
-                assertEquals(androidx.compose.ui.text.AnnotatedString(body),unique(field("Aufgabenstellung")).config[SemanticsProperties.EditableText])
-                assertTrue(hasText(display,substring=true).matches(unique(button("Aufgegeben am"))))
-                assertTrue(hasText(display,substring=true).matches(unique(button("Fällig am"))))
+                assertEquals(androidx.compose.ui.text.AnnotatedString(title),unique(pendingField("Titel der Hausaufgabe")).config[SemanticsProperties.EditableText])
+                assertEquals(androidx.compose.ui.text.AnnotatedString(body),unique(pendingField("Aufgabenstellung")).config[SemanticsProperties.EditableText])
+                assertTrue(hasText(display,substring=true).matches(unique(pendingDate("Aufgegeben am"))))
+                assertTrue(hasText(display,substring=true).matches(unique(pendingDate("Fällig am"))))
                 assertEquals(0,nodes.count{success.matches(it)})
                 instrumentation.runOnMainSync{
                     assertEquals(WorkspacePage.Homework(),nav.page)
