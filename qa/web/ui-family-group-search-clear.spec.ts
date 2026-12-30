@@ -100,6 +100,14 @@ test("UI-T06-04 actual Family Groups debounce includes app-owned Clear and prese
           path:`qa-artifacts/ui-after/family-group-clear-${adapter}-${entry.locale}.png`,animations:"disabled",timeout:8000,
         });
         expect(requests.slice(afterInitial)).toEqual([missingName,""].map(query=>({method:"GET",query})));
+        const secondMissing=wait(missingName);
+        await input.fill(missingName);expect(await read(secondMissing)).toEqual([]);
+        const recovery=workspace.locator('[data-async-state="filtered-empty"]').getByRole("button");
+        await expect(recovery).toBeVisible();
+        const secondRestore=wait("");await activate(recovery);
+        expect((await read(secondRestore)).map(row=>row.id)).toEqual(expect.arrayContaining(ids));
+        await expect(input).toHaveValue("");await expect(input).toBeFocused();
+        expect(new URL(page.url()).searchParams.get("familyAction")).toBe("child");
       }finally{page.off("request",observe);}
     }
   }finally{await school.close();}

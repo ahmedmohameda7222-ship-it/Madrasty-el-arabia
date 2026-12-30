@@ -29,7 +29,7 @@ const err=(locale:Locale,e:unknown)=>e instanceof ApiResponseError?localizedErro
 export type GroupBrowse={scope:string;opener:string;scroll:number;pages:number};
 type GroupDirectoryRead={scope:string;rows?:Summary[];next?:string;error?:unknown;forbidden?:boolean};
 const cannotReadGroup=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
-export function FamilyGroupList({locale,select,browse}:{locale:Locale;select:(id:string,beforeNavigate:()=>void)=>void;browse:RefObject<GroupBrowse|undefined>}){
+export function FamilyGroupList({locale,select,browse,onEmpty}:{locale:Locale;select:(id:string,beforeNavigate:()=>void)=>void;browse:RefObject<GroupBrowse|undefined>;onEmpty?:()=>void}){
  const t=copy[locale],params=useSearchParams(),actor=useAccountScope(),saved=(params.get("familyQuery")??"").slice(0,120).trim();
  const [query,setQuery]=useState(saved),[filter,setFilter]=useState(saved),[state,setState]=useState<GroupDirectoryRead>();
  const [reading,setReading]=useState(true),[generation,refresh]=useState(0),[busy,setBusy]=useState(false),[pageError,setPageError]=useState("");
@@ -39,6 +39,14 @@ export function FamilyGroupList({locale,select,browse}:{locale:Locale;select:(id
  const scope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,path]);
  const visible=state?.scope===scope?state:undefined;
  const rowKey=(id:string)=>`family-group-directory-${id}`;
+ const waitingQuery=query.trim()!==filter;
+ function clearSearch(){
+   browse.current=undefined;setQuery("");setFilter("");
+   const url=new URL(window.location.href);url.searchParams.delete("familyQuery");
+   history.replaceState(history.state,"",url);
+   anchor.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus({preventScroll:true});
+ }
+
 
  useEffect(()=>{setQuery(saved);setFilter(saved);},[saved]);
  useEffect(()=>{
@@ -113,22 +121,23 @@ export function FamilyGroupList({locale,select,browse}:{locale:Locale;select:(id
    }finally{if(pageFlight.current===controller){pageFlight.current=null;setBusy(false);}}
  }
  function selectGroup(id:string){
-   if(reading||visible?.error||!visible?.rows?.some(row=>row.id===id))return;
+   if(reading||waitingQuery||visible?.error||!visible?.rows?.some(row=>row.id===id))return;
    const position={scope,opener:id,pages:confirmed.current?.scope===scope?confirmed.current.pages:1,
      scroll:document.querySelector<HTMLElement>(".school-content")?.scrollTop??0};
    select(id,()=>{browse.current=position;});
  }
  const content=<ul className="group-list family-list">{visible?.rows?.map(row=><li key={row.id}><button className="family-list-row" type="button"
-   id={rowKey(row.id)} data-lines="2" disabled={reading||!!visible?.error} onClick={()=>selectGroup(row.id)}>
+   id={rowKey(row.id)} data-lines="2" disabled={reading||waitingQuery||!!visible?.error} onClick={()=>selectGroup(row.id)}>
    <span className="family-avatar"><Icon name="students"/></span><span className="family-row-label"><strong><bdi>{row.displayName}</bdi></strong>
    <small>{row.childCount} {t.children} · {row.guardianCount} {t.adults}</small></span><Icon name="chevron"/></button></li>)}</ul>;
  const lastRead=confirmed.current?.scope===scope?confirmed.current.at:undefined;
  const status:AsyncState=visible?.forbidden?{kind:"forbidden"}
-  :reading&&visible?.rows&&lastRead?{kind:"refreshing",content,lastConfirmed:lastRead}
-  :reading||!visible?{kind:"initialLoading",shape:"directory"}
+  :(reading||waitingQuery)&&visible?.rows&&lastRead?{kind:"refreshing",content,lastConfirmed:lastRead}
+  :reading||waitingQuery||!visible?{kind:"initialLoading",shape:"directory"}
   :visible.error&&visible.rows&&lastRead?{kind:"stale",content,lastConfirmed:lastRead,retry}
   :visible.error?{kind:typeof navigator!=="undefined"&&!navigator.onLine?"offline":"error",message:err(locale,visible.error),retry}
-  :visible.rows?.length?{kind:"ready",content}:{kind:"empty",filtered:!!filter,message:filter?undefined:t.empty};
+  :visible.rows?.length?{kind:"ready",content}:{kind:"empty",filtered:!!filter,message:filter?undefined:t.empty,
+    action:filter?<NativeButton onClick={clearSearch}>{locale==="ar"?"مسح التصفية":"Filter zurücksetzen"}</NativeButton>:onEmpty?<NativeButton onClick={onEmpty}>{locale==="ar"?"إضافة أول أسرة":"Erste Familie hinzufügen"}</NativeButton>:undefined};
  return <div className="family-directory-list" ref={anchor} tabIndex={-1} aria-label={t.search}>
    {!visible?.forbidden&&<NativeSearchField locale={locale} label={t.search} placeholder={t.search} value={query} onValueChange={setQuery} maxLength={120}/>}
    <AsyncSurface locale={locale} state={status}/>

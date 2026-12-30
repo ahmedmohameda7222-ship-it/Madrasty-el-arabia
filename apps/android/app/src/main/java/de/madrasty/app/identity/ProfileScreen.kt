@@ -161,11 +161,22 @@ internal fun ProfileGreeting(model: IdentityViewModel, refresh: Int, onSettled: 
         GreetingBand.Day -> R.string.profile_greeting_day
         GreetingBand.Evening -> R.string.profile_greeting_evening
     })
-    Text(
-        if (name.isBlank()) greeting else stringResource(R.string.profile_greeting_with_name, greeting, isolate(name)),
-        modifier=Modifier.semantics{heading()},
-        style = MaterialTheme.typography.headlineMedium,
-    )
+    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text(
+            if (name.isBlank()) greeting else stringResource(R.string.profile_greeting_with_name, greeting, isolate(name)),
+            modifier=Modifier.semantics{heading()},
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        if ((model.session?.personas?.size ?: 0)>1) {
+            val role = when(account?.persona) {
+                Persona.Admin -> R.string.nav_admin
+                Persona.Teacher -> R.string.nav_teacher_role
+                Persona.Guardian -> R.string.nav_guardian_role
+                null -> null
+            }
+            role?.let { Text(stringResource(it), style=MaterialTheme.typography.bodyMedium, color=MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
 }
 
 // One-use presentation anchor, scoped by the owning SchoolNavigation actor.

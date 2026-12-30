@@ -239,8 +239,8 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
             val data=item(model,"/school/families/summary")
             if(model.session?.actor==actor)AsyncState.Ready(data)else AsyncState.Forbidden()
         }catch(cancel:CancellationException){throw cancel}
-        catch(error:HttpFailure){if(error.status in listOf(401,403,404))AsyncState.Forbidden()else AsyncState.Error({retryOverview++})}
-        catch(_:Exception){if(!model.hasValidatedNetwork())AsyncState.Offline{retryOverview++}else AsyncState.Error({retryOverview++})}
+        catch(error:HttpFailure){if(error.status in listOf(401,403,404))AsyncState.Forbidden()else AsyncState.Error({retryOverview++},fm("Übersicht zu Schülern und Familien konnte nicht geladen werden","تعذّر تحميل ملخص الطلاب والأسر"))}
+        catch(_:Exception){if(!model.hasValidatedNetwork())AsyncState.Offline{retryOverview++}else AsyncState.Error({retryOverview++},fm("Übersicht zu Schülern und Familien konnte nicht geladen werden","تعذّر تحميل ملخص الطلاب والأسر"))}
     }
     Text(fm("Schüler und Familien","الطلاب والأسر"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
     AsyncSurface(overview,SkeletonShape.Card){data->

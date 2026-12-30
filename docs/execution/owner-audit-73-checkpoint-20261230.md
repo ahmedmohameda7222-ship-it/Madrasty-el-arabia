@@ -20,6 +20,13 @@
 - Exact candidate local checks: 28/28 focused source and pure tests; both contracts/Web TypeScript; actual production-mode `pnpm build:web` compiled and exited 0; `python qa/static-identity-presentation.py` 1091/1091. Two obsolete source strings were updated to assert explicit durable pre-send network/error guard and new subject grouping/assessment priority, preserving existing other assertions. The 25/25 earlier count is a prior checkpoint, not added to these 28.
 - Android build, actual isolated authenticated browser/device/visual acceptance remain pending; not production-ready.
 
+## Checkpoint 3 update
+
+- W18/W36/U19/U22: filter and directory states now distinguish loading, error, filtered empty and confirmed unfiltered empty; explicit clear/recovery and authorized first-family entry. Group browser regression authored, not executed; native scoped summary error wording aligned.
+- W34: multi-persona home displays the verified active role; single-persona home and existing role switch untouched.
+- Exact checkpoint 3 source/pure verification: 30/30 focused tests, both contracts/Web TypeScript and 1091/1091 full static source predicates. Production build passed for directory slice before W34 addition; final W34-inclusive build pending. No device or authenticated rendered acceptance claimed.
+- Matrix: 17 W and 8 U PARTIAL; remaining 48 OPEN/contract dependency. Zero fully accepted. No merge/deploy or live writes.
+
 ## All 73 issue states
 
 Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN means not yet fixed/verified, including pre-existing capabilities requiring evidence.
@@ -44,10 +51,10 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | U16 | القوائم والمزيد | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U17 | تصميم المالية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U18 | تصميم المحادثة | PARTIAL — direct empty-inbox action, existing avatars/preview/badges retained; conversation/media/IME visual acceptance pending. |
-| U19 | شكل الحالة الفارغة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U19 | شكل الحالة الفارغة | PARTIAL — Directory/group filtered and confirmed-empty states have precise recovery actions; full UI audit remains pending. Runtime acceptance pending. |
 | U20 | التحميل | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U21 | النجاح | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U22 | الخطأ | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U22 | الخطأ | PARTIAL — Error state is scoped to the failed summary; stale metrics hidden; directory loading and errors remain distinct. Runtime acceptance pending. |
 | U23 | الأيقونات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U24 | الصور الشخصية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U25 | شارات الحالة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
@@ -80,7 +87,7 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | W15 | إعداد المدرس | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W16 | إصدار الشهر | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W17 | قائمة المهام | PARTIAL — direct positive category/date links in both Home heroes; general Tasks preserved. Single-target shortcut and real fixture click-through open. |
-| W18 | البحث عن الطلاب | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W18 | البحث عن الطلاب | PARTIAL — Directory search now distinguishes unsettled query/loading from confirmed empty/error; stale selection disabled; clear filters returns focus. Runtime acceptance pending. |
 | W19 | ملف الطالب | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W20 | متابعة النواقص | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W21 | بدء التواصل | PARTIAL — direct Start Conversation CTA on confirmed unfiltered empty inbox; source checks pass, actual fixture scenario authored. |
@@ -96,8 +103,8 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | W31 | أول استخدام | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W32 | الرجوع | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W33 | انقطاع الشبكة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| W34 | تبديل الدور | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W34 | تبديل الدور | PARTIAL — Multi-persona Web/Android home explicitly displays the current verified role; existing confirmation switch retained. Runtime acceptance pending. |
 | W35 | تأكيد القرارات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| W36 | التصرف عند الفراغ | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W36 | التصرف عند الفراغ | PARTIAL — Confirmed empty root directory/group offers authorized first-family CTA; filtered empty has explicit clear. Scoped routes preserve authority. Runtime acceptance pending. |
 
 **Next:** continue phase 0 shared state/interaction audit, stage 1 route/identity review, W17 task shortcut, W06 guardian home, W28 truthful pause wording, remaining attendance/admissions and finance; then academics/comms requiring existing contracts, and complete cross-platform synthetic integrated acceptance. Do not mark the entire audit passed while critical real fixture/physical-device gates remain unavailable.

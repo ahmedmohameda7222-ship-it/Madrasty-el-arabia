@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Locale } from "@madrasty/contracts";
+import { dictionary } from "@/i18n";
+import type { Locale, Persona } from "@madrasty/contracts";
 import { greetingAtHour } from "./greeting";
 
 // A greeting is personal presentation, not an academic date calculation.
 // Use the user's device-local clock; keep SSR/hydration deterministic.
-export function HomeGreeting({ locale, name }: { locale: Locale; name?: string | null }) {
+export function HomeGreeting({ locale, name, persona }: { locale: Locale; name?: string | null; persona?: Persona }) {
   const [hour, setHour] = useState<number | null>(null);
   useEffect(() => {
     const update = () => setHour(new Date().getHours());
@@ -22,5 +23,5 @@ export function HomeGreeting({ locale, name }: { locale: Locale; name?: string |
       document.removeEventListener("visibilitychange", update);
     };
   }, []);
-  return <h1 className="home-timed-greeting">{greetingAtHour(locale, hour)}{name?.trim() && <>{locale === "ar" ? "، " : ", "}<bdi>{name}</bdi></>}</h1>;
+  return <><h1 className="home-timed-greeting">{greetingAtHour(locale, hour)}{name?.trim() && <>{locale === "ar" ? "، " : ", "}<bdi>{name}</bdi></>}</h1>{persona && <small role="status" data-active-role={persona}>{dictionary(locale)[persona]}</small>}</>;
 }

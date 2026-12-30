@@ -66,7 +66,7 @@ export default async function SchoolPage({ params, searchParams }: {
   const welcome=tab==="home"?await schoolProfile(session).catch(()=>null):null;
   return (
     <>
-      {tab === "home" ? <HomeGreeting locale={locale} name={welcome?.displayName} /> : tab !== "messages" && tab !== "students" && (
+      {tab === "home" ? <HomeGreeting locale={locale} name={welcome?.displayName} persona={session.personas.length>1?session.activePersona:undefined} /> : tab !== "messages" && tab !== "students" && (
         <h1>{tab === "calendar" ? (locale === "ar" ? "التقويم" : "Kalender") : text[tab as Exclude<Tab, "calendar">]}</h1>
       )}
       {tab==="messages"&&<CommunicationHub locale={locale} thread={z.uuid().safeParse(search.thread).data} section={search.section}/>}

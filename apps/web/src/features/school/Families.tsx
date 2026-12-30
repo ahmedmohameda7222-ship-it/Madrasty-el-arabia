@@ -241,14 +241,14 @@ export function Families({locale,access,invitationExit}:{locale:Locale;access:Fa
      <Link className="family-list-row" href={`/${locale}/school/students/import`}><span>{ar?"استيراد الأسر":"Familien importieren"}</span><Icon name="chevron"/></Link>
    </div>}
    {overview.error!=null&&<AsyncSurface locale={locale} state={overview.error instanceof ApiResponseError&&[401,403,404].includes(overview.error.status)
-     ?{kind:"forbidden"}:{kind:"error",message:errorText(locale,overview.error),retry:overview.retry}}/>}
-   {overview.data&&<div className="family-metrics"><button type="button" onClick={()=>list("students")}><small>{ar?"الطلاب النشطون":"Aktive Schüler"}</small><strong>{overview.data.activeStudents}</strong></button><button type="button" onClick={()=>list("guardians")}><small>{text.family}</small><strong>{overview.data.families}</strong></button></div>}
+     ?{kind:"forbidden"}:{kind:"error",message:ar?"تعذّر تحميل ملخص الطلاب والأسر":"Übersicht zu Schülern und Familien konnte nicht geladen werden",retry:overview.retry}}/>}
+   {overview.data&&!overview.error&&<div className="family-metrics"><button type="button" onClick={()=>list("students")}><small>{ar?"الطلاب النشطون":"Aktive Schüler"}</small><strong>{overview.data.activeStudents}</strong></button><button type="button" onClick={()=>list("guardians")}><small>{text.family}</small><strong>{overview.data.families}</strong></button></div>}
    <div className="family-segments" role="group" aria-label={ar?"نوع السجل":"Verzeichnis"}><button type="button" aria-pressed={mode==="students"} onClick={()=>list("students")}>{dictionary(locale).students}</button><button type="button" aria-pressed={mode==="guardians"} onClick={()=>list("guardians")}>{text.family}</button></div>
    {action&&<p className="family-hint">{ar?"اختر الأسرة أولًا.":"Wählen Sie zuerst die Familie aus."}</p>}
-   {mode==="students"?<RecordPicker key="students" locale={locale} mode="students" select={(id,beforeNavigate)=>openPerson("students",id,false,beforeNavigate)} persistSearch browse={studentBrowse}/>:legacy?<><button type="button" className="family-back plain-button" onClick={forStudent?back:()=>go({view:"guardians"},false,()=>{focusLegacyOpener.current=true;})}><Icon name="back"/>{forStudent?(ar?"العودة إلى الطالب":"Zurück zum Schülerprofil"):text.family}</button>
+   {mode==="students"?<RecordPicker key="students" locale={locale} mode="students" select={(id,beforeNavigate)=>openPerson("students",id,false,beforeNavigate)} persistSearch browse={studentBrowse} onEmpty={!overview.error&&overview.data?()=>go({view:"guardians",add:"family"}):undefined}/>:legacy?<><button type="button" className="family-back plain-button" onClick={forStudent?back:()=>go({view:"guardians"},false,()=>{focusLegacyOpener.current=true;})}><Icon name="back"/>{forStudent?(ar?"العودة إلى الطالب":"Zurück zum Schülerprofil"):text.family}</button>
       <h2>{forStudent?(ar?"اختر ولي أمر للطالب":"Sorgeberechtigte Person auswählen"):ar?"أولياء أمور بدون أسرة مسجلة":"Nicht zugeordnete Sorgeberechtigte"}</h2>
       <RecordPicker key={`guardian:${forStudent??"legacy"}`} locale={locale} mode="guardians" select={(id,beforeNavigate)=>openPerson("guardians",id,false,beforeNavigate)} persistSearch ungrouped={!forStudent} pickerContext={forStudent} browse={forStudent?relationshipBrowse:ungroupedGuardianBrowse}/></>:<>
-      <FamilyGroupList locale={locale} select={openGroup} browse={groupBrowse}/>
+      <FamilyGroupList locale={locale} select={openGroup} browse={groupBrowse} onEmpty={!action&&!overview.error&&overview.data?()=>go({view:"guardians",add:"family"}):undefined}/>
       <button className="plain-button family-legacy-link" ref={legacyDirectoryOpener} type="button" onClick={()=>list("guardians",true)}>{ar?"أولياء أمور بدون أسرة مسجلة":"Nicht zugeordnete Sorgeberechtigte"} {overview.data&&<small>({overview.data.ungroupedGuardians})</small>}<Icon name="chevron"/></button>
     </>}
     <Link className="family-import-link plain-button" href={`/${locale}/school/students/import`}>{ar?"استيراد الأسر":"Familien importieren"}</Link>
@@ -259,9 +259,9 @@ const studentClassParam=(raw:string|null)=>raw==="none"?raw:recordId.safeParse(r
 type PickerItem=Student|Guardian;
 type PickerRead={scope:string;rows?:PickerItem[];next?:string;error?:unknown;forbidden?:boolean};
 const accessRefused=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
-function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,browse,pickerContext}:{
+function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,browse,pickerContext,onEmpty}:{
   locale:Locale;mode:Mode;select:(id:string,beforeNavigate?:()=>void)=>void;persistSearch?:boolean;ungrouped?:boolean;
-  browse?:RefObject<StudentBrowse|undefined>;pickerContext?:string;
+  browse?:RefObject<StudentBrowse|undefined>;pickerContext?:string;onEmpty?:()=>void;
 }){
  const params=useSearchParams(),actor=useAccountScope(),ar=locale==="ar",text=copy[locale];
  const stored=persistSearch?readDirectorySearch(params,mode):"";
@@ -281,6 +281,7 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
  const visible=state?.scope===scope?state:undefined;
  const rowKey=(id:string)=>`family-directory-${mode}-${id}`;
  const selectedFilters=!!(filter||stateFilter||classFilter);
+ const waitingQuery=query.trim()!==filter;
 
  useEffect(()=>{setQuery(stored);setFilter(stored);},[stored,mode]);
  useEffect(()=>{setStateFilter(initialState);setClassFilter(initialClass);if(initialState||initialClass)setShowFilters(true);},[initialState,initialClass]);
@@ -296,6 +297,16 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
    },250);
    return()=>clearTimeout(timeout);
  },[query,mode,persistSearch]);
+ function clearFilters(){
+   if(browse)browse.current=undefined;
+   setQuery("");setFilter("");setStateFilter("");setClassFilter("");
+   if(persistSearch){
+     const url=new URL(window.location.href),next=writeDirectorySearch(url.searchParams,mode,"");
+     next.delete("studentState");next.delete("studentClass");url.search=next.toString();
+     history.replaceState(history.state,"",url);
+   }
+   listAnchor.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus({preventScroll:true});
+ }
  function setFilterValue(key:"studentState"|"studentClass",value:string){
    (key==="studentState"?setStateFilter:setClassFilter)(value);
    if(persistSearch){
@@ -375,7 +386,7 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
    }finally{if(pageFlight.current===controller){pageFlight.current=null;setBusy(false);}}
  }
  function selectRow(id:string){
-   if(reading||visible?.error||visible?.forbidden||!visible?.rows?.some(row=>row.id===id))return;
+   if(reading||waitingQuery||visible?.error||visible?.forbidden||!visible?.rows?.some(row=>row.id===id))return;
    const anchor={scope,opener:id,pages:confirmed.current?.scope===scope?confirmed.current.pages:1,
      scroll:document.querySelector<HTMLElement>(".school-content")?.scrollTop??0};
    select(id,browse?()=>{browse.current=anchor;}:undefined);
@@ -384,17 +395,18 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
  const hint=mode==="students"?text.query:text.guardianQuery;
  const classOptions=classes.data??[];
  const content=<ul className="group-list family-list">{visible?.rows?.map(row=><li key={row.id}><button type="button" className="family-list-row"
-   id={rowKey(row.id)} data-lines={"studentNumber" in row?3:2} disabled={reading||!!visible.error} onClick={()=>selectRow(row.id)}>
+   id={rowKey(row.id)} data-lines={"studentNumber" in row?3:2} disabled={reading||waitingQuery||!!visible.error} onClick={()=>selectRow(row.id)}>
    <NativeAvatar name={row.displayName} locale={locale}/><span className="family-row-label"><strong><bdi>{row.displayName}</bdi></strong>
    {"studentNumber" in row?<><small><bdi>{row.studentNumber}</bdi> · {row.currentClass?(ar?row.currentClass.nameAr:row.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</small><small>{text[row.state]}</small></>:<small>{row.linkedAccount?text.attached:(ar?"لا يوجد حساب مفعّل":"Kein aktives Konto")}</small>}</span><Icon name="chevron"/></button></li>)}</ul>;
  const lastRead=confirmed.current?.scope===scope?confirmed.current.at:undefined;
  const stateView:AsyncState=visible?.forbidden?{kind:"forbidden"}
-  :reading&&visible?.rows&&lastRead?{kind:"refreshing",content,lastConfirmed:lastRead}
-  :reading||!visible?{kind:"initialLoading",shape:"directory"}
+  :(reading||waitingQuery)&&visible?.rows&&lastRead?{kind:"refreshing",content,lastConfirmed:lastRead}
+  :reading||waitingQuery||!visible?{kind:"initialLoading",shape:"directory"}
   :visible.error&&visible.rows&&lastRead?{kind:"stale",content,lastConfirmed:lastRead,retry}
   :visible.error?{kind:typeof navigator!=="undefined"&&!navigator.onLine?"offline":"error",retry,message:errorText(locale,visible.error)}
   :visible.rows?.length?{kind:"ready",content}
-  :{kind:"empty",filtered:selectedFilters,message:selectedFilters?undefined:ar?"لا توجد سجلات.":"Keine Einträge vorhanden."};
+   :{kind:"empty",filtered:selectedFilters,message:selectedFilters?undefined:ar?"لا توجد سجلات.":"Keine Einträge vorhanden.",
+    action:selectedFilters?<NativeButton onClick={clearFilters}>{ar?"مسح جميع المرشحات":"Alle Filter zurücksetzen"}</NativeButton>:onEmpty?<NativeButton onClick={onEmpty}>{ar?"إضافة أول أسرة":"Erste Familie hinzufügen"}</NativeButton>:undefined};
  return <div className="family-directory-list" ref={listAnchor} tabIndex={-1} aria-label={hint}>
    {!visible?.forbidden&&<>
      <div className="family-search"><NativeSearchField locale={locale} label={hint} placeholder={hint} value={query} maxLength={120} onValueChange={setQuery}/>

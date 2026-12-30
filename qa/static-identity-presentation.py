@@ -1446,7 +1446,7 @@ def web_family_group_directory_checks():
     return {
       'actual family group directory uses its authorized actor/query scope with ready current rows and genuine state-specific read recovery': all(x in p for x in ['[actor.accountId,actor.sessionId,actor.persona,path]','state?.scope===scope','kind:"forbidden"','kind:"stale"','kind:"refreshing"','filtered:!!filter','controller.signal.aborted']) and 'view:"guardians",family:id' in f,
       'existing family list cursor and in-memory opener/depth restoration cannot use a stale response or unconfirmed group UUID': all(x in p for x in ['browse.current?.scope===scope','requestedDepth','pageFlight.current','!previous.some(row=>row.id===candidate.id)','returning.opener','scroll.scrollTo','focus({preventScroll:true})']) and 'browse={groupBrowse}' in f,
-      'known native field and dense group rows surface bilingual existing family counts without adding unrelated member workflows': all(x in p for x in ['NativeSearchField','family-list-row','data-lines="2"','<bdi>{row.displayName}</bdi>','row.childCount','row.guardianCount','NativeButton','disabled={reading||!!visible?.error}']),
+      'known native field and dense group rows surface bilingual existing family counts without adding unrelated member workflows': all(x in p for x in ['NativeSearchField','family-list-row','data-lines="2"','<bdi>{row.displayName}</bdi>','row.childCount','row.guardianCount','NativeButton','disabled={reading||waitingQuery||!!visible?.error}','query.trim()!==filter']),
     }
 
 def web_ungrouped_guardian_directory_checks():
