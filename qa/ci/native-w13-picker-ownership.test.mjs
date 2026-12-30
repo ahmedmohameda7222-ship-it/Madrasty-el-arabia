@@ -18,4 +18,9 @@ test("W13 actual SAF destination is an owned path or an actionable drawer root",
   assert.match(source,/assertTrue\("Actual SAF save must materialize the exact chosen Downloads file",present\)[\s\S]*?val bytes=shellBytes\("cat/);
   assert.match(source,/val expectedBytes=expected\.toByteArray\(Charsets\.UTF_8\)[\s\S]*?assertArrayEquals\(expectedBytes,bytes\)/);
   assert.doesNotMatch(source,/bufferedReader\(Charsets\.UTF_8\)\.use\{it\.readText\(\)\}/);
+  assert.match(source,/captureStableAppOwnedRaster\(instrumentation,context\.packageName,"w13-\$stage"\)/);
+  assert.match(source,/result\.get\(6,java\.util\.concurrent\.TimeUnit\.SECONDS\)/);
+  assert.match(source,/shellBytes\("stat -c %s "\+safeFile\(path\)\)/);
+  assert.match(source,/shellBytes\("cat "\+safeFile\(outputPath\)\)/);
+  assert.match(source,/shellBytes\("rm -f "\+safeFile\(outputPath\)\)/);
 });
