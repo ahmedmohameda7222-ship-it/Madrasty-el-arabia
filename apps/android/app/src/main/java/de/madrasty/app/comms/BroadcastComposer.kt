@@ -411,7 +411,7 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
                 if(generation!=draft.generation)return@launch
                 val publicationId=UUID.fromString(result.getString("publicationId")).toString()
                 val confirmedCount=result.getInt("recipientCount");check(confirmedCount>0)
-                draft.receiptPublicationId=publicationId;receipt=confirmedCount;focusTarget="receipt";draft.touched=emptySet();draft.fieldErrors=emptySet()
+                draft.receiptPublicationId=publicationId;receipt=result.getInt("recipientCount");focusTarget="receipt";draft.touched=emptySet();draft.fieldErrors=emptySet()
                 review=null;ar=BroadcastText();de=BroadcastText();key=null;audience=null;selectedClass=null
                 published()
             }catch(cancelled:CancellationException){throw cancelled}

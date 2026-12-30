@@ -146,6 +146,7 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
   useLayoutEffect(()=>{
     if(mode!=="history"||!publicationTarget||sent.refreshing||sent.busy||sent.visible?.error||sent.notice!==undefined||!sent.visible?.items?.some(item=>item.id===publicationTarget))return;
     document.getElementById(`broadcast-history-${publicationTarget}`)?.focus();
+    setPublicationTarget(undefined);
   },[mode,publicationTarget,sent.refreshing,sent.busy,sent.visible,sent.notice]);
   const historyReady=permissionDenied||!!optionError&&!choice||!!choice&&(!(choice.schoolWide||choice.classes.length)||!!sent.visible&&!sent.refreshing);
   return <section className="comms-broadcast-screen" data-mode={mode} data-broadcast-ready={mode==="history"&&historyReady} data-broadcast-denied={permissionDenied||noScope}>
