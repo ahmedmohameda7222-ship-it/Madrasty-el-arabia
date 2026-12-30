@@ -137,6 +137,7 @@ import de.madrasty.app.school.EnrollmentBrowsePosition
 import de.madrasty.app.school.EnrollmentExternalExit
 import de.madrasty.app.school.FamiliesScreen
 import de.madrasty.app.school.NativeStudentBrowse
+import de.madrasty.app.school.NativeHomeTeachingContext
 import de.madrasty.app.school.ImportScreen
 import de.madrasty.app.school.ImportExternalExit
 import de.madrasty.app.school.SchoolHomeScreen
@@ -201,7 +202,7 @@ internal sealed interface WorkspacePage {
     data class Curriculum(val child:String?=null,val lesson:String?=null) : WorkspacePage
     data class Homework(val child:String?=null,val work:String?=null,val offering:String?=null,val create:Boolean=false) : WorkspacePage
     data class Gradebook(val work:String?=null) : WorkspacePage
-    data class AcademicWork(val child:String?=null,val activity:String?=null) : WorkspacePage
+    data class AcademicWork(val child:String?=null,val activity:String?=null,val context:NativeHomeTeachingContext?=null) : WorkspacePage
     data class Report(val pupil:String?=null,val yearId:String?=null) : WorkspacePage
     data class Evaluations(val child:String?=null,val entry:String?=null) : WorkspacePage
     data class Exams(val child:String?=null,val entry:String?=null) : WorkspacePage
@@ -960,7 +961,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     val mode = remember(session.actor, page, kind) { ScreenMode(kind) }
     BindAuthorizedExternalSurface(state,requestedPage,mode)
     if (page == WorkspacePage.Tabs) {
-        CompositionLocalProvider(LocalScreenMode provides mode) { SchoolTabs(model,session,state,rights,roleAction,menuRead) }
+        CompositionLocalProvider(LocalScreenMode provides mode) { SchoolTabs(model,session,state,rights,roleAction,menuRead,studentsRootBrowse) }
         return
     }
     if(page is WorkspacePage.Thread){
@@ -1119,7 +1120,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                 if(state.page==page&&model.session?.actor==session.actor){
                     state.switchRoot(SchoolTab.Attendance);state.attendanceClass=classId;state.attendanceDate=date
                 }
-            })else null)
+            })else null,initialContext=page.context)
         is WorkspacePage.Report -> AcademicReportScreen(model,session.actor.persona,page.pupil,state::openReportSource,state::back,page.yearId){child,year->state.replace(WorkspacePage.Report(child,year))}
         is WorkspacePage.Curriculum -> CurriculumScreen(model,session.actor.persona,page.child,page.lesson,state::back)
         is WorkspacePage.Homework -> HomeworkScreen(model,session.actor.persona,page.child,page.work,
@@ -1288,6 +1289,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openGuardianFinance={state.open(WorkspacePage.FinanceReport(student=it))},
                 openAttendance={classId,date->state.attendanceClass=classId;state.attendanceDate=date;state.tab=SchoolTab.Attendance},
                 openSchedule={state.open(WorkspacePage.Timetable(it))},
+                openTeachingFollowUp=if(rights.persona==Persona.Teacher)({context->state.open(WorkspacePage.AcademicWork(context=context))})else null,
                  openUpdates={state.open(WorkspacePage.Updates)},
                  openNotificationPreferences={state.open(WorkspacePage.Account)},
                 restoreTasksFocus=state.adminTasksHomeReturn,onTasksFocusRestored=state::consumeAdminTasksHomeReturn,

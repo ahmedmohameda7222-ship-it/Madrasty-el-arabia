@@ -18,7 +18,7 @@ import { Icon } from "@/ui/Icon";
 import { AdminWork } from "./WorkQueues";
 import { collectChildPages } from "./child-list";
 import { minutes, TimetableRead, timetableError, useTimetableRead } from "./timetable/shared";
-import {prioritizeHomeLessons} from "./home-lesson-priority";
+import {prioritizeHomeLessons,homeTeachingContext} from "./home-lesson-priority";
 import {HomeGuide} from "./HomeGuide";
 import {ConfirmedAt,formatMoney,formatSchoolDate} from "@/ui/RecordValues";
 
@@ -266,6 +266,14 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
     const next=activeLessonChoice?.lessons.length===1?activeLessonChoice.lessons[0]:undefined;
     const mayOpenAttendance=(classId:string)=>teacherAssignments?.rows.some(row=>row.classId===classId&&teacherMayOpenAttendance(row,day))===true;
     const attendanceRoute=next&&mayOpenAttendance(next.classId);
+    const followUp=(row:typeof lessons[number])=>{
+      if(!current||activeLessonChoice?.kind!=="current"||!activeLessonChoice.lessons.some(lesson=>lesson.id===row.id))return undefined;
+      const target=homeTeachingContext(row,teacherAssignments?.rows??[],day);
+      if(!target)return undefined;
+      const query=new URLSearchParams({offering:target.offeringId,class:target.classId,assignment:target.assignmentId,date:target.date,from:"home"});
+      return `/${locale}/school/more/academics?${query}`;
+    };
+    const followUpLabel=locale==="ar"?"متابعة إنهاء الحصة":"Unterricht nachbereiten";
     const schoolDate=new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
     const scheduleHref=`/${locale}/school/more/timetable${suffix}`;
     return <>
@@ -273,6 +281,7 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
         detail={`⁦${minutes(next.start)} – ${minutes(next.end)}⁩ · ${locale==="ar"?next.classNameAr:next.classNameDe} · ${locale==="ar"?next.subjectNameAr:next.subjectNameDe}`}
         action={attendanceRoute?{href:`/${locale}/school/attendance?class=${next.classId}&date=${day}`,label:text.attendance,disabled:!current}
           :{href:scheduleHref,label:text.schedule,disabled:!current}}/>:null}
+      {next&&followUp(next)&&<SchoolLink className="plain-button native-button" href={followUp(next)!} data-home-lesson-follow-up={next.id}>{followUpLabel}</SchoolLink>}
       <section className={child?"auth-card guardian-home-day":"teacher-home-section"}>
         <h2>{text.today}</h2>
         {activeLessonChoice&&activeLessonChoice.lessons.length>1&&<p role="status">{text.chooseLesson}</p>}
@@ -294,6 +303,7 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
           return <li key={row.id}>
             {current?<SchoolLink className="teacher-home-lesson group-row" href={mayOpenAttendance(row.classId)?`/${locale}/school/attendance?class=${row.classId}&date=${day}`:scheduleHref}>{content}</SchoolLink>
               :<div className="teacher-home-lesson" aria-disabled="true">{content}</div>}
+            {!next&&followUp(row)&&<SchoolLink className="plain-button native-button" href={followUp(row)!} data-home-lesson-follow-up={row.id}>{followUpLabel}</SchoolLink>}
           </li>;
         })}</ul>:current?<AsyncSurface locale={locale} state={{kind:"empty",message:text.noLessons}}/>:null}
         {current?<SchoolLink className="plain-button" href={scheduleHref}>{text.schedule}</SchoolLink>
