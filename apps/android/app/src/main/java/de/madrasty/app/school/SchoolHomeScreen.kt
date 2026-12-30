@@ -162,6 +162,7 @@ fun SchoolHomeScreen(
     onRefreshSettled: () -> Unit = {},
     restoreTasksFocus:Boolean=false,onTasksFocusRestored:()->Unit={},
     openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?=null,
+    singleAttendanceRoutingReady:Boolean=true,retrySingleAttendanceRouting:(()->Unit)?=null,
 ) {
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
@@ -178,7 +179,7 @@ fun SchoolHomeScreen(
         de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
         when (persona) {
             Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
-                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true},openSingleAttendance)
+                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true},openSingleAttendance,singleAttendanceRoutingReady,retrySingleAttendanceRouting)
             Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true})
             Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,openGuardianExcuse,openGuardianHomework,openGuardianExams,openGuardianFinance,language,refresh,openUpdates,{dashboardSettled=true})
         }
@@ -218,6 +219,7 @@ private fun AdminHome(
     profile:()->Unit, schedule:()->Unit, openNewsItem:(String)->Unit, openEventItem:(String)->Unit, createEvent:()->Unit, recordPayment:(()->Unit)?,
     restoreTasksFocus:Boolean,onTasksFocusRestored:()->Unit,onDashboardSettled:()->Unit,
     openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?,
+    singleAttendanceRoutingReady:Boolean,retrySingleAttendanceRouting:(()->Unit)?,
 ) {
     val homeTaskFocus=remember{FocusRequester()}
     val windowFocused=LocalWindowInfo.current.isWindowFocused
@@ -245,6 +247,8 @@ private fun AdminHome(
     }
     val ready=read.current&&actor?.persona==Persona.Admin
     val allowed by rememberUpdatedState(ready)
+    val attendanceRouteReady by rememberUpdatedState(singleAttendanceRoutingReady)
+    val attendanceOpener by rememberUpdatedState(openSingleAttendance)
     fun ifCurrent(action:()->Unit){if(allowed&&model.session?.actor==actor)action()}
     fun finished(result:PickerResult<*>)=result.settled
     val summarySettled=path==null||finished(read)
@@ -285,13 +289,22 @@ private fun AdminHome(
         for(row in positiveQueues){
             snippets.add(numbers.format(row.getInt("count"))+" "+stringResource(queueLabels.getValue(row.getString("key"))))
         }
+        val awaitingAttendanceAccess=!singleAttendanceRoutingReady&&positiveQueues.any{singleAttendanceTarget(it,summary.getString("asOf"))!=null}
         AdminRoleHero(stringResource(R.string.queue_title),detail,stringResource(R.string.queue_open),snippets,{ifCurrent(tasks)},
-            actionModifier=Modifier.focusRequester(homeTaskFocus),actionEnabled=ready,primaryMetric=total>0,
+            actionModifier=Modifier.focusRequester(homeTaskFocus),actionEnabled=ready&&!awaitingAttendanceAccess,primaryMetric=total>0,
             highlightActions=positiveQueues.map{row->{ifCurrent{
                 val asOf=summary.getString("asOf");val target=singleAttendanceTarget(row,asOf)
-                if(target!=null&&openSingleAttendance!=null)openSingleAttendance(target)
-                else openQueue(WorkQueueSelection(row.getString("key"),asOf))
+                if(target==null||attendanceRouteReady){
+                    val opener=attendanceOpener
+                    if(target!=null&&opener!=null)opener(target)
+                    else openQueue(WorkQueueSelection(row.getString("key"),asOf))
+                }
             }}})
+        if(awaitingAttendanceAccess){
+            Text(stringResource(if(retrySingleAttendanceRouting==null)R.string.loading else R.string.queue_unavailable),
+                Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
+            retrySingleAttendanceRouting?.let{retry->SchoolButton(stringResource(R.string.retry),retry)}
+        }
         LaunchedEffect(restoreTasksFocus,windowFocused,ready){
             if(restoreTasksFocus&&windowFocused&&ready){withFrameNanos{};if(homeTaskFocus.requestFocus())onTasksFocusRestored()}
         }
@@ -483,7 +496,10 @@ internal fun validateNativeTaskProjection(summary:JSONObject,request:String){
 
 @Composable
 internal fun AdminTasksScreen(model:IdentityViewModel,browse:AdminTasksBrowse,open:(WorkQueueSelection)->Unit,close:()->Unit,
-    openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?=null){
+    openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?=null,
+    singleAttendanceRoutingReady:Boolean=true,retrySingleAttendanceRouting:(()->Unit)?=null){
+    val attendanceRouteReady by rememberUpdatedState(singleAttendanceRoutingReady)
+    val attendanceOpener by rememberUpdatedState(openSingleAttendance)
     val actor=model.session?.actor
     val locale=LocalConfiguration.current.locales[0]
     var reload by remember{mutableIntStateOf(0)}
@@ -561,16 +577,24 @@ internal fun AdminTasksScreen(model:IdentityViewModel,browse:AdminTasksBrowse,op
                                 if(index>0)HorizontalDivider()
                                 if(row.getString("state")=="ready"){
                                     val returnFocus=remember{FocusRequester()}
-                                    PolishRow(title=stringResource(queueLabels.getValue(key)),enabled=ready,
+                                    val attendance=singleAttendanceTarget(row,asOf)
+                                    val awaitingAttendanceAccess=attendance!=null&&!singleAttendanceRoutingReady
+                                    PolishRow(title=stringResource(queueLabels.getValue(key)),enabled=ready&&!awaitingAttendanceAccess,
                                         modifier=Modifier.focusRequester(returnFocus),
                                         trailing={Text(isolate(numbers.format(row.getInt("count"))),
                                             style=MaterialTheme.typography.titleMedium.copy(fontFeatureSettings="tnum"))}){
-                                        if(work.current&&model.session?.actor==actor&&browse.selected==requested&&browse.confirmedDay==asOf){
+                                        if(work.current&&model.session?.actor==actor&&browse.selected==requested&&browse.confirmedDay==asOf&&
+                                            (attendance==null||attendanceRouteReady)){
                                             val selection=WorkQueueSelection(key,asOf)
                                             browse.offset=pageScroll.value;browse.returnQueue=selection
-                                            val attendance=singleAttendanceTarget(row,asOf)
-                                            if(attendance!=null&&openSingleAttendance!=null)openSingleAttendance(attendance) else open(selection)
+                                            val opener=attendanceOpener
+                                            if(attendance!=null&&opener!=null)opener(attendance) else open(selection)
                                         }
+                                    }
+                                    if(awaitingAttendanceAccess){
+                                        Text(stringResource(if(retrySingleAttendanceRouting==null)R.string.loading else R.string.queue_unavailable),
+                                            Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
+                                        retrySingleAttendanceRouting?.let{retry->SchoolButton(stringResource(R.string.retry),retry)}
                                     }
                                     if(target?.key==key)LaunchedEffect(target){
                                         withFrameNanos{};if(returnFocus.requestFocus())browse.returnQueue=null

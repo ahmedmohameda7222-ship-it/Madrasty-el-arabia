@@ -41,7 +41,17 @@ test("Admin actual class monitor separates timetable and attendance; stale date 
    }
    await route.continue();
   });
-  await page.getByLabel("Datum der Anwesenheitsübersicht").fill(day);
+  const dateField=page.getByLabel("Datum der Anwesenheitsübersicht");
+  await expect(dateField).toHaveValue(reviewDay);
+  await dateField.fill(day);
+  await expect(dateField).toHaveValue(day);
+  // Picking an editable date must not relabel old authoritative records or
+  // initiate network reads until the user deliberately opens that day.
+  await expect(page).toHaveURL(url=>url.searchParams.get("date")===reviewDay);
+  await expect(first.locator('[data-lesson-schedule="scheduled"]')).toContainText("Unterrichtsstunden laut Stundenplan: 1");
+  expect(entered).toBe(false);
+  await page.getByRole("button",{name:"Tag anzeigen",exact:true}).click();
+  await expect(page).toHaveURL(url=>url.searchParams.get("date")===day);
   await expect.poll(()=>entered,{timeout:20_000}).toBe(true);
   await expect(page.locator("[data-lesson-schedule]")).toHaveCount(0);
   release();

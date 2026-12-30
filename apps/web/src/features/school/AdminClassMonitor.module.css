@@ -3,6 +3,8 @@
 .header{display:grid;gap:7px}.header h1{font-size:clamp(1.35rem,2.5vw,1.95rem);line-height:1.3;margin:0;overflow-wrap:anywhere}
 .header p{font-size:.9rem;color:var(--muted);margin:0}.header .classIdentity{font-size:1.04rem;color:var(--ink);overflow-wrap:anywhere}.eyebrow{font-size:.8rem;color:var(--muted);font-weight:600}
 .toolbar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.monitorDateForm{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;min-inline-size:0}
+.monitorDateForm .field{min-inline-size:0}
 .back,.action{border:1px solid var(--rule);background:var(--inset);color:var(--ink);border-radius:11px;padding:10px 14px;min-height:44px;font:inherit;font-size:.9rem;font-weight:650;cursor:pointer}
 .readonly{display:inline-flex;align-items:center;border:1px solid var(--rule);background:var(--inset);border-radius:99px;padding:6px 11px;color:var(--muted);font-size:.8rem}
 .field{display:grid;gap:7px;font-size:.9rem;font-weight:600;max-width:460px}

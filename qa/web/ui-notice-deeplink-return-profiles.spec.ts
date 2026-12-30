@@ -8,7 +8,7 @@ import {schoolClock} from "../fixtures/clock";
 import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
-import {localOrigin,performanceProduction} from "../support/target";
+import {fixtureEmail,localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_NOTICE_DEEPLINK_ADAPTER??"android";
 const options={...browserOptionsFor(adapter),serviceWorkers:"block" as const};
@@ -31,7 +31,7 @@ async function session(context:BrowserContext,token:string){
 }
 
 test("UI-T04-06 actual Guardian exam notice, Back/Forward, direct entry and unavailable recovery",async({page,context,browser,browserName},info)=>{
-  test.setTimeout(155_000);
+  test.setTimeout(205_000);
   test.skip(browserName!==(adapter==="ios"?"webkit":"chromium"),"Use WebKit for WI and Chromium for WA/WD.");
   const fixture=schoolFixtures();
   const checkpoints:Record<string,string|number>[]=[];
@@ -86,6 +86,32 @@ test("UI-T04-06 actual Guardian exam notice, Back/Forward, direct entry and unav
       await expect(p.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
     };
 
+    await test.step("unsigned canonical resource restores exact child and exam after real sign-in; missing source has safe recovery",async()=>{
+      const signedOut=await browser.newContext({...options,baseURL:localOrigin});
+      try{
+        const entry=await signedOut.newPage();
+        await entry.goto(directURL,{waitUntil:"domcontentloaded"});
+        await expect(entry).toHaveURL(url=>url.pathname==="/de/account/sign-in"&&url.searchParams.get("next")===directURL,{timeout});
+        await expect(entry.getByText(title,{exact:false})).toHaveCount(0);
+        await entry.locator('input[name="email"]').fill(fixtureEmail(fixture.run,"guardian-ar"));
+        await entry.locator('input[name="password"]').fill(fixture.password);
+        await entry.getByRole("button",{name:"Anmelden",exact:true}).click();
+        await expect(entry).toHaveURL(url=>/^\/(ar|de)\/school\/more\/exams$/.test(url.pathname)&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("exam")===examId,{timeout});
+        await expect(entry.getByRole("heading",{name:title,exact:true})).toBeVisible({timeout});
+        await expect(entry.locator(".school-shell")).toHaveAttribute("data-persona","guardian");
+        await signedOut.addCookies([{name:"madrasty-ui-locale",value:"de",url:localOrigin}]);
+        record("signed-out-exact-resource-restored-after-auth",entry);
+        const missing="/de/open/exam/"+randomUUID()+"?child="+ids.ahmed;
+        await entry.goto(missing,{waitUntil:"domcontentloaded"});
+        await expect(entry).toHaveURL(missing,{timeout});
+        await expect(entry.getByRole("heading",{name:"Inhalt nicht verfügbar",exact:true})).toBeVisible({timeout});
+        await expect(entry.getByText(title,{exact:false})).toHaveCount(0);
+        await expect(entry.getByRole("link",{name:"Zur Schule zurück",exact:true})).toHaveAttribute("href","/de/school/home");
+        await open(entry.getByRole("link",{name:"Zur Schule zurück",exact:true}));
+        await expect(entry).toHaveURL("/de/school/home",{timeout});
+        record("missing-resource-safe-home",entry);
+      }finally{await signedOut.close();}
+    });
     await session(context,family);
     await test.step("actual inbox publishes a scoped two-child chooser and opens the selected exam",async()=>{
       await page.goto(inboxPath,{waitUntil:"domcontentloaded"});
@@ -178,15 +204,16 @@ test("UI-T04-06 actual Guardian exam notice, Back/Forward, direct entry and unav
         // Require not-found presentation AND no scoped redirect/data.
         expect([200,404]).toContain(reject!.status());
         await expect(foreign).toHaveURL(directURL,{timeout});
-        await expect(foreign.getByRole("heading",{name:"404",exact:true})).toBeVisible({timeout});
+        await expect(foreign.getByRole("heading",{name:"Inhalt nicht verfügbar",exact:true})).toBeVisible({timeout});
         await expect(foreign.getByText(title,{exact:false})).toHaveCount(0);
+        await expect(foreign.getByRole("link",{name:"Zur Schule zurück",exact:true})).toHaveAttribute("href","/de/school/home");
         record("unrelated-direct-not-found",foreign,reject!.status());
         await foreign.goBack({waitUntil:"domcontentloaded",timeout});
         await expect(foreign).toHaveURL(chooserURL,{timeout});
         await expect(foreign.getByText(unavailable,{exact:true})).toBeVisible({timeout});
         await foreign.goForward({waitUntil:"domcontentloaded",timeout});
         await expect(foreign).toHaveURL(directURL,{timeout});
-        await expect(foreign.getByRole("heading",{name:"404",exact:true})).toBeVisible({timeout});
+        await expect(foreign.getByRole("heading",{name:"Inhalt nicht verfügbar",exact:true})).toBeVisible({timeout});
         await expect(foreign.getByText(title,{exact:false})).toHaveCount(0);
         record("unrelated-forward-no-stale-data",foreign);
       }finally{await outsider.close();}

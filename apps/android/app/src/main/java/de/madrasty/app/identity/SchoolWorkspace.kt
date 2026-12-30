@@ -724,7 +724,8 @@ internal class SchoolNavigation {
     }
 }
 
-private data class SchoolRights(val persona: Persona,val capabilities: SchoolCapabilityAccess,val moderation:Boolean,val stopManager:Boolean) {
+private data class SchoolRights(val persona: Persona,val capabilities: SchoolCapabilityAccess,val moderation:Boolean,val stopManager:Boolean,
+    val singleAttendanceRoutingReady:Boolean,val retrySingleAttendanceRouting:(()->Unit)?) {
     private val keys = capabilities.keys
     val school = "school.manage" in keys
     val students = "students.manage" in keys
@@ -847,6 +848,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         )
     }
     var capabilities by remember(session.actor) { mutableStateOf(SchoolCapabilityAccess()) }
+    var capabilitiesSettled by remember(session.actor){mutableStateOf(false)}
+    var capabilitiesFailed by remember(session.actor){mutableStateOf(false)}
     var moderation by remember(session.actor) { mutableStateOf(false) }
     var stopManager by remember(session.actor) { mutableStateOf(false) }
     var menuRetry by remember(session.actor){mutableStateOf(0)}
@@ -855,20 +858,26 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     LaunchedEffect(session.actor,menuRetry) {
         if (session.actor.persona == Persona.Admin) {
             menuRead=AsyncState.InitialLoading(SkeletonShape.Settings)
+            capabilitiesSettled=false;capabilitiesFailed=false
             val access=loadAccountSurface({menuRetry++}){model.workspaceAccess()}
+            // Attendance navigation depends on these signed capabilities, not
+            // on the unrelated message-report and enrollment-stop reads.
+            capabilities=(access as? AsyncState.Ready)?.content?:SchoolCapabilityAccess()
+            capabilitiesSettled=access is AsyncState.Ready||access is AsyncState.Forbidden
+            capabilitiesFailed=access is AsyncState.Error
             if(access is AsyncState.Forbidden){
-                capabilities=SchoolCapabilityAccess();moderation=false;stopManager=false;menuRead=AsyncState.Forbidden()
+                moderation=false;stopManager=false;menuRead=AsyncState.Forbidden()
                 return@LaunchedEffect
             }
             val reports=loadAccountSurface({menuRetry++}){model.mayReviewChatReports()}
             val stops=loadAccountSurface({menuRetry++}){model.financeObject("/enrollment-stops/options").getBoolean("mayDecide")}
-            capabilities=(access as? AsyncState.Ready)?.content?:SchoolCapabilityAccess()
             moderation=(reports as? AsyncState.Ready)?.content==true
             stopManager=(stops as? AsyncState.Ready)?.content==true
             menuRead=if(access is AsyncState.Error||reports is AsyncState.Error||stops is AsyncState.Error)AsyncState.Error({menuRetry++}) else AsyncState.Ready(Unit)
         }
     }
-    val rights=SchoolRights(session.actor.persona,capabilities,moderation,stopManager)
+    val rights=SchoolRights(session.actor.persona,capabilities,moderation,stopManager,
+        capabilitiesSettled,if(capabilitiesFailed)({menuRetry++})else null)
     LaunchedEffect(session.actor,moderation,model.switchingPersona){
         if(!moderation||model.switchingPersona!=null)state.clearReportBrowse()
     }
@@ -1128,7 +1137,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             registerExit={guard->state.registerImportExit(page,guard)})
         is WorkspacePage.Family -> FamilyWorkspace(model,page,state::back,rights,state)
         WorkspacePage.AdminTasks -> AdminTasksScreen(model,state.adminTasksBrowse,{state.open(WorkspacePage.Queue(it))},state::back,
-            openSingleAttendance=if(rights.attendance&&rights.academic)({target->state.openWork(target)})else null)
+            openSingleAttendance=if(rights.attendance&&rights.academic)({target->state.openWork(target)})else null,
+            singleAttendanceRoutingReady=rights.singleAttendanceRoutingReady,retrySingleAttendanceRouting=rights.retrySingleAttendanceRouting)
         is WorkspacePage.Queue -> SchoolWorkQueueScreen(model,page.selection,state.nativeWorkQueueBrowse(page.selection),state::openWork,state::back)
     }
     }
@@ -1238,6 +1248,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 model,session.actor.persona,state.workDate,{state.workDate=it},
                 openQueue={state.open(WorkspacePage.Queue(it))},
                 openSingleAttendance=if(rights.attendance&&rights.academic)({target->state.openWork(target)})else null,
+                singleAttendanceRoutingReady=rights.singleAttendanceRoutingReady,retrySingleAttendanceRouting=rights.retrySingleAttendanceRouting,
                 openTasks=state::openAdminTasks,
                 openFinance={state.open(WorkspacePage.FinanceReport())},
                 openPayment=if(rights.posting)({state.open(WorkspacePage.Invoices(status="open",all=true))})else null,

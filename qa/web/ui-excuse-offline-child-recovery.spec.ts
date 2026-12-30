@@ -46,6 +46,7 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
     expect(opened.state).toBe("open");
     await context.addCookies([
       {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian.token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
       {name:"madrasty-ui-locale",value:locale,url:localOrigin,sameSite:"Lax"},
     ]);
     const page=await context.newPage();
@@ -122,7 +123,9 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
     await expect(reason).toHaveValue(updatedAhmed);
     await expect(submit).toBeEnabled();
     expect(posts).toHaveLength(0);
+    const sent=page.waitForResponse(response=>response.request().method()==="POST"&&new URL(response.url()).pathname==="/api/v1"+path(ids.ahmed));
     await submit.click();
+    expect((await sent).status(),"signed CSRF-bound fixture excuse response").toBe(201);
     await expect(page.getByText(text.receipt,{exact:true})).toBeVisible({timeout:25_000});
     const received=await snapshot(ids.ahmed);
     expect(received.receipts).toHaveLength(1);

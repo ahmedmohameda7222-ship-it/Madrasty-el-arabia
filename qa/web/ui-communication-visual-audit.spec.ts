@@ -56,11 +56,18 @@ async function capture(page:Page,prefix:string,state:string,issues:string[],file
     if(document.documentElement.scrollWidth>innerWidth+2)problems.push("document overflows horizontally");
     const isRendered=(e:Element)=>{for(let parent:Element|null=e;parent;parent=parent.parentElement){if(parent.matches("details:not([open])")&&!parent.querySelector(":scope > summary")?.contains(e))return false;}const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=="hidden";};
     const splitLines=(rects:DOMRect[])=>rects.some(a=>rects.some(b=>Math.abs((a.top+a.bottom-b.top-b.bottom)/2)>Math.min(a.height,b.height)*.65));
-    const selectors=".comms-weekday,.comms-feed-filters button,.comms-hub-tabs a,.comms-calendar-actions button,.comms-person-row,.comms-thread-toolbar,.comms-input-bar,.comms-publish-menu-items,.comms-attachment-menu";
+    const selectors=".comms-weekday,.comms-feed-filters button,.comms-hub-tabs a,.comms-calendar-actions button,.comms-person-row,.comms-thread-toolbar,.comms-input-bar,.native-anchored-menu,dialog.comms-attachment-sheet[open]";
     for(const e of main.querySelectorAll(selectors)){
       const r=e.getBoundingClientRect();
       if(!isRendered(e))continue;
-      if(r.left<frame.left-2||r.right>frame.right+2)problems.push(e.className+" outside content");
+      // Native overlays deliberately occupy the visual viewport rather than
+      // the scroll content's clipping box; check their actual viewport bounds.
+      const overlay=e.matches(".native-anchored-menu,dialog.comms-attachment-sheet[open]");
+      if(overlay){
+        const viewport=window.visualViewport,left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
+        const right=left+(viewport?.width??innerWidth),bottom=top+(viewport?.height??innerHeight);
+        if(r.left<left-2||r.right>right+2||r.top<top-2||r.bottom>bottom+2)problems.push(e.className+" outside visual viewport");
+      }else if(r.left<frame.left-2||r.right>frame.right+2)problems.push(e.className+" outside content");
       if(e.matches(".comms-weekday,.comms-feed-filters button,.comms-hub-tabs a")){
         const range=document.createRange();range.selectNodeContents(e);
         const rects=Array.from(range.getClientRects()).filter(x=>x.width>0&&x.height>0);
@@ -182,7 +189,7 @@ for(const scenario of cases){
       if(scenario.persona==="admin"&&!reportAccess)notes.push("Moderator queue not granted to this fixture; no permission changes made.");
       await login(page,school,scenario,actor);
       const ar=scenario.locale==="ar",base="/"+scenario.locale,hub=base+"/school/messages";
-      const words={all:ar?"كل الأشخاص":"Alle Personen",search:ar?"ابحث عن شخص":"Person suchen",unread:ar?"غير مقروءة":"Ungelesen",archive:ar?"المؤرشفة":"Archiviert",newEvent:ar?"حدث جديد":"Neue Veranstaltung",report:ar?"الإبلاغ عن الرسالة":"Nachricht melden",title:ar?"العنوان":"Titel",body:ar?"النص":"Text"};
+      const words={all:ar?"كل الأشخاص":"Alle Personen",search:ar?"ابحث عن شخص":"Person suchen",unread:ar?"غير مقروءة":"Ungelesen",archive:ar?"الأرشيف":"Archiviert",newEvent:ar?"حدث جديد":"Neue Veranstaltung",report:ar?"الإبلاغ عن الرسالة":"Nachricht melden",title:ar?"العنوان":"Titel",body:ar?"النص":"Text"};
       const selectedWidth=process.env.QA_COMMS_VISUAL_WIDTH;
       if(selectedWidth&&!["320","390","430"].includes(selectedWidth))throw Error("Unknown visual audit width");
       for(const width of [320,390,430].filter(width=>!selectedWidth||String(width)===selectedWidth)){
@@ -206,12 +213,22 @@ for(const scenario of cases){
         await send(counterpart,otherRole,"Neue Nachricht · رسالة جديدة "+width);
         await open(hub,".comms-thread-row");
         await shot("01-inbox-populated");
-        await page.getByRole("button",{name:words.unread,exact:true}).click();
-        await expect(page.locator(".inbox-filter-strip button[aria-pressed=true]")).toHaveText(words.unread);
+        const filters=page.getByRole("button",{name:ar?"تصفية المحادثات":"Unterhaltungen filtern",exact:true});
+        await filters.click();
+        const filterMenu=page.getByRole("group",{name:ar?"تصفية المحادثات":"Unterhaltungen filtern",exact:true});
+        await expect(filterMenu).toBeVisible();
+        await filterMenu.getByRole("button",{name:words.unread,exact:true}).click();
+        await expect(page).toHaveURL(url=>url.searchParams.get("filter")==="unread"&&url.searchParams.get("archived")!=="1");
+        await filters.click();
+        await expect(filterMenu.getByRole("button",{name:words.unread,exact:true})).toHaveAttribute("aria-pressed","true");
+        await filters.click();
+        await expect(filterMenu).toBeHidden();
         await page.locator(".school-content [data-async-state=empty],.comms-thread-row").first().waitFor({state:"visible"});
         await shot("02-inbox-unread");
-        await page.getByRole("button",{name:words.archive,exact:true}).click();
-        await expect(page.locator(".inbox-filter-strip button[aria-pressed=true]")).toHaveText(words.archive);
+        const archive=page.getByRole("button",{name:words.archive,exact:true});
+        await archive.click();
+        await expect(archive).toHaveAttribute("aria-pressed","true");
+        await expect(page).toHaveURL(url=>url.searchParams.get("archived")==="1"&&!url.searchParams.has("filter"));
         await page.locator(".school-content [data-async-state=empty],.comms-thread-row").first().waitFor({state:"visible"});
         await shot("03-inbox-archive");
         await open(hub+"?thread="+thread,".comms-message[data-own=false]");
@@ -226,27 +243,38 @@ for(const scenario of cases){
         await expect(chatOptions).toBeVisible();
         await shot("05-chat-search-and-archive");
         await chatOptions.getByRole("button",{name:ar?"إغلاق":"Schließen",exact:true}).click();
-        await page.locator(".comms-message[data-own=false] .comms-message-actions>summary").first().click();
-        await shot("06-message-actions");
         const actionDetails=page.locator(".comms-message[data-own=false] .comms-message-actions").first();
-        await actionDetails.locator("details>summary").click();
+        await actionDetails.locator(":scope > summary").click();
+        await expect(actionDetails).toHaveAttribute("open","");
+        await expect(actionDetails.locator(".native-anchored-menu")).toBeVisible();
+        await shot("06-message-actions");
+        await actionDetails.locator(".native-anchored-menu details>summary").click();
+        await expect(actionDetails.locator(".native-anchored-menu details[open]")).toBeVisible();
         await shot("06a-reaction-picker");
-        await actionDetails.locator("details>summary").click();
+        await actionDetails.locator(".native-anchored-menu details>summary").click();
+        await expect(actionDetails.locator(".native-anchored-menu details[open]")).toHaveCount(0);
         await actionDetails.getByRole("button",{name:ar?"رد":"Antworten",exact:true}).click();
+        await expect(actionDetails.locator(".native-anchored-menu")).toHaveCount(0);
         await expect(page.getByRole("button",{name:ar?"إلغاء الرد":"Antwort verwerfen",exact:true})).toBeVisible();
         await shot("06b-reply-draft");
         await page.getByRole("button",{name:ar?"إلغاء الرد":"Antwort verwerfen",exact:true}).click();
-        const report=page.getByRole("button",{name:words.report,exact:true}).first();
+        await actionDetails.locator(":scope > summary").click();
+        await expect(actionDetails).toHaveAttribute("open","");
+        const report=actionDetails.getByRole("button",{name:words.report,exact:true});
         await report.click();
         await expect(page.locator(".comms-report-form textarea")).toBeInViewport();
         await shot("07-report-form");
-        await page.getByRole("button",{name:ar?"إلغاء":"Abbrechen",exact:true}).first().click();
-        await page.locator(".comms-message[data-own=false] .comms-message-actions>summary").first().click();
+        await page.locator(".comms-report-form").getByRole("button",{name:ar?"إلغاء":"Abbrechen",exact:true}).click();
+        await expect(page.locator(".comms-report-form")).toHaveCount(0);
+        await actionDetails.locator(":scope > summary").click();
+        await expect(actionDetails.locator(".native-anchored-menu")).toHaveCount(0);
         await page.locator(".comms-composer textarea").fill(longChat);
         await page.locator(".comms-attach-button").click();
-        await expect(page.locator(".comms-attachment-menu")).toBeVisible();
+        const attachment=page.locator("dialog.comms-attachment-sheet[open]");
+        await expect(attachment).toBeVisible();
         await shot("08-attachment-menu");
-        await page.locator(".comms-attach-button").click();
+        await attachment.getByRole("button",{name:ar?"إغلاق":"Schließen",exact:true}).click();
+        await expect(attachment).toHaveCount(0);
         await shot("09-composer-draft");
         const sample=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=320;c.height=180;const g=c.getContext("2d")!;g.fillStyle="#dce6e4";g.fillRect(0,0,320,180);g.fillStyle="#08756b";g.fillRect(16,16,288,148);g.fillStyle="white";g.font="24px sans-serif";g.fillText("QA photo",95,100);return c.toDataURL("image/png").split(",")[1];});
         await page.locator(".comms-media input[type=file]").first().setInputFiles({name:"qa-photo.png",mimeType:"image/png",buffer:Buffer.from(sample,"base64")});
@@ -263,7 +291,8 @@ for(const scenario of cases){
         await page.getByRole("searchbox",{name:words.search}).fill(targetName);
         await expect(page.locator(".comms-person-row")).toHaveCount(1);
         await shot("12-contact-search");
-        await open(base+"/directory?contact="+target!.id,".comms-directory .auth-card");
+        await open(base+"/directory?contact="+target!.id,".comms-contact-detail");
+        await expect(page.locator(".comms-contact-detail").getByRole("heading",{name:targetName,exact:true})).toBeVisible();
         await shot("13-contact-detail");
         const candidate=people.find(p=>p.id!==target!.id&&p.displayName==="Johannes Peter Schneider")??people.find(p=>p.id!==target!.id&&p.displayName&&p.target.kind==="person");
         expect(candidate).toBeTruthy();
@@ -287,7 +316,8 @@ for(const scenario of cases){
         await page.getByRole("button",{name:ar?"الإعلانات":"Mitteilungen",exact:true}).click();
         await expect(page.locator(".comms-feed-card").filter({hasText:announcementCopy[scenario.locale].title}).first()).toBeVisible();
         await shot("17-feed-announcements");
-        await open(base+"/school/more/news?item="+news+"&from=hub",".comms-publication-card");
+        await open(base+"/school/more/news?item="+news+"&from=hub",".comms-news-detail[data-news-detail-ready=true]");
+        await expect(page.locator(".comms-news-detail").getByRole("heading",{name:title[scenario.locale],exact:true})).toBeVisible();
         await shot("18-news-detail");
         });
         await section("calendar",async()=>{
@@ -303,9 +333,12 @@ for(const scenario of cases){
         await open(base+"/school/calendar?month="+nextMonth+"&classId="+apple.id,".school-month-grid[data-calendar-ready=true] button[data-teaching=no]");
         await shot("19b-calendar-class-holiday");
         await open(base+"/school/calendar?month="+month+"&day="+day,".school-month-grid>button[aria-pressed=true]");
-        await expect(page.locator(".comms-publication-card").filter({hasText:title[scenario.locale]}).first()).toBeVisible();
+        const agenda=page.locator("#event-agenda-"+event+".calendar-agenda-row");
+        await expect(agenda).toBeVisible();
+        await expect(agenda).toContainText(title[scenario.locale]);
         await shot("20-calendar-selected-day");
-        await open(base+"/school/calendar?item="+event,".comms-publication-card");
+        await open(base+"/school/calendar?item="+event,".comms-event-detail[data-event-detail-ready=true]");
+        await expect(page.locator(".comms-event-detail").getByRole("heading",{name:title[scenario.locale],exact:true})).toBeVisible();
         await shot("21-event-detail");
         });
         await section("notifications",async()=>{
@@ -332,8 +365,11 @@ for(const scenario of cases){
         });
         if(scenario.persona!=="guardian"){
           await section("publication-editors",async()=>{
-          await open(hub+"?section=feed",".comms-publish-menu>summary");
-          await page.locator(".comms-publish-menu>summary").click();
+          await open(hub+"?section=feed",".comms-feed-card");
+          const publishMenuLabel=ar?"نشر وإدارة":"Veröffentlichen & verwalten";
+          await page.getByRole("button",{name:publishMenuLabel,exact:true}).click();
+          await expect(page.getByRole("group",{name:publishMenuLabel,exact:true})).toBeVisible();
+          await expect(page.locator(".native-anchored-menu[aria-label='"+publishMenuLabel+"']")).toBeVisible();
           await shot("24-publish-menu");
           await open(base+"/school/more/news?view=managed&from=hub",".comms-publications .comms-publication-card");
           await shot("25-managed-news");
@@ -368,11 +404,21 @@ for(const scenario of cases){
           const broadcastForm=page.locator(".comms-broadcast-screen");
           await broadcastForm.getByLabel(words.title,{exact:true}).fill(title[scenario.locale]);
           await broadcastForm.getByLabel(ar?"نص الإعلان":"Text der Mitteilung",{exact:true}).fill(body[scenario.locale]);
-          await broadcastForm.locator(".comms-segments").getByRole("button",{name:ar?"الألمانية":"Arabisch",exact:true}).click();
+          await broadcastForm.getByLabel(ar?"اللغة":"Sprache",{exact:true}).selectOption("translated");
+          await expect(broadcastForm.locator(".comms-segments")).toBeVisible();
+          const translation=broadcastForm.locator(".comms-segments").getByRole("button",{name:ar?"الألمانية":"Arabisch",exact:true});
+          await translation.click();
+          await expect(translation).toHaveAttribute("aria-pressed","true");
           await broadcastForm.getByLabel(words.title,{exact:true}).fill(title[ar?"de":"ar"]);
           await broadcastForm.getByLabel(ar?"نص الإعلان":"Text der Mitteilung",{exact:true}).fill(body[ar?"de":"ar"]);
           await broadcastForm.getByRole("button",{name:ar?"معاينة الإعلان":"Vorschau erstellen",exact:true}).click();
           await expect(broadcastForm.getByRole("button",{name:ar?"تأكيد النشر":"Veröffentlichung bestätigen",exact:true})).toBeVisible();
+          const review=broadcastForm.locator(".comms-broadcast-review");
+          for(const language of ["ar","de"] as const){
+            const copy=review.locator('.comms-broadcast-copy[lang="'+language+'"]');
+            await expect(copy.getByRole("heading",{name:title[language],exact:true})).toBeVisible();
+            await expect(copy.getByText(body[language],{exact:true})).toBeVisible();
+          }
           await shot("28a-broadcast-bilingual-preview");
           await page.getByRole("button",{name:ar?"الإعلانات المنشورة":"Veröffentlichte Mitteilungen",exact:true}).click();
           await expect(page.locator(".comms-broadcast-screen .group-list,.comms-broadcast-screen [data-async-state=empty]").first()).toBeVisible();
