@@ -166,7 +166,7 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
         explain(ar?"تعذّر مطابقة الإيصال. راجع سجل المدفوعات قبل تسجيل أي سداد آخر.":"Der Beleg konnte nicht eindeutig zugeordnet werden. Prüfe den Zahlungsverlauf vor einer weiteren Buchung.");
         return;
       }
-      recovery.complete();setPendingProof(undefined);setFreezeAttempt(undefined);setError("");setReceipt(posted);
+      await recovery.complete();if(live.current.scope!==scope)return;setPendingProof(undefined);setFreezeAttempt(undefined);setError("");setReceipt(posted);
     }catch(problem){if(live.current.scope===scope)explain(ar?"تعذّر التحقق من الإيصال بعد التسجيل. أعد التحقق، من غير تسجيل دفعة تانية.":"Der Beleg konnte noch nicht geprüft werden. Prüfe erneut, ohne eine weitere Zahlung zu erfassen.");}
   }
   async function submit(event:FormEvent<HTMLFormElement>){
@@ -182,9 +182,9 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
       allocations:[{invoiceId:initial.id,invoiceRevision:initial.revision,amountMinor:received}],verified:true});
     if(!parsed.success){explain(ar?"راجع بيانات الدفع الظاهرة وحاول مرة أخرى.":"Bitte prüfe die sichtbaren Zahlungsdaten und versuche es erneut.");return;}
     const intent=parsed.data,snapshot=freezeAttempt?.initial??initial;
-    const key=recovery.reserve();if(!key)return;
     submitting.current=true;onPending(true);setBusy(true);
     try{
+      const key=await recovery.reserve();if(!key||live.current.scope!==scope)return;
       const {data:posted}=await requestApi("/finance/receipts",receiptMutation,{method:"POST",body:JSON.stringify(intent),headers:{...webHeaders(persona),"Idempotency-Key":key}});
       if(live.current.scope!==scope)return;
       setFreezeAttempt(undefined);
@@ -201,7 +201,7 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
         // A later rejection after a lost response does not prove that the
         // earlier attempt never committed. Preserve its read-only pointer.
         if(freezeAttempt){recovery.inspect();return;}
-        recovery.complete();setFreezeAttempt(undefined);
+        await recovery.complete();if(live.current.scope!==scope)return;setFreezeAttempt(undefined);
         if(problem.status===409){setRestoreNeeded(true);explain(ar?"تغيّرت الفاتورة أو المرجع. حدّث الفاتورة وراجع سجل السداد قبل المحاولة.":"Rechnung oder Buchungsreferenz hat sich geändert. Aktualisiere die Rechnung und prüfe den Zahlungsverlauf.");}
         else explain(timetableError(locale,problem));
       }else{
@@ -339,7 +339,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
         explain(ar?"الإيصال مش مطابق للمراجعة. راجع سجل المدفوعات، من غير تسجيل دفعة تانية.":"Der Beleg stimmt nicht mit der Prüfung überein. Prüfe den Zahlungsverlauf ohne eine weitere Buchung.");
         return;
       }
-      recovery.complete();setNeedsReceiptProof(undefined);setFrozenReview(undefined);setUncertainPosting(false);setError("");setReceipt(posted);
+      await recovery.complete();if(latest.current.scope!==review.scope)return;setNeedsReceiptProof(undefined);setFrozenReview(undefined);setUncertainPosting(false);setError("");setReceipt(posted);
       setPreview(undefined);setReference("");cashReference.current=undefined;setPayerAnchor(undefined);
       setAmount("");setAmountEdited(false);setVerified(false);setRows([]);
     }catch{if(latest.current.scope===review.scope)explain(ar?"أُرسلت عملية السداد، لكن التحقق من الإيصال غير متاح بعد. أعد التحقق فقط.":"Die Zahlung wurde gesendet, der Beleg ist aber noch nicht bestätigt. Prüfe nur den Beleg erneut.");}
@@ -348,9 +348,9 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
     const lockedReview=frozenReview??preview;
     if(!lockedReview||confirming.current||lockedReview.scope!==scope||!paymentCurrent||needsReceiptProof||uncertainPosting)return;
     if(!frozenReview&&(lockedReview.intent.receivedDate>options.schoolDate||lockedReview.intent.method==="cash"&&!options.cashEnabled))return;
-    const key=recovery.reserve();if(!key)return;
     confirming.current=true;onPending(true);setBusy(true);setError("");
     try{
+      const key=await recovery.reserve();if(!key||latest.current.scope!==lockedReview.scope)return;
       const {data:posted}=await requestApi("/finance/receipts",receiptMutation,{method:"POST",body:JSON.stringify(lockedReview.intent),headers:{...webHeaders(persona),"Idempotency-Key":key}});
       if(latest.current.scope!==lockedReview.scope)return;
       setFrozenReview(undefined);
@@ -363,7 +363,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
       if(latest.current.scope!==lockedReview.scope)return;
       if(problem instanceof ApiResponseError&&problem.status<500&&![408,429].includes(problem.status)){
         if(frozenReview){recovery.inspect();return;}
-        recovery.complete();setFrozenReview(undefined);
+        await recovery.complete();if(latest.current.scope!==lockedReview.scope)return;setFrozenReview(undefined);
         if(problem.status===409){setPreview(undefined);setReloadNeeded(true);}
         explain(timetableError(locale,problem));
       }else{

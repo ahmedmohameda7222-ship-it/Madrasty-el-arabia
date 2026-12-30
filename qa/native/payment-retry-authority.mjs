@@ -31,10 +31,10 @@ export function boundedJson(url,{ca,method="GET",headers={},body,limit=2500}){
   });
 }
 
-export function createPaymentAuthority({invoiceId,baseline,readInvoice,secondInvoice}){
-  const firstMinor=secondInvoice?736:paymentMinor;
+export function createPaymentAuthority({invoiceId,baseline,readInvoice,secondInvoice,amount=paymentMinor}){
+  const firstMinor=secondInvoice?736:amount;
   const lines=[{invoiceId,baseline,readInvoice,minor:firstMinor}];
-  if(secondInvoice)lines.push({...secondInvoice,minor:paymentMinor-firstMinor});
+  if(secondInvoice)lines.push({...secondInvoice,minor:amount-firstMinor});
   assert.equal(new Set(lines.map(line=>line.invoiceId)).size,lines.length,"Isolated invoice IDs must be distinct");
   const field=(line,row)=>row?.id===line.invoiceId&&Number.isSafeInteger(row?.revision)&&Number.isSafeInteger(row?.balanceMinor)&&Number.isSafeInteger(row?.allocatedMinor)&&Array.isArray(row?.receiptIds);
   for(const line of lines){
@@ -70,7 +70,7 @@ export function createPaymentAuthority({invoiceId,baseline,readInvoice,secondInv
   };
 }
 
-export async function independentPaymentAuthority({ca,run,password,publishableKey,invoiceId,secondInvoiceId,advanced=false}){
+export async function independentPaymentAuthority({ca,run,password,publishableKey,invoiceId,secondInvoiceId,advanced=false,amount=paymentMinor}){
   assert.ok(/^qa-[a-f0-9]{32}$/.test(run??"")&&typeof password==="string"&&password.length>0&&
     typeof publishableKey==="string"&&publishableKey.startsWith("sb_publishable_")&&uuid.test(invoiceId??""),
     "Expected verified disposable Native QA bindings only");
@@ -86,6 +86,6 @@ export async function independentPaymentAuthority({ca,run,password,publishableKe
   const readInvoice=reader(invoiceId);
   const secondRead=advanced?reader(secondInvoiceId):null;
   const [baseline,secondBaseline]=await Promise.all([readInvoice(),secondRead?.()]);
-  return createPaymentAuthority({invoiceId,baseline,readInvoice,
+  return createPaymentAuthority({invoiceId,baseline,readInvoice,amount,
     secondInvoice:secondRead?{invoiceId:secondInvoiceId,baseline:secondBaseline,readInvoice:secondRead}:undefined});
 }

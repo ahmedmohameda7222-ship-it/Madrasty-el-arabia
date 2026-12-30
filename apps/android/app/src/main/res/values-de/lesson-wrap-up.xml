@@ -25,4 +25,6 @@
     <string name="lesson_wrap_independent">Übersicht nach Klasse, Fach und Datum, kein gemeinsamer Abschluss. Anwesenheit gilt für den ganzen Klassentag, nicht für diese einzelne Stunde. Aktivität und Hausaufgabe sind optional; jeder Teil wird getrennt gespeichert.</string>
     <string name="lesson_wrap_date_required">Gültiges Datum auswählen</string>
     <string name="lesson_wrap_attendance_tab">Öffne den Anwesenheitsbereich und prüfe Klasse und Datum; die Liste gilt für den gesamten Tag.</string>
+    <string name="lesson_wrap_attendance_open">Anwesenheitsliste ansehen</string>
+    <string name="lesson_wrap_linked_publication">Veröffentlichter Titel zum Unterrichtseintrag; Familien können eine neuere veröffentlichte Fassung sehen.</string>
 </resources>

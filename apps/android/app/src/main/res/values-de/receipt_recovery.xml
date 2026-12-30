@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_recovery_review">Die vorherige Zahlung konnte nicht bestätigt werden. Prüfe den Zahlungsverlauf vor einer weiteren Buchung.</string>
+    <string name="receipt_recovery_checking">Der Beleg der vorherigen Zahlung wird geprüft…</string>
+    <string name="receipt_recovery_confirmed">Vorherige Zahlung bestätigt</string>
+</resources>

@@ -13,11 +13,17 @@ import {clearPaymentRecovery,paymentRecoveryPartition,readPaymentRecovery,recove
 type Phase={kind:"loading"}|{kind:"unavailable"}|{kind:"ready";partition:PaymentRecoveryPartition}|{kind:"recover";partition:PaymentRecoveryPartition;key:string};
 export type PaymentRecoveryOwner={
   phase:Phase;
-  reserve:()=>string|undefined;
-  complete:()=>void;
+  reserve:()=>Promise<string|undefined>;
+  complete:()=>Promise<void>;
   inspect:()=>void;
-  clearRecovered:(key:string)=>boolean;
+  clearRecovered:(key:string)=>Promise<boolean>;
 };
+// Serialize storage read/write/CAS across tabs. If a browser cannot provide
+// this guarantee, fail closed rather than allowing competing cash commands.
+async function withReceiptLock<T>(partition:PaymentRecoveryPartition,action:()=>T):Promise<T>{
+  if(!navigator.locks)throw new Error("receipt recovery lock unavailable");
+  return navigator.locks.request(partition.storageKey,{mode:"exclusive"},action);
+}
 // The scope is bound to the current signed account/session, not to whichever
 // payment screen happens to be mounted. No stored body can be replayed.
 export function usePaymentRecovery():PaymentRecoveryOwner{
@@ -34,18 +40,24 @@ export function usePaymentRecovery():PaymentRecoveryOwner{
       try{
         const partition=await paymentRecoveryPartition(actor);
         if(cancelled||live.current!==scope)return;
-        const marker=readPaymentRecovery(window.localStorage,partition);
+        const marker=await withReceiptLock(partition,()=>readPaymentRecovery(window.localStorage,partition));
         publish(marker.kind==="recover"?{...marker,partition}:marker.kind==="empty"?{kind:"ready",partition}:{kind:"unavailable"});
       }catch{if(!cancelled)publish({kind:"unavailable"});}
     })();
     return()=>{cancelled=true;};
   },[scope]); // exact account partition remount: no payment PII in durable storage
-  function reserve(){
+  async function reserve(){
     if(live.current!==scope||phase.kind!=="ready")return undefined;
     try{
-      const current=mounted.current?.scope===scope?mounted.current.key:undefined;
-      const result=reservePaymentRecovery(window.localStorage,phase.partition,current);
-      if(result.kind==="ready"){mounted.current={scope,key:result.key};return result.key;}
+      const result=await withReceiptLock(phase.partition,()=>{
+        if(live.current!==scope)return {kind:"unavailable"} as const;
+        const current=mounted.current?.scope===scope?mounted.current.key:undefined;
+        const reserved=reservePaymentRecovery(window.localStorage,phase.partition,current);
+        if(reserved.kind==="ready")mounted.current={scope,key:reserved.key};
+        return reserved;
+      });
+      if(live.current!==scope)return undefined;
+      if(result.kind==="ready")return result.key;
       publish(result.kind==="recover"?{...result,partition:phase.partition}:{kind:"unavailable"});
     }catch{publish({kind:"unavailable"});}
     return undefined;
@@ -54,18 +66,19 @@ export function usePaymentRecovery():PaymentRecoveryOwner{
     if(live.current!==scope||phase.kind!=="ready"||mounted.current?.scope!==scope)return;
     publish({kind:"recover",partition:phase.partition,key:mounted.current.key});
   }
-  function complete(){
+  async function complete(){
     if(live.current!==scope||phase.kind!=="ready"||mounted.current?.scope!==scope)return;
     const key=mounted.current.key;
     // Never clear a newer marker. A storage failure blocks a further payment.
     try{
-      if(!clearPaymentRecovery(window.localStorage,phase.partition,key)){inspect();return;}
-      mounted.current=undefined;
+      const cleared=await withReceiptLock(phase.partition,()=>live.current===scope&&clearPaymentRecovery(window.localStorage,phase.partition,key));
+      if(!cleared){inspect();return;}
+      if(mounted.current?.key===key)mounted.current=undefined;
     }catch{inspect();}
   }
-  function clearRecovered(key:string){
+  async function clearRecovered(key:string){
     if(live.current!==scope||phase.kind!=="recover"||phase.key!==key)return false;
-    try{return clearPaymentRecovery(window.localStorage,phase.partition,key);}
+    try{return await withReceiptLock(phase.partition,()=>live.current===scope&&clearPaymentRecovery(window.localStorage,phase.partition,key));}
     catch{return false;}
   }
   return {phase,reserve,complete,inspect,clearRecovered};
@@ -90,7 +103,8 @@ export function PaymentRecoveryNotice({locale,owner,invoice,listHref,onPending}:
       if(!active.current)return;
       if(proof.scope!=="staff"||!proof.canPost||!recoveredPaymentMatches(posting,proof,current)||invoice&&current?.id!==invoice)
         throw new Error("unconfirmed payment outcome");
-      owner.clearRecovered(phase.key);
+      await owner.clearRecovered(phase.key);
+      if(!active.current)return;
       setResult({posting,currency:proof.currency,amount:proof.amountMinor});
     }catch{if(active.current)setError(ar?"تعذّر تأكيد نتيجة السداد السابقة. راجع سجل المدفوعات أو أعد التحقق فقط؛ لا تسجل دفعة جديدة قبل حسم النتيجة.":"Die vorherige Zahlung konnte nicht eindeutig bestätigt werden. Prüfe den Zahlungsverlauf oder erneut den Beleg. Erfasse keine neue Zahlung, bevor der Vorgang geklärt ist.");}
     finally{flight.current=false;onPending(false);if(active.current)setBusy(false);}

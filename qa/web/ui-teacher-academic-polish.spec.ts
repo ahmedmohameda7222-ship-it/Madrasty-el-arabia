@@ -616,11 +616,16 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     await expect(evaluationPage.getByText("QA reviewed strengths",{exact:true})).toBeVisible({timeout:25_000});
     await expect(review).toBeEnabled({timeout:25_000});
     await review.click();
-    const reviewPanel=evaluationPage.locator("form.notice").filter({has: evaluationPage.getByRole("heading",{name:"Veröffentlichung prüfen",exact:true})});
+    // The real review belongs to the form containing the exact review
+    // heading, not the retired notice styling class or the detail behind it.
+    const reviewHeading=evaluationPage.getByRole("heading",{name:"Veröffentlichung prüfen",exact:true});
+    const reviewPanel=evaluationPage.locator("form").filter({has:reviewHeading});
+    await expect(reviewHeading).toBeVisible();
+    await expect(reviewPanel).toHaveCount(1);
     await expect(reviewPanel.getByText("QA reviewed strengths",{exact:true})).toBeVisible();
     await expect(reviewPanel.getByText("5 / 5",{exact:true})).toHaveCount(2);
     await expect(reviewPanel.getByText("QA original strengths",{exact:true})).toHaveCount(0);
-    const publish=evaluationPage.getByRole("button",{name:"Beurteilung veröffentlichen",exact:true});
+    const publish=reviewPanel.getByRole("button",{name:"Beurteilung veröffentlichen",exact:true});
     await expectReadablePublishAction(publish);
     await captureAcademicState(evaluationPage,browserName,"teacher","de","light","evaluation-publication-review",publish);
     const report=`/academics/reports/students/${ids.ahmed}?from=${clock.startsOn}&to=${clock.day}`;

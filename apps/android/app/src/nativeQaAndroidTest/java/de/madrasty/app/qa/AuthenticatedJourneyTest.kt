@@ -4680,6 +4680,101 @@ class AuthenticatedJourneyTest {
     }
 
 
+    @Test fun nativeW05ReceiptRecoveryAfterProcessDeath(){
+        val phase=InstrumentationRegistry.getArguments().getString("receiptRecoveryPhase")
+        assertTrue(phase in setOf("commit","recover"))
+        val data=fixture.getJSONObject("finance")
+        val invoiceId=data.getString("invoiceId")
+        val otherId=data.getString("secondInvoiceId")
+        val initial=data.getLong("amountMinor")
+        val invoicePath="/finance/invoices/$invoiceId"
+        val marker=context.filesDir.resolve("native-qa-w05-old-pid")
+        val store=ViewModelStore()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        val target=mutableStateOf(if(phase=="commit")invoiceId else otherId)
+        val opened=mutableStateOf<String?>(null)
+        fun read(path:String)=runBlocking{JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        fun click(label:String){
+            val match=hasClickAction() and hasText(label,substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            val action=compose.onNode(match)
+            if(!action.isDisplayed())action.performScrollTo()
+            action.assertIsDisplayed().assertIsEnabled().performClick()
+        }
+        fun signIn(principal:String){
+            instrumentation.runOnMainSync{model.signIn(email(principal),password)}
+            compose.waitUntil(45_000){!model.pending};assertNull(model.failure);assertEquals(Persona.Admin,model.session?.actor?.persona)
+        }
+        fun signOut(){
+            instrumentation.runOnMainSync{model.signOut(false)}
+            compose.waitUntil(45_000){!model.pending};assertNull(model.failure);assertNull(model.session)
+        }
+        try{
+            compose.setContent{
+                InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{
+                    if(model.session?.actor?.persona==Persona.Admin) androidx.compose.runtime.key(target.value){
+                        RecordPayment(model,target.value,{opened.value=it},{},{})
+                    }
+                }}}
+            }
+            if(phase=="commit"){
+                assertFalse(marker.exists())
+                signIn("finance")
+                val actor=checkNotNull(model.session).actor
+                val scopes=de.madrasty.app.finance.recoveryScopes(actor,invoiceId)
+                val recovery=de.madrasty.app.finance.receiptRecoveryStore(context)
+                assertNull(recovery.pending(scopes))
+                val before=read(invoicePath);assertEquals(initial,before.getLong("balanceMinor"));assertEquals(0,before.getJSONArray("receiptIds").length())
+                assertTrue(initial>4000L)
+                waitForText("Erhaltener Betrag")
+                val amount=compose.onNode(hasSetTextAction() and hasText("Erhaltener Betrag",substring=false))
+                amount.performScrollTo().performClick().performTextReplacement("40,00")
+                if(focusedImeVisible())dismissVisibleImeUsingSystemBack{amount.assertTextContains("40,00")}
+                click(context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{setLocale(java.util.Locale.GERMAN)}).getString(R.string.receipt_confirm_payment))
+                val retry=context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{setLocale(java.util.Locale.GERMAN)}).getString(R.string.receipt_retry_same_payment)
+                waitForText(retry)
+                compose.onNodeWithText("Beleg erfasst",substring=false).assertDoesNotExist()
+                val current=read(invoicePath)
+                assertEquals(initial-4000,current.getLong("balanceMinor"));assertEquals(before.getInt("revision")+1,current.getInt("revision"));assertEquals(1,current.getJSONArray("receiptIds").length())
+                assertNotNull(recovery.pending(scopes));assertNull(opened.value)
+                // No token, key, invoice identifier, or financial body in the
+                // host marker. Only establish that stage two is a new process.
+                marker.writeText(android.os.Process.myPid().toString())
+                captureProfile("finance-de-w05-committed-response-lost")
+                return // Do not sign out: genuine encrypted session must survive force-stop.
+            }
+            assertTrue(marker.exists());assertNotEquals(marker.readText().trim().toInt(),android.os.Process.myPid())
+            instrumentation.runOnMainSync{model.open(null)}
+            compose.waitUntil(45_000){!model.pending};assertNull(model.failure)
+            val actor=checkNotNull(model.session).actor;assertEquals(Persona.Admin,actor.persona)
+            val scopes=de.madrasty.app.finance.recoveryScopes(actor,invoiceId)
+            val recovery=de.madrasty.app.finance.receiptRecoveryStore(context)
+            val pending=checkNotNull(recovery.pending(scopes))
+            val before=read(invoicePath);assertEquals(initial-4000,before.getLong("balanceMinor"));assertEquals(1,before.getJSONArray("receiptIds").length())
+            val expectedReceipt=before.getJSONArray("receiptIds").getString(0)
+            waitForText("Die vorherige Zahlung konnte nicht bestätigt werden. Prüfe den Zahlungsverlauf vor einer weiteren Buchung.")
+            compose.onNodeWithText("Erhaltener Betrag",substring=false).assertDoesNotExist()
+            compose.onNode(hasClickAction() and hasText("Zahlung bestätigen",substring=false)).assertDoesNotExist()
+            captureProfile("finance-de-w05-other-invoice-locked")
+            compose.runOnIdle{target.value=invoiceId}
+            waitForText("Vorherige Zahlung bestätigt")
+            compose.onNodeWithText("Erhaltener Betrag",substring=false).assertDoesNotExist()
+            click("Beleg öffnen")
+            compose.runOnIdle{assertEquals(expectedReceipt,opened.value)}
+            val after=read(invoicePath);assertEquals(before.getLong("balanceMinor"),after.getLong("balanceMinor"));assertEquals(before.getInt("revision"),after.getInt("revision"));assertEquals(1,after.getJSONArray("receiptIds").length());assertEquals(expectedReceipt,after.getJSONArray("receiptIds").getString(0))
+            assertNull(recovery.pending(scopes))
+            captureProfile("finance-de-w05-recovered-on-restart")
+            signOut();signIn("admin")
+            val different=checkNotNull(model.session).actor;assertNotEquals(actor,different)
+            try{runBlocking{model.schoolRequest("/finance/receipts/recovery",null,"GET",pending.key)};fail("Wrong authenticated actor recovered a private receipt")}
+            catch(error:HttpFailure){assertEquals(404,error.status)}
+            signOut();marker.delete()
+        }finally{instrumentation.runOnMainSync{store.clear()}}
+    }
+
     // Actual delegated finance authorization, native form validation and
     // mutation, followed by a fresh payer session and unauthorized read.
     @Test fun nativeFinancePaymentPersistsAndPayerReadsReceipt(){

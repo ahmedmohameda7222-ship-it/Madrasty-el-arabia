@@ -25,4 +25,6 @@
     <string name="lesson_wrap_independent">ملخص حسب الفصل والمادة والتاريخ، وليس إغلاقًا جماعيًا. الحضور يومي للفصل وليس لهذه الحصة وحدها. النشاط والواجب اختياريان ويُحفظ كل جزء بشكل مستقل.</string>
     <string name="lesson_wrap_date_required">اختر تاريخًا صحيحًا</string>
     <string name="lesson_wrap_attendance_tab">افتح تبويب الحضور وراجع الفصل والتاريخ؛ الكشف ليوم كامل.</string>
+    <string name="lesson_wrap_attendance_open">راجع كشف الحضور</string>
+    <string name="lesson_wrap_linked_publication">العنوان المنشور المرتبط بسجل الحصة؛ قد يعرض حساب الأسرة إصدارًا أحدث.</string>
 </resources>

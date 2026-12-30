@@ -41,7 +41,8 @@ test('W14: Android picks a sole confirmed active year for a student without over
  const source=read('apps/android/app/src/main/java/de/madrasty/app/school/EnrollmentScreen.kt');
  assert.match(source,/if\(student!=null&&next is AsyncState\.Ready&&!yearWasSelected&&selectedYear\.isEmpty\(\)&&!interaction\.pending\)/);
  assert.match(source,/next\.content\.filter\{it\.getString\("state"\)=="active"\}\.singleOrNull\(\)/);
- assert.match(source,/yearWasSelected=true;selectedYear = id/);
+ assert.match(source,/yearWasSelected=true;classWasSelected=true;sourceClassReadFailed=false;selectedYear = id/);
+ assert.match(source,/model\.session\?\.actor==sourceActor&&\s*selectedYear==requestedYear&&!yearWasSelected&&!classWasSelected&&selectedClass\.isEmpty\(\)&&!interaction\.pending/);
 });
 
 test('W04: confirmed family creation stays on receipt until explicit open; child list is server returned',()=>{

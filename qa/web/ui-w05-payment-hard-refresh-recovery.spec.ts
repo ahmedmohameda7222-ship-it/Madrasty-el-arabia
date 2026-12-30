@@ -67,13 +67,22 @@ test("W05 committed payment response lost, accepted hard reload, signed read-onl
   const path="/de/school/more/record-payment?invoice="+id;
   await page.goto(path);
   const amount=page.getByRole("textbox",{name:/^Erhaltener Betrag/}),submit=page.getByRole("button",{name:"Zahlung bestätigen",exact:true});
-  await expect(amount).toHaveValue("100.00");await amount.fill("40,00");await submit.click();
+  await expect(amount).toHaveValue("100.00");
+  // A second tab already rendered its clean form before the first reservation.
+  // Its stale apparent readiness must not bypass the exclusive durable marker.
+  const second=await context.newPage();await second.goto(path);
+  const secondAmount=second.getByRole("textbox",{name:/^Erhaltener Betrag/}),secondSubmit=second.getByRole("button",{name:"Zahlung bestätigen",exact:true});
+  await expect(secondAmount).toHaveValue("100.00");await secondAmount.fill("40,00");
+  await amount.fill("40,00");await submit.click();
   await expect.poll(()=>posted?.id,{timeout:25000}).toBeTruthy();
   await expect(page.getByRole("button",{name:"Dieselbe Buchung erneut versuchen",exact:true})).toBeEnabled();
   expect(key).toMatch(new RegExp("^w05\\."+binding+"\\.[0-9a-f-]{36}$"));
   expect(intent).toMatchObject({amountMinor:4000,allocations:[{invoiceId:id,invoiceRevision:initial.revision,amountMinor:4000}]});
   const first=posted!;
   expect(await readInvoice()).toMatchObject({balanceMinor:6000,allocatedMinor:4000,receiptIds:[first.id]});
+  await secondSubmit.click();
+  await expect(second.getByRole("heading",{name:"Vorherige Zahlung prüfen",exact:true})).toBeVisible();
+  expect(writes).toBe(1);await second.close();
   const markers=()=>page.evaluate(()=>Object.entries(localStorage).filter(([name])=>name.startsWith("madrasty:payment-recovery:v1:")));
   const saved=await markers();expect(saved).toHaveLength(1);expect(saved[0][1]).toBe(key);
   expect(JSON.stringify(saved)).not.toContain(id);expect(JSON.stringify(saved)).not.toContain(initial.studentName);

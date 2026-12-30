@@ -15,9 +15,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -53,12 +55,12 @@ private fun nativeLessonDaySlice(rows:List<JSONObject>,offering:String,day:Strin
 }
 
 @Composable
-private fun NativeLessonRecords(title:Int,page:TeachingPageState,offering:String,day:String,field:String,available:Boolean,language:String,blocked:Boolean,retry:()->Unit,render:@Composable (JSONObject)->Unit){
+private fun NativeLessonRecords(section:String,title:Int,page:TeachingPageState,offering:String,day:String,field:String,available:Boolean,language:String,blocked:Boolean,retry:()->Unit,render:@Composable (JSONObject)->Unit){
     val data=(page.state as? AsyncState.Ready)?.content
     val current=available&&page.current&&!page.morePending&&!page.moreError
     val slice=if(current&&data!=null)nativeLessonDaySlice(data.data,offering,day,data.nextCursor,field)else null
     PolishGroup{
-        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.fillMaxWidth().testTag("lesson-summary-$section").padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(stringResource(title),style=MaterialTheme.typography.titleMedium)
             when{
                 !available||page.state is AsyncState.Forbidden->Text(stringResource(R.string.lesson_wrap_unavailable))
@@ -81,7 +83,7 @@ private fun NativeLessonRecords(title:Int,page:TeachingPageState,offering:String
 /** A read-only view over the existing independent dated records. Opening it does
  * not open/approve attendance, publish a lesson or write a score. */
 @Composable
-internal fun NativeLessonWrapUp(model:IdentityViewModel,offering:JSONObject,language:String,scopeReady:Boolean,revision:Int,blocked:Boolean){
+internal fun NativeLessonWrapUp(model:IdentityViewModel,offering:JSONObject,language:String,scopeReady:Boolean,revision:Int,blocked:Boolean,openAttendance:((String,String)->Unit)?=null){
     val actor=model.session?.actor
     val id=offering.getString("id")
     val classId=offering.getString("classId")
@@ -134,13 +136,14 @@ internal fun NativeLessonWrapUp(model:IdentityViewModel,offering:JSONObject,lang
         if(rows.map{it.getString("id")}.distinct().size!=rows.size||keys.any{!counts.has(it)||counts.getInt(it)<0}||keys.sumOf{counts.getInt(it)}!=rows.size)throw HttpFailure(404,"not_found")
         value
     },retainedScope=actor)
+    val liveAttendanceTarget by rememberUpdatedState(if(valid&&classAllowed&&sheet is AsyncState.Ready&&!blocked&&actor==model.session?.actor)classId to day else null)
     Text(stringResource(R.string.lesson_wrap_independent))
     PolishDateField(R.string.lesson_wrap_date,day,enabled=!blocked,adaptiveDialog=true){selected=it}
     SchoolButton(stringResource(R.string.lesson_wrap_refresh),enabled=!blocked,onClick={refresh++})
     if(!valid){Text(stringResource(if(scopeReady)R.string.lesson_wrap_date_required else R.string.lesson_wrap_unknown));return}
     val fmt=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
     PolishGroup{
-        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.fillMaxWidth().testTag("lesson-summary-attendance").padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(stringResource(R.string.lesson_wrap_attendance),style=MaterialTheme.typography.titleMedium)
             val current=(sheet as? AsyncState.Ready)?.content
             when{
@@ -154,22 +157,30 @@ internal fun NativeLessonWrapUp(model:IdentityViewModel,offering:JSONObject,lang
                         val counts=current.getJSONObject("counts")
                         Text(stringResource(R.string.lesson_wrap_unmarked)+": "+fmt.format(counts.getInt("unmarked"))+" · "+stringResource(R.string.attendance_present)+": "+fmt.format(counts.getInt("present"))+" · "+stringResource(R.string.attendance_late)+": "+fmt.format(counts.getInt("late"))+" · "+stringResource(R.string.lesson_wrap_absent)+": "+fmt.format(counts.getInt("absent_unexcused")+counts.getInt("absent_excused")))
                     }
-                    Text(stringResource(R.string.lesson_wrap_attendance_tab))
+                    if(openAttendance!=null)SchoolButton(stringResource(R.string.lesson_wrap_attendance_open),enabled=liveAttendanceTarget!=null,onClick={
+                        val target=liveAttendanceTarget
+                        if(target!=null&&actor==model.session?.actor)openAttendance(target.first,target.second)
+                    })else Text(stringResource(R.string.lesson_wrap_attendance_tab))
                 }
             }
         }
     }
-    NativeLessonRecords(R.string.academic_teaching,logs,id,day,"actualDate",canLog,language,blocked,{logsRetry++}){row->
+    NativeLessonRecords("teaching",R.string.academic_teaching,logs,id,day,"actualDate",canLog,language,blocked,{logsRetry++}){row->
         val published=if(!row.isNull("lessonVersionId"))row.string(if(language=="ar")"planTitleAr" else "planTitleDe")?:row.string(if(language=="ar")"planTitleDe" else "planTitleAr")else null
         Text(stringResource(R.string.lesson_wrap_family)+": "+isolate(reportDate(row.getString("actualDate"),language))+" · "+(published?.let(::isolate)?:stringResource(R.string.lesson_wrap_title_unavailable)))
+        if(!row.isNull("lessonVersionId"))Text(stringResource(R.string.lesson_wrap_linked_publication))
         var showNotes by remember(row.getString("id")){mutableStateOf(false)}
         TextButton(onClick={showNotes=!showNotes}){Text(stringResource(R.string.lesson_wrap_notes))}
         if(showNotes)Text(isolate(row.getString("deliveredNotes")))
     }
     Text(stringResource(R.string.lesson_wrap_private))
-    NativeLessonRecords(R.string.academic_activities,activities,id,day,"date",canGrade,language,blocked,{activitiesRetry++}){row->Text(isolate(row.getString("title")))}
+    NativeLessonRecords("activities",R.string.academic_activities,activities,id,day,"date",canGrade,language,blocked,{activitiesRetry++}){row->
+        Text(isolate(row.getString("title")))
+        val maximum=NumberFormat.getNumberInstance(Locale.forLanguageTag(language)).apply{maximumFractionDigits=4}.format(row.getDouble("maxScore"))
+        Text(stringResource(R.string.academic_maximum)+": "+maximum)
+    }
     Text(stringResource(R.string.lesson_wrap_activity_family))
-    NativeLessonRecords(R.string.homework_title,homework,id,day,"issuedOn",canReadHomework,language,blocked,{homeworkRetry++}){row->
+    NativeLessonRecords("homework",R.string.homework_title,homework,id,day,"issuedOn",canReadHomework,language,blocked,{homeworkRetry++}){row->
         Text(isolate(row.getString("title"))+" · "+isolate(reportDate(row.getString("dueOn"),language)))
         var showInstructions by remember(row.getString("id")){mutableStateOf(false)}
         TextButton(onClick={showInstructions=!showInstructions}){Text(stringResource(R.string.lesson_wrap_family))}

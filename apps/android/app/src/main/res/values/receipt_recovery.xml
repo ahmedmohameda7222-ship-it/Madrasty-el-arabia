@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_recovery_review">تعذر التحقق من الدفعة السابقة. راجع سجل المدفوعات قبل تسجيل أي دفعة جديدة.</string>
+    <string name="receipt_recovery_checking">جارٍ التحقق من إيصال الدفعة السابقة…</string>
+    <string name="receipt_recovery_confirmed">تم تأكيد الدفعة السابقة</string>
+</resources>

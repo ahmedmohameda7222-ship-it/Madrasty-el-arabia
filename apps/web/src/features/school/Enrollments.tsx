@@ -18,6 +18,8 @@ import { dictionary, localizedError } from "@/i18n";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import {Icon} from "@/ui/Icon";
 import { ClassTeachersPanel } from "./ClassTeachersPanel";
+import {useAccountScope} from "@/ui/AccountScope";
+import {countTransferSeats,transferSeatPageLimit,type TransferSeats} from "./transfer-seats";
 
 const labels = {
   ar: {
@@ -347,6 +349,32 @@ function ClassForm({ locale, initial, yearId, saved, onDraftChange, onPendingCha
   </form>;
 }
 
+// Read only the chosen class and date; a role/date/class switch hides the old
+// result immediately. The authoritative transfer command remains unchanged.
+function TransferSeatAvailability({locale,target,date,source}:{locale:Locale;target:SchoolClass;date:string;source:Enrollment}){
+  const actor=useAccountScope(),ar=locale==="ar";
+  const [attempt,retry]=useState(0);
+  const scope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,source.id,target.id,target.yearId,date,attempt]);
+  const [read,setRead]=useState<{scope:string;seats?:TransferSeats;failed?:boolean}>();
+  const current=read?.scope===scope?read:undefined;
+  useEffect(()=>{
+    if(actor.persona!=="admin")return;
+    const controller=new AbortController();
+    void countTransferSeats({classId:target.id,yearId:target.yearId,date},async cursor=>{
+      const result=await requestApi(`/school/classes/${target.id}/roster?date=${encodeURIComponent(date)}&limit=${transferSeatPageLimit}${cursor?"&cursor="+encodeURIComponent(cursor):""}`,rosterSchema,{signal:controller.signal,headers:{"X-School-Persona":actor.persona}});
+      return {data:result.data,nextCursor:result.meta?.nextCursor};
+    },controller.signal).then(seats=>{if(!controller.signal.aborted)setRead({scope,seats});}).catch(()=>{if(!controller.signal.aborted)setRead({scope,failed:true});});
+    return()=>controller.abort();
+  },[scope]);
+  if(actor.persona!=="admin")return null;
+  const seats=current?.seats;
+  return <section aria-label={ar?"المقاعد في التاريخ المحدد":"Plätze am gewählten Datum"} data-transfer-seat-state={current?.failed?"unknown":seats?"ready":"loading"}>
+    <p role="status">{!current?ar?"جارٍ التحقق من المقاعد…":"Plätze werden geprüft…":current.failed?ar?"تعذّر تأكيد عدد المقاعد.":"Platzanzahl nicht bestätigt.":seats?.capacity===null?ar?"لا يوجد حد سعة محدد للفصل.":"Für diese Klasse ist keine Kapazität festgelegt.":<>{ar?"المقاعد المتاحة في":"Freie Plätze am"} <bdi>{date}</bdi>: <bdi>{seats?.available}</bdi> {ar?"من":"von"} <bdi>{seats?.capacity}</bdi>.</>}</p>
+    {current?.failed&&<NativeButton type="button" onClick={()=>retry(n=>n+1)}>{dictionary(locale).retry}</NativeButton>}
+    {seats&&<p>{ar?"هذه قراءة للتاريخ المحدد فقط. يُتحقق من السعة طوال فترة النقل عند الحفظ.":"Diese Angabe gilt nur für das gewählte Datum. Beim Speichern wird die Kapazität für den gesamten Zeitraum geprüft."}</p>}
+  </section>;
+}
+
 type RosterMove={record:Enrollment;action:"transfer"|"withdraw"};
 
 function Roster({ locale, schoolClass, classes, editable, student,exitState,onExitStatus,resumeRoster,onRestoring,onBrowse }: {
@@ -519,6 +547,8 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
           <option value={value.id} key={value.id}>{name(value, locale)}{value.capacity!==null?` · ${text.capacity}: ${value.capacity}`:""}</option>)}
       </select><ClassFieldError locale={locale} id="classes-move-class-error" show={invalid==="class"}/></label>}
       <label>{text.reason}<input id="classes-move-reason" name="reason" dir="auto" aria-invalid={invalid==="reason"||undefined} aria-describedby={invalid==="reason"?"classes-move-reason-error":undefined} required maxLength={400} disabled={action.pending} /><ClassFieldError locale={locale} id="classes-move-reason-error" show={invalid==="reason"}/></label>
+      {move.action==="transfer"&&moveReview.date>=move.record.effectiveFrom&&moveReview.date<move.record.effectiveUntil&&/^\d{4}-\d{2}-\d{2}$/.test(moveReview.date)&&classes.find(item=>item.id===moveReview.target)&&
+        <TransferSeatAvailability key={move.record.id} locale={locale} target={classes.find(item=>item.id===moveReview.target)!} date={moveReview.date} source={move.record}/>}
       {move.action==="transfer"&&moveReview.target&&moveReview.date&&moveReview.reason.trim()&&<p role="status">{locale==="ar"?"راجع النقل قبل الحفظ:":"Wechsel vor dem Speichern prüfen:"} <bdi>{name(schoolClass,locale)}</bdi> → <bdi>{classes.find(item=>item.id===moveReview.target)?.code}</bdi> · <bdi>{moveReview.date}</bdi></p>}
       <NativeActionGroup><NativeButton type="submit" variant="primary" busy={action.operation==="move"} disabled={action.pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
       <NativeButton disabled={action.pending} onClick={event=>requestMove(undefined,event.currentTarget)}>{dictionary(locale).close}</NativeButton></NativeActionGroup>

@@ -82,3 +82,11 @@ test("recovery endpoint reads only exact current-session finance record and reva
  assert.match(recovery,/requireReceiptPosting\(tx,actor,result\.id,result\.items\.map/);
  assert.doesNotMatch(recovery,/insert into|update app\.|delete from|commitCommand/);
 });
+test("cross-tab reservation and clear use the same exclusive session lock before any POST",()=>{
+ const owner=read("apps/web/src/features/finance/PaymentRecovery.tsx"),screen=read("apps/web/src/features/finance/RecordPayment.tsx");
+ assert.match(owner,/navigator\.locks\.request\(partition\.storageKey,\{mode:"exclusive"\}/);
+ assert.match(owner,/async function reserve\(/);
+ assert.match(owner,/async function complete\(/);
+ assert.match(owner,/async function clearRecovered\(/);
+ assert.equal((screen.match(/await recovery\.reserve\(\)/g)??[]).length,2);
+});

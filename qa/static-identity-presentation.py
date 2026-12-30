@@ -88,7 +88,7 @@ def public_checks():
      'language selected does not override disabled role; actual busy': 'button[aria-pressed=true]:not(:disabled)' in c and 'busy={pending&&requested===language}' in l and 'busyLabel={dictionary(locale).loading}' in l,
      'email action explicit server field known focus': 'if(action!=="email"&&failure?.fields?.newPassword)setInvalidField("password")' in s and 'document.getElementById(invalidField==="email"?"recovery-email":invalidField==="password"?"recovery-new-password":"recovery-confirm-password")?.focus()' in s,
      'public password hints are inside field groups': all(f'id="{x}"' in s for x in ['change-password-hint','recovery-password-hint']) and s.count('aria-describedby=')>=5 and 'id="change-password-hint">{dictionary(locale)["password.requirements"]}</p></div>' in s and 'id="recovery-password-hint">{dictionary(locale)["password.requirements"]}</p></div>' in s and 'id="invite-password-hint">{dictionary(locale)["password.requirements"]}</p>}</div>' in i,
-     'invite invalid and continue states structured': '<p role="alert">{text.expired}</p>{signin}' in i and '!open ? <div className="auth-form"><NativeButton' in i,
+     'invite invalid and continue states structured': '<p role="alert">{text.expired}</p>{signin}' in i and 'return !open?<div className="auth-form"><NativeButton' in i and 'if(isCurrent())setOpen(true)' in i,
      'sign-in label gap via field groups': '<div className="account-preference-field"><label htmlFor="email">' in q and '<div className="account-preference-field"><label htmlFor="password">' in q,
      'install authoritative unavailable status': '<p role="status">{text.unavailable}</p>' in f,
      'native header actual compact64': 'heightIn(min = 64.dp)' in h,
@@ -193,7 +193,7 @@ def public_field_checks():
      'sign-in clears stale field attribution on actual revocation outcome': 'setPending(false); setFailure(""); setInvalidField(null);' in s and 'setInvalidField(null); setFailure(labels[presentation.current.locale].revoked)' in s,
      'sign-in unknown auth failure remains summary': 'failure&&!invalidField' in s and 'text.invalidCredentials' in s,
      'recovery request explicit email metadata and focus': 'requesting&&error instanceof ApiResponseError&&error.fields?.email' in e and 'id="recovery-email"' in e and 'aria-invalid={invalidField==="email"}' in e and 'invalidField==="email"?"recovery-email"' in e,
-     'invitation explicit schema fields and focus after actual settle': 'cause.fields?.email' in i and 'cause.fields?.password' in i and 'if(!pending&&invalidField)' in i and 'aria-invalid={invalidField==="email"}' in i and 'id="invite-email"' in i,
+     'invitation explicit schema fields and focus after actual settle': 'cause.fields?.email' in i and 'cause.fields?.password' in i and 'if(isCurrent()&&!pending&&invalidField)' in i and 'aria-invalid={invalidField==="email"}' in i and 'id="invite-email"' in i,
      'unknown invitation failures remain summary': 'error && !invalidField' in i and '[401,403,404].includes(cause.status)' in i,
     }
     return checks
@@ -209,7 +209,7 @@ def public_route_bindings():
      'recovery request actual no token and localized outcome': 'const requesting = action === "recover" && !token' in e and 'requesting && <div' in e and 'requesting ? text.sent' in e and 'aria-busy={pending}' in e,
      'reset and activation actual password fields, expired and success': 'token && action !== "email"' in e and 'autoComplete="new-password"' in e and 'action === "recover" ? "password.changed" : "password.created"' in e and 'role="alert">{text.expired}' in e,
      'email verification actual confirmation only and verified status': 'action === "email" ? text.verified' in e and 'token && action !== "email"' in e and 'action !== "email" && { newPassword:' in e,
-     'invite initialization, existing/new proof selection and actual status': 'referrer: "no-referrer"' in inv and all(x in i for x in ['window.location.hash.slice(1)','window.history.replaceState','!initialized ?','!secret ?','!open ?','setExisting(!secret.proof)','{existing &&','{!existing &&','setCompleted(true)','role="status"','autoComplete="username"','Idempotency-Key']),
+     'invite initialization, existing/new proof selection and actual status': 'referrer: "no-referrer"' in inv and all(x in i for x in ['const fragment=window.location.hash','fragment.slice(1)','window.history.replaceState','window.addEventListener("hashchange",consume)','!realm?','!realm.secret?','!open?','useState(!secret.proof)','{existing &&','{!existing &&','if(isCurrent())complete(existing)','generation.current===number','key={realm.generation}','role="status"','autoComplete="username"','Idempotency-Key']),
      'install actual release gate and isolated fingerprint': all(x in ins for x in ['release=androidRelease()','{release?','href="/download/android"','<details><summary>','<code dir="ltr">','<p role="status">','/account/sign-in']) and '.public-install { max-inline-size:760px; }' in css and 'font-variant-numeric:tabular-nums; unicode-bidi:isolate' in css,
     }
 
