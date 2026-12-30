@@ -161,6 +161,52 @@ try{
     return;
   }
   const {year,apple,berry,offering,room,command:calendarCommand}=await setUpCalendar(school,admin);
+  if(process.env.QA_NATIVE_JOURNEY==="w24AuthorizedLessonOpensClassDayAndEventStaysEvent"){
+    const auth={token:admin,persona:"admin" as const},day=schoolClock.day;
+    const teacher=await school.bearer("teacher","teacher"),family=await school.bearer("guardian-de","guardian"),stranger=await school.bearer("guardian-other","guardian");
+    const staff=(await fixtureApi(school,"/school/staff",auth)).payload.data.find((x:{accountId:string})=>x.accountId===ids.teacher);
+    const subject=(await fixtureApi(school,"/school/subjects",auth)).payload.data.find((x:{code:string})=>x.code==="FIQH");
+    assert.ok(staff&&subject);
+    const secondary=await calendarCommand(`/school/classes/${berry.id}/assignments`,"native-w24-subject-only",{staffId:staff.id,kind:"subject",subjectId:subject.id,from:year.startsOn,untilExclusive:year.endsExclusive,capabilities:["academics.plan","academics.log"]});
+    const tomorrow=new Date(Date.parse(day+"T12:00:00Z")+86400000).toISOString().slice(0,10);
+    const slots=[{assignmentId:offering.id,start:1200,end:1230},{assignmentId:secondary.id,start:1260,end:1290}].map(s=>({...s,subjectId:subject.id,roomId:room.id,weekday:schoolClock.weekday,from:day,untilExclusive:tomorrow}));
+    const preview=(await fixtureApi(school,"/school/timetable/preview",{...auth,method:"POST",body:{yearId:year.id,slots}})).payload.data;
+    assert.equal(preview.canSave,true);
+    const saved=await calendarCommand("/school/timetable","native-w24-slots",{yearId:year.id,yearRevision:preview.yearRevision,slots:preview.entries.map((entry:{slot:unknown})=>entry.slot)});
+    assert.equal(saved.ids.length,2);
+    const title="Synthetische Native Klassenveranstaltung W24",body="Synthetischer Termin, keine Unterrichtsstunde";
+    const event=await calendarCommand("/events","native-w24-event",{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title,body}},timing:{start:{date:day,time:"19:00"},end:{date:day,time:"19:30"},allDay:false}});
+    await fixtureApi(school,`/events/${event.id}`,{...auth,method:"PATCH",key:randomUUID(),body:{action:"publish",revision:event.revision}});
+    const eventRead=(await fixtureApi(school,`/events/${event.id}`,{token:family,persona:"guardian"})).payload.data;assert.equal(eventRead.state,"published");
+    await fixtureApi(school,`/events/${event.id}`,{token:stranger,persona:"guardian",status:404});
+    const teacherAuth={token:teacher,persona:"teacher" as const};
+    const week=(await fixtureApi(school,`/school/timetable?weekOf=${day}`,teacherAuth)).payload.data;
+    assert.deepEqual(week.slots.filter((slot:{date:string})=>slot.date===day).map((slot:{id:string})=>slot.id).sort(),[...saved.ids].sort());
+    const attendance=(await fixtureApi(school,`/attendance/classes?date=${day}`,teacherAuth)).payload.data;
+    assert.equal(attendance.date,day);assert.ok(attendance.classes.some((c:{id:string})=>c.id===apple.id));assert.ok(!attendance.classes.some((c:{id:string})=>c.id===berry.id));
+    await fixtureApi(school,`/attendance/classes/${berry.id}/days/${day}`,{...teacherAuth,status:404});
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,scheduleAcceptance:{day,a:apple.id,b:berry.id,classCode:apple.code,className:apple.nameDe,slotIds:saved.ids,eventId:event.id,title,body}}),{flag:"wx",mode:0o600});
+    console.log("W24 isolated signed lessons, exact class-day entitlement, separate guardian event and denied other class verified.");return;
+  }
+  if(process.env.QA_NATIVE_JOURNEY==="w26ActualReportCurrentRangeAndPublishedZero"){
+    const teacher=await school.bearer("teacher","teacher"),family=await school.bearer("guardian-de","guardian"),stranger=await school.bearer("guardian-other","guardian");
+    const auth={token:teacher,persona:"teacher" as const};
+    const send=async(path:string,body:unknown,method:"POST"|"PUT"="POST")=>(await fixtureApi(school,path,{...auth,method,key:randomUUID(),body,status:[200,201]})).payload.data;
+    const title="Synthetische Native Nullprüfung W26",day=schoolClock.day;
+    const exam=await send("/academics/exams",{offeringId:offering.offeringId,date:day,time:"21:00",kind:"oral",title,maxScore:25});
+    const path=`/academics/exams/${exam.id}`,announcement=await send(path+"/announce",{revision:exam.revision,date:day,time:"21:00"});
+    const roster=(await fixtureApi(school,path+"/marks?limit=30",auth)).payload.data;
+    const pupil=roster.find((row:{studentId:string})=>row.studentId===ids.ahmed),missing=roster.find((row:{studentId:string})=>row.studentId===ids.omar);
+    assert.equal(missing.score,null);
+    const mark=await send(path+`/marks/${ids.ahmed}`,{revision:pupil.revision,score:0,feedback:"Synthetic zero"},"PUT");
+    const query=`from=${year.startsOn}&to=${day}`,reportPath=`/academics/reports/students/${ids.ahmed}`;
+    const report=(await fixtureApi(school,reportPath+"?"+query,auth)).payload.data;
+    assert.deepEqual(report.sources,[]);
+    assert.deepEqual((await fixtureApi(school,reportPath+"?yearId="+year.id,{token:family,persona:"guardian"})).payload.data.sources,[]);
+    await fixtureApi(school,reportPath+"?"+query,{token:stranger,persona:"guardian",status:404});
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,reportAcceptance:{title,day,from:year.startsOn,yearId:year.id,examId:exam.id,revision:announcement.revision,markRevision:mark.revision}}),{flag:"wx",mode:0o600});
+    console.log("W26 isolated signed unpublicized zero, unrecorded pupil, current report and guardian denial verified.");return;
+  }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW28GuardianSelectedChildPause"){
     const adminAuth={token:admin,persona:"admin" as const};
     const finance=await school.bearer("finance","admin"),payer=await school.bearer("guardian-ar","guardian"),other=await school.bearer("guardian-other","guardian");
