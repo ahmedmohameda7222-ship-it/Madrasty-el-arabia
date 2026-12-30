@@ -1,0 +1,73 @@
+name: Owner audit isolated fixture checkpoint
+on:
+  push:
+    branches: [qa/madrasty-owner-audit-fixture-20261230]
+    paths: ['.github/workflows/owner-audit-isolated-fixture.yml']
+permissions:
+  contents: read
+concurrency:
+  group: owner-audit-fixture-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  browser:
+    if: github.repository == 'ahmedmohameda7222-ship-it/Madrasty-el-arabia' && github.ref == 'refs/heads/qa/madrasty-owner-audit-fixture-20261230'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            adapter: android
+          - browser: webkit
+            adapter: ios
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fb77aeda4b31bcd90d1bb9aef6331162de730a91'
+          persist-credentials: false
+      - name: Require immutable candidate and fresh hosted loopback target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "fb77aeda4b31bcd90d1bb9aef6331162de730a91"
+          test "$(git rev-parse HEAD^{tree})" = "675fa6ee23523c2f6c48b0bfbaf566f0911b5b63"
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test ! -f qa/.env.local
+          test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
+          echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+      - name: Run real synthetic authenticated candidate workflows
+        env:
+          QA_V3_PROFILE_CONFIRMATION_ADAPTER: ${{ matrix.adapter }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/owner-audit"
+          pwsh -NoProfile -File qa/local.ps1 -Serve > "$RUNNER_TEMP/owner-audit-web-private.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
+          export PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/owner-audit/results.json"
+          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --screenshot=only-on-failure --output "$RUNNER_TEMP/owner-audit/screens" ui-family-group-search-clear.spec.ts ui-guardian-native-home.spec.ts ui-profile-confirmation-priority.spec.ts ui-teacher-attendance-polish.spec.ts ui-homework-create-held-retry.spec.ts ui-invoice-preview-edit.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-audit-fixture-${{ matrix.browser }}
+          path: |
+            ${{ runner.temp }}/owner-audit
+            qa-artifacts/ui-after
+            qa-artifacts/ui-manifests
+          if-no-files-found: warn
+          retention-days: 7
