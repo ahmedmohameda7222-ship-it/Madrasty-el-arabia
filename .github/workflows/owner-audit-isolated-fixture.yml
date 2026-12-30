@@ -1,4 +1,4 @@
-name: Owner audit isolated domain regressions
+name: Owner audit exact cp14 isolated API and auth fixtures
 on:
   push:
     branches: [qa/madrasty-owner-audit-fixture-20261230]
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: owner-audit-domain-fixture-${{ github.sha }}
+  group: owner-audit-cp14-api-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   domain:
@@ -16,18 +16,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        domain: [finance, academics, communication, school]
+        domain: [admissions, password, finance, communication]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '4bc5cc536c434da7cc609b04a762b10370852405'
+          ref: '2132aa67ec7c75e0047c85b7db73ca46e36107af'
           persist-credentials: false
-      - name: Immutable exact candidate on fresh hosted isolated loopback
+      - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "4bc5cc536c434da7cc609b04a762b10370852405"
-          test "$(git rev-parse HEAD^{tree})" = "0d41d8c34e1374f71c643043c72897cbbff2276c"
+          test "$(git rev-parse HEAD)" = "2132aa67ec7c75e0047c85b7db73ca46e36107af"
+          test "$(git rev-parse HEAD^{tree})" = "5022a584c47c48148d2189d898ba1f9675d4e23c"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -43,7 +43,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - name: Execute only existing local synthetic fixtures
+      - name: Real isolated API and provider proof
         shell: bash
         run: |
           set -euo pipefail
@@ -52,10 +52,21 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          pnpm "qa:${{ matrix.domain }}" | tee "$RUNNER_TEMP/owner-audit/domain-results.txt"
+          phase='${{ matrix.domain }}'
+          if [[ "$phase" == "admissions" ]]; then
+            pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/school/family-first.test.ts qa/school/transfer.test.ts qa/school/direct-staff.test.ts
+          elif [[ "$phase" == "password" ]]; then
+            pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 --test-name-pattern="authenticated password change" qa/policy/account-security.test.ts
+          elif [[ "$phase" == "finance" ]]; then
+            pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
+            pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 qa/finance/ledger.test.ts
+          else
+            pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
+            pnpm qa:communication
+          fi | tee "$RUNNER_TEMP/owner-audit/domain-results.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-domain-${{ matrix.domain }}
+          name: owner-audit-cp14-${{ matrix.domain }}
           path: ${{ runner.temp }}/owner-audit
           retention-days: 7
