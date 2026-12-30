@@ -30,6 +30,8 @@ export const staffLifecycleInput = z.object({
 }).strict();
 export const staffSchema = profile.extend({
   id: z.uuid(), revision: revisionSchema, disabled: z.boolean(), membership: staffMembershipSchema.nullable().optional(),
+  // Read-only school-local day projection on the authorized staff directory only.
+  assignmentToday: z.object({asOf:schoolDateSchema,state:z.enum(["assigned","missing","inactive"])}).nullable().optional(),
 });
 
 export const staffListInput = pageQuerySchema.extend({ query: z.string().trim().max(120).optional(), cursor: z.uuid().optional() });

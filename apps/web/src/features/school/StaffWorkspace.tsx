@@ -281,6 +281,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
           <span className={css.personInfo}>
             <bdi className={css.personName}>{person.displayName}</bdi>
             <span className={css.personMeta}>{person.workEmail??person.membership?.email??(person.accountId?"":t.notLinked)}</span>
+            {viewStatus==="ready"&&person.assignmentToday?.state==="missing"&&<span className={css.personMeta}>{locale==="ar"?"لا يوجد تكليف في":"Keine Zuordnung am"} <bdi>{person.assignmentToday.asOf}</bdi></span>}
           </span>
           <span className={css.role}>{roles(person)}{selected===person.id&&<Icon name="check" density="dense"/>}</span>
         </button>
@@ -308,6 +309,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
         </form>:<>
           {(chosen.workEmail||chosen.membership?.email)&&<p className={`${css.muted} ${css.workIdentifier}`}><bdi>{chosen.workEmail??chosen.membership?.email}</bdi></p>}
           {chosen.workPhone&&<p className={css.muted}><bdi>{chosen.workPhone}</bdi></p>}
+          {viewStatus==="ready"&&chosen.assignmentToday?.state==="missing"&&!!chosen.accountId&&!chosen.disabled&&<div className={css.actions}><p>{locale==="ar"?"لا يوجد تكليف لهذا المدرس في":"Keine Zuordnung für diese Lehrkraft am"} <bdi>{chosen.assignmentToday.asOf}</bdi></p><Link className={css.smallButton} href={`/${locale}/school/more/classes`}>{locale==="ar"?"إكمال التكليف":"Zuordnung vervollständigen"}</Link></div>}
           <p className={css.muted}>{t.activeFrom}: <bdi>{chosen.activeFrom}</bdi></p>
           {chosen.activeUntil&&<p className={css.muted}>{t.activeUntil}: <bdi>{chosen.activeUntil}</bdi></p>}
           {(chosen.membership?.status!=="deleted"&&(chosen.membership?.wasAdmin?canCreateAdmin:chosen.role==="teacher"||canCreateAdmin))&&<button type="button" id="staff-open-editor" className={css.secondary} disabled={busy||viewStatus!=="ready"} onClick={()=>{dirtyRef.current=false;setEditing(true);}}>{t.edit}</button>}
