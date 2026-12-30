@@ -1,0 +1,95 @@
+name: Owner audit isolated fixture checkpoint
+on:
+  push:
+    branches: [qa/madrasty-w36-states-fixture-20261230]
+    paths: ['.github/workflows/owner-audit-isolated-fixture.yml']
+permissions:
+  contents: read
+concurrency:
+  group: owner-audit-fixture-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        group: [w36-states]
+      max-parallel: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '0f9c42c02f3c4c26f9438edbdc13251922be0695'
+          persist-credentials: false
+      - name: Require immutable candidate and fresh hosted loopback target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "0f9c42c02f3c4c26f9438edbdc13251922be0695"
+          test "$(git rev-parse HEAD^{tree})" = "45e44605bd085db860182bf72c6f42815a3f44c1"
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test ! -f qa/.env.local
+          test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
+          echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+      - name: Install ephemeral TLS trust tools
+        run: |
+          if ! command -v certutil >/dev/null; then sudo apt-get update && sudo apt-get install -y libnss3-tools; fi
+      - name: Exact production fixture browser regression
+        env:
+          QA_OWNER_BROWSER: ${{ matrix.browser }}
+          QA_OWNER_GROUP: ${{ matrix.group }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/owner-audit"
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("qa/performance/run-production.mjs")
+          s=p.read_text()
+          anchor='  const slice=process.env.QA_PRODUCTION_SLICE;\n  if(compactPrefetch){'
+          assert s.count(anchor)==1
+          replacement='''  const slice=process.env.QA_PRODUCTION_SLICE;
+            if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
+              const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
+              assert.ok(["chromium","webkit"].includes(browser));
+              const groups={"w36-states":["ui-w36-actionable-states.spec.ts"]};
+              assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
+              const adapter=browser==="webkit"?"ios":"android";
+              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
+              await run("pnpm",["qa:web","--project="+browser,"--timeout=240000","--reporter=line,json","--trace=off","--output",join(process.env.RUNNER_TEMP,"owner-audit","screens"),...groups[group]],child);
+              verifyApplicationTls();
+            }else if(compactPrefetch){'''
+          Path("qa/performance/owner-audit-temporary.mjs").write_text(s.replace(anchor,replacement))
+          PY
+          node qa/performance/owner-audit-temporary.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-audit-w36-red-${{ matrix.browser }}-${{ matrix.group }}
+          path: |
+            ${{ runner.temp }}/owner-audit
+            qa-artifacts/w36-states
+            qa-artifacts/family
+            qa-artifacts/ui-manifests
+            qa-artifacts/w01-attendance-roster
+            qa-artifacts/w19-profile-role-groups
+            qa-artifacts/w04-invitation-recovery
+            qa-artifacts/w15-assignment-status
+            qa-artifacts/w21-w22-contact-audience
+            qa-artifacts/w27-homework-priority
+          if-no-files-found: warn
+          retention-days: 7
