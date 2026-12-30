@@ -60,16 +60,16 @@ function CashbookContents({locale,data,version,current,onEditing,refresh}:{local
   const t=copy[locale],ar=locale==="ar",money=(n:number)=>financeAmount(Math.abs(n),data.currency,locale);
   const [term,setTerm]=useState(""),[query,setQuery]=useState(""),[channel,setChannel]=useState<""|z.infer<typeof financeLedgerChannel>>("");
   const [activeEditor,setActiveEditor]=useState<{owner:string;entry?:FinanceLedgerEntry}>();
-  const [confirmed,setConfirmed]=useState(false);
+  const [confirmed,setConfirmed]=useState<CashbookMonth["entries"][number]>();
   const editorOrigin=useRef<HTMLButtonElement|null>(null);
   useLayoutEffect(()=>{onEditing(!!activeEditor);return()=>onEditing(false);},[activeEditor,onEditing]);
   function openEditor(owner:string,source:HTMLButtonElement,entry?:FinanceLedgerEntry){
     if(activeEditor||!current||!data.canPost)return;
-    editorOrigin.current=source;setConfirmed(false);setActiveEditor({owner,entry});
+    editorOrigin.current=source;setConfirmed(undefined);setActiveEditor({owner,entry});
   }
-  function closeEditor(saved:boolean){
+  function closeEditor(saved:CashbookMonth["entries"][number]|false){
     setActiveEditor(undefined);
-    if(saved){setConfirmed(true);refresh();}
+    if(saved){setConfirmed(saved);refresh();}
     const key=editorOrigin.current?.id;
     requestAnimationFrame(()=>{(key&&document.getElementById(key)||document.getElementById("cashbook-ledger-heading"))?.focus({preventScroll:true});});
   }
@@ -77,13 +77,15 @@ function CashbookContents({locale,data,version,current,onEditing,refresh}:{local
   const ledger=useAcademicPage(`/finance/ledger?limit=25&month=${data.month}${channel?"&channel="+channel:""}${query?"&q="+encodeURIComponent(query):""}`,ledgerRows,version,true,true);
   return <>
     <div className={css.balance}><span>{t.balance}</span><strong><bdi>{data.balanceMinor<0?"−":""}{money(data.balanceMinor)}</bdi></strong></div>
+    <p id="cashbook-period-summary" className={css.secondary}>{ar?"ملخص الخزنة للفترة المحددة · ":"Kassenübersicht für den gewählten Monat · "}<bdi dir="ltr">{data.month}</bdi></p>
     <div className={css.metrics}>{([["in",data.incomeMinor],["out",data.expenseMinor]] as const).map(([label,value])=><div key={label}><small>{t[label]}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div>
     <details className={css.disclosure}><summary>{locale==="ar"?"تفاصيل الشهر":"Monatsdetails"}</summary><div className={css.metrics}>{([["opening",data.openingMinor],["deposits",data.depositsMinor],["refunds",data.refundsMinor],["corrections",data.correctionsMinor],["closing",data.closingMinor]] as const).map(([label,value])=><div key={label}><small>{t[label]}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div></details>
-    {confirmed&&<p role="status">{t.saved}</p>}
+    {confirmed&&<div role="status" className={css.panel}><strong>{t.saved}</strong><p><bdi>{confirmed.description}</bdi> · <bdi>{financeDate(confirmed.date,locale)}</bdi> · <bdi dir="ltr">{confirmed.signedMinor<0?"−":"+"}{money(confirmed.signedMinor)}</bdi></p></div>}
     {data.canPost&&!activeEditor&&<button id="cashbook-new" className="primary-button" type="button" disabled={!current} onClick={event=>openEditor("new",event.currentTarget)}>{t.new}</button>}
     {activeEditor&&<CashbookWriteForm key={activeEditor.owner} locale={locale} data={data} current={current&&data.canPost}
       owner={activeEditor.owner} entry={activeEditor.entry} close={closeEditor}/>}
     <h2 id="cashbook-ledger-heading" tabIndex={-1}>{ar?"سجل الحسابات":"Buchungen"}</h2>
+    <p className={css.secondary}>{ar?"مرشح الحساب أدناه يغير السجل فقط، وليس رصيد الخزنة أعلاه.":"Der Kontofilter unten ändert nur die Buchungsliste, nicht den Kassenbestand oben."}</p>
     <NativeSearchField locale={locale} label={ar?"بحث في الحركات":"Buchungen suchen"} maxLength={100} disabled={!!activeEditor}
       value={term} onValueChange={setTerm} clear={()=>{setTerm("");setQuery("");}}/>
     <label>{ar?"الحساب":"Konto"}<NativeScopeSelect value={channel} disabled={!!activeEditor} onChange={e=>setChannel(financeLedgerChannel.safeParse(e.target.value).data??"")}><option value="">{ar?"الكل":"Alle"}</option><option value="cash">{ar?"نقدي":"Kasse"}</option><option value="bank">{ar?"البنك":"Bank"}</option><option value="transfer">{ar?"نقل بين الحسابين":"Umbuchungen"}</option></NativeScopeSelect></label>
@@ -102,7 +104,7 @@ function CashbookContents({locale,data,version,current,onEditing,refresh}:{local
 
   </>;
 }
-function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Locale;data:CashbookMonth;current:boolean;owner:string;entry?:FinanceLedgerEntry;close:(saved:boolean)=>void}){
+function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Locale;data:CashbookMonth;current:boolean;owner:string;entry?:FinanceLedgerEntry;close:(saved:CashbookMonth["entries"][number]|false)=>void}){
   const t=copy[locale],ar=locale==="ar",actor=useAccountScope(),command=useSchoolCommand(actor.persona);
   const [kind,setKind]=useState<z.infer<typeof cashMovementKind>>("expense"),[date,setDate]=useState(data.schoolDate),[amount,setAmount]=useState(""),[description,setDescription]=useState("");
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[attempted,setAttempted]=useState(false),[waitExit,setWaitExit]=useState(false);
@@ -144,7 +146,7 @@ function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Local
         report(ar?"الحركة مش مطابقة للبيانات. راجع السجل قبل أي محاولة تانية.":"Die Buchung stimmt nicht mit den Daten überein. Prüfe den Verlauf vor einem weiteren Versuch.");
         return;
       }
-      setPendingProof(undefined);setFrozenAction(undefined);close(true);
+      setPendingProof(undefined);setFrozenAction(undefined);close(actual);
     }catch{if(currentScope())report(ar?"تعذّر التحقق من تسجيل الحركة. أعد التحقق فقط.":"Die Buchung konnte nicht geprüft werden. Prüfe sie erneut.");}
   }
   async function submit(event:FormEvent<HTMLFormElement>){

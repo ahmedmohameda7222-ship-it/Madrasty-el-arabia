@@ -2809,7 +2809,7 @@ def native_reconciliation_browse_checks():
     f=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/finance/Reconciliation.kt').read_text()
     return {
       'native receipt history uses exact real status and authorized actor, localized records, filtered empty and safe mismatch': all(v in f for v in ['nativeReceiptRowsMatch','row.optString("state")==filter','receipt_filter_empty','formatSchoolDate','row.getLong("activeMinor")','SkeletonShape.Records','actor==model.session?.actor']),
-      'native reconciliation retains two original browse sectors and actual permitted record/review actions without showing edit role': all(v in f for v in ['if(cashbook)','CashbookPanel(model,onTaskGate','if(canPost)','onClick=review','receiptOptionsState','selectableGroup()','R.string.finance_payment_history']),
+      'native reconciliation retains two original browse sectors and actual permitted record/review actions without showing edit role': all(v in f for v in ['if(cashbook)','CashbookPanel(model,openReceipt=open,onTaskGate','if(canPost)','onClick=review','receiptOptionsState','selectableGroup()','R.string.finance_payment_history']),
       'receipt return restores original list, exact filter, bounded page materialization and exact row focus': all(v in f for v in ['ReconciliationBrowseMemory','browseAnchor','restoreReady','receiptRowFocus','scrollTo','coerceAtMost(100)','preservePagination=true']),
     }
 

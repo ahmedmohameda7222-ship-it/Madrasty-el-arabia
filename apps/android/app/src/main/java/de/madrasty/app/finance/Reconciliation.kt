@@ -92,7 +92,7 @@ internal fun Reconciliation(model:IdentityViewModel,initial:String?,canPost:Bool
             FilterChip(!cashbook,{cashbook=false},label={Text(stringResource(R.string.finance_payment_history))})
             FilterChip(cashbook,{cashbook=true},label={Text(stringResource(R.string.cashbook_title))})
         }
-        if(cashbook){CashbookPanel(model,onTaskGate={cashbookGate=it})}else{
+        if(cashbook){CashbookPanel(model,openReceipt=open,onTaskGate={cashbookGate=it})}else{
             val receiptOptionsState=stringResource(if(showOptions)R.string.school_section_expanded else R.string.school_section_collapsed)
             TextButton(onClick={showOptions=!showOptions},modifier=Modifier.semantics{stateDescription=receiptOptionsState}){
                 Text(stringResource(R.string.finance_more_details))

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cashbook_opening_period">رصيد بداية الفترة</string>
+    <string name="cashbook_closing_period">رصيد نهاية الفترة</string>
+    <string name="cashbook_current_not_filtered">تصفية الحساب تغيّر سجل الحركات فقط، وليس رصيد الخزنة أعلاه.</string>
+</resources>

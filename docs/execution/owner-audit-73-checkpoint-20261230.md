@@ -41,6 +41,13 @@
 - Combined exact source/pure verification 44/44, contracts/Web TypeScript and full 1091/1091 source predicates. Stronger native receipt predicate requires validated receipt before save snackbar. Production build to be rerun on combined tree; authenticated browser/native/device acceptance still pending. No main/merge/deployment/live writes.
 - Matrix: 28 W and 10 U PARTIAL; remaining 35 OPEN/dependency. Zero fully accepted.
 
+## Checkpoint 6 integrated update
+
+- Finance pass 3 (`05bb1b47440d746b4e2e48a3359d2f4e9effb401`) exact pass-2 diff: W29/U17/U21 selected cash period, actual existing receipt route and verified-record confirmation. No bank opening/closing contract invented.
+- Academics pass 3 (`7e56c48eacf764147bf6bbcda89cae2981308d36`) exact pass-2 diff: W20/W24 truthful authorized queue and timetable/calendar context. No fake count/status or permission expansion.
+- Combined exact source/pure verification 48/48; both contracts/Web TypeScript and full 1091/1091 predicates pass. Reconciliation predicate preserves original sectors and adds explicit authorized receipt callback. Actual production-mode `pnpm build:web` compiled and exited 0 on the combined code; authenticated fixtures, Android build/device and visual acceptance remain outstanding. No main/merge/publish/deploy or live writes.
+- Matrix: 31 W and 11 U PARTIAL; remaining 31 OPEN/dependency. Zero fully accepted.
+
 ## All 73 issue states
 
 Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN means not yet fixed/verified, including pre-existing capabilities requiring evidence.
@@ -63,11 +70,11 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | U14 | تصميم الملف | PARTIAL — Profile class-link and meaningful receipt improvements; confirmed status/ID/class now surfaced in viewed pupil header. Visual acceptance pending. Runtime acceptance pending. |
 | U15 | النماذج | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U16 | القوائم والمزيد | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U17 | تصميم المالية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U17 | تصميم المالية | PARTIAL — Signed amounts, selected period and cash-specific balance presentation improved; broader finance design and parent alignment pending. Runtime acceptance pending. |
 | U18 | تصميم المحادثة | PARTIAL — direct empty-inbox action, existing avatars/preview/badges retained; conversation/media/IME visual acceptance pending. |
 | U19 | شكل الحالة الفارغة | PARTIAL — Directory/group filtered and confirmed-empty states have precise recovery actions; full UI audit remains pending. Runtime acceptance pending. |
 | U20 | التحميل | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U21 | النجاح | PARTIAL — Profile save reports verified receipt only, retains draft inputs when result unknown; invoice review summary from confirmed outcomes. App-wide success states still open. Runtime acceptance pending. |
+| U21 | النجاح | PARTIAL — Profile save reports verified receipt only, retains inputs when result unknown; invoice review summary and cash movement success identify verified description/date/signed amount. App-wide success states remain open. Runtime acceptance pending. |
 | U22 | الخطأ | PARTIAL — Error state is scoped to the failed summary; stale metrics hidden; directory loading and errors remain distinct. Runtime acceptance pending. |
 | U23 | الأيقونات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U24 | الصور الشخصية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
@@ -103,16 +110,16 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | W17 | قائمة المهام | PARTIAL — direct positive category/date links in both Home heroes; general Tasks preserved. Single-target shortcut and real fixture click-through open. |
 | W18 | البحث عن الطلاب | PARTIAL — Directory search now distinguishes unsettled query/loading from confirmed empty/error; stale selection disabled; clear filters returns focus. Runtime acceptance pending. |
 | W19 | ملف الطالب | PARTIAL — Web profile header shows confirmed status, ID and current class without duplication; Native status and unknown class separate, frozen avatar geometry retained. Runtime acceptance pending. |
-| W20 | متابعة النواقص | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W20 | متابعة النواقص | PARTIAL — Confirmed schoolwide pending attendance queue count/date and actual review route Web/Android; stale/unknown data remains distinct. Per-class/pupil exact missing and no-lesson states not available from contract. Runtime acceptance pending. |
 | W21 | بدء التواصل | PARTIAL — direct Start Conversation CTA on confirmed unfiltered empty inbox; source checks pass, actual fixture scenario authored. |
 | W22 | النشر | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W23 | روابط الإشعارات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| W24 | الجدول والتقويم | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W24 | الجدول والتقويم | PARTIAL — Localized distinction between weekly timetable (lessons/times/classes) and school calendar (days/holidays/exceptions); full cross-view route and device acceptance open. Runtime acceptance pending. |
 | W25 | الاختبارات والتقييمات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W26 | التقرير الأكاديمي | PARTIAL — authoritative current school-year-to-date default, user explicit/manual priority. Pure test passed; actual fixture scenario pending. |
 | W27 | واجبات ولي الأمر | PARTIAL — earliest-due unassessed before assessed, zero retained. Submission state not fabricated; unavailable in current contract. |
 | W28 | التوقف المؤقت | PARTIAL — truthful request labels, approval requirement and distinct fee implications in Arabic/German; actual two-month fixture acceptance pending. |
-| W29 | الخزنة والبنك | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W29 | الخزنة والبنك | PARTIAL — Selected cash period and separate ledger account filtering on Web; native opening/closing/refund/correction summary and existing receipt link. No fabricated bank balance or source reference. Runtime acceptance pending. |
 | W30 | الصور والصوت | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W31 | أول استخدام | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W32 | الرجوع | PARTIAL — Direct confirmed guardian Home child shortcuts return to Home, retain authorized remembered child, and do not override existing nested detail back chains; browser scenario authored. Full navigation audit remains pending. Runtime acceptance pending. |
@@ -121,4 +128,4 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | W35 | تأكيد القرارات | PARTIAL — Profile discard labels explicitly continue editing versus discard changes in both locales; existing safe focus, pending/write guard and native shared helper retained. Runtime acceptance pending. |
 | W36 | التصرف عند الفراغ | PARTIAL — Confirmed empty root directory/group offers authorized first-family CTA; filtered empty has explicit clear. Scoped routes preserve authority. Runtime acceptance pending. |
 
-**Next:** continue phase 0 shared state/interaction audit, stage 1 route/identity review, W17 task shortcut, W06 guardian home, W28 truthful pause wording, remaining attendance/admissions and finance; then academics/comms requiring existing contracts, and complete cross-platform synthetic integrated acceptance. Do not mark the entire audit passed while critical real fixture/physical-device gates remain unavailable.
+**Next:** finish outstanding workflows W22/W23/W25/W30/W31 and contractual residuals; complete shared visual design, states and accessibility U01–U37 using frozen Native UI V3 constraints and actual rendered devices; run full authenticated synthetic fixture journeys and Android target 37 build/emulator. Do not mark the entire audit passed while critical real fixture/physical-device gates remain unavailable.

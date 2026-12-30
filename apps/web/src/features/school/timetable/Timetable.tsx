@@ -298,7 +298,8 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   const pickerOffline=typeof navigator!=="undefined"&&!navigator.onLine&&(!yearData&&!!yearList.value?.error||!classData&&!!classList.value?.error);
   return <div className={css.page} data-guardian-view={persona === "guardian" ? "true" : undefined}>
     <header className={css.compactHeader}>
-      <h1 ref={adminWeekHeading} tabIndex={admin&&classId?-1:undefined}>{text.title}</h1>
+      <div><h1 ref={adminWeekHeading} tabIndex={admin&&classId?-1:undefined}>{text.title}</h1>
+      <p>{locale==="ar"?"الحصص الأسبوعية، أوقاتها والفصول":"Wochenstunden, Unterrichtszeiten und Klassen"}</p></div>
       {admin&&classId&&!editor&&<div className={css.toolbarActions}>
         <button type="button" className="plain-button" onClick={moveToPicker}>
           {locale==="ar"?"كل الفصول":"Alle Klassen"}</button>
