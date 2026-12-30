@@ -16,19 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [attendance-thirty, profile-groups, terminology]
+        group: [attendance-thirty, profile-groups, guardian-stop-negative, invitation-recovery, staff-assignment, homework-priority, comms-first]
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '6adee983d5b28e96b9382573efa6d44b50e3ca07'
+          ref: 'd7eca4bd36d888fabcd31b4cbbbd96c32c859be6'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "6adee983d5b28e96b9382573efa6d44b50e3ca07"
-          test "$(git rev-parse HEAD^{tree})" = "0b0429f267fe19e0fefd65d490610457f0a5134f"
+          test "$(git rev-parse HEAD)" = "d7eca4bd36d888fabcd31b4cbbbd96c32c859be6"
+          test "$(git rev-parse HEAD^{tree})" = "a2104e7f4f2c4281383deda03b9319f058dc3673"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,10 +66,10 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={"attendance-thirty":["ui-w01-attendance-roster.spec.ts"],"profile-groups":["ui-w19-profile-role-groups.spec.ts"],terminology:["ui-profile-confirmation-priority.spec.ts","ui-news-dirty-confirmation-priority.spec.ts","ui-payment-confirmation-priority.spec.ts"]};
+              const groups={"attendance-thirty":["ui-w01-attendance-roster.spec.ts"],"profile-groups":["ui-w19-profile-role-groups.spec.ts"],"guardian-stop-negative":["ui-stop-request-period-effect.spec.ts"],"invitation-recovery":["ui-w04-invitation-recovery.spec.ts"],"staff-assignment":["ui-w15-staff-assignment-status.spec.ts"],"homework-priority":["ui-w27-homework-due-priority.spec.ts"],"comms-first":["ui-w21-w22-contact-class-audience.spec.ts"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
-              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,QA_V3_PROFILE_CONFIRMATION_ADAPTER:adapter,QA_V3_NEWS_DIRTY_CONFIRMATION_ADAPTER:adapter,QA_V3_PAYMENT_CONFIRMATION_ADAPTER:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
+              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
               await run("pnpm",["qa:web","--project="+browser,"--timeout=240000","--reporter=line,json","--trace=off","--output",join(process.env.RUNNER_TEMP,"owner-audit","screens"),...groups[group]],child);
               verifyApplicationTls();
             }else if(compactPrefetch){'''
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp37-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp39-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
@@ -87,5 +87,9 @@ jobs:
             qa-artifacts/ui-manifests
             qa-artifacts/w01-attendance-roster
             qa-artifacts/w19-profile-role-groups
+            qa-artifacts/w04-invitation-recovery
+            qa-artifacts/w15-assignment-status
+            qa-artifacts/w21-w22-contact-audience
+            qa-artifacts/w27-homework-priority
           if-no-files-found: warn
           retention-days: 7
