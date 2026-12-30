@@ -874,6 +874,10 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     }
     val rights=SchoolRights(session.actor.persona,capabilities,moderation,stopManager,
         capabilitiesSettled,if(capabilitiesFailed)({menuRetry++})else null)
+    // Keep only the existing browse/filter/viewport metadata above the route
+    // switch. A full pupil monitor/profile hop must not discard the directory.
+    // New actor/session or loss of student authority gets a clean holder.
+    val studentsRootBrowse=remember(session.actor,rights.students){StudentsRootBrowse()}
     LaunchedEffect(session.actor,moderation,model.switchingPersona){
         if(!moderation||model.switchingPersona!=null)state.clearReportBrowse()
     }
@@ -987,7 +991,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     val body: @Composable () -> Unit = {
     InterfaceLanguageWorkspace(action=null) {
     when(page){
-        WorkspacePage.Tabs -> SchoolTabs(model,session,state,rights,roleAction,menuRead)
+        WorkspacePage.Tabs -> SchoolTabs(model,session,state,rights,roleAction,menuRead,studentsRootBrowse)
         WorkspacePage.Profile -> ProfileScreen(model,state::back,securityReturn=state.profileSecurityReturn(session.actor),clearSecurityReturn={state.consumeProfileSecurityReturn(session.actor)}){anchor->state.openProfileSecurity(session.actor,anchor)}
         WorkspacePage.Account -> AccountScreen(model,
             openProfile={state.open(WorkspacePage.Profile)},openSecurity={state.open(WorkspacePage.Security)},
@@ -1198,8 +1202,15 @@ private fun ContactInboxCompose(admin:Boolean,enabled:Boolean=true,directory:()-
     }
 }
 
+private class StudentsRootBrowse {
+    val scroll=ScrollState(0)
+    val students=NativeStudentBrowse()
+    val families=NativeStudentBrowse()
+    val ungrouped=NativeStudentBrowse()
+}
+
 @Composable
-private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights,roleAction:(() -> Unit)?,menuRead:AsyncState<Unit>){
+private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights,roleAction:(() -> Unit)?,menuRead:AsyncState<Unit>,studentsRootBrowse:StudentsRootBrowse){
     val counts=ChatThreadCounts(model,state.inbox.countRevision)
     val inboxActive=state.tab==SchoolTab.Messages
     var homeRefresh by remember(session.actor) { mutableStateOf(0) }
@@ -1209,10 +1220,10 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
     val kinderScroll=remember(session.actor,state.tab){ScrollState(0)}
     val calendarBrowse=remember(session.actor){PublicationFeedState()}
     val calendarRootScroll=remember(session.actor){ScrollState(0)}
-    val studentsRootScroll=remember(session.actor){ScrollState(0)}
-    val studentsDirectory=remember(session.actor){NativeStudentBrowse()}
-    val familiesDirectory=remember(session.actor){NativeStudentBrowse()}
-    val ungroupedDirectory=remember(session.actor){NativeStudentBrowse()}
+    val studentsRootScroll=studentsRootBrowse.scroll
+    val studentsDirectory=studentsRootBrowse.students
+    val familiesDirectory=studentsRootBrowse.families
+    val ungroupedDirectory=studentsRootBrowse.ungrouped
     var readyChild by remember(session.actor,state.tab){mutableStateOf<String?>(null)}
     var focusedAction by remember(session.actor,state.tab,state.child){mutableStateOf<Int?>(null)}
     SchoolShell(session.actor,state.tab,{ next ->

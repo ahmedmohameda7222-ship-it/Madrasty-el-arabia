@@ -121,7 +121,12 @@ class NativeProfileRoleGroupsTest {
    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
    compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Students}
    shown(search).assertTextContains(item.getString("query"))
-   compose.onAllNodes(rows).assertCountEquals(2)
+   // The remounted list must perform and finish a fresh authorized read of the
+   // retained query; do not assume rows are ready just because the field exists.
+   compose.waitUntil(25_000){compose.onAllNodes(rows and isEnabled()).fetchSemanticsNodes().size==2}
+   exact(rows and hasText(isolate(first.getString("displayName")),substring=false)).assertExists()
+   exact(rows and hasText(isolate(second.getString("displayName")),substring=false)).assertExists()
+   capture("admin-directory-restored")
    signOut()
    signIn("guardian-de",Persona.Guardian)
    compose.runOnIdle{nav.switchRoot(SchoolTab.Children);nav.child=child}
