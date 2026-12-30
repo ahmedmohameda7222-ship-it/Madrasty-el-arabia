@@ -181,4 +181,62 @@ class NativeScheduleReportOwnerTest {
             signOut();signIn("guardian-other",Persona.Guardian);denied("/academics/reports/students/${id("ahmed")}?$query")
         }finally{cleanup()}
     }
+    @Test fun w26ActualReportManualRangeFailureRetry(){
+        init()
+        val armed=context.filesDir.resolve("native-qa-w26-manual-range-arm")
+        val retried=context.filesDir.resolve("native-qa-w26-manual-range-retry")
+        try{
+            signIn("teacher",Persona.Teacher)
+            val actor=requireNotNull(model.session).actor
+            val binding=fixture.getJSONObject("reportAcceptance")
+            val today=obj("/school/timetable?view=today").getString("date")
+            assertEquals(binding.getString("day"),today)
+            val defaults=binding.getString("from");val manual=binding.getString("manualFrom")
+            assertNotEquals(defaults,manual);assertTrue(manual<=today)
+            val title=binding.getString("title")
+            val dateFormat=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(german)
+            fun display(day:String)=LocalDate.parse(day).format(dateFormat)
+            fun dateField(label:String,day:String)=shown(text(label) and hasText(display(day),substring=true) and hasClickAction())
+            fun selectStart(){
+                touch(text("Ab Datum"))
+                val inPicker=hasAnyAncestor(isDialog())
+                val textMode=inPicker and hasClickAction() and hasContentDescription("In den Texteingabemodus wechseln",substring=false)
+                shown(textMode).assertIsEnabled().performClick()
+                val entry=shown(inPicker and hasSetTextAction() and isEnabled())
+                val digits=LocalDate.parse(manual).format(DateTimeFormatter.ofPattern("ddMMyyyy",Locale.ROOT))
+                entry.performTextReplacement(digits)
+                val choose=inPicker and text("Auswählen") and hasClickAction()
+                compose.waitUntil(10_000){compose.onAllNodes(choose and isEnabled()).fetchSemanticsNodes().size==1}
+                shown(choose).assertIsEnabled().performClick()
+                compose.waitUntil(10_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
+                dateField("Ab Datum",manual)
+            }
+            touch(tab("Mehr"));touch(text("Lernbericht"))
+            compose.waitUntil(25_000){nav.value.page is WorkspacePage.Report}
+            dateField("Ab Datum",defaults);dateField("Bis Datum",today)
+            selectStart();touch(text("Zeitraum anzeigen"))
+            dateField("Ab Datum",manual);dateField("Bis Datum",today)
+            val pupil=list("/academics/reports/students?from=$manual&to=$today&limit=30").single{it.getString("id")==id("ahmed")}
+            val row=hasText(pupil.getString("displayName"),substring=true) and hasText(pupil.getString("studentNumber"),substring=true) and hasClickAction()
+            shown(row).assertIsEnabled();screenshot("w26-manual-selected")
+            // No direct detail read here: the actual UI must issue the one exact
+            // armed failure, and only its explicit retry may reach the provider.
+            assertTrue(armed.createNewFile());touch(row)
+            val failed=text("Daten konnten nicht geladen werden")
+            val empty=text("Im gewählten Zeitraum liegen keine veröffentlichten oder bestätigten Einträge vor.")
+            shown(failed);compose.onAllNodes(empty).assertCountEquals(0)
+            compose.onAllNodesWithText(title,substring=true).assertCountEquals(0)
+            dateField("Ab Datum",manual);dateField("Bis Datum",today)
+            shown(failed);screenshot("w26-manual-failed")
+            assertTrue(retried.createNewFile());touch(text("Bericht aktualisieren"))
+            shown(hasText(title,substring=true))
+            shown(hasText(de.madrasty.app.ui.isolate("0 / 25"),substring=false))
+            compose.onAllNodes(failed).assertCountEquals(0)
+            compose.onAllNodes(empty).assertCountEquals(0)
+            dateField("Ab Datum",manual);dateField("Bis Datum",today)
+            assertEquals(actor,model.session?.actor);assertTrue(nav.value.page is WorkspacePage.Report)
+            shown(hasText(de.madrasty.app.ui.isolate("0 / 25"),substring=false));screenshot("w26-manual-retry")
+        }finally{armed.delete();retried.delete();cleanup()}
+    }
+
 }
