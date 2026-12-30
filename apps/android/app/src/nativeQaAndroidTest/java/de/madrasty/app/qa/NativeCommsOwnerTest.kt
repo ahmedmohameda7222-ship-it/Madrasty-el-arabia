@@ -24,6 +24,7 @@ import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.ui.SchoolTheme
 import de.madrasty.app.ui.isolate
+import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -92,7 +93,16 @@ class NativeCommsOwnerTest {
             val thread=(nav.value.page as WorkspacePage.Thread).id;val path="/threads/$thread/messages?limit=30"
             val read=list(path);assertEquals(1,read.size);val sent=read.single();assertEquals(message,sent.getString("body"));val messageId=sent.getString("id")
             val detail=obj("/threads/$thread");assertEquals("direct",detail.getString("kind"));assertTrue(detail.getBoolean("canReply"));assertEquals(targetName,detail.getJSONObject("contact").getString("displayName"))
-            shown(hasTestTag("chat-bubble-$messageId") and hasText(message,substring=true));assertEquals(actor,model.session?.actor);screenshot("w21-first-sent")
+            // The actual tagged timeline Row is deliberately non-merging; the
+            // body supplies its own isolated accessible text on a descendant.
+            val bubble=hasTestTag("chat-bubble-$messageId")
+            shown(bubble).assertIsEnabled()
+            val exactBody=hasAnyAncestor(bubble) and text(isolate(message))
+            compose.waitUntil(25_000){compose.onAllNodes(exactBody,useUnmergedTree=true).fetchSemanticsNodes().size==1}
+            val body=compose.onNode(exactBody,useUnmergedTree=true)
+            if(!body.isDisplayed())body.performScrollTo()
+            body.assertIsDisplayed().assertIsEnabled();shown(bubble).assertIsDisplayed()
+            assertEquals(actor,model.session?.actor);screenshot("w21-first-sent")
             assertEquals(listOf(thread),list(inbox).map{it.getString("id")})
             stage="recipient-private-authority";signOut();signIn("teacher",Persona.Teacher);val received=list(path).single();assertEquals(messageId,received.getString("id"));assertEquals(message,received.getString("body"))
             signOut();signIn("guardian-other",Persona.Guardian);denied(path);denied("/threads/$thread")
