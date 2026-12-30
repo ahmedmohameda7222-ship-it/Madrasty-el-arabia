@@ -1,4 +1,8 @@
 import java.net.URI
+import java.security.KeyFactory
+import java.security.interfaces.RSAPublicKey
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 
 plugins {
     alias(libs.plugins.android.application)
@@ -19,6 +23,18 @@ val schoolVersionName = providers.gradleProperty("madrasty.versionName").orElse(
 val signingInputs = listOf("MADRASTY_ANDROID_KEYSTORE","MADRASTY_ANDROID_STORE_PASSWORD",
     "MADRASTY_ANDROID_KEY_ALIAS","MADRASTY_ANDROID_KEY_PASSWORD").map { providers.environmentVariable(it).orNull }
 val requireSchoolSignature = providers.gradleProperty("madrasty.requireReleaseSignature").orNull == "true"
+
+val updatePublicKey = providers.gradleProperty("madrasty.updatePublicKeyBase64").orElse("").get().trim()
+val updateArtifactOrigin = httpsOrigin(providers.gradleProperty("madrasty.updateArtifactOrigin").orElse("").get())
+val requireAutoUpdate = providers.gradleProperty("madrasty.requireAutoUpdate").orNull == "true"
+require(updatePublicKey.isNotEmpty() == updateArtifactOrigin.isNotEmpty()) { "Provide both update trust settings or neither." }
+if (requireAutoUpdate) require(updatePublicKey.isNotEmpty()) { "Bind the owner's Android update trust anchor and artifact HTTPS origin." }
+if (updatePublicKey.isNotEmpty()) {
+    val key = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(updatePublicKey))) as RSAPublicKey
+    require(key.modulus.bitLength() >= 2048 && URI.create(schoolApiOrigin).host != "localhost")
+    require(Base64.getEncoder().encodeToString(key.encoded) == updatePublicKey)
+}
+
 
 if (requireSchoolSignature) {
     require(signingInputs.all { !it.isNullOrBlank() }) { "School release signing inputs are incomplete." }
@@ -44,6 +60,23 @@ val nativeQaDir = providers.gradleProperty("madrasty.nativeQaDir").orNull?.let {
     root
 }
 
+
+// Test-only overlay: same production updater with a disposable package, TLS CA
+// and generated signing key. Never available for a school release.
+val updateQaDir = providers.gradleProperty("madrasty.updateQaDir").orNull?.let { supplied ->
+    require(System.getenv("GITHUB_ACTIONS") == "true" &&
+        System.getenv("RUNNER_ENVIRONMENT") == "github-hosted" && System.getenv("RUNNER_OS") == "Linux")
+    require(nativeQaDir == null && schoolApiOrigin == "https://127.0.0.1:4301" &&
+        schoolPackage.orNull == "de.madrasty.app.updateqa" && !requireSchoolSignature && requireAutoUpdate)
+    val temporary = file(requireNotNull(System.getenv("RUNNER_TEMP"))).canonicalFile
+    val root = file(supplied).canonicalFile
+    require(root != temporary && root.toPath().startsWith(temporary.toPath()))
+    require(root.resolve("AndroidManifest.xml").isFile &&
+        root.resolve("res/raw/update_qa_ca.pem").isFile &&
+        root.resolve("res/xml/update_qa_network_security.xml").isFile)
+    root
+}
+
 android {
     namespace = "de.madrasty.app"
     compileSdk = 37
@@ -56,6 +89,8 @@ android {
         versionCode = schoolVersionCode.get()
         versionName = schoolVersionName.get()
         buildConfigField("String", "API_ORIGIN", "\"$schoolApiOrigin\"")
+        buildConfigField("String", "UPDATE_PUBLIC_KEY", "\"$updatePublicKey\"")
+        buildConfigField("String", "UPDATE_ARTIFACT_ORIGIN", "\"$updateArtifactOrigin\"")
         manifestPlaceholders["appLinkHost"] = URI.create(schoolApiOrigin).host
     }
 
@@ -80,6 +115,16 @@ android {
         }
     }
 
+    if (updateQaDir != null) {
+        sourceSets.named("debug") {
+            manifest.srcFile(updateQaDir.resolve("AndroidManifest.xml"))
+            res.srcDir(updateQaDir.resolve("res"))
+        }
+        sourceSets.named("androidTest") {
+            kotlin.directories += "src/updateQaAndroidTest/java"
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -93,7 +138,7 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (nativeQaDir != null) variant.enable = false
+        if (nativeQaDir != null || updateQaDir != null) variant.enable = false
     }
 }
 

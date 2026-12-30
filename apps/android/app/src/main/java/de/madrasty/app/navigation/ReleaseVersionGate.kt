@@ -1,12 +1,9 @@
 package de.madrasty.app.navigation
 
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import de.madrasty.app.ui.SchoolButton
-import de.madrasty.app.ui.SchoolButtonVariant
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -21,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +32,7 @@ import de.madrasty.app.BuildConfig
 import de.madrasty.app.R
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.ui.isolate
+import de.madrasty.app.update.UpdateAction
 import kotlinx.coroutines.CancellationException
 
 @Composable
@@ -71,14 +68,7 @@ internal fun ReleaseVersionGate(model: IdentityViewModel, content: @Composable (
                 modifier=if(mandatory)Modifier.semantics{heading()} else Modifier,
                 style = if(mandatory)MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
             )
-            if(mandatory)SchoolButton(
-                label=stringResource(R.string.android_upgrade_download),
-                onClick=download,
-                modifier=Modifier.fillMaxWidth().heightIn(min=50.dp),
-                variant=SchoolButtonVariant.Primary,
-            )else TextButton(onClick=download,modifier=Modifier.heightIn(min=48.dp)){
-                Text(stringResource(R.string.android_upgrade_download))
-            }
+            UpdateAction(release, mandatory, download)
             if (failed) Text(
                 stringResource(R.string.android_upgrade_browser),
                 Modifier.semantics{liveRegion=LiveRegionMode.Polite},

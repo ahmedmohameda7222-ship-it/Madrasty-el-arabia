@@ -1,0 +1,15 @@
+<resources>
+    <string name="updater_title">Schul-App aktualisieren</string>
+    <string name="updater_finish_current_work">Speichere zuerst deine aktuelle Arbeit. Deine App-Daten bleiben beim Update erhalten.</string>
+    <string name="updater_checking">Signiertes Update wird geprüft…</string>
+    <string name="updater_downloading">Update wird heruntergeladen und geprüft…</string>
+    <string name="updater_verified">Update geprüft. Bestätige die Installation.</string>
+    <string name="updater_permission">Erlaube der App die Update-Installation in den Android-Einstellungen. Kehre zurück und tippe auf Installieren.</string>
+    <string name="updater_confirm_system">Bestätige die Installation im Android-Dialog.</string>
+    <string name="updater_installed">Update installiert.</string>
+    <string name="updater_unavailable">Update konnte nicht geprüft oder installiert werden. Versuche es erneut.</string>
+    <string name="updater_download">Update herunterladen</string>
+    <string name="updater_install">Update installieren</string>
+    <string name="updater_settings">Einstellungen öffnen</string>
+    <string name="updater_cancel">Abbrechen</string>
+</resources>

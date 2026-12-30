@@ -1,0 +1,15 @@
+<resources>
+    <string name="updater_title">تحديث تطبيق المدرسة</string>
+    <string name="updater_finish_current_work">احفظ عملك الحالي أولاً. لن تُحذف بيانات التطبيق عند التحديث.</string>
+    <string name="updater_checking">جارٍ التحقق من التحديث الموقّع…</string>
+    <string name="updater_downloading">جارٍ تنزيل التحديث والتحقق منه…</string>
+    <string name="updater_verified">تم التحقق من التحديث. وافق على التثبيت للمتابعة.</string>
+    <string name="updater_permission">اسمح للتطبيق بتثبيت التحديث في إعدادات Android، ثم ارجع واضغط تثبيت.</string>
+    <string name="updater_confirm_system">أكد التثبيت في نافذة Android.</string>
+    <string name="updater_installed">تم تثبيت التحديث.</string>
+    <string name="updater_unavailable">تعذر التحقق من التحديث أو تثبيته. يمكنك المحاولة مرة أخرى.</string>
+    <string name="updater_download">تنزيل التحديث</string>
+    <string name="updater_install">تثبيت التحديث</string>
+    <string name="updater_settings">فتح الإعدادات</string>
+    <string name="updater_cancel">إلغاء</string>
+</resources>
