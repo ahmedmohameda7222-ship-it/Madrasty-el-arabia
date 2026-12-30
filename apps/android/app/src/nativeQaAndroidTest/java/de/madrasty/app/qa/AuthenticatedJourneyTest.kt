@@ -1830,9 +1830,26 @@ class AuthenticatedJourneyTest {
         fun action(s:String)=hasText(s,substring=false) and hasClickAction()
         fun text(s:String)=compose.onNodeWithText(s,substring=false)
         fun shown(s:String)=text(s).performScrollTo().assertIsDisplayed()
-        fun stage(s:String,n:Int)=shown("$s · $n / 2")
+        fun stage(s:String,n:Int){
+            val caption="$s · $n / 2"
+            // The real stage transition owns a BringIntoView animation. Wait for
+            // the new caption to enter composition before querying its geometry.
+            compose.waitUntil(25_000){compose.onAllNodesWithText(caption,substring=false).fetchSemanticsNodes().size==1}
+            compose.waitForIdle()
+            val node=text(caption)
+            if(!node.isDisplayed())node.performScrollTo()
+            node.assertIsDisplayed()
+            val old=if(n==1)"Zuordnung und Prüfung · 2 / 2" else "Familie und Personen · 1 / 2"
+            text(old).assertDoesNotExist()
+        }
         fun name(index:Int)=compose.onAllNodes(hasSetTextAction() and hasText("Name",substring=false))[index].performScrollTo().assertIsDisplayed()
-        fun next()=click(action("Weiter"))
+        fun next(){
+            // Hide only the IME belonging to the currently focused window.
+            // One real touch on Weiter, no retry that could skip a stage.
+            awaitFocusedImeHidden(stableMillis=350)
+            compose.waitForIdle()
+            click(action("Weiter"))
+        }
         fun previous()=click(hasTestTag("family-wizard-previous") and action("Zurück"))
         fun choice(label:String,option:String){
             click(action(label))
@@ -1914,7 +1931,10 @@ class AuthenticatedJourneyTest {
             previous();stage("Familie und Personen",1)
             name(0).assertTextContains(family);name(1).assertTextContains(adult);name(2).assertTextContains(beforeName)
             shown("Schuljahr · $yearLabel");shown("Klasse · $classLabel")
-            name(2).performTextReplacement(afterName);next()
+            name(2).performTextReplacement(afterName)
+            compose.waitForIdle()
+            name(2).assertTextContains(afterName)
+            next()
             phase="review-after-edit"
             stage("Zuordnung und Prüfung",2)
             shown("Verknüpfung · Bestätigt");shown("Beziehung · Mutter")
