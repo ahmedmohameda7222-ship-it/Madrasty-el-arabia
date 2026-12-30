@@ -195,7 +195,7 @@ try{
     await writeFile(output,JSON.stringify({emails,password:school.password,ids,scheduleAcceptance:{day,a:apple.id,b:berry.id,classCode:apple.code,className:apple.nameDe,slotIds:saved.ids,eventId:event.id,title,body}}),{flag:"wx",mode:0o600});
     console.log("W24 isolated signed lessons, exact class-day entitlement, separate guardian event and denied other class verified.");return;
   }
-  if(process.env.QA_NATIVE_JOURNEY==="w26ActualReportCurrentRangeAndPublishedZero"){
+  if(["w26ActualReportCurrentRangeAndPublishedZero","w26ActualReportManualRangeFailureRetry"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const teacher=await school.bearer("teacher","teacher"),family=await school.bearer("guardian-de","guardian"),stranger=await school.bearer("guardian-other","guardian");
     const auth={token:teacher,persona:"teacher" as const};
     const send=async(path:string,body:unknown,method:"POST"|"PUT"="POST")=>(await fixtureApi(school,path,{...auth,method,key:randomUUID(),body,status:[200,201]})).payload.data;
@@ -211,7 +211,19 @@ try{
     assert.deepEqual(report.sources,[]);
     assert.deepEqual((await fixtureApi(school,reportPath+"?yearId="+year.id,{token:family,persona:"guardian"})).payload.data.sources,[]);
     await fixtureApi(school,reportPath+"?"+query,{token:stranger,persona:"guardian",status:404});
-    await writeFile(output,JSON.stringify({emails,password:school.password,ids,reportAcceptance:{title,day,from:year.startsOn,yearId:year.id,examId:exam.id,revision:announcement.revision,markRevision:mark.revision}}),{flag:"wx",mode:0o600});
+    const manual=process.env.QA_NATIVE_JOURNEY==="w26ActualReportManualRangeFailureRetry";
+    let manualFrom:string|undefined;
+    if(manual){
+      manualFrom=day===year.startsOn?new Date(Date.parse(day+"T00:00:00Z")-86400000).toISOString().slice(0,10):day;
+      assert.notEqual(manualFrom,year.startsOn);assert.ok(manualFrom<=day);
+      await send(path+"/results/publish",{revision:announcement.revision,reviewedRows:[{studentId:ids.ahmed,revision:mark.revision}]});
+      const signed=(await fixtureApi(school,reportPath+"?from="+manualFrom+"&to="+day,auth)).payload.data;
+      assert.equal(signed.student.id,ids.ahmed);assert.equal(signed.from,manualFrom);assert.equal(signed.to,day);
+      const source=signed.sources.find((row:{resourceId:string})=>row.resourceId===exam.id);
+      assert.ok(source?.included);assert.equal(source.numerator,0);assert.equal(source.maximum,25);assert.equal(source.visibility,"published");
+      console.log("W26 manual-range isolated signed exact published zero authority verified.");
+    }
+    await writeFile(output,JSON.stringify({emails,password:school.password,ids,reportAcceptance:{title,day,from:year.startsOn,yearId:year.id,examId:exam.id,revision:announcement.revision,markRevision:mark.revision,...(manual?{manualFrom}:{})}}),{flag:"wx",mode:0o600});
     console.log("W26 isolated signed unpublicized zero, unrecorded pupil, current report and guardian denial verified.");return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW07PayerSiblingScopeClipboard"){
