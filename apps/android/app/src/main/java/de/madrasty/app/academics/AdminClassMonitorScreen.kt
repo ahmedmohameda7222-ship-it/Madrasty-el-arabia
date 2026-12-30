@@ -3,6 +3,9 @@ package de.madrasty.app.academics
 import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishDateField
+import de.madrasty.app.school.timetableDate
+import de.madrasty.app.school.fm
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.formatSchoolDate
@@ -90,6 +93,8 @@ private enum class MonitorSection(val label:Int,val field:String){
 internal class ClassMonitorBrowse {
     var year by mutableStateOf<String?>(null)
     var query by mutableStateOf("")
+    var date by mutableStateOf("")
+    var followUpFirst by mutableStateOf(false)
     var offset by mutableIntStateOf(0)
     var ready by mutableStateOf(false)
     var savedScope by mutableStateOf<String?>(null)
@@ -164,13 +169,23 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
     val browse=retainedBrowse?:remember(actor){ClassMonitorBrowse()}
     var classroom by remember(actor){mutableStateOf<String?>(null)}
     var student by remember(actor){mutableStateOf<String?>(null)}
-    var classSection by remember(actor,classroom,initialSection){mutableStateOf(MonitorSection.entries.firstOrNull{it.field==initialSection}?:MonitorSection.Students)}
+    var reviewClass by remember(actor){mutableStateOf<String?>(null)}
+    var classSection by remember(actor,classroom,initialSection){mutableStateOf(if(classroom!=null&&reviewClass==classroom)MonitorSection.Attendance else MonitorSection.entries.firstOrNull{it.field==initialSection}?:MonitorSection.Students)}
     var pupilSection by remember(actor,student){mutableStateOf(MonitorSection.Attendance)}
     var localRefresh by remember(actor){mutableIntStateOf(0)}
     val refresh=localRefresh+model.attendanceNetworkRevision
-    val attendanceQueue=monitorRead(model,if(actor?.persona==Persona.Admin&&classroom==null&&openQueue!=null)"/school/work-queues" else null,refresh){path->
-        model.timetableObject(path).also{validateNativeTaskProjection(it,"")}
+    val attendanceQueue=monitorRead(model,if(actor?.persona==Persona.Admin&&classroom==null&&openQueue!=null)"/school/work-queues"+(if(browse.date.isNotBlank())"?asOf=${Uri.encode(browse.date)}" else "") else null,refresh){path->
+        model.timetableObject(path).also{validateNativeTaskProjection(it,browse.date)}
     }
+    val oversight=monitorRead(model,if(actor?.persona==Persona.Admin&&classroom==null)"/school/oversight"+(if(browse.date.isNotBlank())"?date=${Uri.encode(browse.date)}" else "") else null,refresh){path->
+        model.timetableObject(path).also{result->
+            val day=result.getString("date")
+            val rows=result.getJSONArray("classes").tableRows()
+            if(!timetableDate(day)||browse.date.isNotBlank()&&day!=browse.date||rows.map{it.getString("classId")}.toSet().size!=rows.size)throw HttpFailure(404,null)
+        }
+    }
+    val oversightData=(oversight.state as? AsyncState.Ready)?.content
+    val followUpByClass=if(oversight.current)oversightData?.getJSONArray("classes")?.tableRows()?.associateBy{it.getString("classId")}.orEmpty()else emptyMap()
     val summary=(attendanceQueue.state as? AsyncState.WithContent)?.content
     val queue=summary?.takeUnless{it.optBoolean("setupRequired")}?.getJSONArray("queues")?.tableRows()?.find{it.optString("key")=="unapproved_attendance"}
     val years=monitorRead(model,if(actor?.persona==Persona.Admin)"/school/years" else null,refresh,model::records)
@@ -211,7 +226,7 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
     val pupilTitleFocus=remember(actor,selectedClass,selectedStudent){FocusRequester()}
     var pupilHeadingFocused by remember(actor,selectedClass,selectedStudent){mutableStateOf(false)}
     val currentClasses=years.current&&classes.current&&activeYear!=null
-    val classScope=activeYear?.let{"$it:|"+browse.query.trim()}
+    val classScope=activeYear?.let{"$it:${browse.date}|"+browse.query.trim()}
     val savedScope=browse.savedScope
     val root=classroom==null&&student==null
     val windowFocused=LocalWindowInfo.current.isWindowFocused
@@ -247,6 +262,14 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
         else PolishDetailHeader(R.string.monitor_student_profile,back)
         Text(stringResource(R.string.monitor_read_only),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         SchoolButton(stringResource(R.string.monitor_refresh),{localRefresh++})
+        if(root){
+            PolishDateField(R.string.attendance_date,browse.date.ifBlank{if(oversight.current)oversightData?.optString("date").orEmpty()else ""}){next->
+                if(next.isEmpty()||timetableDate(next)){browse.date=next;browse.clearViewport()}
+            }
+            if(browse.date.isNotBlank())TextButton(onClick={browse.date="";browse.clearViewport()}){Text(fm("Heute","اليوم"))}
+            FilterChip(selected=browse.followUpFirst,enabled=oversight.current,onClick={browse.followUpFirst=!browse.followUpFirst;browse.clearViewport()},label={Text(fm("Handlungsbedarf zuerst","النواقص أولًا"))})
+            if(!oversight.current)AsyncSurface(oversight.state,SkeletonShape.Card){}
+        }
         if(root&&attendanceQueue.current&&queue?.optString("state")=="ready"&&summary!=null){
             val day=summary.getString("asOf")
             val count=queue.getInt("count")
@@ -316,7 +339,7 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                 }
                 MonitorSections(MonitorSection.entries,classSection){classSection=it;restorePupilFocus=null}
                 MonitorRows(report,classSection,language,false,currentDashboard,restorePupilFocus,
-                    restored={restorePupilFocus=null},fallbackFocus=dashboardTitleFocus){anchor->
+                    restored={restorePupilFocus=null},fallbackFocus=dashboardTitleFocus,attendanceDate=browse.date.takeIf{reviewClass==classroom&&it.isNotBlank()}){anchor->
                     if(currentDashboard){restorePupilFocus=anchor;student=anchor.id}
                 }
             }
@@ -341,7 +364,9 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                         }
                     }
                     if(activeYear!=null)AsyncSurface(classes.state,SkeletonShape.List){rooms->
-                        val visible=monitorVisibleClasses(rooms,language,browse.query)
+                        fun rank(room:JSONObject)=when(followUpByClass[room.optString("classId")]?.optString("attendanceFollowUp")){"awaiting_approval"->0;"not_started"->1;else->2}
+                        val filtered=monitorVisibleClasses(rooms,language,browse.query)
+                        val visible=if(browse.followUpFirst)filtered.sortedBy(::rank)else filtered
                         if(visible.isEmpty())AsyncSurface<Unit>(AsyncState.Empty(filtered=rooms.isNotEmpty()&&browse.query.isNotBlank())){}
                         val target=browse.returnClass
                         if(target!=null&&currentClasses&&visible.none{it.optString("classId")==target}){
@@ -352,9 +377,11 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                             key(id){
                                 val restoreClassFocus=remember{FocusRequester()}
                                 PolishGroup{
+                                    val daily=followUpByClass[id]?.takeIf{it.optString("yearId")==room.optString("yearId")}
+                                    val status=daily?.optString("attendanceFollowUp")
                                     Column(Modifier.fillMaxWidth().heightIn(min=88.dp).focusRequester(restoreClassFocus)
                                         .clickable(enabled=currentClasses,role=Role.Button,onClick={
-                                            if(currentClasses){browse.offset=classListScroll.value;browse.ready=false;browse.returnClass=id;classroom=id;student=null}
+                                            if(currentClasses){browse.offset=classListScroll.value;browse.ready=false;browse.returnClass=id;reviewClass=null;classroom=id;student=null}
                                         }).padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                         Text(classLabel(room,language),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
                                         Text(stringResource(R.string.monitor_student_count,room.getInt("studentCount")),style=MaterialTheme.typography.bodyMedium)
@@ -364,7 +391,20 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                                             Text(stringResource(R.string.monitor_last_attendance)+": "+isolate(formatSchoolDate(date,locale)),
                                                 style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
+                                        val statusLabel=when(status){
+                                            "approved"->fm("Bestätigt","معتمد")
+                                            "awaiting_approval"->fm("Freigabe ausstehend (1 Liste)","بانتظار الاعتماد (كشف واحد)")
+                                            "not_started"->fm("Liste nicht geöffnet","لم يُفتح الكشف")
+                                            "calendar_closed"->fm("Kein Unterrichtstag laut Kalender","اليوم مغلق وفق التقويم")
+                                            "future"->fm("Zukünftiger Termin","موعد مستقبلي")
+                                            "not_available"->fm("Nicht zur Prüfung verfügbar","غير متاح للتحقق")
+                                            else->null
+                                        }
+                                        if(statusLabel!=null&&oversightData!=null)Text(isolate(formatSchoolDate(oversightData.getString("date"),locale))+" · "+statusLabel,style=MaterialTheme.typography.bodyMedium)
                                     }
+                                    if((status=="awaiting_approval"||status=="not_started")&&oversightData!=null)TextButton(enabled=currentClasses&&oversight.current,onClick={
+                                        browse.date=oversightData.getString("date");browse.offset=classListScroll.value;browse.ready=false;browse.returnClass=id;reviewClass=id;classroom=id;student=null
+                                    }){Text(fm("Anwesenheit prüfen (Lesemodus)","راجع الحضور الرسمي"))}
                                 }
                                 LaunchedEffect(target,currentClasses,windowFocused){
                                     if(target==id&&currentClasses&&windowFocused&&classScope==savedScope){
@@ -407,10 +447,10 @@ private fun MonitorScore(row:JSONObject,language:String,maximum:Double?=null){
     row.text("feedback")?.let{Text(isolate(it))}
 }
 @Composable
-private fun MonitorRows(report:JSONObject,section:MonitorSection,language:String,pupil:Boolean,active:Boolean=true,returnPupil:MonitorPupilAnchor?=null,restored:()->Unit={},fallbackFocus:FocusRequester?=null,open:(MonitorPupilAnchor)->Unit){
+private fun MonitorRows(report:JSONObject,section:MonitorSection,language:String,pupil:Boolean,active:Boolean=true,returnPupil:MonitorPupilAnchor?=null,restored:()->Unit={},fallbackFocus:FocusRequester?=null,attendanceDate:String?=null,open:(MonitorPupilAnchor)->Unit){
     val locale=Locale.forLanguageTag(if(language=="de")"de" else "ar")
     val windowFocused=LocalWindowInfo.current.isWindowFocused
-    val rows=report.getJSONArray(section.field).tableRows()
+    val rows=report.getJSONArray(section.field).tableRows().filter{section!=MonitorSection.Attendance||attendanceDate==null||it.optString("date")==attendanceDate}
     val names=if(pupil)emptyMap() else report.getJSONArray("students").tableRows().associate{it.getString("studentId") to it.getString("name")}
     val targets=if(section==MonitorSection.Students)rows.map{MonitorPupilAnchor(it.optString("studentId"),null)}
         else if(section in listOf(MonitorSection.Exams,MonitorSection.Homework,MonitorSection.Activities)&&!pupil)

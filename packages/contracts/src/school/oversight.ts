@@ -10,6 +10,7 @@ export const adminClassOversightRow = z.object({
   teacherName: z.string().nullable(),
   attendanceState: z.enum(["not_started","open","approved"]).nullable(),
   unmarkedCount: z.number().int().min(0).nullable(),
+  attendanceFollowUp:z.enum(["approved","awaiting_approval","not_started","calendar_closed","future","not_available"]).nullable().optional(),
   teachingEntries: z.number().int().min(0).nullable(),
   activeHomework: z.number().int().min(0).nullable(),
   upcomingExams: z.number().int().min(0).nullable(),

@@ -130,16 +130,26 @@ test("Admin sees attendance rows only after approval, not while the sheet is ope
   await school.seed();
   const admin=await school.bearer("admin","admin");
   const teacher=await school.bearer("teacher","teacher");
-  const {apple,ids}=await setUpCalendar(school,admin);
+  const {apple,berry,year,ids,command}=await setUpCalendar(school,admin);
+  const third=await command("/school/classes","qa-monitor-unstarted",{yearId:year.id,code:"QA_C",nameAr:"الفصل ج",nameDe:"Klasse C",capacity:8});
   // Use a distinct day in the current billing month, never a future month.
   // A published roster is immutable. A later finance suite must be able to
   // declare a next-month pause without corrupting this official evidence.
   const dayOfMonth=Number(clock.day.slice(8,10));
   const day=clock.month+"-"+String(dayOfMonth>2?dayOfMonth-2:dayOfMonth+2).padStart(2,"0");
+  await fixtureApi(school,`/school/years/${year.id}/days/${day}`,{method:"PUT",token:admin,persona:"admin",key:randomUUID(),body:{classId:berry.id,teaching:false,reason:"QA calendar closure",revision:0},status:[200,201]});
   const daily=`/attendance/classes/${apple.id}/days/${day}`;
   const opened=(await fixtureApi(school,daily+"/open",{
     method:"POST",token:teacher,persona:"teacher",key:randomUUID(),body:{},status:[200,201]})).payload.data;
   const before=(await fixtureApi(school,`/school/monitor/classes/${apple.id}`,{token:admin,persona:"admin"})).payload.data;
+  const pendingOverview=(await fixtureApi(school,`/school/oversight?date=${day}`,{token:admin,persona:"admin"})).payload.data;
+  const pendingClass=pendingOverview.classes.find((row:{classId:string})=>row.classId===apple.id);
+  assert.equal(pendingClass.attendanceFollowUp,"awaiting_approval");
+  assert.equal(pendingClass.attendanceState,"not_started","legacy official status must not reveal draft rows");
+  assert.equal(pendingClass.unmarkedCount,null,"unapproved per-pupil count remains private");
+  assert.equal(pendingOverview.classes.find((row:{classId:string})=>row.classId===berry.id)?.attendanceFollowUp,"calendar_closed");
+  assert.equal(pendingOverview.classes.find((row:{classId:string})=>row.classId===third.id)?.attendanceFollowUp,day>clock.day?"future":"not_started");
+  await fixtureApi(school,`/school/oversight?date=${day}`,{token:teacher,persona:"teacher",status:403});
   assert.equal(before.attendance.length,0);
   assert.equal(before.lastAttendance,null);
   await fixtureApi(school,`/attendance/sheets/${opened.id}/mark-present`,{
@@ -166,6 +176,7 @@ test("Admin sees attendance rows only after approval, not while the sheet is ope
   assert.equal(approvedLegacy.attendanceState,"approved",
     "An approved sheet must remain available to administrative monitoring");
   assert.equal(approvedLegacy.unmarkedCount,0);
+  assert.equal(approvedLegacy.attendanceFollowUp,"approved");
   const student=(await fixtureApi(school,`/school/monitor/classes/${apple.id}/students/${ids.ahmed}`,
     {token:admin,persona:"admin"})).payload.data;
   assert.equal(student.attendance.find((entry:{date:string})=>entry.date===day)?.status,

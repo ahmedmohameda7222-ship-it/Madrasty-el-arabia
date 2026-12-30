@@ -11,7 +11,7 @@ import {AsyncSurface} from "@/ui/AsyncSurface";
 import {ApiResponseError} from "@/api/client";
 import {monitorNavigation,monitorAttendanceRows,monitorDefaultYear} from "./monitor-context";
 import {
-  yearSchema,schoolDateSchema,adminMonitorClass,adminMonitorDashboard,adminMonitorStudent,workQueuesSchema,
+  yearSchema,schoolDateSchema,adminMonitorClass,adminMonitorDashboard,adminMonitorStudent,workQueuesSchema,adminClassOversight,
   type Locale,type AdminMonitorDashboard,type AdminMonitorStudent,
 } from "@madrasty/contracts";
 import {useTimetableRead,TimetableRead} from "@/features/school/timetable/shared";
@@ -322,6 +322,7 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
  const [monitorClassRevision,setMonitorClassRevision]=useState(0);
  const [monitorPupilRevision,setMonitorPupilRevision]=useState(0);
  const [monitorReadRevision,setMonitorReadRevision]=useState(0);
+ const [followUpFirst,setFollowUpFirst]=useState(false);
  const monitorClassListFocus=useRef<HTMLHeadingElement>(null);
  const monitorListReturn=useRef<{scope:string;id:string;offset:number}|null>(null);
  const monitorClassReturn=useRef<{scope:string;panel:Section;student:string;anchor:string;offset:number}|null>(null);
@@ -336,6 +337,10 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
  },[monitorReadRevision]);
  const years=useTimetableRead(persona==="admin"?"/school/years":null,yearsSchema,monitorReadRevision,loadYears);
  const queueRead=useTimetableRead(persona==="admin"&&!classId?`/school/work-queues${attendanceDate?`?asOf=${attendanceDate}`:""}`:null,workQueuesSchema,monitorReadRevision,undefined,true);
+ const oversight=useTimetableRead(persona==="admin"&&!classId?`/school/oversight${attendanceDate?`?date=${attendanceDate}`:""}`:null,adminClassOversight,monitorReadRevision,undefined,true);
+ const oversightData=oversight.value?.data;
+ const oversightCurrent=!!oversightData&&!oversight.pending&&!oversight.value?.error&&oversight.value?.readRevision===monitorReadRevision&&(!attendanceDate||oversightData.date===attendanceDate)&&new Set(oversightData.classes.map(row=>row.classId)).size===oversightData.classes.length;
+ const followUpByClass=useMemo(()=>new Map(oversightCurrent?oversightData!.classes.map(row=>[row.classId,row] as const):[]),[oversightCurrent,oversightData]);
  const queueSummary=queueRead.value?.data;
  const queue=queueSummary&&!queueSummary.setupRequired?queueSummary.queues.find(row=>row.key==="unapproved_attendance"):undefined;
  const queueCurrent=!!queueSummary&&!queueSummary.setupRequired&&!queueRead.pending&&!queueRead.value?.error&&queueRead.value?.readRevision===monitorReadRevision&&queueSummary.asOf===(attendanceDate??queueSummary.today)&&queueSummary.queues.filter(row=>row.key==="unapproved_attendance").length===1&&queue?.filters.asOf===queueSummary.asOf;
@@ -405,13 +410,13 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
   window.addEventListener("popstate",restore);window.addEventListener("online",reconnect);
   return()=>{window.removeEventListener("popstate",restore);window.removeEventListener("online",reconnect);};
  },[restoreMonitorRoute]);
- function navigate(year:string,schoolClass="",student="",fromList=false){
+ function navigate(year:string,schoolClass="",student="",fromList=false,reviewDate?:string){
   setYearId(year);setClassId(schoolClass);setStudentId(student);
   const currentParams=new URLSearchParams(window.location.search);
   const params=monitorSearchPath(monitorNavigation(currentParams,year,schoolClass,student),query);
-  if(!attendanceDate)params.delete("date");
+  if(reviewDate)params.set("date",reviewDate);else if(!attendanceDate)params.delete("date");
   if(schoolClass){
-   const nextPanel=schoolClass===classId?section:attendanceDate?"attendance":"students";
+   const nextPanel=reviewDate?"attendance":schoolClass===classId?section:attendanceDate?"attendance":"students";
    setSection(nextPanel);params.set("panel",nextPanel);
    if(fromList||schoolClass===classId&&currentParams.get("monitorCaller")==="classes")params.set("monitorCaller","classes");
   }
@@ -481,14 +486,18 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
  function clearAttendanceDate(){
   replaceMonitorQuery(monitorClearAttendanceDate(new URLSearchParams(window.location.search),classId?section:undefined));
  }
- const visible=useMemo(()=>selectedClassList?.filter(row=>{
-  const text=[row.code,row.nameAr,row.nameDe,row.teacherName??""].join(" ").toLocaleLowerCase(locale);
-  return text.includes(query.trim().toLocaleLowerCase(locale));
- }),[selectedClassList,query,locale]);
- function openFromClassList(id:string){
+ const visible=useMemo(()=>{
+  const filtered=selectedClassList?.filter(row=>{
+   const text=[row.code,row.nameAr,row.nameDe,row.teacherName??""].join(" ").toLocaleLowerCase(locale);
+   return text.includes(query.trim().toLocaleLowerCase(locale));
+  });
+  const rank=(id:string)=>{const status=followUpByClass.get(id)?.attendanceFollowUp;return status==="awaiting_approval"?0:status==="not_started"?1:2;};
+  return followUpFirst?filtered?.sort((a,b)=>rank(a.classId)-rank(b.classId)):filtered;
+ },[selectedClassList,query,locale,followUpFirst,followUpByClass]);
+ function openFromClassList(id:string,reviewDate?:string){
   if(!listIsCurrent||!localBrowseScope||!authorizedYear||!visible?.some(row=>row.classId===id))return;
   monitorListReturn.current={scope:localBrowseScope,id,offset:document.getElementById("school-content")?.scrollTop??0};
-  navigate(authorizedYear.id,id,"",true);
+  navigate(authorizedYear.id,id,"",true,reviewDate);
  }
  function backToClassList(year:string){
   if(monitorListReturn.current?.id===classId&&window.history.state?.monitorListClass===classId){window.history.back();return;}
@@ -514,8 +523,13 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
   data-oversight-state={classId?undefined:listStatus} data-oversight-scope={classId?undefined:browseScope}>
   {!classId?<><header className={styles.header}><span className={styles.eyebrow}>{t.refresh}</span>
    <h1 id="monitor-classes-heading" ref={monitorClassListFocus} tabIndex={-1}>{t.classes}</h1></header>
-   {attendanceDate&&<div className={styles.toolbar}><p>{t.attendance} · <bdi>{dateLabel(attendanceDate,locale)}</bdi></p>
-    <NativeButton onClick={clearAttendanceDate}>{t.allDates}</NativeButton></div>}
+   <div className={styles.toolbar}><label className={styles.field}>{locale==="ar"?"تاريخ المتابعة":"Datum der Anwesenheitsübersicht"}<input type="date" value={attendanceDate??(oversightCurrent?oversightData?.date:"")??""} onChange={event=>{
+     const next=schoolDateSchema.safeParse(event.target.value);if(!next.success)return;
+     const params=new URLSearchParams(window.location.search);params.set("date",next.data);replaceMonitorQuery(params);monitorListReturn.current=null;
+   }}/></label>{attendanceDate&&<NativeButton onClick={clearAttendanceDate}>{locale==="ar"?"اليوم":"Heute"}</NativeButton>}
+    <NativeButton aria-pressed={followUpFirst} onClick={()=>setFollowUpFirst(value=>!value)} disabled={!oversightCurrent}>{locale==="ar"?"النواقص أولًا":"Handlungsbedarf zuerst"}</NativeButton></div>
+   {oversight.value?.error&&<p role="status">{locale==="ar"?"تعذّر تحميل حالة الحضور للفصول.":"Anwesenheitsstatus der Klassen konnte nicht geladen werden."} <NativeButton onClick={oversight.retry}>{locale==="ar"?"إعادة المحاولة":"Erneut versuchen"}</NativeButton></p>}
+   {oversight.pending&&!oversightCurrent&&<p role="status">{locale==="ar"?"جارٍ تحميل حالة الحضور للفصول":"Anwesenheitsstatus der Klassen wird geladen"}</p>}
    {queueCurrent&&queue&&queue.state==="ready"&&<div className={styles.attendanceSummary}>
     <strong>{locale==="ar"?"كشوف حضور بانتظار الاعتماد":"Offene Anwesenheitsfreigaben"} · <bdi>{dateLabel(queue.filters.asOf,locale)}</bdi></strong>
     <p>{number(queue.count,locale)} {locale==="ar"?"كشف على مستوى المدرسة":"schulweite Einträge"}</p>
@@ -531,15 +545,20 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
    <TimetableRead locale={locale} result={classList} shape="list" showRefresh>{()=>{
     if(!visible?.length)return <AsyncSurface locale={locale} state={query.trim()
      ?{kind:"empty",filtered:true,message:t.noSearch}:{kind:"empty",message:t.noClasses}}/>;
-    return <ul className={styles.classList} aria-label={t.classes}>{visible.map(row=><li key={row.classId}>
+    return <ul className={styles.classList} aria-label={t.classes}>{visible.map(row=>{
+     const daily=followUpByClass.get(row.classId);const status=daily?.yearId===row.yearId?daily.attendanceFollowUp:null;
+     const statusLabels={approved:locale==="ar"?"معتمد":"Bestätigt",awaiting_approval:locale==="ar"?"بانتظار الاعتماد (كشف واحد)":"Freigabe ausstehend (1 Liste)",not_started:locale==="ar"?"لم يُفتح الكشف":"Liste nicht geöffnet",calendar_closed:locale==="ar"?"اليوم مغلق وفق التقويم":"Kein Unterrichtstag laut Kalender",future:locale==="ar"?"موعد مستقبلي":"Zukünftiger Termin",not_available:locale==="ar"?"غير متاح للتحقق":"Nicht zur Prüfung verfügbar"};
+     return <li key={row.classId}>
      <button type="button" id={`monitor-class-${row.classId}`} disabled={!listIsCurrent} className={styles.classCard}
       onClick={()=>openFromClassList(row.classId)}>
        <span className={styles.classHeadline}><strong><bdi dir="ltr">{row.code}</bdi> · <bdi>{locale==="ar"?row.nameAr:row.nameDe}</bdi></strong>
         <span>{t.classView}</span></span>
        <span>{t.teacher}: <bdi>{row.teacherName??t.notAssigned}</bdi></span>
        <span>{t.students}: <bdi>{number(row.studentCount,locale)}</bdi> · {t.recentAttendance}: <bdi>{row.lastAttendanceDate?dateLabel(row.lastAttendanceDate,locale):"—"}</bdi></span>
+       {status&&oversightData&&<span>{dateLabel(oversightData.date,locale)} · {statusLabels[status]} · {t.teacher}: <bdi>{daily?.teacherName??t.notAssigned}</bdi></span>}
      </button>
-    </li>)}</ul>;
+     {(status==="awaiting_approval"||status==="not_started")&&oversightData&&<NativeButton disabled={!listIsCurrent} onClick={()=>openFromClassList(row.classId,oversightData.date)}>{locale==="ar"?"راجع الحضور الرسمي":"Anwesenheit prüfen (Lesemodus)"}</NativeButton>}
+    </li>;})}</ul>;
    }}</TimetableRead></>}
   </>:studentId?<><div className={styles.toolbar}>
     <span ref={pupilBackFocus}>
