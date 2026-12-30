@@ -100,8 +100,8 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
     val interactive=!gate.pending
     val relationOptions=listOf("unspecified" to fm("Nicht angegeben","غير محدد"),"father" to fm("Vater","الأب"),
         "mother" to fm("Mutter","الأم"),"legal" to fm("Gesetzliche Vertretung","الوصي القانوني"),"other" to fm("Andere","أخرى"))
-    fun adult(i:Int,value:Adult){adults=adults.mapIndexed{j,v->if(i==j)value else v}}
-    fun child(i:Int,value:Child){children=children.mapIndexed{j,v->if(i==j)value else v}}
+    fun adult(i:Int,value:Adult){confirmed=false;adults=adults.mapIndexed{j,v->if(i==j)value else v}}
+    fun child(i:Int,value:Child){confirmed=false;children=children.mapIndexed{j,v->if(i==j)value else v}}
     fun adultDirty(a:Adult)=a.existing!=null||a.name.isNotBlank()||a.email.isNotBlank()||a.phone.isNotBlank()||a.birth.isNotBlank()||a.address.isNotBlank()||a.language!=locale
     fun childDirty(c:Child)=c.existing!=null||c.name.isNotBlank()||c.birth.isNotBlank()||c.classroom.isNotBlank()||c.payer!=null||c.links.values.any{it.first!="none"}
     SideEffect{
@@ -162,13 +162,21 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text(isolate(child.getString("displayName")),style=MaterialTheme.typography.titleMedium)
                     Text(isolate(child.getString("studentNumber")))
-                    Text(child.optJSONObject("currentClass")?.let{isolate(classLabel(it,locale))}
-                        ?:if(child.has("currentClass")&&child.isNull("currentClass"))fm("Noch keine Klasse","بدون فصل حاليًا")
+                    val outcome=receipt.optJSONArray("registrationResults")?.tableRows()?.firstOrNull{it.optString("studentId")==child.optString("id")}
+                    val placement=outcome?.optJSONObject("placement")
+                    Text(placement?.let{isolate(classLabel(it,locale))+" · "+isolate(it.getString("effectiveFrom"))}
+                        ?:child.optJSONObject("currentClass")?.let{isolate(classLabel(it,locale))}
+                        ?:if(outcome!=null)fm("Keine neue Einschreibung bei dieser Registrierung","لم يُنشأ قيد جديد في هذا التسجيل")
                         else fm("Einschreibung im Familienprofil prüfen","راجع القيد في ملف الأسرة"))
+                    if(outcome!=null){
+                        Text((if(outcome.optString("profile")=="created")fm("Profil angelegt","ملف جديد")else fm("Vorhandenes Profil","ملف موجود"))+" · "+fm("Bestätigte Verknüpfungen","روابط معتمدة")+": "+outcome.getInt("approvedLinks")+" · "+fm("Ausstehend","قيد المراجعة")+": "+outcome.getInt("pendingLinks"))
+                        Text(if(outcome.optString("payer")=="designated")fm("Zahler festgelegt","تم تحديد مسؤول السداد")else fm("Kein Zahler in dieser Registrierung festgelegt","لم يُحدد مسؤول سداد ضمن هذا التسجيل"))
+                        Text(fm("Bei dieser Registrierung keine Gebühren ausgestellt und keine Einladung gesendet","لم تصدر رسوم ولم ترسل دعوة في هذا التسجيل"))
+                    }
                 }
             }
         }
-        Text(fm("Öffnen Sie das Familienprofil, um Verknüpfungen, Zahlungspflicht und Gebühren zu prüfen.","افتح ملف الأسرة لمراجعة الروابط ومسؤول السداد والرسوم."))
+        Text(fm("Öffnen Sie das Familienprofil, um eine Einladung vorzubereiten, die E-Mail zu korrigieren, ein Kind hinzuzufügen oder Gebühren zu prüfen.","افتح ملف الأسرة لتجهيز الدعوة أو تصحيح البريد أو إضافة طفل أو مراجعة الرسوم."))
         Text(fm("Einladungen werden nicht automatisch gesendet.","لا تُرسل الدعوات تلقائيًا."))
         SchoolButton(fm("Familie öffnen","فتح ملف الأسرة"),variant=SchoolButtonVariant.Primary,modifier=Modifier.fillMaxWidth(),
             enabled=!gate.pending,onClick={done(receipt.getString("familyId"))})
@@ -176,7 +184,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
     }
     val availableYears=(years as? AsyncState.Ready)?.content.orEmpty().filter{it.optString("state")!="closed"}
     val availableClasses=(classes as? AsyncState.Ready)?.content.orEmpty()
-    val headings=listOf(fm("Familie","الأسرة"),fm("Sorgeberechtigte","أولياء الأمور"),fm("Kinder","الأطفال"),fm("Zugriffsrechte","الصلاحيات"),fm("Prüfen","المراجعة"))
+    val headings=listOf(fm("Familie und Personen","الأسرة والأشخاص"),fm("Zuordnung und Prüfung","الروابط والمراجعة"))
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(headingPlacement).focusRequester(wizardHeading).focusable()){
         SchoolStepCaption(headings[step],step+1,headings.size)
     }
@@ -190,8 +198,6 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                     "divorced" to fm("Geschieden","مطلقان"),"single" to fm("Alleinerziehend","ولي أمر واحد"),"other" to fm("Andere","أخرى")),
                 enabled=interactive){situation=it}
             Text(fm("Die Familiensituation ändert keine Zugriffsrechte.","الحالة الأسرية لا تمنح أو تلغي أي صلاحية."))
-        }
-        1->{
             adults.forEachIndexed{i,a->key(i){
                 val opener=remember{FocusRequester()}
                 val dateFocus=remember{FocusRequester()}
@@ -232,8 +238,6 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                 }}
             }}
             if(adults.size<8)SchoolButton(fm("+ Sorgeberechtigte Person","+ ولي أمر"),enabled=interactive,onClick={adults=adults+Adult(language=locale)})
-        }
-        2->{
             AsyncSurface(years,SkeletonShape.List){}
             if(year.isNotBlank())AsyncSurface(classes,SkeletonShape.List){}
             NativeStudentScope(fm("Schuljahr","السنة الدراسية"),
@@ -277,7 +281,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
             }}
             if(children.size<25)SchoolButton(fm("+ Kind","+ طفل"),enabled=interactive,onClick={children=children+Child()})
         }
-        3->{
+        1->{
             Text(fm("Nur ausdrücklich bestätigte Verknüpfungen gewähren Zugriff. Bestehende Rechte werden hier nicht widerrufen.","فقط الروابط المعتمدة صراحة تمنح الوصول. لا يتم إلغاء الصلاحيات الحالية هنا."))
             children.forEachIndexed{i,c->PolishGroup{
                 Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -299,8 +303,6 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                         enabled=interactive){child(i,c.copy(payer=it.toIntOrNull()))}
                 }
             }}
-        }
-        4->{
             Text(isolate(name),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
             children.forEach{c->PolishGroup{
                 Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -321,24 +323,22 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
             Text(fm("Einladungen werden nicht automatisch gesendet.","لا تُرسل الدعوات تلقائيًا."))
         }
     }
-    val valid=when(step){
-        0->name.trim().length in 1..200
-        1->adults.all{it.name.trim().length in 1..200&&it.phone.length<=48&&it.address.length<=500&&validFamilyBirth(it.birth)&&
+    val classSelectionValid=children.all{child->child.classroom.isBlank()||year.isNotBlank()&&years is AsyncState.Ready&&classes is AsyncState.Ready&&availableClasses.any{it.getString("id")==child.classroom}}
+    val identityValid=name.trim().length in 1..200&&adults.all{it.name.trim().length in 1..200&&it.phone.length<=48&&it.address.length<=500&&validFamilyBirth(it.birth)&&
             (it.email.isBlank()||android.util.Patterns.EMAIL_ADDRESS.matcher(it.email.trim()).matches())}&&
-            adults.map{it.email.trim().lowercase()}.filter{it.isNotBlank()}.let{it.distinct().size==it.size}
-        2->children.all{it.name.trim().length in 1..200&&validFamilyBirth(it.birth)}
-        3->children.all{c->c.links.values.any{it.first=="approved"}&&c.links.values.all{it.first=="none"||it.second!="unspecified"}}
-        else->false
-    }
+            adults.map{it.email.trim().lowercase()}.filter{it.isNotBlank()}.let{it.distinct().size==it.size}&&children.all{it.name.trim().length in 1..200&&validFamilyBirth(it.birth)}&&classSelectionValid
+    val linksValid=children.all{c->c.links.values.any{it.first=="approved"}&&c.links.values.all{it.first=="none"||it.second!="unspecified"}}
+    val valid=identityValid&&(step==0||linksValid)
+    if(!classSelectionValid)Text(fm("Die Klassenauswahl ist nicht bestätigt. Bitte prüfen.","اختيار الفصل غير مؤكد. راجع الفصل قبل الحفظ."),color=MaterialTheme.colorScheme.error)
     val expectedStep=step
     FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         if(step>0)SchoolButton(fm("Zurück","عودة"),enabled=interactive,modifier=Modifier.testTag("family-wizard-previous"),onClick={
             if(step==expectedStep&&!gate.pending){clearPicker();step=expectedStep-1;confirmed=false}
         })
-        if(step<4)SchoolButton(fm("Weiter","التالي"),enabled=interactive&&valid,variant=SchoolButtonVariant.Primary,onClick={
+        if(step==0)SchoolButton(fm("Weiter","التالي"),enabled=interactive&&valid,variant=SchoolButtonVariant.Primary,onClick={
             if(step==expectedStep&&!gate.pending){clearPicker();step=expectedStep+1;confirmed=false}
         })
-        if(step==4)Submit(confirmed&&interactive,label=R.string.school_save,success=null,modifier=Modifier.fillMaxWidth().testTag("native-family-wizard-save")){
+        if(step==1)Submit(confirmed&&interactive&&valid,label=R.string.school_save,success=null,modifier=Modifier.fillMaxWidth().testTag("native-family-wizard-save")){
             gate.guardedWrite{
                 val body=JSONObject().put("displayName",name.trim()).put("situation",situation)
                     .put("guardians",JSONArray(adults.map{a->JSONObject().put("displayName",a.name.trim()).put("contactEmail",nullable(a.email))
@@ -355,6 +355,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                             JSONObject().put("guardianIndex",i).put("approved",l.first=="approved").put("relationship",l.second)}))
                     }}))
                 val result=model.schoolCommand(requests,"/school/families","POST",body)
+                check(result.optString("familyId").isNotBlank()&&result.getJSONArray("children").length()==children.size)
                 gate.dirty=false
                 if(model.session?.actor==actor)createdFamilyReceipt=result
             }

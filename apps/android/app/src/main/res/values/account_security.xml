@@ -16,4 +16,5 @@
     <string name="password_changed">تم تغيير كلمة السر بنجاح.</string>
     <string name="password_created">تم تعيين كلمة السر بنجاح.</string>
     <string name="password_continue_signin">متابعة لتسجيل الدخول</string>
+    <string name="password_confirmation_mismatch">كلمتا السر غير متطابقتين.</string>
 </resources>

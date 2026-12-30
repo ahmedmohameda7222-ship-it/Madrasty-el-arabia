@@ -59,6 +59,18 @@ private object ReconciliationBrowseMemory{
     }
     fun consume(key:Pair<SchoolPartition,String?>,anchor:ReconciliationBrowseAnchor){if(entries[key]===anchor)entries.remove(key)}
 }
+private data class NativeCashbookReturn(val receiptId:String,val month:String,val expires:Long)
+private object CashbookReturnMemory{
+    private val entries=linkedMapOf<Pair<SchoolPartition,String?>,NativeCashbookReturn>()
+    fun load(key:Pair<SchoolPartition,String?>)=entries[key]?.takeIf{it.expires>System.currentTimeMillis()}
+    fun remember(key:Pair<SchoolPartition,String?>,receiptId:String,month:String){
+        if(!validBillingMonth(month))return
+        entries.remove(key);entries.entries.removeAll{it.value.expires<=System.currentTimeMillis()}
+        if(entries.size>=10)entries.keys.firstOrNull()?.let{entries.remove(it)}
+        entries[key]=NativeCashbookReturn(receiptId,month,System.currentTimeMillis()+15*60_000)
+    }
+    fun consume(key:Pair<SchoolPartition,String?>,anchor:NativeCashbookReturn){if(entries[key]===anchor)entries.remove(key)}
+}
 private fun nativeReceiptRowsMatch(rows:List<JSONObject>,filter:String):Boolean=
     rows.map{it.optString("id")}.toSet().size==rows.size&&rows.all{row->
         row.optString("id").isNotBlank()&&row.optString("state") in reconciliationStates&&
@@ -71,9 +83,11 @@ internal fun Reconciliation(model:IdentityViewModel,initial:String?,canPost:Bool
     val actor=model.session?.actor?:return
     val route=actor to initial
     val browseAnchor=remember(route){ReconciliationBrowseMemory.load(route)}
+    val cashbookReturn=remember(route){CashbookReturnMemory.load(route)}
     var state by remember(route){mutableStateOf(browseAnchor?.status?:initial?.takeIf{it in reconciliationStates}.orEmpty())}
-    var cashbook by remember(route){mutableStateOf(browseAnchor==null&&initial==null)}
-    var cashbookMonth by remember(route){mutableStateOf("")}
+    var cashbook by remember(route){mutableStateOf(cashbookReturn!=null||browseAnchor==null&&initial==null)}
+    var cashbookMonth by remember(route){mutableStateOf(cashbookReturn?.month.orEmpty())}
+    LaunchedEffect(route,cashbookReturn){if(cashbookReturn!=null)CashbookReturnMemory.consume(route,cashbookReturn)}
     var showOptions by remember(route){mutableStateOf(false)}
     var cashbookGate by remember(route){mutableStateOf<NativeCashbookGate?>(null)}
     var showFilters by remember(route){mutableStateOf(false)}
@@ -93,7 +107,9 @@ internal fun Reconciliation(model:IdentityViewModel,initial:String?,canPost:Bool
             FilterChip(!cashbook,{cashbook=false},label={Text(stringResource(R.string.finance_payment_history))})
             FilterChip(cashbook,{cashbook=true},label={Text(stringResource(R.string.cashbook_title))})
         }
-        if(cashbook){CashbookPanel(model,openReceipt=open,onTaskGate={cashbookGate=it},month=cashbookMonth,onMonthChange={cashbookMonth=it})}else{
+        if(cashbook){CashbookPanel(model,openReceipt={receiptId,shownMonth->
+            if(actor==model.session?.actor){CashbookReturnMemory.remember(route,receiptId,shownMonth);open(receiptId)}
+        },onTaskGate={cashbookGate=it},month=cashbookMonth,onMonthChange={cashbookMonth=it},onOpenMatching={state="needs_matching";cashbook=false})}else{
             val receiptOptionsState=stringResource(if(showOptions)R.string.school_section_expanded else R.string.school_section_collapsed)
             TextButton(onClick={showOptions=!showOptions},modifier=Modifier.semantics{stateDescription=receiptOptionsState}){
                 Text(stringResource(R.string.finance_more_details))

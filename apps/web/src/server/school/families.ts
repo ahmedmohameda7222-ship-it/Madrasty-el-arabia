@@ -288,15 +288,17 @@ async function placeFamilyChild(tx: Transaction, studentId: string, classId: str
   const [school] = await tx<{ today: string }[]>`select app.school_today()::text as today`;
   const from = school.today < year.starts ? year.starts : school.today;
   if (year.state === "closed" || from >= year.ends) throw new ApiError("validation", { classId: "error.validation" });
-  await insertEnrollment(tx, studentId, classId, classroom.yearId, from, year.ends);
+  const placed=await insertEnrollment(tx, studentId, classId, classroom.yearId, from, year.ends);
+  return {classId:placed.classId,code:classroom.code,nameAr:classroom.nameAr,nameDe:classroom.nameDe,effectiveFrom:placed.effectiveFrom,effectiveUntil:placed.effectiveUntil};
 }
 
-async function addFamilyStudent(tx: Transaction, actor: ActorContext, child: z.infer<typeof createFamilyChildInput>, guardianIds: string[], links?: z.infer<typeof createFamilyInput>["children"][number]["guardianLinks"]) {
+async function addFamilyStudent(tx: Transaction, actor: ActorContext, child: z.infer<typeof createFamilyChildInput>, guardianIds: string[], links?: z.infer<typeof createFamilyInput>["children"][number]["guardianLinks"],onPlacement?:(placement:NonNullable<Awaited<ReturnType<typeof placeFamilyChild>>>)=>void) {
   const [created] = await tx<{ id: string }[]>`
     insert into app.student(display_name,birth_date) values (${child.displayName},${child.birthDate??null}::date) returning id
   `;
   await assignFamilyLinks(tx,actor,created.id,guardianIds,links);
-  await placeFamilyChild(tx, created.id, child.classId);
+  const placement=await placeFamilyChild(tx, created.id, child.classId);
+  if(placement)onPlacement?.(placement);
   await appendAudit(tx, { action: "school.student_created", aggregateId: created.id });
   return student(tx, created.id);
 }
@@ -344,19 +346,25 @@ export function createFamily(ctx: ActorContext, key: string | null, input: z.inf
         await appendAudit(tx, { action: "school.guardian_created", aggregateId: saved.id });
       }
       const children = [];
+      const registrationResults:NonNullable<z.infer<typeof createdFamilySchema>["registrationResults"]>=[];
       for (const child of input.children) {
-        const row=child.existingId?await student(tx,child.existingId,true):await addFamilyStudent(tx,ctx,child,guardianIds,child.guardianLinks);
+        let placement:NonNullable<z.infer<typeof createdFamilySchema>["registrationResults"]>[number]["placement"]=null;
+        const row=child.existingId?await student(tx,child.existingId,true):await addFamilyStudent(tx,ctx,child,guardianIds,child.guardianLinks,placed=>{placement=placed;});
         if(child.existingId){if(row.state!=="active")throw new ApiError("validation");await assignFamilyLinks(tx,ctx,row.id,guardianIds,child.guardianLinks);}
         if(child.payerGuardianIndex!==undefined){
           const [payer]=await tx<{revision:number|null}[]>`select app.set_billing_payer(${row.id},${guardianIds[child.payerGuardianIndex]},app.billing_school_month(),0) as revision`;
           if(payer.revision===null)throw new ApiError("stale_revision");
           await appendAudit(tx,{action:"finance.payer_designated",aggregateId:row.id,metadata:{revision:payer.revision}});
         }
+        const [links]=await tx<{approved:number;pending:number}[]>`select (count(*) filter (where state='approved'))::int as approved,
+          (count(*) filter (where state='pending'))::int as pending from app.child_link where student_id=${row.id} and guardian_id=any(${tx.array(guardianIds)}::uuid[])`;
+        registrationResults.push({studentId:row.id,profile:child.existingId?"existing":"created",approvedLinks:links.approved,pendingLinks:links.pending,
+          placement,payer:child.payerGuardianIndex!==undefined?"designated":"not_designated_in_registration",fees:"not_issued",invitation:"not_sent"});
         children.push(row);
         await tx`insert into app.family_group_student(family_id,student_id) values (${family.id},${row.id})`;
       }
       await appendAudit(tx,{action:"school.family_created",aggregateId:family.id});
-      return createdFamilySchema.parse({familyId:family.id,guardianIds,children});
+      return createdFamilySchema.parse({familyId:family.id,guardianIds,children,registrationResults});
     },
   });
 }

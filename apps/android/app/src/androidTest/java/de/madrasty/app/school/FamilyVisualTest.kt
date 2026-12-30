@@ -60,7 +60,7 @@ class FamilyVisualTest {
                     }
                 }
             }
-            compose.onNodeWithText(if(ar)"الأسرة · 1 / 5" else "Familie · 1 / 5").assertIsDisplayed()
+            compose.onNodeWithText(if(ar)"الأسرة والأشخاص · 1 / 2" else "Familie und Personen · 1 / 2").assertIsDisplayed()
             val next=compose.onNodeWithText(if(ar)"التالي" else "Weiter")
             next.assertIsNotEnabled()
             val prefix="family-$language-${if(dark)"dark" else "light"}"
@@ -80,25 +80,26 @@ class FamilyVisualTest {
                 bitmap.recycle()
             }
             save("family")
-            compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput(if(ar)"أسرة تجريبية" else "QA Beispiel")
-            next.assertIsEnabled().performClick()
-            compose.onNodeWithText(if(ar)"أولياء الأمور · 2 / 5" else "Sorgeberechtigte · 2 / 5").assertIsDisplayed()
+            val names=compose.onAllNodes(hasSetTextAction() and hasText(if(ar)"الاسم" else "Name",substring=false))
+            names.assertCountEquals(3)
+            names[0].performScrollTo().performTextInput(if(ar)"أسرة تجريبية" else "QA Beispiel")
+            next.performScrollTo().assertIsNotEnabled()
+            names[1].performScrollTo().performTextInput("QA Parent")
             save("guardian")
-            compose.onAllNodes(hasSetTextAction()).onFirst().performScrollTo().performTextInput("QA Parent")
-            next.performScrollTo().assertIsEnabled().performClick()
-            compose.onNodeWithText(if(ar)"الأطفال · 3 / 5" else "Kinder · 3 / 5").performScrollTo().assertIsDisplayed()
-            compose.onAllNodes(hasSetTextAction()).onFirst().performScrollTo().performTextInput("QA Child")
+            next.performScrollTo().assertIsNotEnabled()
+            names[2].performScrollTo().performTextInput("QA Child")
             save("child")
             next.performScrollTo().assertIsEnabled().performClick()
-            compose.onNodeWithText(if(ar)"الصلاحيات · 4 / 5" else "Zugriffsrechte · 4 / 5").performScrollTo().assertIsDisplayed()
-            next.assertIsNotEnabled()
+            compose.onNodeWithText(if(ar)"الروابط والمراجعة · 2 / 2" else "Zuordnung und Prüfung · 2 / 2").performScrollTo().assertIsDisplayed()
+            val submit=compose.onNodeWithTag("native-family-wizard-save")
+            submit.performScrollTo().assertIsNotEnabled()
             compose.onNodeWithText(if(ar)"الربط · عدم إنشاء رابط جديد" else "Verknüpfung · Nicht neu verknüpfen").performScrollTo().performClick()
             compose.onNodeWithText(if(ar)"معتمد" else "Bestätigt",substring=false).performClick()
             compose.onNodeWithText(if(ar)"صلة القرابة · غير محدد" else "Beziehung · Nicht angegeben").performScrollTo().performClick()
             compose.onNodeWithText(if(ar)"الأب" else "Vater",substring=false).performClick()
             save("links")
-            next.performScrollTo().assertIsEnabled().performClick()
-            compose.onNodeWithText(if(ar)"المراجعة · 5 / 5" else "Prüfen · 5 / 5").performScrollTo().assertIsDisplayed()
+            submit.performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithTag("native-family-confirm-review").performScrollTo().assertIsDisplayed().assertIsOff()
             save("review")
         }finally{instrumentation.runOnMainSync{store.clear()}}
     }

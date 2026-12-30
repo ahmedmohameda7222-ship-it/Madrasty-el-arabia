@@ -14,12 +14,12 @@ test("language switch keeps an unsaved family wizard and signed-in session",asyn
   // Open the authenticated family workspace independently of dashboard shortcut permissions.
   const yearsResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/school/years"&&response.request().method()==="GET");
   await page.goto("/de/school/students?add=family");
-  await expect(page.locator(".school-nav")).toBeVisible();
+  await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+  await expect(page.locator(".school-nav")).toBeHidden();
   await expect(page.locator(".family-wizard")).toBeVisible();
   expect((await yearsResponse).ok()).toBeTruthy();
   await page.getByRole("textbox",{name:"Familienname",exact:true}).fill("QA Unsent Family");
   await page.getByRole("combobox",{name:"Familiensituation (optional)"}).selectOption("divorced");
-  await page.getByRole("button",{name:"Weiter",exact:true}).click();
   const field=page.locator('input[name="guardian1Name"]');
   await field.fill("QA Unsaved Parent");
   await page.locator('input[name="guardian1Email"]').fill("unsent@example.invalid");
@@ -28,7 +28,7 @@ test("language switch keeps an unsaved family wizard and signed-in session",asyn
   await toggle(page,"ar");
   await expect(page.locator("html")).toHaveAttribute("lang","ar");
   await expect(page.locator("html")).toHaveAttribute("dir","rtl");
-  await expect(page.locator(".family-step-caption")).toContainText("2 / 5");
+  await expect(page.locator(".family-step-caption")).toContainText("1 / 2");
   await expect(field).toHaveValue("QA Unsaved Parent");
   await expect(page.locator('input[name="guardian1Email"]')).toHaveValue("unsent@example.invalid");
   expect(page.url()).toBe(url);
@@ -36,11 +36,11 @@ test("language switch keeps an unsaved family wizard and signed-in session",asyn
   await toggle(page,"de");
   await expect(page.locator("html")).toHaveAttribute("lang","de");
   await expect(field).toHaveValue("QA Unsaved Parent");
-  await page.getByRole("button",{name:"Zurück",exact:true}).last().click();
   await expect(page.getByRole("textbox",{name:"Familienname",exact:true})).toHaveValue("QA Unsent Family");
   await expect(page.getByRole("combobox",{name:"Familiensituation (optional)"})).toHaveValue("divorced");
-  await expect(page.locator(".school-nav")).toBeVisible();
-  expect(await page.locator(".school-nav [aria-current=page]").getAttribute("href")).toContain("/school/students");
+  await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
+  await expect(page.locator(".school-nav")).toBeHidden();
+  await expect(page).toHaveURL(url);
   expect(await page.evaluate(()=>(window as Window & {languageTestSentinel?:boolean}).languageTestSentinel)).toBe(true);
  }finally{await school.close();}
 });
@@ -90,7 +90,7 @@ async function toggle(page:Page,target:"ar"|"de"){
  const header=page.locator(".school-header");
  await expect(header.getByRole("button",{name:"العربية",exact:true})).toHaveCount(0);
  await expect(header.getByRole("button",{name:"Deutsch",exact:true})).toHaveCount(0);
- const signedIn=await page.locator(".school-nav").count()>0;
+ const signedIn=await page.locator(".school-shell").count()>0;
  const trigger=signedIn?page.locator(".draft-language-action button.app-settings-trigger"):header.getByRole("button",{name:target==="ar"?"App-Einstellungen":"إعدادات التطبيق",exact:true});
  await trigger.click();
  const settings=page.locator(".app-settings-sheet");await expect(settings).toBeVisible();

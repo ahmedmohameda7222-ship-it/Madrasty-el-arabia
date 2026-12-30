@@ -200,6 +200,7 @@ private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:
     var activeActivityScope by remember(actor){mutableStateOf<String?>(null)}
     var logChosen by remember(actor){mutableStateOf<String?>(null)}
     var stableRefresh by remember(actor){mutableIntStateOf(refresh)}
+    var summaryRefresh by remember(actor){mutableIntStateOf(0)}
     val available=scheduleRead("/academics/offerings",refresh,{VersionedAcademicScope(model.records(it),refresh)},retainConfirmed=true,retainedScope=actor)
     val subjects=academicRead("/academics/subjects?limit=100",refresh){model.records(it)}
     val scopeReady=(available as? AsyncState.Ready)?.content?.revision==refresh
@@ -248,14 +249,14 @@ private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:
                     PolishGroup{
                         Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                             Text(stringResource(R.string.academic_lesson_follow_up),style=MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.academic_lesson_independent_parts),style=MaterialTheme.typography.bodyMedium)
+                            NativeLessonWrapUp(model,item,language,scopeReady,stableRefresh+summaryRefresh,gate?.pending==true||gate?.dirty==true)
                             if(item.optBoolean("canGrade"))SchoolButton(stringResource(R.string.academic_lesson_same_activity),enabled=gate?.pending!=true,onClick={change{chosen=id;mode=WorkMode.Activities}})
                         }
                     }
                 }
                 if(scopeReady&&item.optBoolean("canPlan")&&gate==null&&openHomework!=null)
                     TextButton(onClick={openHomework(id)}){Text(stringResource(R.string.homework_new))}
-                key(actor,id){TeachingLog(model,id,language,stableRefresh,scopeReady,publish)}
+                key(actor,id){TeachingLog(model,id,language,stableRefresh,scopeReady,publish,onConfirmed={summaryRefresh++})}
             }
         }
     }else{
@@ -364,7 +365,7 @@ internal fun teachingPager(model:IdentityViewModel,path:String,offering:String,r
 }
 
 @Composable
-private fun TeachingLog(model:IdentityViewModel,offering:String,language:String,refresh:Int,scopeReady:Boolean,publish:(NativeTeachingGate?)->Unit){
+private fun TeachingLog(model:IdentityViewModel,offering:String,language:String,refresh:Int,scopeReady:Boolean,publish:(NativeTeachingGate?)->Unit,onConfirmed:()->Unit){
     var editing by remember{mutableStateOf(false)}
     var record by remember{mutableStateOf<JSONObject?>(null)}
     var version by remember{mutableIntStateOf(0)}
@@ -391,7 +392,7 @@ private fun TeachingLog(model:IdentityViewModel,offering:String,language:String,
     if(confirmed)Text(stringResource(R.string.saved),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     if(editing)key(record?.getString("id")){
         TeachingForm(model,offering,record,language,refresh+version,sourceCurrent,latestPublish,close=::end,
-            reload={version++},onSave={end();confirmed=true;version++})
+            reload={version++},onSave={end();confirmed=true;version++;onConfirmed()})
     }else{
         SchoolButton(stringResource(R.string.academic_log_lesson),onClick={record=null;originalOpener="new";editing=true;confirmed=false},
             modifier=Modifier.focusRequester(focus),enabled=sourceCurrent,variant=SchoolButtonVariant.Primary)

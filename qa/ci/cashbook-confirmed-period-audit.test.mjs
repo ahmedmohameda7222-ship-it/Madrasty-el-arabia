@@ -13,8 +13,8 @@ test("W29 cash totals identify period and cash scope separately from ledger acco
 });
 test("W29 native ledger identifies and opens existing receipt without inventing a source",()=>{
   assert.match(read(native),/entry\.string\("receiptId"\)\?\.let\{receiptId->/);
-  assert.match(read(native),/openReceipt\(receiptId\)/);
-  assert.match(read(reconcile),/CashbookPanel\(model,openReceipt=open,/);
+  assert.match(read(native),/openReceipt\(receiptId,shownMonth\)/);
+  assert.match(read(reconcile),/CashbookPanel\(model,openReceipt=\{receiptId,shownMonth->/);
 });
 test("U21 confirmed successful movement summarizes actual verified entry only",()=>{
   assert.match(read(web),/close\(actual\)/);

@@ -191,15 +191,19 @@ const homeworkGate=homeworkCreate?createHomeworkCreateRetryGate({
   binding:()=>homeworkBinding,
   authority:()=>homeworkAuthority,
   async barrier(ready,release,deadline){
+    console.log("Native Homework hold authority ready",ready,"remainingMs",Math.round(deadline-performance.now()));
     assert.ok(performance.now()<deadline,"Independent Homework authority used the held deadline");
     await qaShell("umask 077; touch "+homeworkFile(ready));
+    console.log("Native Homework hold marker ready",ready,"remainingMs",Math.round(deadline-performance.now()));
     do{
       if(await homeworkMark(release)){
+        console.log("Native Homework hold released",ready,"remainingMs",Math.round(deadline-performance.now()));
         assert.ok(performance.now()<deadline,"Native Homework release arrived after its deadline");
         return;
       }
       await delay(100);
     }while(performance.now()<deadline);
+    console.error("Native Homework hold expired",ready,"remainingMs",Math.round(deadline-performance.now()));
     throw Error("Native Homework held stage expired: "+ready);
   },
 }):undefined;
@@ -545,17 +549,21 @@ let gradeAuthority,gradePupil,gradeBulkFixture;
 async function gradeBarrier(ready,release,deadline,verifyAuthority){
   assert.ok(await hasGradeMark("armed"),"Isolated Native Gradebook retry was not armed");
   await verifyAuthority();
+  console.log("Native Gradebook hold authority ready",ready,"remainingMs",Math.round(deadline-performance.now()));
   assert.ok(performance.now()<deadline,"Independent Gradebook read exhausted the held deadline");
   await qaShell("umask 077; touch "+gradeFile(ready));
+  console.log("Native Gradebook hold marker ready",ready,"remainingMs",Math.round(deadline-performance.now()));
   do{
     if(await hasGradeMark(release)){
       assert.ok(await hasGradeMark(ready==="held"?"held-frame":"rejected-frame"),
         "Gradebook phase release preceded the actual rendered capture");
+      console.log("Native Gradebook hold released",ready,"remainingMs",Math.round(deadline-performance.now()));
       assert.ok(performance.now()<deadline,"Gradebook release arrived after its held deadline");
       return;
     }
     await delay(100);
   }while(performance.now()<deadline);
+  console.error("Native Gradebook hold expired",ready,"remainingMs",Math.round(deadline-performance.now()));
   throw Error("Isolated Gradebook retry phase was not acknowledged");
 }
 const gradeSaveGate=(gradeSaveRetry||gradeBulkRetry)?createGradeSaveRetryGate({

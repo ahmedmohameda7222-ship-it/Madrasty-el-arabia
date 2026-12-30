@@ -3,4 +3,6 @@
     <string name="cashbook_opening_period">رصيد بداية الفترة</string>
     <string name="cashbook_closing_period">رصيد نهاية الفترة</string>
     <string name="cashbook_current_not_filtered">تصفية الحساب تغيّر سجل الحركات فقط، وليس رصيد الخزنة أعلاه.</string>
+    <string name="cashbook_open_matching">مدفوعات تحتاج مطابقة</string>
+    <string name="cashbook_bank_balance_unavailable">لا يُعرض رصيد الحساب البنكي هنا؛ السجل يعرض الحركات البنكية المسجلة فقط.</string>
 </resources>

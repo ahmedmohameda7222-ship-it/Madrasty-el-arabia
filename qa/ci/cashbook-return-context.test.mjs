@@ -21,3 +21,13 @@ test('W29 Native cashbook month is owned by current actor-scoped parent tab',()=
  assert.match(book,/onMonthChange\(it\);confirmed=null/);
  assert.doesNotMatch(book,/var month by remember\(actor\)/);
 });
+test('W29 Native cashbook receipt owns exact confirmed month across a detail return',()=>{
+ const tab=read('apps/android/app/src/main/java/de/madrasty/app/finance/Reconciliation.kt');
+ const book=read('apps/android/app/src/main/java/de/madrasty/app/finance/FinanceExtras.kt');
+ assert.match(tab,/CashbookReturnMemory\.load\(route\)/);
+ assert.match(tab,/cashbookReturn\?\.month\.orEmpty\(\)/);
+ assert.match(tab,/CashbookReturnMemory\.remember\(route,receiptId,shownMonth\)/);
+ assert.match(tab,/actor==model.session\?\.actor/);
+ assert.match(tab,/CashbookReturnMemory\.consume\(route,cashbookReturn\)/);
+ assert.match(book,/openReceipt\(receiptId,shownMonth\)/);
+});

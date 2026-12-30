@@ -126,7 +126,8 @@ async function probeCapability(ctx:BrowserContext,expected:RegExp,policyAllowed?
 }
 
 test("UI-T11-09 actual browser microphone denial preserves the authorized composer and localized fallback",async({browser,browserName})=>{
-  test.setTimeout(150_000);
+  // This fixture runs a real granted control and two independent cold localized documents.
+  test.setTimeout(240_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   const isChromium=browserName==="chromium";
   const runDir=isChromium?await mkdtemp(join(tmpdir(),"madrasty-synthetic-mic-")):null;
@@ -171,6 +172,7 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     const observations=[];
     for(const locale of ["de","ar"] as const){
+      console.info("W30 browser locale phase: "+locale+" context");
       const ctx=await activeBrowser.newContext({...browserOptionsFor(adapter),baseURL:origin,serviceWorkers:"block"});
       let release=()=>{};
       const hold=new Promise<void>(resolve=>{release=resolve;});
@@ -240,7 +242,7 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
           documentPolicy=await installSignedDocumentPolicy(ctx,page,documentUrl);
         }
         try{
-          const navigation=await page.goto(documentUrl,{waitUntil:"domcontentloaded"});
+          const navigation=await page.goto(documentUrl,{waitUntil:"domcontentloaded",timeout:30_000});
           if(isChromium){
             expect(navigation?.status()).toBe(200);
             // Playwright's Response snapshot can predate the CDP header
@@ -283,12 +285,15 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
         await expect(area.locator(".comms-timeline .comms-message")).toHaveCount(1);
         await expect(transcript).toBeVisible();
 
+        console.info("W30 browser locale phase: "+locale+" verified transcript, before microphone");
         const localeCopy=labels[locale],mic=composer.getByRole("button",{name:localeCopy.mic,exact:true});
-        const activate=async(control:typeof mic)=>adapter==="web"?await control.click():await control.tap();
-        const capture=async(stage:string)=>await page.screenshot({path:"qa-artifacts/ui-after/browser-mic-denied-"+adapter+"-"+locale+"-"+stage+".png",animations:"disabled"});
+        const activate=async(control:typeof mic)=>adapter==="web"?await control.click({timeout:10_000}):await control.tap({timeout:10_000});
+        const capture=async(stage:string)=>await page.screenshot({path:"qa-artifacts/ui-after/browser-mic-denied-"+adapter+"-"+locale+"-"+stage+".png",animations:"disabled",timeout:10_000});
         await expect(mic).toBeEnabled();
+        await capture("ready");
         await activate(mic);
         await expect(composer.getByRole("alert")).toHaveText(localeCopy.alert);
+        console.info("W30 browser locale phase: "+locale+" verified denied alert");
         await expect(mic).toBeEnabled();
         await expect(composer.locator(".comms-recording-panel, audio")).toHaveCount(0);
         await expect(page).toHaveURL(url=>url.searchParams.get("thread")===thread);
@@ -305,6 +310,7 @@ test("UI-T11-09 actual browser microphone denial preserves the authorized compos
         await expect(input).toHaveValue("QA unsent text fallback");
         await expect(composer.getByRole("button",{name:localeCopy.send,exact:true})).toBeEnabled();
         await capture("text-fallback");
+        console.info("W30 browser locale phase: "+locale+" verified text fallback");
         expect(writes).toBe(0);
         expect(await read()).toEqual(baseline);
         observations.push({locale,engine:browserName,denial,control:isChromium?browserEvidenceControl:"unmodified-headless-engine",

@@ -1502,7 +1502,7 @@ def web_family_wizard_checks():
     a=(ROOT/'apps/web/src/features/school/NewFamily.tsx').read_text().split('export function NewFamilyForm',1)[1].split('export function AddFamilyChildForm',1)[0]
     parent=(ROOT/'apps/web/src/features/school/Families.tsx').read_text()
     return {
-     'actual five-stage wizard owns task chrome, same guarded seen scope and focus when leaving or advancing without destroying earlier inputs': all(x in a for x in ['<ActiveTask/>','step===0','step===1','step===2','step===3','step===4','setStep(step+1)','setStep(step-1)','onDirty','ref={stageHeading}','aria-current={i===step']) and all(x in parent for x in ['FamilyWizardRoute','discardDraft','FamilyDiscardDialog','registerGroupExit','key={callerScope}']),
+     'actual two-stage wizard owns task chrome, same guarded seen scope, all class/link/confirmed gates and focus without destroying earlier inputs': all(x in a for x in ['<ActiveTask/>','step===0','step===1','classSelectionValid','linksValid','!confirmed','w.steps.length','setStep(1)','setStep(step-1)','onDirty','ref={stageHeading}','aria-current={i===step']) and all(x in parent for x in ['FamilyWizardRoute','discardDraft','FamilyDiscardDialog','registerGroupExit','key={callerScope}']),
      'native existing-person search opener selection and return remain exact and loading/status follow real year and class requests': all(x in a for x in ['pickerOpener','returnPickerFocus','role="region"','aria-expanded','ExistingPersonPicker','school.retryYears','school.retryClasses','school.readingClasses','preventScroll:true']),
      'explicit confirmed review cannot duplicate creation or mutate payer or guardian associations and receipt only comes from original successful response': all(x in a for x in ['<NativeChoiceRow checked={confirmed}','if(!confirmed||flight.current','financeIssue&&!c.existingId','guardianIndex:i','command("/school/families","POST"','createdFamilySchema','setCreated(response)','role="status"','ref={feedback}','onDirty(false)']),
     }
@@ -2757,7 +2757,7 @@ def web_invoice_issue_checks():
 def native_invoice_issue_checks():
     f=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/finance/IssueInvoices.kt').read_text()
     return {
-      'native issue review and original single-pupil quick path require the exact authorized current scope and unexpired preview': all(v in f for v in ['nativeIssuePreviewMatches','prepared.getString("expiresAt")','invoicePreviewCurrent','calculated.financeRows("rows").singleOrNull()','accountCurrent()','currentGeneration']),
+      'every native invoice issue requires actual explicit reviewed preview, exact authorized current scope and unexpired revision': all(v in f for v in ['nativeIssuePreviewMatches','prepared.getString("expiresAt")','invoicePreviewCurrent','preview=claim','eligible=prepared.financeRows("rows").any','accountCurrent()','currentGeneration']),
       'exact native invoice batch result includes original ready/existing/skipped before showing guarded confirmed receipt': all(v in f for v in ['nativeIssueBatchMatches','issued.size!=ready','prior.toSet()!=existing','reviewedSkipped','receiptFocus','val finished=receipt','return']),
       'native dirty/caller Back follows original issue task pending, issued only after verified payer inline choice on correct date and exact scope': all(v in f for v in ['NativeIssuerStage','onStage','discardDestination','ActiveTask(preventBack=issueBusy||inlineBusy)','initial.getString("schoolMonth")','invoicePayerReceiptMatches','nativeIssueError']),
     }
@@ -2809,7 +2809,7 @@ def native_reconciliation_browse_checks():
     f=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/finance/Reconciliation.kt').read_text()
     return {
       'native receipt history uses exact real status and authorized actor, localized records, filtered empty and safe mismatch': all(v in f for v in ['nativeReceiptRowsMatch','row.optString("state")==filter','receipt_filter_empty','formatSchoolDate','row.getLong("activeMinor")','SkeletonShape.Records','actor==model.session?.actor']),
-      'native reconciliation retains two original browse sectors and actual permitted record/review actions without showing edit role': all(v in f for v in ['if(cashbook)','CashbookPanel(model,openReceipt=open,onTaskGate','if(canPost)','onClick=review','receiptOptionsState','selectableGroup()','R.string.finance_payment_history']),
+      'native reconciliation retains two original browse sectors and actual permitted record/review actions without showing edit role': all(v in f for v in ['if(cashbook)','CashbookPanel(model,openReceipt={receiptId,shownMonth->', 'CashbookReturnMemory.remember(route,receiptId,shownMonth)','if(canPost)','onClick=review','receiptOptionsState','selectableGroup()','R.string.finance_payment_history']),
       'receipt return restores original list, exact filter, bounded page materialization and exact row focus': all(v in f for v in ['ReconciliationBrowseMemory','browseAnchor','restoreReady','receiptRowFocus','scrollTo','coerceAtMost(100)','preservePagination=true']),
     }
 

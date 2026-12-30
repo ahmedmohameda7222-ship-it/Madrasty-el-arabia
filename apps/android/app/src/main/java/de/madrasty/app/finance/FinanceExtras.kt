@@ -252,7 +252,7 @@ private fun nativeCashEntryMatches(row:JSONObject,proof:NativeCashProof):Boolean
 }
 
 @Composable
-internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String)->Unit,onTaskGate:(NativeCashbookGate?)->Unit,month:String,onMonthChange:(String)->Unit){
+internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String,String)->Unit,onTaskGate:(NativeCashbookGate?)->Unit,month:String,onMonthChange:(String)->Unit,onOpenMatching:()->Unit){
     val actor=model.session?.actor?:return
     var refresh by remember(actor){mutableIntStateOf(0)}
     var activeEditor by remember(actor){mutableStateOf<String?>(null)}
@@ -287,6 +287,7 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String)->Unit,on
             Text(isolate(entry.description)+" · "+isolate(formatSchoolDate(entry.date,locale))+" · "+financeMoney(entry.signedMinor,entry.currency))
         }}
         val editor=activeEditor
+        if(editor==null&&cashbookCurrent)TextButton(onClick=onOpenMatching){Text(stringResource(R.string.cashbook_open_matching))}
         if(data.getBoolean("canPost")&&editor==null)SchoolButton(stringResource(R.string.finance_new_movement),
             enabled=cashbookCurrent,variant=SchoolButtonVariant.Primary,
             modifier=if(restore=="new")Modifier.focusRequester(editorOrigin) else Modifier,
@@ -305,6 +306,7 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String)->Unit,on
         val channels=mapOf("" to R.string.fee_all_states,"cash" to R.string.finance_ledger_cash,"bank" to R.string.finance_ledger_bank,"transfer" to R.string.finance_ledger_transfer)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){for((wire,label) in channels)FilterChip(channel==wire,{channel=wire},
             enabled=editor==null,label={Text(stringResource(label))})}
+        if(channel=="bank")Text(stringResource(R.string.cashbook_bank_balance_unavailable),style=MaterialTheme.typography.bodySmall)
         val filter=if(channel.isEmpty())"" else "&channel=$channel"
         val empty=if(search.isNotBlank()||channel.isNotEmpty())stringResource(R.string.cashbook_filtered_empty) else null
         SkeletonRegion(SkeletonShape.Records){
@@ -323,7 +325,7 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String)->Unit,on
                                     Text(isolate(entry.getString("description"))+" · "+isolate(formatSchoolDate(entry.getString("date"),locale)))
                                     Text(stringResource(channels.getValue(entry.getString("channel")))+" · "+financeMoney(entry.getLong("signedMinor"),entry.getString("currency")))
                                     if(editor==null)entry.string("receiptId")?.let{receiptId->
-                                        TextButton(onClick={openReceipt(receiptId)}){Text(stringResource(R.string.receipt_open))}
+                                        TextButton(onClick={openReceipt(receiptId,shownMonth)}){Text(stringResource(R.string.receipt_open))}
                                     }
                                     if(editor==null&&data.getBoolean("canPost")&&entry.optBoolean("canReverse")){
                                         TextButton(enabled=cashbookCurrent,modifier=if(restore==id)Modifier.focusRequester(editorOrigin) else Modifier,

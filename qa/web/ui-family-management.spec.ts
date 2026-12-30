@@ -32,13 +32,13 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    await yearsReady;await expect(page.locator(".family-wizard")).toBeVisible();await noOverflow();await page.screenshot({path:prefix+"-wizard.png",animations:"disabled"});
    const next=page.getByRole("button",{name:locale==="ar"?"التالي":"Weiter",exact:true});
    const familyName=page.getByRole("textbox",{name:locale==="ar"?"اسم الأسرة":"Familienname",exact:true});
-   await familyName.fill(name+" New");await expect(familyName).toHaveValue(name+" New");await next.click();
+   await familyName.fill(name+" New");await expect(familyName).toHaveValue(name+" New");
+   await page.locator('input[name="guardian1Name"]').fill("QA Adult");await noOverflow();await page.screenshot({path:prefix+"-guardian.png",animations:"disabled"});
+   await page.locator('input[name="child1Name"]').fill("QA Student");await noOverflow();await page.screenshot({path:prefix+"-child.png",animations:"disabled"});await next.click();
    await expect(page.locator(".family-step-track li[aria-current=step] span")).toHaveText("2");
-   await page.locator('input[name="guardian1Name"]').fill("QA Adult");await noOverflow();await page.screenshot({path:prefix+"-guardian.png",animations:"disabled"});await next.click();
-   await page.getByRole("textbox",{name:locale==="ar"?"الاسم":"Name",exact:true}).last().fill("QA Student");await noOverflow();await page.screenshot({path:prefix+"-child.png",animations:"disabled"});await next.click();
    await page.getByRole("combobox",{name:locale==="ar"?"الوصول إلى بيانات الطفل":"Zugang zum Kind",exact:true}).selectOption("approved");
-   await page.getByRole("combobox",{name:locale==="ar"?"العلاقة بالطفل":"Beziehung zum Kind",exact:true}).selectOption("father");await noOverflow();await page.screenshot({path:prefix+"-links.png",animations:"disabled"});await next.click();await noOverflow();await page.screenshot({path:prefix+"-review.png",animations:"disabled"});
-   await expect(page.locator(".family-step-track li[aria-current=step] span")).toHaveText("5");
+   await page.getByRole("combobox",{name:locale==="ar"?"العلاقة بالطفل":"Beziehung zum Kind",exact:true}).selectOption("father");await noOverflow();await page.screenshot({path:prefix+"-links.png",animations:"disabled"});await noOverflow();await page.screenshot({path:prefix+"-review.png",animations:"disabled"});
+   await expect(page.locator(".family-step-track li[aria-current=step] span")).toHaveText("2");
    await expect(page.locator(".family-review-card")).toContainText("QA Student");
    await expect(page.locator(".family-wizard .family-wizard-actions .primary-button")).toBeDisabled();
   }finally{await school.close();}

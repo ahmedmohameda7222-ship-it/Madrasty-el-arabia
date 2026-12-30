@@ -31,6 +31,10 @@ double_confirm_changes = true
 enable_confirmations = true
 secure_password_change = true
 
+# Authenticated changes use current-password proof; no change notification mail.
+[auth.email.notification.password_changed]
+enabled = false
+
 [auth.email.template.invite]
 subject = "Madrasty El Arabia — تفعيل طلب التدريس / Lehrkraftbewerbung aktivieren"
 content_path = "./supabase/templates/invite.html"

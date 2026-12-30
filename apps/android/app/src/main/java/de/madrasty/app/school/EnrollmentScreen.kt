@@ -605,6 +605,8 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
     entry?.let { (record, operation) -> key(record.getString("id"), operation) {
         val origin="$operation:${record.getString("id")}"
         TransferForm(classes.filter { it.getString("id") != id }, locale, operation == "transfer",
+            studentName=rows?.optJSONArray("rows")?.objects()?.firstOrNull{it.getJSONObject("enrollment").optString("id")==record.optString("id")}?.optString("displayName").orEmpty(),
+            sourceClass=classLabel(current,locale),
             close = { interaction.request { entry = null;interaction.restoreFocus=origin } }) { payload ->
             payload.put("revision", record.getInt("revision"))
             model.schoolCommand(requests, "/school/enrollments/${record.getString("id")}/$operation", "POST", payload)
@@ -646,7 +648,7 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
 }
 
 @Composable
-private fun TransferForm(classes: List<JSONObject>, locale: String, transfer: Boolean,
+private fun TransferForm(classes: List<JSONObject>, locale: String, transfer: Boolean, studentName:String, sourceClass:String,
     close: () -> Unit, submit: suspend (JSONObject) -> Unit,
 ) {
     var date by remember { mutableStateOf("") }
@@ -658,14 +660,18 @@ private fun TransferForm(classes: List<JSONObject>, locale: String, transfer: Bo
     LaunchedEffect(Unit){interaction.restoreFocus="transfer-date"}
     PolishGroup { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
     Text(stringResource(if (transfer) R.string.transfer_student else R.string.withdraw_student),style=MaterialTheme.typography.titleLarge)
+    Text(isolate(studentName)+" · "+isolate(sourceClass),style=MaterialTheme.typography.titleMedium)
     EnrollmentField(R.string.enrollment_from, date,error=when{serverField=="effectiveDate"->R.string.enrollment_invalid_date_scope;date.isNotEmpty()&&!dateOk(date)->R.string.enrollment_invalid_date;else->null},focusId="transfer-date",ltr=true) { date = it;if(serverField=="effectiveDate")serverField=null }
     EnrollmentField(R.string.link_reason, reason,error=R.string.enrollment_invalid_reason.takeIf{(reason.isNotEmpty()&&reason.trim().length !in 1..400)||serverField=="reason"},imeAction=ImeAction.Done) { reason = it;if(serverField=="reason")serverField=null }
     if(transfer&&serverField=="toClassId")Text(stringResource(R.string.enrollment_invalid_target),EnrollmentFocus("transfer-target").focusable().semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)
     if (transfer) EnrollmentRows(classes,{it.getString("id")},focusPrefix="transfer-class:") { _,item ->
         val id = item.getString("id")
-        PolishRow(title=classLabel(item,locale),selected=to == id,modifier=EnrollmentFocus("transfer-class:$id"),enabled=!interaction.pending){if(!interaction.pending){to = id;if(serverField=="toClassId")serverField=null}}
+        PolishRow(title=classLabel(item,locale)+(if(!item.isNull("capacity"))" · "+(if(locale=="ar")"السعة" else "Kapazität")+": "+isolate(item.optInt("capacity").toString()) else ""),selected=to == id,modifier=EnrollmentFocus("transfer-class:$id"),enabled=!interaction.pending){if(!interaction.pending){to = id;if(serverField=="toClassId")serverField=null}}
     }
-    EnrollmentSubmit(dateOk(date) && reason.trim().length in 1..400 && (!transfer || to.isNotEmpty()),success=null,write=true,variant=if(transfer)SchoolButtonVariant.Primary else SchoolButtonVariant.Destructive,receiptResetKey=listOf(date,reason,to),modifier=EnrollmentFocus("transfer-save"),onFieldFailure={error->
+    if(transfer&&dateOk(date)&&reason.trim().isNotEmpty())classes.firstOrNull{it.optString("id")==to}?.let{destination->
+        Text((if(locale=="ar")"راجع النقل قبل الحفظ: " else "Wechsel vor dem Speichern prüfen: ")+isolate(sourceClass)+" → "+isolate(classLabel(destination,locale))+" · "+isolate(date),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
+    }
+    EnrollmentSubmit(dateOk(date) && reason.trim().length in 1..400 && (!transfer || classes.any{it.optString("id")==to}),success=null,write=true,variant=if(transfer)SchoolButtonVariant.Primary else SchoolButtonVariant.Destructive,receiptResetKey=listOf(date,reason,to),modifier=EnrollmentFocus("transfer-save"),onFieldFailure={error->
         val field=listOf("effectiveDate" to "transfer-date","reason" to "field:${R.string.link_reason}","toClassId" to "transfer-target").firstOrNull{it.first in error.fields&&(it.first!="toClassId"||transfer)}
         if(field==null)false else{serverField=field.first;interaction.restoreFocus=field.second;true}
     }) {

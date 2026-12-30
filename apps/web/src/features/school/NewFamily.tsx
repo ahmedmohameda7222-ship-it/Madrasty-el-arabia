@@ -102,8 +102,8 @@ export function ClassPicker({locale,classes,value,onChange,disabled}:{locale:Loc
 export const situationNames={de:{unknown:"Keine Angabe",together:"Zusammenlebend",separated:"Getrennt lebend",divorced:"Geschieden",single:"Alleinerziehend",other:"Andere Situation"},ar:{unknown:"بدون تحديد",together:"يعيشان معًا",separated:"منفصلان",divorced:"مطلقان",single:"ولي أمر واحد",other:"وضع آخر"}} as const;
 export const relationNames={de:{unspecified:"Keine Angabe",father:"Vater",mother:"Mutter",legal:"Gesetzliche Vertretung",other:"Andere Bezugsperson"},ar:{unspecified:"بدون تحديد",father:"الأب",mother:"الأم",legal:"الوصي القانوني",other:"شخص مسؤول آخر"}} as const;
 const wizardCopy={
- de:{family:"Familienname",situation:"Familiensituation (optional)",privacy:"Die Familiensituation ändert keine Zugriffsrechte. Nur berechtigte Schulverwaltung sieht diese Angabe.",steps:["Familie","Sorgeberechtigte","Kinder","Zuordnung","Prüfen"],next:"Weiter",back:"Zurück",birth:"Geburtsdatum (optional)",address:"Notfalladresse (optional)",existing:"Vorhandene Person wählen",newPerson:"Neue Person",remove:"Entfernen",adult:"Person",link:"Zugang zum Kind",none:"Nicht neu verknüpfen",pending:"Zur Prüfung",approved:"Bestätigter Zugang",relation:"Beziehung zum Kind",linkHelp:"Nur ausdrücklich bestätigte Verknüpfungen erlauben den Zugriff auf Kinderdaten. Bestehende Rechte werden hier nicht widerrufen.",payer:"Zahlungsverantwortung",later:"Später festlegen",payerHelp:"Zahler können später in den Buchhaltungseinstellungen geändert werden. Für neue Kinder gilt die Auswahl ab dem aktuellen Schulmonat.",invalidLink:"Bitte bestätigen Sie mindestens eine berechtigte Person pro Kind und wählen Sie die Beziehung.",invalidPerson:"Bitte prüfen Sie Namen, E-Mail-Adressen und doppelte Personen.",review:"Bitte prüfen Sie die Namen, Klassen und Zugriffsrechte.",confirm:"Ich habe die Angaben und Berechtigungen geprüft.",noInvite:"Einladungen werden nicht automatisch versendet. Sie können sie nach dem Speichern vorbereiten.",existingHint:"Ein vorhandener Datensatz wird verwendet, nicht überschrieben.",emailOptional:"E-Mail-Adresse (für ein Konto erforderlich)",count:"Schritt",selected:"Ausgewählt",create:"Weitere Person hinzufügen"},
- ar:{family:"اسم الأسرة",situation:"الوضع الأسري (اختياري)",privacy:"الوضع الأسري لا يغيّر صلاحيات الوصول. يراه فقط مسؤولو شؤون الطلاب المصرح لهم.",steps:["الأسرة","أولياء الأمور","الأطفال","الروابط","المراجعة"],next:"التالي",back:"السابق",birth:"تاريخ الميلاد (اختياري)",address:"عنوان الطوارئ (اختياري)",existing:"اختيار شخص موجود",newPerson:"شخص جديد",remove:"إزالة",adult:"ولي أمر",link:"الوصول إلى بيانات الطفل",none:"عدم إنشاء رابط جديد",pending:"بانتظار المراجعة",approved:"وصول معتمد",relation:"العلاقة بالطفل",linkHelp:"فقط الروابط المعتمدة صراحةً تسمح بالوصول إلى بيانات الطفل. الصلاحيات الحالية لا تُلغى هنا.",payer:"مسؤول السداد",later:"تحديد لاحقًا",payerHelp:"يمكن تغيير مسؤول السداد لاحقًا من إعدادات الحسابات. اختيار الطفل الجديد يبدأ من شهر المدرسة الحالي.",invalidLink:"اعتمد ولي أمر واحدًا على الأقل لكل طفل وحدد العلاقة.",invalidPerson:"راجع الأسماء والبريد الإلكتروني وتكرار الأشخاص.",review:"راجع الأسماء والفصول وصلاحيات الوصول.",confirm:"راجعت البيانات والصلاحيات.",noInvite:"لن تُرسل الدعوات تلقائيًا. يمكنك تجهيزها بعد الحفظ.",existingHint:"سيُستخدم السجل الموجود دون استبدال بياناته.",emailOptional:"البريد الإلكتروني (مطلوب للحساب)",count:"الخطوة",selected:"تم الاختيار",create:"إضافة ولي أمر آخر"},
+ de:{family:"Familienname",situation:"Familiensituation (optional)",privacy:"Die Familiensituation ändert keine Zugriffsrechte. Nur berechtigte Schulverwaltung sieht diese Angabe.",steps:["Familie und Personen","Zuordnung und Prüfung"],next:"Weiter",back:"Zurück",birth:"Geburtsdatum (optional)",address:"Notfalladresse (optional)",existing:"Vorhandene Person wählen",newPerson:"Neue Person",remove:"Entfernen",adult:"Person",link:"Zugang zum Kind",none:"Nicht neu verknüpfen",pending:"Zur Prüfung",approved:"Bestätigter Zugang",relation:"Beziehung zum Kind",linkHelp:"Nur ausdrücklich bestätigte Verknüpfungen erlauben den Zugriff auf Kinderdaten. Bestehende Rechte werden hier nicht widerrufen.",payer:"Zahlungsverantwortung",later:"Später festlegen",payerHelp:"Zahler können später in den Buchhaltungseinstellungen geändert werden. Für neue Kinder gilt die Auswahl ab dem aktuellen Schulmonat.",invalidLink:"Bitte bestätigen Sie mindestens eine berechtigte Person pro Kind und wählen Sie die Beziehung.",invalidPerson:"Bitte prüfen Sie Namen, E-Mail-Adressen und doppelte Personen.",review:"Bitte prüfen Sie die Namen, Klassen und Zugriffsrechte.",confirm:"Ich habe die Angaben und Berechtigungen geprüft.",noInvite:"Einladungen werden nicht automatisch versendet. Sie können sie nach dem Speichern vorbereiten.",existingHint:"Ein vorhandener Datensatz wird verwendet, nicht überschrieben.",emailOptional:"E-Mail-Adresse (für ein Konto erforderlich)",count:"Schritt",selected:"Ausgewählt",create:"Weitere Person hinzufügen"},
+ ar:{family:"اسم الأسرة",situation:"الوضع الأسري (اختياري)",privacy:"الوضع الأسري لا يغيّر صلاحيات الوصول. يراه فقط مسؤولو شؤون الطلاب المصرح لهم.",steps:["الأسرة والأشخاص","الروابط والمراجعة"],next:"التالي",back:"السابق",birth:"تاريخ الميلاد (اختياري)",address:"عنوان الطوارئ (اختياري)",existing:"اختيار شخص موجود",newPerson:"شخص جديد",remove:"إزالة",adult:"ولي أمر",link:"الوصول إلى بيانات الطفل",none:"عدم إنشاء رابط جديد",pending:"بانتظار المراجعة",approved:"وصول معتمد",relation:"العلاقة بالطفل",linkHelp:"فقط الروابط المعتمدة صراحةً تسمح بالوصول إلى بيانات الطفل. الصلاحيات الحالية لا تُلغى هنا.",payer:"مسؤول السداد",later:"تحديد لاحقًا",payerHelp:"يمكن تغيير مسؤول السداد لاحقًا من إعدادات الحسابات. اختيار الطفل الجديد يبدأ من شهر المدرسة الحالي.",invalidLink:"اعتمد ولي أمر واحدًا على الأقل لكل طفل وحدد العلاقة.",invalidPerson:"راجع الأسماء والبريد الإلكتروني وتكرار الأشخاص.",review:"راجع الأسماء والفصول وصلاحيات الوصول.",confirm:"راجعت البيانات والصلاحيات.",noInvite:"لن تُرسل الدعوات تلقائيًا. يمكنك تجهيزها بعد الحفظ.",existingHint:"سيُستخدم السجل الموجود دون استبدال بياناته.",emailOptional:"البريد الإلكتروني (مطلوب للحساب)",count:"الخطوة",selected:"تم الاختيار",create:"إضافة ولي أمر آخر"},
 } as const;
 export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onDirty,requestExit}:{
  locale:Locale;saved:(guardianId:string,familyId?:string)=>void;cancel:()=>void;financeIssue?:boolean;
@@ -142,8 +142,8 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
    requestExit(origin,commit,false,{dirty:()=>dirty,clear:()=>{}});
  }
 
- const updateAdult=(key:number,patch:Partial<AdultDraft>)=>setAdults(rows=>rows.map(row=>row.key===key?{...row,...patch}:row));
- const updateChild=(key:number,patch:Partial<ChildDraft>)=>setChildren(rows=>rows.map(row=>row.key===key?{...row,...patch}:row));
+ const updateAdult=(key:number,patch:Partial<AdultDraft>)=>{setConfirmed(false);setAdults(rows=>rows.map(row=>row.key===key?{...row,...patch}:row));};
+ const updateChild=(key:number,patch:Partial<ChildDraft>)=>{setConfirmed(false);setChildren(rows=>rows.map(row=>row.key===key?{...row,...patch}:row));};
  const removeAdult=(key:number)=>{setAdults(rows=>rows.filter(r=>r.key!==key));setChildren(rows=>rows.map(c=>{const links={...c.links};delete links[key];return {...c,links,payer:c.payer===key?undefined:c.payer};}));};
  const choose=(person:Student|Guardian)=>{
    if(!picker||busy||created)return;
@@ -176,19 +176,17 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
    children:children.map(c=>({displayName:c.name,existingId:c.existingId,classId:c.existingId?undefined:c.classId||null,birthDate:c.existingId?undefined:c.birthDate||null,
     guardianLinks:adults.flatMap((a,i)=>{const l=linkOf(c,a);return l.state==="none"?[]:[{guardianIndex:i,relationship:l.relationship,approved:l.state==="approved"}];}),
     payerGuardianIndex:financeIssue&&!c.existingId&&c.payer!==undefined?adults.findIndex(a=>a.key===c.payer):undefined}))});
+ const classSelectionValid=children.every(child=>!child.classId||!!school.yearId&&!school.readingYears&&!school.readingClasses&&!school.yearError&&!school.classError&&school.classes.some(c=>c.id===child.classId));
+ const linksValid=children.every(child=>adults.some(adult=>linkOf(child,adult).state==="approved")&&adults.every(adult=>linkOf(child,adult).state==="none"||linkOf(child,adult).relationship!=="unspecified"));
  const submit=async(event:FormEvent<HTMLFormElement>)=>{
    event.preventDefault();
    if(flight.current||created)return;
    setError("");setPicker(undefined);
-   if(step===1){
-     const emails=adults.map(adult=>adult.email.trim().toLowerCase()).filter(Boolean);
-     if(new Set(emails).size!==emails.length||adults.some(adult=>!adult.name.trim())){setError(w.invalidPerson);return;}
-   }
-   if(step===3&&children.some(child=>!adults.some(adult=>linkOf(child,adult).state==="approved")||
-     adults.some(adult=>linkOf(child,adult).state!=="none"&&linkOf(child,adult).relationship==="unspecified"))){
-     setError(w.invalidLink);return;
-   }
-   if(step<4){setStep(step+1);setConfirmed(false);return;}
+   const emails=adults.map(adult=>adult.email.trim().toLowerCase()).filter(Boolean);
+   if(!familyName.trim()||new Set(emails).size!==emails.length||adults.some(adult=>!adult.name.trim())||children.some(child=>!child.name.trim())){setError(w.invalidPerson);return;}
+   if(!classSelectionValid){setError(ar?"اختيار الفصل غير مؤكد. راجع الفصل قبل الحفظ.":"Die Klassenauswahl ist nicht bestätigt. Bitte prüfen.");return;}
+   if(step===0){setStep(1);setConfirmed(false);return;}
+   if(!linksValid){setError(w.invalidLink);return;}
    if(!confirmed||flight.current)return;
    const parsed=input();if(!parsed.success){setError(labels["error.validation"]);return;}
    const token=Symbol();flight.current=token;ownFlight.current=token;setBusy(true);
@@ -209,18 +207,21 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
     <p ref={feedback} tabIndex={-1} role="status" className="notice">{t.saved}</p>
     <h2>{ar?"الأطفال المسجلون في الأسرة":"Erfasste Kinder der Familie"}</h2>
     <ul className="group-list family-list" aria-label={ar?"نتيجة التسجيل":"Registrierungsergebnis"}>
-      {created.children.map(child=><li key={child.id} className="family-list-row"><span className="family-row-label">
+      {created.children.map(child=>{const outcome=created.registrationResults?.find(row=>row.studentId===child.id);return <li key={child.id} className="family-list-row"><span className="family-row-label">
         <strong><bdi>{child.displayName}</bdi></strong><small><bdi dir="ltr">{child.studentNumber}</bdi></small>
-        <small>{child.currentClass?<bdi>{child.currentClass.code} · {ar?child.currentClass.nameAr:child.currentClass.nameDe}</bdi>:
-          child.currentClass===null?(ar?"بدون فصل حاليًا":"Noch keine Klasse"):(ar?"راجع القيد في ملف الأسرة":"Einschreibung im Familienprofil prüfen")}</small>
-      </span></li>)}
+        <small>{outcome?.placement?<><bdi>{outcome.placement.code} · {ar?outcome.placement.nameAr:outcome.placement.nameDe}</bdi> · <bdi dir="ltr">{outcome.placement.effectiveFrom}</bdi></>:child.currentClass?<bdi>{child.currentClass.code} · {ar?child.currentClass.nameAr:child.currentClass.nameDe}</bdi>:
+          outcome?(ar?"لم يُنشأ قيد جديد في هذا التسجيل":"Keine neue Einschreibung bei dieser Registrierung"):(ar?"راجع القيد في ملف الأسرة":"Einschreibung im Familienprofil prüfen")}</small>
+        {outcome&&<><small>{outcome.profile==="created"?(ar?"ملف جديد":"Profil angelegt"):(ar?"ملف موجود":"Vorhandenes Profil")} · {ar?"روابط معتمدة":"Bestätigte Verknüpfungen"}: {outcome.approvedLinks} · {ar?"قيد المراجعة":"Ausstehend"}: {outcome.pendingLinks}</small>
+        <small>{outcome.payer==="designated"?(ar?"تم تحديد مسؤول السداد":"Zahler festgelegt"):(ar?"لم يُحدد مسؤول سداد ضمن هذا التسجيل":"Kein Zahler in dieser Registrierung festgelegt")}</small>
+        <small>{ar?"لم تصدر رسوم ولم ترسل دعوة في هذا التسجيل":"Bei dieser Registrierung keine Gebühren ausgestellt und keine Einladung gesendet"}</small></>}
+      </span></li>;})}
     </ul>
-    <p className="family-hint">{ar?"افتح ملف الأسرة لمراجعة الروابط ومسؤول السداد والرسوم.":"Öffnen Sie das Familienprofil, um Verknüpfungen, Zahlungspflicht und Gebühren zu prüfen."}</p>
+    <p className="family-hint">{ar?"افتح ملف الأسرة لتجهيز الدعوة أو تصحيح البريد أو إضافة طفل أو مراجعة الرسوم.":"Öffnen Sie das Familienprofil, um eine Einladung vorzubereiten, die E-Mail zu korrigieren, ein Kind hinzuzufügen oder Gebühren zu prüfen."}</p>
     <p className="family-hint">{w.noInvite}</p>
     <NativeButton variant="primary" onClick={()=>saved(created.guardianIds[0],created.familyId)}>{ar?"فتح ملف الأسرة":"Familie öffnen"}</NativeButton>
   </div>:<>
   <NativeStepCaption label={w.count} current={step+1} total={w.steps.length} title={w.steps[step]??""}/>
-  <ol className="family-step-track" aria-label={w.count}>{w.steps.map((label,i)=><li key={i} data-current={i===step} data-done={i<step} aria-current={i===step?"step":undefined}><span>{i+1}</span><small>{label}</small></li>)}</ol>
+  <ol className="family-step-track" aria-label={w.count} style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}}>{w.steps.map((label,i)=><li key={i} data-current={i===step} data-done={i<step} aria-current={i===step?"step":undefined}><span>{i+1}</span><small>{label}</small></li>)}</ol>
   <form className="auth-form" onSubmit={submit} aria-busy={busy}>
   <h2 tabIndex={-1} ref={stageHeading}>{w.steps[step]}</h2>
   <fieldset className="family-group-fields" disabled={busy}>
@@ -229,7 +230,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
    <label>{w.situation}<select value={situation} onChange={e=>setSituation(familySituation.parse(e.target.value))}>{familySituation.options.map(v=><option key={v} value={v}>{situationNames[locale][v]}</option>)}</select></label>
    <p className="family-hint">{w.privacy}</p>
   </>}
-  {step===1&&<>
+  {step===0&&<>
    {adults.map((adult,i)=><fieldset className="family-fieldset auth-form" key={adult.key}>
     <legend>{w.adult} {i+1}</legend>
     <div className="family-mode-row"><button type="button" className="plain-button" aria-expanded={picker?.kind==="guardian"&&picker.key===adult.key}
@@ -252,7 +253,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
    </fieldset>)}
    {adults.length<8&&<button type="button" className="plain-button" onClick={()=>setAdults(rows=>[...rows,adultDraft(locale)])}><Icon name="plus"/>{w.create}</button>}
   </>}
-  {step===2&&<>
+  {step===0&&<>
     <YearPicker locale={locale} value={school.yearId} options={school.years} onChange={id=>{if(id===school.yearId)return;protectFields(document.activeElement instanceof HTMLElement?document.activeElement:null,
        children.some(child=>!!child.classId),()=>{school.chooseYear(id);setChildren(rows=>rows.map(c=>({...c,classId:""})));});}}/>
     {children.map((child,i)=><fieldset className="family-fieldset auth-form" key={child.key}>
@@ -263,7 +264,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
       {child.existingId&&<button type="button" className="plain-button" onClick={()=>updateChild(child.key,{name:"",existingId:undefined,classId:"",birthDate:"",links:{}})}>{w.newPerson}</button>}</div>
       {pickerPanel("student",child.key,children.flatMap(c=>c.existingId?[c.existingId]:[]))}
       {child.existingId?<p className="family-hint"><bdi>{child.name}</bdi> · {w.existingHint}</p>:<>
-        <label>{t.name}<input dir="auto" value={child.name} required maxLength={200} onChange={e=>updateChild(child.key,{name:e.target.value})}/></label>
+        <label>{t.name}<input dir="auto" name={"child"+(i+1)+"Name"} value={child.name} required maxLength={200} onChange={e=>updateChild(child.key,{name:e.target.value})}/></label>
         <ClassPicker locale={locale} classes={school.classes} disabled={!school.yearId||school.readingClasses||!!school.classError} value={child.classId} onChange={v=>updateChild(child.key,{classId:v})}/>
         <label>{w.birth}<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} value={child.birthDate} onChange={e=>updateChild(child.key,{birthDate:e.target.value})}/></label>
       </>}
@@ -273,7 +274,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
     </fieldset>)}
     {children.length<25&&<button type="button" className="plain-button" onClick={()=>setChildren(rows=>[...rows,childDraft()])}><Icon name="plus"/>{t.another}</button>}
   </>}
-  {step===3&&<>
+  {step===1&&<>
    <p className="family-hint">{w.linkHelp}</p>
    {children.map(child=><fieldset className="auth-form family-fieldset" key={child.key}><legend><bdi>{child.name}</bdi></legend>
     {adults.map(adult=>{const link=linkOf(child,adult);return <div className="family-link-options" key={adult.key}><strong><bdi>{adult.name}</bdi></strong>
@@ -283,23 +284,24 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
     {financeIssue&&!child.existingId&&<><label>{w.payer}<select value={child.payer??""} onChange={e=>updateChild(child.key,{payer:e.target.value?Number(e.target.value):undefined})}><option value="">{w.later}</option>{adults.filter(a=>linkOf(child,a).state==="approved").map(a=><option key={a.key} value={a.key}>{a.name}</option>)}</select></label><small>{w.payerHelp}</small></>}
    </fieldset>)}
   </>}
-  {step===4&&<>
+  {step===1&&<>
     <h3><bdi>{familyName}</bdi></h3><p className="family-hint">{w.review}</p>
     {children.map(child=><div key={child.key} className="family-review-card"><strong><bdi>{child.name}</bdi></strong><small><bdi>{child.existingId?w.selected:(school.classes.find(c=>c.id===child.classId)?.[locale==="ar"?"nameAr":"nameDe"]??t.noClass)}</bdi></small>
       {adults.map(adult=>{const l=linkOf(child,adult);return <div key={adult.key} className="family-review-line"><bdi>{adult.name}</bdi><span>{l.state==="none"?w.none:(relationNames[locale][l.relationship]+" · "+w[l.state])}{child.payer===adult.key?" · "+w.payer:""}</span></div>;})}</div>)}
-    <p className="family-hint">{w.noInvite}</p><NativeChoiceRow checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}>{w.confirm}</NativeChoiceRow>
+    <p className="family-hint">{w.noInvite}</p><NativeChoiceRow checked={confirmed} disabled={!linksValid||!classSelectionValid} onChange={e=>setConfirmed(e.target.checked)}>{w.confirm}</NativeChoiceRow>
   </>}
   </fieldset>
-  {step===2&&(school.readingYears||school.readingClasses)&&<p role="status">{labels.loading}</p>}
-  {step===2&&school.yearError&&<AsyncSurface locale={locale} state={{kind:"error",message:school.yearError,retry:school.retryYears}}/>}
-  {step===2&&school.classError&&<AsyncSurface locale={locale} state={{kind:"error",message:school.classError,retry:school.retryClasses}}/>}
+  {step===0&&(school.readingYears||school.readingClasses)&&<p role="status">{labels.loading}</p>}
+  {step===0&&school.yearError&&<AsyncSurface locale={locale} state={{kind:"error",message:school.yearError,retry:school.retryYears}}/>}
+  {step===0&&school.classError&&<AsyncSurface locale={locale} state={{kind:"error",message:school.classError,retry:school.retryClasses}}/>}
+  {!classSelectionValid&&!busy&&<p role="status">{ar?"اختيار الفصل غير مؤكد. راجع الفصل قبل الحفظ.":"Die Klassenauswahl ist nicht bestätigt. Bitte prüfen."}</p>}
   {error&&<p ref={feedback} tabIndex={-1} role="alert" className="notice">{error}</p>}
   <NativeActionGroup className="family-wizard-actions"><NativeButton type="button" disabled={busy} onClick={()=>{
     if(flight.current)return;
     if(step===0){cancel();return;}
     setPicker(undefined);setError("");setStep(step-1);
   }}>{step===0?t.cancel:w.back}</NativeButton>
-  <NativeButton type="submit" variant="primary" busy={busy} busyLabel={labels.pending} disabled={step===4&&!confirmed}>{step===4?t.save:w.next}</NativeButton></NativeActionGroup>
+  <NativeButton type="submit" variant="primary" busy={busy} busyLabel={labels.pending} disabled={!classSelectionValid||step===1&&(!confirmed||!linksValid)}>{step===1?t.save:w.next}</NativeButton></NativeActionGroup>
   </form></>}
  </section>;
 }

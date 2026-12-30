@@ -57,6 +57,9 @@ export const createdFamilySchema = z.object({
   familyId: z.uuid().optional(),
   guardianIds: z.array(z.uuid()).min(1),
   children: z.array(studentSchema).min(1),
+  registrationResults:z.array(z.object({studentId:z.uuid(),profile:z.enum(["created","existing"]),approvedLinks:z.int().nonnegative(),pendingLinks:z.int().nonnegative(),
+    placement:z.object({classId:z.uuid(),code:z.string(),nameAr:z.string(),nameDe:z.string(),effectiveFrom:z.iso.date(),effectiveUntil:z.iso.date()}).nullable(),
+    payer:z.enum(["designated","not_designated_in_registration"]),fees:z.literal("not_issued"),invitation:z.literal("not_sent")})).max(25).optional(),
 });
 
 export const childLinkSchema = z.object({

@@ -751,6 +751,13 @@ test("W29 cashbook month survives payment history and exact receipt Back without
     await expect(page).toHaveURL(url=>!url.searchParams.has("view")&&url.searchParams.get("month")===clock.month);
     await tabs.getByRole("link",{name:"Kasse",exact:true}).click();
     await expect(period).toHaveValue(clock.month);
+    await page.getByRole("link",{name:"Offene Zahlungszuordnungen",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("state")==="needs_matching"&&url.searchParams.get("month")===clock.month);
+    await tabs.getByRole("link",{name:"Kasse",exact:true}).click();
+    await expect(period).toHaveValue(clock.month);
+    await page.getByLabel("Konto",{exact:true}).selectOption("bank");
+    await expect(page.getByText("Der Bankkontostand wird hier nicht geführt. Die Liste zeigt nur erfasste Bankbuchungen.",{exact:true})).toBeVisible();
+    await page.getByLabel("Konto",{exact:true}).selectOption("");
     const receiptUrl=`/de/school/more/receipts?receipt=${exact.receiptId}&returnCashbook=1&month=${clock.month}`;
     const source=page.locator(`a[href="${receiptUrl}"]`);
     await expect(source).toBeVisible();

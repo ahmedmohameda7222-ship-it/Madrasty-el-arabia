@@ -158,6 +158,7 @@ private fun InvoiceIssueForm(
     var issueBusy by remember{mutableStateOf(false)}
     var inlineBusy by remember{mutableStateOf(false)}
     var inlineDirty by remember{mutableStateOf(false)}
+    var payerRepaired by remember{mutableStateOf(false)}
     var editingPupil by remember{mutableStateOf<String?>(null)}
     var nativeIssueError by remember{mutableStateOf<Int?>(null)}
     val receiptFocus=remember{FocusRequester()}
@@ -209,7 +210,7 @@ private fun InvoiceIssueForm(
         InvoiceIssueReview(model,prepared,initial.getString("schoolMonth"),feeSettings,invoice,editingPupil,
             canChange=!issueBusy&&!inlineBusy,accountCurrent=accountCurrent,
             selectPayer={editingPupil=it},onPayerStage={isDirty,isBusy->inlineDirty=isDirty;inlineBusy=isBusy},
-            repaired={editingPupil=null;inlineDirty=false;inlineBusy=false;preview=null;refresh++;touch()})
+            repaired={editingPupil=null;inlineDirty=false;inlineBusy=false;preview=null;refresh++;touch();payerRepaired=true})
         TextButton(enabled=!issueBusy&&editingPupil==null,onClick={preview=null;touch()}){Text(stringResource(R.string.fee_edit))}
         val eligible=prepared.financeRows("rows").any{it.getString("outcome")=="ready"}
         Submit(eligible&&!stale&&editingPupil==null&&!inlineBusy&&invoicePreviewCurrent(prepared),R.string.fee_confirm,success=null,
@@ -219,6 +220,7 @@ private fun InvoiceIssueForm(
         }
         return
     }
+    if(payerRepaired)Text(if(LocalConfiguration.current.locales[0].language=="ar")"تم حفظ مسؤول السداد. أعد معاينة الفاتورة لنفس الفترة قبل إصدارها." else "Zahler gespeichert. Berechne die Vorschau für denselben Zeitraum erneut, bevor du ausstellst.",Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
     FinanceMonthPicker(month,defaultPeriod=firstMonth,enabled=!issueBusy){if(it!=month){month=it;classId=null;dueDate="";touch()}}
     FlowRow {
         FilterChip(!customAmount,{manual=false;customMonthly=false;explicit=true;classId=null;selected=listOfNotNull(initialStudent);touch()},
@@ -260,7 +262,7 @@ private fun InvoiceIssueForm(
         val ready=(!explicit||selected.isNotEmpty())&&(explicit||classId==null||classes.any{it.getString("id")==classId})&&
             (!customAmount||selected.size==1&&manualLines!=null&&validFinanceDate(dueDate))&&
             (dueDate.isEmpty()||(validFinanceDate(dueDate)&&(customAmount||dueDate>="$month-01")))
-        Submit(ready,if(explicit&&!customAmount)R.string.fee_confirm else R.string.fee_preview,success=null,
+        Submit(ready,R.string.fee_preview,success=null,
             onPendingChange={issueBusy=it},failureLabel=R.string.fee_save_failed){
             check(accountCurrent())
             val generation=currentGeneration
@@ -278,8 +280,8 @@ private fun InvoiceIssueForm(
             if(!accountCurrent()||generation!=currentGeneration)return@Submit
             if(!nativeIssuePreviewMatches(calculated,input)){nativeIssueError=R.string.fee_save_failed;return@Submit}
             val claim=NativeIssuePreview(calculated,input,generation)
-            if(!customAmount&&explicit&&calculated.financeRows("rows").singleOrNull()?.getString("outcome")=="ready")commit(claim)
-            else preview=claim
+            payerRepaired=false
+            preview=claim
         }
     }
 }
