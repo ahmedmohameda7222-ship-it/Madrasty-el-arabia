@@ -16,19 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [family-create]
+        group: [teacher-context, profile-groups, child-home-summary]
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'c3e31b1727dd9a2a7800dfe07902ec0d8d872bba'
+          ref: '9bf2330c27e7bb9739089243a6b657db0eb7c485'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "c3e31b1727dd9a2a7800dfe07902ec0d8d872bba"
-          test "$(git rev-parse HEAD^{tree})" = "da3f5778c8337a06aaf93284e49d49657043b244"
+          test "$(git rev-parse HEAD)" = "9bf2330c27e7bb9739089243a6b657db0eb7c485"
+          test "$(git rev-parse HEAD^{tree})" = "493dc0d5ed308051344a555a198ad6000cfb5d48"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,7 +66,7 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={"family-create":["ui-w03-family-create-confirmed-receipt.spec.ts"]};
+              const groups={"teacher-context":["ui-w02-teacher-home-lesson-boundaries.spec.ts"],"profile-groups":["ui-w19-profile-role-groups.spec.ts"],"child-home-summary":["ui-w06-child-home-summary.spec.ts"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
               const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
@@ -79,12 +79,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp43-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp44-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
             qa-artifacts/family
             qa-artifacts/ui-manifests
-            qa-artifacts/w03-family-create
+            qa-artifacts/w06-child-home-summary
+            qa-artifacts/w19-profile-role-groups
+            qa-artifacts/w02-teacher-home
           if-no-files-found: warn
           retention-days: 7
