@@ -1,0 +1,53 @@
+name: Isolated W30 trusted actual media retry CP44 v2
+on:
+  push:
+    branches: [qa/w30-trusted-media-retry-cp44-v2]
+permissions:
+  contents: read
+jobs:
+  media-retry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify exact candidate and QA-only difference
+        run: |
+          test "$(git rev-parse HEAD^)" = 9bf2330c27e7bb9739089243a6b657db0eb7c485
+          test "$(git rev-parse 9bf2330c27e7bb9739089243a6b657db0eb7c485^{tree})" = 493dc0d5ed308051344a555a198ad6000cfb5d48
+          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' .github/workflows/w30-trusted-media-retry-cp44.yml qa/native/run-authenticated.mjs qa/web/ui-w30-media-retry.spec.ts)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.121.0"
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+          bash qa/readiness/install-browser.sh --prepare-only
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+      - run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Verify actual signed upload failure and send retry then recipient playback
+        env:
+          QA_NATIVE_VOICE_BROWSER: ${{ matrix.browser }}
+          QA_W30_TRUSTED_MEDIA_RETRY: '1'
+          QA_V3_CI_VOICE_EVIDENCE: '1'
+        run: node qa/native/run-authenticated.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: w30-trusted-media-retry-${{ matrix.browser }}
+          path: ${{ runner.temp }}/native-reference-voice-https
+          if-no-files-found: warn

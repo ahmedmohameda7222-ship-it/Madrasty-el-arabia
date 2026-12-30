@@ -1475,7 +1475,33 @@ try{
       const playbackAdapter=browser==="webkit"?"ios":profile==="android-web"?"android":"web";
       if(playback)assert.ok(browser==="webkit"?!profile:["android-web","desktop-web"].includes(profile),
         "Signed playback needs one explicit existing Web profile");
-      if(messagePhoto){
+      if(process.env.QA_W30_TRUSTED_MEDIA_RETRY==="1"){
+        assert.ok(!direct&&!playback&&!discard&&!expiry&&!messagePhoto&&!profile,"Distinct trusted W30 browser lane required");
+        const resultFile=join(root,"isolated-w30-media-retry-result.json");
+        const title="W30 actual signed voice PUT and message interruptions preserve exact retry and recipient playback";
+        const selection=createHash("sha256").update(JSON.stringify([JSON.stringify(["",browser,"ui-w30-media-retry.spec.ts",title])])).digest("hex");
+        await run("pnpm",["qa:web","--project="+browser,"--output",output,"ui-w30-media-retry.spec.ts",
+          "--trace=off","--reporter=line,./qa/ci/web-evidence-reporter.mjs","--retries=0","--grep",title+"$"],{
+          ...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca,QA_WEB_RESULT_FILE:resultFile,
+        });
+        checkWebResult(JSON.parse(readFileSync(resultFile,"utf8")),1,selection);
+        const files=readdirSync(output,{recursive:true}).map(String);
+        const content=name=>{
+          const matches=files.filter(path=>path.split(/[\\/]/).at(-1)===name);
+          assert.equal(matches.length,1,"Missing or ambiguous W30 capture: "+name);
+          const path=matches[0],bytes=readFileSync(join(output,path));
+          return {path,bytes,sha256:createHash("sha256").update(bytes).digest("hex")};
+        };
+        const screenshots=["upload-failure.png","send-failure.png","voice-sent.png","recipient-playback.png"].map(name=>{
+          const {path,bytes,sha256}=content(name);
+          assert.ok(bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")));
+          return {path,sha256};
+        });
+        const {path,bytes,sha256}=content("w30-media-retry-witness.json");
+        const manifest=JSON.parse(bytes.toString("utf8"));
+        assert.deepEqual(manifest,{putAttempts:2,actualPuts:1,postAttempts:2,actualPosts:1,finals:["staged","ready"],exactRetry:true,recipientPlayback:true,outsiderDenied:true});
+        writeFileSync(join(output,"evidence.json"),JSON.stringify({candidate:process.env.GITHUB_SHA,baseCandidate:"9bf2330c27e7bb9739089243a6b657db0eb7c485",engine:browser,variant:"w30-media-retry",selected:1,passed:1,selectionDigest:selection,screenshots,manifest:{path,sha256}}));
+      }else if(messagePhoto){
         const resultFile=join(root,"isolated-message-photo-result.json");
         await run("pnpm",["qa:web","--project="+browser,"--output",output,"ui-message-long-url-media.spec.ts",
           "--trace=off","--reporter=line,./qa/ci/web-evidence-reporter.mjs","--retries=0"],{
