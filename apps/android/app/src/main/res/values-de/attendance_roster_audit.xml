@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attendance_roster_search">Name oder Schülernummer suchen</string>
+    <string name="attendance_all_rows">Alle</string>
+    <string name="attendance_absent_rows">Abwesend</string>
+    <string name="attendance_shown_rows">Angezeigte Schüler: %1$s / %2$s</string>
+    <string name="attendance_no_match">Keine passenden Schüler gefunden.</string>
+    <string name="attendance_filter_scope">Speichern, Sammelerfassung und Freigabe betreffen die gesamte Liste, nicht nur die Suchergebnisse.</string>
+    <string name="attendance_affected_count">Betroffene Schüler: %1$d</string>
+</resources>

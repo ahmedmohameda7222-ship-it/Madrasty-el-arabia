@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="family_optional_phone">Telefon (optional)</string>
+    <string name="family_optional_birth">Geburtsdatum (optional)</string>
+    <string name="family_optional_address">Notfalladresse (optional)</string>
+</resources>

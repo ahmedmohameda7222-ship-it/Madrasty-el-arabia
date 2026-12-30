@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attendance_roster_search">ابحث بالاسم أو رقم الطالب</string>
+    <string name="attendance_all_rows">الكل</string>
+    <string name="attendance_absent_rows">غائب</string>
+    <string name="attendance_shown_rows">الطلاب المعروضون: %1$s / %2$s</string>
+    <string name="attendance_no_match">لا توجد نتائج تطابق البحث.</string>
+    <string name="attendance_filter_scope">الحفظ والتسجيل الجماعي والاعتماد يشملون الكشف كله، وليس نتائج البحث فقط.</string>
+    <string name="attendance_affected_count">عدد الطلاب المعنيين: %1$d</string>
+</resources>

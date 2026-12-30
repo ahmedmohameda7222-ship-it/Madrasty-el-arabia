@@ -563,29 +563,40 @@ private fun NativeScopedDirectory(model:IdentityViewModel,mode:NativeDirectoryMo
 
 @Composable
 internal fun RecordPicker(model: IdentityViewModel, mode: String, ungrouped:Boolean=false,exclude:Set<String> = emptySet(), select: (JSONObject) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf("") }
-    var status by rememberSaveable { mutableStateOf("") }
-    var classId by rememberSaveable { mutableStateOf("") }
-    var classes by remember { mutableStateOf(emptyList<JSONObject>()) }
+    val actor=model.session?.actor?:return
+    var query by rememberSaveable(actor,mode,ungrouped) { mutableStateOf("") }
+    var filter by rememberSaveable(actor,mode,ungrouped) { mutableStateOf("") }
+    var status by rememberSaveable(actor,mode,ungrouped) { mutableStateOf("") }
+    var classId by rememberSaveable(actor,mode,ungrouped) { mutableStateOf("") }
+    var classRetry by remember(actor,mode){mutableStateOf(0)}
+    var classes by remember(actor,mode){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading(SkeletonShape.List))}
     val language=LocalConfiguration.current.locales[0].language
-    LaunchedEffect(mode){if(mode=="students")classes=try{model.records("/school/classes?limit=100")}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}}
-    var generation by remember { mutableStateOf(0) }
-    var after by remember { mutableStateOf<String?>(null) }
-    var currentRows by remember { mutableStateOf(emptyList<JSONObject>()) }
-    var state by remember { mutableStateOf<Picker>(AsyncState.InitialLoading()) }
-    LaunchedEffect(query){delay(250);if(filter!=query.trim()){filter=query.trim();after=null;currentRows=emptyList();generation++}}
-    LaunchedEffect(status,classId){after=null;currentRows=emptyList();generation++}
-    LaunchedEffect(generation) {
-        state = AsyncState.InitialLoading()
+    LaunchedEffect(actor,mode,classRetry){if(mode=="students"){
+        classes=AsyncState.InitialLoading(SkeletonShape.List)
+        classes=try{AsyncState.Ready(model.records("/school/classes?limit=100"))}catch(e:CancellationException){throw e}
+        catch(e:HttpFailure){if(e.status in listOf(401,403,404))AsyncState.Forbidden()else AsyncState.Error(retry={classRetry++})}
+        catch(_:Exception){AsyncState.Error(retry={classRetry++})}
+    }}
+    var generation by remember(actor,mode,ungrouped) { mutableStateOf(0) }
+    var after by remember(actor,mode,ungrouped) { mutableStateOf<String?>(null) }
+    var currentRows by remember(actor,mode,ungrouped) { mutableStateOf(emptyList<JSONObject>()) }
+    var state by remember(actor,mode,ungrouped) { mutableStateOf<Picker>(AsyncState.InitialLoading()) }
+    var confirmedScope by remember(actor,mode,ungrouped){mutableStateOf<Triple<String,String,String>?>(null)}
+    LaunchedEffect(actor,mode,ungrouped,query){delay(250);if(filter!=query.trim()){filter=query.trim();after=null;currentRows=emptyList();generation++}}
+    LaunchedEffect(actor,mode,ungrouped,status,classId){after=null;currentRows=emptyList();generation++}
+    LaunchedEffect(actor,mode,ungrouped,generation) {
+        val requestScope=Triple(filter,status,classId)
+        state = AsyncState.InitialLoading(SkeletonShape.Directory)
         state = try {
             val cursor = after?.let { "&cursor=${Uri.encode(it)}" }.orEmpty()
             val page = listPage(model, "/school/$mode?query=${Uri.encode(filter)}&sort=name${if(ungrouped) "&ungrouped=true" else ""}${if(mode=="students"&&status.isNotEmpty())"&state=$status" else ""}${if(mode=="students"&&classId.isNotEmpty())"&classId=$classId" else ""}$cursor")
+            if(model.session?.actor!=actor||requestScope!=Triple(filter,status,classId))return@LaunchedEffect
             currentRows = if (after == null) page.data else currentRows + page.data
+            confirmedScope=requestScope
             AsyncState.Ready(page.copy(data = currentRows))
         } catch (error: CancellationException) { throw error }
         catch (error: HttpFailure) {
-            if (error.status in listOf(401, 403)) AsyncState.Forbidden()
+            if (error.status in listOf(401, 403, 404)) AsyncState.Forbidden()
             else AsyncState.Error(retry = { generation++ })
         } catch (_: Exception) { AsyncState.Error(retry = { generation++ }) }
     }
@@ -595,19 +606,26 @@ internal fun RecordPicker(model: IdentityViewModel, mode: String, ungrouped:Bool
     }
     if(mode=="students"){
         FamilyChoice(fm("Status","الحالة"),status,listOf("" to fm("Alle","الكل"),"active" to fm("Aktiv","نشط"),"inactive" to fm("Inaktiv","غير نشط"))){status=it}
-        FamilyChoice(fm("Klasse","الفصل"),classId,listOf("" to fm("Alle","الكل"),"none" to fm("Ohne Klasse","بدون فصل"))+classes.map{it.getString("id") to classLabel(it,language)}){classId=it}
+        AsyncSurface(classes,SkeletonShape.List){classRows->
+            val known=classRows.map{it.getString("id") to classLabel(it,language)}
+            val retained=if(classId.isNotBlank()&&classId!="none"&&known.none{it.first==classId})listOf(classId to fm("Ausgewählte Klasse","الفصل المختار"))else emptyList()
+            FamilyChoice(fm("Klasse","الفصل"),classId,listOf("" to fm("Alle","الكل"),"none" to fm("Ohne Klasse","بدون فصل"))+retained+known){classId=it}
+        }
     }
-    AsyncSurface(state,SkeletonShape.Directory) { page ->
-        if (page.data.isEmpty()) Text(stringResource(if (filter.isEmpty()) R.string.empty else R.string.filtered_empty))
-        page.data.filter{it.getString("id") !in exclude}.forEach { row ->
-            ListItem(modifier=Modifier.fillMaxWidth().clickable{select(row)},headlineContent={Text(isolate(row.getString("displayName")))},supportingContent={
+    val appliedScope=Triple(filter,status,classId)
+    val loadingQuery=query.trim()!=filter||(state is AsyncState.Ready&&confirmedScope!=appliedScope)
+    AsyncSurface(if(loadingQuery)AsyncState.InitialLoading(SkeletonShape.Directory) else state,SkeletonShape.Directory) { page ->
+        val candidates=page.data.filter{it.getString("id") !in exclude}
+        if(candidates.isEmpty()&&page.nextCursor==null)Text(stringResource(if(filter.isEmpty()&&status.isEmpty()&&classId.isEmpty()&&exclude.isEmpty())R.string.empty else R.string.filtered_empty))
+        candidates.forEach { row ->
+            ListItem(modifier=Modifier.fillMaxWidth().clickable(enabled=state is AsyncState.Ready&&!loadingQuery){if(model.session?.actor==actor&&confirmedScope==Triple(filter,status,classId)&&query.trim()==filter)select(row)},headlineContent={Text(isolate(row.getString("displayName")))},supportingContent={
                 if(row.has("studentNumber"))Text(row.getString("studentNumber")+" · "+(row.optJSONObject("currentClass")?.let{classLabel(it,LocalConfiguration.current.locales[0].language)}?:fm("Ohne Klasse","بدون فصل")))
                 else if(row.has("childCount"))Text(fm("Kinder: ","الأطفال: ")+row.optInt("childCount")+" · "+fm("Sorgeberechtigte: ","أولياء الأمور: ")+row.optInt("guardianCount"))
                 else Text(if(row.optBoolean("linkedAccount"))fm("Konto verbunden","حساب مرتبط")else fm("Kein Konto","بدون حساب"))
             })
             HorizontalDivider()
         }
-        page.nextCursor?.let { cursor -> TextButton(onClick = { after = cursor; generation++ }) {
+        page.nextCursor?.let { cursor -> TextButton(enabled=state is AsyncState.Ready&&!loadingQuery,onClick = { after = cursor; generation++ }) {
             Text(stringResource(R.string.staff_more))
         } }
     }

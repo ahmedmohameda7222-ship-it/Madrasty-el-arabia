@@ -1,7 +1,7 @@
 "use client";
 
 import { AsyncRegion } from "@/ui/AsyncSurface";
-import { NativeActionGroup, NativeButton, NativeScopeSelect } from "../../ui/NativeControls";
+import { NativeActionGroup, NativeButton, NativeScopeSelect, NativeSearchField } from "../../ui/NativeControls";
 import {ActiveTask} from "@/ui/ScreenMode";
 import {NativeOverlay} from "@/ui/NativeOverlays";
 import {SchoolLink} from "@/ui/SchoolLink";
@@ -25,6 +25,7 @@ import { sheetSlot } from "./draft-store";
 import { useAttendanceDrafts } from "./useAttendanceDrafts";
 import {readDailyAttendanceContext,writeDailyAttendanceContext,type DailyAttendanceContext} from "./daily-context";
 import {soleAttendanceClass} from "./sole-class";
+import styles from "./DailyRoster.module.css";
 
 const words={
   ar:{title:"الحضور اليومي",date:"يوم الحضور",apply:"اعرض اليوم",select:"اختر الفصل",pending:"كشوف بانتظار الاعتماد",
@@ -35,6 +36,7 @@ const words={
     approve:"اعتماد الحضور",confirmApproval:"اعتماد الكشف النهائي",locked:"الحالة مقفولة بسبب عذر الأسرة.",
     arrival:"حضور فعلي مؤكد",stale:"تغيّرت الحالة على الخادم.",outside:"الطالب خرج من كشف الفصل لليوم ده.",
     useServer:"استخدم الحالة المحفوظة",reapply:"احتفظ بتعديلي بالمراجعة الجديدة",tally:"كشف الحضور",refresh:"تحديث الكشف",
+    rosterSearch:"ابحث بالاسم أو رقم الطالب",allRows:"الكل",absentRows:"غائب",noMatch:"لا توجد نتائج تطابق البحث.",shownRows:"الطلاب المعروضون",allRosterScope:"الحفظ والتسجيل الجماعي والاعتماد يشملون الكشف كله، وليس نتائج البحث فقط.",
     conflicts:"بعض الحالات تحتاج مراجعة.",lockedCount:"صفوف مقفولة لم تتغيّر",more:"عرض المزيد",offline:"مسودات الحضور على الجهاز",
     pendingSend:"المسودة محفوظة على الجهاز وبانتظار المزامنة.",closedDraft:"الكشف مقفول. أي تعديلات غير مُرسلة لن تُحفظ لدى المدرسة."},
   de:{title:"Tägliche Anwesenheit",date:"Anwesenheitstag",apply:"Tag anzeigen",select:"Klasse auswählen",pending:"Listen zur Freigabe",
@@ -45,6 +47,7 @@ const words={
     approve:"Anwesenheit freigeben",confirmApproval:"Endgültige Anwesenheit bestätigen",locked:"Der Status ist durch eine Entschuldigung gesperrt.",
     arrival:"Ankunft bestätigt",stale:"Der gespeicherte Status hat sich geändert.",outside:"Das Kind gehört für diesen Tag nicht mehr zur Liste.",
     useServer:"Gespeicherten Status übernehmen",reapply:"Eigene Auswahl mit der neuen Version übernehmen",tally:"Anwesenheitsliste",refresh:"Liste aktualisieren",
+    rosterSearch:"Name oder Schülernummer suchen",allRows:"Alle",absentRows:"Abwesend",noMatch:"Keine passenden Schüler gefunden.",shownRows:"Angezeigte Schüler",allRosterScope:"Speichern, Sammelerfassung und Freigabe betreffen die gesamte Liste, nicht nur die Suchergebnisse.",
     conflicts:"Einige Einträge müssen geprüft werden.",lockedCount:"Gesperrte Einträge blieben unverändert",more:"Weitere anzeigen",offline:"Anwesenheitsentwürfe auf dem Gerät",
     pendingSend:"Der Entwurf wurde auf dem Gerät gespeichert und wartet auf Abgleich.",closedDraft:"Die Liste ist geschlossen. Ungesendete Änderungen werden nicht bei der Schule gespeichert."},
 } as const;
@@ -296,6 +299,8 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
   const privateDraft=useAttendanceDrafts(actor,locale,sheetSlot(classId,day));
   const {drafts,setDrafts}=privateDraft;
   const [connection,setConnection]=useState(0);
+  const [rosterSearch,setRosterSearch]=useState("");
+  const [rosterFilter,setRosterFilter]=useState<"all"|"unmarked"|"absent">("all");
   const lastSync=useRef<string | undefined>(undefined);
   const [patches,setPatches]=useState<Record<string,AttendanceRow>>({});
   const [issues,setIssues]=useState<Conflict[]>([]);
@@ -423,6 +428,15 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
     const editable=authoritative&&value.state==="open"&&value.teachingDay&&value.canMark;
     const rowsById=new Map(value.rows.map((row)=>[row.id,row]));
     const remaining=Object.keys(drafts).filter((id)=>!rowsById.has(id));
+    const search=rosterSearch.trim().toLocaleLowerCase(locale);
+    const visibleRows=value.rows.filter(row=>{
+      const local=drafts[row.id];
+      const status=local?local.status:row.status;
+      // Conflicting records must stay visible even when filtering.
+      if((local&&local.revision!==row.revision)||issues.some(issue=>issue.rowId===row.id))return true;
+      const matches=!search||[row.displayName,row.studentNumber].some(part=>part.toLocaleLowerCase(locale).includes(search));
+      return matches&&(rosterFilter==="all"||(rosterFilter==="unmarked"?status===null:status==="absent_excused"||status==="absent_unexcused"));
+    });
     const bulk=value.rows.filter((row)=>row.status===null&&!drafts[row.id]&&!row.confirmedArrivalAt);
     const edits=Object.entries(drafts).map(([rowId,edit])=>({rowId,...edit}));
     const id=value.id;
@@ -452,13 +466,19 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
         {!editable&&edits.length>0&&<p role="status">{text.closedDraft}</p>}
         {value.approvedAt&&<bdi>{new Date(value.approvedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi>}
         {value.state==="open"&&!editable&&!value.canApprove&&value.teachingDay&&<p>{text.readonly}</p>}
-        <ul className="group-list" aria-label={text.tally}>
-          {Object.entries(value.counts).map(([status,count])=><li key={status} className="group-row">
+        <ul className={styles.tally} aria-label={text.tally}>
+          {Object.entries(value.counts).map(([status,count])=><li key={status} className={styles.metric}>
             <span>{text[status as keyof typeof value.counts]}</span><bdi className="confirmed-number">{new Intl.NumberFormat(locale).format(count)}</bdi>
           </li>)}
         </ul>
+        <NativeSearchField locale={locale} label={text.rosterSearch} maxLength={100} value={rosterSearch} onValueChange={setRosterSearch} clear={()=>setRosterSearch("")} disabled={pending||!!confirm}/>
+        <div className={styles.filters} aria-label={text.tally} role="group">
+          {(["all","unmarked","absent"] as const).map(filter=><NativeButton key={filter} aria-pressed={rosterFilter===filter} disabled={pending||!!confirm} onClick={()=>setRosterFilter(filter)}>{filter==="all"?text.allRows:filter==="unmarked"?text.unmarked:text.absentRows}</NativeButton>)}
+        </div>
+        <p className={styles.summary} role="status">{text.shownRows}: {new Intl.NumberFormat(locale).format(visibleRows.length)} / {new Intl.NumberFormat(locale).format(value.rows.length)}</p>
+        {visibleRows.length===0&&<p>{text.noMatch}</p>}
         <ul className="group-list attendance-roster">
-          {value.rows.map((row)=>{
+          {visibleRows.map((row)=>{
             const local=drafts[row.id];
             const race=issues.find((entry)=>entry.rowId===row.id);
             const conflict=(local&&local.revision!==row.revision)||Boolean(race);
@@ -495,6 +515,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
             <NativeButton disabled={pending} onClick={()=>discard(id)}>{text.useServer}</NativeButton>
           </li>)}
         </ul>
+        {(editable||value.canApprove)&&(rosterSearch.trim()||rosterFilter!=="all")&&<p className={styles.summary}>{text.allRosterScope}</p>}
         {editable&&<div className="header-actions attendance-save-actions">
           <NativeButton variant={persona==="teacher"&&approvalReady?"secondary":"primary"} busy={operation==="save"} busyLabel={dictionary(locale).pending} disabled={pending||!edits.length} onClick={()=>void action(async()=>{
             const result=await privateDraft.send(value);
@@ -512,7 +533,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
         </div>}
         {confirm&&<fieldset className="attendance-inplace-confirm" disabled={pending}>
           <legend>{confirm.kind==="approve"?text.confirmApproval:text.confirmAll}</legend>
-          <p role="status">{reviewValid?`${new Intl.NumberFormat(locale).format(confirm.rows.length)} · ${text.tally}`:text.stale}</p>
+          <p role="status">{reviewValid?`${new Intl.NumberFormat(locale).format(confirm.rows.length)} · ${text.tally}. ${text.allRosterScope}`:text.stale}</p>
           <NativeActionGroup>
             <NativeButton autoFocus onClick={cancelConfirm}>{dictionary(locale).close}</NativeButton>
             <NativeButton variant="primary" busy={operation==="approve"||operation==="other"} busyLabel={dictionary(locale).pending}

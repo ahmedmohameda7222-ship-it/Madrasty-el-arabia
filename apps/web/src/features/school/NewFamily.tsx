@@ -240,10 +240,13 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
     {adult.existingId?<p className="family-hint"><bdi>{adult.name}</bdi> · {w.existingHint}</p>:<>
      <label>{t.name}<input dir="auto" name={"guardian"+(i+1)+"Name"} value={adult.name} required maxLength={200} onChange={e=>updateAdult(adult.key,{name:e.target.value})}/></label>
      <label>{w.emailOptional}<input name={"guardian"+(i+1)+"Email"} type="email" dir="ltr" value={adult.email} onChange={e=>updateAdult(adult.key,{email:e.target.value})}/></label>
-     <label>{t.phone}<input type="tel" dir="ltr" value={adult.phone} maxLength={48} onChange={e=>updateAdult(adult.key,{phone:e.target.value})}/></label>
+     <label>{t.phone} {locale==="ar"?"(اختياري)":"(optional)"}<input type="tel" dir="ltr" value={adult.phone} maxLength={48} onChange={e=>updateAdult(adult.key,{phone:e.target.value})}/></label>
+     <details className="auth-form" onInvalid={event=>{event.currentTarget.open=true;}}>
+      <summary>{locale==="ar"?"بيانات إضافية (اختياري)":"Weitere Angaben (optional)"}</summary>
      <label>{w.birth}<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} value={adult.birthDate} onChange={e=>updateAdult(adult.key,{birthDate:e.target.value})}/></label>
      <label>{w.address}<textarea value={adult.address} maxLength={500} onChange={e=>updateAdult(adult.key,{address:e.target.value})}/></label>
      <label>{t.language}<select value={adult.language} onChange={e=>updateAdult(adult.key,{language:e.target.value as Locale})}><option value="ar">العربية</option><option value="de">Deutsch</option></select></label>
+     </details>
     </>}
     {adults.length>1&&<button type="button" className="plain-button" onClick={event=>protectFields(event.currentTarget,adultValues(adult),()=>{setPicker(undefined);removeAdult(adult.key);stageHeading.current?.focus();})}>{w.remove} · {w.adult} {i+1}</button>}
    </fieldset>)}
@@ -261,8 +264,8 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
       {pickerPanel("student",child.key,children.flatMap(c=>c.existingId?[c.existingId]:[]))}
       {child.existingId?<p className="family-hint"><bdi>{child.name}</bdi> · {w.existingHint}</p>:<>
         <label>{t.name}<input dir="auto" value={child.name} required maxLength={200} onChange={e=>updateChild(child.key,{name:e.target.value})}/></label>
-        <label>{w.birth}<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} value={child.birthDate} onChange={e=>updateChild(child.key,{birthDate:e.target.value})}/></label>
         <ClassPicker locale={locale} classes={school.classes} disabled={!school.yearId||school.readingClasses||!!school.classError} value={child.classId} onChange={v=>updateChild(child.key,{classId:v})}/>
+        <label>{w.birth}<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} value={child.birthDate} onChange={e=>updateChild(child.key,{birthDate:e.target.value})}/></label>
       </>}
       {children.length>1&&<button type="button" className="plain-button" onClick={event=>protectFields(event.currentTarget,childValues(child),()=>{
         setPicker(undefined);setChildren(rows=>rows.filter(c=>c.key!==child.key));stageHeading.current?.focus();

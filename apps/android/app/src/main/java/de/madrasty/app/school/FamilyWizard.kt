@@ -215,11 +215,11 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                     Field(R.string.family_name,a.name,editable=a.existing==null&&interactive){adult(i,a.copy(name=it.take(200)))}
                     if(a.existing==null){
                         WizardContact(R.string.guardian_email,a.email,KeyboardType.Email,interactive){adult(i,a.copy(email=it.take(254)))}
-                        WizardContact(R.string.guardian_phone,a.phone,KeyboardType.Phone,interactive){adult(i,a.copy(phone=it.take(48)))}
-                        PolishDateField(R.string.profile_birth,a.birth,allowedDate={it in earliest..latest},
+                        WizardContact(R.string.family_optional_phone,a.phone,KeyboardType.Phone,interactive){adult(i,a.copy(phone=it.take(48)))}
+                        PolishDateField(R.string.family_optional_birth,a.birth,allowedDate={it in earliest..latest},
                             modifier=Modifier.focusRequester(dateFocus),enabled=interactive,adaptiveDialog=true,restoreFocus=dateFocus,
                             onChange={adult(i,a.copy(birth=it))})
-                        Field(R.string.profile_address,a.address,editable=interactive){adult(i,a.copy(address=it.take(500)))}
+                        Field(R.string.family_optional_address,a.address,editable=interactive){adult(i,a.copy(address=it.take(500)))}
                         FamilyChoice(fm("Sprache","اللغة"),a.language,listOf("de" to "Deutsch","ar" to "العربية"),enabled=interactive){adult(i,a.copy(language=it))}
                     }else SchoolButton(fm("Neue Person eingeben","إدخال شخص جديد"),enabled=interactive,onClick={
                         gate.requestLocal(opener,true){adult(i,Adult(language=locale))}
@@ -261,12 +261,12 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                     }
                     Field(R.string.family_name,c.name,editable=c.existing==null&&interactive){child(i,c.copy(name=it.take(200)))}
                     if(c.existing==null){
-                        PolishDateField(R.string.profile_birth,c.birth,allowedDate={it in earliest..latest},
-                            modifier=Modifier.focusRequester(dateFocus),enabled=interactive,adaptiveDialog=true,restoreFocus=dateFocus,
-                            onChange={child(i,c.copy(birth=it))})
                         NativeStudentScope(fm("Klasse","الفصل"),listOf(ScopeOption("",fm("Ohne Klasse","بدون فصل")))+
                             availableClasses.map{ScopeOption(it.getString("id"),classLabel(it,locale))},c.classroom,
                             enabled=interactive&&classes is AsyncState.Ready){child(i,c.copy(classroom=it))}
+                        PolishDateField(R.string.family_optional_birth,c.birth,allowedDate={it in earliest..latest},
+                            modifier=Modifier.focusRequester(dateFocus),enabled=interactive,adaptiveDialog=true,restoreFocus=dateFocus,
+                            onChange={child(i,c.copy(birth=it))})
                     }else SchoolButton(fm("Neues Kind eingeben","إدخال طفل جديد"),enabled=interactive,onClick={
                         gate.requestLocal(opener,true){child(i,Child())}
                     })

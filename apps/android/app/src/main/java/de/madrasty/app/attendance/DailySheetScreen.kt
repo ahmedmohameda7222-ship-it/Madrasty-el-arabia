@@ -21,6 +21,7 @@ import androidx.compose.ui.window.DialogProperties
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
+import de.madrasty.app.ui.SchoolSearchField
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -264,6 +265,8 @@ private fun ActiveSheet(
     val local=remember(slot){AttendanceDraftController(model,slot)}
     val coroutine=rememberCoroutineScope()
     val drafts=local.drafts
+    var rosterSearch by remember(path){mutableStateOf("")}
+    var rosterFilter by remember(path){mutableStateOf("all")}
     LaunchedEffect(slot){local.load()}
     var conflicts by remember { mutableStateOf(emptyMap<String,String>()) }
     var feedback by remember { mutableStateOf<AttendanceFeedback?>(null) }
@@ -460,7 +463,23 @@ private fun ActiveSheet(
                 } else marks.forEach { (status,label) -> Text("${stringResource(label)} · ${counts[status]?:0}") }
                 val bulk=rows.filter { it.status()==null&&it.getString("id") !in drafts&&it.isNull("confirmedArrivalAt") }
                 val missing=drafts.keys-rows.map{it.getString("id")}.toSet()
-                rows.forEach { row ->
+                val search=rosterSearch.trim()
+                val visibleRows=rows.filter{row->
+                    val rowId=row.getString("id")
+                    val localDraft=drafts[rowId]
+                    val status=if(localDraft==null)row.status() else localDraft.status
+                    if(rowId in conflicts||localDraft!=null&&localDraft.revision!=row.getInt("revision"))true
+                    else (search.isEmpty()||row.getString("displayName").contains(search,ignoreCase=true)||row.getString("studentNumber").contains(search,ignoreCase=true))&&
+                        (rosterFilter=="all"||(rosterFilter=="unmarked"&&status==null)||(rosterFilter=="absent"&&status in setOf("absent_excused","absent_unexcused")))
+                }
+                SchoolSearchField(R.string.attendance_roster_search,rosterSearch,{rosterSearch=it.take(100)},enabled=!busy&&confirmation==null)
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    for((filter,label) in listOf("all" to R.string.attendance_all_rows,"unmarked" to R.string.attendance_unmarked,"absent" to R.string.attendance_absent_rows))
+                        FilterChip(selected=rosterFilter==filter,onClick={rosterFilter=filter},enabled=!busy&&confirmation==null,label={Text(stringResource(label))})
+                }
+                Text(stringResource(R.string.attendance_shown_rows,number.format(visibleRows.size),number.format(rows.size)),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                if(visibleRows.isEmpty())Text(stringResource(R.string.attendance_no_match))
+                visibleRows.forEach { row ->
                     val rowId=row.getString("id")
                     key(rowId) {
                         val draft=drafts[rowId]
@@ -505,6 +524,7 @@ private fun ActiveSheet(
                     Text(stringResource(R.string.attendance_outside))
                     TextButton(enabled=authoritative&&!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
                 }
+                if((editable||canApprove)&&(rosterSearch.isNotBlank()||rosterFilter!="all"))Text(stringResource(R.string.attendance_filter_scope),style=MaterialTheme.typography.bodySmall)
                 if(editable){
                     if (viewportHeader == null) saveAction(value)
                     TextButton(enabled=authoritative&&!busy&&bulk.isNotEmpty(),modifier=Modifier.focusRequester(bulkOpener).onFocusChanged{bulkFocused=it.isFocused},onClick={reviewFocused=bulkFocused;confirmation=Confirmation(false,id,reviewedRows(bulk))}) {
@@ -521,6 +541,7 @@ private fun ActiveSheet(
                     AttendanceConfirmationDialog(
                         approval=request.approval,
                         busy=busy,
+                        affectedCount=request.rows.length(),
                         canConfirm=reviewReady,
                         onDismiss=::closeReview,
                         onConfirm={coroutine.launch {
@@ -582,6 +603,7 @@ internal fun AttendanceConfirmationDialog(
     onDismiss:()->Unit,
     onConfirm:()->Unit,
     canConfirm:Boolean=true,
+    affectedCount:Int?=null,
 ){
     val label=stringResource(if(approval)R.string.attendance_confirm_approval else R.string.attendance_confirm_bulk)
     val cancel=stringResource(R.string.cancel)
@@ -589,7 +611,10 @@ internal fun AttendanceConfirmationDialog(
         onDismissRequest={if(!busy)onDismiss()},
         properties=DialogProperties(dismissOnBackPress=!busy,dismissOnClickOutside=!busy),
         title={Text(label)},
-        text=if(!canConfirm&&!busy) {{Text(stringResource(R.string.conflict))}} else null,
+        text=if(!canConfirm&&!busy) {{Text(stringResource(R.string.conflict))}} else if(affectedCount!=null) {{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(stringResource(R.string.attendance_affected_count,affectedCount))
+            Text(stringResource(R.string.attendance_filter_scope))
+        }}} else null,
         confirmButton={SchoolButton(label,onClick=onConfirm,variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true,enabled=canConfirm)},
         dismissButton={TextButton(enabled=!busy,onClick=onDismiss){Text(cancel)}},
     )
