@@ -16,19 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [payment-hard-refresh, payment-mounted]
+        group: [payment-hard-refresh, payment-mounted, invitation, evaluation, lesson-summary, transfer-seats]
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'd0fb5a56e1c0b5ec5682681e6c5d7694ced10c5b'
+          ref: '1ed6fe57e4608531918e19674e671cf3145bd597'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "d0fb5a56e1c0b5ec5682681e6c5d7694ced10c5b"
-          test "$(git rev-parse HEAD^{tree})" = "0c6658c37a82b869f4862adcf0f77df5f47b5faf"
+          test "$(git rev-parse HEAD)" = "1ed6fe57e4608531918e19674e671cf3145bd597"
+          test "$(git rev-parse HEAD^{tree})" = "bc21481860dae0cc0b66469cfdfb06d83ae78263"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,7 +66,7 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={"payment-hard-refresh":["ui-w05-payment-hard-refresh-recovery.spec.ts"],"payment-mounted":["ui-home-payment-lost-response.spec.ts"]};
+              const groups={"payment-hard-refresh":["ui-w05-payment-hard-refresh-recovery.spec.ts"],"payment-mounted":["ui-home-payment-lost-response.spec.ts"],invitation:["ui-w31-invitation-guide.spec.ts"],evaluation:["ui-teacher-academic-polish.spec.ts","--grep","Teacher homework and evaluation"],"lesson-summary":["ui-w11-lesson-summary-family.spec.ts"],"transfer-seats":["ui-w14-transfer-date-capacity.spec.ts"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
               const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp34-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp36-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
