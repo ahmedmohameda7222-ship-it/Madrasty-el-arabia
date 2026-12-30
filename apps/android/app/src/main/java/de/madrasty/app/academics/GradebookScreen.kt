@@ -380,6 +380,10 @@ private fun GradeRoster(
     var problems by remember{mutableStateOf(emptyMap<String,Int>())}
     var count by remember{mutableStateOf<Pair<Int,Int>?>(null)}
     var advanceStudent by remember(actor,id){mutableStateOf<String?>(null)}
+    var nativeGradeFilter by remember(actor,id){mutableStateOf("all")}
+    val pendingCount=rows.count{it.has("score")&&it.isNull("score")}
+    val gradedCount=rows.count{it.has("score")&&!it.isNull("score")}
+
     // A next target is queued only after a successful validated receipt. The
     // updated roster must still authorize it and have no imported bulk draft.
     LaunchedEffect(advanceStudent,nativeGradeRosterCurrent,history.state){
@@ -399,10 +403,25 @@ private fun GradeRoster(
             TextButton(enabled=current,onClick = openHomework) { Text(stringResource(R.string.gradebook_homework)) }
             TextButton(onClick={updated++;count=null}){Text(stringResource(R.string.curriculum_refresh))}
             count?.let{GradedCount(language,it.first,it.second)}
+            if(nativeGradeRosterCurrent&&exit.activeEditor==null){
+                Text(stringResource(R.string.gradebook_loaded_score_context))
+                val counts=listOf(Triple("all",R.string.gradebook_filter_all,rows.size),Triple("pending",R.string.gradebook_filter_pending,pendingCount),Triple("graded",R.string.gradebook_filter_graded,gradedCount))
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    counts.forEach{(kind,label,count)->FilterChip(nativeGradeFilter==kind,enabled=exit.pending.isEmpty(),onClick={nativeGradeFilter=kind},label={Text(stringResource(label)+" · "+NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(count))})}
+                }
+                if(nativeGradeFilter!="all"&&drafts.isNotEmpty())Text(stringResource(R.string.gradebook_filter_drafts_visible))
+            }
             SkeletonRegion(SkeletonShape.Roster) {
                 AsyncSurface(history.state,SkeletonShape.Records){page->
                     if(page.data.isEmpty()&&nativeGradeRosterCurrent)AsyncSurface<Nothing>(AsyncState.Empty()){}
-                    page.data.forEach{row->
+                    val visibleRows=page.data.filter{row->
+                        val student=row.getString("studentId")
+                        nativeGradeFilter=="all"||student in drafts||advanceStudent==student||exit.activeEditor=="$path/$student"||
+                            (nativeGradeFilter=="pending"&&row.has("score")&&row.isNull("score"))||
+                            (nativeGradeFilter=="graded"&&row.has("score")&&!row.isNull("score"))
+                    }
+                    if(visibleRows.isEmpty()&&page.data.isNotEmpty())Text(stringResource(R.string.gradebook_filter_no_match),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                    visibleRows.forEach{row->
                         val student=row.getString("studentId")
                         key(student){
                             val draft=drafts[student]
@@ -433,7 +452,7 @@ private fun GradeRoster(
                             }?.getString("studentId")
                             GradeIndividually(model,"$path/$student",row,language,exit,canWrite,requestExit,{updated++},
                                 nextStudent=nextStudent,autoOpen=advanceStudent==student&&nativeGradeRosterCurrent,
-                                consumed={advanceStudent=null}){next->choose(student,null);advanceStudent=next;updated++}
+                                consumed={advanceStudent=null}){next->choose(student,null);if(next!=null&&nativeGradeFilter=="graded")nativeGradeFilter="all";advanceStudent=next;updated++}
                         }
                     }
                     if(page.nextCursor!=null)Submit(current&&confirmed==requested&&history.current&&!history.morePending&&exit.pending.isEmpty(),R.string.staff_more,success=null){history.more()}

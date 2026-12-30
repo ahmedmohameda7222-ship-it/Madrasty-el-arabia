@@ -134,6 +134,7 @@ internal fun MediaComposer(
     var recording by remember(thread){mutableStateOf(false)}
     var permissionPending by remember(thread){mutableStateOf(false)}
     var uploading by remember(thread){mutableStateOf(false)}
+    var uploadAttempt by remember(thread){mutableIntStateOf(0)}
     var error by remember(thread){mutableStateOf<Int?>(null)}
     var elapsed by remember(thread){mutableIntStateOf(0)}
     var progress by remember(thread){mutableStateOf<Int?>(null)}
@@ -166,19 +167,20 @@ internal fun MediaComposer(
 
     fun submit(entry:ChatMediaDraft){
         if(draft!==entry||uploading||ready!=null||locked)return
+        val attempt=++uploadAttempt
         uploading=true;error=null;progress=null;checkingUpload=entry.mayHaveUploaded
         resources.sending=scope.launch{
             try{
                 val id=uploadChatMedia(model,thread,entry){percent->
-                    scope.launch{if(draft===entry&&uploading){progress=percent;checkingUpload=percent>=100}}
+                    scope.launch{if(draft===entry&&uploading&&uploadAttempt==attempt){progress=percent;checkingUpload=percent>=100}}
                 }
-                if(draft===entry){ready=id;onReady(id);sendReady?.invoke(id)}
+                if(draft===entry&&uploadAttempt==attempt){ready=id;onReady(id);sendReady?.invoke(id)}
             }catch(cancelled:CancellationException){throw cancelled}
-            catch(_:UnsupportedChatMedia){if(draft===entry)error=R.string.chat_media_unsupported}
+            catch(_:UnsupportedChatMedia){if(draft===entry&&uploadAttempt==attempt)error=R.string.chat_media_unsupported}
             catch(failure:HttpFailure){
-                if(draft===entry)error=if(failure.status in listOf(401,403,404))R.string.chat_media_expired else R.string.chat_media_upload_error
-            }catch(_:Exception){if(draft===entry)error=R.string.chat_media_upload_error}
-            finally{if(draft===entry)uploading=false}
+                if(draft===entry&&uploadAttempt==attempt)error=if(failure.status in listOf(401,403,404))R.string.chat_media_expired else R.string.chat_media_upload_error
+            }catch(_:Exception){if(draft===entry&&uploadAttempt==attempt)error=R.string.chat_media_upload_error}
+            finally{if(draft===entry&&uploadAttempt==attempt)uploading=false}
         }
     }
     fun photo(uri:Uri,temporary:File?=null){
@@ -287,6 +289,7 @@ internal fun MediaComposer(
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
             if(ready==null)TextButton(enabled=!locked&&!uploading,onClick={submit(entry)}){Text(stringResource(if(error==R.string.chat_media_upload_error){if(entry.mayHaveUploaded)R.string.chat_media_retry_check else R.string.retry} else R.string.chat_send))}
             TextButton(enabled=!locked,onClick={
+                uploadAttempt++
                 resources.sending?.cancel()
                 draft=null;ready=null;progress=null;uploading=false;error=null;onReady(null)
                 val id=entry.uploadId

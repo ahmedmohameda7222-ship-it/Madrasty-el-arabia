@@ -435,6 +435,7 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
         Text(stringResource(active.kind.label)+(active.classLabel?.let{" · $it"}?:""))
         Text(stringResource(R.string.broadcast_count)+" · "+isolate(labels.format(active.total)))
         Text(stringResource(R.string.broadcast_delivery_separate))
+        Text(stringResource(R.string.broadcast_channel_context))
         Text(stringResource(R.string.broadcast_expires)+" · "+isolate(localizedTime(active.expiresAt,locale)))
         BroadcastCard("ar",active.ar,stringResource(R.string.broadcast_arabic)+" · "+isolate(labels.format(active.arCount)))
         BroadcastCard("de",active.de,stringResource(R.string.broadcast_german)+" · "+isolate(labels.format(active.deCount)))

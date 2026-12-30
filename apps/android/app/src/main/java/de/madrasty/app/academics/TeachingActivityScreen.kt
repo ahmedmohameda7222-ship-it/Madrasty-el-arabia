@@ -244,6 +244,15 @@ private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:
             if(currentTeachingOffering==null&&scopeReady)AsyncSurface<Nothing>(AsyncState.Forbidden()){}
             currentTeachingOffering?.let{item->
                 val id=item.getString("id")
+                if(scopeReady){
+                    PolishGroup{
+                        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            Text(stringResource(R.string.academic_lesson_follow_up),style=MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.academic_lesson_independent_parts),style=MaterialTheme.typography.bodyMedium)
+                            if(item.optBoolean("canGrade"))SchoolButton(stringResource(R.string.academic_lesson_same_activity),enabled=gate?.pending!=true,onClick={change{chosen=id;mode=WorkMode.Activities}})
+                        }
+                    }
+                }
                 if(scopeReady&&item.optBoolean("canPlan")&&gate==null&&openHomework!=null)
                     TextButton(onClick={openHomework(id)}){Text(stringResource(R.string.homework_new))}
                 key(actor,id){TeachingLog(model,id,language,stableRefresh,scopeReady,publish)}

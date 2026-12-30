@@ -93,3 +93,28 @@ test("explicit family keys are reusable and committed receipts are recoverable",
  }
  }finally{await school.close();}
 });
+
+test("import sample and all invalid-row field diagnostics stay owner-scoped and survive review reload",async()=>{
+ const school=schoolFixtures();
+ try{
+   const token=await school.bearer("office","admin"),key=randomUUID();
+   const csv=["childKey,childName,guardianKey,guardianName,email,communicationLocale",
+     "=1,,g,QA Guardian,not-an-email,xx",
+     ...Array.from({length:6},(_,i)=>`c${i},QA Child ${i},g,QA Guardian,${key}@madrasty.invalid,de`)].join("\n");
+   const upload=importVersionSchema.parse((await fixtureApi(school,"/school/family-imports",{token,persona:"admin",method:"POST",key,body:{fileName:"diagnostics.csv",mime:"text/csv",bytesBase64:Buffer.from(csv).toString("base64")},status:201})).payload.data);
+   const path="/school/family-imports/"+upload.id;
+   const inspection=(await fixtureApi(school,path,{token})).payload.data;
+   assert.equal(inspection.sampleRows.length,5);
+   assert.equal(inspection.sampleRows[0].cells.find((cell:{index:number})=>cell.index===1).value,null);
+   const mapped=importPreviewSchema.parse((await fixtureApi(school,path+"/mapping",{token,persona:"admin",method:"PUT",key:key+".map",body:{revision:upload.revision,columnMap:{childKey:1,childName:2,guardianKey:3,guardianName:4,email:5,communicationLocale:6}}})).payload.data);
+   const invalid=mapped.rows[0];
+   assert.equal(invalid.reason,"formula");
+   assert.equal(invalid.column,"childKey");
+   assert.equal(invalid.display,null);
+   assert.deepEqual(new Set(invalid.diagnostics?.map(issue=>issue.column)),new Set(["childKey","childName","email","communicationLocale"]));
+   const resumed=importPreviewSchema.parse((await fixtureApi(school,path+"/preview",{token})).payload.data);
+   assert.deepEqual(resumed.rows[0].diagnostics,invalid.diagnostics);
+   const other=await school.bearer("admin","admin");
+   await fixtureApi(school,path,{token:other,status:404});
+ }finally{await school.close();}
+});

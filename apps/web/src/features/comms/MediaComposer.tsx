@@ -236,7 +236,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         }
         let delivered=false;
         setUploadPhase("uploading");
-        try{await uploadFile(authority.url,entry.file,abort.signal,setPercent);delivered=true;}
+        try{await uploadFile(authority.url,entry.file,abort.signal,value=>{if(stillCurrent()&&!abort.signal.aborted)setPercent(value);});delivered=true;}
         catch{if(abort.signal.aborted)return;}
         // A lost Storage response can still mean the immutable object arrived.
         entry.sentBytes=true;

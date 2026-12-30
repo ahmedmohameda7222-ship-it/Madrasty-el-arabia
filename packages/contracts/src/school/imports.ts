@@ -35,6 +35,7 @@ export const importInspectionSchema = importVersionSchema.extend({
   columns: z.array(z.object({ index: column, label: z.string() })),
   delimiter: z.enum([",", ";", "\t"]).nullable(),
   savedColumnMap: importColumns.optional(),
+  sampleRows: z.array(z.object({rowNo:z.int().positive(),cells:z.array(z.object({index:column,kind:z.enum(["text","number","formula"]),value:z.string().max(160).nullable(),truncated:z.boolean()})).max(64)})).max(5).optional(),
 });
 
 const mappedText = z.string().trim().min(1).max(160);
@@ -66,6 +67,7 @@ export const importPreviewRowSchema = z.object({
   column: z.string().nullable(),
   display: normalizedImportSchema.nullable(),
   decision: importDecision.nullable(),
+  diagnostics: z.array(z.object({reason:importReasonSchema,column:z.string().nullable()})).max(20).optional(),
 });
 export const importPreviewSchema = importVersionSchema.extend({
   rows: importPreviewRowSchema.array(),

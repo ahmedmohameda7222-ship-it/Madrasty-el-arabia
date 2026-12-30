@@ -291,6 +291,7 @@ function BroadcastComposer({locale,options,published,openPublished,savedDraft,sa
       <p>{labels[review.audience.kind]} {reviewClass&&<bdi>{locale==="ar"?reviewClass.nameAr:reviewClass.nameDe}</bdi>}</p>
       <p>{labels.count} · {formatter.format(total)}</p>
       <p>{locale==="ar"?"النشر يتم بعد التأكيد. حالة التسليم تظهر بشكل مستقل في سجل الإعلانات.":"Die Mitteilung wird nach Bestätigung veröffentlicht. Der Zustellstatus erscheint getrennt im Verlauf."}</p>
+      <p>{locale==="ar"?"القناة: إعلان المدرسة والمحادثات الخاصة بشؤون المدرسة. الردّ متاح فقط حسب صلاحية المحادثة الفردية، وليس ردًا جماعيًا. حالة الإشعارات والبريد منفصلة.":"Kanal: Schulmitteilung und private Unterhaltungen mit der Schulverwaltung. Antworten hängen von den Rechten der jeweiligen Unterhaltung ab; es gibt keine Gruppen-Antwort. Benachrichtigungs- und E-Mail-Status sind getrennt."}</p>
       <p>{labels.until} · <bdi>{new Date(review.expiresAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"})}</bdi></p>
       {!total&&<p role="status">{labels.noRecipients}</p>}
       {locales.map((language)=><BroadcastText key={language} locale={language} heading={`${labels[language]} · ${formatter.format(review.counts[language])}`}

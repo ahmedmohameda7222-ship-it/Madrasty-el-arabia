@@ -12,9 +12,9 @@ import {localOrigin,performanceProduction} from "../support/target";
 const adapter=process.env.QA_V3_MIC_PERMISSION_ADAPTER??"android";
 const origin=new URL(localOrigin).origin;
 const labels={
-  de:{mic:"Sprachnachricht aufnehmen",alert:"Erlaube den Zugriff auf das Mikrofon in den Geräte- oder Browsereinstellungen.",
+  de:{mic:"Sprachnachricht aufnehmen",alert:"Erlaube den Zugriff auf das Mikrofon in den Geräte- oder Browsereinstellungen. Du kannst eine Textnachricht schreiben und senden.",
     send:"Senden",attachments:"Anhang hinzufügen",photo:"Foto auswählen",close:"Schließen"},
-  ar:{mic:"تسجيل رسالة صوتية",alert:"اسمح بالميكروفون في إعدادات جهازك أو المتصفح.",
+  ar:{mic:"تسجيل رسالة صوتية",alert:"اسمح بالميكروفون في إعدادات جهازك أو المتصفح. يمكنك متابعة الكتابة وإرسال رسالة نصية.",
     send:"إرسال",attachments:"إضافة مرفق",photo:"اختيار صورة",close:"إغلاق"},
 } as const;
 

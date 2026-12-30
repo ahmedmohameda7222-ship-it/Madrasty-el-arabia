@@ -26,6 +26,7 @@ import { AcademicPageItems,AcademicReadError,AcademicScopeValue,guardianAcademic
   loadAcademicGuardianChildren,useAcademicDraftExit,type AcademicDraftExitGate } from "./shared";
 import {guardianHomeworkGroups} from "./homework-priority";
 import {homeworkDateSuggestion} from "./homework-date-suggestion";
+import {homeworkDueStatus} from "./homework-date-status";
 
 const copy={
   ar:{title:"الواجبات",child:"الطفل",offering:"المادة والفصل والسنة",newWork:"إضافة واجب",edit:"تعديل الواجب",
@@ -181,6 +182,16 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
   const workScopeReady=scopeReady&&!!scoped&&!!workScopePath;
   const workCurrent=workScopeReady&&page.visible?.refresh===workRevision&&!page.visible.error&&page.notice===undefined&&!page.busy;
   const homeworkCreateReady=teacher&&!!offering&&!!canPlan&&workCurrent;
+  const schoolDay=useTimetableRead(child&&scopeReady?`/school/timetable?view=today&childId=${encodeURIComponent(child)}`:null,timetableTodaySchema,workRevision);
+  const knownSchoolDay=scopeReady&&!schoolDay.pending&&!schoolDay.value?.error&&schoolDay.value?.readRevision===workRevision?schoolDay.value?.data?.date??null:null;
+  function dueContext(item:HomeworkEntry){
+    const status=homeworkDueStatus(item,knownSchoolDay);
+    if(status==="passed")return locale==="ar"?"موعد التسليم مضى":"Abgabetermin vorbei";
+    if(status==="today")return locale==="ar"?"موعد التسليم اليوم":"Heute fällig";
+    if(status==="upcoming")return locale==="ar"?"موعد تسليم قادم":"Bevorstehender Abgabetermin";
+    return undefined;
+  }
+
   const initialCreateConsumed=useRef(false);
   useEffect(()=>{
     if(requestedCreate&&homeworkCreateReady&&!initialCreateConsumed.current&&!id&&offering){
@@ -273,7 +284,7 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
                 <ul className="group-list">{rows.map(item=><li key={item.id}>
                   <button className="group-row" id={`homework-row-${item.id}`} type="button" aria-disabled={!workCurrent||undefined}
                     onClick={event=>openWork(item,event.currentTarget,event.detail===0)}>
-                    <bdi>{item.title}</bdi><small>{text.due} · <bdi>{guardianAcademicDate(locale,item.dueOn)}</bdi></small>
+                    <bdi>{item.title}</bdi><small>{text.due} · <bdi>{guardianAcademicDate(locale,item.dueOn)}</bdi>{dueContext(item)&&<> · {dueContext(item)}</>}</small>
                     <span className="reference-homework-score">{item.score!==null?<bdi>{new Intl.NumberFormat(locale).format(item.score)} / {new Intl.NumberFormat(locale).format(20)}</bdi>:
                       <small>{locale==="ar"?"غير مقيم":"Unbewertet"}</small>}</span>
                   </button>
@@ -454,6 +465,7 @@ function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload,off
     <label>{text.issue}<input {...attrs("issuedOn")} type="date" required value={draft.issuedOn} onChange={event=>{dateEdited.current=true;setDraft({...draft,issuedOn:event.target.value});}}/></label>
     <label>{text.due}<input {...attrs("dueOn")} type="date" required min={draft.issuedOn||undefined} value={draft.dueOn}
       onChange={event=>{dateEdited.current=true;setDraft({...draft,dueOn:event.target.value});}}/></label>
+    {z.iso.date().safeParse(draft.issuedOn).success&&<p data-homework-family-preview><strong>{locale==="ar"?"الظهور للأسرة":"Sichtbarkeit für die Familie"}</strong> · <bdi>{guardianAcademicDate(locale,draft.issuedOn)}</bdi><br/>{locale==="ar"?"بعد الحفظ الناجح يظهر الواجب للأسر المخوّلة ابتداءً من تاريخ التكليف حسب يوم المدرسة، أو من تاريخ انضمام الطالب إذا انضم لاحقًا. لا يضمن هذا إرسال إشعار في وقت محدد.":"Nach erfolgreichem Speichern sehen berechtigte Familien die Aufgabe ab dem Ausgabedatum nach Schulzeit, bei späterem Eintritt ab dem Eintrittsdatum. Ein Benachrichtigungszeitpunkt wird damit nicht zugesichert."}</p>}
     {!baseline&&suggested.issuedOn&&<small>{locale==="ar"?"يمكن تعديل التاريخين المقترحين.":"Die vorgeschlagenen Daten können geändert werden."}</small>}
     <label>{text.reference}<NativeScopeSelect {...attrs("lessonId")} value={draft.lessonId} onChange={event=>{
       const id=event.target.value;if(!id||linksCurrent&&options.some(option=>option.id===id))setDraft({...draft,lessonId:id});
