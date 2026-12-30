@@ -2,6 +2,7 @@
 
 import { NativeButton, NativeScopeSelect, NativeSearchField } from "@/ui/NativeControls";
 import { Icon } from "@/ui/Icon";
+import {SchoolLink} from "@/ui/SchoolLink";
 import {useCallback,useEffect,useMemo,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
 import {useSearchParams} from "next/navigation";
 import {z} from "zod";
@@ -10,7 +11,7 @@ import {AsyncSurface} from "@/ui/AsyncSurface";
 import {ApiResponseError} from "@/api/client";
 import {monitorNavigation,monitorAttendanceRows,monitorDefaultYear} from "./monitor-context";
 import {
-  yearSchema,schoolDateSchema,adminMonitorClass,adminMonitorDashboard,adminMonitorStudent,
+  yearSchema,schoolDateSchema,adminMonitorClass,adminMonitorDashboard,adminMonitorStudent,workQueuesSchema,
   type Locale,type AdminMonitorDashboard,type AdminMonitorStudent,
 } from "@madrasty/contracts";
 import {useTimetableRead,TimetableRead} from "@/features/school/timetable/shared";
@@ -334,6 +335,10 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
   const {data}=await read(path);return Object.assign(data,{monitorReadRevision});
  },[monitorReadRevision]);
  const years=useTimetableRead(persona==="admin"?"/school/years":null,yearsSchema,monitorReadRevision,loadYears);
+ const queueRead=useTimetableRead(persona==="admin"&&!classId?`/school/work-queues${attendanceDate?`?asOf=${attendanceDate}`:""}`:null,workQueuesSchema,monitorReadRevision,undefined,true);
+ const queueSummary=queueRead.value?.data;
+ const queue=queueSummary&&!queueSummary.setupRequired?queueSummary.queues.find(row=>row.key==="unapproved_attendance"):undefined;
+ const queueCurrent=!!queueSummary&&!queueSummary.setupRequired&&!queueRead.pending&&!queueRead.value?.error&&queueRead.value?.readRevision===monitorReadRevision&&queueSummary.asOf===(attendanceDate??queueSummary.today)&&queueSummary.queues.filter(row=>row.key==="unapproved_attendance").length===1&&queue?.filters.asOf===queueSummary.asOf;
  const yearData=years.value?.data;
  const authorizedYear=yearData?.find(item=>item.id===yearId)??(yearData?monitorDefaultYear(yearData,attendanceDate):undefined);
  const yearsCurrent=!!yearData&&!years.pending&&!years.value?.error&&
@@ -511,6 +516,12 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
    <h1 id="monitor-classes-heading" ref={monitorClassListFocus} tabIndex={-1}>{t.classes}</h1></header>
    {attendanceDate&&<div className={styles.toolbar}><p>{t.attendance} · <bdi>{dateLabel(attendanceDate,locale)}</bdi></p>
     <NativeButton onClick={clearAttendanceDate}>{t.allDates}</NativeButton></div>}
+   {queueCurrent&&queue&&queue.state==="ready"&&<div className={styles.attendanceSummary}>
+    <strong>{locale==="ar"?"كشوف حضور بانتظار الاعتماد":"Offene Anwesenheitsfreigaben"} · <bdi>{dateLabel(queue.filters.asOf,locale)}</bdi></strong>
+    <p>{number(queue.count,locale)} {locale==="ar"?"كشف على مستوى المدرسة":"schulweite Einträge"}</p>
+    {queue.count>0&&<SchoolLink href={`/${locale}${queue.route}?asOf=${queue.filters.asOf}`}>{locale==="ar"?"راجع الكشوف":"Anwesenheit prüfen"}</SchoolLink>}
+   </div>}
+   {(queueRead.value?.error||queueCurrent&&queue?.state==="unavailable")&&<p role="status">{locale==="ar"?"تعذّر تحميل مهام الحضور":"Anwesenheitsaufgaben konnten nicht geladen werden"}</p>}
    <TimetableRead locale={locale} result={years} shape="list" showRefresh>{items=>items.length?<label className={styles.field}>
     {t.year}<NativeScopeSelect value={authorizedYear?.id??""} onChange={e=>changeYear(e.target.value)} disabled={!yearsCurrent}>
      {items.map(y=><option key={y.id} value={y.id}>{dateLabel(y.startsOn,locale)} – {dateLabel(y.endsExclusive,locale)}</option>)}

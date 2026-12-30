@@ -311,6 +311,7 @@ internal fun CalendarScreen(model: IdentityViewModel, onClose: () -> Unit,
     ) {
         PolishDetailHeader(R.string.school_calendar,{requestCalendarBack(backFocus)},backEnabled=!pending,
             backModifier=focusTargets.anchor("calendar-back",backFocus).testTag("calendar-screen-back"))
+        Text(stringResource(R.string.school_calendar_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(state is AsyncState.Error)CalendarReadRetry(rootRetrying){rootRetrying=true;rootRetryFocus=true;attempt++}
         else AsyncSurface(state,SkeletonShape.Calendar) { calendar ->
             SettingsForm(calendar.settings, pending=pending, changePending=changePending, deny=deny,

@@ -1092,7 +1092,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                 is WorkspacePage.Curriculum->"teaching"
                 else->"students"
             }
-            AdminClassMonitorScreen(model,initialSection=section,retainedBrowse=state.classMonitorBrowse.takeIf{requestedPage==WorkspacePage.AcademicMonitor},close=state::back)
+            AdminClassMonitorScreen(model,initialSection=section,retainedBrowse=state.classMonitorBrowse.takeIf{requestedPage==WorkspacePage.AcademicMonitor},openQueue={state.open(WorkspacePage.Queue(it))},close=state::back)
         }
         is WorkspacePage.Exams -> ExamScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.Evaluations -> EvaluationScreen(model,session.actor.persona,page.child,page.entry,state::back)

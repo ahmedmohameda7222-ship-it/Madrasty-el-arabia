@@ -375,6 +375,7 @@ internal fun TimetableScreen(
             TextButton(onClick = close) { Text(stringResource(R.string.back)) }
             Text(stringResource(R.string.timetable_title),style=MaterialTheme.typography.headlineMedium)
         }
+        Text(stringResource(R.string.timetable_weekly_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if(persona==Persona.Guardian) AsyncSurface(guardianChildrenRead.value,SkeletonShape.List){rows->
             if(guardianLinkMissing){

@@ -60,6 +60,8 @@ import de.madrasty.app.school.classLabel
 import de.madrasty.app.school.records
 import de.madrasty.app.school.tableRows
 import de.madrasty.app.school.timetableObject
+import de.madrasty.app.school.WorkQueueSelection
+import de.madrasty.app.school.validateNativeTaskProjection
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.SchoolIconButton
@@ -155,7 +157,7 @@ internal fun MonitorClassSearch(query:String,enabled:Boolean=true,onChange:(Stri
 /** Read-only, class-first administrative view using the same official endpoints as web. */
 @Composable
 internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:String="students",
-    retainedBrowse:ClassMonitorBrowse?=null,close:()->Unit){
+    retainedBrowse:ClassMonitorBrowse?=null,openQueue:((WorkQueueSelection)->Unit)?=null,close:()->Unit){
     val actor=model.session?.actor
     val language=LocalConfiguration.current.locales[0].language
     val locale=Locale.forLanguageTag(if(language=="de")"de" else "ar")
@@ -166,6 +168,11 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
     var pupilSection by remember(actor,student){mutableStateOf(MonitorSection.Attendance)}
     var localRefresh by remember(actor){mutableIntStateOf(0)}
     val refresh=localRefresh+model.attendanceNetworkRevision
+    val attendanceQueue=monitorRead(model,if(actor?.persona==Persona.Admin&&classroom==null&&openQueue!=null)"/school/work-queues" else null,refresh){path->
+        model.timetableObject(path).also{validateNativeTaskProjection(it,"")}
+    }
+    val summary=(attendanceQueue.state as? AsyncState.WithContent)?.content
+    val queue=summary?.takeUnless{it.optBoolean("setupRequired")}?.getJSONArray("queues")?.tableRows()?.find{it.optString("key")=="unapproved_attendance"}
     val years=monitorRead(model,if(actor?.persona==Persona.Admin)"/school/years" else null,refresh,model::records)
     val yearRows=(years.state as? AsyncState.WithContent)?.content
     val authoritativeYear=yearRows?.firstOrNull{it.optString("id")==browse.year}
@@ -240,6 +247,17 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
         else PolishDetailHeader(R.string.monitor_student_profile,back)
         Text(stringResource(R.string.monitor_read_only),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         SchoolButton(stringResource(R.string.monitor_refresh),{localRefresh++})
+        if(root&&attendanceQueue.current&&queue?.optString("state")=="ready"&&summary!=null){
+            val day=summary.getString("asOf")
+            val count=queue.getInt("count")
+            PolishGroup{
+                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text(stringResource(R.string.monitor_queue_pending)+" · "+isolate(formatSchoolDate(day,locale)),style=MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.monitor_queue_count,NumberFormat.getIntegerInstance(locale).format(count)))
+                    if(count>0&&openQueue!=null)SchoolButton(stringResource(R.string.monitor_queue_review),{openQueue(WorkQueueSelection("unapproved_attendance",day))})
+                }
+            }
+        }else if(root&&(attendanceQueue.state is AsyncState.Error||attendanceQueue.state is AsyncState.Offline||attendanceQueue.state is AsyncState.Stale||attendanceQueue.current&&queue?.optString("state")=="unavailable"))Text(stringResource(R.string.monitor_queue_unavailable),style=MaterialTheme.typography.bodyMedium)
         when{
             actor?.persona!=Persona.Admin->AsyncSurface<Unit>(AsyncState.Forbidden()){}
             student!=null->AsyncSurface(profile.state,SkeletonShape.Detail){report->
