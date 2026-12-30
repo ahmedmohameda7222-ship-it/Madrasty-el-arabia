@@ -24,6 +24,7 @@ import { TimetableRead,timetableError,useTimetableRead } from "@/features/school
 import { AcademicPageItems, AcademicOfferingScope,offeringText,scoreInput,useAcademicPage,guardianAcademicDate,groupAcademicRows } from "./shared";
 import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { Icon } from "@/ui/Icon";
+import Link from "next/link";
 import { ConfirmedAt } from "@/ui/RecordValues";
 
 const copy={
@@ -200,15 +201,15 @@ function StaffWork({locale,refresh,initialActivity,polished,logGuard}:{
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
     {type==="teaching"&&scopeReady&&logOffering&&!currentTeachingOffering&&usable.length>0&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {type==="teaching"&&selected&&<TeachingPanel key={selected.id} locale={locale} offering={selected.id}
-      scopeReady={scopeReady} refresh={options.value?.readRevision??0} logGuard={logGuard}/>}
+      scopeReady={scopeReady} refresh={options.value?.readRevision??0} logGuard={logGuard} canPlan={selected.canPlan}/>}
     {type==="activity"&&scopeReady&&offering&&!currentActivityScope&&usable.length>0&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {type==="activity"&&(selected||initialActivity&&!offering)&&<ActivitiesPanel key={selected?.id??"detail"} locale={locale} offering={selected?.id}
       refresh={options.value?.readRevision??0} initial={!offering?initialActivity:undefined} scopeReady={scopeReady} logGuard={logGuard}/>}
   </>;
 }
 
-function TeachingPanel({locale,offering,refresh,scopeReady,logGuard}:{
-  locale:Locale;offering:string;refresh:number;scopeReady:boolean;logGuard:RefObject<LogEditorGate|null>;
+function TeachingPanel({locale,offering,refresh,scopeReady,logGuard,canPlan}:{
+  locale:Locale;offering:string;refresh:number;scopeReady:boolean;logGuard:RefObject<LogEditorGate|null>;canPlan:boolean;
 }){
   const text=copy[locale],teacher=useAccountScope().persona==="teacher";
   const [changed,setChanged]=useState(0),[confirmed,setConfirmed]=useState(false);
@@ -238,6 +239,8 @@ function TeachingPanel({locale,offering,refresh,scopeReady,logGuard}:{
     <h2 ref={heading} tabIndex={-1} aria-label={teacher?text.teaching:undefined}>{teacher?<span className="teacher-teaching-label"><TeachingLabel locale={locale}/></span>:text.teaching}</h2>
     {!editing&&<NativeButton id="log-opener-new" variant={teacher?"primary":"secondary"} className={teacher?"teacher-academic-create":undefined}
       disabled={!current} onClick={event=>start("new",event.currentTarget)}>{text.newLog}</NativeButton>}
+    {!editing&&current&&canPlan&&teacher&&<Link className="plain-button native-button" href={`/${locale}/school/more/homework?offering=${offering}&create=1`}>
+      {locale==="ar"?"إضافة واجب":"Hausaufgabe anlegen"}</Link>}
     <p role="status" className={confirmed?"notice":"screen-reader-only"}>{confirmed?text.saved:""}</p>
     {editing&&<TeachingForm key={editing==="new"?"new":editing.id} locale={locale} offering={offering}
       sourceCurrent={sourceCurrent} readVersion={readVersion} logGuard={logGuard} item={editing==="new"?undefined:editing}

@@ -284,6 +284,8 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
   const submitted=input(new FormData(event.currentTarget));
   const result=accountProfilePatch.safeParse(submitted);
   if(!result.success){setFeedback({error:true,message:t.invalid,field:profileField(result.error.issues.map(issue=>String(issue.path[0])),submitted.kind)});return}
+  const unconfirmedSave=locale==="ar"?"تعذّر تأكيد الحفظ. لم تُحذف المدخلات؛ أعد المحاولة عند توفر الاتصال.":"Speichern konnte nicht bestätigt werden. Ihre Eingaben bleiben erhalten; versuchen Sie es bei bestehender Verbindung erneut.";
+  if(typeof navigator!=="undefined"&&navigator.onLine===false){setFeedback({error:true,message:unconfirmedSave});return;}
   writeActive.current=true;
   ++profileReadVersion.current; // A pre-save read must never overwrite the confirmed save.
   setProfilePending(false);
@@ -297,6 +299,7 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
   }catch(error){
    if(confirmedWrite){if(profileDenied(error))denyProfile();else setReadError(errorMessage(error))}
    else if(submitted.kind!=="child"&&profileDenied(error))denyProfile();
+   else if(!(error instanceof ApiResponseError)||error.status>=500)setFeedback({error:true,message:unconfirmedSave});
    else setFeedback({error:true,message:errorMessage(error),field:error instanceof ApiResponseError&&error.code==="validation"?profileField(Object.keys(error.fields??{}),submitted.kind):undefined});
   }finally{writeActive.current=false;setBusy(false)}
  }

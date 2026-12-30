@@ -86,6 +86,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
     var pickerOpener by remember(actor){mutableStateOf<FocusRequester?>(null)}
     var years by remember(actor){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading(SkeletonShape.List))}
     var year by remember(actor){mutableStateOf("")}
+    var yearExplicit by remember(actor){mutableStateOf(false)}
     var classes by remember(actor,year){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.Empty())}
     var yearsRetry by remember(actor){mutableIntStateOf(0)}
     var classesRetry by remember(actor,year){mutableIntStateOf(0)}
@@ -138,7 +139,12 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
     }
     LaunchedEffect(actor,yearsRetry){
         years=AsyncState.InitialLoading(SkeletonShape.List)
-        years=load("/school/years"){yearsRetry++}
+        val loaded=load("/school/years"){yearsRetry++}
+        years=loaded
+        if(loaded is AsyncState.Ready){
+            val activeYears=loaded.content.filter{it.optString("state")=="active"}
+            if(activeYears.size==1&&!yearExplicit&&year.isBlank())year=activeYears[0].getString("id")
+        }
     }
     LaunchedEffect(actor,year,classesRetry){
         if(year.isBlank())return@LaunchedEffect
@@ -234,7 +240,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                 listOf(ScopeOption("",fm("Ohne Zuordnung","بدون تحديد")))+availableYears.map{ScopeOption(it.getString("id"),it.optString("startsOn")+" – "+it.optString("endsExclusive"))},
                 year,enabled=interactive&&years is AsyncState.Ready){next->
                 if(next!=year)gate.requestLocal(wizardHeading,children.any{it.classroom.isNotBlank()}){
-                    year=next;children=children.map{it.copy(classroom="")}
+                    yearExplicit=true;year=next;children=children.map{it.copy(classroom="")}
                 }
             }
             children.forEachIndexed{i,c->key(i){

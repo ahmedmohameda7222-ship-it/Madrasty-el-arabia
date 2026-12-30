@@ -29,7 +29,7 @@ const copy = {
     invalidFile:"راجع الملف واختر CSV أو XLSX صالحًا.", utf8:"احفظ CSV بترميز UTF-8.", workbookSize:"ملف Excel أكبر من الحدود المسموحة.",
     unsupportedWorkbook:"تركيب ملف Excel غير مدعوم.", worksheetError:"اختر ورقة عمل متاحة.", cellSize:"إحدى الخلايا أكبر من المسموح.",
     csvLayout:"راجع فاصل CSV والاقتباسات.", headers:"تأكد من وجود صف عناوين.", columnLimit:"الملف يتجاوز حد الأعمدة.", rowLimit:"الملف يتجاوز حد الصفوف.",
-    familyKey:"مفتاح الأسرة (اختياري)",familyName:"اسم الأسرة (اختياري)",childKey:"مفتاح الطالب", studentNumber:"رقم الطالب", childName:"اسم الطالب", guardianKey:"مفتاح ولي الأمر",
+    familyKey:"مفتاح الأسرة (اختياري)",familyName:"اسم الأسرة (اختياري)",childKey:"مفتاح الطالب الخارجي", studentNumber:"رقم الطالب الداخلي (اختياري)", childName:"اسم الطالب", guardianKey:"مفتاح ولي الأمر",
     guardianName:"اسم ولي الأمر", email:"البريد الإلكتروني", communicationLocale:"لغة المراسلات", payerCandidate:"مرشح للسداد",
     new:"جديد", existing:"موجود", duplicate:"مكرر", conflict:"تعارض", revoked:"رابط ملغى", skipped:"متخطّى",
     invalid_value:"قيمة غير صالحة", identifier_needs_text:"احفظ المفتاح كنص للحفاظ على الأصفار", formula:"استبدل المعادلة بقيمة نصية",
@@ -51,7 +51,7 @@ const copy = {
     worksheetError:"Wählen Sie ein vorhandenes Arbeitsblatt.", cellSize:"Eine Zelle überschreitet die zulässige Größe.",
     csvLayout:"Prüfen Sie Trennzeichen und Anführungszeichen.", headers:"Prüfen Sie die Kopfzeile.",
     columnLimit:"Die Datei enthält zu viele Spalten.", rowLimit:"Die Datei enthält zu viele Zeilen.",
-    familyKey:"Familienschlüssel (optional)",familyName:"Familienname (optional)",childKey:"Schülerschlüssel", studentNumber:"Schülernummer", childName:"Schülername", guardianKey:"Schlüssel der Sorgeberechtigten",
+    familyKey:"Familienschlüssel (optional)",familyName:"Familienname (optional)",childKey:"Externer Schülerschlüssel", studentNumber:"Interne Schülernummer (optional)", childName:"Schülername", guardianKey:"Schlüssel der Sorgeberechtigten",
     guardianName:"Name der Sorgeberechtigten", email:"E-Mail-Adresse", communicationLocale:"Sprache für Mitteilungen", payerCandidate:"Vorgeschlagener Zahler",
     new:"Neu", existing:"Vorhanden", duplicate:"Duplikat", conflict:"Konflikt", revoked:"Widerrufen", skipped:"Übersprungen",
     invalid_value:"Ungültiger Wert", identifier_needs_text:"Schlüssel als Text speichern, damit führende Nullen erhalten bleiben",
@@ -405,6 +405,7 @@ function ScopedFamilyImport({locale,job}:{locale:Locale;job?:string}){
     {stage===2&&inspection&&!receipt&&<section className="auth-card" aria-busy={pending}>
       <h2 ref={stageHeading} tabIndex={-1}>{text.mapping}</h2>
       <p><bdi>{inspection.fileName}</bdi></p>
+      <p className="family-hint">{tr("Verwenden Sie einen eindeutigen externen Schülerschlüssel als Text. Ein gemeinsamer Vertrag für Geschwister gehört nicht in denselben Schülerschlüssel. Die optionale interne Schülernummer muss bereits in der Schule existieren, z. B. MA-000001. Lassen Sie dieses Feld unzugeordnet, wenn keine interne Nummer vorliegt.","استخدم مفتاحًا خارجيًا نصيًا فريدًا لكل طالب. لا تستخدم نفس مفتاح العقد لطالبين من الإخوة. رقم الطالب الداخلي اختياري ويجب أن يكون موجودًا في النظام مثل MA-000001. اترك هذا الحقل دون ربط إن لم يتوفر رقم داخلي.")}</p>
       <form className="auth-form" onSubmit={map}>
         <fieldset disabled={pending} className="family-import-fieldset">
           {inspection.worksheets.length>0&&<label>{text.worksheet}
@@ -437,6 +438,10 @@ function ScopedFamilyImport({locale,job}:{locale:Locale;job?:string}){
             {error&&errorField===column&&<span className="notice" id="family-import-error" role="alert">{error}</span>}
           </label>)}
         </fieldset>
+        {inspection.columns.filter(column=>!Object.values(mapping).includes(column.index)).length>0&&<p role="status" className="family-hint">
+          {tr("Nicht zugeordnete Spalten werden nicht importiert:","لن تُستورد الأعمدة غير المرتبطة:")}{" "}
+          {inspection.columns.filter(column=>!Object.values(mapping).includes(column.index)).map((column,index)=><span key={column.index}>{index>0?" · ":""}<bdi>{column.index} · {column.label}</bdi></span>)}
+        </p>}
         <NativeButton type="submit" variant="primary" disabled={pending} busy={pending&&pendingAction==="map"} busyLabel={translated.pending}>{text.map}</NativeButton>
       </form>
     </section>}

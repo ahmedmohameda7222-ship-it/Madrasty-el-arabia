@@ -414,6 +414,7 @@ private fun ImportWorkspace(model:IdentityViewModel,invitations:(String)->Unit,i
             val id=current.getString("id")
             Text(stringResource(R.string.import_columns),Modifier.focusRequester(stageHeading).focusable().semantics { heading() },style=MaterialTheme.typography.titleLarge)
             Text(isolate(current.getString("fileName")))
+            Text(fm("Verwenden Sie einen eindeutigen externen Schülerschlüssel als Text. Ein gemeinsamer Vertrag für Geschwister gehört nicht in denselben Schülerschlüssel. Eine interne Schülernummer muss bereits in der Schule existieren, z. B. MA-000001. Ohne interne Nummer bleibt das optionale Feld unzugeordnet.","استخدم مفتاحًا خارجيًا نصيًا فريدًا لكل طالب. لا تستخدم نفس مفتاح العقد لطالبين من الإخوة. رقم الطالب الداخلي يجب أن يكون موجودًا في النظام مثل MA-000001. عند عدم توفره اترك الحقل الاختياري دون ربط."))
             val sheets=current.getJSONArray("worksheets")
             if(sheets.length()>0)ImportChoice(stringResource(R.string.import_worksheet),current.optString("worksheet"),
                 List(sheets.length()){index->val label=sheets.getString(index);ScopeOption(label,label)},enabled=operation==null){value,opener->
@@ -425,12 +426,21 @@ private fun ImportWorkspace(model:IdentityViewModel,invitations:(String)->Unit,i
             }
             val columns=current.getJSONArray("columns").objects()
             fields.forEach{(field,label)->
-                ImportChoice(stringResource(label),mapping[field]?.toString().orEmpty(),
+                ImportChoice(when(field){
+                    "childKey"->fm("Externer Schülerschlüssel","مفتاح الطالب الخارجي")
+                    "studentNumber"->fm("Interne Schülernummer (optional)","رقم الطالب الداخلي (اختياري)")
+                    else->stringResource(label)
+                },mapping[field]?.toString().orEmpty(),
                     listOf(ScopeOption("",stringResource(R.string.import_unused)))+columns.map{
                         val index=it.getInt("index").toString();ScopeOption(index,"$index · ${it.getString("label")}")
                     },enabled=operation==null){value,_->
                     if(operation==null){mapping=if(value.isBlank())mapping-field else mapping+(field to value.toInt());preview=null}
                 }
+            }
+            val unused=columns.filter{column->column.getInt("index") !in mapping.values}
+            if(unused.isNotEmpty()){
+                Text(fm("Nicht zugeordnete Spalten werden nicht importiert:","لن تُستورد الأعمدة غير المرتبطة:"))
+                unused.forEach{column->Text(isolate(column.getInt("index").toString()+" · "+column.getString("label")))}
             }
             val unique=mapping.values.toSet().size==mapping.size
             val canMap=fields.keys.all{it in optional||it in mapping}&&unique

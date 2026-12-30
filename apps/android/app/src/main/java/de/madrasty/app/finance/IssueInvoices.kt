@@ -304,6 +304,29 @@ private fun InvoiceIssueReview(model:IdentityViewModel,preview:JSONObject,firstM
     selectPayer:(String?)->Unit,onPayerStage:(Boolean,Boolean)->Unit,repaired:()->Unit){
     Text(stringResource(R.string.fee_preview)+" · "+isolate(preview.getString("period")),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
     val rows=preview.financeRows("rows")
+    val counts=rows.groupingBy{it.getString("outcome")}.eachCount()
+    val readyTotals=rows.filter{it.getString("outcome")=="ready"}.groupBy{it.getString("currency")}
+        .mapValues{(_,items)->items.fold(java.math.BigInteger.ZERO){sum,row->
+            sum+java.math.BigInteger.valueOf(row.getLong("totalMinor"))}}
+    val payerBlockers=(counts["payer_missing"]?:0)+(counts["payer_inactive"]?:0)
+    val stoppedCount=counts["stopped"]?:0
+    val existingCount=counts["existing"]?:0
+    val readyCount=counts["ready"]?:0
+    val other=rows.size-readyCount-payerBlockers-stoppedCount-existingCount
+    if(rows.isNotEmpty()){
+        FinanceDocumentGroup{
+            Text(stringResource(R.string.fee_ready)+" · "+isolate(readyCount.toString()))
+            Text(stringResource(R.string.fee_payer_missing)+" / "+stringResource(R.string.fee_payer_inactive)+" · "+isolate(payerBlockers.toString()))
+            Text(stringResource(R.string.fee_stopped)+" · "+isolate(stoppedCount.toString()))
+            Text(stringResource(R.string.fee_existing)+" · "+isolate(existingCount.toString()))
+            if(other>0)Text(if(LocalConfiguration.current.locales[0].language=="ar")"أسباب أخرى تمنع الإصدار · "+isolate(other.toString()) else "Weitere Ausstellungshindernisse · "+isolate(other.toString()))
+            for((currency,total) in readyTotals){
+                val scale=java.util.Currency.getInstance(currency).defaultFractionDigits.coerceAtLeast(0)
+                val amount=java.math.BigDecimal(total,scale).toPlainString()
+                Text(stringResource(R.string.fee_total)+" · "+isolate(amount+" "+currency),style=MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
     if(rows.isEmpty())Text(stringResource(R.string.empty))
     for(row in rows)key(row.getString("studentId")){
         FinanceDocumentGroup{

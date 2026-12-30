@@ -117,6 +117,11 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initial
   },[preview,receipt,busy,actorScope,key,ar]);
   const readyRows=preview?.rows.filter(row=>row.outcome==="ready")??[];
   const blockers=preview?.rows.filter(row=>row.outcome!=="ready")??[];
+  const outcomeCounts=new Map<string,number>();
+  for(const row of preview?.rows??[])outcomeCounts.set(row.outcome,(outcomeCounts.get(row.outcome)??0)+1);
+  const payerBlockers=(outcomeCounts.get("payer_missing")??0)+(outcomeCounts.get("payer_inactive")??0);
+  const stoppedCount=outcomeCounts.get("stopped")??0,existingCount=outcomeCounts.get("existing")??0;
+  const otherBlockers=blockers.length-payerBlockers-stoppedCount-existingCount;
   const totalsByCurrency=new Map<string,bigint>();
   for(const row of readyRows)if(row.currency)totalsByCurrency.set(row.currency,(totalsByCurrency.get(row.currency)??0n)+BigInt(row.totalMinor));
   const missingPayer=scope==="student"?blockers.find(row=>row.outcome==="payer_missing"||row.outcome==="payer_inactive"):undefined;
@@ -183,6 +188,13 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initial
         <p>{financeDate(period,locale,"month")} · {readyRows.length} {ar?"جاهزة للإصدار":"bereit zur Ausstellung"}</p>
         {scope==="student"&&readyRows[0]?.payerName&&<p>{ar?"مسؤول السداد":"Zahler"} · <bdi>{readyRows[0].payerName}</bdi></p>}
         {[...totalsByCurrency].map(([unit,value])=><strong key={unit} className={css.issueTotal}><bdi dir="ltr">{formatIssueTotal(value,unit,locale)}</bdi></strong>)}
+        {scope!=="student"&&<dl data-issue-status-summary className={css.parentSummaryRows}>
+          <div><dt>{t.ready}</dt><dd>{readyRows.length}</dd></div>
+          <div><dt>{ar?"مسؤول سداد غير جاهز":"Zahler nicht verfügbar"}</dt><dd>{payerBlockers}</dd></div>
+          <div><dt>{t.stopped}</dt><dd>{stoppedCount}</dd></div>
+          <div><dt>{t.existing}</dt><dd>{existingCount}</dd></div>
+          {otherBlockers>0&&<div><dt>{ar?"أسباب أخرى تمنع الإصدار":"Weitere Ausstellungshindernisse"}</dt><dd>{otherBlockers}</dd></div>}
+        </dl>}
         {blockers.length>0&&<p>{blockers.length} {ar?"لن تصدر تلقائيًا":"werden nicht ausgestellt"}</p>}
         {!readyRows.length&&!blockers.length&&<p>{ar?"لا يوجد طلاب لهذا الاختيار.":"Keine Schüler für diese Auswahl."}</p>}
       </div>}

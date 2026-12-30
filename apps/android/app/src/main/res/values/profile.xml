@@ -23,4 +23,5 @@
     <string name="profile_teaching">الفصول والمواد</string>
     <string name="profile_no_teaching">لا توجد تكليفات تدريس حالية.</string>
     <string name="profile_invalid">راجع البيانات المدخلة.</string>
+    <string name="profile_save_unconfirmed">تعذّر تأكيد الحفظ. لم تُحذف المدخلات؛ أعد المحاولة عند توفر الاتصال.</string>
 </resources>

@@ -20,13 +20,13 @@ const copy={
     password:"كلمة المرور",passwordHint:"كلمة المرور هذه ثابتة، غير مؤقتة، ويمكن تغييرها بعدين من إعدادات الحساب.",
     phone:"الهاتف (اختياري)",language:"اللغة",permissions:"صلاحيات الإدارة",save:"إنشاء الحساب",cancel:"إلغاء",
     year:"السنة الدراسية",class:"الفصل (اختياري)",noClass:"بدون فصل حاليًا",
-    select:"اختر",assigning:"الفصل",emptyYears:"لا توجد سنة دراسية متاحة.",emptyClasses:"لا توجد فصول متاحة لهذه السنة.",
+    select:"اختر",assigning:"الفصل",assignmentUnavailable:"تعذّر التحقق من الفصل المختار. أعد تحميل الفصول أو اختر إنشاء الحساب دون فصل.",withoutAssignment:"إنشاء الحساب دون فصل",assignmentLater:"يمكن إنشاء الحساب دون فصل، ثم إكمال تكليف المدرس من الفصول والتكليفات.",emptyYears:"لا توجد سنة دراسية متاحة.",emptyClasses:"لا توجد فصول متاحة لهذه السنة.",
   },
   de:{teacher:"Lehrkraft hinzufügen",admin:"Admin hinzufügen",name:"Name",email:"E-Mail-Adresse",
     password:"Passwort",passwordHint:"Dieses Passwort ist dauerhaft, nicht temporär. Es kann später vom Kontoinhaber geändert werden.",
     phone:"Telefon (optional)",language:"Sprache",permissions:"Admin-Berechtigungen",save:"Konto erstellen",cancel:"Abbrechen",
     year:"Schuljahr",class:"Klasse (optional)",noClass:"Noch keiner Klasse zugeordnet",
-    select:"Auswählen",assigning:"Klasse",emptyYears:"Kein Schuljahr verfügbar.",emptyClasses:"Keine Klassen für dieses Schuljahr verfügbar.",
+    select:"Auswählen",assigning:"Klasse",assignmentUnavailable:"Die gewählte Klasse konnte nicht bestätigt werden. Laden Sie die Klassen erneut oder wählen Sie ausdrücklich ein Konto ohne Klasse.",withoutAssignment:"Konto ohne Klasse",assignmentLater:"Das Konto kann ohne Klasse erstellt werden. Ergänzen Sie die Zuordnung anschließend unter Klassen und Zuordnungen.",emptyYears:"Kein Schuljahr verfügbar.",emptyClasses:"Keine Klassen für dieses Schuljahr verfügbar.",
   },
 } as const;
 const grants:Record<string,[string,string]>={
@@ -63,6 +63,7 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
   const availableYears=yearRead.kind==="ready"?yearRead.data.filter(year=>year.state!=="closed"):[];
   const activeClasses=classRead.kind==="ready"&&classRead.yearId===yearId?classRead.data:[];
   const classReady=!!yearId&&classRead.kind==="ready"&&classRead.yearId===yearId;
+  const assignmentBlocked=role==="teacher"&&canAssignClasses&&!!classId&&(!classReady||!activeClasses.some(item=>item.id===classId)||yearRead.kind!=="ready"||!availableYears.some(year=>year.id===yearId));
   const assignmentReading=yearRead.kind==="loading"||!!yearId&&(classRead.yearId!==yearId||classRead.kind==="loading");
   const assignmentError=(error:unknown)=>error instanceof ApiResponseError
     ?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"];
@@ -144,6 +145,7 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
   const submit=(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     if(!hydrated||operationActive.current)return;
+    if(assignmentBlocked){rejectField(undefined,t.assignmentUnavailable);return;}
     if(role==="admin"&&!canCreateAdmin){setProblem(dictionary(locale)["error.forbidden"]);return;}
     const data=new FormData(event.currentTarget);
     if(data.get("password")!==data.get("confirmPassword")){rejectField("confirmPassword",dictionary(locale)["password.mismatch"]);return;}
@@ -209,6 +211,11 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
           {classReady&&activeClasses.length===0&&<p className={styles.muted} role="status">{t.emptyClasses}</p>}
         </div>
         {assignmentReading&&<p className={styles.muted} role="status">{dictionary(locale).loading}</p>}
+        {!classId&&<p className={styles.muted}>{t.assignmentLater}</p>}
+        {assignmentBlocked&&<div className={styles.stack}>
+          <p className={styles.error} role="alert">{t.assignmentUnavailable}</p>
+          <NativeButton onClick={()=>{setClassId("");setProblem("");}}>{t.withoutAssignment}</NativeButton>
+        </div>}
       </>}
       {role==="admin"&&canCreateAdmin&&<fieldset className={styles.details}><legend>{t.permissions}</legend>
         <p className={styles.muted}>{locale==="ar"?"كل صلاحيات الإدارة التشغيلية متاحة تلقائيًا. يدير مدير المدرسة الرئيسي أدوار الإدارة.":"Alle operativen Admin-Berechtigungen werden automatisch vergeben. Die Admin-Rollenverwaltung bleibt dem Hauptadmin vorbehalten."}</p>
@@ -217,7 +224,7 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
       </fieldset>
       {problem&&!problemField&&<p className={styles.error} id="staff-provision-error" tabIndex={-1} role="alert">{problem}</p>}
       <NativeActionGroup className={styles.actions}>
-        <NativeButton className={styles.primary} type="submit" variant="primary" disabled={!hydrated} busy={busy} busyLabel={dictionary(locale).pending}>{t.save}</NativeButton>
+        <NativeButton className={styles.primary} type="submit" variant="primary" disabled={!hydrated||assignmentBlocked} busy={busy} busyLabel={dictionary(locale).pending}>{t.save}</NativeButton>
         <NativeButton className={styles.secondary} disabled={!hydrated||busy} onClick={requestCancel}>{t.cancel}</NativeButton>
       </NativeActionGroup>
     </form>

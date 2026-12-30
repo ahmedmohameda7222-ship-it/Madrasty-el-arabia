@@ -87,7 +87,7 @@ import org.json.JSONObject
 internal data class NativeTeachingGate(val dirty:Boolean,val pending:Boolean,val requestExit:(()->Unit)->Unit)
 
 @Composable
-fun TeachingActivityScreen(model:IdentityViewModel,persona:Persona,initialChild:String?,activity:String?,close:()->Unit){
+fun TeachingActivityScreen(model:IdentityViewModel,persona:Persona,initialChild:String?,activity:String?,close:()->Unit,openHomework:((String)->Unit)?=null){
     val language=if(LocalConfiguration.current.locales[0].language=="de")"de" else "ar"
     val actor=model.session?.actor
     var refresh by remember(actor){mutableStateOf(0)}
@@ -115,7 +115,7 @@ fun TeachingActivityScreen(model:IdentityViewModel,persona:Persona,initialChild:
             PolishDetailHeader(if(persona==Persona.Guardian||activityDetailBack!=null)R.string.academic_activities else R.string.academic_work,
                 ::guardedExit,backEnabled=gate?.pending!=true)
             if(persona==Persona.Guardian)key(actor){FamilyActivities(model,initialChild,activity,language,refresh,scroll){activityDetailBack=it}}
-            else StaffActivityWork(model,activity,language,refresh,gate,{gate=it},scroll,{refresh++}){activityDetailBack=it}
+            else StaffActivityWork(model,activity,language,refresh,gate,{gate=it},scroll,{refresh++},openHomework){activityDetailBack=it}
         }
     }
 }
@@ -193,7 +193,7 @@ private fun nativeTeachingReceipt(receipt:JSONObject,previous:JSONObject?):Boole
         (previous==null||receipt.optString("id")==previous.getString("id")&&receipt.optInt("revision")>previous.getInt("revision"))
 
 @Composable
-private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:String,refresh:Int,gate:NativeTeachingGate?,publish:(NativeTeachingGate?)->Unit,scroll:ScrollState,refreshScope:()->Unit,detailBack:((() -> Unit)?)->Unit){
+private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:String,refresh:Int,gate:NativeTeachingGate?,publish:(NativeTeachingGate?)->Unit,scroll:ScrollState,refreshScope:()->Unit,openHomework:((String)->Unit)?,detailBack:((() -> Unit)?)->Unit){
     val actor=model.session?.actor
     var mode by remember(actor){mutableStateOf(if(activity==null)WorkMode.Teaching else WorkMode.Activities)}
     var chosen by remember(actor){mutableStateOf<String?>(null)}
@@ -244,6 +244,8 @@ private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:
             if(currentTeachingOffering==null&&scopeReady)AsyncSurface<Nothing>(AsyncState.Forbidden()){}
             currentTeachingOffering?.let{item->
                 val id=item.getString("id")
+                if(scopeReady&&item.optBoolean("canPlan")&&gate==null&&openHomework!=null)
+                    TextButton(onClick={openHomework(id)}){Text(stringResource(R.string.homework_new))}
                 key(actor,id){TeachingLog(model,id,language,stableRefresh,scopeReady,publish)}
             }
         }

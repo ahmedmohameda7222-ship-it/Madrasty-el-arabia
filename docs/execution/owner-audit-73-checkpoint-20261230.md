@@ -33,6 +33,14 @@
 - W35/U32: Profile discard choice labels distinguish keeping the draft vs discarding on both Web and Android; existing native shared helper safe focus and guarded mutation unchanged. Browser/native fixture expectations updated, not executed.
 - 33/33 cumulative focused source/pure checks, contracts/Web TypeScript and 1091/1091 predicates pass. Production build passed at W32 including W34; refreshed W35-inclusive build pending. 19 W and 9 U PARTIAL; remaining 45 OPEN/dependency. No fully accepted issues, release, or live writes.
 
+## Checkpoint 5 integrated update
+
+- W33/U21: profile save known-offline preflight and unconfirmed response error preserve visible inputs; existing exact-payload idempotency reuse unchanged. Android validates the authoritative positive safe integer revision before success and partitions the attempt map by session actor. No offline generic finance queue and no unverified save claims.
+- Directory pass 2 (`84606195575dafc3fe758fd4cc320a78d517c4cb`) exact checkpoint-3 base diff: W03/W13/W15/W16/W19/U14. Existing authority/data contracts retained, multi-error import extension still open.
+- Academics pass 2 (`599cac3baabc739d175b8563735758fa1d7d44d1`) exact checkpoint-3 base diff: W09/W10/W11. No fabricated attachment, schedule or submission state; no atomic completion workflow assumed.
+- Combined exact source/pure verification 44/44, contracts/Web TypeScript and full 1091/1091 source predicates. Stronger native receipt predicate requires validated receipt before save snackbar. Production build to be rerun on combined tree; authenticated browser/native/device acceptance still pending. No main/merge/deployment/live writes.
+- Matrix: 28 W and 10 U PARTIAL; remaining 35 OPEN/dependency. Zero fully accepted.
+
 ## All 73 issue states
 
 Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN means not yet fixed/verified, including pre-existing capabilities requiring evidence.
@@ -52,14 +60,14 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | U11 | لوحة المدرس | PARTIAL — current lesson and overlapping choices; full teacher dashboard design review pending. |
 | U12 | لوحة الأسرة | PARTIAL — selected-child actions moved above updates; no fabricated status, full visual acceptance and design remain open. |
 | U13 | تصميم الكشف | PARTIAL — sole scope defaults in attendance, full roster visual QA pending. |
-| U14 | تصميم الملف | PARTIAL — profile class-link and meaningful receipt improvements only; profile geometry pending. |
+| U14 | تصميم الملف | PARTIAL — Profile class-link and meaningful receipt improvements; confirmed status/ID/class now surfaced in viewed pupil header. Visual acceptance pending. Runtime acceptance pending. |
 | U15 | النماذج | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U16 | القوائم والمزيد | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U17 | تصميم المالية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U18 | تصميم المحادثة | PARTIAL — direct empty-inbox action, existing avatars/preview/badges retained; conversation/media/IME visual acceptance pending. |
 | U19 | شكل الحالة الفارغة | PARTIAL — Directory/group filtered and confirmed-empty states have precise recovery actions; full UI audit remains pending. Runtime acceptance pending. |
 | U20 | التحميل | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| U21 | النجاح | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U21 | النجاح | PARTIAL — Profile save reports verified receipt only, retains draft inputs when result unknown; invoice review summary from confirmed outcomes. App-wide success states still open. Runtime acceptance pending. |
 | U22 | الخطأ | PARTIAL — Error state is scoped to the failed summary; stale metrics hidden; directory loading and errors remain distinct. Runtime acceptance pending. |
 | U23 | الأيقونات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | U24 | الصور الشخصية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
@@ -78,23 +86,23 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | U37 | الوصول | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W01 | تسجيل الحضور | PARTIAL — chooses sole confirmed authorized class; explicit selection/draft/pending guards preserved; new browser assertion authored. |
 | W02 | الحصة الحالية | PARTIAL — running-before-upcoming, inclusive start/exclusive end and simultaneous choices; web/native row action. Seven pure minute cases and source check. |
-| W03 | إضافة طالب وأسرة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W03 | إضافة طالب وأسرة | PARTIAL — Sole active year default in family wizard both clients without overriding manual/explicit; full two-step redesign remains open. Runtime acceptance pending. |
 | W04 | بعد التسجيل | PARTIAL — creation receipt displays server-returned children before explicit navigation; no automatic invitation. Browser test authored. |
 | W05 | تسجيل دفعة | PARTIAL — existing authorized open-invoice flow surfaced directly on Home, includes existing student/name/payer search; actual receipt/retry loop still awaiting isolated per-case test. |
 | W06 | نظرة الأسرة | PARTIAL — explicit authorized selected-child absence/homework/exam/finance shortcuts and content order. Real child status/count summaries, Home Back restoration and fixture validation open. |
 | W07 | نطاق رسوم الأبناء | PARTIAL — profile entry forwards distinct view student and returnChild; native callback forwards child ID; new scope assertions for child-specific amounts and authorized all-child switch. No live fixture run. |
 | W08 | إجراءات الإدارة | PARTIAL — moves existing quick actions before dashboard metrics on both surfaces; adds capability-gated payment shortcut. Full visual geometry not rendered. |
-| W09 | إضافة واجب | OPEN / CONTRACT DEPENDENCY — homework attachment/scheduled publish fields are not present in the authoritative contract; other workflow UI open. |
-| W10 | التصحيح | OPEN / CONTRACT DEPENDENCY — unsubmitted/submitted distinction and attachment preview absent from current gradebook/homework contract. Other workflow UI open. |
-| W11 | ما تم شرحه والأنشطة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W09 | إضافة واجب | PARTIAL — Validated same-offering Teaching→Homework direct entry and confirmed school-day/next planned date suggestion; attachment/scheduled publish contract absent. Runtime acceptance pending. |
+| W10 | التصحيح | PARTIAL — Save & next only advances to eligible later loaded unassessed pupil after verified receipt plus refreshed roster; no invented submission/attachment contract. Runtime acceptance pending. |
+| W11 | ما تم شرحه والأنشطة | PARTIAL — Actual contextual Teaching→Homework action; atomic finish-lesson transaction and complete activity workflow not implemented. Runtime acceptance pending. |
 | W12 | تقديم عذر | PARTIAL — explicit offline send feedback and durable attempt gating; no live/authenticated simulation. |
-| W13 | الاستيراد | OPEN / CONTRACT DEPENDENCY — import review currently returns one reason/column; multi-error contract required for this portion. |
+| W13 | الاستيراد | PARTIAL — Import distinguishes unique external key from optional known internal number and reveals every unassigned column; multi-error preview/export/first five rows remain contract dependencies. Runtime acceptance pending. |
 | W14 | نقل طالب | PARTIAL — existing class link and sole confirmed active year preselection; transfer outcome and permissions acceptance pending. |
-| W15 | إعداد المدرس | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
-| W16 | إصدار الشهر | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W15 | إعداد المدرس | PARTIAL — Stale selected class cannot silently disappear from account provision: explicit reselect or intentionally choose none; native guard retained. Runtime acceptance pending. |
+| W16 | إصدار الشهر | PARTIAL — Reviewed invoice preview groups actual outcomes and totals ready rows only; existing financial submit guards unchanged. Runtime acceptance pending. |
 | W17 | قائمة المهام | PARTIAL — direct positive category/date links in both Home heroes; general Tasks preserved. Single-target shortcut and real fixture click-through open. |
 | W18 | البحث عن الطلاب | PARTIAL — Directory search now distinguishes unsettled query/loading from confirmed empty/error; stale selection disabled; clear filters returns focus. Runtime acceptance pending. |
-| W19 | ملف الطالب | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W19 | ملف الطالب | PARTIAL — Web profile header shows confirmed status, ID and current class without duplication; Native status and unknown class separate, frozen avatar geometry retained. Runtime acceptance pending. |
 | W20 | متابعة النواقص | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W21 | بدء التواصل | PARTIAL — direct Start Conversation CTA on confirmed unfiltered empty inbox; source checks pass, actual fixture scenario authored. |
 | W22 | النشر | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
@@ -108,7 +116,7 @@ Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN mea
 | W30 | الصور والصوت | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W31 | أول استخدام | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
 | W32 | الرجوع | PARTIAL — Direct confirmed guardian Home child shortcuts return to Home, retain authorized remembered child, and do not override existing nested detail back chains; browser scenario authored. Full navigation audit remains pending. Runtime acceptance pending. |
-| W33 | انقطاع الشبكة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W33 | انقطاع الشبكة | PARTIAL — Profile blocks known-offline attempt, retains input when receipt unconfirmed, Native verifies positive safe integer revision before success; scoped attempt key. Full cross-app offline workflows remain open. Runtime acceptance pending. |
 | W34 | تبديل الدور | PARTIAL — Multi-persona Web/Android home explicitly displays the current verified role; existing confirmation switch retained. Runtime acceptance pending. |
 | W35 | تأكيد القرارات | PARTIAL — Profile discard labels explicitly continue editing versus discard changes in both locales; existing safe focus, pending/write guard and native shared helper retained. Runtime acceptance pending. |
 | W36 | التصرف عند الفراغ | PARTIAL — Confirmed empty root directory/group offers authorized first-family CTA; filtered empty has explicit clear. Scoped routes preserve authority. Runtime acceptance pending. |
