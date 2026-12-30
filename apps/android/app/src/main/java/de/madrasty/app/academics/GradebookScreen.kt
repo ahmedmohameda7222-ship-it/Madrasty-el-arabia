@@ -46,6 +46,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -61,6 +62,7 @@ import de.madrasty.app.R
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.ui.SchoolSubmit
+import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
@@ -76,6 +78,8 @@ import java.text.NumberFormat
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private class GradeExitState {
     val dirty = mutableStateMapOf<String, Boolean>()
@@ -381,6 +385,11 @@ private fun GradeRoster(
     var count by remember{mutableStateOf<Pair<Int,Int>?>(null)}
     var advanceStudent by remember(actor,id){mutableStateOf<String?>(null)}
     var nativeGradeFilter by remember(actor,id){mutableStateOf("all")}
+    val bulkScope=rememberCoroutineScope()
+    val bulkFocus=LocalFocusManager.current
+    val bulkKeyboard=LocalSoftwareKeyboardController.current
+    var bulkFailure by remember(actor,id){mutableStateOf<Int?>(null)}
+
     val pendingCount=rows.count{it.has("score")&&it.isNull("score")}
     val gradedCount=rows.count{it.has("score")&&!it.isNull("score")}
 
@@ -460,43 +469,59 @@ private fun GradeRoster(
                 }
             }
         }
-        if(homework.optBoolean("canGrade")&&drafts.isNotEmpty()){
-            SchoolSubmit(canWrite&&exit.pending.isEmpty()&&exit.activeEditor==null&&drafts.size<=1000,R.string.gradebook_bulk){
-                if(!canWrite||exit.pending.isNotEmpty()||exit.activeEditor!=null)return@SchoolSubmit
+        // The bulk command owns one pending flag from click through validated
+        // response. The same flag drives the action, exit guard and draft lock.
+        if(homework.optBoolean("canGrade")&&(drafts.isNotEmpty()||exit.pending["bulk"]==true)){
+            SchoolButton(label=stringResource(R.string.gradebook_bulk),variant=SchoolButtonVariant.Primary,
+                enabled=canWrite&&exit.pending.isEmpty()&&exit.activeEditor==null&&drafts.isNotEmpty()&&drafts.size<=1000,
+                busy=exit.pending["bulk"]==true,reserveBusy=true,onClick={
+                if(!canWrite||exit.pending.isNotEmpty()||exit.activeEditor!=null||drafts.isEmpty()||drafts.size>1000)return@SchoolButton
                 val candidates=drafts.entries.toList()
                 val invalid=candidates.filterNot{entry->entry.value.valid&&nativeGradeDraftMatches(entry.value,rows.find{it.getString("studentId")==entry.key},canWrite)}
                 if(invalid.isNotEmpty()){
                     problems=invalid.associate{it.key to R.string.gradebook_invalid}
-                    throw HttpFailure(422,"validation")
+                    bulkFailure=R.string.generic_error
+                    return@SchoolButton
                 }
-                val rows=JSONArray()
+                val payload=JSONArray()
                 for((student,draft) in candidates){
                     val row=JSONObject().put("studentId",student).put("revision",draft.revision).put("score",draft.score?:JSONObject.NULL)
                     if(draft.reason.isNotBlank())row.put("reasonIfCorrection",draft.reason.trim())
-                    rows.put(row)
+                    payload.put(row)
                 }
                 val expected=candidates.map{(_,draft)->NativeGradeIntent(draft.student,draft.roster,draft.revision,draft.visible,draft.score!=draft.previous)}
+                bulkFailure=null
+                // Saving ends data entry. Keep the actual footer accessible as
+                // the IME closes and never expose a second enabled save action.
+                bulkFocus.clearFocus()
+                bulkKeyboard?.hide()
                 exit.pending["bulk"] = true
-                try{
-                    val posted=model.schoolCommand(attempts,"$path/bulk","POST",JSONObject().put("rows",rows)){check(matchingNativeHomeworkBatch(it,expected))}
-                    if(model.session?.actor!=actor)return@SchoolSubmit
-                    val committed=candidates.associate{it.key to it.value}
-                    drafts=drafts.filter{(student,draft)->draft!=committed[student]};problems=emptyMap()
-                    count=posted.getInt("graded") to posted.getInt("total")
-                    updated++
-                }catch(error:HttpFailure){
-                    problems=error.fields.entries.mapNotNull{(key,message)->
-                        val matching=gradeErrorField.matchEntire(key)?.groupValues?.get(1)?:return@mapNotNull null
-                        val student=matching.toIntOrNull()?.let{candidates.getOrNull(it)?.key}?:matching
-                        student to if(message=="error.staleRevision")R.string.conflict else R.string.gradebook_invalid
-                    }.toMap()
-                    if(error.status in listOf(401,403,404,409))updated++
-                    throw error
-                } finally {
-                    exit.pending.remove("bulk")
+                bulkScope.launch{
+                    try{
+                        val posted=model.schoolCommand(attempts,"$path/bulk","POST",JSONObject().put("rows",payload)){check(matchingNativeHomeworkBatch(it,expected))}
+                        if(model.session?.actor!=actor)return@launch
+                        val committed=candidates.associate{it.key to it.value}
+                        drafts=drafts.filter{(student,draft)->draft!=committed[student]};problems=emptyMap()
+                        count=posted.getInt("graded") to posted.getInt("total")
+                        updated++
+                    }catch(cancelled:CancellationException){throw cancelled}
+                    catch(error:HttpFailure){
+                        if(model.session?.actor!=actor)return@launch
+                        problems=error.fields.entries.mapNotNull{(key,message)->
+                            val matching=gradeErrorField.matchEntire(key)?.groupValues?.get(1)?:return@mapNotNull null
+                            val student=matching.toIntOrNull()?.let{candidates.getOrNull(it)?.key}?:matching
+                            student to if(message=="error.staleRevision")R.string.conflict else R.string.gradebook_invalid
+                        }.toMap()
+                        bulkFailure=if(error.status==409)R.string.conflict else R.string.generic_error
+                        if(error.status in listOf(401,403,404,409))updated++
+                    }catch(_:Exception){if(model.session?.actor==actor)bulkFailure=R.string.generic_error}
+                    finally {
+                        exit.pending.remove("bulk")
+                    }
                 }
-            }
+            })
         }
+        bulkFailure?.let{failure->Text(stringResource(failure),Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}
     }
 }
 @Composable

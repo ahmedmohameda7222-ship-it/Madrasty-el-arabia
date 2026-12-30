@@ -151,7 +151,15 @@ class NativeHomeworkCreateRetryTest {
             }
             val exactCourse=(0 until scope.length()).map(scope::getJSONObject).single{it.getString("id")==offering}
             assertTrue(exactCourse.getBoolean("canPlan"))
+            val subjectName=exactCourse.optString("subjectNameDe").takeIf{it.isNotBlank()}?:runBlocking(Dispatchers.Main.immediate){
+                val subjects=JSONObject(model.schoolRequest("/academics/subjects?limit=100")).getJSONArray("data")
+                (0 until subjects.length()).map(subjects::getJSONObject).single{it.getString("id")==exactCourse.getString("subjectId")}.getString("nameDe")
+            }
+            // Verify the exact course identity plus its visible class, subject and year,
+            // not simply the first class label shared by several subject offerings.
             val course=hasClickAction() and hasText(exactCourse.getString("classNameDe"),substring=true) and
+                hasText(exactCourse.getString("classCode"),substring=true) and hasText(subjectName,substring=true) and
+                hasText(exactCourse.getString("yearStart"),substring=true) and hasText(exactCourse.getString("yearEnd"),substring=true) and
                 SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
             fun draftHeld(){
                 shown(field("Titel der Hausaufgabe")).assertTextContains(title,substring=false)
@@ -177,8 +185,14 @@ class NativeHomeworkCreateRetryTest {
                 compose.waitUntil(15_000){nav.tab==SchoolTab.More}
                 tap(button("Hausaufgaben"))
                 compose.waitUntil(15_000){nav.page==WorkspacePage.Homework()}
-                shown(course).let{ if(!it.fetchSemanticsNode().config[SemanticsProperties.Selected])it.performTouchInput{click()} }
-                shown(course).assertIsSelected()
+                // The native scope rows are in the real modal sheet, not in the
+                // underlying screen (which shows the current scope caption).
+                tap(button("Auswahl ändern"))
+                shown(course).assertIsEnabled().performTouchInput{click()}
+                shown(hasTestTag("homework-selected-course-$offering")).assertIsDisplayed()
+                tap(button("Auswahl ändern"))
+                shown(course).assertIsSelected().performTouchInput{click()}
+                shown(hasTestTag("homework-selected-course-$offering")).assertIsDisplayed()
                 tap(button("Hausaufgabe anlegen"))
                 shown(field("Titel der Hausaufgabe")).performTextReplacement(title)
                 shown(field("Aufgabenstellung")).performTextReplacement(body)

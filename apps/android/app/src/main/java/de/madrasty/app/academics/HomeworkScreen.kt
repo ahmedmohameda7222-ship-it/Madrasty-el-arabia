@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -233,7 +234,7 @@ private fun StaffHomework(model:IdentityViewModel,language:String,initial:String
         }
         if(options.isNotEmpty()){
             Text(stringResource(R.string.academic_context),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
-            active?.let{Text(label(it))}
+            active?.let{Text(label(it),Modifier.testTag("homework-selected-course-${it.getString("id")}"))}
             if(current&&gate?.pending!=true)PolishScopeSelector(options.map{ScopeOption(it.getString("id"),label(it))},id){choice->
                 if(choice!=id&&options.any{it.getString("id")==choice}){
                     val action={createConsumed=true;selected=choice}
