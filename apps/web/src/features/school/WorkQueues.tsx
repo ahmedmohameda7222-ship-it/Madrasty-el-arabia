@@ -12,6 +12,7 @@ import { NativeButton } from "@/ui/NativeControls";
 import { SchoolLink } from "@/ui/SchoolLink";
 import { RoleHero } from "@/ui/RoleHero";
 import { HomeUpdates } from "../comms/HomeUpdates";
+import { NotificationOnboarding } from "../comms/NotificationCenter";
 import { Icon } from "@/ui/Icon";
 import { timetableError, useTimetableRead } from "./timetable/shared";
 
@@ -46,8 +47,8 @@ const overviewCopy = {
 } as const;
 
 const dashboardCopy={
-  de:{done:"Alles erledigt",tasks:"offene Aufgaben",partial:"Einige Aufgaben konnten nicht geladen werden.",all:"Alle Aufgaben",overview:"Schulübersicht",last:"Letzter Schultag",today:"Heutiger Schultag",next:"Nächster Schultag",present:"Anwesend",late:"Verspätet",absent:"Abwesend",approved:"Bestätigte Klassen",noAttendance:"Noch keine bestätigte Anwesenheit.",finance:"Finanzen",income:"Einnahmen nach Erstattungen",cash:"Barzahlung",bank:"Überweisung",openFinance:"Finanzen öffnen",openAttendance:"Anwesenheit ansehen",classMonitor:"Klassen im Blick",schedule:"Stundenplan",noNext:"Kein weiterer Schultag geplant.",unknown:"Nicht verfügbar",family:"Familie",event:"Termin",announce:"Mitteilung",invoice:"Rechnung",news:"Aktuelles",newsType:"Schulnachricht",eventType:"Veranstaltung",noNews:"Keine aktuellen Einträge.",profile:"Profil",allNews:"Alle Nachrichten",allEvents:"Alle Termine"},
-  ar:{done:"كل المهام خلصت",tasks:"مهام مفتوحة",partial:"تعذّر تحميل بعض المهام.",all:"كل المهام",overview:"نظرة على المدرسة",last:"آخر يوم دراسي",today:"اليوم الدراسي",next:"اليوم الدراسي القادم",present:"حاضر",late:"متأخر",absent:"غائب",approved:"فصول تم اعتمادها",noAttendance:"لا يوجد حضور معتمد حتى الآن.",finance:"الحسابات",income:"المتحصلات بعد الاسترداد",cash:"نقدي",bank:"تحويل بنكي",openFinance:"فتح الحسابات",openAttendance:"عرض الحضور",classMonitor:"متابعة الفصول",schedule:"الجدول الدراسي",noNext:"لا يوجد يوم دراسي قادم محدد.",unknown:"غير متاح",family:"أسرة",event:"حدث",announce:"إعلان",invoice:"فاتورة",news:"أخبار المدرسة",newsType:"خبر",eventType:"حدث",noNews:"لا توجد أخبار أو أحداث حاليًا.",profile:"الملف الشخصي",allNews:"كل الأخبار",allEvents:"كل الأحداث"},
+  de:{done:"Alles erledigt",tasks:"offene Aufgaben",partial:"Einige Aufgaben konnten nicht geladen werden.",all:"Alle Aufgaben",overview:"Schulübersicht",last:"Letzter Schultag",today:"Heutiger Schultag",next:"Nächster Schultag",present:"Anwesend",late:"Verspätet",absent:"Abwesend",approved:"Bestätigte Klassen",noAttendance:"Noch keine bestätigte Anwesenheit.",finance:"Finanzen",income:"Einnahmen nach Erstattungen",cash:"Barzahlung",bank:"Überweisung",openFinance:"Finanzen öffnen",openAttendance:"Anwesenheit ansehen",classMonitor:"Klassen im Blick",schedule:"Stundenplan",noNext:"Kein weiterer Schultag geplant.",unknown:"Nicht verfügbar",event:"Termin",announce:"Mitteilung",invoice:"Rechnung",news:"Aktuelles",newsType:"Schulnachricht",eventType:"Veranstaltung",noNews:"Keine aktuellen Einträge.",profile:"Profil",allNews:"Alle Nachrichten",allEvents:"Alle Termine"},
+  ar:{done:"كل المهام خلصت",tasks:"مهام مفتوحة",partial:"تعذّر تحميل بعض المهام.",all:"كل المهام",overview:"نظرة على المدرسة",last:"آخر يوم دراسي",today:"اليوم الدراسي",next:"اليوم الدراسي القادم",present:"حاضر",late:"متأخر",absent:"غائب",approved:"فصول تم اعتمادها",noAttendance:"لا يوجد حضور معتمد حتى الآن.",finance:"الحسابات",income:"المتحصلات بعد الاسترداد",cash:"نقدي",bank:"تحويل بنكي",openFinance:"فتح الحسابات",openAttendance:"عرض الحضور",classMonitor:"متابعة الفصول",schedule:"الجدول الدراسي",noNext:"لا يوجد يوم دراسي قادم محدد.",unknown:"غير متاح",event:"حدث",announce:"إعلان",invoice:"فاتورة",news:"أخبار المدرسة",newsType:"خبر",eventType:"حدث",noNews:"لا توجد أخبار أو أحداث حاليًا.",profile:"الملف الشخصي",allNews:"كل الأخبار",allEvents:"كل الأحداث"},
 } as const;
 const dateLabel=(day:string,locale:Locale)=>new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
 function HomeAction({allowed,href,className,children}:{allowed:boolean;href:string;className?:string;children:ReactNode}){
@@ -268,10 +269,10 @@ function AdminHomeWork({locale,initialDay,canPost}:{locale:Locale;initialDay?:st
     return ()=>window.removeEventListener("focus",refresh);
   },[]);
   function summaryContent(summary:AdminTaskProjection){
-    if(summary.setupRequired===true)return <RoleHero persona="admin" title={text.work}
+    if(summary.setupRequired===true)return <><RoleHero persona="admin" title={text.work}
       detail={locale==="ar"?"إعدادات المدرسة مطلوبة قبل عرض المهام.":"Die Schule muss eingerichtet werden."}
       action={summary.mayConfigure?{href:`${base}/more/calendar`,label:locale==="ar"?"إعداد المدرسة":"Schule einrichten",disabled:!ready}
-        :{href:`/${locale}/directory`,label:text.directory,disabled:!ready}}/>;
+        :{href:`/${locale}/directory`,label:text.directory,disabled:!ready}}/><NotificationOnboarding locale={locale}/></>;
     const overview=summary.overview;
     const queues=summary.queues.filter(row=>row.key!=="noncontinuation_requests");
     const active=queues.filter(row=>row.state==="ready"&&row.count>0);
@@ -289,6 +290,18 @@ function AdminHomeWork({locale,initialDay,canPost}:{locale:Locale;initialDay?:st
     const detail=total>0?`${number(total)} ${t.tasks}`:unavailable?t.partial:queues.length===0?d.empty:t.done;
     return <div className="admin-start" ref={dashboard}>
       <div className="admin-start-date"><time dateTime={summary.today}>{dateLabel(summary.today,locale)}</time></div>
+      {overview&&(overview.students!=null||overview.mayIssue||overview.mayPublish||canPost)&&<section data-ready-section className="admin-start-section"><h2>{labels.quick}</h2>
+        <div className="admin-start-actions">
+          {overview.students!=null&&<>
+            <HomeAction allowed={ready} href={`${base}/students`}><span><Icon name="search"/></span>{locale==="ar"?"بحث عن طالب":"Schüler suchen"}</HomeAction>
+            <HomeAction allowed={ready} href={`${base}/students?add=family`}><span><Icon name="students"/></span>{labels.addStudent}</HomeAction>
+          </>}
+          {canPost&&<HomeAction allowed={ready} href={`${base}/more/invoices?view=all&state=open`}><span><Icon name="receipt"/></span>{locale==="ar"?"تسجيل سداد":"Zahlung erfassen"}</HomeAction>}
+          {overview.mayPublish&&<><HomeAction allowed={ready} href={`${base}/calendar?add=1`}><span><Icon name="attendance"/></span>{t.event}</HomeAction>
+            <HomeAction allowed={ready} href={`${base}/more/broadcasts`}><span><Icon name="messages"/></span>{t.announce}</HomeAction></>}
+          {overview.mayIssue&&<HomeAction allowed={ready} href={`${base}/more/issue-invoices`}><span><Icon name="receipt"/></span>{t.invoice}</HomeAction>}
+        </div>
+      </section>}
       <div className="admin-start-hero" data-ready-section>
         {summary.asOf!==summary.today?<p className="admin-start-muted">{text.date} <time dateTime={summary.asOf}>{dateLabel(summary.asOf,locale)}</time></p>:null}
         <RoleHero persona="admin" title={text.work} detail={detail} emphasizeDetail primaryMetric={total>0}
@@ -298,15 +311,7 @@ function AdminHomeWork({locale,initialDay,canPost}:{locale:Locale;initialDay?:st
         {unavailable&&total>0&&<p className="admin-start-muted">{t.partial}</p>}
         {unavailable&&ready?<NativeButton onClick={retry} busyLabel={d.loading}>{d.retry}</NativeButton>:null}
       </div>
-      {overview&&(overview.students!=null||overview.mayIssue||overview.mayPublish||canPost)&&<section data-ready-section className="admin-start-section"><h2>{labels.quick}</h2>
-        <div className="admin-start-actions">
-          {overview.students!=null&&<HomeAction allowed={ready} href={`${base}/students?add=family`}><span><Icon name="students"/></span>{t.family}</HomeAction>}
-          {canPost&&<HomeAction allowed={ready} href={`${base}/more/invoices?view=all&state=open`}><span><Icon name="receipt"/></span>{locale==="ar"?"تسجيل سداد":"Zahlung erfassen"}</HomeAction>}
-          {overview.mayPublish&&<><HomeAction allowed={ready} href={`${base}/calendar?add=1`}><span><Icon name="attendance"/></span>{t.event}</HomeAction>
-            <HomeAction allowed={ready} href={`${base}/more/broadcasts`}><span><Icon name="messages"/></span>{t.announce}</HomeAction></>}
-          {overview.mayIssue&&<HomeAction allowed={ready} href={`${base}/more/issue-invoices`}><span><Icon name="receipt"/></span>{t.invoice}</HomeAction>}
-        </div>
-      </section>}
+      <NotificationOnboarding locale={locale}/>
       {metrics.length>0&&<section data-ready-section className="admin-start-section"><h2>{t.overview}</h2>
         <dl className="admin-start-metrics">{metrics.map(key=><div key={key} className="admin-start-panel">
           <Icon name={key==="students"?"students":key==="classes"?"school":"teacher"}/>

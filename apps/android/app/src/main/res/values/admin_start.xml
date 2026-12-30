@@ -20,7 +20,8 @@
     <string name="admin_start_cash">نقدي</string>
     <string name="admin_start_bank">تحويل بنكي</string>
     <string name="admin_start_open_finance">فتح الحسابات</string>
-    <string name="admin_start_family">أسرة</string>
+    <string name="admin_start_search">بحث عن طالب</string>
+    <string name="admin_start_family">إضافة أسرة</string>
     <string name="admin_start_event">حدث</string>
     <string name="admin_start_announce">إعلان</string>
     <string name="admin_start_invoice">فاتورة</string>

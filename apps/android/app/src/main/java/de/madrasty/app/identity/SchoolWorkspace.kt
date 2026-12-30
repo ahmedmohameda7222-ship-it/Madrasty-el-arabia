@@ -1257,6 +1257,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openEventItem={state.open(WorkspacePage.Publication(PublicationSection.Events,it))},
                 createEvent={state.open(WorkspacePage.Publication(PublicationSection.Events,create=true))},
                 openDirectory={state.open(WorkspacePage.Directory)},openSetup={state.open(WorkspacePage.Calendar)},
+                openStudents=if(rights.students)({state.choose(SchoolTab.Students)})else null,
                 addGuardian={state.open(WorkspacePage.Family(addGuardian=true))},
                 openEvents={state.choose(SchoolTab.Calendar)},
                 openNews={state.open(WorkspacePage.Publication(PublicationSection.News))},

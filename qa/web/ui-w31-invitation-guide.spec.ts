@@ -28,7 +28,7 @@ test("W31 valid and expired invitation links claim only verified school identity
    return completed;
   };
   expect((await enter(expired)).status()).toBe(404);
-  await expect(page.getByRole("alert")).toHaveText("Die Einladung ist nicht verfügbar. Bitten Sie die Schule um einen neuen Link.");
+  await expect(page.locator("#invite-error").and(page.getByRole("alert"))).toHaveText("Die Einladung ist nicht verfügbar. Bitten Sie die Schule um einen neuen Link.");
   expect(await expired.read()).toEqual(before);
   await expect(page.locator(".school-shell")).toHaveCount(0);
   const response=await enter(valid);

@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
 
 test("family-first dashboard opens one guardian-and-children form with optional class selection", async ({ page, context }) => {
   test.setTimeout(75_000);
@@ -17,8 +17,8 @@ test("family-first dashboard opens one guardian-and-children form with optional 
       yearId:year.id,code:"QA_GUIDED_FAMILY",nameAr:"عائلة اختبار الواجهة",nameDe:"UI Familienklasse",capacity:10,
     });
     await context.addCookies([
-      {name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
-      {name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
     ]);
     await page.goto("/de/school/home");
     await expect(page.locator(".admin-start-metrics dt")).toHaveText(["Schüler","Klassen","Lehrkräfte"]);
@@ -65,7 +65,7 @@ test("a finance-only administrator has no pupil navigation or school-wide pupil 
   const school = schoolFixtures();
   try {
     const token = await school.bearer("finance","admin");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"}]);
     await page.goto("/de/school/more");
     await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
     await expect(page.getByRole("navigation").getByRole("link",{name:"Schüler",exact:true})).toHaveCount(0);
@@ -82,7 +82,7 @@ test("an invitation-only administrator can provision teachers without school adm
   try{
     await school.seed();
     const token=await school.bearer("office","admin");
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"}]);
     await page.goto("/de/school/more/assignments");
     await expect(page.getByRole("heading",{name:"Lehrkraft hinzufügen"}).first()).toBeVisible();
     await expect(page.getByRole("textbox",{name:"E-Mail-Adresse"})).toBeVisible();
@@ -102,8 +102,8 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
       yearId:year.id,code:"QA_TEAM_UI",nameAr:"فصل المدرس",nameDe:"Lehrkraft UI",capacity:15,
     });
     await context.addCookies([
-      {name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
-      {name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
     ]);
     await page.goto("/de/school/more/assignments");
     await expect(page.getByRole("heading",{name:"Lehrkräfte und Verwaltung"})).toBeVisible();
@@ -181,8 +181,8 @@ test("classroom teacher management lives inside Klassen und Einschreibungen",asy
       yearId:year.id,code:"QA_CLASS_TEAM",nameAr:"فصل المعلمين",nameDe:"Klassenlehrkräfte",capacity:20,
     });
     await context.addCookies([
-      {name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},
-      {name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
     ]);
     await page.goto(`/de/school/more/classes?year=${year.id}&class=${room.id}`);
     await expect(page.getByRole("heading",{name:"Lehrkräfte dieser Klasse"})).toBeVisible();
@@ -219,7 +219,7 @@ test("legacy primary and subject assignments render the volunteer only once",asy
     await school.seed();
     const token=await school.bearer("admin","admin");
     const {year,apple}=await setUpCalendar(school,token);
-    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"}]);
     await page.goto(`/de/school/more/classes?year=${year.id}&class=${apple.id}`);
     await expect(page.getByRole("heading",{name:"Lehrkräfte dieser Klasse"})).toBeVisible();
     await expect(page.getByText("يوسف عبد الرحمن محمود",{exact:true})).toHaveCount(1);
@@ -267,10 +267,10 @@ test("student relationship Back preserves family context and guardian access cha
     const childPath="/me/children/"+child;
     await fixtureApi(school,childPath,{token:guardian,persona:"guardian",status:404});
     await context.addCookies([
-      {name:"madrasty-session",value:admin,url:localOrigin,httpOnly:true,sameSite:"Lax"},
-      {name:"madrasty-csrf",value:"a".repeat(64),url:localOrigin,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:admin,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
     ]);
-    await guardianContext.addCookies([{name:"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await guardianContext.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"}]);
     const guardianPage=await guardianContext.newPage();
     await guardianPage.goto("/de/school/children?child="+child);
     if(heldRevoke)await expect(guardianPage.locator(".school-shell")).toHaveAttribute("data-platform",desktop?"web":isApple?"ios":"android");
