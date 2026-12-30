@@ -188,14 +188,24 @@ class NativeScheduleReportOwnerTest {
             assertEquals(day.toString(),nav.value.teacherTimetableDay(nav.value.page as WorkspacePage.Timetable))
             shown(open).assertIsEnabled();assertEquals(actor,model.session?.actor)
             signOut();signIn("guardian-de",Persona.Guardian)
-            assertEquals("published",obj("/events/$eventId").getString("state"))
+            val published=obj("/events/$eventId")
+            assertEquals(eventId,published.getString("id"));assertEquals("published",published.getString("state"))
+            val eventCopy=published.getJSONObject("copy").getJSONObject("de")
+            assertEquals(title,eventCopy.getString("title"));assertEquals(binding.getString("body"),eventCopy.getString("body"))
             touch(tab("Kalender"))
             val eventRow=hasText(title,substring=true) and hasText("Veranstaltung",substring=true) and hasClickAction()
             shown(eventRow).assertIsEnabled();screenshot("w24-event")
             touch(eventRow)
-            compose.waitUntil(25_000){(nav.value.page as? WorkspacePage.Publication)?.item==eventId}
-            shown(hasText(binding.getString("body"),substring=true))
+            // Calendar uses embedded PublicationFeedState detail selection, not
+            // an outer WorkspacePage.Publication. The exact linked heading and
+            // body must now replace the actual feed row in Calendar itself.
+            val detailTitle=hasText(de.madrasty.app.ui.isolate(title),substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            shown(detailTitle)
+            shown(hasText(de.madrasty.app.ui.isolate(binding.getString("body")),substring=false))
+            assertEquals(WorkspacePage.Tabs,nav.value.page);assertEquals(SchoolTab.Calendar,nav.value.tab)
+            compose.onAllNodes(eventRow).assertCountEquals(0)
             compose.onAllNodes(open).assertCountEquals(0)
+            screenshot("w24-event-detail")
             signOut();signIn("guardian-other",Persona.Guardian);denied("/events/$eventId")
         }finally{cleanup()}
     }
