@@ -65,6 +65,12 @@
 - Combined 69/69 source/pure checks, contracts/Web TypeScript and 1091/1091 full predicates pass; explicit refresh predicate retains protected draft and scope guard. Actual production-mode Web build rerun after final attendance repair compiled and exited 0. Actual responsive/keyboard, tablet/desktop selected-child and header/nav browser fixture authored to test exact existing semantics. New design assets not invented; frozen artwork/icon manifest retained.
 - Entire 73-row matrix reviewed: 36 W + 32 U partial and 5 U existing design/capability reviewed; 0 unreviewed. No fully accepted issues yet. Authenticated/physical acceptance, remaining contract and visual residuals explicit. No main/merge/publish/deploy/live writes.
 
+## Checkpoint 9 QA setup correction
+
+- Hosted checkpoint7 native SDK37 compile/JVM/debug and test APK succeeded. Four authenticated lanes then hit the same cold loopback TLS `/api/v1/auth/config` 5-second setup deadline before fixture seeding/instrumentation, despite health HTTP200 and eventual config response. These are harness failures, not product assertion results.
+- QA-only runner changes a single cold config setup HTTP read to bounded 60 seconds and adds diagnostics; exact HTTP200 and isolated expected provider URL/key are still asserted. No authentication/product timeout, backend configuration, fixture authority, instrumentation deadlines, or app code changed. RED→GREEN source guard, runner syntax and selection checks pass; exact native retest required.
+- Browser workflow temporary branch commit `26d52b384bfc1eec53a3d88d60d503acb696ed88` checks out checkpoint8 exact source/tree; all 4 adapter flags plus attendance editor profile mapped by browser. Additional desktop/More/header/nav fixture scenarios queued. No QA workflow changes in actual candidate tree; no publishing, deployment or main change.
+
 ## All 73 issue states
 
 Status PARTIAL means targeted code or measured evidence exists, not full acceptance. REVIEWED means existing design/capability specifically verified or inspected and retained; outstanding visual/device/contract acceptance is explicit. OPEN would mean unreviewed or not yet addressed.

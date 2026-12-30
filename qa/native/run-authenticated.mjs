@@ -1361,17 +1361,16 @@ try{
     if(!ready)await delay(2000);
   }
   assert.ok(ready,"Native HTTPS application unavailable");
-  if(nativeG5)console.log("Native G5 setup: awaiting the real loopback TLS auth-config route before fixture seeding.");
-  // The G5-only initial route may compile alongside two pinned APK builds
-  // on a cold hosted runner. This is setup only, outside either trial.
-  const config=await read(webOrigin+"/api/v1/auth/config",ca,nativeG5?30_000:5000).catch(error=>{
-    if(!nativeG5)throw error;
-    throw new Error("Native G5 setup: loopback TLS auth-config read failed before fixture seeding",{cause:error});
+  console.log("Native fixture setup: awaiting the real loopback TLS auth-config route before fixture seeding.");
+  // Cold Next.js route compilation can overlap the emulator and APK builds.
+  // This bounded setup read is outside instrumentation.
+  const config=await read(webOrigin+"/api/v1/auth/config",ca,60_000).catch(error=>{
+    throw new Error("Native fixture setup: loopback TLS auth-config read failed before fixture seeding",{cause:error});
   });
-  assert.equal(config.status,200);
+  assert.equal(config.status,200,"Native fixture setup requires real HTTP200 auth-config");
   const payload=JSON.parse(config.body).data;
   assert.ok(payload.origin===authOrigin&&payload.publishableKey===status.PUBLISHABLE_KEY,"Actual auth/config does not advertise the isolated TLS provider");
-  if(nativeG5)console.log("Native G5 setup: signed provider config verified; beginning existing authorized fixture seed.");
+  console.log("Native fixture setup: signed provider config verified; beginning existing authorized fixture seed.");
   if(process.env.QA_NATIVE_VOICE_BROWSER){
     const browser=process.env.QA_NATIVE_VOICE_BROWSER;
     assert.ok(["chromium","webkit"].includes(browser),"Supported browser only");
