@@ -493,9 +493,9 @@ private fun GradeRoster(
                 bulkFailure=null
                 // Saving ends data entry. Keep the actual footer accessible as
                 // the IME closes and never expose a second enabled save action.
+                exit.pending["bulk"] = true
                 bulkFocus.clearFocus()
                 bulkKeyboard?.hide()
-                exit.pending["bulk"] = true
                 bulkScope.launch{
                     try{
                         val posted=model.schoolCommand(attempts,"$path/bulk","POST",JSONObject().put("rows",payload)){check(matchingNativeHomeworkBatch(it,expected))}

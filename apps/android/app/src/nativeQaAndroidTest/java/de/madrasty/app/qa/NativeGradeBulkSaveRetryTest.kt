@@ -80,7 +80,17 @@ class NativeGradeBulkSaveRetryTest {
         }
         fun flag(name:String)=context.filesDir.resolve("native-qa-grade-save-retry-$name")
         fun mark(name:String){check(flag(name).createNewFile())}
-        fun waitMark(name:String){compose.waitUntil(20_000){flag(name).isFile}}
+        var startedAt=0L
+        fun timing(label:String){Log.i("MadrastyNativeQA","grade-bulk-clock stage=$label elapsedMs="+(SystemClock.elapsedRealtime()-startedAt))}
+        fun waitMark(name:String){compose.waitUntil(20_000){flag(name).isFile};timing(name)}
+        fun imeVisible():Boolean?{
+            var result:Boolean?=null
+            instrumentation.runOnMainSync{
+                val owners=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()}.mapNotNull{it.rootWindowInsets}
+                if(owners.size==1)result=owners.single().isVisible(WindowInsets.Type.ime())
+            }
+            return result
+        }
         fun rows():Map<String,JSONObject>{
             val data=runBlocking(Dispatchers.Main.immediate){
                 JSONObject(model.schoolRequest("/academics/homework/$work/grades?limit=35")).getJSONArray("data")
@@ -127,13 +137,42 @@ class NativeGradeBulkSaveRetryTest {
             // individual editor and no simulated keyboard or grade API write.
             visible(edit).performTextReplacement("7")
             fun draft(){exact(edit).assertTextContains("7"); exact(untouched).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText,androidx.compose.ui.text.AnnotatedString("")))}
+            fun prepareBulkTouch(){
+                // Close only a real owned IME, before arming the 8-second hold.
+                compose.waitUntil(10_000){imeVisible()!=null}
+                if(imeVisible()==true)instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                var last:androidx.compose.ui.geometry.Rect?=null
+                var since=0L
+                visible(bulk).assertIsEnabled()
+                compose.waitUntil(10_000){
+                    val bounds=compose.onAllNodes(bulk and isEnabled()).fetchSemanticsNodes().singleOrNull()?.boundsInWindow
+                    val ready=imeVisible()==false&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&compose.onNode(bulk).isDisplayed()
+                    if(!ready){last=null;false}else{
+                        if(last!=bounds){last=bounds;since=SystemClock.elapsedRealtime()}
+                        SystemClock.elapsedRealtime()-since>=180
+                    }
+                }
+                draft()
+                compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Gradebook(),navigation.page)}
+                exact(bulk).assertIsDisplayed().assertIsEnabled()
+            }
+            fun touchBulk(){
+                startedAt=SystemClock.elapsedRealtime()
+                timing("before-touch")
+                exact(bulk).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                timing("after-touch")
+            }
             fun checkPending(){
-                val action=visible(bulk)
+                // No scrolling/IME transition within the host's bounded lease:
+                // the same real footer was made visible before the touch.
+                timing("before-pending-check")
+                val action=exact(bulk)
                 // Separate actual rendered button, disabled action and semantic
                 // busy-state checks so the diagnostic identifies what failed.
                 action.assertIsDisplayed()
                 action.assertIsNotEnabled()
                 action.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Wird gespeichert"))
+                timing("disabled-busy-confirmed")
                 compose.onAllNodes(genericSaved).assertCountEquals(0)
                 compose.onAllNodes(summary).assertCountEquals(0)
                 compose.onAllNodes(pendingMark).assertCountEquals(2)
@@ -141,14 +180,17 @@ class NativeGradeBulkSaveRetryTest {
                 compose.runOnIdle{assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Gradebook(),navigation.page)}
             }
             draft()
+            prepareBulkTouch()
             flag("armed").writeText("$work/$pupil")
             phase="first-bulk-held"
-            open(bulk)
+            touchBulk()
             waitMark("held")
             checkPending()
-            visible(bulk).performTouchInput{click()}
+            exact(bulk).assertIsDisplayed().assertIsNotEnabled().performTouchInput{click()}
             checkPending()
             capture("held")
+            exact(bulk).assertIsDisplayed().assertIsNotEnabled()
+            timing("held-frame")
             mark("held-frame")
             mark("reject")
             phase="rejected-bulk-draft"
@@ -164,13 +206,16 @@ class NativeGradeBulkSaveRetryTest {
             capture("rejected")
             mark("rejected-frame")
             phase="genuine-bulk-retry"
-            open(bulk)
+            prepareBulkTouch()
+            touchBulk()
             waitMark("retry-held")
             checkPending()
             mark("submit")
             waitMark("committed-held")
             checkPending()
             capture("committed-held")
+            exact(bulk).assertIsDisplayed().assertIsNotEnabled()
+            timing("committed-held-frame")
             mark("deliver")
             phase="confirmed-only-after-delivery"
             visible(summary)

@@ -4,6 +4,10 @@ import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.WindowInsets
+import android.view.inspector.WindowInspector
 import android.provider.MediaStore
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -94,7 +98,17 @@ class NativeHomeworkCreateRetryTest {
         }
         fun marker(stage:String)=context.filesDir.resolve("native-qa-homework-create-"+stage)
         fun mark(stage:String){check(marker(stage).createNewFile())}
-        fun ready(stage:String){compose.waitUntil(20_000){marker(stage).isFile}}
+        var startedAt=0L
+        fun timing(label:String){android.util.Log.i("MadrastyNativeQA","homework-create-clock stage=$label elapsedMs="+(SystemClock.elapsedRealtime()-startedAt))}
+        fun ready(stage:String){compose.waitUntil(20_000){marker(stage).isFile};timing(stage)}
+        fun imeVisible():Boolean?{
+            var result:Boolean?=null
+            instrumentation.runOnMainSync{
+                val owners=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()}.mapNotNull{it.rootWindowInsets}
+                if(owners.size==1)result=owners.single().isVisible(WindowInsets.Type.ime())
+            }
+            return result
+        }
         fun named(text:String)=hasText(text,substring=false)
         fun exact(matcher:SemanticsMatcher):SemanticsNodeInteraction{
             compose.waitUntil(15_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
@@ -161,20 +175,48 @@ class NativeHomeworkCreateRetryTest {
                 hasText(exactCourse.getString("classCode"),substring=true) and hasText(subjectName,substring=true) and
                 hasText(exactCourse.getString("yearStart"),substring=true) and hasText(exactCourse.getString("yearEnd"),substring=true) and
                 SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
-            fun draftHeld(){
-                shown(field("Titel der Hausaufgabe")).assertTextContains(title,substring=false)
-                shown(field("Aufgabenstellung")).assertTextContains(body,substring=false)
-                shown(button("Aufgegeben am")).assertTextContains(display,substring=true)
-                shown(button("Fällig am")).assertTextContains(display,substring=true)
+            fun draftHeld(scroll:Boolean=true){
+                fun resolve(m:SemanticsMatcher)=if(scroll)shown(m)else exact(m)
+                resolve(field("Titel der Hausaufgabe")).assertTextContains(title,substring=false)
+                resolve(field("Aufgabenstellung")).assertTextContains(body,substring=false)
+                resolve(button("Aufgegeben am")).assertTextContains(display,substring=true)
+                resolve(button("Fällig am")).assertTextContains(display,substring=true)
                 compose.onAllNodes(success).assertCountEquals(0)
                 compose.runOnIdle{
                     assertEquals(WorkspacePage.Homework(),nav.page)
                     assertEquals(actor,model.session?.actor)
                 }
             }
+            fun prepareHomeworkTouch(){
+                // All real form values have already been displayed/checked.
+                // Align the actual save footer and close only a real IME before the hold.
+                compose.waitUntil(10_000){imeVisible()!=null}
+                if(imeVisible()==true)instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                var last:androidx.compose.ui.geometry.Rect?=null
+                var since=0L
+                shown(save).assertIsEnabled()
+                compose.waitUntil(10_000){
+                    val bounds=compose.onAllNodes(save and isEnabled()).fetchSemanticsNodes().singleOrNull()?.boundsInWindow
+                    val ready=imeVisible()==false&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&compose.onNode(save).isDisplayed()
+                    if(!ready){last=null;false}else{
+                        if(last!=bounds){last=bounds;since=SystemClock.elapsedRealtime()}
+                        SystemClock.elapsedRealtime()-since>=180
+                    }
+                }
+                draftHeld(scroll=false)
+                exact(save).assertIsDisplayed().assertIsEnabled()
+            }
+            fun touchHomework(){
+                startedAt=SystemClock.elapsedRealtime()
+                timing("before-touch")
+                exact(save).assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                timing("after-touch")
+            }
             fun repeatWhileDisabled(){
-                val disabled=shown(save).assertIsNotEnabled().assert(
+                timing("before-pending-check")
+                val disabled=exact(save).assertIsDisplayed().assertIsNotEnabled().assert(
                     SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Wird gespeichert"))
+                timing("disabled-busy-confirmed")
                 // Real hit on the actual disabled button, not a semantics click.
                 disabled.performTouchInput{click()}
                 disabled.assertIsNotEnabled()
@@ -202,11 +244,14 @@ class NativeHomeworkCreateRetryTest {
                 shown(save).assertIsEnabled()
             }
             step("first-held-does-not-create"){
-                tap(save and isEnabled())
+                prepareHomeworkTouch()
+                touchHomework()
                 ready("held")
-                draftHeld()
                 repeatWhileDisabled()
+                draftHeld(scroll=false)
                 capture("held")
+                exact(save).assertIsDisplayed().assertIsNotEnabled()
+                timing("held-frame")
                 mark("reject")
             }
             step("rejection-retains-form"){
@@ -216,14 +261,15 @@ class NativeHomeworkCreateRetryTest {
                 capture("rejected")
             }
             step("retry-then-authoritative-held-201"){
-                tap(save and isEnabled())
+                prepareHomeworkTouch()
+                touchHomework()
                 ready("retry-held")
-                draftHeld()
                 repeatWhileDisabled()
+                draftHeld(scroll=false)
                 mark("submit")
                 ready("authoritative")
-                draftHeld()
                 repeatWhileDisabled()
+                draftHeld(scroll=false)
                 mark("deliver")
             }
             step("after-delivery-real-saved-detail"){
