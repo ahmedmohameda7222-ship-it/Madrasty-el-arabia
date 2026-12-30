@@ -14,7 +14,7 @@ import {webHeaders} from "@/api/client-headers";
 import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
 import {timetableError} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
-import {schoolResourceDestination} from "@/features/school/resourceDestination";
+import {schoolResourceDestination,schoolResourceLanding} from "@/features/school/resourceDestination";
 import {AsyncRegion,AsyncSurface} from "@/ui/AsyncSurface";
 import {AccountIcon} from "@/ui/AccountIcon";
 import {Icon} from "@/ui/Icon";
@@ -271,7 +271,7 @@ function NoticeDetail({locale,selected,onRead,onDenied,captureNoticeFocus}:{loca
         setError("");
         window.dispatchEvent(new Event(changed));
         if(data.state==="open"&&data.targets.length===1){
-          const href=schoolResourceDestination(locale,data.targets[0]!);
+          const href=schoolResourceLanding(locale,data.targets[0]!);
           if(href)router.replace(href);
         }
       }).catch((problem)=>{
@@ -284,7 +284,7 @@ function NoticeDetail({locale,selected,onRead,onDenied,captureNoticeFocus}:{loca
   },[selected,persona,retry,locale,router,onRead,onDenied]);
   useEffect(()=>{if(!pending&&retryFocus.current){retryFocus.current=false;const frame=requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement?.id==="notice-detail-retry") (document.getElementById(error?"notice-detail-retry":"notice-heading"))?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);}},[pending,error]);
   const occurrences=new Map<string,number>();
-  const links=value?.state==="open"?value.targets.map((item,index)=>{const href=schoolResourceDestination(locale,item),occurrence=(occurrences.get(href)??0)+1;occurrences.set(href,occurrence);return {item,href,targetId:noticeTargetId(href,occurrence),context:value.contexts?.[index]};}):[];
+  const links=value?.state==="open"?value.targets.map((item,index)=>{const href=schoolResourceDestination(locale,item),occurrence=(occurrences.get(href)??0)+1;occurrences.set(href,occurrence);return {item,href:schoolResourceLanding(locale,item),targetId:noticeTargetId(href,occurrence),context:value.contexts?.[index]};}):[];
   return <div className="comms-notice-detail" data-notice-ready={!pending&&(!!value||!!error)} data-notice-denied={value?.state==="unavailable"||undefined}>
     {value&&pending&&<AsyncSurface locale={locale} state={{kind:"refreshing",content:null}}/>}
     {error&&<NoticeReadRetry locale={locale} id="notice-detail-retry" message={error} pending={pending} retry={()=>{if(pending)return;retryFocus.current=true;setPending(true);setRetry((n)=>n+1);}}/>}

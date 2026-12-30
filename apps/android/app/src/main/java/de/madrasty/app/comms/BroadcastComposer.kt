@@ -140,6 +140,7 @@ private class BroadcastFormState(private val language:String){
     var de by mutableStateOf(BroadcastText())
     var review by mutableStateOf<BroadcastReview?>(null)
     var receipt by mutableStateOf<Int?>(null)
+    var receiptPublicationId by mutableStateOf<String?>(null)
     var key by mutableStateOf<String?>(null)
     var error by mutableStateOf<Int?>(null)
     var fieldErrors by mutableStateOf(emptySet<String>())
@@ -153,7 +154,7 @@ private class BroadcastFormState(private val language:String){
     private var discardCancellation:(()->Unit)?=null
     var deferredExternal by mutableStateOf<Pair<()->Unit,()->Unit>?>(null)
         private set
-    fun clearSensitive(){audience=null;selectedClass=null;activeLanguage=language;translated=false;ar=BroadcastText();de=BroadcastText();review=null;receipt=null;key=null;error=null;fieldErrors=emptySet();touched=emptySet()}
+    fun clearSensitive(){audience=null;selectedClass=null;activeLanguage=language;translated=false;ar=BroadcastText();de=BroadcastText();review=null;receipt=null;receiptPublicationId=null;key=null;error=null;fieldErrors=emptySet();touched=emptySet()}
     private fun decide(proceed:()->Unit,cancel:(()->Unit)?){
         if(dirty&&!denied){discardCancellation=cancel;discardAction={clearSensitive();proceed()}} else proceed()
     }
@@ -283,7 +284,9 @@ internal fun BroadcastHub(model:IdentityViewModel,close:()->Unit,initialBrowse:B
                 val value=(options as? AsyncState.WithContent)?.content
                 if(value!=null&&!draft.denied){
                     if(value.kinds.isEmpty())Text(stringResource(R.string.broadcast_no_recipients))
-                    else if(tab==BroadcastTab.Compose)Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)){BroadcastComposer(model,value,locale,draft,::denyScope){refresh++}}
+                    else if(tab==BroadcastTab.Compose)Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)){BroadcastComposer(model,value,locale,draft,::denyScope,published={refresh++},openPublished={id->
+                        if(!draft.dirty&&!draft.busy){expandedHistory=expandedHistory+id;historyPosition=BroadcastBrowsePosition(0,id,0,expandedHistory,id);tab=BroadcastTab.History;refresh++}
+                    })}
                 }
             }
         }
@@ -330,7 +333,7 @@ internal fun BroadcastThreadLink(model: IdentityViewModel, publication: String, 
 }
 
 @Composable
-private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,locale:Locale,draft:BroadcastFormState,denyScope:()->Unit,published:()->Unit){
+private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,locale:Locale,draft:BroadcastFormState,denyScope:()->Unit,published:()->Unit,openPublished:(String)->Unit){
     val labels=NumberFormat.getIntegerInstance(locale)
     val scope=rememberCoroutineScope()
     var audience by draft::audience
@@ -374,7 +377,7 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
         if(busy||!arCopy.complete||!deCopy.complete||kind==null||(kind==BroadcastAudience.ClassGuardians&&targetClass==null))return
         val chosenKind=kind
         val generation=draft.generation
-        busy=true;receipt=null;error=null;draft.fieldErrors=emptySet()
+        busy=true;receipt=null;draft.receiptPublicationId=null;error=null;draft.fieldErrors=emptySet()
         scope.launch{
             try{
                 val target=JSONObject().put("kind",chosenKind.wire)
@@ -406,7 +409,9 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
                 val result=model.broadcastRecord("/broadcasts",JSONObject().put("previewId",current.id),checkNotNull(key))
                 if(draft.denied)return@launch
                 if(generation!=draft.generation)return@launch
-                receipt=result.getInt("recipientCount");focusTarget="receipt";draft.touched=emptySet();draft.fieldErrors=emptySet()
+                val publicationId=UUID.fromString(result.getString("publicationId")).toString()
+                val confirmedCount=result.getInt("recipientCount");check(confirmedCount>0)
+                draft.receiptPublicationId=publicationId;receipt=confirmedCount;focusTarget="receipt";draft.touched=emptySet();draft.fieldErrors=emptySet()
                 review=null;ar=BroadcastText();de=BroadcastText();key=null;audience=null;selectedClass=null
                 published()
             }catch(cancelled:CancellationException){throw cancelled}
@@ -422,12 +427,14 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
     error?.let{Text(stringResource(it),color=MaterialTheme.colorScheme.error,modifier=Modifier.focusRequester(errorFocus).onFocusChanged{if(it.isFocused)draft.lastFocus=errorFocus}.focusable().semantics{liveRegion=LiveRegionMode.Polite})}
     receipt?.let{count->
         Text(stringResource(R.string.broadcast_published)+" · "+stringResource(R.string.broadcast_count)+" "+isolate(labels.format(count)),Modifier.focusRequester(receiptFocus).onFocusChanged{if(it.isFocused)draft.lastFocus=receiptFocus}.focusable().semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyLarge)
+        draft.receiptPublicationId?.takeIf{!draft.dirty}?.let{id->SchoolButton(stringResource(R.string.broadcast_open_confirmed),enabled=!busy,onClick={openPublished(id)})}
     }
     val active=review
     if(active!=null){
         Text(stringResource(R.string.broadcast_preview),Modifier.focusRequester(previewFocus).onFocusChanged{if(it.isFocused)draft.lastFocus=previewFocus}.focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
         Text(stringResource(active.kind.label)+(active.classLabel?.let{" · $it"}?:""))
         Text(stringResource(R.string.broadcast_count)+" · "+isolate(labels.format(active.total)))
+        Text(stringResource(R.string.broadcast_delivery_separate))
         Text(stringResource(R.string.broadcast_expires)+" · "+isolate(localizedTime(active.expiresAt,locale)))
         BroadcastCard("ar",active.ar,stringResource(R.string.broadcast_arabic)+" · "+isolate(labels.format(active.arCount)))
         BroadcastCard("de",active.de,stringResource(R.string.broadcast_german)+" · "+isolate(labels.format(active.deCount)))
@@ -588,6 +595,8 @@ private fun BroadcastHistory(
         item(key="read-status"){
             BroadcastReadStatus(state,readPending,::reload,SkeletonShape.List){focusTarget="header"}
             if(page!=null&&page.data.isEmpty())Text(stringResource(R.string.empty))
+            if(state is AsyncState.Ready&&!readPending&&initial?.key?.let{key->runCatching{UUID.fromString(key)}.isSuccess&&rows.none{it.getString("id")==key}}==true)
+                Text(stringResource(R.string.broadcast_history_record_not_visible),modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
         }
         itemsIndexed(page?.data.orEmpty(),key={_,row->row.getString("id")}){index,row->
             val id=row.getString("id")

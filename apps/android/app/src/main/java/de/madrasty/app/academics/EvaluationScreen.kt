@@ -130,6 +130,7 @@ fun EvaluationScreen(model:IdentityViewModel,persona:Persona,child:String?,initi
         Column(Modifier.widthIn(max=760.dp).fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(scroll).padding(space),
             verticalArrangement=Arrangement.spacedBy(8.dp)){
             PolishDetailHeader(R.string.evaluation_title,::back,backEnabled=draftGate?.pending!=true)
+            Text(stringResource(R.string.academic_evaluation_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(actor?.persona==persona)key(actor){
                 AssessmentScope(model,persona,language,child,initial,version,scroll,draftGate,{it.optBoolean("canGrade")||it.optBoolean("canPublish")}){
                     EvaluationList(model,it,language,version,scroll,{evaluationDetailBack=it},{draftGate=it}){version++}

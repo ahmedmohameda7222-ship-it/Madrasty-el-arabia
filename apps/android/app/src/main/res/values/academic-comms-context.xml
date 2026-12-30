@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="broadcast_open_confirmed">عرض المنشور</string>
+    <string name="broadcast_delivery_separate">النشر يتم بعد التأكيد. حالة التسليم تظهر بشكل مستقل في سجل الإعلانات.</string>
+    <string name="broadcast_history_record_not_visible">المنشور غير ظاهر في الصفحة الحالية. حدّث السجل أو اعرض المزيد.</string>
+    <string name="thread_office_context">محادثة رسمية</string>
+    <string name="thread_system_context">رسالة من النظام</string>
+    <string name="chat_media_check_upload">جارٍ التحقق من المرفق</string>
+    <string name="chat_media_retry_check">إعادة التحقق من المرفق</string>
+    <string name="chat_media_upload_bytes">جارٍ رفع المرفق</string>
+    <string name="chat_media_text_fallback">يمكنك متابعة الكتابة وإرسال رسالة نصية.</string>
+    <string name="academic_exam_context">مواعيد الاختبارات والإعلانات ونتائجها المنشورة</string>
+    <string name="academic_evaluation_context">متابعة الطالب خلال فترة: المشاركة والفهم والتحضير، منفصلة عن درجات الاختبارات.</string>
+    <string name="academic_grades_context">إدخال درجات الأعمال والاختبارات الموجودة. الدرجة صفر تختلف عن درجة لم تسجل.</string>
+</resources>

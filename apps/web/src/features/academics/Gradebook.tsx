@@ -145,6 +145,7 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
   return <>
     <div hidden={!!id}>
       <h1 ref={heading} tabIndex={-1}>{text.title}</h1>
+      <p>{locale==="ar"?"إدخال درجات الأعمال والاختبارات الموجودة. الدرجة صفر تختلف عن درجة لم تسجل.":"Punkte für bestehende Arbeiten und Prüfungen erfassen. Null Punkte sind nicht dasselbe wie fehlende Punkte."}</p>
       {classOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:choices.retry}}/>:
         <TimetableRead locale={locale} result={choices} shape="roster" showRefresh>{()=> <label className="auth-card academic-course-scope">{text.class}
           <NativeScopeSelect value={classId} disabled={!classScopeReady} onChange={event=>{

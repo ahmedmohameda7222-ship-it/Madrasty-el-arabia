@@ -59,6 +59,7 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
   const [initialBrowse]=useState(()=>contact?undefined:browse?.peek());
   const restoreCount=initialBrowse?.loadedCount??0;
   const [expandedIds,setExpandedIds]=useState<string[]>(initialBrowse?.expandedIds??[]);
+  const [publicationTarget,setPublicationTarget]=useState<string>();
   const [mode,setMode]=useState<"compose"|"history">(contact?"compose":"history");
   const [historyStarted,setHistoryStarted]=useState(!contact);
   const [refresh,setRefresh]=useState(0),[confirmExit,setConfirmExit]=useState(false);
@@ -79,7 +80,7 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
   const choice=options.value?.data;
   const optionError=options.value?.error;
   const noScope=!!choice&&!(choice.schoolWide||choice.classes.length);
-  const denyScope=()=>{deniedRef.current=true;setDenied(true);setDraft(emptyDraft(locale));setReview(undefined);setReceipt(undefined);setError("");setTouched([]);setFieldErrors({});setExpandedIds([]);setConfirmExit(false);if(!contact)browse?.forget();};
+  const denyScope=()=>{deniedRef.current=true;setDenied(true);setDraft(emptyDraft(locale));setReview(undefined);setReceipt(undefined);setError("");setTouched([]);setFieldErrors({});setExpandedIds([]);setPublicationTarget(undefined);setConfirmExit(false);if(!contact)browse?.forget();};
   useLayoutEffect(()=>{if(permissionDenied&&!denied)denyScope();},[permissionDenied,denied]);
   useEffect(()=>{if(noScope&&!optionError&&!options.pending&&!pendingRef.current){setDraft(emptyDraft(locale));setReview(undefined);setReceipt(undefined);setError("");setTouched([]);setFieldErrors({});setExpandedIds([]);if(!contact)browse?.forget();}},[noScope,optionError,options.pending,busy,locale,contact,browse]);
   useEffect(()=>{
@@ -142,6 +143,10 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
   },[mode,sent.visible,sent.refreshing]);
   const exitLabel=locale==="ar"?"تجاهل المسودة؟":"Entwurf verwerfen?";
   const shape=mode==="compose"?"excuse":"list";
+  useLayoutEffect(()=>{
+    if(mode!=="history"||!publicationTarget||sent.refreshing||sent.busy||sent.visible?.error||sent.notice!==undefined||!sent.visible?.items?.some(item=>item.id===publicationTarget))return;
+    document.getElementById(`broadcast-history-${publicationTarget}`)?.focus();
+  },[mode,publicationTarget,sent.refreshing,sent.busy,sent.visible,sent.notice]);
   const historyReady=permissionDenied||!!optionError&&!choice||!!choice&&(!(choice.schoolWide||choice.classes.length)||!!sent.visible&&!sent.refreshing);
   return <section className="comms-broadcast-screen" data-mode={mode} data-broadcast-ready={mode==="history"&&historyReady} data-broadcast-denied={permissionDenied||noScope}>
     {(mode==="compose"||dirty||busy)&&persona!=="guardian"&&!permissionDenied&&<ActiveTask/>}
@@ -159,7 +164,8 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
           <button id="broadcast-compose-mode" type="button" aria-label={labels.compose} aria-pressed={mode==="compose"} disabled={busy} onClick={()=>{if(!pendingRef.current)setMode("compose");}}><span className="broadcast-segment-check"><Icon name="check" density="dense"/></span>{locale==="ar"?"جديد":"Neu"}</button>
           <button id="broadcast-history-mode" type="button" aria-label={labels.history} aria-pressed={mode==="history"} disabled={busy} onClick={()=>{if(!pendingRef.current){restoreHistoryFocus.current=historyFocus.current;setMode("history");setHistoryStarted(true);setRefresh(n=>n+1);}}}><span className="broadcast-segment-check"><Icon name="check" density="dense"/></span>{locale==="ar"?"المرسلة":"Gesendet"}</button>
       </div>
-      {mode==="compose"?<BroadcastComposer locale={locale} options={choice} savedDraft={draft} saveDraft={setDraft} busy={busy} setBusy={setBusy} pendingRef={pendingRef} deniedRef={deniedRef} command={command} review={review} setReview={setReview} receipt={receipt} setReceipt={setReceipt} error={error} setError={setError} touched={touched} setTouched={setTouched} fieldErrors={fieldErrors} setFieldErrors={setFieldErrors} denyScope={denyScope} published={()=>setRefresh((n)=>n+1)}/>:<>
+      {mode==="compose"?<BroadcastComposer locale={locale} options={choice} savedDraft={draft} saveDraft={setDraft} busy={busy} setBusy={setBusy} pendingRef={pendingRef} deniedRef={deniedRef} command={command} review={review} setReview={setReview} receipt={receipt} setReceipt={setReceipt} error={error} setError={setError} touched={touched} setTouched={setTouched} fieldErrors={fieldErrors} setFieldErrors={setFieldErrors} denyScope={denyScope} published={()=>setRefresh((n)=>n+1)} openPublished={id=>{if(!dirty&&!pendingRef.current){setPublicationTarget(id);setExpandedIds(old=>old.includes(id)?old:[...old,id]);setMode("history");setHistoryStarted(true);setRefresh(n=>n+1);}}}/>:<>
+        {publicationTarget&&!sent.refreshing&&!sent.busy&&!sent.visible?.error&&sent.notice===undefined&&sent.visible?.items&&!sent.visible.items.some(item=>item.id===publicationTarget)&&<p role="status">{locale==="ar"?"المنشور المؤكد غير ظاهر في الصفحة الحالية. حدّث السجل أو اعرض المزيد.":"Die bestätigte Mitteilung ist auf dieser Seite nicht sichtbar. Aktualisiere die Liste oder zeige weitere Einträge an."}</p>}
         {sent.refreshing&&sent.visible?.items&&<AsyncSurface locale={locale} state={{kind:"refreshing",content:null,lastConfirmed:sent.visible.confirmedAt}}/>}
         <AsyncRegion shape="list"><AcademicPageItems locale={locale} page={sent} moreId="broadcast-history-more" onMore={()=>{retryFocus.current="broadcast-history-more";}}>{(entries)=><ul className="comms-broadcast-history" onFocusCapture={event=>{if(event.target.id)historyFocus.current=event.target.id;}}>
         {entries.map((item)=><li key={item.id}>
@@ -192,9 +198,10 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
 }
 
 type Options=ReturnType<typeof broadcastOptions.parse>;
-function BroadcastComposer({locale,options,published,savedDraft,saveDraft,busy,setBusy,pendingRef,command,review,setReview,receipt,setReceipt,error,setError,denyScope,deniedRef,touched,setTouched,fieldErrors,setFieldErrors}:{
+function BroadcastComposer({locale,options,published,openPublished,savedDraft,saveDraft,busy,setBusy,pendingRef,command,review,setReview,receipt,setReceipt,error,setError,denyScope,deniedRef,touched,setTouched,fieldErrors,setFieldErrors}:{
   locale:Locale;options:Options;published:()=>void;savedDraft:ComposeDraft;saveDraft:(update:(old:ComposeDraft)=>ComposeDraft)=>void;busy:boolean;setBusy:(busy:boolean)=>void;
   pendingRef:{current:boolean};deniedRef:{current:boolean};command:ReturnType<typeof useSchoolCommand>;review:BroadcastPreview|undefined;setReview:(value:BroadcastPreview|undefined)=>void;
+  openPublished:(id:string)=>void;
   receipt:BroadcastReceipt|undefined;setReceipt:(value:BroadcastReceipt|undefined)=>void;error:string;setError:(value:string)=>void;denyScope:()=>void;touched:string[];setTouched:(update:(old:string[])=>string[])=>void;fieldErrors:Record<string,string>;setFieldErrors:(update:Record<string,string>|((old:Record<string,string>)=>Record<string,string>))=>void;
 }){
   const labels=copy[locale];
@@ -277,11 +284,12 @@ function BroadcastComposer({locale,options,published,savedDraft,saveDraft,busy,s
 
   return <div className="comms-broadcast-editor">
     {error&&<p id="broadcast-editor-error" tabIndex={-1} role="alert">{error}</p>}
-    {receipt&&<p id="broadcast-publish-receipt" tabIndex={-1} role="status">{labels.published} · {labels.count} {formatter.format(receipt.recipientCount)}</p>}
+    {receipt&&<><p id="broadcast-publish-receipt" tabIndex={-1} role="status">{labels.published} · {labels.count} {formatter.format(receipt.recipientCount)}</p>{!kind&&!classId&&Object.values(content).every(item=>!item.title&&!item.body)&&<NativeButton disabled={busy} onClick={()=>openPublished(receipt.publicationId)}>{locale==="ar"?"عرض المنشور":"Mitteilung ansehen"}</NativeButton>}</>}
     {review?<section className="comms-broadcast-review native-surface">
       <h2 id="broadcast-preview-heading" tabIndex={-1}>{labels.preview}</h2>
       <p>{labels[review.audience.kind]} {reviewClass&&<bdi>{locale==="ar"?reviewClass.nameAr:reviewClass.nameDe}</bdi>}</p>
       <p>{labels.count} · {formatter.format(total)}</p>
+      <p>{locale==="ar"?"النشر يتم بعد التأكيد. حالة التسليم تظهر بشكل مستقل في سجل الإعلانات.":"Die Mitteilung wird nach Bestätigung veröffentlicht. Der Zustellstatus erscheint getrennt im Verlauf."}</p>
       <p>{labels.until} · <bdi>{new Date(review.expiresAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"})}</bdi></p>
       {!total&&<p role="status">{labels.noRecipients}</p>}
       {locales.map((language)=><BroadcastText key={language} locale={language} heading={`${labels[language]} · ${formatter.format(review.counts[language])}`}

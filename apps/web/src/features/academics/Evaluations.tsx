@@ -64,6 +64,7 @@ export function Evaluations({locale}:{locale:Locale}){
   const gate=useRef<AcademicDraftExitGate|null>(null);
   return <>
     <h1>{copy[locale].title}</h1>
+    <p>{locale==="ar"?"متابعة الطالب خلال فترة: المشاركة والفهم والتحضير، منفصلة عن درجات الاختبارات.":"Beurteilung eines Zeitraums: Mitarbeit, Verständnis und Vorbereitung, getrennt von Prüfungsnoten."}</p>
     <AssessmentScope locale={locale} gate={gate} allow={offering=>offering.canGrade||offering.canPublish}
       staffEmptyMessage={locale==="ar"?"لا توجد فصول متاحة لإعداد التقييمات حاليًا.":"Für Sie sind derzeit keine Klassen zur Beurteilung verfügbar."}>
       {scope=><EvaluationList key={scope.child??scope.offering?.id??"record"} locale={locale} scope={scope} gate={gate}/>}
@@ -162,7 +163,7 @@ function EvaluationList({locale,scope,gate}:{locale:Locale;scope:AssessmentConte
             <ul className="group-list">{(rows??[]).map(row=><li key={row.id}><button id={`evaluation-row-${row.id}`} className="group-row" type="button"
               aria-disabled={!evaluationBrowseCurrent||undefined} onClick={event=>open(row,event.currentTarget,event.detail===0)}>
               <bdi>{row.title}</bdi><bdi>{row.studentName}</bdi><bdi>{guardianAcademicPeriod(locale,row.periodStart,row.periodEnd)}</bdi>
-              <span>{row.publishedId?text.published:text.draft}</span>
+              <span className="academic-record-state" style={row.publishedId?{color:"var(--success)"}:undefined}><span aria-hidden="true">{row.publishedId?"✓":"○"}</span> {row.publishedId?text.published:text.draft}</span>
             </button></li>)}</ul>}</AcademicPageItems>}
       </AsyncRegion>}
     </div></div>

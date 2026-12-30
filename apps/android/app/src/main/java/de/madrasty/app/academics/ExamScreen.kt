@@ -148,6 +148,7 @@ fun ExamScreen(
         Column(Modifier.widthIn(max=760.dp).fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(scroll).padding(spacing),
             verticalArrangement=Arrangement.spacedBy(8.dp)){
             PolishDetailHeader(R.string.exam_title,::returnHome,backEnabled=draftGate?.pending!=true)
+            Text(stringResource(R.string.academic_exam_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(actor?.persona==persona)key(actor){
                 if(persona==Persona.Guardian)FamilyExams(model,language,initialChild,initial,refresh,scroll){examDetailBack=it}
                 else if(persona==Persona.Teacher)StaffExams(model,language,initial,refresh,scroll,
@@ -352,7 +353,7 @@ private fun ExamList(
                             val score=if(group=="results"&&!row.isNull("resultMaxScore"))
                                 examPoints(language,examValue(row,"resultScore"),row.getDouble("resultMaxScore")) else null
                             val extras=if(group!=null)listOfNotNull(isolate(examRoomLabel(row.optJSONObject("announcedRoom"),language)),score)
-                                else listOf(stringResource(status))
+                                else listOf((if(row.isNull("announcementId"))"○ " else "✓ ")+stringResource(status))
                             PolishRow(title=if(group!=null)isolate(name)+" · "+isolate(title) else isolate(title),
                                 subtitle=(listOfNotNull(kind,schedule)+extras).joinToString(" · "),
                                 enabled=current,modifier=examListFocus(opener,returning,current,scroll){returning=null},onClick={
