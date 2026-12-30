@@ -405,6 +405,13 @@ function ScopedFamilyImport({locale,job}:{locale:Locale;job?:string}){
     {stage===2&&inspection&&!receipt&&<section className="auth-card" aria-busy={pending}>
       <h2 ref={stageHeading} tabIndex={-1}>{text.mapping}</h2>
       <p><bdi>{inspection.fileName}</bdi></p>
+      {!!inspection.sampleRows?.length&&<details>
+        <summary>{tr("Erste fünf Datenzeilen","أول خمسة صفوف من البيانات")}</summary>
+        <ul className="group-list">{inspection.sampleRows.map(sample=><li key={sample.rowNo} className="family-hint">
+          <strong>{text.row} {sample.rowNo}</strong>
+          <ul>{sample.cells.map(cell=><li key={cell.index}><bdi>{cell.index} · {inspection.columns.find(column=>column.index===cell.index)?.label??text.column}</bdi>: <bdi>{cell.kind==="formula"?text.formula:(cell.value??"")+(cell.truncated?"…":"")}</bdi></li>)}</ul>
+        </li>)}</ul>
+      </details>}
       <p className="family-hint">{tr("Verwenden Sie einen eindeutigen externen Schülerschlüssel als Text. Ein gemeinsamer Vertrag für Geschwister gehört nicht in denselben Schülerschlüssel. Die optionale interne Schülernummer muss bereits in der Schule existieren, z. B. MA-000001. Lassen Sie dieses Feld unzugeordnet, wenn keine interne Nummer vorliegt.","استخدم مفتاحًا خارجيًا نصيًا فريدًا لكل طالب. لا تستخدم نفس مفتاح العقد لطالبين من الإخوة. رقم الطالب الداخلي اختياري ويجب أن يكون موجودًا في النظام مثل MA-000001. اترك هذا الحقل دون ربط إن لم يتوفر رقم داخلي.")}</p>
       <form className="auth-form" onSubmit={map}>
         <fieldset disabled={pending} className="family-import-fieldset">
@@ -448,6 +455,11 @@ function ScopedFamilyImport({locale,job}:{locale:Locale;job?:string}){
     {stage===3&&preview&&!receipt&&<section className="auth-card" aria-busy={pending}>
       <h2 ref={stageHeading} tabIndex={-1}>{text.review}</h2>
       <dl className="family-import-counts">{Object.entries(preview.counts).map(([key,value])=><div key={key}><dt>{text[key as keyof typeof preview.counts]}</dt><dd>{value}</dd></div>)}</dl>
+      {!!preview.rows.some(row=>row.reason)&&<NativeButton disabled={pending} onClick={()=>{
+        // Export only row number and fixed problem codes, never raw personal data or formulas.
+        const csv=["Row,Reason,Field",...preview.rows.flatMap(row=>(row.diagnostics?.length?row.diagnostics:row.reason?[{reason:row.reason,column:row.column}]:[]).map(issue=>[row.rowNo,issue.reason,Object.keys(importColumns.shape).includes(issue.column??"")?issue.column:""].join(",")))].join("\r\n");
+        const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const anchor=document.createElement("a");anchor.href=url;anchor.download="import-diagnostics.csv";anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }}>{tr("Fehlerbericht herunterladen","تنزيل تقرير الأخطاء")}</NativeButton>}
       <label>{tr("Status filtern","تصفية الحالة")}<select value={filter} disabled={pending} onChange={event=>{
         const trigger=event.currentTarget,next=trigger.value;
         requestExit(trigger,()=>{clearReviewDrafts();setFilter(next);setLimit(40);});
@@ -569,7 +581,7 @@ function ImportRow({locale,jobId,row,busy,rowPending,commandError,onDirty,save}:
   return <li className="import-row">
     <p>{text.row} {row.rowNo} · {text[row.disposition]}</p>
     {row.display&&<p>{row.display.familyName&&<><bdi>{row.display.familyName}</bdi> · </>}<bdi>{row.display.childName}</bdi> · <bdi>{row.display.guardianName}</bdi></p>}
-    {row.reason&&<p>{text[row.reason]}{row.column&&<> · {text.column} <bdi>{text[row.column as keyof typeof importColumns.shape]??row.column}</bdi></>}</p>}
+    {row.diagnostics?.length?<ul>{row.diagnostics.map((issue,index)=><li key={index}>{text[issue.reason]}{issue.column&&<> · {text.column} <bdi>{text[issue.column as keyof typeof importColumns.shape]??issue.column}</bdi></>}</li>)}</ul>:row.reason&&<p>{text[row.reason]}{row.column&&<> · {text.column} <bdi>{text[row.column as keyof typeof importColumns.shape]??row.column}</bdi></>}</p>}
     <details>
       <summary>{text.decision}{row.decision&&<> · {text[row.decision]}</>}{changed&&<> · {locale==="ar"?"تعديل غير محفوظ":"Ungespeicherte Änderung"}</>}</summary>
       <fieldset disabled={busy} ref={rowFocusScope} className="family-import-fieldset">

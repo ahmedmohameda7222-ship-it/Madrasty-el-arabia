@@ -15,6 +15,7 @@ export type ReviewRow = {
   fields: NormalizedFamilyImport | null;
   issue: ImportReason | null;
   issueColumn: string | null;
+  diagnostics?: NonNullable<Preview["diagnostics"]>;
   decision: Decision | null;
   matchedOverride: string | null;
   payerOverride: boolean | null;
@@ -45,14 +46,14 @@ export function normalizeRows(parsed: ParsedImport, columns: z.infer<typeof impo
     const review: ReviewRow = { rowNo, fields: null, issue: null, issueColumn: null,
       decision: null, matchedOverride: null, payerOverride: null };
     const fields: Record<string, unknown> = {};
+    const diagnostics:NonNullable<Preview["diagnostics"]>=[];
     for (const [key, index] of Object.entries(columns)) {
       const cell = cells.get(index);
       const value = cell?.value.trim() ?? "";
       if (cell?.kind === "formula" || (identifiers.has(key) && /^[=+@]/.test(value))) {
-        return { ...review, issue: "formula", issueColumn: key };
-      }
-      if (identifiers.has(key) && cell?.kind === "number") {
-        return { ...review, issue: "identifier_needs_text", issueColumn: key };
+        diagnostics.push({reason:"formula",column:key});
+      } else if (identifiers.has(key) && cell?.kind === "number") {
+        diagnostics.push({reason:"identifier_needs_text",column:key});
       }
       fields[key] = value;
     }
@@ -60,8 +61,16 @@ export function normalizeRows(parsed: ParsedImport, columns: z.infer<typeof impo
     const parsedRow = normalizedImportSchema.safeParse({
       ...fields, familyKey:fields.familyKey||null,familyName:fields.familyName||null, studentNumber: fields.studentNumber || null, payerCandidate: candidate,
     });
-    return parsedRow.success ? { ...review, fields: parsedRow.data }
-      : { ...review, issue: "invalid_value", issueColumn: String(parsedRow.error.issues[0]?.path[0] ?? "") };
+    if(!parsedRow.success){
+      for(const issue of parsedRow.error.issues){
+        const column=String(issue.path[0]??"");
+        if(!diagnostics.some(problem=>problem.column===column))diagnostics.push({reason:"invalid_value",column});
+      }
+    }
+    // Structural errors retain their original first-error priority and never
+    // produce normalized fields, even if a cached formula value parses.
+    if(diagnostics.length)return {...review,issue:diagnostics[0].reason,issueColumn:diagnostics[0].column,diagnostics:diagnostics.slice(0,20)};
+    return parsedRow.success?{...review,fields:parsedRow.data}:review;
   });
 }
 

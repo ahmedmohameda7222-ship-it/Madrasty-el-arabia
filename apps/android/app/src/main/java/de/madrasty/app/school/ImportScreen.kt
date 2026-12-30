@@ -425,6 +425,20 @@ private fun ImportWorkspace(model:IdentityViewModel,invitations:(String)->Unit,i
                 if(value!=current.getString("delimiter"))requestExit(opener){launchOperation("inspect"){inspect(id,"?delimiter=${Uri.encode(value)}")}}
             }
             val columns=current.getJSONArray("columns").objects()
+            val samples=current.optJSONArray("sampleRows")?.objects().orEmpty()
+            var showSamples by remember(id,current.optString("worksheet"),current.optString("delimiter")){mutableStateOf(false)}
+            if(samples.isNotEmpty()){
+                SchoolButton(fm("Erste fünf Datenzeilen","أول خمسة صفوف من البيانات"),onClick={showSamples=!showSamples},enabled=operation==null)
+                if(showSamples)samples.forEach{sample->
+                    Text(fm("Zeile","صف")+" "+sample.getInt("rowNo"),style=MaterialTheme.typography.titleSmall)
+                    sample.getJSONArray("cells").objects().forEach{cell->
+                        val index=cell.getInt("index")
+                        val heading=columns.firstOrNull{it.getInt("index")==index}?.getString("label")?:fm("Spalte","عمود")
+                        val value=if(cell.optString("kind")=="formula")stringResource(R.string.import_formula)else cell.optString("value")+(if(cell.optBoolean("truncated"))"…"else "")
+                        Text(isolate("$index · $heading: $value"))
+                    }
+                }
+            }
             fields.forEach{(field,label)->
                 ImportChoice(when(field){
                     "childKey"->fm("Externer Schülerschlüssel","مفتاح الطالب الخارجي")
@@ -667,7 +681,9 @@ private fun RowDecision(model:IdentityViewModel,jobId:String,row:JSONObject,enab
                 val family=it.optString("familyName").takeUnless{name->name.isBlank()||name=="null"}
                 Text(listOfNotNull(family,it.getString("childName"),it.getString("guardianName")).joinToString(" · "){name->isolate(name)})
             }
-            val reason=when(row.optString("reason")){
+            val diagnostics=row.optJSONArray("diagnostics")?.objects().orEmpty().ifEmpty{listOf(row)}
+            diagnostics.forEach{issue->
+            val reason=when(issue.optString("reason")){
                 "identifier_needs_text"->R.string.import_text_key
                 "formula"->R.string.import_formula
                 "student_number_unknown"->R.string.import_unknown_number
@@ -683,9 +699,10 @@ private fun RowDecision(model:IdentityViewModel,jobId:String,row:JSONObject,enab
                 else->null
             }
             reason?.let{code->
-                val field=fields[row.optString("column")]
+                val field=fields[issue.optString("column")]
                 val description=stringResource(code)
                 Text(if(field==null)description else "$description · ${stringResource(field)}")
+            }
             }
             if(open){
                 ImportChoice(fm("Entscheidung","القرار"),decision,decisions.map{(value,titleId)->ScopeOption(value,stringResource(titleId))},

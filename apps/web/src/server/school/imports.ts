@@ -102,14 +102,30 @@ async function storeReviews(tx: Transaction, id: string, submitted: ReviewRow[],
   `;
 }
 
-async function present(tx: Transaction, id: string) {
+async function present(tx: Transaction, id: string, normalized?:ReviewRow[]) {
   const current = await job(tx, id);
-  const rows = (await storedRows(tx, id)).map((row) => {
+  const savedRows=await storedRows(tx,id);
+  // Reconstruct diagnostics only for invalid active rows from their immutable,
+  // owner-scoped source. Keep committed source disposal and primary fingerprint intact.
+  if(!normalized&&current.state==="review"&&savedRows.some(row=>!row.fields&&row.issue)){
+    const saved=importMappingInput.safeParse(current.mapping).data;
+    if(saved){
+      const source=await job(tx,id,false,true);
+      if(source.bytes){
+        const parsed=await parseFamilyFile(source.bytes,source.mime,saved);
+        normalized=normalizeRows(parsed,saved.columnMap);
+      }
+    }
+  }
+  const diagnosticsByRow=new Map(normalized?.filter(row=>!row.fields&&row.diagnostics?.length).map(row=>[row.rowNo,row] as const));
+  const rows = savedRows.map((row) => {
     const item = asReview(row);
     return {
       rowNo: row.rowNo, disposition: row.disposition, reason: row.issue, column: row.column,
       display: item.fields && { ...item.fields, payerCandidate: item.payerOverride ?? item.fields.payerCandidate },
       decision: row.decision,
+      diagnostics: !item.fields&&diagnosticsByRow.get(row.rowNo)?.issue===row.issue&&diagnosticsByRow.get(row.rowNo)?.issueColumn===row.column
+        ? diagnosticsByRow.get(row.rowNo)?.diagnostics : undefined,
     };
   });
   return importPreviewSchema.parse({ ...version(current), rows, counts: counts(rows) });
@@ -148,8 +164,12 @@ export async function inspectImport(ctx: ActorContext, id: string, options: z.in
     delimiter: options.delimiter ?? saved?.delimiter,
   });
   const same = saved && (saved.worksheet ?? null) === parsed.worksheet && (saved.delimiter ?? null) === parsed.delimiter;
+  const sampleRows=parsed.rows.slice(0,5).map(({rowNo,cells})=>({rowNo,cells:[...cells].sort(([a],[b])=>a-b).map(([index,cell])=>{
+    const kind=cell.kind==="formula"||/^[=+@]/.test(cell.value.trim())?"formula":cell.kind;
+    return {index,kind,value:kind==="formula"?null:cell.value.slice(0,160),truncated:kind!=="formula"&&cell.value.length>160};
+  })}));
   return importInspectionSchema.parse({ ...version(file), columns: parsed.columns, worksheets: parsed.worksheets,
-    worksheet: parsed.worksheet, delimiter: parsed.delimiter, savedColumnMap: same ? saved.columnMap : undefined });
+    worksheet: parsed.worksheet, delimiter: parsed.delimiter, savedColumnMap: same ? saved.columnMap : undefined,sampleRows });
 }
 
 export async function mapImport(ctx: ActorContext, id: string, key: string | null, input: z.infer<typeof importMappingInput>) {
@@ -167,7 +187,7 @@ export async function mapImport(ctx: ActorContext, id: string, key: string | nul
       const review = await reviewRows(tx, rows);
       await storeReviews(tx, id, rows, review);
       await tx`update app.family_import_job set state = 'review', mapping = ${tx.json(input)}, revision = revision + 1 where id = ${id}`;
-      return present(tx, id);
+      return present(tx, id,rows);
     },
   });
 }
