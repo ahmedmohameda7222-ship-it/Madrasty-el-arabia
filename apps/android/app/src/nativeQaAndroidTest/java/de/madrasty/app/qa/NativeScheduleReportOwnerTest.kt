@@ -25,6 +25,8 @@ import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SchoolTab
 import de.madrasty.app.ui.SchoolTheme
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -91,6 +93,63 @@ class NativeScheduleReportOwnerTest {
             put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/madrasty-account-qa");put(MediaStore.MediaColumns.IS_PENDING,1)
         }))
         try{requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(pixels.compress(Bitmap.CompressFormat.PNG,100,it))};resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)}finally{pixels.recycle()}
+    }
+
+    @Test fun w02ActualTeacherHomeCurrentLessonAndScopedActions(){
+        init()
+        try{
+            val binding=fixture.getJSONObject("teacherHomeAcceptance")
+            val day=binding.getString("day");val tomorrow=binding.getString("tomorrow")
+            val a=binding.getString("a");val b=binding.getString("b")
+            val classA=binding.getString("classAName");val classB=binding.getString("classBName")
+            signIn("teacher",Persona.Teacher)
+            val actor=requireNotNull(model.session).actor
+            val today=obj("/school/timetable?view=today")
+            assertEquals(day,today.getString("date"));assertEquals(binding.getString("timezone"),today.getString("timezone"))
+            val slots=today.getJSONArray("slots").rows();assertEquals(2,slots.size)
+            assertEquals(binding.getJSONArray("slotIds").let{array->(0 until array.length()).map(array::getString).toSet()},slots.map{it.getString("id")}.toSet())
+            assertEquals(listOf(a,b),slots.map{it.getString("classId")});assertTrue(slots.all{it.getBoolean("teaching")})
+            assertEquals(listOf(0 to 720,720 to 1440),slots.map{it.getInt("start") to it.getInt("end")})
+            val allowed=obj("/attendance/classes?date=$day").getJSONArray("classes").rows().map{it.getString("id")}
+            assertTrue(a in allowed);assertFalse(b in allowed);denied("/attendance/classes/$b/days/$day")
+            val before=obj("/attendance/classes/$a/days/$day")
+            val zone=ZoneId.of(today.getString("timezone"))
+            fun minute():Int{val now=Instant.now().atZone(zone);assertEquals(day,now.toLocalDate().toString());return now.hour*60+now.minute}
+            fun currentId():String{val now=minute();return slots.single{it.getInt("start")<=now&&now<it.getInt("end")}.getString("classId")}
+            val current=currentId();val name=if(current==a)classA else classB
+            val heading=text("Laufende Unterrichtsstunde") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            shown(heading)
+            val action=if(current==a)"Unterrichtsstunde öffnen" else "Wochenplan"
+            val currentRow=hasText("Laufende Unterrichtsstunde",substring=false) and hasText(name,substring=true) and hasClickAction()
+            shown(currentRow).assertIsEnabled();assertEquals(current,currentId())
+            compose.onAllNodes(text("Nächste Unterrichtsstunde")).assertCountEquals(0)
+            screenshot("w02-current")
+            val first=hasText("00:00 – 12:00",substring=true) and hasText(classA,substring=true) and hasClickAction()
+            val second=hasText("12:00 – 24:00",substring=true) and hasText(classB,substring=true) and hasClickAction()
+            // Actual current hero action uses the exact current class and authority.
+            if(current==a){touch(text(action) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button));compose.waitUntil(25_000){nav.value.tab==SchoolTab.Attendance&&nav.value.attendanceClass==a&&nav.value.attendanceDate==day};touch(tab("Start"))}
+            else {
+                // The hero and lower timetable CTA share the label. Prove the
+                // upper action follows the actual hero heading, then touch it.
+                shown(heading)
+                val timetableButtons=compose.onAllNodes(text(action) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button))
+                timetableButtons.assertCountEquals(2)
+                val bounds=timetableButtons.fetchSemanticsNodes().map{it.boundsInRoot.top}
+                assertTrue(bounds[0]<bounds[1]);val top=timetableButtons[0]
+                if(!top.isDisplayed())top.performScrollTo();top.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                compose.waitUntil(25_000){nav.value.page is WorkspacePage.Timetable}
+                androidx.test.espresso.Espresso.pressBack()
+                compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Home}
+            }
+            touch(first);compose.waitUntil(25_000){nav.value.tab==SchoolTab.Attendance&&nav.value.attendanceClass==a&&nav.value.attendanceDate==day}
+            val after=obj("/attendance/classes/$a/days/$day");assertEquals(before.getString("state"),after.getString("state"));assertEquals(before.getJSONArray("rows").toString(),after.getJSONArray("rows").toString())
+            touch(tab("Start"));touch(second);compose.waitUntil(25_000){nav.value.page is WorkspacePage.Timetable};assertEquals(actor,model.session?.actor);screenshot("w02-subject-only")
+            signOut();signIn("teacher-other",Persona.Teacher);assertEquals(0,obj("/school/timetable?view=today").getJSONArray("slots").length())
+            shown(text("Für heute sind keine Stunden geplant."));compose.onAllNodes(heading).assertCountEquals(0);screenshot("w02-empty")
+            signOut();signIn("substitute",Persona.Teacher)
+            assertTrue(list("/me/teaching").any{it.getString("classId")==a&&it.getBoolean("substitute")&&it.getString("untilExclusive")==tomorrow})
+            obj("/attendance/classes/$a/days/$day");denied("/attendance/classes/$a/days/$tomorrow")
+        }finally{cleanup()}
     }
 
     @Test fun w24AuthorizedLessonOpensClassDayAndEventStaysEvent(){

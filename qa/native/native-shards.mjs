@@ -64,6 +64,7 @@ export const optionalNativeJourneys=Object.freeze({
   profileDiscardPriority:"uiT0707_nativeProfileDiscardHasSafePriority",
   calendarCivilDate:"uiT1004NativeCalendarCivilDateKeepsLeapAndYearAcrossLocale",
   timetableDayReturn:"uiT1006NativeTimetableReturnsFromActualLessonEditor",
+  ownerTeacherHome:"w02ActualTeacherHomeCurrentLessonAndScopedActions",
   ownerScheduleAttendance:"w24AuthorizedLessonOpensClassDayAndEventStaysEvent",
   ownerReportPeriod:"w26ActualReportCurrentRangeAndPublishedZero",
   ownerMonthlyBatch:"nativeW16MonthlyBatchFourStatusesAndInlinePayerRetry",
@@ -113,6 +114,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.accountSignOutPriority]:4,
   [optionalNativeJourneys.calendarCivilDate]:10,
   [optionalNativeJourneys.timetableDayReturn]:8,
+  [optionalNativeJourneys.ownerTeacherHome]:3,
   [optionalNativeJourneys.ownerScheduleAttendance]:2,
   [optionalNativeJourneys.ownerReportPeriod]:2,
   [optionalNativeJourneys.ownerMonthlyBatch]:4,
@@ -227,7 +229,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.inboxUnreadExact)return "de.madrasty.app.qa.NativeInboxUnreadBadgeTest";
   if(name===optionalNativeJourneys.accountSignOutPriority)return "de.madrasty.app.qa.NativeAccountSignOutPriorityTest";
   if(name===optionalNativeJourneys.calendarCivilDate)return "de.madrasty.app.qa.NativeCalendarCivilDateTest";
-  if([optionalNativeJourneys.ownerScheduleAttendance,optionalNativeJourneys.ownerReportPeriod].includes(name))return "de.madrasty.app.qa.NativeScheduleReportOwnerTest";
+  if([optionalNativeJourneys.ownerTeacherHome,optionalNativeJourneys.ownerScheduleAttendance,optionalNativeJourneys.ownerReportPeriod].includes(name))return "de.madrasty.app.qa.NativeScheduleReportOwnerTest";
   if(name===optionalNativeJourneys.ownerMonthlyBatch)return "de.madrasty.app.qa.NativeMonthlyBatchOwnerTest";
   if(name===optionalNativeJourneys.timetableDayReturn)return "de.madrasty.app.qa.NativeTimetableDayReturnTest";
   if([optionalNativeJourneys.dirtyProfileTheme,optionalNativeJourneys.explicitProfileTheme].includes(name))return "de.madrasty.app.qa.NativeThemeContinuityTest";
