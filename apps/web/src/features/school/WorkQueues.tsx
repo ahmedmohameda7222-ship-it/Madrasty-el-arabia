@@ -2,7 +2,7 @@
 
 import {playReadyDashboard} from "../../ui/NativeMotion";
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { queuePageSchema, schoolDateSchema, schoolPublishingEntry, workQueuesSchema, type Locale, type QueueItem, type WorkQueueKey } from "@madrasty/contracts";
+import { queuePageSchema, queueSummarySchema, schoolDateSchema, schoolPublishingEntry, workQueuesSchema, type Locale, type QueueItem, type WorkQueueKey } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
@@ -31,6 +31,10 @@ const copy={
 } as const;
 const query=(asOf?:string)=>asOf?`?asOf=${asOf}`:"";
 const queueRoute=(locale:Locale,route:string,asOf:string)=>`/${locale}${route}${query(asOf)}`;
+function taskRoute(locale:Locale,row:ReturnType<typeof queueSummarySchema.parse>){
+  const target=row.state==="ready"&&row.count===1&&row.key==="unapproved_attendance"?row.singleAttendance:undefined;
+  return target&&target.date<=row.filters.asOf?`/${locale}/school/more/attendance?class=${target.classId}&date=${target.date}`:queueRoute(locale,row.route,row.filters.asOf);
+}
 const publications = schoolPublishingEntry.array();
 const overviewCopy = {
   ar: {title:"المدرسة في أرقام", quick:"إجراءات سريعة", students:"الطلبة", classes:"الفصول", teachers:"المدرسون",
@@ -187,7 +191,7 @@ function AdminTaskList({locale,initialDay}:{locale:Locale;initialDay?:string}){
       const content=<><span dir="auto">{queueLabels[locale][row.key]}</span>
         {row.state==="ready"?<bdi className="confirmed-number">{number.format(row.count)}</bdi>:<small>{text.unavailable}</small>}</>;
       if(current&&row.state==="ready")return <SchoolLink key={row.key} id={`admin-task-${row.key}`}
-        className="admin-start-row admin-task-row group-row" href={queueRoute(locale,row.route,row.filters.asOf)}
+        className="admin-start-row admin-task-row group-row" href={taskRoute(locale,row)}
         onClick={event=>event.currentTarget.focus({preventScroll:true})}>{content}<Icon name="chevron"/></SchoolLink>;
       return <div key={row.key} className="admin-start-row admin-task-row">{content}</div>;
     };
@@ -289,7 +293,7 @@ function AdminHomeWork({locale,initialDay,canPost}:{locale:Locale;initialDay?:st
         {summary.asOf!==summary.today?<p className="admin-start-muted">{text.date} <time dateTime={summary.asOf}>{dateLabel(summary.asOf,locale)}</time></p>:null}
         <RoleHero persona="admin" title={text.work} detail={detail} emphasizeDetail primaryMetric={total>0}
           highlights={active.slice(0,2).map(row=>`${number(row.state==="ready"?row.count:0)} ${queueLabels[locale][row.key]}`)}
-          highlightLinks={active.slice(0,2).map(row=>queueRoute(locale,row.route,row.filters.asOf))}
+          highlightLinks={active.slice(0,2).map(row=>taskRoute(locale,row))}
           action={{href:tasksHref,label:text.open,id:"admin-home-open-tasks",disabled:!ready}}/>
         {unavailable&&total>0&&<p className="admin-start-muted">{t.partial}</p>}
         {unavailable&&ready?<NativeButton onClick={retry} busyLabel={d.loading}>{d.retry}</NativeButton>:null}

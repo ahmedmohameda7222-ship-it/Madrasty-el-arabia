@@ -192,7 +192,8 @@ test("Multi-child parent Home shares a single selected identity across Home, Kin
     const warm=await context.request.get(localOrigin+"/api/v1/academics/homework?limit=25&childId="+ids.omar,{headers:{"X-School-Persona":"guardian"}});
     expect(warm.ok()).toBeTruthy();
     await page.getByRole("link",{name:"الواجبات",exact:true}).click();
-    await expect(page).toHaveURL(url=>url.pathname.endsWith("/homework")&&url.searchParams.get("child")===ids.omar);
+    // The hosted development route may still be Compiling after the actual authorized link click.
+    await expect(page).toHaveURL(url=>url.pathname.endsWith("/homework")&&url.searchParams.get("child")===ids.omar&&url.searchParams.get("returnChild")===ids.omar,{timeout:30_000});
     const homework=page.locator(".guardian-inline-scope");
     await expect(homework.locator(".guardian-child-trigger bdi")).toHaveText("نور");
     await homework.locator(".guardian-child-trigger").click();

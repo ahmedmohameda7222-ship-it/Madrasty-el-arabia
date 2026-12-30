@@ -32,7 +32,7 @@ const copy = {
   ar: {
     family: "الأسر", pupil: "طالب", adult: "ولي أمر", createPupil: "إضافة طالب", createAdult: "إضافة ولي أمر",
     name: "الاسم", number: "رقم الطالب", email: "البريد الإلكتروني", phone: "رقم الهاتف", language: "لغة المراسلات",
-    query: "بحث بالاسم أو رقم الطالب", guardianQuery: "بحث باسم ولي الأمر", search: "بحث", state: "الحالة", active: "نشط",
+    query: "بحث بالاسم أو رقم الطالب أو ولي الأمر", guardianQuery: "بحث باسم ولي الأمر", search: "بحث", state: "الحالة", active: "نشط",
     inactive: "غير نشط", save: "حفظ", moreRows: "نتائج إضافية", attached: "حساب مفعّل",
     emailHelp: "تغيير بريد الحساب المفعّل من إعدادات أمان الحساب.", links: "روابط الأبناء",
     pending: "بانتظار المراجعة", approved: "معتمد", revoked: "ملغى", reason: "السبب",
@@ -42,7 +42,7 @@ const copy = {
   de: {
     family: "Familien", pupil: "Schüler", adult: "Sorgeberechtigte", createPupil: "Schüler hinzufügen", createAdult: "Sorgeberechtigte hinzufügen",
     name: "Name", number: "Schülernummer", email: "E-Mail-Adresse", phone: "Telefonnummer", language: "Sprache für Mitteilungen",
-    query: "Nach Name oder Schülernummer suchen", guardianQuery: "Nach Name suchen", search: "Suchen", state: "Status", active: "Aktiv",
+    query: "Nach Name, Schülernummer oder Erziehungsberechtigten suchen", guardianQuery: "Nach Name suchen", search: "Suchen", state: "Status", active: "Aktiv",
     inactive: "Inaktiv", save: "Speichern", moreRows: "Weitere Ergebnisse", attached: "Konto aktiviert",
     emailHelp: "Die E-Mail-Adresse eines aktiven Kontos wird in den Sicherheitseinstellungen geändert.", links: "Verknüpfte Kinder",
     pending: "Zur Prüfung", approved: "Bestätigt", revoked: "Widerrufen", reason: "Grund",
@@ -497,6 +497,7 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
           <p>{text.state} · {text[data.state]}</p>
         </div>:<p>{mode==="students"?text.pupil:text.adult}</p>}
       </div></header>
+      {ready&&access.oversight&&currentStudent?.currentClass&&<div className="family-profile-actions"><Link className="plain-button" href={`/${locale}/school/more/oversight?class=${currentStudent.currentClass.id}&student=${target}`}>{ar?"ملف المتابعة":"Schülerakte"}</Link></div>}
       {target === "new" || data ? (
         <ProfileForm key={`${formRecord?.revision??0}:${resetForm}`} locale={locale} mode={mode} record={formRecord}
           studentFlight={flight} onCancel={cancel}
@@ -532,7 +533,6 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
         </Link>
         {access.financeIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings?student=${target}`}>{locale==="ar"?"مسؤول السداد":"Zahlungsverantwortung"}</Link>}
         {access.financeRead&&<Link className="plain-button" href={`/${locale}/school/more/invoices?student=${target}`}>{locale==="ar"?"الفواتير والمدفوعات":"Rechnungen"}</Link>}
-        {access.oversight&&data.currentClass&&<Link className="plain-button" href={`/${locale}/school/more/oversight?class=${data.currentClass.id}&student=${target}`}>{locale==="ar"?"ملف المتابعة":"Schülerakte"}</Link>}
         {access.stops&&<Link className="plain-button" href={`/${locale}/school/more/enrollment-stops?student=${target}`}>{locale==="ar"?"فترات التوقف":"Teilnahmepausen"}</Link>}
         </div>
       </section>}

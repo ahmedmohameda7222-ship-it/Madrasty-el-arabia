@@ -161,6 +161,7 @@ fun SchoolHomeScreen(
     pullRefreshVersion: Int = 0,
     onRefreshSettled: () -> Unit = {},
     restoreTasksFocus:Boolean=false,onTasksFocusRestored:()->Unit={},
+    openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?=null,
 ) {
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
@@ -177,7 +178,7 @@ fun SchoolHomeScreen(
         de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
         when (persona) {
             Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
-                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true})
+                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true},openSingleAttendance)
             Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true})
             Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,openGuardianExcuse,openGuardianHomework,openGuardianExams,openGuardianFinance,language,refresh,openUpdates,{dashboardSettled=true})
         }
@@ -216,6 +217,7 @@ private fun AdminHome(
     language:String, refresh:Int, tasks:()->Unit, finance:()->Unit, attendance:(String)->Unit,
     profile:()->Unit, schedule:()->Unit, openNewsItem:(String)->Unit, openEventItem:(String)->Unit, createEvent:()->Unit, recordPayment:(()->Unit)?,
     restoreTasksFocus:Boolean,onTasksFocusRestored:()->Unit,onDashboardSettled:()->Unit,
+    openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?,
 ) {
     val homeTaskFocus=remember{FocusRequester()}
     val windowFocused=LocalWindowInfo.current.isWindowFocused
@@ -285,7 +287,11 @@ private fun AdminHome(
         }
         AdminRoleHero(stringResource(R.string.queue_title),detail,stringResource(R.string.queue_open),snippets,{ifCurrent(tasks)},
             actionModifier=Modifier.focusRequester(homeTaskFocus),actionEnabled=ready,primaryMetric=total>0,
-            highlightActions=positiveQueues.map{row->{ifCurrent{openQueue(WorkQueueSelection(row.getString("key"),summary.getString("asOf")))}}})
+            highlightActions=positiveQueues.map{row->{ifCurrent{
+                val asOf=summary.getString("asOf");val target=singleAttendanceTarget(row,asOf)
+                if(target!=null&&openSingleAttendance!=null)openSingleAttendance(target)
+                else openQueue(WorkQueueSelection(row.getString("key"),asOf))
+            }}})
         LaunchedEffect(restoreTasksFocus,windowFocused,ready){
             if(restoreTasksFocus&&windowFocused&&ready){withFrameNanos{};if(homeTaskFocus.requestFocus())onTasksFocusRestored()}
         }
@@ -446,6 +452,15 @@ internal class AdminTasksBrowse{
     fun clearPosition(){confirmedDay=null;offset=0;returnQueue=null;ready=false}
 }
 
+internal fun singleAttendanceTarget(row:JSONObject,asOf:String):SchoolWorkTarget.AttendanceSheet?=runCatching{
+    if(row.getString("key")!="unapproved_attendance"||row.getString("state")!="ready"||row.getInt("count")!=1||
+        row.getJSONObject("filters").getString("asOf")!=asOf||!timetableDate(asOf))return@runCatching null
+    val target=row.optJSONObject("singleAttendance")?:return@runCatching null
+    val date=target.getString("date")
+    check(target.getString("kind")=="attendance_sheet"&&timetableDate(date)&&date<=asOf)
+    SchoolWorkTarget.AttendanceSheet(canonicalWorkId(target.getString("classId")),date)
+}.getOrNull()
+
 internal fun validateNativeTaskProjection(summary:JSONObject,request:String){
     val rows=summary.getJSONArray("queues").tableRows()
     if(summary.optBoolean("setupRequired")){check(rows.isEmpty());return}
@@ -467,7 +482,8 @@ internal fun validateNativeTaskProjection(summary:JSONObject,request:String){
 }
 
 @Composable
-internal fun AdminTasksScreen(model:IdentityViewModel,browse:AdminTasksBrowse,open:(WorkQueueSelection)->Unit,close:()->Unit){
+internal fun AdminTasksScreen(model:IdentityViewModel,browse:AdminTasksBrowse,open:(WorkQueueSelection)->Unit,close:()->Unit,
+    openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?=null){
     val actor=model.session?.actor
     val locale=LocalConfiguration.current.locales[0]
     var reload by remember{mutableIntStateOf(0)}
@@ -551,7 +567,9 @@ internal fun AdminTasksScreen(model:IdentityViewModel,browse:AdminTasksBrowse,op
                                             style=MaterialTheme.typography.titleMedium.copy(fontFeatureSettings="tnum"))}){
                                         if(work.current&&model.session?.actor==actor&&browse.selected==requested&&browse.confirmedDay==asOf){
                                             val selection=WorkQueueSelection(key,asOf)
-                                            browse.offset=pageScroll.value;browse.returnQueue=selection;open(selection)
+                                            browse.offset=pageScroll.value;browse.returnQueue=selection
+                                            val attendance=singleAttendanceTarget(row,asOf)
+                                            if(attendance!=null&&openSingleAttendance!=null)openSingleAttendance(attendance) else open(selection)
                                         }
                                     }
                                     if(target?.key==key)LaunchedEffect(target){

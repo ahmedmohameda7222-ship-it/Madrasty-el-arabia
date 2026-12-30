@@ -1,0 +1,22 @@
+# Native Android self-update (owner-directed, outside the frozen UI design)
+
+The existing Arabic/German release gate still checks the school's /api/v1/client-versions endpoint and preserves the existing optional/mandatory minimum-version behavior. With the new trust settings present, its existing download action opens a native verified updater: download only after user intent, confirm permission in Android settings when required, and explicitly approve the OS PackageInstaller update. It never silently installs, clears auth/offline data, or permits substitution of the APK. When not configured, the existing manual school download remains available; no automatic installer is offered. If a configured updater cannot authenticate its manifest or APK, it fails closed instead of silently falling back to an unsigned browser download.
+
+## Owner setup before an official APK
+
+1. Preserve the existing package ID de.madrasty.app and existing school APK signing certificate from [release.md](release.md). Do not regenerate the APK signing key: Android will refuse an in-place update with a different signer. Use a strictly higher Android version code and keep the supported API prefix.
+2. Generate a dedicated RSA >=2048-bit manifest signing key offline, retain its private key in the owner's external secure key custody (never commit, upload, or configure it in the Android app/web server). Export the DER SubjectPublicKeyInfo as canonical Base64. Record the approved exact school HTTPS origin and immutable APK storage HTTPS origin.
+3. Build the first signed updater-capable APK with the existing release signing inputs, the permanent school package and origin, plus the Gradle arguments -Pmadrasty.requireAutoUpdate=true -Pmadrasty.updatePublicKeyBase64=<owner-public-SPKI-base64> -Pmadrasty.updateArtifactOrigin=<approved-exact-HTTPS-origin>. Preserve the same public manifest trust anchor in later APKs; key replacement requires a separately approved forward migration.
+4. From the exact signed APK after verifying package, version, and certificate with Android build tools, run the offline helper with MADRASTY_UPDATE_MANIFEST_KEY_FILE pointing to the private key outside this checkout:
+
+    node scripts/sign-android-update-manifest.mjs <APK> de.madrasty.app <versionCode> <versionName> <schoolHttpsOrigin> <expiryEpochSeconds> <newOutputFile>
+
+   This writes a **public** Base64-encoded signed envelope, plus public metadata/hash. The manifest expires within 31 days; refresh it before expiry as a signed new envelope for the same published APK if necessary.
+5. Keep the existing immutable APK storage and existing release settings. Publish the exact APK before activating its metadata, and set Vercel ANDROID_SIGNED_UPDATE_ENVELOPE_BASE64 only to the generated **public** envelope (one line, without trailing whitespace). The new same-origin /download/android-manifest endpoint serves it only when its package/version/name/hash/download route/expiry agree with the existing active release configuration. Synchronize the configuration and run the actual older APK upgrade against the released artifact before inviting real users.
+6. Never lower the minimum/suggested or signed version to roll back. The app remembers the highest verified target version and rejects stale/downgrade manifests; publish a forward repair with the same APK signer and manifest trust anchor.
+
+No private trust key, release signing secret, real APK publication, live setting or production data change is part of the development candidate. Existing installed APKs built before this feature must receive the first updater-capable signed APK using the current school download route.
+
+## QA
+
+The hosted qa/madrasty-android-auto-update-20261230 fixture uses SDK37 compilation, API35 emulator, distinct package de.madrasty.app.updateqa, disposable same-signer version codes 100→101, generated loopback CA and ephemeral manifest signer. It verifies the real current-version gate, signed manifest/hash/size/package/signer, explicit app-install permission, OS confirmation, and Android Keystore-encrypted SessionStore plus private offline-file canaries across an in-place update. No real accounts or provider credentials. Fixture APKs and keys are not uploaded as artifacts. The app-op grant is simulated only for the disposable test package after observing the actual permission-required UI; system package-install confirmation must still be observed/tapped. Production signing setup and actual physical-device release acceptance remain separate.

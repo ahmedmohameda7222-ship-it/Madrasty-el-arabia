@@ -62,7 +62,9 @@ export function listStudents(ctx: ActorContext, query: Query) {
         from app.enrollment e join app.school_class cl on cl.id=e.class_id
         where e.student_id=s.id and e.voided_at is null and app.school_today()>=e.effective_from and app.school_today()<e.effective_until limit 1) c on true
       where (${query.cursor??null}::uuid is null or ${query.sort==="name"?tx`(lower(s.display_name),s.id) > (select lower(display_name),id from app.student where id=${query.cursor??null}::uuid)`:tx`s.id>${query.cursor??null}::uuid`})
-        and (${term}='' or strpos(lower(s.display_name),${term})>0 or strpos(lower(s.student_number),${term})>0)
+        and (${term}='' or strpos(lower(s.display_name),${term})>0 or strpos(lower(s.student_number),${term})>0
+          or exists(select 1 from app.child_link l join app.guardian_profile g on g.id=l.guardian_id
+            where l.student_id=s.id and l.state in ('approved','pending') and strpos(lower(g.display_name),${term})>0))
         and (${query.state??null}::text is null or s.state=${query.state??null})
         and (${query.classId===undefined?tx`true`:query.classId==="none"?tx`c.value is null`:tx`c.value->>'id'=${query.classId}`})
       order by ${query.sort==="name"?tx`lower(s.display_name),s.id`:tx`s.id`} limit ${query.limit+1}

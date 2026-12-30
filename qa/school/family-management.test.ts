@@ -15,10 +15,20 @@ test("separated family membership never grants unselected child access",async()=
  assert.equal(family.situation,"divorced");assert.equal(family.guardianCount,2);assert.equal(family.childCount,2);assert.equal(family.links.length,3);
  assert.equal(family.links.filter((l:{state:string})=>l.state==="approved").length,2);
  assert.equal(family.links.some((l:{guardianId:string;studentId:string})=>l.guardianId===result.guardianIds[0]&&l.studentId===result.children[1].id),false);
+ const search=async(query:string,searchToken:string=token,status=200,persona:"admin"|"teacher"|"guardian"="admin")=>fixtureApi(school,"/school/students?query="+encodeURIComponent(query)+"&sort=name&limit=100",{token:searchToken,status,persona});
+ const father=(await search("QA Father")).payload.data;
+ assert.deepEqual(father.map((row:{id:string})=>row.id),[result.children[0].id]);
+ assert.ok(father.every((row:Record<string,unknown>)=>!("guardianName" in row)&&!("guardianId" in row)));
+ const mother=(await search("QA Mother")).payload.data;
+ assert.deepEqual(new Set(mother.map((row:{id:string})=>row.id)),new Set(result.children.map((row:{id:string})=>row.id)));
+ assert.deepEqual((await search("QA nonexistent parent")).payload.data,[]);
+ assert.deepEqual((await search(result.children[1].studentNumber)).payload.data.map((row:{id:string})=>row.id),[result.children[1].id]);
  const teacher=await school.bearer("teacher","teacher");
  await fixtureApi(school,"/school/families/"+result.familyId,{token:teacher,persona:"teacher",status:403});
+ await search("QA Father",teacher,403,"teacher");
  const guardian=await school.bearer("guardian-de","guardian");
  await fixtureApi(school,"/school/families/"+result.familyId,{token:guardian,persona:"guardian",status:403});
+ await search("QA Father",guardian,403,"guardian");
  }finally{await school.close();}
 });
 

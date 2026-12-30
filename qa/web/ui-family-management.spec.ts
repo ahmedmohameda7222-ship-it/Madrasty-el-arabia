@@ -94,16 +94,16 @@ for(const locale of ["de","ar"] as const)for(const width of [320,390,430])for(co
    const result=await uploaded.json();
    expect(result.data.id).toBeTruthy();
    await expect(importPage).toHaveURL(new RegExp("[?&]job="+result.data.id+"(?:&|$)"));
-   await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"مطابقة الأعمدة":"Spalten zuordnen",{timeout:30000});await importNoOverflow();await importPage.screenshot({path:prefix+"-import-mapping.png",animations:"disabled"});
+   await expect(importPage.locator(".family-import h2:visible")).toHaveText(locale==="ar"?"مطابقة الأعمدة":"Spalten zuordnen",{timeout:30000});await expect(importPage.locator("dialog.family-import-discard")).not.toBeVisible();await importNoOverflow();await importPage.screenshot({path:prefix+"-import-mapping.png",animations:"disabled"});
    await importPage.getByRole("button",{name:locale==="ar"?"معاينة البيانات":"Vorschau anzeigen",exact:true}).click();
-   await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"مراجعة الصفوف":"Zeilen prüfen",{timeout:30000});await importNoOverflow();await expect(importPage.locator(".family-import-counts dd")).toHaveCount(6);
+   await expect(importPage.locator(".family-import h2:visible")).toHaveText(locale==="ar"?"مراجعة الصفوف":"Zeilen prüfen",{timeout:30000});await importNoOverflow();await expect(importPage.locator(".family-import-counts dd")).toHaveCount(6);
    expect(await importPage.locator(".family-import-confirm").evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
    await importPage.screenshot({path:prefix+"-import-review.png",animations:"disabled"});
-   await importPage.reload({waitUntil:"domcontentloaded"});await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"مراجعة الصفوف":"Zeilen prüfen",{timeout:30000});
+   await importPage.reload({waitUntil:"domcontentloaded"});await expect(importPage.locator(".family-import h2:visible")).toHaveText(locale==="ar"?"مراجعة الصفوف":"Zeilen prüfen",{timeout:30000});
    await importPage.getByRole("checkbox",{name:locale==="ar"?"راجعت روابط الطلاب وأولياء الأمور.":"Ich habe die Verknüpfungen geprüft."}).check();
    await importPage.getByRole("button",{name:locale==="ar"?"اعتماد الصفوف":"Zeilen übernehmen",exact:true}).click();
-   await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"نتيجة الاستيراد":"Importergebnis",{timeout:30000});await importNoOverflow();await expect(importPage.locator(".family-import-receipt dd")).toHaveText(["1","1","1"]);await importPage.screenshot({path:prefix+"-import-receipt.png",animations:"disabled"});
-   await importPage.reload({waitUntil:"domcontentloaded"});await expect(importPage.locator(".family-import h2")).toHaveText(locale==="ar"?"نتيجة الاستيراد":"Importergebnis",{timeout:30000});
+   await expect(importPage.locator(".family-import h2:visible")).toHaveText(locale==="ar"?"نتيجة الاستيراد":"Importergebnis",{timeout:30000});await importNoOverflow();await expect(importPage.locator(".family-import-receipt dd")).toHaveText(["1","1","1"]);await importPage.screenshot({path:prefix+"-import-receipt.png",animations:"disabled"});
+   await importPage.reload({waitUntil:"domcontentloaded"});await expect(importPage.locator(".family-import h2:visible")).toHaveText(locale==="ar"?"نتيجة الاستيراد":"Importergebnis",{timeout:30000});
    }catch(error){
     if(!importPage.isClosed())await importPage.screenshot({path:prefix+"-import-failed.png",animations:"disabled",timeout:5000}).catch(()=>{});
     throw error;

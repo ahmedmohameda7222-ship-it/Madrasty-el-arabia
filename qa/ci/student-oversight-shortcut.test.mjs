@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const read=path=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
+test("student oversight is offered only for confirmed student/class and keeps discard and authorization gates",()=>{
+ const family=read("apps/android/app/src/main/java/de/madrasty/app/school/FamiliesScreen.kt");
+ const scope=read("apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt");
+ const web=read("apps/web/src/features/school/Families.tsx");
+ assert.match(family,/readyStudent&&openOversight!=null/);
+ assert.match(family,/editGate\.request\(origin\)\{openOversight\(classId,id\)\}/);
+ assert.match(scope,/is WorkspacePage\.StudentMonitor -> monitor/);
+ assert.match(scope,/openOversight=if\(rights\.monitor\)state::openStudentMonitor else null/);
+ assert.match(web,/ready&&access\.oversight&&currentStudent\?\.currentClass/);
+});
+test("direct student oversight validates exact class/student and server year; Back returns to student profile",()=>{
+ const screen=read("apps/android/app/src/main/java/de/madrasty/app/academics/AdminClassMonitorScreen.kt");
+ const nav=read("apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt");
+ assert.match(screen,/val direct=initialTarget!=null/);
+ assert.match(screen,/pupil\.optString\("studentId"\)!=selectedStudent\|\|pupil\.optString\("classId"\)!=selectedClass/);
+ assert.match(screen,/direct->close\(\)/);
+ assert.match(nav,/val origin=WorkspacePage\.Family\(student=studentId\)/);
+ assert.match(nav,/if\(page!=origin\)open\(origin\)/);
+});
