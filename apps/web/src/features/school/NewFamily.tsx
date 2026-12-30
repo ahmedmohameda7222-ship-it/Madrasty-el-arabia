@@ -190,7 +190,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
      // A confirmed family must not be re-created if an existing sibling
      // editor defers navigation after this successful write.
      flight.current=null;ownFlight.current=null;setBusy(false);onDirty(false);
-     setCreated(response);saved(response.guardianIds[0],response.familyId);
+     setCreated(response);
    }catch(error){if(flight.current===token)setError(message(locale,error));}
    finally{if(flight.current===token){flight.current=null;ownFlight.current=null;setBusy(false);}}
  };
@@ -199,6 +199,16 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
   <h1 id="family-wizard-title">{t.newFamily}</h1>
   {created?<div className="auth-form">
     <p ref={feedback} tabIndex={-1} role="status" className="notice">{t.saved}</p>
+    <h2>{ar?"الأطفال المسجلون في الأسرة":"Erfasste Kinder der Familie"}</h2>
+    <ul className="group-list family-list" aria-label={ar?"نتيجة التسجيل":"Registrierungsergebnis"}>
+      {created.children.map(child=><li key={child.id} className="family-list-row"><span className="family-row-label">
+        <strong><bdi>{child.displayName}</bdi></strong><small><bdi dir="ltr">{child.studentNumber}</bdi></small>
+        <small>{child.currentClass?<bdi>{child.currentClass.code} · {ar?child.currentClass.nameAr:child.currentClass.nameDe}</bdi>:
+          child.currentClass===null?(ar?"بدون فصل حاليًا":"Noch keine Klasse"):(ar?"راجع القيد في ملف الأسرة":"Einschreibung im Familienprofil prüfen")}</small>
+      </span></li>)}
+    </ul>
+    <p className="family-hint">{ar?"افتح ملف الأسرة لمراجعة الروابط ومسؤول السداد والرسوم.":"Öffnen Sie das Familienprofil, um Verknüpfungen, Zahlungspflicht und Gebühren zu prüfen."}</p>
+    <p className="family-hint">{w.noInvite}</p>
     <NativeButton variant="primary" onClick={()=>saved(created.guardianIds[0],created.familyId)}>{ar?"فتح ملف الأسرة":"Familie öffnen"}</NativeButton>
   </div>:<>
   <NativeStepCaption label={w.count} current={step+1} total={w.steps.length} title={w.steps[step]??""}/>

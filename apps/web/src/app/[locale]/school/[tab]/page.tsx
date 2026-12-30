@@ -50,6 +50,10 @@ export default async function SchoolPage({ params, searchParams }: {
       return <><h1>{tab==="students"?text.students:text.more}</h1><RouteReadFailure locale={locale} denied={denied}/></>;
     }
   }
+  // The existing request-scoped menu authorization is shared with the shell.
+  // If it is unavailable on Home, omit the privileged shortcut rather than
+  // inventing access or suppressing the otherwise independent dashboard read.
+  if(tab==="home"&&session.activePersona==="admin")menu=await schoolMenuAccess(session).catch(()=>menu);
   const {capabilities,moderation,stopManager}=menu;
   const [, calendar, placement, teacherInvites, academic, attendance, bank, billing, finance, posting] = schoolMenuKeys.map(key => capabilities.some(capability=>capability===key));
   const showLearning=session.activePersona!=="admin"||calendar||academic||teacherInvites||moderation;
@@ -67,7 +71,7 @@ export default async function SchoolPage({ params, searchParams }: {
       )}
       {tab==="messages"&&<CommunicationHub locale={locale} thread={z.uuid().safeParse(search.thread).data} section={search.section}/>}
       {tab==="calendar"&&<SchoolPublishing locale={locale} kind="event" embedded selected={z.uuid().safeParse(search.item).data} create={search.add==="1"}/>}
-      {tab === "home" && <SchoolHome locale={locale} asOf={schoolDateSchema.safeParse(search.asOf).data} />}
+      {tab === "home" && <SchoolHome locale={locale} asOf={schoolDateSchema.safeParse(search.asOf).data} canPost={posting} />}
       {families&&<StudentsDirectoryWorkspace locale={locale} access={{financeIssue:familyAccess[0],financeRead:familyAccess[0]||familyAccess[1]||familyAccess[2],oversight:familyAccess[3]&&familyAccess[4],stops:familyAccess[5]}}
         batchId={z.uuid().safeParse(search.batchId).data} invitationId={z.uuid().safeParse(search.invite).data}/>}
       {tab === "children" && <Children locale={locale} />}

@@ -1,0 +1,95 @@
+# 73-item owner audit remediation — checkpoint 1 (2026-12-30)
+
+**Not release-ready.** This is an unmerged, code-level candidate checkpoint, not a completed audit or a claim that the 73 findings are resolved. Source requirement: owner-provided 36 workflow and 37 UI findings, base `9e838623c0782c2822d56ea17107a37fc4dc5a3d`. Protected Native UI V3 design remains intact; no API/auth/authorization/business/DB change or live action. Existing menu capability check reused for posting shortcut. Existing financial posting and verification contracts unchanged.
+
+## Exact evidence
+
+- Integrated source before this documentation commit: `735cb6d27fed238534da2d5341a4bc4c9c78478f`, tree `348a3f89c5960711979a7807f91cb44f367b6cbd`, 44 changed files.
+- Integrated exact-source checks: `pnpm check:types` passed (contracts and Web). `node --import tsx --test` on 9 focused test files: 25 passed, zero failed/skipped. Includes real pure-rule tests and source assertions, not 25 browser transactions. `git diff --check` passed.
+- Compared intended changed-file set with 56 protected paths from the existing registry: zero intersections; zero edits to frozen design documents. The historical full protected-integrity script requires non-shallow historical git refs, not run here.
+- Synthetic isolated authenticated fixture browser suite unavailable on this executor (no Docker/Supabase GoTrue/storage stack). Browser acceptance cases authored/updated, not executed. Native Android compile/targetSdk 37, cached SDK only 35; actual Android build, emulator, physical iPhone and Android acceptance not executed. No visual before/after fabricated. All affected scenarios await actual rendered and native acceptance.
+- Independent source backups: attendance/admissions `a67e28c11d2254cff93eb8aaaae0491c29c7ab7c`; academics/comms `932f2edf4026d44d25e3de9b2ea9132ce468f11d`. Both integrated by exact base-to-candidate diffs and no conflicts.
+- W07 intentionally replaces prior all-children default *only* for the child-profile entry as requested in new audit. General finance remains unscoped by default; explicit switch to all authorized children preserved. This changes previous journey assertion, not frozen files, permissions or invoice visibility.
+- W13, W09/W10 and W27 contract dependencies must be decided without inventing fields/authority. Independent compatible work should continue.
+
+## All 73 issue states
+
+Status PARTIAL means a targeted code slice exists, not full acceptance; OPEN means not yet fixed/verified, including pre-existing capabilities requiring evidence.
+
+| ID | Owner audit topic | Current checkpoint |
+|---|---|---|
+| U01 | ترتيب الاهتمام | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U02 | نظام التصميم | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U03 | الخطوط | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U04 | الألوان | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U05 | البطاقات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U06 | المسافات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U07 | الأزرار | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U08 | رأس الصفحة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U09 | التنقل السفلي | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U10 | لوحة الإدارة | PARTIAL — dashboard quick action priority improved, not full dashboard redesign or visual acceptance. |
+| U11 | لوحة المدرس | PARTIAL — current lesson and overlapping choices; full teacher dashboard design review pending. |
+| U12 | لوحة الأسرة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U13 | تصميم الكشف | PARTIAL — sole scope defaults in attendance, full roster visual QA pending. |
+| U14 | تصميم الملف | PARTIAL — profile class-link and meaningful receipt improvements only; profile geometry pending. |
+| U15 | النماذج | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U16 | القوائم والمزيد | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U17 | تصميم المالية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U18 | تصميم المحادثة | PARTIAL — direct empty-inbox action, existing avatars/preview/badges retained; conversation/media/IME visual acceptance pending. |
+| U19 | شكل الحالة الفارغة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U20 | التحميل | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U21 | النجاح | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U22 | الخطأ | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U23 | الأيقونات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U24 | الصور الشخصية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U25 | شارات الحالة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U26 | نوافذ الاختيار | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U27 | الحركة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U28 | هوية المدرسة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U29 | الرسومات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U30 | الدخول والترحيب | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U31 | أيقونة التطبيق وشاشة البدء | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U32 | لغة الواجهة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U33 | الكمبيوتر | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U34 | التابلت | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U35 | الوضع الداكن | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U36 | العربية والألمانية | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| U37 | الوصول | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W01 | تسجيل الحضور | PARTIAL — chooses sole confirmed authorized class; explicit selection/draft/pending guards preserved; new browser assertion authored. |
+| W02 | الحصة الحالية | PARTIAL — running-before-upcoming, inclusive start/exclusive end and simultaneous choices; web/native row action. Seven pure minute cases and source check. |
+| W03 | إضافة طالب وأسرة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W04 | بعد التسجيل | PARTIAL — creation receipt displays server-returned children before explicit navigation; no automatic invitation. Browser test authored. |
+| W05 | تسجيل دفعة | PARTIAL — existing authorized open-invoice flow surfaced directly on Home, includes existing student/name/payer search; actual receipt/retry loop still awaiting isolated per-case test. |
+| W06 | نظرة الأسرة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W07 | نطاق رسوم الأبناء | PARTIAL — profile entry forwards distinct view student and returnChild; native callback forwards child ID; new scope assertions for child-specific amounts and authorized all-child switch. No live fixture run. |
+| W08 | إجراءات الإدارة | PARTIAL — moves existing quick actions before dashboard metrics on both surfaces; adds capability-gated payment shortcut. Full visual geometry not rendered. |
+| W09 | إضافة واجب | OPEN / CONTRACT DEPENDENCY — homework attachment/scheduled publish fields are not present in the authoritative contract; other workflow UI open. |
+| W10 | التصحيح | OPEN / CONTRACT DEPENDENCY — unsubmitted/submitted distinction and attachment preview absent from current gradebook/homework contract. Other workflow UI open. |
+| W11 | ما تم شرحه والأنشطة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W12 | تقديم عذر | PARTIAL — explicit offline send feedback and durable attempt gating; no live/authenticated simulation. |
+| W13 | الاستيراد | OPEN / CONTRACT DEPENDENCY — import review currently returns one reason/column; multi-error contract required for this portion. |
+| W14 | نقل طالب | PARTIAL — existing class link and sole confirmed active year preselection; transfer outcome and permissions acceptance pending. |
+| W15 | إعداد المدرس | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W16 | إصدار الشهر | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W17 | قائمة المهام | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W18 | البحث عن الطلاب | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W19 | ملف الطالب | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W20 | متابعة النواقص | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W21 | بدء التواصل | PARTIAL — direct Start Conversation CTA on confirmed unfiltered empty inbox; source checks pass, actual fixture scenario authored. |
+| W22 | النشر | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W23 | روابط الإشعارات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W24 | الجدول والتقويم | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W25 | الاختبارات والتقييمات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W26 | التقرير الأكاديمي | PARTIAL — authoritative current school-year-to-date default, user explicit/manual priority. Pure test passed; actual fixture scenario pending. |
+| W27 | واجبات ولي الأمر | PARTIAL — earliest-due unassessed before assessed, zero retained. Submission state not fabricated; unavailable in current contract. |
+| W28 | التوقف المؤقت | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W29 | الخزنة والبنك | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W30 | الصور والصوت | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W31 | أول استخدام | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W32 | الرجوع | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W33 | انقطاع الشبكة | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W34 | تبديل الدور | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W35 | تأكيد القرارات | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+| W36 | التصرف عند الفراغ | OPEN — awaiting source/runtime review and implementation or verified existing coverage. |
+
+**Next:** continue phase 0 shared state/interaction audit, stage 1 route/identity review, W17 task shortcut, W06 guardian home, W28 truthful pause wording, remaining attendance/admissions and finance; then academics/comms requiring existing contracts, and complete cross-platform synthetic integrated acceptance. Do not mark the entire audit passed while critical real fixture/physical-device gates remain unavailable.

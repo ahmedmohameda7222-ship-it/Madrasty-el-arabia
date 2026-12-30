@@ -76,6 +76,25 @@ private data class DateSpan(val from:String="",val to:String=""){
     val query get()="from=$from&to=$to"
 }
 
+/** School date and offering year ranges are authoritative. A school-year end
+ * is exclusive. Never infer a period from the device clock or ambiguous years. */
+private fun currentTeacherReportPeriod(day:String?,offerings:List<JSONObject>):DateSpan? {
+    if(day==null||!timetableDate(day))return null
+    val ranges=mutableMapOf<String,Pair<String,String>>()
+    for(item in offerings){
+        val id=item.optString("yearId")
+        val start=item.optString("yearStart")
+        val end=item.optString("yearEnd")
+        if(id.isBlank()||!timetableDate(start)||!timetableDate(end)||start>=end)return null
+        val range=start to end
+        val prior=ranges[id]
+        if(prior!=null&&prior!=range)return null
+        ranges[id]=range
+    }
+    val chosen=ranges.values.filter{(start,end)->start<=day&&day<end}.singleOrNull()?:return null
+    return DateSpan(chosen.first,day)
+}
+
 private data class NativeReportClaim(val report:JSONObject,val revision:Int)
 private data class NativeReportChild(val id:String,val current:Boolean)
 private fun nativeReportChild(items:List<JSONObject>,selected:String?,remembered:String?):JSONObject? =
@@ -141,10 +160,29 @@ private fun ReportFilters(model:IdentityViewModel,persona:Persona,language:Strin
         if(child!=null)key(child.id){GuardianYearReport(model,language,child.id,version,initialYear.takeIf{initial==child.id},child.current,open,refresh,rememberReport)}
         return
     }
-    PolishDateField(R.string.history_from,draft.from,adaptiveDialog=true){draft=draft.copy(from=it)}
+    var editedPeriod by remember{mutableStateOf(false)}
+    val defaultNeeded=dates==null&&!editedPeriod
+    val actor=model.session?.actor
+    val schoolDay=scheduleRead("/school/timetable?view=today".takeIf{defaultNeeded},version,
+        {model.timetableObject(it)},retainedScope=actor)
+    val offerings=scheduleRead("/academics/offerings".takeIf{defaultNeeded},version,
+        {model.records(it)},retainedScope=actor)
+    val currentDay=(schoolDay as? AsyncState.Ready)?.content?.string("date")
+    val catalog=(offerings as? AsyncState.Ready)?.content
+    val suggestedPeriod=if(defaultNeeded&&catalog!=null)currentTeacherReportPeriod(currentDay,catalog)else null
+    LaunchedEffect(suggestedPeriod,defaultNeeded){
+        if(defaultNeeded&&!editedPeriod&&suggestedPeriod!=null){draft=suggestedPeriod;dates=suggestedPeriod}
+    }
+    if(defaultNeeded)AsyncSurface(schoolDay,SkeletonShape.Detail){
+        AsyncSurface(offerings,SkeletonShape.Detail){
+            if(suggestedPeriod==null)Text(if(language=="ar")"لا تتوفر فترة دراسية حالية مؤكدة؛ اختر التاريخين لعرض التقرير." else
+                "Kein bestätigter aktueller Schulzeitraum. Wählen Sie beide Daten für den Bericht.",Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        }
+    }
+    PolishDateField(R.string.history_from,draft.from,adaptiveDialog=true){editedPeriod=true;draft=draft.copy(from=it)}
     PolishDateField(R.string.history_to,draft.to,adaptiveDialog=true,
-        errorMessage=if(timetableDate(draft.from)&&timetableDate(draft.to)&&!draft.valid)stringResource(R.string.history_invalid_range)else null){draft=draft.copy(to=it)}
-    TextButton(enabled=draft.valid,onClick={if(draft.valid){if(dates!=null&&dates!=draft)pupil=null;dates=draft;refresh()}}){Text(stringResource(R.string.report_show_period))}
+        errorMessage=if(timetableDate(draft.from)&&timetableDate(draft.to)&&!draft.valid)stringResource(R.string.history_invalid_range)else null){editedPeriod=true;draft=draft.copy(to=it)}
+    TextButton(enabled=draft.valid,onClick={if(draft.valid){editedPeriod=true;if(dates!=null&&dates!=draft)pupil=null;dates=draft;refresh()}}){Text(stringResource(R.string.report_show_period))}
     val period=dates?:return
     key(period){ReportPupilSearch(model,language,period,pupil,version){pupil=it}}
     val selected=pupil

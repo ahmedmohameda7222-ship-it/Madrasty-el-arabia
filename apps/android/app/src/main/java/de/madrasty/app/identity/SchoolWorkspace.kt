@@ -1228,6 +1228,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openQueue={state.open(WorkspacePage.Queue(it))},
                 openTasks=state::openAdminTasks,
                 openFinance={state.open(WorkspacePage.FinanceReport())},
+                openPayment=if(rights.posting)({state.open(WorkspacePage.Invoices(status="open",all=true))})else null,
                 openAttendanceReview={state.open(WorkspacePage.AttendanceReview(date=it))},
                 openOwnProfile={state.open(WorkspacePage.Profile)},
                 openNewsItem={state.open(WorkspacePage.Publication(PublicationSection.News,it))},
@@ -1261,7 +1262,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openHomework={state.open(WorkspacePage.Homework(it))},openEvaluations={state.open(WorkspacePage.Evaluations(it))},
                 openExams={state.open(WorkspacePage.Exams(it))},openReport={state.open(WorkspacePage.Report(it))},
                 openInvoices={state.open(WorkspacePage.Invoices(student=it))},
-                openFinance={state.open(WorkspacePage.FinanceReport())},
+                openFinance={state.open(WorkspacePage.FinanceReport(student=it))},
                 openStop={state.open(WorkspacePage.Stops(student=it))},
                 openNews={state.open(WorkspacePage.Publication(PublicationSection.News))},
                 openEvents={state.open(WorkspacePage.Publication(PublicationSection.Events))},
@@ -1279,7 +1280,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 registerCreateExit={guard->state.registerPublicationCreateExit(WorkspacePage.Tabs,guard)})
             SchoolTab.More -> SchoolManagement(model,session,state,rights,menuRead)
             SchoolTab.Messages -> Column(Modifier.fillMaxSize()) {
-                ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads,compose={
+                ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads,onStartConversation={state.open(WorkspacePage.Directory)},compose={
                     ContactInboxCompose(admin=session.actor.persona==Persona.Admin,
                         directory={state.open(WorkspacePage.Directory)},broadcast={state.open(WorkspacePage.Broadcasts())})
                 })

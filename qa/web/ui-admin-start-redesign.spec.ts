@@ -42,7 +42,10 @@ test("admin dashboard is compact, localized, theme-safe and uses real notebook a
       await expect(main.locator(".admin-start-metrics > div")).toHaveCount(3);
       await expect(main.locator(".admin-start-ring")).toBeVisible();
       await expect(main.locator(".admin-start-split")).toBeVisible();
-      await expect(main.locator(".admin-start-actions a")).toHaveCount(4);
+      await expect(main.locator(".admin-start-actions a")).toHaveCount(5);
+      await expect(main.locator('.admin-start-actions a[href$="/more/invoices?view=all&state=open"]')).toBeVisible();
+      const points=await main.evaluate(el=>({actions:el.querySelector('.admin-start-actions')!.getBoundingClientRect().top,metrics:el.querySelector('.admin-start-metrics')!.getBoundingClientRect().top}));
+      expect(points.actions).toBeLessThan(points.metrics);
       await expect(main.locator("a.group-row")).toHaveCount(0);
       await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
       await main.evaluate(el=>el.scrollTop=0);

@@ -9,7 +9,7 @@ import { ApiResponseError,requestApi } from "@/api/client";
 import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { Icon } from "@/ui/Icon";
 import {
-  academicReport,academicReportQuery,reportYear,chooseReportYear,childSummarySchema,curriculumOffering,reportPupil,
+  academicReport,academicReportQuery,reportYear,chooseReportYear,childSummarySchema,curriculumOffering,reportPupil,timetableTodaySchema,
   type AcademicReport as Report,type Locale,type ReportSource,type ReportYear,
 } from "@madrasty/contracts";
 import { dictionary } from "@/i18n";
@@ -19,6 +19,7 @@ import { NativeButton,NativeScopeSelect } from "@/ui/NativeControls";
 import { ConfirmedAt } from "@/ui/RecordValues";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { AcademicPageItems,AcademicReadError,offeringText,useAcademicPage,loadAcademicGuardianChildren } from "./shared";
+import {currentTeacherReportPeriod} from "./report-period";
 
 const copy={
   ar:{title:"التقرير الأكاديمي",from:"من تاريخ",to:"إلى تاريخ",show:"عرض التقرير",period:"عرض الفترة",
@@ -86,6 +87,19 @@ export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;ini
   const route=useSearchParams(),selection=useGuardianSelection();
   const [filter,setFilter]=useState(initialPeriod??emptyPeriod),[period,setPeriod]=useState<Period|undefined>(initialPeriod);
   const [pupil,setPupil]=useState(initial??""),[revision,setRevision]=useState(0),[dateError,setDateError]=useState(false);
+  // Explicit deep-link ranges and a manual edit always win over late defaults.
+  const editedPeriod=useRef(false);
+  const defaultNeeded=persona==="teacher"&&!period&&!route.has("from")&&!route.has("to");
+  const currentDay=useTimetableRead(defaultNeeded?"/school/timetable?view=today":null,timetableTodaySchema,revision);
+  const currentOfferings=useTimetableRead(defaultNeeded?"/academics/offerings":null,offerings,revision);
+  const defaultError=currentDay.value?.error??currentOfferings.value?.error;
+  const defaultReady=defaultNeeded&&!currentDay.pending&&!currentOfferings.pending&&!defaultError&&
+    currentDay.value?.readRevision===revision&&currentOfferings.value?.readRevision===revision&&
+    !!currentDay.value?.data&&!!currentOfferings.value?.data;
+  const suggestedPeriod=defaultReady?currentTeacherReportPeriod(currentDay.value!.data!.date,currentOfferings.value!.data!):undefined;
+  useEffect(()=>{
+    if(defaultReady&&suggestedPeriod&&!editedPeriod.current){setFilter(suggestedPeriod);setPeriod(suggestedPeriod);}
+  },[defaultReady,suggestedPeriod?.from,suggestedPeriod?.to]);
   const lastTeacherReturn=useRef("");
   const reportFocus=useRef<HTMLDivElement>(null);
   const refresh=()=>setRevision(n=>n+1);
@@ -110,7 +124,7 @@ export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;ini
     if(!id||!range)return;
     const key=`${id}/${range.from}/${range.to}`;
     if(key===lastTeacherReturn.current)return;
-    lastTeacherReturn.current=key;setPupil(id);setFilter(range);setPeriod(range);
+    lastTeacherReturn.current=key;editedPeriod.current=true;setPupil(id);setFilter(range);setPeriod(range);
   },[guardian,route]);
   const incomingYear=route.get("yearId"),explicitYear=z.uuid().safeParse(incomingYear).data??undefined;
   const chosenYear=explicitYear;
@@ -146,17 +160,20 @@ export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;ini
         legacy={legacy} invalid={badYear||!chosenYear&&(route.get("from")!==null||route.get("to")!==null)&&!legacy}
         revision={revision} refresh={refresh} current={childrenCurrent}/>}
     </>:<>
+      {defaultNeeded&&defaultError&&<AcademicReadError locale={locale} error={defaultError} retry={()=>{currentDay.retry();currentOfferings.retry();}}/>}
+      {defaultNeeded&&!defaultError&&!defaultReady&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"detail"}}/>}
+      {defaultReady&&!suggestedPeriod&&<p role="status">{locale==="ar"?"لا تتوفر فترة دراسية حالية مؤكدة؛ اختر التاريخين لعرض التقرير.":"Kein bestätigter aktueller Schulzeitraum. Wählen Sie beide Daten für den Bericht."}</p>}
       <form className="auth-card auth-form" noValidate onSubmit={event=>{
-        event.preventDefault();
+        event.preventDefault();editedPeriod.current=true;
         const parsed=academicReportQuery.safeParse(filter);
         if(!parsed.success){setDateError(true);return;}
         const range={from:parsed.data.from,to:parsed.data.to};
         setDateError(false);setPeriod(range);setPupil("");writeTeacherRoute(range);refresh();
       }}>
         <label>{text.from}<input type="date" aria-invalid={dateError||undefined} aria-describedby="date-format-academic-day" required value={filter.from}
-          onChange={event=>{setDateError(false);setFilter({...filter,from:event.target.value});}}/></label>
+          onChange={event=>{editedPeriod.current=true;setDateError(false);setFilter({...filter,from:event.target.value});}}/></label>
         <label>{text.to}<input type="date" aria-invalid={dateError||undefined} aria-describedby="date-format-academic-day" required min={filter.from||undefined}
-          value={filter.to} onChange={event=>{setDateError(false);setFilter({...filter,to:event.target.value});}}/></label>
+          value={filter.to} onChange={event=>{editedPeriod.current=true;setDateError(false);setFilter({...filter,to:event.target.value});}}/></label>
         <small className="date-format-hint" id="date-format-academic-day">{locale==="ar"
           ?"تنسيق التاريخ المعروض يعتمد على المتصفح. مثال: ٣١/١٢/٢٠٢٦؛ يمكنك الاختيار من التقويم."
           :"Das angezeigte Datumsformat hängt vom Browser ab. Beispiel: 31.12.2026; Datum im Kalender wählen."}</small>

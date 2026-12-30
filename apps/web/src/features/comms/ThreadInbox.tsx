@@ -231,6 +231,10 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
     )}</AcademicPageItems>}
     {filtered&&settledInbox&&list.visible?.items?.length===0&&list.notice===undefined&&
       <NativeButton onClick={()=>{setSearch("");patch({search:"",filter:"all"},"all");}}>{dictionary(locale).clearFilter}</NativeButton>}
+    {!thread&&!archived&&!filtered&&currentRows&&list.visible?.items?.length===0&&!list.visible.cursor&&
+      <Link data-inbox-start-conversation className="primary-button native-button" href={`/${locale}/directory`}>
+        <span>{locale==="ar"?"ابدأ محادثة":"Unterhaltung beginnen"}</span>
+      </Link>}
     </AsyncRegion>
   </section>;
   return thread?<div className="comms-split" ref={split} data-wide={wide}>{wide&&<aside className="comms-split-sidebar">

@@ -64,7 +64,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
         name => `more/${name}?returnChild=${id}&child=${id}`,
       ),
       `children/${id}/attendance?returnChild=${id}`, `children/${id}/excuse?returnChild=${id}`,
-      `more/finance-reports?returnChild=${id}`, `more/enrollment-stops?returnChild=${id}&student=${id}`,
+      `more/finance-reports?returnChild=${id}&student=${id}`, `more/enrollment-stops?returnChild=${id}&student=${id}`,
       `more/news?returnChild=${id}`, `calendar?returnChild=${id}`,
     ];
     expect(links).toEqual(expected.map(path => `${localOrigin}/de/school/${path}`));

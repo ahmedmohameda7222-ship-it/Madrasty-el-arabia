@@ -18,24 +18,25 @@ import { Icon } from "@/ui/Icon";
 import { AdminWork } from "./WorkQueues";
 import { collectChildPages } from "./child-list";
 import { minutes, TimetableRead, timetableError, useTimetableRead } from "./timetable/shared";
+import {prioritizeHomeLessons} from "./home-lesson-priority";
 
 const copy={
   ar:{today:"دروس اليوم",schedule:"افتح الجدول",attendance:"افتح الحضور",assignments:"تكليفاتي الحالية",
-    next:"الحصة التالية",
+    next:"الحصة التالية",currentLesson:"الحصة الجارية",chooseLesson:"اختر الحصة التي تريد فتحها.",
     noAssignment:"لا توجد تكليفات سارية اليوم.",noLessons:"لا توجد دروس مواعيدها اليوم.",profile:"افتح بيانات الطفل",
     substitute:"مدرس بديل",children:"أبنائي",teacher:"مدرس"},
   de:{today:"Unterricht heute",schedule:"Wochenplan öffnen",attendance:"Anwesenheit öffnen",assignments:"Meine aktuellen Einsätze",
-    next:"Nächste Unterrichtsstunde",
+    next:"Nächste Unterrichtsstunde",currentLesson:"Laufende Unterrichtsstunde",chooseLesson:"Wählen Sie die Unterrichtsstunde aus, die Sie öffnen möchten.",
     noAssignment:"Heute gibt es keine laufenden Einsätze.",noLessons:"Für heute sind keine Stunden geplant.",profile:"Kind öffnen",
     substitute:"Vertretung",children:"Kinder",teacher:"Lehrkraft"},
 } as const;
 const myTeaching=teachingViewSchema.array(), myChildren=childSummarySchema.array();
 
-export function SchoolHome({locale,asOf}:{locale:Locale;asOf?:string}){
+export function SchoolHome({locale,asOf,canPost=false}:{locale:Locale;asOf?:string;canPost?:boolean}){
   const {persona}=useAccountScope();
   return <div style={{display:"grid",gap:24,minInlineSize:0}}>
     <NotificationOnboarding locale={locale}/>
-    {persona==="admin"?<AdminWork locale={locale} initialDay={asOf}/>:
+    {persona==="admin"?<AdminWork locale={locale} initialDay={asOf} canPost={canPost}/>:
       persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>}
   </div>;
 }
@@ -224,17 +225,20 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
     const day=week.date;
     if(!day||!week.timezone)return <p>{locale==="ar"?"هيظهر الجدول بعد ما إدارة المدرسة تكمّل الإعدادات.":"Der Stundenplan erscheint nach der Schuleinrichtung."}</p>;
     const lessons=week.slots.filter((row)=>row.date===day&&row.teaching).sort((a,b)=>a.start-b.start);
-    const next=teacher&&clock&&clock.timezone===week.timezone&&clock.day===day?lessons.find(row=>row.start>=clock.minutes):undefined;
-    const attendanceRoute=next&&teacherAssignments?.rows.some(row=>row.classId===next.classId&&teacherMayOpenAttendance(row,day));
+    const activeLessonChoice=teacher&&clock&&clock.timezone===week.timezone&&clock.day===day?prioritizeHomeLessons(lessons,clock.minutes):undefined;
+    const next=activeLessonChoice?.lessons.length===1?activeLessonChoice.lessons[0]:undefined;
+    const mayOpenAttendance=(classId:string)=>teacherAssignments?.rows.some(row=>row.classId===classId&&teacherMayOpenAttendance(row,day))===true;
+    const attendanceRoute=next&&mayOpenAttendance(next.classId);
     const schoolDate=new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
     const scheduleHref=`/${locale}/school/more/timetable${suffix}`;
     return <>
-      {next?<RoleHero persona="teacher" title={text.next}
-        detail={`⁦${minutes(next.start)}⁩ · ${locale==="ar"?next.classNameAr:next.classNameDe} · ${locale==="ar"?next.subjectNameAr:next.subjectNameDe}`}
+      {next?<RoleHero persona="teacher" title={activeLessonChoice?.kind==="current"?text.currentLesson:text.next}
+        detail={`⁦${minutes(next.start)} – ${minutes(next.end)}⁩ · ${locale==="ar"?next.classNameAr:next.classNameDe} · ${locale==="ar"?next.subjectNameAr:next.subjectNameDe}`}
         action={attendanceRoute?{href:`/${locale}/school/attendance?class=${next.classId}&date=${day}`,label:text.attendance,disabled:!current}
           :{href:scheduleHref,label:text.schedule,disabled:!current}}/>:null}
       <section className={child?"auth-card guardian-home-day":"teacher-home-section"}>
         <h2>{text.today}</h2>
+        {activeLessonChoice&&activeLessonChoice.lessons.length>1&&<p role="status">{text.chooseLesson}</p>}
         {teacher||child?<time className="home-lesson-date" dateTime={day}>{schoolDate}</time>:null}
         {lessons.length?<ul className="group-list">{lessons.map(row=>{
           if(child)return <li className="timetable-session" key={row.id}>
@@ -243,12 +247,16 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
             <small><bdi>{[row.teacherName,locale==="ar"?row.roomNameAr:row.roomNameDe].filter(Boolean).join(" · ")}</bdi></small>
             {row.substitute&&<small>{text.substitute}</small>}
           </li>;
-          return <li className="teacher-home-lesson" key={row.id}>
-            <bdi dir="ltr" className="confirmed-number">{minutes(row.start)} – {minutes(row.end)}</bdi>
+          const selected=activeLessonChoice?.lessons.some(lesson=>lesson.id===row.id);
+          const content=<><bdi dir="ltr" className="confirmed-number">{minutes(row.start)} – {minutes(row.end)}</bdi>
             <span><bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
               <small><bdi>{[locale==="ar"?row.classNameAr:row.classNameDe,locale==="ar"?row.roomNameAr:row.roomNameDe,row.roomCode].filter(Boolean).join(" · ")}</bdi></small>
+              {selected&&<small>{activeLessonChoice?.kind==="current"?text.currentLesson:text.next}</small>}
               {row.substitute?<small>{text.substitute}</small>:null}
-            </span>
+            </span></>;
+          return <li key={row.id}>
+            {current?<SchoolLink className="teacher-home-lesson group-row" href={mayOpenAttendance(row.classId)?`/${locale}/school/attendance?class=${row.classId}&date=${day}`:scheduleHref}>{content}</SchoolLink>
+              :<div className="teacher-home-lesson" aria-disabled="true">{content}</div>}
           </li>;
         })}</ul>:current?<AsyncSurface locale={locale} state={{kind:"empty",message:text.noLessons}}/>:null}
         {current?<SchoolLink className="plain-button" href={scheduleHref}>{text.schedule}</SchoolLink>

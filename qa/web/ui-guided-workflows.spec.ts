@@ -49,6 +49,11 @@ test("family-first dashboard opens one guardian-and-children form with optional 
     await expect(page.getByText("UI Familienklasse",{exact:true})).toBeVisible();
     await page.getByRole("checkbox",{name:"Ich habe die Angaben und Berechtigungen geprüft."}).check();
     await page.getByRole("button",{name:"Familie und Kinder speichern",exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"Die Familie mit ihren Kindern wurde gespeichert."})).toBeVisible();
+    await expect(page.getByRole("list",{name:"Registrierungsergebnis"}).getByText("QA Child "+seed,{exact:true})).toBeVisible();
+    await expect(page.getByText("Einladungen werden nicht automatisch versendet.",{exact:false})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Familie und Kinder speichern",exact:true})).toHaveCount(0);
+    await page.getByRole("button",{name:"Familie öffnen",exact:true}).click();
     await expect(page).toHaveURL(/family=[0-9a-f-]{36}/);
     await expect(page.getByRole("button",{name:"Kind zur Familie hinzufügen",exact:true})).toBeVisible();
     await expect(page.getByText("QA Child "+seed,{exact:true}).first()).toBeVisible();

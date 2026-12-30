@@ -10,7 +10,7 @@ test("guardian Kinder opens the single two-tab finance workspace",async({browser
   test.setTimeout(180_000);
   const school=schoolFixtures();
   try{
-    await school.seed();
+    const ids=await school.seed();
     await ensureReferenceSchool(school);
     const token=await school.bearer("guardian-de","guardian");
     const context=await browser.newContext({...devices["iPhone 13"],baseURL:localOrigin,locale:"de-DE"});
@@ -55,7 +55,8 @@ test("guardian Kinder opens the single two-tab finance workspace",async({browser
       await expect(monthSheet.getByRole("button",{name:"Alle Monate",exact:true})).toHaveAttribute("aria-pressed","true");
       await monthSheet.getByRole("button",{name:"Alle Monate",exact:true}).click();
       await expect(monthSheet).toBeHidden();
-      await page.getByRole("button",{name:/Geltungsbereich.*Alle meine Kinder/}).click();
+      await expect.poll(()=>new URL(page.url()).searchParams.get("student")).toBe(ids.ahmed);
+      await page.getByRole("button",{name:/^Geltungsbereich/}).click();
       const scope=page.getByRole("dialog",{name:"Geltungsbereich",exact:true});
       await expect(scope).toBeVisible();
       await scope.getByRole("button",{name:"Alle meine Kinder",exact:true}).click();
@@ -137,7 +138,7 @@ test("payer overview previews actual scoped open invoices and preserves return c
       const link=page.locator("#child-action-finance-reports");
       await expect(link).toBeVisible();
       await expect(link).toHaveText("الرسوم والمدفوعات");
-      await expect(link).toHaveAttribute("href",`/ar/school/more/finance-reports?returnChild=${child}`);
+      await expect(link).toHaveAttribute("href",`/ar/school/more/finance-reports?returnChild=${child}&student=${child}`);
       // The old authorized, child-specific deep link remains supported even though Kinder now has one finance entry.
       await page.goto(`/ar/school/more/invoices?returnChild=${child}&student=${child}`);
       await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&url.searchParams.get("student")===child);

@@ -24,6 +24,7 @@ import { CachedAttendance } from "./CachedAttendance";
 import { sheetSlot } from "./draft-store";
 import { useAttendanceDrafts } from "./useAttendanceDrafts";
 import {readDailyAttendanceContext,writeDailyAttendanceContext,type DailyAttendanceContext} from "./daily-context";
+import {soleAttendanceClass} from "./sole-class";
 
 const words={
   ar:{title:"الحضور اليومي",date:"يوم الحضور",apply:"اعرض اليوم",select:"اختر الفصل",pending:"كشوف بانتظار الاعتماد",
@@ -79,6 +80,7 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
   const [version,setVersion]=useState(0);
   const [editorStatus,setEditorStatus]=useState(cleanDailyStatus);
   const scopeLease=useRef(cleanDailyStatus);
+  const manualClassSelection=useRef(false);
   const previouslyAuthorized=useRef<{actorKey:string;classId:string;day:string}|undefined>(undefined);
   const [scopeAfter,setScopeAfter]=useState<ScopeDecision>();
   const scopeTrigger=useRef<HTMLElement|null>(null);
@@ -112,7 +114,7 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
   }
   function chooseClass(id:string,origin?:HTMLElement){
     if(id===selected)return;
-    requestScopeChange(()=>{setSelected(id);persist({classId:id});},origin);
+    requestScopeChange(()=>{manualClassSelection.current=true;setSelected(id);persist({classId:id});},origin);
   }
   const loadClasses=useCallback(async(path:`/${string}`,read:(path:`/${string}`)=>ReturnType<typeof requestApi<ReturnType<typeof attendanceClasses.parse>>>)=>{
     const {data}=await read(path);
@@ -124,6 +126,12 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
   const chosen=classes.value?.data?.classes.find((row)=>row.id===selected);
   const exactDay=classes.value?.data?.date;
   const catalogReady=!!classes.value?.data&&!classes.pending&&!classes.value.error&&classes.value.readRevision===version;
+  const suggestedClass=soleAttendanceClass({ready:catalogReady,selected,explicit:!!context.classId,manual:manualClassSelection.current,dirty:editorStatus.dirty,pending:editorStatus.pending,classes:classes.value?.data?.classes??[]});
+  useEffect(()=>{
+    // Do not act on an obsolete render after a click or while changing scope.
+    if(scopeLease.current.dirty||scopeLease.current.pending||manualClassSelection.current)return;
+    if(suggestedClass){setSelected(suggestedClass);persist({classId:suggestedClass});}
+  },[suggestedClass]);
   // The original authorized deep-link fetch may run in parallel with the
   // catalog. Rendering and the private draft owner still require the match.
   const directClass=persona==="teacher"?z.uuid().safeParse(selected).data:undefined;

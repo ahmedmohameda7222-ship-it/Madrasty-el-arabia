@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -151,6 +152,7 @@ fun SchoolHomeScreen(
     openSchedule: (String?) -> Unit,
     openMore: () -> Unit,
     openUpdates: () -> Unit = openNews,
+    openPayment:(()->Unit)?=null,
     openNotificationPreferences: () -> Unit = {},
     pullRefreshVersion: Int = 0,
     onRefreshSettled: () -> Unit = {},
@@ -171,7 +173,7 @@ fun SchoolHomeScreen(
         de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
         when (persona) {
             Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
-                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true})
+                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true})
             Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true})
             Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,language,refresh,openUpdates,{dashboardSettled=true})
         }
@@ -207,7 +209,7 @@ private fun AdminHome(
     openQueue:(WorkQueueSelection)->Unit, directory:()->Unit, setup:()->Unit,
     more:()->Unit, addGuardian:()->Unit, events:()->Unit, news:()->Unit, issue:()->Unit, announce:()->Unit,
     language:String, refresh:Int, tasks:()->Unit, finance:()->Unit, attendance:(String)->Unit,
-    profile:()->Unit, schedule:()->Unit, openNewsItem:(String)->Unit, openEventItem:(String)->Unit, createEvent:()->Unit,
+    profile:()->Unit, schedule:()->Unit, openNewsItem:(String)->Unit, openEventItem:(String)->Unit, createEvent:()->Unit, recordPayment:(()->Unit)?,
     restoreTasksFocus:Boolean,onTasksFocusRestored:()->Unit,onDashboardSettled:()->Unit,
 ) {
     val homeTaskFocus=remember{FocusRequester()}
@@ -286,6 +288,28 @@ private fun AdminHome(
         }
         val overview=summary.optJSONObject("overview")
         if(overview!=null){
+            val quick=buildList<Triple<Int,Int,()->Unit>>{
+                if(!overview.isNull("students"))add(Triple(R.string.admin_start_family,R.drawable.ic_people,addGuardian))
+                recordPayment?.let{add(Triple(R.string.receipt_record,R.drawable.ic_more,it))}
+                if(overview.optBoolean("mayPublish")){
+                    add(Triple(R.string.admin_start_event,R.drawable.ic_attendance,createEvent))
+                    add(Triple(R.string.admin_start_announce,R.drawable.ic_messages,announce))
+                }
+                if(overview.optBoolean("mayIssue"))add(Triple(R.string.admin_start_invoice,R.drawable.ic_more,issue))
+            }
+            if(quick.isNotEmpty()){
+                Text(stringResource(R.string.admin_start_quick),style=MaterialTheme.typography.titleMedium)
+                AdminDashboardGrid(quick.size,96.dp){cell->
+                    quick.forEach{(label,icon,action)->
+                        Card(Modifier.width(cell).clickable(enabled=ready,role=Role.Button,onClick={ifCurrent(action)}),shape=RoundedCornerShape(16.dp)){
+                            Column(Modifier.fillMaxWidth().padding(vertical=12.dp,horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
+                                Text(stringResource(label),style=MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
             val metrics=listOf(Triple("students",R.string.nav_students,R.drawable.ic_people),
                 Triple("classes",R.string.admin_start_classes,R.drawable.ic_home),
                 Triple("teachers",R.string.admin_start_teachers,R.drawable.ic_people)).filter{!overview.isNull(it.first)}
@@ -340,27 +364,6 @@ private fun AdminHome(
                     DashboardValue(R.string.admin_start_cash,formatMoney(cash,code,locale))
                     DashboardValue(R.string.admin_start_bank,formatMoney(bank,code,locale))
                     TextButton(enabled=ready,onClick={ifCurrent(finance)}){Text(stringResource(R.string.admin_start_open_finance))}
-                }
-            }
-            val quick=buildList<Triple<Int,Int,()->Unit>>{
-                if(!overview.isNull("students"))add(Triple(R.string.admin_start_family,R.drawable.ic_people,addGuardian))
-                if(overview.optBoolean("mayPublish")){
-                    add(Triple(R.string.admin_start_event,R.drawable.ic_attendance,createEvent))
-                    add(Triple(R.string.admin_start_announce,R.drawable.ic_messages,announce))
-                }
-                if(overview.optBoolean("mayIssue"))add(Triple(R.string.admin_start_invoice,R.drawable.ic_more,issue))
-            }
-            if(quick.isNotEmpty()){
-                Text(stringResource(R.string.admin_start_quick),style=MaterialTheme.typography.titleMedium)
-                AdminDashboardGrid(quick.size,96.dp){cell->
-                    quick.forEach{(label,icon,action)->
-                        Card(Modifier.width(cell).clickable(enabled=ready,role=Role.Button,onClick={ifCurrent(action)}),shape=RoundedCornerShape(16.dp)){
-                            Column(Modifier.fillMaxWidth().padding(vertical=12.dp,horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
-                                Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
-                                Text(stringResource(label),style=MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
                 }
             }
             overview.optJSONObject("schoolDays")?.let{days->
@@ -651,30 +654,35 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
         else{
             val lessons=today.getJSONArray("slots").tableRows().filterNot{row->!row.getBoolean("teaching")}
                 .sortedBy{it.getInt("start")}
-            val next=if(clock?.timezone==zone&&clock?.day==day)clock?.let{now->lessons.firstOrNull{it.getInt("start")>=now.minute}}else null
+            val activeLessonChoice=if(clock?.timezone==zone&&clock?.day==day)clock?.let{now->prioritizeHomeLessons(lessons,now.minute,{it.getInt("start")},{it.getInt("end")})}else null
+            val next=activeLessonChoice?.lessons?.singleOrNull()
+            fun openLesson(classId:String){
+                if(model.session?.actor==actor&&currentLessons&&liveSchoolDay==day){
+                    if(currentAttendance&&currentLessons&&liveAssignments.any{it.getString("classId")==classId&&nativeTeacherAttendance(it,day)})attendance(classId,day)
+                    else schedule(null)
+                }
+            }
             if(next!=null){
                 val classId=next.getString("classId")
                 val opensAttendance=assignments.current&&eligible.any{it.getString("classId")==classId&&nativeTeacherAttendance(it,day)}
-                RoleHero(Persona.Teacher,stringResource(R.string.home_next_lesson),
-                    isolate(formatMinutes(next.getInt("start")))+" · "+isolate(next.getString("className$suffix"))+
+                RoleHero(Persona.Teacher,stringResource(if(activeLessonChoice?.kind==HomeLessonKind.Current)R.string.home_current_lesson else R.string.home_next_lesson),
+                    isolate("${formatMinutes(next.getInt("start"))} – ${formatMinutes(next.getInt("end"))}")+" · "+isolate(next.getString("className$suffix"))+
                         " · "+isolate(next.getString("subjectName$suffix")),
                     stringResource(if(opensAttendance)R.string.home_open_lesson else R.string.timetable_title),
-                    actionEnabled=dayRead.current){
-                    if(model.session?.actor==actor&&currentLessons&&liveSchoolDay==day){
-                        if(currentAttendance&&currentLessons&&liveAssignments.any{it.getString("classId")==classId&&nativeTeacherAttendance(it,day)})attendance(classId,day)
-                        else schedule(null)
-                    }
-                }
+                    actionEnabled=dayRead.current){openLesson(classId)}
             }
             PolishGroup{
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text(stringResource(R.string.home_lessons_today),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                     Text(isolate(LocalDate.parse(day).format(formatter)),style=MaterialTheme.typography.bodyMedium)
+                    if(activeLessonChoice!=null&&activeLessonChoice.lessons.size>1)Text(stringResource(R.string.home_choose_lesson))
                     if(lessons.isEmpty()&&dayRead.current)
                         Text(stringResource(R.string.home_no_lessons),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                     lessons.forEach{row->
                         HorizontalDivider()
-                        HomeLesson(row,suffix,teacherLesson=true)
+                        val selected=activeLessonChoice?.lessons?.any{it.getString("id")==row.getString("id")}==true
+                        val status=if(selected)stringResource(if(activeLessonChoice?.kind==HomeLessonKind.Current)R.string.home_current_lesson else R.string.home_next_lesson)else null
+                        HomeLesson(row,suffix,teacherLesson=true,status=status,enabled=dayRead.current,open={openLesson(row.getString("classId"))})
                     }
                     FilledTonalButton(enabled=dayRead.current,onClick={if(currentLessons&&model.session?.actor==actor)schedule(null)}){
                         Text(stringResource(R.string.timetable_title))
@@ -853,8 +861,9 @@ private fun GuardianHome(
 }
 
 @Composable
-private fun HomeLesson(row:JSONObject,suffix:String,teacherLesson:Boolean=false){
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun HomeLesson(row:JSONObject,suffix:String,teacherLesson:Boolean=false,status:String?=null,enabled:Boolean=true,open:(()->Unit)?=null){
+    val actionModifier=if(open!=null)Modifier.fillMaxWidth().heightIn(min=56.dp).clickable(enabled=enabled,role=Role.Button,onClick=open)else Modifier
+    Column(actionModifier,verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             isolate("${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"),
             style=if(teacherLesson)MaterialTheme.typography.bodySmall.copy(fontFeatureSettings="tnum")else MaterialTheme.typography.bodySmall,
@@ -867,6 +876,7 @@ private fun HomeLesson(row:JSONObject,suffix:String,teacherLesson:Boolean=false)
             else isolate(row.getString("classCode"))+" · "+isolate(row.getString("roomCode")),
             style=MaterialTheme.typography.bodySmall,
         )
+        status?.let{Text(it,style=MaterialTheme.typography.bodyMedium)}
         if (row.getBoolean("substitute")) Text(stringResource(R.string.timetable_substitute))
     }
 }

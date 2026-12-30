@@ -135,10 +135,12 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
     }
     val uiLocale=androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val language=uiLocale.language
-    suspend fun persist(record:JSONObject){
+    suspend fun persist(record:JSONObject):Boolean{
         val date=record.getString("schoolDate")
         records=records+(date to record)
-        storageFailed=!writes.withLock{model.saveAttendanceDraft(familyDraftSlot(child,date),record)}
+        val saved=writes.withLock{model.saveAttendanceDraft(familyDraftSlot(child,date),record)}
+        storageFailed=!saved
+        return saved
     }
     LaunchedEffect(confirmed){
         if(confirmed!=null){
@@ -250,7 +252,7 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
                     val previous=current.optJSONObject("inFlight")
                     val candidate=previous?.takeIf{it.getString("reason")==sentReason}
                         ?: JSONObject().put("key",UUID.randomUUID().toString()).put("reason",sentReason)
-                    persist(JSONObject(current.toString()).put("inFlight",candidate))
+                    if(!persist(JSONObject(current.toString()).put("inFlight",candidate)))return@Submit
                     val body=JSONObject().put("schoolDate",date).put("reason",sentReason)
                     try{
                         val response=model.schoolRequest(base,body,"POST",candidate.getString("key"))

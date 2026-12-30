@@ -152,7 +152,7 @@ internal class ThreadInboxState {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit,archivedThreads:Int?=null,
-    selectedThread:String?=null,compose: @Composable () -> Unit = {}){
+    selectedThread:String?=null,onStartConversation:(()->Unit)?=null,compose: @Composable () -> Unit = {}){
     val actor=model.session?.actor?:return
     val version=threadRefreshVersion(poll=true)
     val coroutine=rememberCoroutineScope()
@@ -325,6 +325,11 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                             state.search="";queryTerm="";selectFilter("all")
                             coroutine.launch{state.list.scrollToItem(0)}
                         }){Text(stringResource(R.string.chat_clear_inbox_filters))}
+                        if(canAct&&!filtered&&currentScope.filter=="all"&&selectedThread==null&&page.nextCursor==null){
+                            onStartConversation?.let{start->Button(onClick={if(latestCanAct)start()}){
+                                Text(if(configuration.locales[0].language=="ar")"ابدأ محادثة" else "Unterhaltung beginnen")
+                            }}
+                        }
                     }else ThreadRows(page.data,state.list,Modifier.weight(1f),
                         actions=::mutate,allowActions=canAct&&pendingAction==null,pendingThread=pendingAction,errorThread=actionError,
                         selectedThread=selectedThread,returnRow=focusAfterReturn,

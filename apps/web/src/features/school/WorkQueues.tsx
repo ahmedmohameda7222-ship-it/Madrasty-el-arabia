@@ -226,13 +226,13 @@ function AdminTaskList({locale,initialDay}:{locale:Locale;initialDay?:string}){
   </div>;
 }
 
-export function AdminWork({locale,initialDay,tasksOnly=false}:{locale:Locale;initialDay?:string;tasksOnly?:boolean}){
-  return tasksOnly?<AdminTaskList locale={locale} initialDay={initialDay}/>:<AdminHomeWork locale={locale} initialDay={initialDay}/>;
+export function AdminWork({locale,initialDay,tasksOnly=false,canPost=false}:{locale:Locale;initialDay?:string;tasksOnly?:boolean;canPost?:boolean}){
+  return tasksOnly?<AdminTaskList locale={locale} initialDay={initialDay}/>:<AdminHomeWork locale={locale} initialDay={initialDay} canPost={canPost}/>;
 }
 
 let lastAdminHomeMotion:string|undefined;
 
-function AdminHomeWork({locale,initialDay}:{locale:Locale;initialDay?:string}){
+function AdminHomeWork({locale,initialDay,canPost}:{locale:Locale;initialDay?:string;canPost:boolean}){
   const text=copy[locale],t=dashboardCopy[locale],labels=overviewCopy[locale],d=dictionary(locale),base=`/${locale}/school`;
   const actor=useAccountScope();
   const motionKey=JSON.stringify([actor.accountId,actor.sessionId,actor.persona]);
@@ -293,6 +293,15 @@ function AdminHomeWork({locale,initialDay}:{locale:Locale;initialDay?:string}){
         {unavailable&&total>0&&<p className="admin-start-muted">{t.partial}</p>}
         {unavailable&&ready?<NativeButton onClick={retry} busyLabel={d.loading}>{d.retry}</NativeButton>:null}
       </div>
+      {overview&&(overview.students!=null||overview.mayIssue||overview.mayPublish||canPost)&&<section data-ready-section className="admin-start-section"><h2>{labels.quick}</h2>
+        <div className="admin-start-actions">
+          {overview.students!=null&&<HomeAction allowed={ready} href={`${base}/students?add=family`}><span><Icon name="students"/></span>{t.family}</HomeAction>}
+          {canPost&&<HomeAction allowed={ready} href={`${base}/more/invoices?view=all&state=open`}><span><Icon name="receipt"/></span>{locale==="ar"?"تسجيل سداد":"Zahlung erfassen"}</HomeAction>}
+          {overview.mayPublish&&<><HomeAction allowed={ready} href={`${base}/calendar?add=1`}><span><Icon name="attendance"/></span>{t.event}</HomeAction>
+            <HomeAction allowed={ready} href={`${base}/more/broadcasts`}><span><Icon name="messages"/></span>{t.announce}</HomeAction></>}
+          {overview.mayIssue&&<HomeAction allowed={ready} href={`${base}/more/issue-invoices`}><span><Icon name="receipt"/></span>{t.invoice}</HomeAction>}
+        </div>
+      </section>}
       {metrics.length>0&&<section data-ready-section className="admin-start-section"><h2>{t.overview}</h2>
         <dl className="admin-start-metrics">{metrics.map(key=><div key={key} className="admin-start-panel">
           <Icon name={key==="students"?"students":key==="classes"?"school":"teacher"}/>
@@ -320,14 +329,6 @@ function AdminHomeWork({locale,initialDay}:{locale:Locale;initialDay?:string}){
         <dl className="admin-start-split"><div><dt>{t.cash}</dt><dd><bdi>{currency(finance.cash)}</bdi></dd></div><div><dt>{t.bank}</dt><dd><bdi>{currency(finance.bank)}</bdi></dd></div></dl>
         <HomeAction allowed={ready} className="admin-start-inline" href={`${base}/more/finance-reports?period=${finance.month}`}>{t.openFinance}<Icon name="chevron"/></HomeAction>
       </div></section>}
-      {overview&&(overview.students!=null||overview.mayIssue||overview.mayPublish)&&<section data-ready-section className="admin-start-section"><h2>{labels.quick}</h2>
-        <div className="admin-start-actions">
-          {overview.students!=null&&<HomeAction allowed={ready} href={`${base}/students?add=family`}><span><Icon name="students"/></span>{t.family}</HomeAction>}
-          {overview.mayPublish&&<><HomeAction allowed={ready} href={`${base}/calendar?add=1`}><span><Icon name="attendance"/></span>{t.event}</HomeAction>
-            <HomeAction allowed={ready} href={`${base}/more/broadcasts`}><span><Icon name="messages"/></span>{t.announce}</HomeAction></>}
-          {overview.mayIssue&&<HomeAction allowed={ready} href={`${base}/more/issue-invoices`}><span><Icon name="receipt"/></span>{t.invoice}</HomeAction>}
-        </div>
-      </section>}
       {overview?.schoolDays&&<section data-ready-section className="admin-start-section"><h2>{t.next}</h2><div className="admin-start-panel">
         <p className="admin-start-value">{overview.schoolDays.next?<time dateTime={overview.schoolDays.next}>{dateLabel(overview.schoolDays.next,locale)}</time>:t.noNext}</p>
         {overview.maySchedule&&<HomeAction allowed={ready} className="admin-start-inline" href={`${base}/more/timetable`}>{t.schedule}<Icon name="chevron"/></HomeAction>}
