@@ -1,4 +1,4 @@
-name: Owner audit visual and state checkpoint
+name: Owner audit isolated domain regressions
 on:
   push:
     branches: [qa/madrasty-owner-audit-fixture-20261230]
@@ -6,27 +6,23 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: owner-audit-fixture-${{ github.sha }}
+  group: owner-audit-domain-fixture-${{ github.sha }}
   cancel-in-progress: false
 jobs:
-  browser:
+  domain:
     if: github.repository == 'ahmedmohameda7222-ship-it/Madrasty-el-arabia' && github.ref == 'refs/heads/qa/madrasty-owner-audit-fixture-20261230'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - browser: chromium
-            adapter: android
-          - browser: webkit
-            adapter: ios
+        domain: [finance, academics, communication, school]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: '4bc5cc536c434da7cc609b04a762b10370852405'
           persist-credentials: false
-      - name: Require immutable candidate and fresh hosted loopback target
+      - name: Immutable exact candidate on fresh hosted isolated loopback
         shell: bash
         run: |
           set -euo pipefail
@@ -47,17 +43,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
       - run: pwsh -NoProfile -File qa/start-stack.ps1
-      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
-      - name: Run real synthetic authenticated candidate workflows
-        env:
-          QA_V3_PROFILE_CONFIRMATION_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_FAMILY_GROUP_CLEAR_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_HOMEWORK_CREATE_RETRY_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_EDITOR_WEB_PROFILE: ${{ matrix.adapter }}
-          QA_V3_FAMILY_FINANCE_EMPTY_ADAPTER: ${{ matrix.adapter }}
-          QA_V3_TEACHER_VISUAL_ADAPTER: ${{ matrix.adapter }}
-          POLISH_CAPTURE_STAGE: after
+      - name: Execute only existing local synthetic fixtures
         shell: bash
         run: |
           set -euo pipefail
@@ -66,19 +52,10 @@ jobs:
           web_pid=$!
           trap 'kill "$web_pid" 2>/dev/null || true' EXIT
           curl -fsS --retry 25 --retry-connrefused --retry-delay 2 --max-time 15 http://127.0.0.1:4300/api/v1/health
-          export PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/owner-audit/results.json"
-          export GITHUB_SHA=4bc5cc536c434da7cc609b04a762b10370852405
-          pnpm qa:web --project=${{ matrix.browser }} --timeout=180000 --reporter=line,json --trace=off --output "$RUNNER_TEMP/owner-audit/screens" ui-admin-start-redesign.spec.ts ui-teacher-visual-polish.spec.ts ui-parent-teacher-polish.spec.ts ui-guardian-learning-polish.spec.ts ui-empty-states.spec.ts ui-family-finance-empty-states.spec.ts ui-communication-visual-audit.spec.ts
+          pnpm "qa:${{ matrix.domain }}" | tee "$RUNNER_TEMP/owner-audit/domain-results.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-visual-${{ matrix.browser }}
-          path: |
-            ${{ runner.temp }}/owner-audit
-            qa-artifacts/ui-after
-            qa-artifacts/ui-manifests
-            qa-artifacts/admin-start
-            qa-artifacts/parent-teacher-polish
-            qa-artifacts/comms-visual-audit
-          if-no-files-found: warn
+          name: owner-audit-domain-${{ matrix.domain }}
+          path: ${{ runner.temp }}/owner-audit
           retention-days: 7
