@@ -13,7 +13,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
-import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -114,6 +113,13 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
     var target by rememberSaveable(initialGuardian,initialStudent) { mutableStateOf(initialGuardian ?: initialStudent) }
     var wizard by rememberSaveable(addGuardian) { mutableStateOf(addGuardian) }
     var group by rememberSaveable(initialGroup) { mutableStateOf(initialGroup) }
+    var directoryAction by rememberSaveable(model.session?.actor){mutableStateOf<String?>(null)}
+    var directoryActionCaller by rememberSaveable(model.session?.actor){mutableStateOf<String?>(null)}
+    var groupAction by rememberSaveable(model.session?.actor){mutableStateOf<String?>(null)}
+    var addStudentMenu by rememberSaveable(model.session?.actor){mutableStateOf(false)}
+    val addStudentFocus=remember{FocusRequester()}
+    var addStudentWasFocused by remember{mutableStateOf(false)}
+    var restoreAddStudentFocus by remember{mutableStateOf(false)}
     var forStudent by rememberSaveable { mutableStateOf<String?>(null) }
     var retainedRelationshipCaller by remember(model.session?.actor){mutableStateOf<NativeRelationshipCaller?>(null)}
     var relationshipReturn by remember(model.session?.actor){mutableStateOf<NativeRelationshipCaller?>(null)}
@@ -150,6 +156,10 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
         else -> mode!="guardians"||forStudent==null&&!legacyFromDirectory
     }
     fun back(){
+        if(directoryAction!=null&&group==null&&target==null&&!wizard){
+            mode=directoryActionCaller?:mode;directoryAction=null;directoryActionCaller=null
+            return
+        }
         if(atEntry){closeWorkspace?.invoke();return}
         val relationshipStudent=forStudent
         val source=studentRecordCaller
@@ -162,7 +172,7 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
         when{
             wizard->wizard=false
             target!=null->target=null
-            group!=null->group=null
+            group!=null->{group=null;groupAction=null;directoryActionCaller?.let{mode=it};directoryActionCaller=null}
             mode=="guardians"&&relationshipStudent!=null->{
                 val caller=retainedRelationshipCaller?.takeIf{it.student==relationshipStudent}
                 relationshipReturn=caller;retainedRelationshipCaller=null
@@ -175,7 +185,20 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
     fun guardedBack(){
         if(wizard||target!=null||group!=null)editGate.request(editorBack,::back)else back()
     }
-    BackHandler(enabled=closeWorkspace!=null||wizard||target!=null||group!=null||mode=="guardians"){guardedBack()}
+    BackHandler(enabled=closeWorkspace!=null||wizard||target!=null||group!=null||mode=="guardians"||directoryAction!=null){guardedBack()}
+    LaunchedEffect(addStudentMenu,restoreAddStudentFocus,windowFocused,wizard,group,target){
+        if(!addStudentMenu&&restoreAddStudentFocus&&windowFocused&&!wizard&&group==null&&target==null){
+            restoreAddStudentFocus=false;withFrameNanos{};runCatching{addStudentFocus.requestFocus()}
+        }
+    }
+    fun beginFamilyAction(action:String){
+        if(directoryAction==null)directoryActionCaller=mode
+        directoryAction=action;forStudent=null;mode="families"
+        navigationScope.launch{rootScroll?.scrollTo(0)}
+    }
+    fun selectDirectoryMode(next:String){
+        directoryAction=null;directoryActionCaller=null;groupAction=null;mode=next;forStudent=null
+    }
     if(wizard){
         SchoolButton(stringResource(R.string.back),onClick={guardedBack()},modifier=Modifier.testTag("family-wizard-exit").focusRequester(editorBack),enabled=!editGate.pending)
         key(editGate.reset){FamilyWizard(model,openPayer!=null,requests,editGate){id->
@@ -213,7 +236,8 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
         SchoolButton(stringResource(R.string.back),onClick={guardedBack()},modifier=Modifier.focusRequester(editorBack))
         key(model.session?.actor,id){FamilyGroupScreen(model,id,requests,openPayer,editGate,rootScroll,
             returningMember=returningGroupMember?.takeIf{it.group==id},memberRestored={returningGroupMember=null},
-            creationConfirmed=createdFamily==id,creationAcknowledged={if(createdFamily==id)createdFamily=null}){kind,person->
+            creationConfirmed=createdFamily==id,creationAcknowledged={if(createdFamily==id)createdFamily=null},
+            initialAction=groupAction,initialActionAcknowledged={groupAction=null}){kind,person->
             returningGroupMember=NativeFamilyGroupMemberCaller(id,kind,person,rootScroll?.value?:0,keyboard)
             mode=kind;target=person
             navigationScope.launch{rootScroll?.scrollTo(0)}
@@ -249,25 +273,39 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
     AsyncSurface(overview,SkeletonShape.Card){data->
         Text(fm("Aktive Schüler: ","الطلاب النشطون: ")+data.optInt("activeStudents")+" · "+fm("Familien: ","الأسر: ")+data.optInt("families"))
     }
-    Button(onClick={wizard=true},modifier=Modifier.fillMaxWidth()){Text(fm("+ Neue Familie","+ أسرة جديدة"))}
-    if(openImport!=null)TextButton(onClick=openImport){Text(stringResource(R.string.import_families))}
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        FilterChip(mode=="students",onClick={mode="students";forStudent=null},label={Text(stringResource(R.string.nav_students))})
-        FilterChip(mode=="families",onClick={mode="families";forStudent=null},label={Text(stringResource(R.string.families))})
+    SchoolButton(fm("Schüler hinzufügen","إضافة طالب"),onClick={
+        restoreAddStudentFocus=addStudentWasFocused;addStudentMenu=true
+    },variant=SchoolButtonVariant.Primary,modifier=Modifier.fillMaxWidth().focusRequester(addStudentFocus).onFocusChanged{addStudentWasFocused=it.isFocused})
+    if(openImport!=null)SchoolButton(stringResource(R.string.import_families),onClick=openImport,modifier=Modifier.fillMaxWidth())
+    SchoolButton(fm("Person zur Familie hinzufügen","إضافة ولي أمر لأسرة"),onClick={beginFamilyAction("guardian")},modifier=Modifier.fillMaxWidth())
+    if(addStudentMenu){
+        val choices=listOf(ScopeOption("new",fm("Neue Familie hinzufügen","إضافة أسرة جديدة")),
+            ScopeOption("existing",fm("Schüler zu bestehender Familie hinzufügen","إضافة طالب لأسرة موجودة")))
+        PolishScopeSheet(choices,null,onDismiss={addStudentMenu=false},onSelect={choice->
+            addStudentMenu=false;restoreAddStudentFocus=false
+            if(choice=="new"){directoryAction=null;directoryActionCaller=null;wizard=true}
+            else if(choice=="existing")beginFamilyAction("child")
+        })
     }
-    if(mode=="guardians"||closeWorkspace!=null)TextButton(onClick={back()}){Text(stringResource(R.string.back))}
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        FilterChip(mode=="students",onClick={selectDirectoryMode("students")},label={Text(stringResource(R.string.nav_students))})
+        FilterChip(mode=="families",onClick={selectDirectoryMode("families")},label={Text(stringResource(R.string.families))})
+    }
+    if(directoryAction!=null)Text(fm("Wählen Sie zuerst die Familie aus.","اختر الأسرة أولًا."),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    if(mode=="guardians"||closeWorkspace!=null||directoryAction!=null)TextButton(onClick={back()}){Text(stringResource(R.string.back))}
     if(mode=="students")NativeStudentDirectory(model,studentsBrowse?:localStudentBrowse,rootScroll){row->
         target=row.getString("id")
         navigationScope.launch{rootScroll?.scrollTo(0)}
     }else if(mode=="families")NativeFamilyDirectory(model,familiesBrowse?:localFamilyBrowse,rootScroll,
         onLegacyOpenerReady={familyLauncherFocus=true}){row->
+        groupAction=directoryAction;directoryAction=null
         group=row.getString("id")
         navigationScope.launch{rootScroll?.scrollTo(0)}
     }else if(mode=="guardians"&&forStudent==null)NativeUngroupedDirectory(model,ungroupedBrowse?:localUngroupedBrowse,rootScroll){row->
         target=row.getString("id")
         navigationScope.launch{rootScroll?.scrollTo(0)}
     }else key(mode){RecordPicker(model,mode){row->target=row.getString("id")}}
-    if(mode=="families"){
+    if(mode=="families"&&directoryAction==null){
         val groupCount=(overview as? AsyncState.Ready)?.content?.takeIf{it.has("ungroupedGuardians")}?.optInt("ungroupedGuardians")
         val label=fm("Sorgeberechtigte ohne Familiengruppe","أولياء الأمور بدون أسرة")
         val keyboard=LocalInputModeManager.current.inputMode==InputMode.Keyboard

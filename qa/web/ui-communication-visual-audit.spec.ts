@@ -421,8 +421,18 @@ for(const scenario of cases){
             await expect(copy.getByText(body[language],{exact:true})).toBeVisible();
           }
           await shot("28a-broadcast-bilingual-preview");
-          await page.getByRole("button",{name:ar?"الإعلانات المنشورة":"Veröffentlichte Mitteilungen",exact:true}).click();
-          await expect(page.locator(".comms-broadcast-screen .group-list,.comms-broadcast-screen [data-async-state=empty]").first()).toBeVisible();
+          const sentButton=page.getByRole("button",{name:ar?"الإعلانات المنشورة":"Veröffentlichte Mitteilungen",exact:true});
+          await sentButton.click();
+          await expect(broadcastForm).toHaveAttribute("data-mode","history");
+          await expect(broadcastForm).toHaveAttribute("data-broadcast-ready","true");
+          await expect(broadcastForm.locator(`#broadcast-history-${broadcast}`)).toBeVisible();
+          // Switching sibling modes parks the unsent draft; it must not publish or discard it.
+          await broadcastForm.locator("#broadcast-compose-mode").click();
+          await expect(review).toBeVisible();
+          for(const language of ["ar","de"] as const)await expect(review.locator('.comms-broadcast-copy[lang="'+language+'"]').getByRole("heading",{name:title[language],exact:true})).toBeVisible();
+          await sentButton.click();
+          await expect(broadcastForm).toHaveAttribute("data-broadcast-ready","true");
+          await expect(broadcastForm.locator(`#broadcast-history-${broadcast}`)).toBeVisible();
           await shot("29-broadcast-history");
           });
         }

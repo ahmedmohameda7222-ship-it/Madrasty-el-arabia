@@ -58,7 +58,8 @@ private fun JSONArray.members()=List(length(),::getJSONObject)
 @Composable
 internal fun FamilyGroupScreen(model:IdentityViewModel,id:String,requests:MutableMap<String,Pair<String,String>>,openPayer:((String)->Unit)?,
     gate:NativeStudentEditGate,rootScroll:ScrollState?,returningMember:NativeFamilyGroupMemberCaller?,memberRestored:()->Unit,
-    creationConfirmed:Boolean=false,creationAcknowledged:()->Unit={},openPerson:(String,String)->Unit,
+    creationConfirmed:Boolean=false,creationAcknowledged:()->Unit={},initialAction:String?=null,initialActionAcknowledged:()->Unit={},
+    openPerson:(String,String)->Unit,
 ){
     val actor=model.session?.actor
     var generation by remember(actor,id){mutableIntStateOf(0)}
@@ -70,6 +71,8 @@ internal fun FamilyGroupScreen(model:IdentityViewModel,id:String,requests:Mutabl
     val windowFocused=LocalWindowInfo.current.isWindowFocused
     val keyboard=LocalInputModeManager.current.inputMode==InputMode.Keyboard
     val groupMemberFocus=remember{FocusRequester()}
+    val createChildFocus=remember{FocusRequester()}
+    val createGuardianFocus=remember{FocusRequester()}
     val receiptFocus=remember{FocusRequester()}
     var focusMember by remember(actor,id){mutableStateOf<Pair<String,String>?>(null)}
     val active=panel
@@ -126,6 +129,16 @@ internal fun FamilyGroupScreen(model:IdentityViewModel,id:String,requests:Mutabl
         if(panel?.mode==mode)return
         gate.requestLocal(opener,gate.dirty){gate.dirty=false;receipt=false;panel=GroupPanel(mode,revision,opener)}
     }
+    LaunchedEffect(initialAction,ready,gate.pending){
+        val current=ready?.takeIf{it.optString("id")==id}?:return@LaunchedEffect
+        if(gate.pending)return@LaunchedEffect
+        when(initialAction){
+            "child"->begin(GroupMode.CreateStudent,createChildFocus,current.getInt("revision"))
+            "guardian"->begin(GroupMode.CreateGuardian,createGuardianFocus,current.getInt("revision"))
+            else->return@LaunchedEffect
+        }
+        initialActionAcknowledged()
+    }
     fun finish(){
         gate.dirty=false;panel=null;receipt=true;generation++
     }
@@ -176,11 +189,10 @@ internal fun FamilyGroupScreen(model:IdentityViewModel,id:String,requests:Mutabl
         }
         FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             val attachFocus=remember{FocusRequester()}
-            val createFocus=remember{FocusRequester()}
             SchoolButton(fm("Vorhandenes Kind zuordnen","ربط طفل موجود"),onClick={begin(GroupMode.AttachStudent,attachFocus,groupRevision)},
                 modifier=Modifier.focusRequester(attachFocus),enabled=canAct)
-            SchoolButton(fm("Neues Kind hinzufügen","إضافة طفل جديد"),onClick={begin(GroupMode.CreateStudent,createFocus,groupRevision)},
-                modifier=Modifier.focusRequester(createFocus),enabled=canAct)
+            SchoolButton(fm("Neues Kind hinzufügen","إضافة طفل جديد"),onClick={begin(GroupMode.CreateStudent,createChildFocus,groupRevision)},
+                modifier=Modifier.focusRequester(createChildFocus),enabled=canAct)
         }
         Text(fm("Sorgeberechtigte","أولياء الأمور"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
         if(adults.isEmpty())Text(stringResource(R.string.empty))
@@ -203,11 +215,10 @@ internal fun FamilyGroupScreen(model:IdentityViewModel,id:String,requests:Mutabl
         }
         FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             val attachFocus=remember{FocusRequester()}
-            val createFocus=remember{FocusRequester()}
             SchoolButton(fm("Vorhandene Person zuordnen","ربط ولي أمر موجود"),onClick={begin(GroupMode.AttachGuardian,attachFocus,groupRevision)},
                 modifier=Modifier.focusRequester(attachFocus),enabled=canAct)
-            SchoolButton(fm("Neue Person hinzufügen","إضافة ولي أمر جديد"),onClick={begin(GroupMode.CreateGuardian,createFocus,groupRevision)},
-                modifier=Modifier.focusRequester(createFocus),enabled=canAct)
+            SchoolButton(fm("Neue Person hinzufügen","إضافة ولي أمر جديد"),onClick={begin(GroupMode.CreateGuardian,createGuardianFocus,groupRevision)},
+                modifier=Modifier.focusRequester(createGuardianFocus),enabled=canAct)
         }
         if(active!=null)key(active.mode,active.revision){
             val closeFocus=remember{FocusRequester()}

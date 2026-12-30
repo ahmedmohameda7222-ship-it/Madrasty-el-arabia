@@ -13,5 +13,5 @@ export default async function AcademicReportPage({params,searchParams}:{
   if(session.activePersona==="admin")redirect(`/${locale}/school/more/oversight`);
   const pupil=z.uuid().safeParse(session.activePersona==="guardian"?query.child:query.student).data;
   const range=academicReportQuery.safeParse({from:query.from,to:query.to}).data;
-  return <AcademicReport locale={locale} initial={pupil} initialPeriod={range} initialYear={z.uuid().safeParse(query.yearId).data}/>;
+  return <AcademicReport locale={locale} initial={pupil} initialPeriod={range}/>;
 }

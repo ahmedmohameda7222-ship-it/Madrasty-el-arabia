@@ -411,6 +411,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const guardian=actor.persona==="guardian";
   const parentFinance=guardian&&[root+"/more/invoices",root+"/more/finance-reports"].includes(pathname);
   const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
+  const parentReceiptDetail=guardian&&pathname===root+"/more/receipts"&&childScope.safeParse(routeParams.get("receipt")).success;
   const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{routeParams.get("returnFinanceOverview")==="1"?(locale==="ar"?"نظرة عامة":"Übersicht"):(locale==="ar"?"الفواتير":"Rechnungen")}</SchoolLink>:null;
   const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`||pathname===`${root}/more/classes`;
   const taskLanguage=preserveDraftLanguage&&screenMode==="task";
@@ -572,7 +573,9 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const evaluationOwnsBack=pathname===`${root}/more/evaluations`&&academicBackClaim?.kind==="evaluations"&&academicBackClaim.partition===partition;
   const gradingOwnsBack=pathname===`${root}/more/grading`&&academicBackClaim?.kind==="grading"&&academicBackClaim.partition===partition;
   const localAcademicOwnsBack=assessedDetailOwnsBack||curriculumOwnsBack||homeworkOwnsBack||examOwnsBack||evaluationOwnsBack||gradingOwnsBack;
-  const showBack = !reportLocalBack && !localAcademicOwnsBack && !timetableWeekOwnsBack && !monitorClassOwnsBack && !monitorPupilOwnsBack && !staffHistoryOwnsBack && !newsAuthorOwnsBack && !stopTaskOwnsBack && !stopDetailOwnsBack && !stopReviewDetailOwnsBack && !newsDetailOwnsBack && pathname!==root+"/more/record-payment" && !(pathname===root+"/more/grading" && screenMode==="task") && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
+  // ReceiptDetails owns its exact invoice/overview return; the generic child
+  // Back must not compete with it or jump past the document caller.
+  const showBack = !reportLocalBack && !parentReceiptDetail && !localAcademicOwnsBack && !timetableWeekOwnsBack && !monitorClassOwnsBack && !monitorPupilOwnsBack && !staffHistoryOwnsBack && !newsAuthorOwnsBack && !stopTaskOwnsBack && !stopDetailOwnsBack && !stopReviewDetailOwnsBack && !newsDetailOwnsBack && pathname!==root+"/more/record-payment" && !(pathname===root+"/more/grading" && screenMode==="task") && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
   const compactBack = pathname !== `/${locale}/directory` && (showBack||localAcademicOwnsBack);
   const academicBack=localAcademicOwnsBack&&academicBackClaim?<button type="button" className="plain-button more-back-link" data-academic-back={academicBackClaim.kind}
     onClick={event=>academicBackClaim.back(event.currentTarget)}><Icon name="back"/>{text.back}</button>:null;

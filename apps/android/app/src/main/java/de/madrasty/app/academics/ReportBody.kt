@@ -191,5 +191,3 @@ private fun ReportValue(label:String,value:String){
         Text(isolate(value),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings="tnum"),textAlign=androidx.compose.ui.text.style.TextAlign.End)
     }
 }
-private fun pointSummary(total:JSONObject,number:NumberFormat)=if(total.getInt("count")==0)"—" else
-    number.format(total.getDouble("earned"))+" / "+number.format(total.getDouble("possible"))+" · "+number.format(total.getInt("count"))

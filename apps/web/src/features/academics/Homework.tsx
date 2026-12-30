@@ -70,7 +70,7 @@ function homeworkScopedRows(input:HomeworkEntry[],offering?:string,guardian=fals
   return [...result.values()];
 }
 
-export function Homework({locale}:{locale:Locale;initialChild?:string;initialWork?:string}){
+export function Homework({locale}:{locale:Locale}){
   const {persona}=useAccountScope(),text=copy[locale],guardian=persona==="guardian";
   const route=useSearchParams(),selection=useGuardianSelection(),gate=useRef<AcademicDraftExitGate|null>(null);
   const rawChild=route.get("child"),explicitChild=z.uuid().safeParse(rawChild).data;

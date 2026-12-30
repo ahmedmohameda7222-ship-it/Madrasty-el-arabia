@@ -14,7 +14,7 @@ import {useSchoolCommand} from "@/api/commands";
 import {AcademicPageItems,useAcademicPage,useAcademicDraftExit,type AcademicDraftExitGate} from "@/features/academics/shared";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
-import {billingCopy,emptyFeeLine,FeeLinesEditor,financeAmount,formatFeeLines} from "./invoice-ui";
+import {billingCopy,emptyFeeLine,FeeLinesEditor,formatFeeLines} from "./invoice-ui";
 
 const pupils=billingPupil.array();
 type Student=ReturnType<typeof billingPupil.parse>;
@@ -195,6 +195,14 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initial
           <div><dt>{t.existing}</dt><dd>{existingCount}</dd></div>
           {otherBlockers>0&&<div><dt>{ar?"أسباب أخرى تمنع الإصدار":"Weitere Ausstellungshindernisse"}</dt><dd>{otherBlockers}</dd></div>}
         </dl>}
+        {scope!=="student"&&readyRows.length>0&&<details className={css.disclosure}>
+          <summary>{ar?"الطلاب الجاهزون للإصدار":"Bereite Schüler"} · {readyRows.length}</summary>
+          <ul className={css.recordList}>{readyRows.map(row=><li key={row.studentId} data-issue-student-id={row.studentId} data-issue-outcome="ready">
+            <strong><bdi>{row.studentName}</bdi></strong> · <bdi>{row.studentNumber}</bdi>
+            <p>{row.currency&&<bdi dir="ltr">{formatIssueTotal(BigInt(row.totalMinor),row.currency,locale)}</bdi>}
+              {row.dueDate&&<> · {t.due} <bdi>{financeDate(row.dueDate,locale)}</bdi></>}</p>
+          </li>)}</ul>
+        </details>}
         {blockers.length>0&&<p>{blockers.length} {ar?"لن تصدر تلقائيًا":"werden nicht ausgestellt"}</p>}
         {!readyRows.length&&!blockers.length&&<p>{ar?"لا يوجد طلاب لهذا الاختيار.":"Keine Schüler für diese Auswahl."}</p>}
       </div>}
@@ -202,7 +210,7 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initial
       <NativeActionGroup className={css.formAction}><NativeButton type="submit" variant="primary" busy={busy} busyLabel={t.busy}
         disabled={!!fixing||!!key&&(!preview||!readyRows.length&&!missingPayer)}>{missingPayer?(ar?"تحديد مسؤول السداد":"Zahler festlegen"):title}</NativeButton></NativeActionGroup>
     </form>
-    {blockers.map(row=><div key={row.studentId} className={css.panel}>
+    {blockers.map(row=><div key={row.studentId} className={css.panel} data-issue-student-id={row.studentId} data-issue-outcome={row.outcome}>
       <strong><bdi>{row.studentName}</bdi></strong><p>{t[row.outcome]}</p>
       {row.existingId&&<Link className="plain-button" href={`${root}/invoices?invoice=${row.existingId}&period=${period}`}>{t.open}</Link>}
       {(row.outcome==="payer_missing"||row.outcome==="payer_inactive")&&(fixing===row.studentId?<InlinePayerEditor locale={locale} studentId={row.studentId} schoolMonth={initial.schoolMonth} period={period} onStage={updateInline} close={()=>{setFixing(undefined);updateInline({dirty:false,busy:false});}} saved={()=>{setFixing(undefined);updateInline({dirty:false,busy:false});setPlan(undefined);setRefresh(n=>n+1);}}/>:

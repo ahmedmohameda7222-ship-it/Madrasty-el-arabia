@@ -83,10 +83,20 @@ test("linked siblings with different fees: payer scope, real clipboard and exact
       await expect(receiptLink).toHaveCount(1);
       await receiptLink.click();
       await expect(page.getByText(ownReceipt.receiptNumber,{exact:true})).toBeVisible({timeout:30_000});
-      const receiptBack=page.locator(".school-content a").filter({hasText:"Zurück"});
+      // One visible Back owner, with the exact invoice caller and retained
+      // overview/profile context. No generic competing Kinderprofil jump.
+      const receiptBack=page.getByRole("link",{name:"Zurück",exact:true});
       await expect(receiptBack).toHaveCount(1);
-      await expect(receiptBack).toHaveAttribute("href",new RegExp("invoice="+own.id));
+      await expect(receiptBack).toBeVisible();
+      await expect(page.locator("a.more-back-link:visible")).toHaveCount(0);
+      const backHref=new URL((await receiptBack.getAttribute("href"))!,localOrigin);
+      expect(backHref.pathname).toBe(root+"/invoices");
+      expect(backHref.searchParams.get("invoice")).toBe(own.id);
+      expect(backHref.searchParams.get("returnChild")).toBe(ids.omar);
+      expect(backHref.searchParams.get("returnFinanceOverview")).toBe("1");
+      expect(backHref.searchParams.has("student")).toBe(false);
       await receiptBack.click();
+      await expect(page).toHaveURL(backHref.href);
       await expect(page.getByText(own.invoiceNumber,{exact:true})).toBeVisible();
       await page.locator(".school-header-context").getByRole("link",{name:"Übersicht",exact:true}).click();
       await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("returnChild")===ids.omar&&!url.searchParams.has("student"));

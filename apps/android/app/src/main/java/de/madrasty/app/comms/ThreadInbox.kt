@@ -48,7 +48,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.rememberCoroutineScope
-import de.madrasty.app.ui.InterfaceSettingsAction
 import de.madrasty.app.ui.InterfaceLanguageProvider
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
@@ -56,11 +55,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ListItem
 import androidx.compose.foundation.layout.FlowRow
@@ -97,8 +94,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.madrasty.app.R
 import de.madrasty.app.academics.ReportTarget
-import de.madrasty.app.academics.academicPages
-import de.madrasty.app.academics.academicRead
 import de.madrasty.app.academics.string
 import de.madrasty.app.api.WirePage
 import de.madrasty.app.api.decodeData
@@ -107,7 +102,6 @@ import de.madrasty.app.identity.HttpFailure
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.school.scheduleRead

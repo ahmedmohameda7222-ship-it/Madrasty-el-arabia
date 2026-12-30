@@ -7,7 +7,6 @@ import { z } from "zod";
 import { authorizedChild,guardianSelectionLocation } from "@/features/school/guardian-selection";
 import { ApiResponseError,requestApi } from "@/api/client";
 import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
-import { Icon } from "@/ui/Icon";
 import {
   academicReport,academicReportQuery,reportYear,chooseReportYear,childSummarySchema,curriculumOffering,reportPupil,timetableTodaySchema,
   type AcademicReport as Report,type Locale,type ReportSource,type ReportYear,
@@ -82,7 +81,7 @@ function ReportRead({locale,read,children}:{locale:Locale;read:ReturnType<typeof
     {children(report)}
   </>}</TimetableRead>;
 }
-export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;initial?:string;initialPeriod?:Period;initialYear?:string}){
+export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;initial?:string;initialPeriod?:Period}){
   const {persona}=useAccountScope(),text=copy[locale],labels=dictionary(locale),guardian=persona==="guardian";
   const route=useSearchParams(),selection=useGuardianSelection();
   const [filter,setFilter]=useState(initialPeriod??emptyPeriod),[period,setPeriod]=useState<Period|undefined>(initialPeriod);

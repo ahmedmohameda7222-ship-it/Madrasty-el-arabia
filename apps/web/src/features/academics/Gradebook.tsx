@@ -8,7 +8,7 @@ import {z} from "zod";
 import { useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type FormEvent,type RefObject } from "react";
 import {
   curriculumOffering,homeworkEntry,homeworkGradeBulkInput,homeworkGradeBulkReceipt,homeworkGradeCorrection,homeworkGradeInput,
-  homeworkGradeReceipt,homeworkGradeRow,homeworkGradingItem,homeworkScore,
+  homeworkGradeReceipt,homeworkGradeRow,homeworkGradingItem,
   type CurriculumOffering,type HomeworkEntry,type HomeworkGradeRow,type Locale,
 } from "@madrasty/contracts";
 import { ApiResponseError,requestApi } from "@/api/client";
