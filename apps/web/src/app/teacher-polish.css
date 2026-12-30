@@ -65,11 +65,17 @@
   }
 
   .teacher-attendance-sheet {
+    /* The auth-form implicit auto track otherwise expands to the widest
+       localized heading/roster item at enlarged text sizes. */
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
     padding: 16px;
   }
 
   .teacher-attendance-sheet > .header-actions:first-child {
     justify-content: flex-start;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .teacher-attendance-sheet .attendance-roster {
