@@ -24,7 +24,10 @@ test("W03 two-step simple and advanced family creation confirms real per-child r
    await wizard.getByRole("combobox",{name:/^Schuljahr/}).selectOption(a.yearId);
    for(const [i,name] of draft.children.entries()){
     if(i)await wizard.getByRole("button",{name:"Weiteres Kind hinzufügen",exact:true}).click();const field=wizard.locator(`input[name="child${i+1}Name"]`);await field.fill(name);
-    if(draft.placed[i])await wizard.locator("fieldset.family-fieldset").filter({has:field}).getByRole("combobox",{name:/^Klasse/}).selectOption(a.classId);
+    if(draft.placed[i]){
+     const group=wizard.getByRole("group",{name:`Kind ${i+1}`,exact:true});await expect(group.getByRole("textbox",{name:"Name",exact:true})).toHaveValue(name);
+     const choice=group.getByRole("combobox",{name:"Klasse (optional)",exact:true});await expect(choice).toBeEnabled();await expect(choice.locator(`option[value="${a.classId}"]`)).toHaveText(`${a.classCode} · ${a.className}`);await choice.selectOption(a.classId);await expect(choice).toHaveValue(a.classId);
+    }
    }
    await wizard.getByRole("button",{name:"Weiter",exact:true}).click();await expect(wizard.locator("li[aria-current=step] span")).toHaveText("2");
    for(const [i,child] of draft.children.entries()){

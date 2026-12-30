@@ -6139,7 +6139,16 @@ class AuthenticatedJourneyTest {
             waitForText("Anhang ist sendebereit")
             assertEquals(before,rows(root+"/messages?mediaOnly=true&limit=100").map{it.getString("id")}.toSet())
             captureProfile("guardian-de-w30-voice-send-failed")
-            clickIcon("Erneut senden")
+            // The ready voice draft occupies the scrollable 200dp composer.
+            // Reveal the exact actual retry control, then tap it only when visible.
+            val retryMatcher=hasTestTag("chat-send-action") and
+                hasContentDescription("Erneut senden",substring=false) and hasClickAction() and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(retryMatcher).fetchSemanticsNodes().size==1}
+            val retry=compose.onNode(retryMatcher)
+            if(!retry.isDisplayed())retry.performScrollTo()
+            retry.assertIsDisplayed().assertIsEnabled()
+            captureProfile("guardian-de-w30-voice-retry-visible")
+            retry.performClick()
             waitVoice()
             val delivered=rows(root+"/messages?mediaOnly=true&limit=100").filter{it.getString("id") !in before}
             assertEquals(1,delivered.size)
