@@ -21,14 +21,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '0f9c42c02f3c4c26f9438edbdc13251922be0695'
+          ref: 'a97c9eb63743a25ed9c4fe1d06c4c032722fe866'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "0f9c42c02f3c4c26f9438edbdc13251922be0695"
-          test "$(git rev-parse HEAD^{tree})" = "45e44605bd085db860182bf72c6f42815a3f44c1"
+          test "$(git rev-parse HEAD)" = "a97c9eb63743a25ed9c4fe1d06c4c032722fe866"
+          test "$(git rev-parse HEAD^{tree})" = "ae3785476cae3300bd069f6192558465ac6a1f45"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-w36-red-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-w36-green-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/w36-states
