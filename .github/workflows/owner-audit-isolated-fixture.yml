@@ -1,0 +1,145 @@
+name: Owner audit isolated fixture checkpoint
+on:
+  push:
+    branches: [qa/madrasty-exact-notice-witness-20261231]
+    paths: ['.github/workflows/owner-audit-isolated-fixture.yml']
+permissions:
+  contents: read
+concurrency:
+  group: owner-audit-fixture-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        group: [child-home, signed-bank, directory-pristine, api-child-home]
+        exclude:
+          - {browser: webkit, group: signed-bank}
+          - {browser: webkit, group: api-child-home}
+          - {browser: chromium, group: directory-pristine}
+      max-parallel: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '55098868cc3a994962dede4a3b88dfc024eef72a'
+          persist-credentials: false
+      - name: Require immutable candidate and fresh hosted loopback target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "55098868cc3a994962dede4a3b88dfc024eef72a"
+          test "$(git rev-parse HEAD^{tree})" = "6939ff362817b9098e6b33c38e11b66ed65e79fc"
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          test ! -f qa/.env.local
+          test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
+          echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: pwsh -NoProfile -File qa/start-stack.ps1
+      - run: bash qa/readiness/install-browser.sh ${{ matrix.browser }}
+      - name: Install ephemeral TLS trust tools
+        run: |
+          if ! command -v certutil >/dev/null; then sudo apt-get update && sudo apt-get install -y libnss3-tools; fi
+      - name: Exact production fixture browser regression
+        env:
+          QA_OWNER_BROWSER: ${{ matrix.browser }}
+          QA_OWNER_GROUP: ${{ matrix.group }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/owner-audit"
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("qa/performance/run-production.mjs")
+          s=p.read_text()
+          anchor='  const slice=process.env.QA_PRODUCTION_SLICE;\n  if(compactPrefetch){'
+          assert s.count(anchor)==1
+          replacement='''  const slice=process.env.QA_PRODUCTION_SLICE;
+            if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
+              const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
+              assert.ok(["chromium","webkit"].includes(browser));
+              const groups={
+                "child-home":["ui-w06-child-home-summary.spec.ts"],
+                "monitor":["ui-monitor-lesson-schedule.spec.ts"],
+                "first-contact":["ui-w21-w22-contact-class-audience.spec.ts"],
+                "staff-context":["ui-w15-staff-assignment-status.spec.ts"],
+                "teacher-home":["ui-w02-teacher-home-lesson-boundaries.spec.ts"],
+                "teacher-correction":["ui-u11-teacher-correction-count.spec.ts"],
+                "home-sources":["ui-u12-home-update-sources.spec.ts"],
+                "desktop-profile":["ui-u14-u33-desktop-profile-witness.spec.ts"],
+                "metadata-profile":["ui-w19-profile-role-groups.spec.ts"],
+                "guardian-homework":["ui-w27-homework-due-priority.spec.ts"],
+                "signed-bank":["ui-cashbook-numeric-wa.spec.ts"],
+                "publication":["ui-news-publish-held-retry.spec.ts"],
+                "tablet-roster":["ui-teacher-attendance-polish.spec.ts","--grep","Teacher iPhone roster keeps Save"],
+                "tablet-teaching":["ui-u34-tablet-teaching-witness.spec.ts"],
+                "queues":["ui-work-queues-ready.spec.ts"],
+                "comms-adjacent":["ui-communication-chat.spec.ts","ui-contact-refresh.spec.ts","ui-directory-search-clear-profiles.spec.ts","ui-native-v2-contract.spec.ts","--grep","guardian contact picker searches|first-contact attachment preserves|Kontakt keeps its outer header|Guardian Directory Clear|dark New Chat semantic foreground"],
+                "inbox-palette":["ui-inbox-new-chat-palette.spec.ts"],
+                "directory-pristine":["ui-directory-search-clear-profiles.spec.ts"],
+                "pull-boundary":["ui-pull-refresh-boundary.spec.ts"],
+                "excuse":["ui-excuse-offline-child-recovery.spec.ts"],
+                "api-excuse":["qa/academics/attendance-excuse-note.test.ts"],
+                "api-bank":["qa/finance/ledger.test.ts"],
+                "api-metadata":["qa/school/student-metadata.test.ts"],
+                "api-results":["qa/academics/results.test.ts"],
+                "api-child-home":["qa/school/child-home-summary.test.ts"]
+              };
+              assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
+              assert.equal(env.QA_ORIGIN,"https://127.0.0.1:4301");
+              assert.equal(env.APP_ORIGIN,env.QA_ORIGIN);
+              assert.equal(env.QA_PERFORMANCE_MODE,"production");
+              const adapter=browser==="webkit"?"ios":"android";
+              const out=join(process.env.RUNNER_TEMP,"owner-audit");
+              const resultPath=join(out,"result.json"),tapPath=join(out,"api-results.tap");
+              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,QA_V3_NEWS_PUBLISH_ADAPTER:adapter,QA_V3_NEWS_PUBLISH_SCOPE:"teacher-class",QA_V3_INBOX_PALETTE_ADAPTER:"android",QA_V3_PULL_BOUNDARY_PROFILE:adapter,QA_V3_DIRECTORY_SEARCH_CLEAR_ADAPTER:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:resultPath};
+              let result;
+              if(group.startsWith("api-")){
+                assert.equal(browser,"chromium","API tests don't duplicate browser-independent work");
+                await run("node",["--import","tsx","--test","--test-concurrency=1","--test-reporter=spec","--test-reporter=tap","--test-reporter-destination=stdout","--test-reporter-destination="+tapPath,...groups[group]],child);
+                const report=readFileSync(tapPath,"utf8");
+                const counts=Object.fromEntries(["tests","pass","fail","skipped","todo"].map(key=>[key,Number(report.match(new RegExp("^# "+key+" ([0-9]+)$","m"))?.[1])]));
+                assert.ok(Number.isInteger(counts.tests)&&counts.tests>0&&counts.pass===counts.tests&&counts.fail===0&&counts.skipped===0&&counts.todo===0,"actual signed API tests must all pass, never skip");
+                result={kind:"signed-api",counts};
+              }else{
+                await run("pnpm",["qa:web","--project="+browser,"--timeout=240000","--retries=0","--reporter=line,json","--trace=off","--output",join(out,"screens"),...groups[group]],child);
+                const report=JSON.parse(readFileSync(resultPath,"utf8")),stats=report.stats;
+                const expected=({["first-contact"]:2,["comms-adjacent"]:5,["desktop-profile"]:1,["queues"]:2,["excuse"]:2})[group]??1;
+                assert.equal(stats.expected,expected,"require genuine entire scoped browser case set");
+                assert.equal(stats.unexpected,0);assert.equal(stats.flaky,0);assert.equal(stats.skipped,0);
+                assert.equal((report.errors??[]).length,0,"no runner-level browser failures");
+                result={kind:"signed-browser",stats};
+              }
+              const tls=verifyApplicationTls();
+              const candidate=command("git",["rev-parse","HEAD"]).trim();
+              const tree=command("git",["rev-parse","HEAD^{tree}"]).trim();
+              assert.equal(candidate,"55098868cc3a994962dede4a3b88dfc024eef72a");assert.equal(tree,"6939ff362817b9098e6b33c38e11b66ed65e79fc");
+              writeFileSync(join(out,"verified-run.json"),JSON.stringify({candidate,tree,browser,group,files:groups[group],compiledNextLoopback:true,tls,result,reportSha256:createHash("sha256").update(readFileSync(group.startsWith("api-")?tapPath:resultPath)).digest("hex")},null,2));
+            }else if(compactPrefetch){'''
+          Path("qa/performance/owner-audit-temporary.mjs").write_text(s.replace(anchor,replacement))
+          PY
+          node qa/performance/owner-audit-temporary.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-audit-5509886-${{ matrix.browser }}-${{ matrix.group }}
+          path: |
+            ${{ runner.temp }}/owner-audit
+            qa-artifacts/ui-after
+            qa-artifacts/family
+            qa-artifacts/ui-manifests
+            qa-artifacts/w12-offline-excuse
+          if-no-files-found: warn
+          retention-days: 7
