@@ -16,19 +16,23 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        group: [teacher-provision]
+        group: [child-home, monitor, first-contact, staff-context, teacher-home, guardian-homework, signed-bank, publication, tablet-roster, queues, excuse, api-excuse, api-bank]
+        exclude:
+          - {browser: webkit, group: signed-bank}
+          - {browser: webkit, group: api-excuse}
+          - {browser: webkit, group: api-bank}
       max-parallel: 4
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '66141c4b32bf2fcd87f123c4019ef86a55b807dc'
+          ref: 'd6f72b72450b09ccecbf807eab9eb822ee97e1ba'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "66141c4b32bf2fcd87f123c4019ef86a55b807dc"
-          test "$(git rev-parse HEAD^{tree})" = "298f19cd59d204b44bdaf1b05834ef5a9548ec2e"
+          test "$(git rev-parse HEAD)" = "d6f72b72450b09ccecbf807eab9eb822ee97e1ba"
+          test "$(git rev-parse HEAD^{tree})" = "2801d299717cd16e9294281995dba2a74f311009"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,11 +70,12 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={"teacher-provision":["ui-guided-workflows.spec.ts","--grep","an operational non-Hauptadmin can provision|the team workspace uses a dark compact directory"]};
+              const groups={"child-home":["ui-w06-child-home-summary.spec.ts"],"monitor":["ui-monitor-lesson-schedule.spec.ts"],"first-contact":["ui-w21-w22-contact-class-audience.spec.ts"],"staff-context":["ui-w15-staff-assignment-status.spec.ts"],"teacher-home":["ui-w02-teacher-home-lesson-boundaries.spec.ts"],"guardian-homework":["ui-w27-homework-due-priority.spec.ts"],"signed-bank":["ui-cashbook-numeric-wa.spec.ts"],"publication":["ui-news-publish-held-retry.spec.ts"],"tablet-roster":["ui-teacher-attendance-polish.spec.ts","--grep","Teacher iPhone roster keeps Save"],"queues":["ui-work-queues-ready.spec.ts","--grep","single pending attendance has exact direct Home and Tasks links"],"excuse":["ui-excuse-offline-child-recovery.spec.ts"],"api-excuse":["qa/academics/attendance-excuse-note.test.ts"],"api-bank":["qa/finance/ledger.test.ts"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
-              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
-              await run("pnpm",["qa:web","--project="+browser,"--timeout=240000","--reporter=line,json","--trace=off","--output",join(process.env.RUNNER_TEMP,"owner-audit","screens"),...groups[group]],child);
+              const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,QA_V3_NEWS_PUBLISH_ADAPTER:adapter,QA_V3_NEWS_PUBLISH_SCOPE:"teacher-class",PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
+              if(group.startsWith("api-")) await run("pnpm",["exec","tsx","--test","--test-concurrency=1",...groups[group]],child);
+              else await run("pnpm",["qa:web","--project="+browser,"--timeout=240000","--reporter=line,json","--trace=off","--output",join(process.env.RUNNER_TEMP,"owner-audit","screens"),...groups[group]],child);
               verifyApplicationTls();
             }else if(compactPrefetch){'''
           Path("qa/performance/owner-audit-temporary.mjs").write_text(s.replace(anchor,replacement))
@@ -79,7 +84,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp55-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp60-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
