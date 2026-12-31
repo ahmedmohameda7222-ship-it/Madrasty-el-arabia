@@ -13,7 +13,7 @@ import {useAccountScope} from "@/ui/AccountScope";
 import {useAdminCommand} from "@/api/commands";
 import {dictionary,localizedError} from "@/i18n";
 import {ExistingAdminAccount} from "./ExistingAdminAccount";
-import {DirectStaffForm} from "./DirectStaffForm";
+import {DirectStaffForm,type StaffProvisionReceipt} from "./DirectStaffForm";
 import css from "./StaffWorkspace.module.css";
 
 const list=staffSchema.array();
@@ -55,6 +55,29 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
  const [newRole,setNewRole]=useState<"teacher"|"admin"|"choose"|"existing"|null>(null),[editing,setEditing]=useState(false);
  const [provisionReceipt,setProvisionReceipt]=useState("");
  const [provisionedTeacher,setProvisionedTeacher]=useState(false);
+ const receiptScope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona]);
+ const [createdStaff,setCreatedStaff]=useState<{scope:string;receipt:StaffProvisionReceipt}>();
+ const [createdProfile,setCreatedProfile]=useState<{scope:string;id:string;person?:StaffProfile;failed?:boolean}>();
+ const [confirmedRetry,retryConfirmed]=useState(0);
+ const currentCreated=createdStaff?.scope===receiptScope?createdStaff.receipt:undefined;
+ const currentProfile=createdProfile?.scope===receiptScope&&createdProfile.id===currentCreated?.staffId?createdProfile:undefined;
+ useEffect(()=>{
+   if(!currentCreated||currentCreated.role!=="teacher")return;
+   const ctrl=new AbortController();const target=currentCreated;
+   setCreatedProfile(undefined);
+   requestApi(`/school/staff/${target.staffId}`,staffSchema,{signal:ctrl.signal}).then(({data})=>{
+      if(ctrl.signal.aborted)return;
+      if(data.id!==target.staffId||data.accountId!==target.accountId||data.role!=="teacher"||data.disabled){
+        setCreatedProfile({scope:receiptScope,id:target.staffId,failed:true});return;
+      }
+      setCreatedProfile({scope:receiptScope,id:target.staffId,person:data});
+   }).catch(()=>{if(!ctrl.signal.aborted)setCreatedProfile({scope:receiptScope,id:target.staffId,failed:true});});
+   return()=>ctrl.abort();
+ },[currentCreated,receiptScope,confirmedRetry]);
+ const confirmedTeacher=currentProfile?.person;
+ const nextAssignmentHref=currentCreated&&confirmedTeacher?`/${locale}/school/more/assignments?${new URLSearchParams({advanced:"1",staff:confirmedTeacher.id,...(currentCreated.classId&&currentCreated.yearId?{class:currentCreated.classId,year:currentCreated.yearId}:{})})}`:undefined;
+ const nextTimetableHref=currentCreated&&confirmedTeacher?`/${locale}/school/more/timetable${currentCreated.classId&&currentCreated.yearId?`?${new URLSearchParams({class:currentCreated.classId,year:currentCreated.yearId})}`:""}`:undefined;
+
  const provisionOpener=useRef<HTMLButtonElement>(null),receiptPending=useRef(false),entryFocus=useRef(false);
  const creatingStaff=newRole==="teacher"||(newRole==="admin"&&canCreateAdmin);
  const grantingAdmin=newRole==="existing"&&canCreateAdmin;
@@ -151,7 +174,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     if(ctrl.signal.aborted)return;
     if(error instanceof ApiResponseError&&[401,403,404].includes(error.status)){
       confirmed.current=undefined;setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);setReadStatus("forbidden");
-      setPendingAction(undefined);closeEditor();setDiscard(undefined);setNewRole(null);setFeedback("");setProvisionReceipt("");setProvisionedTeacher(false);setSafeLink(false);
+      setPendingAction(undefined);closeEditor();setDiscard(undefined);setNewRole(null);setFeedback("");setProvisionReceipt("");setProvisionedTeacher(false);setCreatedStaff(undefined);setCreatedProfile(undefined);setSafeLink(false);
     }else{
       if(error instanceof ApiResponseError&&error.status<500){
         confirmed.current=undefined;setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);
@@ -237,8 +260,8 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
   <div className={css.heading}>
     <h1 className={css.title}>{t.heading}</h1>
     <div className={css.actions}>
-      <NativeButton className={css.primary} variant="primary" disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;setProvisionReceipt("");setProvisionedTeacher(false);setNewRole("teacher");closeEditor();}}>{t.addTeacher}</NativeButton>
-      {canCreateAdmin&&<NativeButton className={css.secondary} disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;entryFocus.current=true;setProvisionReceipt("");setProvisionedTeacher(false);setNewRole("choose");closeEditor();}}>{t.addAdmin}</NativeButton>}
+      <NativeButton className={css.primary} variant="primary" disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;setProvisionReceipt("");setProvisionedTeacher(false);setCreatedStaff(undefined);setCreatedProfile(undefined);setNewRole("teacher");closeEditor();}}>{t.addTeacher}</NativeButton>
+      {canCreateAdmin&&<NativeButton className={css.secondary} disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;entryFocus.current=true;setProvisionReceipt("");setProvisionedTeacher(false);setCreatedStaff(undefined);setCreatedProfile(undefined);setNewRole("choose");closeEditor();}}>{t.addAdmin}</NativeButton>}
     </div>
   </div>
   <div className={css.toolbar}>
@@ -260,9 +283,18 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم منح دور الإدارة":"Admin-Rolle gespeichert");setNewRole(null);setReload(value=>value+1);
   }}/>}
   {creatingStaff&&<DirectStaffForm key={newRole} locale={locale} role={newRole==="admin"?"admin":"teacher"} canCreateAdmin={canCreateAdmin}
-    saved={()=>{receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم إنشاء الحساب":"Konto erstellt");setProvisionedTeacher(newRole==="teacher");setNewRole(null);setReload(value=>value+1);}}
+    saved={receipt=>{receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم إنشاء الحساب":"Konto erstellt");setProvisionedTeacher(receipt.role==="teacher");setCreatedStaff({scope:receiptScope,receipt});setNewRole(null);setReload(value=>value+1);}}
     cancel={cancelProvision}/>}
-  {provisionReceipt&&<><p id="staff-created-feedback" className={css.success} role="status" tabIndex={-1}>{provisionReceipt}</p>{provisionedTeacher&&<div className={css.actions}><p>{locale==="ar"?"أكمل تكليف المدرس والفصول والصلاحيات اللازمة.":"Vervollständige Klassen, Fächer und erforderliche Zugriffsrechte der Lehrkraft."}</p><Link className={css.smallButton} href={`/${locale}/school/more/classes`}>{t.classLink}</Link></div>}</>}
+  {provisionReceipt&&(!provisionedTeacher||currentCreated)&&<><p id="staff-created-feedback" className={css.success} role="status" tabIndex={-1}>{provisionReceipt}</p>
+   {provisionedTeacher&&currentCreated&&<section className={css.card} data-staff-provision-receipt={currentCreated.staffId}>
+     <p>{locale==="ar"?"تم إنشاء بيانات الدخول مباشرة، ولم تُرسل دعوة.":"Die Anmeldedaten wurden direkt erstellt. Es wurde keine Einladung gesendet."}</p>
+     {confirmedTeacher?<><h3><bdi>{confirmedTeacher.displayName}</bdi></h3>
+       <p>{locale==="ar"?"أكمل تكليف المدرس والفصول والصلاحيات اللازمة.":"Vervollständige Klassen, Fächer und erforderliche Zugriffsrechte der Lehrkraft."}</p>
+       <div className={css.actions}>
+         <Link className={css.smallButton} href={nextAssignmentHref!}>{t.classLink}</Link>
+         <Link className={css.smallButton} href={nextTimetableHref!}>{locale==="ar"?"فتح الجدول الدراسي":"Wochenplan öffnen"}</Link>
+       </div></>:currentProfile?.failed?<><p role="status">{locale==="ar"?"تعذّر تأكيد ملف المدرس.":"Das Lehrkraftprofil konnte nicht bestätigt werden."}</p><NativeButton onClick={()=>retryConfirmed(n=>n+1)}>{dictionary(locale).retry}</NativeButton></>:<p role="status">{dictionary(locale).pending}</p>}
+   </section>}</>}
   <div className={css.grid} inert={creatingStaff||grantingAdmin||newRole==="choose"||undefined}>
     <section className={css.card}>
       <div className={css.cardHeader}><h2 className={css.cardTitle}>{t.list}</h2></div>

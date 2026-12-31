@@ -50,9 +50,10 @@ type ProvisionField="displayName"|"email"|"password"|"confirmPassword"|"workPhon
 type ProvisionNavigator=EventTarget&{traverseTo:(key:string)=>{committed:Promise<unknown>;finished:Promise<unknown>}};
 type ProvisionNavigate=Event&{navigationType?:string;destination?:{sameDocument?:boolean;key?:string}};
 const provisionFields:ProvisionField[]=["displayName","email","password","confirmPassword","workPhone","locale"];
+export type StaffProvisionReceipt=z.infer<typeof directStaffAccountSchema>&{displayName:string;classId?:string;yearId?:string};
 export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=true,standalone=false,saved,cancel}:{
   locale:Locale;role:"teacher"|"admin";canCreateAdmin:boolean;canAssignClasses?:boolean;standalone?:boolean;
-  saved:()=>void;cancel:()=>void;
+  saved:(receipt:StaffProvisionReceipt)=>void;cancel:()=>void;
 }){
   const t=copy[locale],command=useAdminCommand(),router=useRouter();
   const Heading=standalone?"h1":"h2";
@@ -163,7 +164,11 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
       rejectField(provisionFields.find(name=>ids.includes(name)),dictionary(locale)["error.validation"]);return;
     }
     operationActive.current=true;setBusy(true);setProblem("");setProblemField(undefined);
-    void command("/staff/provision","POST",parsed.data,directStaffAccountSchema).then(()=>{dirtyRef.current=false;saved()})
+    void command("/staff/provision","POST",parsed.data,directStaffAccountSchema).then(receipt=>{
+      if(receipt.role!==role)throw new Error("Unconfirmed staff provisioning receipt");
+      dirtyRef.current=false;
+      saved({...receipt,displayName:parsed.data.displayName,classId:parsed.data.assignment?.classId,yearId:parsed.data.assignment?yearId:undefined});
+    })
       .catch(error=>rejectField(error instanceof ApiResponseError&&error.code==="validation"?provisionFields.find(name=>name in (error.fields??{})):undefined,
         error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"]))
       .finally(()=>{operationActive.current=false;setBusy(false);});

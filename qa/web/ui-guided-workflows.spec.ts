@@ -142,7 +142,24 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
       page.getByRole("button",{name:"Konto erstellen"}).click(),
     ]);
     expect(provisioned.status(),"actual authorized staff provisioning response").toBe(201);
-    await expect(page.getByText(teacherName)).toBeVisible({timeout:25_000});
+    const createdStaff=(await fixtureApi(school,"/school/staff?query="+encodeURIComponent(teacherName),{token,persona:"admin"})).payload.data;
+    const created=createdStaff.find((person:{displayName:string;role:string})=>person.displayName===teacherName&&person.role==="teacher");
+    expect(created?.id).toBeTruthy();expect(created?.accountId).toBeTruthy();
+    const receipt=page.locator(`[data-staff-provision-receipt="${created.id}"]`);
+    await expect(receipt.getByRole("heading",{name:teacherName,exact:true})).toBeVisible({timeout:25_000});
+    await expect(receipt).toContainText("Es wurde keine Einladung gesendet.");
+    const follow=receipt.getByRole("link",{name:"Klassen und Zuordnungen öffnen",exact:true});
+    await expect(follow).toHaveAttribute("href",`/de/school/more/assignments?advanced=1&staff=${created.id}&class=${classroom.id}&year=${year.id}`);
+    await expect(receipt.getByRole("link",{name:"Wochenplan öffnen",exact:true})).toHaveAttribute("href",`/de/school/more/timetable?class=${classroom.id}&year=${year.id}`);
+    // Opening the exact staff context must not create another account or assignment.
+    const beforeFollow=(await fixtureApi(school,`/school/classes/${classroom.id}/assignments`,{token,persona:"admin"})).payload.data;
+    await follow.click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("staff")===created.id&&url.searchParams.get("class")===classroom.id);
+    await expect(page.locator(`[data-staff-assignment-context="${created.id}"]`)).toContainText(teacherName);
+    await expect(page.locator('select[name="staffId"]')).toHaveValue(created.id);
+    expect((await fixtureApi(school,`/school/classes/${classroom.id}/assignments`,{token,persona:"admin"})).payload.data).toEqual(beforeFollow);
+    await page.goBack();
+    await expect(page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true})).toBeEnabled({timeout:25_000});
     // Wait for the account-creation refresh before leaving the workspace.
     await expect(page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true})).toBeEnabled();
     // Use a separate tab for the persisted-state check so the source page refresh cannot interrupt navigation.

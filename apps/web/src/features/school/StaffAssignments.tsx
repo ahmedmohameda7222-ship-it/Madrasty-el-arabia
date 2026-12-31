@@ -91,14 +91,14 @@ type AssignmentNavigation=EventTarget&{
   traverseTo:(key:string)=>{committed:Promise<unknown>;finished:Promise<unknown>};
 };
 type AssignmentNavigate=Event&{navigationType?:string;destination?:{sameDocument?:boolean;key?:string}};
-type AdvancedStaffProps={locale:Locale;initialYear?:string;initialClass?:string;canCreateAdmin?:boolean};
+type AdvancedStaffProps={locale:Locale;initialYear?:string;initialClass?:string;initialStaff?:string;canCreateAdmin?:boolean};
 export function StaffAssignments(props:AdvancedStaffProps){
   const actor=useAccountScope();
-  return <ScopedStaffAssignments key={JSON.stringify([actor.accountId,actor.sessionId,actor.persona,props.initialYear,props.initialClass])} {...props}/>;
+  return <ScopedStaffAssignments key={JSON.stringify([actor.accountId,actor.sessionId,actor.persona,props.initialYear,props.initialClass,props.initialStaff])} {...props}/>;
 }
-function ScopedStaffAssignments({locale,initialYear,initialClass,canCreateAdmin=false}:AdvancedStaffProps){
+function ScopedStaffAssignments({locale,initialYear,initialClass,initialStaff,canCreateAdmin=false}:AdvancedStaffProps){
   const text=words[locale],router=useRouter();
-  const [mode,setMode]=useState<"profiles"|"assignments">(initialClass?"assignments":"profiles");
+  const [mode,setMode]=useState<"profiles"|"assignments">(initialClass||initialStaff?"assignments":"profiles");
   const [search,setSearch]=useState(""),[query,setQuery]=useState("");
   const [profileDirectory,setProfileDirectory]=useState<AdvancedRead<StaffProfile>&{cursor?:string}>();
   const [profileAttempt,reloadProfiles]=useState(0),[profileAccountsAttempt,reloadProfileAccounts]=useState(0);
@@ -174,6 +174,24 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,canCreateAdmin=
   const yearKey=JSON.stringify([mode,yearAttempt]);
   const classKey=JSON.stringify([mode,yearId,yearEpoch,classAttempt]);
   const teacherKey=JSON.stringify([mode,classId,scopeEpoch,teacherAttempt]);
+  const [preferredRead,setPreferredRead]=useState<AdvancedRead<StaffProfile>>();
+  const preferredKey=JSON.stringify([mode,initialStaff,scopeEpoch,teacherAttempt]);
+  useEffect(()=>{
+    if(mode!=="assignments"||!initialStaff)return;
+    const ctrl=new AbortController();
+    requestApi(`${area}/staff/${initialStaff}`,staffSchema,{signal:ctrl.signal}).then(({data})=>{
+      if(ctrl.signal.aborted)return;
+      setPreferredRead(data.id===initialStaff&&data.role==="teacher"&&!!data.accountId&&!data.disabled?{kind:"ready",key:preferredKey,data:[data]}:{kind:"forbidden",key:preferredKey});
+    }).catch(error=>{
+      if(ctrl.signal.aborted)return;
+      setPreferredRead(error instanceof ApiResponseError&&[401,403,404].includes(error.status)?{kind:"forbidden",key:preferredKey}:{kind:"error",key:preferredKey,message:report(locale,error)});
+    });
+    return()=>ctrl.abort();
+  },[mode,initialStaff,preferredKey,locale]);
+  const preferredView=preferredRead?.key===preferredKey?preferredRead:undefined;
+  const preferredStaff=preferredView?.kind==="ready"?preferredView.data[0]:undefined;
+  const preferredState=initialStaff?advanceReadState(preferredView,()=>retryTeachers(n=>n+1)):undefined;
+
   const assignmentKey=JSON.stringify([mode,classId,scopeEpoch,assignmentAttempt]);
   const yearsRead=useAdvancedRead(mode==="assignments"?`${area}/years`:undefined,years,yearKey,locale);
   const classRead=useAdvancedRead(mode==="assignments"&&yearId?`${area}/classes?yearId=${encodeURIComponent(yearId)}&limit=100`:undefined,classes,classKey,locale);
@@ -185,7 +203,7 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,canCreateAdmin=
   const viewAssignments=assignmentRead?.key===assignmentKey?assignmentRead:undefined;
   const availableYears=viewYears?.kind==="ready"?viewYears.data:[];
   const availableClasses=viewClasses?.kind==="ready"?viewClasses.data:[];
-  const eligibleTeachers=viewTeachers?.kind==="ready"?viewTeachers.data.filter(item=>item.role==="teacher"&&item.accountId&&!item.disabled):[];
+  const eligibleTeachers=viewTeachers?.kind==="ready"?[...new Map([...viewTeachers.data.filter(item=>item.role==="teacher"&&item.accountId&&!item.disabled),...(preferredStaff?[preferredStaff]:[])].map(item=>[item.id,item])).values()]:[];
   const visibleAssignments=viewAssignments?.kind==="ready"?viewAssignments.data:[];
   const yearsState=advanceReadState(viewYears,()=>retryYears(n=>n+1));
   const classState=advanceReadState(viewClasses,()=>retryClasses(n=>n+1));
@@ -348,7 +366,7 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,canCreateAdmin=
         </NativeActionGroup>}
       </section>
       {creatingProfile&&<DirectStaffForm key={newRole} locale={locale} role={newRole==="admin"?"admin":"teacher"} canCreateAdmin={canCreateAdmin}
-        saved={()=>{clearDraft();setNewRole(null);setProfileReceipt(n=>n+1);reloadProfiles(n=>n+1);}} cancel={clearProfile}/>}
+        saved={receipt=>{clearDraft();setNewRole(null);setProfileSelection(receipt.staffId);setProfileReceipt(n=>n+1);reloadProfiles(n=>n+1);}} cancel={clearProfile}/>}
       {profileSelection&&!creatingProfile&&!profilesDenied&&profileRecordState&&<section className={styles.card}>
         <AsyncSurface locale={locale} state={profileRecordState}/>
         <NativeButton className={styles.secondary} onClick={clearProfile}>{dictionary(locale).close}</NativeButton>
@@ -377,14 +395,17 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,canCreateAdmin=
         {yearsState?<AsyncSurface locale={locale} state={yearsState}/>:availableYears.length===0?<AsyncSurface locale={locale} state={{kind:"empty"}}/>:null}
         {yearId&&(classState?<AsyncSurface locale={locale} state={classState}/>:availableClasses.length===0?<AsyncSurface locale={locale} state={{kind:"empty"}}/>:null)}
       </section>
+      {initialStaff&&<section className={styles.card} data-staff-assignment-context={initialStaff}>
+        {preferredStaff?<p><bdi>{preferredStaff.displayName}</bdi> · {locale==="ar"?"اختر الفصل وتاريخ السريان للتكليف.":"Klasse und Gültigkeit für diese Lehrkraft wählen."}</p>:preferredState&&<AsyncSurface locale={locale} state={preferredState}/>}
+      </section>}
       {classId&&<div className={styles.stack}>
         {receiptVersion>0&&<p id="assignment-receipt" className={styles.success} role="status" tabIndex={-1}>{dictionary(locale).saved}</p>}
         {assignmentState&&<AsyncSurface locale={locale} state={assignmentState}/>}
         {viewAssignments?.kind==="ready"&&visibleAssignments.length===0&&<AsyncSurface locale={locale} state={{kind:"empty"}}/>}
         {viewAssignments?.kind==="ready"&&teacherState&&<AsyncSurface locale={locale} state={teacherState}/>}
-        {viewAssignments?.kind==="ready"&&viewTeachers?.kind==="ready"&&
+        {viewAssignments?.kind==="ready"&&viewTeachers?.kind==="ready"&&(!initialStaff||preferredStaff)&&
           <AssignmentForm key={`${classId}:${createVersion}`} classId={classId} locale={locale} hasLeader={visibleAssignments.some(a=>a.kind==="primary"&&!a.revoked&&a.untilExclusive>new Date().toISOString().slice(0,10))}
-            people={eligibleTeachers} blocked={!!editorId} task={task} saved={assignmentSaved}
+            people={eligibleTeachers} preferredStaffId={preferredStaff?.id} blocked={!!editorId} task={task} saved={assignmentSaved}
             reset={()=>{clearDraft();resetCreate(n=>n+1);requestAnimationFrame(()=>document.getElementById("assignment-create-title")?.focus());}} />}
         {visibleAssignments.map(item=><AssignmentCard key={item.id} item={item} locale={locale}
           people={eligibleTeachers} active={editorId===item.id} setActive={value=>{if(value&&editorId!==item.id)resetCreate(n=>n+1);setEditorId(value?item.id:undefined);}}
@@ -533,9 +554,9 @@ function Capabilities({locale, options = assignmentActions, feedback,id}: {
     </NativeChoiceRow>)}<FieldNotice feedback={feedback} field="capability" id={id}/>
   </fieldset>;
 }
-function StaffSelect({locale,people,feedback,id}:{locale:Locale;people:StaffProfile[];feedback:AssignmentFeedback;id:string}) {
+function StaffSelect({locale,people,feedback,id,defaultStaffId}:{locale:Locale;people:StaffProfile[];feedback:AssignmentFeedback;id:string;defaultStaffId?:string}) {
   const text=words[locale];
-  return <label className={styles.field}>{text.staff}<select className={styles.select} name="staffId" required {...issueProps(feedback,"staffId",id)}>
+  return <label className={styles.field}>{text.staff}<select className={styles.select} name="staffId" defaultValue={defaultStaffId&&people.some(p=>p.id===defaultStaffId)?defaultStaffId:""} required {...issueProps(feedback,"staffId",id)}>
     <option value="">{text.choose}</option>{people.map(entry=><option value={entry.id} key={entry.id}>{entry.displayName}</option>)}
   </select><FieldNotice feedback={feedback} field="staffId" id={id}/></label>;
 }
@@ -548,8 +569,8 @@ function AssignmentDate({locale,field,feedback,id,defaultValue}:{
   </label>;
 }
 
-function AssignmentForm({classId,locale,people,saved,hasLeader,task,blocked,reset}:{
-  classId:string;locale:Locale;people:StaffProfile[];saved:()=>void;hasLeader:boolean;task:AssignmentTask;blocked:boolean;reset:()=>void;
+function AssignmentForm({classId,locale,people,saved,hasLeader,task,blocked,reset,preferredStaffId}:{
+  classId:string;locale:Locale;people:StaffProfile[];saved:()=>void;hasLeader:boolean;task:AssignmentTask;blocked:boolean;reset:()=>void;preferredStaffId?:string;
 }) {
   const text=words[locale],command=useAdminCommand(),feedback=useAssignmentFeedback(blocked?"blocked":"ready");
   const [saving,setSaving]=useState(false);
@@ -576,7 +597,7 @@ function AssignmentForm({classId,locale,people,saved,hasLeader,task,blocked,rese
     <div className={styles.cardHeader}><h3 className={styles.cardTitle} id="assignment-create-title" tabIndex={-1}>{text.newAssignment}</h3></div>
     {!people.length&&<p className={styles.muted} role="status">{locale==="ar"?"لا يوجد مدرس متاح للتكليف.":"Keine Lehrkraft für diesen Einsatz verfügbar."}</p>}
     <fieldset className={styles.provisionFields} disabled={blocked||task.pending||!people.length}>
-      <StaffSelect locale={locale} people={people} feedback={feedback} id="assignment-new-staff-error"/>
+      <StaffSelect locale={locale} people={people} feedback={feedback} id="assignment-new-staff-error" defaultStaffId={preferredStaffId}/>
       <div className={styles.twoCols}>
         <AssignmentDate locale={locale} field="from" feedback={feedback} id="assignment-new-from-error"/>
         <AssignmentDate locale={locale} field="until" feedback={feedback} id="assignment-new-until-error"/>
