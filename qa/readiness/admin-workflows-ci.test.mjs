@@ -23,7 +23,7 @@ test("admin workflows candidate gets exact HEAD static, browser and domain check
   assert.ok(phase.includes("ui-notification-reliability.spec.ts"));
   assert.match(browser,/QA_BROWSER_PHASE/);
   const domain = performance.jobs["domain-regression"].steps.find(step => step.name === "Verify domain authorization and behavior against isolated QA").run;
-  assert.deepEqual(performance.jobs["domain-regression"].strategy.matrix.suite, ["contracts","school","policy","academics","communication","finance","dispatch"]);
+  assert.deepEqual(performance.jobs["domain-regression"].strategy.matrix.suite, ["contracts","school","policy","academics","academics-monitor","academics-excuse","communication","finance","dispatch"]);
   assert.match(domain, /qa\/ops\/dispatch\.test\.ts/);
 });
 
@@ -177,14 +177,15 @@ test("browser phases retain all original cases and isolate each test runner",()=
  assert.equal((script.match(/qa\/start-stack\.ps1/g)||[]).length,0,"do not reset fixtures mid-run");
  assert.match(job.steps.find(s=>s.name==="Print browser/server failure diagnostics").run,/memory threshold/i);
 });
-test("domain regression isolates all seven suites in five-minute jobs",()=>{
+test("domain regression isolates all nine suites in five-minute jobs",()=>{
  const job=performance.jobs["domain-regression"];
  const script=job.steps.find(s=>s.name==="Verify domain authorization and behavior against isolated QA").run;
  assert.equal(job["timeout-minutes"],5);
  assert.equal(job.strategy["fail-fast"],false);
- assert.deepEqual(job.strategy.matrix.suite,["contracts","school","policy","academics","communication","finance","dispatch"]);
+ assert.deepEqual(job.strategy.matrix.suite,["contracts","school","policy","academics","academics-monitor","academics-excuse","communication","finance","dispatch"]);
  assert.match(script,/qa_browser_start_server/);
  assert.ok(script.includes('pnpm "qa:$QA_DOMAIN_SUITE"'));
+ assert.ok(script.includes('node qa/ci/academic-domain.mjs "$QA_DOMAIN_SUITE"'));
  assert.ok(script.includes("qa/ops/dispatch.test.ts"));
  assert.ok(script.includes('qa/contracts/fixtures.test.ts'));
  assert.equal((script.match(/qa\/start-stack\.ps1/g)||[]).length,0);

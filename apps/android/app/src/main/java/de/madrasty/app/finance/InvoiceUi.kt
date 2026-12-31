@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.school.studentReference
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
@@ -98,6 +99,12 @@ internal fun financePlainAmount(minor: Long, currency: String): String =
     BigDecimal.valueOf(minor, currencyScale(currency)).toPlainString()
 
 internal fun financeMoney(minor: Long, currency: String) = isolate(financePlainAmount(minor, currency) + " " + currency)
+/** Localized read-only amounts; the exact decimal input/command formatter remains unchanged. */
+@Composable
+internal fun financeDisplayMoney(minor:Long,currency:String)=isolate(
+    de.madrasty.app.ui.formatMoney(minor,currency,LocalConfiguration.current.locales[0])
+)
+
 
 internal fun financeMinor(value: String, currency: String, limit: Long = 1_000_000_000_000): Long? = runCatching {
     val normalized = financeDigits(value.trim()).replace(',', '.').replace('٫', '.')
@@ -162,3 +169,6 @@ internal fun PupilFinancePicker(
 
 internal fun pupilFinanceLabel(pupil: JSONObject): String =
     isolate(pupil.getString("studentName")) + " · " + isolate(pupil.getString("studentNumber"))
+
+internal fun currentPupilFinanceLabel(pupil: JSONObject): String =
+    isolate(pupil.getString("studentName")) + " · " + isolate(pupil.studentReference())

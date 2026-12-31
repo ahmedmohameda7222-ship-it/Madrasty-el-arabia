@@ -32,7 +32,7 @@ export const activityMarkInput=z.object({
 });
 export const activityRosterQuery=pageQuerySchema.extend({cursor:id.optional()});
 export const activityRosterRow=z.object({
-  studentId:id,studentName:z.string(),studentNumber:z.string(),enrollmentId:id,
+  studentId:id,studentName:z.string(),studentNumber:z.string(),officialNumber:z.string().max(80).nullable().optional(),enrollmentId:id,
   score:factScore.nullable(),markId:id.nullable(),revision:revisionSchema,visible:z.boolean(),
 });
 export const activityMarkReceipt=z.object({

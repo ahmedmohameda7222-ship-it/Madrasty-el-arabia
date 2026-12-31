@@ -562,7 +562,7 @@
     <string name="finance_report_title">Finanzübersicht</string>
     <string name="finance_report_period">Abrechnungsmonat (YYYY-MM)</string>
     <string name="finance_report_class">Klasse im Abrechnungsmonat</string>
-    <string name="finance_report_asof">Stand am (YYYY-MM-DD)</string>
+    <string name="finance_report_asof">Stand am</string>
     <string name="finance_report_received_from">Zahlungseingang ab (YYYY-MM-DD)</string>
     <string name="finance_report_received_through">Zahlungseingang bis (YYYY-MM-DD)</string>
     <string name="finance_report_apply">Bericht anzeigen</string>
@@ -595,6 +595,7 @@
     <string name="stop_staff_queue">Anträge auf Teilnahmepause</string>
     <string name="stop_new_request">Teilnahme pausieren</string>
     <string name="stop_open_request">Antrag öffnen</string>
+    <string name="stop_view_requests">Pausenanträge ansehen</string>
     <string name="stop_child">Schüler</string>
     <string name="stop_last">Letzter Teilnahmemonat (YYYY-MM)</string>
     <string name="stop_start">Beginn der Pause</string>
@@ -603,7 +604,7 @@
     <string name="stop_indefinite">Unbefristet</string>
     <string name="stop_reason">Begründung</string>
     <string name="stop_note">Vermerk zur Entscheidung</string>
-    <string name="stop_submit">Pause bestätigen</string>
+    <string name="stop_submit">Pausenantrag senden</string>
     <string name="stop_withdraw">Antrag zurückziehen</string>
     <string name="stop_pending">Entscheidung ausstehend</string>
     <string name="stop_withdrawn">Zurückgezogen</string>
@@ -647,6 +648,15 @@
     <string name="cashbook_donation">Spende</string>
     <string name="cashbook_expense">Ausgabe</string>
     <string name="cashbook_deposit">Bankeinzahlung</string>
+    <string name="cashbook_recorded_bank">Erfasste Bankbewegungen</string>
+    <string name="cashbook_recorded_bank_hint">Nur für den gewählten Monat; kein Bankkontostand und kein Bankauszug.</string>
+    <string name="cashbook_bank_inflow">Bankzugänge</string>
+    <string name="cashbook_bank_outflow">Bankabgänge</string>
+    <string name="cashbook_bank_net">Netto erfasst (kein Kontostand)</string>
+    <string name="cashbook_bank_totals_unavailable">Summe der Bankbewegungen nicht verfügbar.</string>
+    <string name="cashbook_receipt_reference">Belegreferenz</string>
+    <string name="cashbook_to_bank">Zur Bank</string>
+    <string name="cashbook_to_cash">Zur Kasse</string>
     <string name="cashbook_balance">Kassenbestand</string>
     <string name="cashbook_description">Grund</string>
     <string name="cashbook_month">Monat</string>
@@ -655,7 +665,7 @@
     <string name="finance_auto_start">Startmonat</string>
     <string name="finance_auto_enabled">Automatisch ausstellen</string>
     <string name="finance_auto_missing">Schüler ohne Zahlungspflichtige: %1$d</string>
-    <string name="finance_payer_issues">Handlungsbedarf: %1$d Schüler</string>
+    <string name="finance_payer_issues">Zahlerdaten prüfen: %1$d</string>
     <string name="finance_payer_unreachable">Konto nicht für Benachrichtigungen bereit</string>
     <string name="finance_payer_missing">Zahler fehlt oder ist nicht verfügbar</string>
     <string name="finance_payer_issue_hint">Zahler und Kontofreischaltung prüfen, bevor Sie sich auf Benachrichtigungen verlassen.</string>
@@ -706,7 +716,7 @@
     <string name="receipt_special">Sonderzahlung erfassen</string>
     <string name="finance_cash_bank">Kasse &amp; Bank</string>
     <string name="finance_payment_history">Zahlungsverlauf</string>
-    <string name="stop_next_month_only">Die Pause gilt nur für den nächsten Monat. Der Beitrag für diesen Monat bleibt unverändert.</string>
+    <string name="stop_next_month_only">Der Antrag gilt nur für den nächsten Monat. Die Pause beginnt erst nach bestätigter Genehmigung im Schulsystem. Der Beitrag für diesen Monat bleibt unverändert; Änderungen späterer Beiträge werden nach der Entscheidung bestätigt.</string>
     <string name="finance_invoice_correction">Rechnung korrigieren</string>
     <string name="finance_replacement_open">Ersatzrechnung öffnen</string>
     <string name="finance_cancel_hint">Die Forderung wird storniert. Die ursprüngliche Rechnung bleibt erhalten. Es wird kein Geld erstattet.</string>

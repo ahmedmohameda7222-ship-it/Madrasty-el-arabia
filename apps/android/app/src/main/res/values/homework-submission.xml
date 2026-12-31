@@ -1,0 +1,9 @@
+<resources>
+ <string name="gradebook_submission_to_grade">للتصحيح</string>
+ <string name="gradebook_submission_missing">لم يُسلّم</string>
+ <string name="gradebook_submission_received">تم التسليم</string>
+ <string name="gradebook_submission_record_received">تسجيل التسليم</string>
+ <string name="gradebook_submission_record_missing">تسجيل عدم التسليم</string>
+ <string name="homework_received_pending">تم التسليم، بانتظار التصحيح</string>
+ <string name="gradebook_full_roster">الكشف الكامل</string>
+</resources>

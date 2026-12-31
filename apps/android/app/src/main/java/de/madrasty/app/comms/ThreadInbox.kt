@@ -48,7 +48,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.rememberCoroutineScope
-import de.madrasty.app.ui.InterfaceSettingsAction
 import de.madrasty.app.ui.InterfaceLanguageProvider
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
@@ -56,11 +55,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ListItem
 import androidx.compose.foundation.layout.FlowRow
@@ -97,8 +94,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.madrasty.app.R
 import de.madrasty.app.academics.ReportTarget
-import de.madrasty.app.academics.academicPages
-import de.madrasty.app.academics.academicRead
 import de.madrasty.app.academics.string
 import de.madrasty.app.api.WirePage
 import de.madrasty.app.api.decodeData
@@ -107,10 +102,10 @@ import de.madrasty.app.identity.HttpFailure
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.school.scheduleRead
+import de.madrasty.app.ui.Notice
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.AsyncState
 import androidx.compose.ui.semantics.contentDescription
@@ -152,7 +147,7 @@ internal class ThreadInboxState {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit,archivedThreads:Int?=null,
-    selectedThread:String?=null,compose: @Composable () -> Unit = {}){
+    selectedThread:String?=null,onStartConversation:(()->Unit)?=null,compose: @Composable () -> Unit = {}){
     val actor=model.session?.actor?:return
     val version=threadRefreshVersion(poll=true)
     val coroutine=rememberCoroutineScope()
@@ -284,6 +279,8 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         }
     }
 
+    val confirmedEmpty=canAct&&currentScope.term.isEmpty()&&currentScope.filter=="all"&&selectedThread==null&&onStartConversation!=null&&
+        (view as? AsyncState.Ready)?.content?.let{it.data.isEmpty()&&it.nextCursor==null}==true
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         InboxSearchField(state.search){state.search=it}
         val filterLabel=stringResource(R.string.chat_filter_threads)
@@ -293,7 +290,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
             FilterChip(state.filter=="archive",onClick={selectFilter(if(state.filter=="archive")"all" else "archive")},
                 label={Text(archive+(archivedThreads?.let{" · "+numbers.format(it)}?:""),maxLines=2)})
             Row(verticalAlignment=Alignment.CenterVertically){
-                compose()
+                if(!confirmedEmpty||actor.persona==de.madrasty.app.ui.Persona.Admin)compose()
                 Box{
                     SchoolIconButton(onClick={returnFilterFocus=filterFocused;filtersOpen=true},
                         modifier=Modifier.focusRequester(filterFocus).onFocusChanged{filterFocused=it.isFocused}){
@@ -320,11 +317,19 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                 AsyncSurface(view,SkeletonShape.Inbox){page->
                     val filtered=currentScope.term.isNotEmpty()||currentScope.filter=="unread"
                     if(page.data.isEmpty()){
-                        AsyncSurface<Nothing>(AsyncState.Empty(filtered=filtered)){}
+                        if(filtered)AsyncSurface<Nothing>(AsyncState.Empty(filtered=true)){}
+                        else Notice(if(currentScope.filter=="archive"){
+                            if(configuration.locales[0].language=="ar")"لا توجد محادثات مؤرشفة." else "Keine archivierten Unterhaltungen."
+                        }else if(configuration.locales[0].language=="ar")"لا توجد محادثات بعد." else "Noch keine Unterhaltungen.")
                         if(filtered)TextButton(enabled=!currentRead,onClick={
                             state.search="";queryTerm="";selectFilter("all")
                             coroutine.launch{state.list.scrollToItem(0)}
                         }){Text(stringResource(R.string.chat_clear_inbox_filters))}
+                        if(confirmedEmpty){
+                            onStartConversation?.let{start->Button(onClick={if(latestCanAct)start()},modifier=if(actor.persona==de.madrasty.app.ui.Persona.Admin)Modifier else Modifier.testTag("contact-compose")){
+                                Text(if(configuration.locales[0].language=="ar")"ابدأ محادثة" else "Unterhaltung beginnen")
+                            }}
+                        }
                     }else ThreadRows(page.data,state.list,Modifier.weight(1f),
                         actions=::mutate,allowActions=canAct&&pendingAction==null,pendingThread=pendingAction,errorThread=actionError,
                         selectedThread=selectedThread,returnRow=focusAfterReturn,
@@ -492,7 +497,11 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                     trailingIconColor=MaterialTheme.colorScheme.onSecondaryContainer)
                 else androidx.compose.material3.ListItemDefaults.colors(),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
-                supportingContent={thread.string("latestPreview")?.let{Text(isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=2,overflow=TextOverflow.Ellipsis)}},
+                supportingContent={Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
+                    if(thread.optString("kind")=="office"&&thread.string("contactName")!=null)Text(stringResource(R.string.thread_office_context),style=MaterialTheme.typography.labelMedium)
+                    if(thread.string("latestSource")=="system")Text(stringResource(R.string.thread_system_context),style=MaterialTheme.typography.labelMedium)
+                    thread.string("latestPreview")?.let{Text(isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=2,overflow=TextOverflow.Ellipsis)}
+                }},
                 leadingContent={Box(Modifier.testTag("thread-row-avatar-$threadId")){ThreadAvatar(thread)}},
                 trailingContent={
                     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){

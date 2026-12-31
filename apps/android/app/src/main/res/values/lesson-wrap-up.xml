@@ -1,0 +1,31 @@
+<resources>
+    <string name="lesson_wrap_title">عرض الملخص</string>
+    <string name="home_lesson_follow_up">متابعة إنهاء الحصة</string>
+    <string name="lesson_wrap_date">تاريخ السجلات</string>
+    <string name="lesson_wrap_attendance">الحضور اليومي للفصل</string>
+    <string name="lesson_wrap_notes">ملاحظات المعلم (داخل المدرسة)</string>
+    <string name="lesson_wrap_family">معاينة ما يمكن للأسرة رؤيته</string>
+    <string name="lesson_wrap_unknown">لا يمكن التحقق من هذا الجزء الآن.</string>
+    <string name="lesson_wrap_loading">جارٍ تحميل هذا الجزء</string>
+    <string name="lesson_wrap_unavailable">غير متاح لهذا الحساب في هذا التاريخ</string>
+    <string name="lesson_wrap_partial">تم تحميل جزء من السجلات؛ العدد المعروض ليس إجماليًا.</string>
+    <string name="lesson_wrap_records">سجلات مؤكدة لهذا التاريخ</string>
+    <string name="lesson_wrap_none">لا توجد سجلات لهذا التاريخ في النطاق المخوّل</string>
+    <string name="lesson_wrap_more">تحميل المزيد لهذا التاريخ</string>
+    <string name="lesson_wrap_refresh">تحديث الملخص</string>
+    <string name="lesson_wrap_closed">ليس يومًا دراسيًا للفصل</string>
+    <string name="lesson_wrap_approved">كشف معتمد</string>
+    <string name="lesson_wrap_open">كشف مفتوح</string>
+    <string name="lesson_wrap_unstarted">الكشف لم يبدأ</string>
+    <string name="lesson_wrap_unmarked">غير مسجل</string>
+    <string name="lesson_wrap_absent">غائب</string>
+    <string name="lesson_wrap_private">محتوى الشرح داخلي. يمكن للأسرة المخوّلة رؤية تاريخ الحصة وعنوان الدرس المنشور، إن وجد. لا تُعرض الملاحظات الداخلية.</string>
+    <string name="lesson_wrap_title_unavailable">عنوان منشور مؤكد غير متاح في هذا السجل</string>
+    <string name="lesson_wrap_activity_family">تظهر نتيجة النشاط للأسرة المخوّلة فقط بعد تسجيل نتيجتها للطالب.</string>
+    <string name="lesson_wrap_homework_family">عنوان وتعليمات الواجب وتاريخ التسليم تظهر للأسرة المخوّلة من تاريخ التكليف أو الانضمام اللاحق.</string>
+    <string name="lesson_wrap_independent">ملخص حسب الفصل والمادة والتاريخ، وليس إغلاقًا جماعيًا. الحضور يومي للفصل وليس لهذه الحصة وحدها. النشاط والواجب اختياريان ويُحفظ كل جزء بشكل مستقل.</string>
+    <string name="lesson_wrap_date_required">اختر تاريخًا صحيحًا</string>
+    <string name="lesson_wrap_attendance_tab">افتح تبويب الحضور وراجع الفصل والتاريخ؛ الكشف ليوم كامل.</string>
+    <string name="lesson_wrap_attendance_open">راجع كشف الحضور</string>
+    <string name="lesson_wrap_linked_publication">العنوان المنشور المرتبط بسجل الحصة؛ قد يعرض حساب الأسرة إصدارًا أحدث.</string>
+</resources>

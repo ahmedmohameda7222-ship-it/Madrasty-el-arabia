@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {createHash, randomBytes} from "node:crypto";
 import postgres from "postgres";
 import { fixtureEmail, localDatabasePort, requireFixtureTarget, performanceProduction } from "../support/target";
 
@@ -142,6 +143,17 @@ export function schoolFixtures() {
     assert.equal(expired.expired, true);
   }
 
+  async function markW04InvitationBounced(id:string,guardian:string,generation:number){
+    assert.match(id,/^[a-f0-9-]{36}$/);assert.match(guardian,/^[a-f0-9-]{36}$/);assert.equal(generation,1);
+    const [row]=await sql<{changed:boolean }[]>`select qa.mark_w04_invitation_bounced(${run},${id}::uuid,${guardian}::uuid,${generation}) as changed`;
+    assert.equal(typeof row.changed,"boolean");return row.changed;
+  }
+
+  async function seedHistoricalStopPair(){
+    const [row]=await sql<{ids:string[] }[]>`select qa.seed_historical_stop_pair(${run}) as ids`;
+    assert.equal(row.ids.length,2);row.ids.forEach(id=>assert.match(id,/^[a-f0-9-]{36}$/));return row.ids;
+  }
+
   async function seedHistoricalBillingStart(){
     const [row]=await sql<{start:string}[]>`select qa.seed_historical_billing_start(${run}) as start`;
     assert.match(row.start,/^\d{4}-\d{2}$/);
@@ -179,6 +191,14 @@ export function schoolFixtures() {
   }
   // Two real restricted worker connections, overlapping transactions and
   // rollback-only claims. No transport is called and no claim persists.
+  async function projectW06HomeworkNotice(resourceId:string){
+    const [fixture]=await sql<{projected:boolean}[]>`select qa.project_w06_homework_notice(${run},${resourceId}::uuid) as projected`;
+    assert.equal(fixture.projected,true);
+  }
+  async function projectW06ExamNotice(resourceId:string){
+    const [fixture]=await sql<{projected:boolean}[]>`select qa.project_w06_exam_notice(${run},${resourceId}::uuid) as projected`;
+    assert.equal(fixture.projected,true);
+  }
   async function probeConcurrentClaims(resourceId:string){
     if(performanceProduction)throw new Error("Concurrent claim probe requires the local QA worker binding");
     const workerUrl=new URL(binding("DELIVERY_WORKER_DATABASE_URL"));
@@ -242,11 +262,32 @@ export function schoolFixtures() {
     const [row]=await sql<{id:string}[]>`select qa.historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
     return row.id;
   }
+  // No dispatch event or email; claim through the actual public UI using a disposable
+  // confirmed local Auth identity without any pre-existing school membership.
+  async function seedInvitationClaim(browser:"chromium"|"webkit"|"firefox"|"native",expired:boolean){
+    const principal=`inv-${browser}-${expired?"expired":"valid"}`;
+    const email=fixtureEmail(run,principal);
+    const user=await auth<{id:string}>("/admin/users","POST",{email,password,email_confirm:true},service,true);
+    const token=randomBytes(32).toString("base64url");
+    const digest=createHash("sha256").update(token).digest("hex");
+    let id:string;
+    try{
+      const [row]=await sql<{id:string}[]>`select qa.seed_invitation_claim(${run},${principal},${user.id}::uuid,${digest},${expired}) as id`;
+      id=row.id;
+    }catch(error){await auth(`/admin/users/${user.id}`,"DELETE",undefined,service,true);throw error;}
+    return {email,token,id,read:()=>readInvitationClaim(principal,id)};
+  }
+  async function readInvitationClaim(principal:string,id:string){
+    assert.match(principal,/^inv-(chromium|webkit|firefox|native)-(valid|expired)$/);
+    assert.match(id,/^[a-f0-9-]{36}$/);
+    const [row]=await sql<{state:{id:string;validity:string;revision:number;expired:boolean;accountId:string|null;consumed:boolean;teacherGranted:boolean}}[]>`select qa.read_invitation_claim(${run},${principal},${id}::uuid) as state`;
+    assert.ok(row.state);return row.state;
+  }
   async function projectHistoricalBroadcastFixture(publication:string,recipient:string){
     const [row]=await sql<{id:string}[]>`select qa.project_historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
     return row.id;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, probeConcurrentClaims, probeDeviceLifecycle,
+  return { origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, readInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, seedHistoricalStopPair, markW04InvitationBounced, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, projectW06HomeworkNotice, projectW06ExamNotice, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

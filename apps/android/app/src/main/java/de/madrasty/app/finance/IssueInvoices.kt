@@ -3,8 +3,6 @@ package de.madrasty.app.finance
 import android.net.Uri
 
 import de.madrasty.app.ui.ActiveTask
-import de.madrasty.app.ui.SchoolButton
-import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.SkeletonShape
@@ -29,10 +27,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,13 +38,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicRead
 import de.madrasty.app.academics.string
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncSurface
@@ -158,6 +153,7 @@ private fun InvoiceIssueForm(
     var issueBusy by remember{mutableStateOf(false)}
     var inlineBusy by remember{mutableStateOf(false)}
     var inlineDirty by remember{mutableStateOf(false)}
+    var payerRepaired by remember{mutableStateOf(false)}
     var editingPupil by remember{mutableStateOf<String?>(null)}
     var nativeIssueError by remember{mutableStateOf<Int?>(null)}
     val receiptFocus=remember{FocusRequester()}
@@ -209,7 +205,7 @@ private fun InvoiceIssueForm(
         InvoiceIssueReview(model,prepared,initial.getString("schoolMonth"),feeSettings,invoice,editingPupil,
             canChange=!issueBusy&&!inlineBusy,accountCurrent=accountCurrent,
             selectPayer={editingPupil=it},onPayerStage={isDirty,isBusy->inlineDirty=isDirty;inlineBusy=isBusy},
-            repaired={editingPupil=null;inlineDirty=false;inlineBusy=false;preview=null;refresh++;touch()})
+            repaired={editingPupil=null;inlineDirty=false;inlineBusy=false;preview=null;refresh++;touch();payerRepaired=true})
         TextButton(enabled=!issueBusy&&editingPupil==null,onClick={preview=null;touch()}){Text(stringResource(R.string.fee_edit))}
         val eligible=prepared.financeRows("rows").any{it.getString("outcome")=="ready"}
         Submit(eligible&&!stale&&editingPupil==null&&!inlineBusy&&invoicePreviewCurrent(prepared),R.string.fee_confirm,success=null,
@@ -219,6 +215,7 @@ private fun InvoiceIssueForm(
         }
         return
     }
+    if(payerRepaired)Text(if(LocalConfiguration.current.locales[0].language=="ar")"تم حفظ مسؤول السداد. أعد معاينة الفاتورة لنفس الفترة قبل إصدارها." else "Zahler gespeichert. Berechne die Vorschau für denselben Zeitraum erneut, bevor du ausstellst.",Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
     FinanceMonthPicker(month,defaultPeriod=firstMonth,enabled=!issueBusy){if(it!=month){month=it;classId=null;dueDate="";touch()}}
     FlowRow {
         FilterChip(!customAmount,{manual=false;customMonthly=false;explicit=true;classId=null;selected=listOfNotNull(initialStudent);touch()},
@@ -251,7 +248,7 @@ private fun InvoiceIssueForm(
             if(selected.isNotEmpty())TextButton(enabled=!issueBusy,onClick={selected=emptyList();touch()}){Text(stringResource(R.string.clear_filter))}
             PupilFinancePicker(model,month,classId,!customAmount&&missing,refresh){pupil->
                 val id=pupil.getString("id")
-                FilterChip(id in selected,{selected=if(id in selected)selected-id else listOf(id);touch()},enabled=!issueBusy,label={Text(pupilFinanceLabel(pupil))})
+                FilterChip(id in selected,{selected=if(id in selected)selected-id else listOf(id);touch()},enabled=!issueBusy,label={Text(currentPupilFinanceLabel(pupil))})
             }
         }
         val currency=data.string("currency")
@@ -260,7 +257,7 @@ private fun InvoiceIssueForm(
         val ready=(!explicit||selected.isNotEmpty())&&(explicit||classId==null||classes.any{it.getString("id")==classId})&&
             (!customAmount||selected.size==1&&manualLines!=null&&validFinanceDate(dueDate))&&
             (dueDate.isEmpty()||(validFinanceDate(dueDate)&&(customAmount||dueDate>="$month-01")))
-        Submit(ready,if(explicit&&!customAmount)R.string.fee_confirm else R.string.fee_preview,success=null,
+        Submit(ready,R.string.fee_preview,success=null,
             onPendingChange={issueBusy=it},failureLabel=R.string.fee_save_failed){
             check(accountCurrent())
             val generation=currentGeneration
@@ -278,8 +275,8 @@ private fun InvoiceIssueForm(
             if(!accountCurrent()||generation!=currentGeneration)return@Submit
             if(!nativeIssuePreviewMatches(calculated,input)){nativeIssueError=R.string.fee_save_failed;return@Submit}
             val claim=NativeIssuePreview(calculated,input,generation)
-            if(!customAmount&&explicit&&calculated.financeRows("rows").singleOrNull()?.getString("outcome")=="ready")commit(claim)
-            else preview=claim
+            payerRepaired=false
+            preview=claim
         }
     }
 }
@@ -304,6 +301,30 @@ private fun InvoiceIssueReview(model:IdentityViewModel,preview:JSONObject,firstM
     selectPayer:(String?)->Unit,onPayerStage:(Boolean,Boolean)->Unit,repaired:()->Unit){
     Text(stringResource(R.string.fee_preview)+" · "+isolate(preview.getString("period")),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
     val rows=preview.financeRows("rows")
+    val counts=rows.groupingBy{it.getString("outcome")}.eachCount()
+    val readyTotals=rows.filter{it.getString("outcome")=="ready"}.groupBy{it.getString("currency")}
+        .mapValues{(_,items)->items.fold(java.math.BigInteger.ZERO){sum,row->
+            sum+java.math.BigInteger.valueOf(row.getLong("totalMinor"))}}
+    val payerBlockers=(counts["payer_missing"]?:0)+(counts["payer_inactive"]?:0)
+    val stoppedCount=counts["stopped"]?:0
+    val existingCount=counts["existing"]?:0
+    val readyCount=counts["ready"]?:0
+    val other=rows.size-readyCount-payerBlockers-stoppedCount-existingCount
+    if(rows.isNotEmpty()){
+        FinanceDocumentGroup{
+            Text(stringResource(R.string.fee_ready)+" · "+isolate(readyCount.toString()))
+            Text(stringResource(R.string.fee_payer_missing)+" / "+stringResource(R.string.fee_payer_inactive)+" · "+isolate(payerBlockers.toString()))
+            Text(stringResource(R.string.fee_stopped)+" · "+isolate(stoppedCount.toString()))
+            Text(stringResource(R.string.fee_existing)+" · "+isolate(existingCount.toString()))
+            if(other>0)Text(if(LocalConfiguration.current.locales[0].language=="ar")"أسباب أخرى تمنع الإصدار · "+isolate(other.toString()) else "Weitere Ausstellungshindernisse · "+isolate(other.toString()))
+            for((currency,total) in readyTotals){
+                val scale=java.util.Currency.getInstance(currency).defaultFractionDigits.coerceAtLeast(0)
+                val amount=java.math.BigDecimal(total,scale).toPlainString()
+                Text(stringResource(R.string.fee_total)+" · "+isolate(amount+" "+currency),
+                    modifier=Modifier.testTag("finance-preview-summary-total-$currency"),style=MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
     if(rows.isEmpty())Text(stringResource(R.string.empty))
     for(row in rows)key(row.getString("studentId")){
         FinanceDocumentGroup{
@@ -314,7 +335,8 @@ private fun InvoiceIssueReview(model:IdentityViewModel,preview:JSONObject,firstM
             row.string("dueDate")?.let{Text(stringResource(R.string.fee_due)+" · "+isolate(it))}
             row.string("currency")?.takeIf{row.getJSONArray("lines").length()>0}?.let{currency->
                 FeeLineSummary(row.financeRows("lines"),currency)
-                Text(stringResource(R.string.fee_total)+" · "+financeMoney(row.getLong("totalMinor"),currency))
+                Text(stringResource(R.string.fee_total)+" · "+financeMoney(row.getLong("totalMinor"),currency),
+                    modifier=Modifier.testTag("finance-preview-pupil-total-${row.getString("studentId")}"))
             }
             if(outcome in setOf("payer_missing","payer_inactive")){
                 val student=row.getString("studentId")

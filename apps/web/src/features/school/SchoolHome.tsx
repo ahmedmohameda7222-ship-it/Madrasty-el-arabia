@@ -1,9 +1,9 @@
 "use client";
 
 import { AsyncRegion } from "@/ui/AsyncSurface";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import {
-  childSummarySchema, schoolDateSchema, teachingViewSchema, timetableTodaySchema, type Locale,
+  childSummarySchema, schoolDateSchema, teachingViewSchema, timetableTodaySchema, homeworkGradingSummary, type Locale, type ChildHomeSummary,
 } from "@madrasty/contracts";
 import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
 import { SchoolRefreshRevision } from "@/ui/PullToRefresh";
@@ -18,25 +18,30 @@ import { Icon } from "@/ui/Icon";
 import { AdminWork } from "./WorkQueues";
 import { collectChildPages } from "./child-list";
 import { minutes, TimetableRead, timetableError, useTimetableRead } from "./timetable/shared";
+import {prioritizeHomeLessons,homeTeachingContext} from "./home-lesson-priority";
+import {HomeGuide} from "./HomeGuide";
+import {ConfirmedAt,formatMoney,formatSchoolDate} from "@/ui/RecordValues";
+import {guardianDueOrder} from "./guardian-home-due-order";
 
 const copy={
   ar:{today:"دروس اليوم",schedule:"افتح الجدول",attendance:"افتح الحضور",assignments:"تكليفاتي الحالية",
-    next:"الحصة التالية",
+    next:"الحصة التالية",currentLesson:"الآن",chooseLesson:"اختر الحصة التي تريد فتحها.",
     noAssignment:"لا توجد تكليفات سارية اليوم.",noLessons:"لا توجد دروس مواعيدها اليوم.",profile:"افتح بيانات الطفل",
     substitute:"مدرس بديل",children:"أبنائي",teacher:"مدرس"},
   de:{today:"Unterricht heute",schedule:"Wochenplan öffnen",attendance:"Anwesenheit öffnen",assignments:"Meine aktuellen Einsätze",
-    next:"Nächste Unterrichtsstunde",
+    next:"Als Nächstes",currentLesson:"Jetzt",chooseLesson:"Wählen Sie die Unterrichtsstunde aus, die Sie öffnen möchten.",
     noAssignment:"Heute gibt es keine laufenden Einsätze.",noLessons:"Für heute sind keine Stunden geplant.",profile:"Kind öffnen",
     substitute:"Vertretung",children:"Kinder",teacher:"Lehrkraft"},
 } as const;
 const myTeaching=teachingViewSchema.array(), myChildren=childSummarySchema.array();
 
-export function SchoolHome({locale,asOf}:{locale:Locale;asOf?:string}){
+export function SchoolHome({locale,asOf,canPost=false}:{locale:Locale;asOf?:string;canPost?:boolean}){
   const {persona}=useAccountScope();
   return <div style={{display:"grid",gap:24,minInlineSize:0}}>
-    <NotificationOnboarding locale={locale}/>
-    {persona==="admin"?<AdminWork locale={locale} initialDay={asOf}/>:
+    {persona!=="admin"&&<NotificationOnboarding locale={locale}/>}
+    {persona==="admin"?<AdminWork locale={locale} initialDay={asOf} canPost={canPost}/>:
       persona==="teacher"?<TeacherHome locale={locale}/>:<GuardianHome locale={locale}/>}
+    <HomeGuide locale={locale}/>
   </div>;
 }
 
@@ -53,7 +58,7 @@ function useHomeRefresh(){
 
 type TeacherAssignment=ReturnType<typeof teachingViewSchema.parse>;
 type TodayProjection=ReturnType<typeof timetableTodaySchema.parse>;
-type TeacherAssignments={rows:TeacherAssignment[];onSchoolDayChange:()=>void};
+type TeacherAssignments={rows:TeacherAssignment[];onSchoolDayChange:()=>void;onCurrentLesson?: (value:boolean|undefined)=>void};
 
 function teacherMayOpenAttendance(row:TeacherAssignment,day?:string){
   return row.kind==="primary"&&!row.revoked
@@ -95,10 +100,12 @@ function TeacherHome({locale}:{locale:Locale}){
     return data;
   },[]);
   const assignments=useTimetableRead(scope.persona==="teacher"?"/me/teaching":null,myTeaching,refresh,load,true);
+  // One authoritative aggregate, never a count inferred from a paginated grade list.
+  const grading=useTimetableRead(scope.persona==="teacher"?"/academics/grading/summary":null,homeworkGradingSummary,refresh,undefined,true);
+  const gradingCurrent=grading.value?.readRevision===refresh&&!grading.pending&&!grading.value?.error&&scope.persona==="teacher";
   const current=assignments.value?.readRevision===refresh&&!assignments.pending&&!assignments.value?.error&&scope.persona==="teacher";
   if(scope.persona!=="teacher")return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
-  return <>
-    <TodayLessons locale={locale} refresh={refresh} teacherAssignments={{rows:current?assignments.value?.data??[]:[],onSchoolDayChange}}/>
+  return <TeacherHomeContent locale={locale} refresh={refresh} teacherAssignments={{rows:current?assignments.value?.data??[]:[],onSchoolDayChange}} grading={grading} gradingCurrent={gradingCurrent}>
     <AsyncRegion shape="directory"><TimetableRead locale={locale} result={assignments} showRefresh>{rows=><section className="teacher-home-section">
       <h2>{text.assignments}</h2>
       {rows.length===0&&current?<AsyncSurface locale={locale} state={{kind:"empty",message:text.noAssignment}}/>:null}
@@ -113,10 +120,31 @@ function TeacherHome({locale}:{locale:Locale}){
       })}</ul>:null}
     </section>}</TimetableRead></AsyncRegion>
     <HomeUpdates locale={locale} refresh={refresh} showReadStates/>
-  </>;
+  </TeacherHomeContent>;
 }
 
 type GuardianHomeChild=ReturnType<typeof childSummarySchema.parse>;
+
+function TeacherHomeContent({locale,refresh,teacherAssignments,grading,gradingCurrent,children}:{locale:Locale;refresh:number;teacherAssignments:TeacherAssignments;grading:ReturnType<typeof useTimetableRead<ReturnType<typeof homeworkGradingSummary.parse>>>;gradingCurrent:boolean;children:React.ReactNode}){
+  const [active,setActive]=useState<boolean|undefined>(undefined);
+  const onCurrentLesson=useCallback((value:boolean|undefined)=>setActive(value),[]);
+  const base=`/${locale}/school`;
+  const tasks=<section key="tasks" className="teacher-home-section teacher-home-tasks" aria-labelledby="teacher-home-corrections-heading">
+    <h2 id="teacher-home-corrections-heading">{locale==="ar"?"مهام التدريس":"Unterrichtsaufgaben"}</h2>
+    <AsyncRegion shape="list"><TimetableRead locale={locale} result={grading} showRefresh>{summary=>{
+      const n=summary.correctionsNeeded,number=new Intl.NumberFormat(locale);
+      return <div className="teacher-task-list" data-teacher-correction-summary>
+        <p><bdi data-teacher-corrections-needed>{number.format(n)}</bdi> {locale==="ar"?(n===1?"تسليم بانتظار التصحيح":"تسليمات تنتظر التصحيح"):n===1?"Abgabe wartet auf Korrektur":"Abgaben warten auf Korrektur"}</p>
+        {n>0&&gradingCurrent&&<SchoolLink className="plain-button teacher-task-primary" href={`${base}/more/grading`}>{locale==="ar"?"صحّح الآن":"Jetzt korrigieren"}</SchoolLink>}
+        {summary.missingTeachingGroups>0&&<><p>{locale==="ar"?"تكليفات تدريس اليوم بلا سجل شرح":"Heutige Einsätze ohne Unterrichtsprotokoll"}: <bdi data-teacher-missing-groups>{number.format(summary.missingTeachingGroups)}</bdi></p>
+          {gradingCurrent&&<SchoolLink className="teacher-home-assignment" href={`${base}/more/timetable`}>{locale==="ar"?"مراجعة جدول التدريس":"Unterrichtsplan ansehen"}<Icon name="chevron"/></SchoolLink>}</>}
+      </div>;
+    }}</TimetableRead></AsyncRegion>
+  </section>;
+  const lessons=<TodayLessons key="lessons" locale={locale} refresh={refresh} teacherAssignments={{...teacherAssignments,onCurrentLesson}}/>;
+  const prioritize=active===false&&gradingCurrent&&(grading.value?.data?.correctionsNeeded??0)>0;
+  return <>{prioritize?[tasks,lessons]:[lessons,tasks]}{children}</>;
+}
 
 function selectGuardianHomeChild(rows:GuardianHomeChild[]|undefined,requested:string|undefined,confirmed:string|undefined,current:boolean){
   if(!rows)return {status:"pending"} as const;
@@ -129,14 +157,33 @@ function selectGuardianHomeChild(rows:GuardianHomeChild[]|undefined,requested:st
   return child?{status:"readOnly",child} as const:{status:"pending"} as const;
 }
 
+const guardianSummaryCopy={
+  ar:{attendance:"الحضور",present:"حاضر",late:"متأخر",absent_unexcused:"غائب دون عذر",absent_excused:"غائب بعذر",not_recorded:"غير مسجل",cancelled:"ملغى",unavailable:"غير متاح",summaryUnavailable:"تعذر التحقق من ملخص الطفل",noHomework:"لا يوجد واجب قادم",noExam:"لا يوجد اختبار قادم",noInvoice:"لا توجد فاتورة مفتوحة ضمن صلاحياتك"},
+  de:{attendance:"Anwesenheit",present:"Anwesend",late:"Verspätet",absent_unexcused:"Unentschuldigt abwesend",absent_excused:"Entschuldigt abwesend",not_recorded:"Nicht erfasst",cancelled:"Ausgefallen",unavailable:"Nicht verfügbar",summaryUnavailable:"Kinderübersicht derzeit nicht verfügbar",noHomework:"Keine kommende Hausaufgabe",noExam:"Keine kommende Prüfung",noInvoice:"Keine sichtbare offene Rechnung"},
+} as const;
+function guardianHomeHints(summary:ChildHomeSummary|undefined,locale:Locale){
+  if(summary?.state!=="ready")return undefined;
+  const t=guardianSummaryCopy[locale];
+  const date=(day:string)=>formatSchoolDate(day,locale);
+  return {
+    attendance:t[summary.attendance.state==="recorded"?summary.attendance.status:summary.attendance.state],
+    homework:summary.homework.state==="upcoming"?<><bdi>{summary.homework.title}</bdi> · <bdi>{date(summary.homework.dueDate)}</bdi></>:t.noHomework,
+    exam:summary.exam.state==="upcoming"?<><bdi>{summary.exam.title}</bdi> · <bdi>{date(summary.exam.date)}{summary.exam.time?` · ${summary.exam.time}`:""}</bdi></>:t.noExam,
+    fee:summary.fee.state==="no_visible_open_invoice"?t.noInvoice:<><bdi>{formatMoney(summary.fee.balanceMinor,summary.fee.currency,locale)}</bdi> · <bdi>{date(summary.fee.dueDate)}</bdi></>,
+  };
+}
+const childNoticeLabels={
+  attendance_unexcused:{ar:"إشعار حضور",de:"Anwesenheitshinweis"},attendance_corrected:{ar:"تحديث الحضور",de:"Anwesenheit aktualisiert"},arrival_confirmed:{ar:"تم تأكيد الوصول",de:"Ankunft bestätigt"},exam_scheduled:{ar:"موعد اختبار",de:"Prüfungstermin"},homework_assigned:{ar:"واجب جديد",de:"Neue Hausaufgabe"},homework_updated:{ar:"تحديث واجب",de:"Hausaufgabe aktualisiert"},result_published:{ar:"نتيجة منشورة",de:"Veröffentlichtes Ergebnis"},result_corrected:{ar:"تحديث نتيجة",de:"Ergebnis aktualisiert"}
+} as const;
 function GuardianHome({locale}:{locale:Locale}){
   const text=copy[locale],base=`/${locale}/school`,actor=useAccountScope();
+  const hintRoot=useId();
   const baseRefresh=useHomeRefresh();
   const [reload,setReload]=useState(0);
   const refresh=baseRefresh+reload;
   const retry=useCallback(()=>setReload(value=>value+1),[]);
   const {ready,childId,rememberChild}=useGuardianSelection();
-  const children=useTimetableRead(actor.persona==="guardian"?"/me/children?limit=100":null,myChildren,refresh,collectChildPages,true);
+  const children=useTimetableRead(actor.persona==="guardian"?"/me/children?limit=100&home=1":null,myChildren,refresh,collectChildPages,true);
   const rows=children.value?.data;
   const error=children.value?.error;
   const denied=actor.persona!=="guardian"||error instanceof ApiResponseError&&[401,403,404].includes(error.status);
@@ -155,24 +202,49 @@ function GuardianHome({locale}:{locale:Locale}){
   function choose(id:string){
     if(current&&rows?.some(child=>child.id===id))rememberChild(id);
   }
+  const countDetail=(item:typeof rows extends (infer R)[]|undefined?R:never)=>{
+    const count=current&&item.homeSummary?.state==="ready"?item.homeSummary.visibleItemCount:undefined;
+    return typeof count==="number"? (locale==="ar"?"واجبات واختبارات قادمة وفواتير مفتوحة: ":"Kommende Aufgaben, Prüfungen und offene Rechnungen: ")+new Intl.NumberFormat(locale).format(count):undefined;
+  };
+  const childChoices=(rows??[]).map(item=>({...item,detail:countDetail(item)}));
   function visibleSelected(){
     if(shown.status==="refused")return <section className="guardian-home-recovery">
       <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>
-      {current&&rows?.length?<GuardianChildMenu locale={locale} choices={rows??[]} onSelect={choose}/>:null}
+      {current&&rows?.length?<GuardianChildMenu locale={locale} choices={childChoices} onSelect={choose}/>:null}
     </section>;
     if(shown.status==="empty")return <AsyncSurface locale={locale} state={{kind:"empty"}}/>;
     if(shown.status!=="ready"&&shown.status!=="readOnly")return null;
     const child=shown.child;
     const readOnly=shown.status==="readOnly";
     const classroom=child.currentClass&&(locale==="ar"?child.currentClass.nameAr:child.currentClass.nameDe);
+    const summary=readOnly?undefined:child.homeSummary;
+    const hints=guardianHomeHints(summary,locale),t=guardianSummaryCopy[locale];
+    const dueOrder=guardianDueOrder(summary);
     return <>
       <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
-        titleContent={<GuardianChildMenu locale={locale} choices={rows??[]} selected={child} onSelect={choose} enabled={!readOnly}/>}
+        titleContent={<GuardianChildMenu locale={locale} choices={childChoices} selected={child} onSelect={choose} enabled={!readOnly}/>}
         action={{href:`${base}/children?child=${encodeURIComponent(child.id)}`,label:text.profile,disabled:readOnly}}/>
-      <HomeUpdates locale={locale} refresh={refresh} readOnly={readOnly} showReadStates/>
+      <section className="guardian-home-day auth-card" data-guardian-home-actions data-home-summary>
+        <h2>{locale==="ar"?"إجراءات سريعة":"Schnellzugriff"}</h2>
+        <div aria-live="polite">
+          {summary?.state==="ready"&&hints?<><p data-home-summary-part="attendance">{t.attendance} · <bdi>{formatSchoolDate(summary.schoolDate,locale)}</bdi>: <strong>{hints.attendance}</strong></p><ConfirmedAt locale={locale} value={summary.checkedAt}/></>:<p role="status">{t.summaryUnavailable}</p>}
+        </div>
+        <ul className="group-list">{[...([
+          [locale==="ar"?"تبرير الغياب":"Abwesenheit entschuldigen",`${base}/children/${child.id}/excuse?returnChild=${child.id}&from=home`,"file",undefined],
+          [locale==="ar"?"الواجبات":"Hausaufgaben",`${base}/more/homework?returnChild=${child.id}&child=${child.id}&from=home`,"file","homework"],
+          [locale==="ar"?"الاختبارات":"Prüfungen",`${base}/more/exams?returnChild=${child.id}&child=${child.id}&from=home`,"calendar","exam"],
+          [locale==="ar"?"الرسوم والمدفوعات":"Finanzen",`${base}/more/finance-reports?returnChild=${child.id}&student=${child.id}&from=home`,"receipt","fee"],
+        ] as const)].sort((a,b)=>(a[3]===undefined?3:dueOrder.indexOf(a[3]))-(b[3]===undefined?3:dueOrder.indexOf(b[3]))).map(([label,href,icon,part])=>{
+          const hint=part?hints?.[part]:undefined,hintId=`${hintRoot}-${part}`;
+          const content=<><Icon name={icon as "file"|"calendar"|"receipt"}/><span className="family-row-label"><span>{label}</span>{hint&&<small data-home-summary-part={part} id={hintId}>{hint}</small>}</span>{!readOnly&&<Icon name="chevron"/>}</>;
+          return <li key={href}>{readOnly?<span className="group-row" aria-disabled="true">{content}</span>:<SchoolLink href={href} className="group-row" aria-label={label} aria-describedby={hint?hintId:undefined}>{content}</SchoolLink>}</li>;
+        })}</ul>
+        <div className="guardian-home-secondary-summary">{summary?.state==="ready"&&typeof summary.visibleItemCount==="number"&&<p data-home-summary-part="count">{summary.visibleItemCount===0?(locale==="ar"?"لا توجد مهام مطلوبة حاليًا":"Derzeit keine Aufgaben erforderlich"):countDetail(child)}</p>}{summary?.state==="ready"&&summary.recentChildNotice&&<p data-home-summary-part="notice">{locale==="ar"?"إشعار حديث لهذا الطفل":"Aktueller Hinweis zu diesem Kind"}: <strong>{childNoticeLabels[summary.recentChildNotice.template][locale]}</strong></p>}</div>
+      </section>
       <section aria-label={`${text.today} · ${child.displayName}`}>
         <TodayLessons key={child.id} locale={locale} refresh={refresh} child={child.id} guardianFresh={!readOnly} guardianOnSchoolDayChange={retry}/>
       </section>
+      <HomeUpdates locale={locale} refresh={refresh} readOnly={readOnly} showReadStates/>
     </>;
   }
   const content=visibleSelected();
@@ -219,23 +291,41 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
     onSchoolDayChange();
   },[onSchoolDayChange,guardianFresh,zone,clock,verifiedDay,scope.accountId,scope.sessionId,scope.persona]);
   const current=guardianFresh&&!invalidActor&&result.value?.readRevision===refresh&&!result.pending&&!result.value?.error;
+  const onCurrentLesson=teacherAssignments?.onCurrentLesson;
+  useEffect(()=>{
+    const today=result.value?.data;
+    onCurrentLesson?.(current&&today?.date&&clock?.day===today.date&&clock.timezone===today.timezone?today.slots.some(row=>row.teaching&&row.start<=clock.minutes&&clock.minutes<row.end):undefined);
+  },[onCurrentLesson,current,result.value?.data,clock]);
   if(invalidActor)return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
   return <AsyncRegion shape="calendar"><TimetableRead locale={locale} result={result} showRefresh={teacher||!!child}>{week=>{
     const day=week.date;
-    if(!day||!week.timezone)return <p>{locale==="ar"?"هيظهر الجدول بعد ما إدارة المدرسة تكمّل الإعدادات.":"Der Stundenplan erscheint nach der Schuleinrichtung."}</p>;
+    if(!day||!week.timezone)return <p>{locale==="ar"?"سيظهر الجدول بعد أن تكمل إدارة المدرسة الإعدادات.":"Der Stundenplan erscheint nach der Schuleinrichtung."}</p>;
     const lessons=week.slots.filter((row)=>row.date===day&&row.teaching).sort((a,b)=>a.start-b.start);
-    const next=teacher&&clock&&clock.timezone===week.timezone&&clock.day===day?lessons.find(row=>row.start>=clock.minutes):undefined;
-    const attendanceRoute=next&&teacherAssignments?.rows.some(row=>row.classId===next.classId&&teacherMayOpenAttendance(row,day));
+    const activeLessonChoice=teacher&&clock&&clock.timezone===week.timezone&&clock.day===day?prioritizeHomeLessons(lessons,clock.minutes):undefined;
+    const next=activeLessonChoice?.lessons.length===1?activeLessonChoice.lessons[0]:undefined;
+    const mayOpenAttendance=(classId:string)=>teacherAssignments?.rows.some(row=>row.classId===classId&&teacherMayOpenAttendance(row,day))===true;
+    const attendanceRoute=next&&mayOpenAttendance(next.classId);
+    const followUp=(row:typeof lessons[number])=>{
+      if(!current||activeLessonChoice?.kind!=="current"||!activeLessonChoice.lessons.some(lesson=>lesson.id===row.id))return undefined;
+      const target=homeTeachingContext(row,teacherAssignments?.rows??[],day);
+      if(!target)return undefined;
+      const query=new URLSearchParams({offering:target.offeringId,class:target.classId,assignment:target.assignmentId,date:target.date,from:"home"});
+      return `/${locale}/school/more/academics?${query}`;
+    };
+    const followUpLabel=locale==="ar"?"متابعة إنهاء الحصة":"Unterricht nachbereiten";
     const schoolDate=new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
     const scheduleHref=`/${locale}/school/more/timetable${suffix}`;
     return <>
-      {next?<RoleHero persona="teacher" title={text.next}
-        detail={`⁦${minutes(next.start)}⁩ · ${locale==="ar"?next.classNameAr:next.classNameDe} · ${locale==="ar"?next.subjectNameAr:next.subjectNameDe}`}
+      {next?<RoleHero persona="teacher" title={activeLessonChoice?.kind==="current"?text.currentLesson:text.next}
+        detail={`⁦${minutes(next.start)} – ${minutes(next.end)}⁩ · ${locale==="ar"?next.classNameAr:next.classNameDe} · ${locale==="ar"?next.subjectNameAr:next.subjectNameDe}`}
         action={attendanceRoute?{href:`/${locale}/school/attendance?class=${next.classId}&date=${day}`,label:text.attendance,disabled:!current}
           :{href:scheduleHref,label:text.schedule,disabled:!current}}/>:null}
+      {next&&followUp(next)&&<SchoolLink className="plain-button native-button" href={followUp(next)!} data-home-lesson-follow-up={next.id}>{followUpLabel}</SchoolLink>}
       <section className={child?"auth-card guardian-home-day":"teacher-home-section"}>
         <h2>{text.today}</h2>
+        {activeLessonChoice&&activeLessonChoice.lessons.length>1&&<p role="status">{text.chooseLesson}</p>}
         {teacher||child?<time className="home-lesson-date" dateTime={day}>{schoolDate}</time>:null}
+        {teacher&&lessons.length>0&&current&&clock?.day===day&&clock.timezone===week.timezone&&<p data-teacher-lesson-count={lessons.length}>{locale==="ar"?"الحصص المجدولة":"Geplante Unterrichtsstunden"}: <bdi>{new Intl.NumberFormat(locale).format(lessons.length)}</bdi></p>}
         {lessons.length?<ul className="group-list">{lessons.map(row=>{
           if(child)return <li className="timetable-session" key={row.id}>
             <bdi dir="ltr">{minutes(row.start)} – {minutes(row.end)}</bdi>
@@ -243,14 +333,26 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
             <small><bdi>{[row.teacherName,locale==="ar"?row.roomNameAr:row.roomNameDe].filter(Boolean).join(" · ")}</bdi></small>
             {row.substitute&&<small>{text.substitute}</small>}
           </li>;
-          return <li className="teacher-home-lesson" key={row.id}>
-            <bdi dir="ltr" className="confirmed-number">{minutes(row.start)} – {minutes(row.end)}</bdi>
+          const selected=activeLessonChoice?.lessons.some(lesson=>lesson.id===row.id);
+          const knownClock=current&&clock?.day===day&&clock.timezone===week.timezone?clock:undefined;
+          // Ending a time window is not evidence that the lesson was documented,
+          // attendance approved, or assignments completed.
+          const phase=selected&&knownClock?activeLessonChoice?.kind==="current"?text.currentLesson:text.next:
+            knownClock&&row.end<=knownClock.minutes?(locale==="ar"?"انتهى الوقت المحدد":"Zeitfenster beendet"):
+            knownClock&&row.start>knownClock.minutes?(locale==="ar"?"لاحقًا اليوم":"Später heute"):undefined;
+
+          const content=<><span className="teacher-home-lesson-text"><bdi dir="ltr" className="confirmed-number">{minutes(row.start)} – {minutes(row.end)}</bdi>
             <span><bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
               <small><bdi>{[locale==="ar"?row.classNameAr:row.classNameDe,locale==="ar"?row.roomNameAr:row.roomNameDe,row.roomCode].filter(Boolean).join(" · ")}</bdi></small>
+              {phase&&<small data-home-lesson-phase>{phase}</small>}
               {row.substitute?<small>{text.substitute}</small>:null}
-            </span>
+            </span></span>{current&&<Icon name="chevron"/>}</>;
+          return <li key={row.id}>
+            {current?<SchoolLink className="teacher-home-lesson group-row" href={mayOpenAttendance(row.classId)?`/${locale}/school/attendance?class=${row.classId}&date=${day}`:scheduleHref}>{content}</SchoolLink>
+              :<div className="teacher-home-lesson" aria-disabled="true">{content}</div>}
+            {!next&&followUp(row)&&<SchoolLink className="plain-button native-button" href={followUp(row)!} data-home-lesson-follow-up={row.id}>{followUpLabel}</SchoolLink>}
           </li>;
-        })}</ul>:current?<AsyncSurface locale={locale} state={{kind:"empty",message:text.noLessons}}/>:null}
+        })}</ul>:current?(teacher?<p role="status">{text.noLessons}</p>:<AsyncSurface locale={locale} state={{kind:"empty",message:text.noLessons}}/>):null}
         {current?<SchoolLink className="plain-button" href={scheduleHref}>{text.schedule}</SchoolLink>
           :<span className="plain-button" aria-disabled="true">{text.schedule}</span>}
       </section></>;

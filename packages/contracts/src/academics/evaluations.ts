@@ -25,7 +25,7 @@ export const evaluationEntry=draft.extend({
 });
 export const evaluationListQuery=pageQuerySchema.extend({offeringId:id.optional(),classId:id.optional(),childId:id.optional()});
 export const assessmentRosterQuery=pageQuerySchema.extend({offeringId:id,date:schoolDateSchema,cursor:id.optional()});
-export const assessmentPupil=z.object({studentId:id,enrollmentId:id,studentName:z.string(),studentNumber:z.string()});
+export const assessmentPupil=z.object({studentId:id,enrollmentId:id,studentName:z.string(),studentNumber:z.string(),officialNumber:z.string().max(80).nullable().optional()});
 export const evaluationPublication=publishedContent.extend({id,revision:revisionSchema,publishedAt:z.iso.datetime(),actorName:z.string().nullable(),reason:z.string().nullable()});
 export const evaluationPublicationReceipt=z.object({publicationId:id,revision:revisionSchema,publishedAt:z.iso.datetime()});
 export type EvaluationEntry=z.infer<typeof evaluationEntry>;

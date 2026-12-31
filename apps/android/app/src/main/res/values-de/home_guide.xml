@@ -1,0 +1,6 @@
+<resources>
+    <string name="home_guide_title">Erste Schritte</string><string name="home_guide_show">Erste Schritte anzeigen</string><string name="home_guide_hide">Anleitung ausblenden</string>
+    <string name="home_guide_admin_1">Beginnen Sie mit Schule, Schuljahr und Klassen in den für Sie freigegebenen Verwaltungsbereichen.</string><string name="home_guide_admin_2">Erfassen Sie Team, Kinder und Familien; prüfen Sie Gebühren, sofern Sie berechtigt sind.</string><string name="home_guide_admin_3">Verfolgen Sie offene Aufgaben auf der Startseite.</string>
+    <string name="home_guide_teacher_1">Prüfen Sie auf der Startseite Ihre Klassen und die laufende oder nächste Stunde.</string><string name="home_guide_teacher_2">Öffnen Sie die Anwesenheit Ihrer Klasse und bearbeiten Sie Hausaufgaben und Beurteilungen im Unterrichtsbereich.</string><string name="home_guide_teacher_3">Sie sehen nur freigegebene Klassen und Aufgaben.</string>
+    <string name="home_guide_guardian_1">Wählen Sie das Kind aus, das Sie auf der Startseite begleiten möchten.</string><string name="home_guide_guardian_2">Verwenden Sie den Schnellzugriff für Abwesenheit, Hausaufgaben, Prüfungen und Gebühren.</string><string name="home_guide_guardian_3">Unter Nachrichten können Sie mit der Schule Kontakt aufnehmen.</string>
+</resources>

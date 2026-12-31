@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -55,7 +56,6 @@ import de.madrasty.app.academics.academicRead
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
 import de.madrasty.app.ui.SchoolSubmit
-import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
@@ -80,7 +80,7 @@ private fun nativeSimpleReceiptMatches(receipt:JSONObject,proof:NativePaymentPro
     val amount=intent.getLong("amountMinor")
     val allocations=receipt.optJSONArray("allocations")?:return false
     val active=(0 until allocations.length()).mapNotNull(allocations::optJSONObject).filter{it.isNull("reversedAt")}
-    return receipt.optString("scope")=="staff"&&receipt.optString("id")==proof.posted.optString("id")&&
+    return receipt.optString("scope")=="staff"&&receipt.optBoolean("canPost")&&receipt.optString("id")==proof.posted.optString("id")&&
         receipt.optString("receiptNumber")==proof.posted.optString("receiptNumber")&&receipt.optInt("revision")==proof.posted.optInt("revision")&&
         receipt.optString("state")=="allocated"&&receipt.optLong("remainderMinor",-1)==0L&&
         receipt.optString("externalReceiptRef")==intent.getString("externalReceiptRef")&&receipt.optString("method")==intent.getString("method")&&
@@ -101,12 +101,22 @@ internal fun RecordPayment(
     var dirty by remember(invoiceId) { mutableStateOf(false) }
     var discard by remember(invoiceId) { mutableStateOf<(() -> Unit)?>(null) }
     var paymentRefresh by remember(actor,invoiceId){mutableIntStateOf(0)}
+    val context=LocalContext.current
+    val recoveryStore=remember(actor){receiptRecoveryStore(context)}
+    val recoveryScopes=remember(actor,invoiceId){recoveryScopes(actor,invoiceId)}
+    val recoveryLookup=remember(actor,invoiceId){runCatching{recoveryStore.pending(recoveryScopes)}}
     ActiveTask(preventBack=pending)
     fun requestExit(action: () -> Unit) {
         if(pending)return
         if(dirty)discard=action else action()
     }
     FinancePage(R.string.receipt_record,{requestExit(close)},backEnabled=!pending){
+        if(recoveryLookup.isFailure){
+            Text(stringResource(R.string.receipt_recovery_review),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+            TextButton(enabled=!pending,onClick={requestExit(openQueue)}){Text(stringResource(R.string.finance_payment_history))}
+        }else if(recoveryLookup.getOrNull()!=null){
+            ReceiptRecoveryPanel(model,recoveryStore,checkNotNull(recoveryLookup.getOrNull()),{model.session?.actor==actor},pending,{pending=it},openReceipt,{requestExit(openQueue)})
+        }else{
         if(invoiceId == null) TextButton(enabled = !pending, onClick = { requestExit(openQueue) }) { Text(stringResource(R.string.receipt_queue)) }
         var advanced by remember(invoiceId) { mutableStateOf(false) }
         val options=scheduleRead("/finance/receipt-options",paymentRefresh,{path->NativeSelectedPayment(model.financeObject(path),paymentRefresh)},
@@ -114,7 +124,7 @@ internal fun RecordPayment(
         val setupReady=(options as? AsyncState.Ready)?.content?.version==paymentRefresh
         AsyncSurface(options,SkeletonShape.Settings){settings->
             if(invoiceId==null)PaymentForm(model,settings.snapshot,null,openReceipt,pending,{pending=it},{dirty=it},
-                paymentCurrent=setupReady,accountCurrent={model.session?.actor==actor})
+                paymentCurrent=setupReady,accountCurrent={model.session?.actor==actor},recoveryStore=recoveryStore,recoveryScopes=recoveryScopes)
             else{
                 val invoice=scheduleRead("/finance/invoices/${Uri.encode(invoiceId)}",paymentRefresh,{
                     NativeSelectedPayment(model.financeObject(it),paymentRefresh)
@@ -124,16 +134,17 @@ internal fun RecordPayment(
                     if(selected.optString("id")!=invoiceId)AsyncSurface<JSONObject>(AsyncState.Error({paymentRefresh++}),SkeletonShape.Detail){}
                     else if(advanced)key(invoiceId){
                         val paymentCurrent=setupReady&&(invoice as? AsyncState.Ready)?.content?.version==paymentRefresh&&model.session?.actor==actor
-                        PaymentForm(model,settings.snapshot,selected,openReceipt,pending,{pending=it},{dirty=it},paymentCurrent,{model.session?.actor==actor})
+                        PaymentForm(model,settings.snapshot,selected,openReceipt,pending,{pending=it},{dirty=it},paymentCurrent,{model.session?.actor==actor},recoveryStore,recoveryScopes)
                     }
                     else key(invoiceId){
                         val paymentCurrent=setupReady&&(invoice as? AsyncState.Ready)?.content?.version==paymentRefresh&&model.session?.actor==actor
                         SimpleInvoicePayment(model,settings.snapshot,selected,openReceipt,pending,{pending=it},{dirty=it},
                             paymentCurrent=paymentCurrent,accountCurrent={model.session?.actor==actor},reload={paymentRefresh++},
-                            openAdvanced={requestExit{advanced=true}})
+                            openAdvanced={requestExit{advanced=true}},recoveryStore=recoveryStore,recoveryScopes=recoveryScopes)
                     }
                 }
             }
+        }
         }
     }
 
@@ -141,7 +152,7 @@ internal fun RecordPayment(
         // The separate Android dialog window must not override app language.
         val prompt=stringResource(R.string.publish_unsaved_changes)
         val confirm=stringResource(R.string.publish_discard_changes)
-        val cancel=stringResource(R.string.cancel)
+        val cancel=stringResource(R.string.publish_keep_editing)
         val safeFocus=remember{FocusRequester()}
         LaunchedEffect(safeFocus){withFrameNanos{};runCatching{safeFocus.requestFocus()}}
         AlertDialog(
@@ -161,8 +172,38 @@ internal fun RecordPayment(
 
 
 @Composable
+private fun ReceiptRecoveryPanel(model:IdentityViewModel,store:DurableReceiptRecovery,ticket:ReceiptRecoveryTicket,
+    accountCurrent:()->Boolean,pending:Boolean,onPending:(Boolean)->Unit,openReceipt:(String)->Unit,openHistory:()->Unit){
+    var result by remember(ticket){mutableStateOf<RecoveryOriginal?>(null)}
+    var checked by remember(ticket){mutableStateOf(false)}
+    suspend fun verify(){
+        if(!accountCurrent())return
+        onPending(true)
+        try{
+            store.requireCurrent(ticket)
+            val original=model.recoverReceipt(ticket,accountCurrent)
+            if(accountCurrent()&&store.clear(ticket))result=original
+        }catch(error:CancellationException){throw error}
+        catch(_:Exception){/* Unknown or denied result remains locked for history review. */}
+        finally{if(accountCurrent()){checked=true;onPending(false)}}
+    }
+    LaunchedEffect(ticket){verify()}
+    val recovered=result
+    if(recovered!=null){
+        Text(stringResource(R.string.receipt_recovery_confirmed),Modifier.semantics{heading();liveRegion=LiveRegionMode.Polite})
+        Text(isolate(recovered.number)+" · "+stringResource(receiptStateLabel(recovered.state)))
+        TextButton(onClick={if(accountCurrent())openReceipt(recovered.id)}){Text(stringResource(R.string.receipt_open))}
+    }else{
+        Text(stringResource(if(checked)R.string.receipt_recovery_review else R.string.receipt_recovery_checking),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        if(checked)Submit(!pending,R.string.receipt_proof_retry,success=null,onPendingChange=onPending){verify()}
+        TextButton(enabled=!pending,onClick={if(accountCurrent())openHistory()}){Text(stringResource(R.string.finance_payment_history))}
+    }
+}
+
+@Composable
 private fun SimpleInvoicePayment(model:IdentityViewModel,setup:JSONObject,initial:JSONObject,openReceipt:(String)->Unit,pending:Boolean,
-    onPending:(Boolean)->Unit,onDirty:(Boolean)->Unit,paymentCurrent:Boolean,accountCurrent:()->Boolean,reload:()->Unit,openAdvanced:()->Unit){
+    onPending:(Boolean)->Unit,onDirty:(Boolean)->Unit,paymentCurrent:Boolean,accountCurrent:()->Boolean,reload:()->Unit,openAdvanced:()->Unit,
+    recoveryStore:DurableReceiptRecovery,recoveryScopes:List<ReceiptRecoveryScope>){
     val currency=initial.getString("currency")
     val today=setup.getString("schoolDate")
     val outstanding=initial.getLong("balanceMinor")
@@ -171,7 +212,7 @@ private fun SimpleInvoicePayment(model:IdentityViewModel,setup:JSONObject,initia
     val activeRead by rememberUpdatedState(paymentCurrent)
     val initialMethod=if(setup.getBoolean("cashEnabled"))"cash" else "bank"
     val initialAmount=financePlainAmount(outstanding,currency)
-    val attempts=remember(invoiceId){mutableMapOf<String,Pair<String,String>>()}
+    val attempt=remember(recoveryStore,recoveryScopes){MountedReceiptAttempt(recoveryStore,recoveryScopes.single{it.mode==ReceiptRecoveryMode.Simple},recoveryScopes)}
     var baseline by remember(invoiceId){mutableIntStateOf(activeRevision)}
     var method by remember{mutableStateOf(initialMethod)}
     var date by remember{mutableStateOf(today)}
@@ -198,6 +239,7 @@ private fun SimpleInvoicePayment(model:IdentityViewModel,setup:JSONObject,initia
             if(!nativeSimpleReceiptMatches(receipt,proof)){
                 pendingProof=null;freezeAttempt=null;ambiguous=true;message=R.string.receipt_proof_mismatch;return
             }
+            check(attempt.confirmed())
             pendingProof=null;freezeAttempt=null;message=null;result=proof.posted
         }catch(cancelled:CancellationException){throw cancelled}
         catch(_:Exception){if(accountCurrent()){pendingProof=proof;freezeAttempt=null;message=R.string.receipt_proof_retry_info}}
@@ -268,7 +310,7 @@ private fun SimpleInvoicePayment(model:IdentityViewModel,setup:JSONObject,initia
                     invoiceId,initial.getInt("revision"),outstanding)
                 onPending(true);message=null
                 try{
-                    val posted=model.schoolCommand(attempts,"/finance/receipts","POST",claim.input)
+                    val posted=model.postRecoverableReceipt(attempt,claim.input,accountCurrent)
                     if(accountCurrent()){
                         if(!nativeSimplePostingMatches(posted,claim)){
                             freezeAttempt=null;ambiguous=true;message=R.string.receipt_proof_mismatch
@@ -282,7 +324,8 @@ private fun SimpleInvoicePayment(model:IdentityViewModel,setup:JSONObject,initia
                 catch(error:HttpFailure){
                     if(accountCurrent()){
                         if(error.status>=500||error.status in setOf(408,429)){freezeAttempt=claim;message=R.string.receipt_uncertain_info}
-                        else{freezeAttempt=null;reloadRequired=error.status==409;message=if(reloadRequired)R.string.conflict else R.string.fee_save_failed}
+                        else if(attempt.definiteRejection(error.status,error.code)){freezeAttempt=null;reloadRequired=error.status==409;message=if(reloadRequired)R.string.conflict else R.string.fee_save_failed}
+                        else{freezeAttempt=null;ambiguous=true;message=R.string.receipt_recovery_review}
                     }
                 }catch(_:Exception){if(accountCurrent()){freezeAttempt=claim;message=R.string.receipt_uncertain_info}}
                 finally{onPending(false)}
@@ -319,7 +362,7 @@ private fun nativeAdvancedProofMatches(receipt:JSONObject,proof:NativeAdvancedPa
     val posted=proof.posted
     val intent=proof.review.intent
     val amount=intent.getLong("amountMinor")
-    if(receipt.optString("scope")!="staff"||receipt.optString("id")!=posted.getString("id")||
+    if(receipt.optString("scope")!="staff"||!receipt.optBoolean("canPost")||receipt.optString("id")!=posted.getString("id")||
         receipt.optString("receiptNumber")!=posted.getString("receiptNumber")||receipt.optInt("revision")!=posted.getInt("revision")||
         receipt.optString("state")!=posted.getString("state")||receipt.optLong("remainderMinor",-1)!=posted.getLong("remainderMinor")||
         receipt.optString("externalReceiptRef")!=intent.getString("externalReceiptRef")||receipt.optString("method")!=intent.getString("method")||
@@ -335,12 +378,13 @@ private fun nativeAdvancedProofMatches(receipt:JSONObject,proof:NativeAdvancedPa
 
 @Composable
 private fun PaymentForm(model:IdentityViewModel,setup:JSONObject,initial:JSONObject?,openReceipt:(String)->Unit,pending:Boolean,
-    onPending:(Boolean)->Unit,onDirty:(Boolean)->Unit,paymentCurrent:Boolean,accountCurrent:()->Boolean){
+    onPending:(Boolean)->Unit,onDirty:(Boolean)->Unit,paymentCurrent:Boolean,accountCurrent:()->Boolean,
+    recoveryStore:DurableReceiptRecovery,recoveryScopes:List<ReceiptRecoveryScope>){
     val currency=setup.getString("currency")
     val initialCurrency=remember{currency}
     val activeRead by rememberUpdatedState(paymentCurrent&&currency==initialCurrency)
     val today=setup.getString("schoolDate")
-    val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
+    val attempt=remember(recoveryStore,recoveryScopes){MountedReceiptAttempt(recoveryStore,recoveryScopes.single{it.mode==ReceiptRecoveryMode.Advanced},recoveryScopes)}
     val initialMethod=if(setup.getBoolean("cashEnabled"))"cash" else "bank"
     val initialAmount=initial?.takeIf{it.optString("currency")==currency&&it.optString("state")!="cancelled"}
         ?.getLong("balanceMinor")?.takeIf{it>0L}?.let{financePlainAmount(it,currency)}?:""
@@ -394,6 +438,7 @@ private fun PaymentForm(model:IdentityViewModel,setup:JSONObject,initial:JSONObj
             if(!nativeAdvancedProofMatches(actual,proof)){
                 proofPending=null;frozenReview=null;uncertain=true;nativePaymentError=R.string.receipt_proof_mismatch
             }else{
+                check(attempt.confirmed())
                 proofPending=null;frozenReview=null;nativePaymentError=null;reviewed=null;result=proof.posted
             }
         }catch(error:CancellationException){throw error}
@@ -443,7 +488,7 @@ private fun PaymentForm(model:IdentityViewModel,setup:JSONObject,initial:JSONObj
             if(!accountCurrent()||!activeRead)return@Submit
             onPending(true);nativePaymentError=null
             try{
-                val posted=model.schoolCommand(attempts,"/finance/receipts","POST",review.intent)
+                val posted=model.postRecoverableReceipt(attempt,review.intent,accountCurrent)
                 if(!accountCurrent())return@Submit
                 if(!nativeAdvancedPostingMatches(posted,review)){
                     frozenReview=null;uncertain=true;nativePaymentError=R.string.receipt_proof_mismatch
@@ -455,10 +500,11 @@ private fun PaymentForm(model:IdentityViewModel,setup:JSONObject,initial:JSONObj
             catch(error:HttpFailure){
                 if(accountCurrent()){
                     if(error.status>=500||error.status in setOf(408,429)){frozenReview=review;nativePaymentError=R.string.receipt_uncertain_info}
-                    else{
+                    else if(attempt.definiteRejection(error.status,error.code)){
+                        frozenReview=null
                         if(error.status==409){reviewed=null;needsRefresh=true;nativePaymentError=R.string.conflict}
                         else nativePaymentError=R.string.fee_save_failed
-                    }
+                    }else{frozenReview=null;uncertain=true;nativePaymentError=R.string.receipt_recovery_review}
                 }
             }catch(_:Exception){if(accountCurrent()){frozenReview=review;nativePaymentError=R.string.receipt_uncertain_info}}
             finally{onPending(false)}

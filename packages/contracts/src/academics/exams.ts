@@ -31,7 +31,7 @@ export const examEntry=examDraft.extend({
 });
 export const examRosterQuery=pageQuerySchema.extend({cursor:id.optional()});
 export const examRosterRow=z.object({
-  studentId:id,studentName:z.string(),studentNumber:z.string(),enrollmentId:id,
+  studentId:id,studentName:z.string(),studentNumber:z.string(),officialNumber:z.string().max(80).nullable().optional(),enrollmentId:id,
   resultId:id.nullable(),revision:revisionSchema,score,feedback:z.string().nullable(),
   publishedId:id.nullable(),publishedRevision:revisionSchema.nullable(),publishedScore:score,publishedMaxScore:maximum.nullable(),
   canMark:z.boolean(),canCorrect:z.boolean(),eligible:z.boolean(),readyToPublish:z.boolean(),

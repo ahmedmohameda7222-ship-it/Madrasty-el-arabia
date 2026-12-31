@@ -48,12 +48,13 @@ import java.time.Instant
 import java.time.YearMonth
 import java.util.UUID
 
+internal typealias StopRequestLocalExit=(leave:()->Unit)->Unit
 internal typealias StopRequestExternalExit=(proceed:()->Unit,cancel:()->Unit)->Unit
-private data class PendingStopRequestExit(val proceed:()->Unit,val cancel:()->Unit)
+private data class PendingStopRequestExit(val leave:()->Unit,val proceed:()->Unit,val cancel:()->Unit)
 
 @Composable
 internal fun StopRequest(model:IdentityViewModel,student:String?,open:(String)->Unit,updated:()->Unit,close:()->Unit,
-    registerExit:((()->Unit)?)->Unit,reportBusy:(Boolean)->Unit,registerExternalExit:(StopRequestExternalExit?)->Unit){
+    registerExit:(StopRequestLocalExit?)->Unit,reportBusy:(Boolean)->Unit,registerExternalExit:(StopRequestExternalExit?)->Unit){
     val actor=model.session?.actor
     val version=model.attendanceNetworkRevision
     var loadedVersion by remember(actor){mutableStateOf<Int?>(null)}
@@ -90,7 +91,7 @@ internal fun StopRequest(model:IdentityViewModel,student:String?,open:(String)->
 
 @Composable
 private fun RequestForm(model:IdentityViewModel,initial:String?,todayMonth:String,optionsCurrent:Boolean,version:Int,open:(String)->Unit,
-    updated:()->Unit,close:()->Unit,registerExit:((()->Unit)?)->Unit,reportBusy:(Boolean)->Unit,
+    updated:()->Unit,close:()->Unit,registerExit:(StopRequestLocalExit?)->Unit,reportBusy:(Boolean)->Unit,
     registerExternalExit:(StopRequestExternalExit?)->Unit){
     val actor=model.session?.actor
     val scope=rememberCoroutineScope()
@@ -109,16 +110,16 @@ private fun RequestForm(model:IdentityViewModel,initial:String?,todayMonth:Strin
     val issueFocus=remember(actor){FocusRequester()}
     val windowFocused=LocalWindowInfo.current.isWindowFocused
     var restorePicker by remember(actor){mutableStateOf(false)}
-    val exitHandler=rememberUpdatedState<StopRequestExternalExit>({proceed,cancel->
+    val exitHandler=rememberUpdatedState<(leave:()->Unit,proceed:()->Unit,cancel:()->Unit)->Unit>({leave,proceed,cancel->
         if(busy)cancel()
         else if(saved==null&&student!=baseline){
             externalExit?.cancel?.invoke()
-            externalExit=PendingStopRequestExit(proceed,cancel);confirmDiscard=true
-        }else{close();proceed()}
+            externalExit=PendingStopRequestExit(leave,proceed,cancel);confirmDiscard=true
+        }else{leave();proceed()}
     })
     DisposableEffect(actor,initial){
-        registerExit{exitHandler.value({},{})}
-        registerExternalExit{proceed,cancel->exitHandler.value(proceed,cancel)}
+        registerExit{leave->exitHandler.value(leave,{},{})}
+        registerExternalExit{proceed,cancel->exitHandler.value(close,proceed,cancel)}
         onDispose{
             externalExit?.cancel?.invoke()
             registerExit(null);registerExternalExit(null)
@@ -203,19 +204,23 @@ private fun RequestForm(model:IdentityViewModel,initial:String?,todayMonth:Strin
             }
         })
     if(confirmDiscard){
+        // Resolve labels from the owning interface before opening the dialog window.
+        val discardTitle=stringResource(R.string.publish_unsaved_changes)
+        val keepLabel=stringResource(R.string.publish_keep_editing)
+        val discardLabel=stringResource(R.string.publish_discard_changes)
         fun keep(){
             confirmDiscard=false
             val exit=externalExit;externalExit=null;exit?.cancel?.invoke();restorePicker=true
         }
-        AlertDialog(onDismissRequest=::keep,title={Text(stringResource(R.string.publish_unsaved_changes))},
+        AlertDialog(onDismissRequest=::keep,title={Text(discardTitle)},
             dismissButton={
                 val modalFocused=LocalWindowInfo.current.isWindowFocused
                 LaunchedEffect(modalFocused){if(modalFocused){withFrameNanos{};stopKeepFocus.requestFocus()}}
-                TextButton(onClick=::keep,modifier=Modifier.focusRequester(stopKeepFocus)){Text(stringResource(R.string.publish_keep_editing))}
+                TextButton(onClick=::keep,modifier=Modifier.focusRequester(stopKeepFocus)){Text(keepLabel)}
             },
             confirmButton={
-                SchoolButton(stringResource(R.string.publish_discard_changes),{
-                    val exit=externalExit;externalExit=null;confirmDiscard=false;close();exit?.proceed?.invoke()
+                SchoolButton(discardLabel,{
+                    val exit=externalExit;externalExit=null;confirmDiscard=false;exit?.leave?.invoke();exit?.proceed?.invoke()
                 },variant=SchoolButtonVariant.Destructive)
             })
     }

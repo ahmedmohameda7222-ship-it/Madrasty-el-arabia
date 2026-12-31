@@ -5,6 +5,7 @@
     <string name="add_student">إضافة طالب</string>
     <string name="add_guardian">إضافة ولي أمر</string>
     <string name="family_query">بحث بالاسم أو رقم الطالب</string>
+    <string name="family_student_directory_query">بحث بالاسم أو رقم الطالب أو ولي الأمر</string>
     <string name="search_family">بحث</string>
     <string name="student_number">رقم الطالب</string>
     <string name="family_name">الاسم</string>

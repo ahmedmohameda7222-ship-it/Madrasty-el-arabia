@@ -25,7 +25,7 @@ test("UI-T08-10 inbox caps live pull, retreats just below arm and suppresses a p
     await (await first).finished();
     if(profile)await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",profile);
     const inbox=page.locator(".inbox-panel"),search=inbox.getByRole("searchbox");
-    const content=inbox.locator("ul.group-list").or(inbox.getByText("Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.",{exact:true}));
+    const content=inbox.locator("ul.group-list").or(inbox.getByText("Noch keine Unterhaltungen.",{exact:true}));
     await expect(content).toBeVisible();
     await expect(search).toBeEnabled();
     const original=await content.innerText();

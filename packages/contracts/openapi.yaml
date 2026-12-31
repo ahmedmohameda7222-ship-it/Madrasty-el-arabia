@@ -914,6 +914,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
+        - { name: home, in: query, schema: { type: string, enum: ['1'] }, description: Optional bounded current-child Home summary including signed visible upcoming items and recent child-targeted notice metadata; unavailable remains explicit. }
       responses:
         '200':
           description: Authorized family record
@@ -2716,6 +2717,18 @@ paths:
               schema: {"type":"object","required":["data"],"properties":{"data":{"type":"array","items":{"$ref":"#/components/schemas/HomeworkGradingItem"}},"meta":{"type":"object","properties":{"nextCursor":{"type":"string"}}}}}
         default:
           $ref: '#/components/responses/AuthError'
+  /academics/grading/summary:
+    get:
+      operationId: readHomeworkGradingSummary
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      responses:
+        '200':
+          description: Teacher's exact received and ungraded homework total and ended assignment/day groups with no teaching log
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["correctionsNeeded","missingTeachingGroups"],"properties":{"correctionsNeeded":{"type":"integer","minimum":0},"missingTeachingGroups":{"type":"integer","minimum":0}}}}}
+        default:
+          $ref: '#/components/responses/AuthError'
   /academics/homework/{id}/grades:
     get:
       operationId: readHomeworkGradeRoster
@@ -2765,6 +2778,41 @@ paths:
           content:
             application/json:
               schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/HomeworkGradeReceipt"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /academics/homework/{id}/submission/summary:
+    get:
+      operationId: readHomeworkSubmissionCounts
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      responses:
+        '200':
+          description: Teacher's exact authorized homework roster totals
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["toGrade","notReceived","unknown","graded"],"properties":{"toGrade":{"type":"integer","minimum":0},"notReceived":{"type":"integer","minimum":0},"unknown":{"type":"integer","minimum":0},"graded":{"type":"integer","minimum":0}}}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /academics/homework/{id}/submission/{studentId}:
+    patch:
+      operationId: recordHomeworkSubmission
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"studentId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["state","revision"],"properties":{"state":{"enum":["received","not_received"]},"revision":{"type":"integer","minimum":0}},"additionalProperties":false}
+      responses:
+        '200':
+          description: Teacher recorded submission state, independent of grade
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["rosterId","studentId","state","revision","changed"],"properties":{"rosterId":{"type":"string","format":"uuid"},"studentId":{"type":"string","format":"uuid"},"state":{"enum":["received","not_received"]},"revision":{"type":"integer","minimum":1},"changed":{"type":"boolean"}}}}}
         default:
           $ref: '#/components/responses/AuthError'
   /academics/homework/{id}/grades/bulk:
@@ -3464,6 +3512,347 @@ paths:
               schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/ChatMediaState"}},"required":["data"]}
         default:
           $ref: '#/components/responses/AuthError'
+  /documents/{namespace}:
+    post:
+      operationId: issueScopedPrivateDocument
+      summary: Issue a private attendance or homework document grant
+      description: "Current guardian-child-day or teacher-offering-day authorization is required. Web writes require same-origin CSRF. A grant is write-only, never a download URL."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework"]}}
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"scopeId":{"type":"string","format":"uuid"},"schoolDate":{"type":"string","format":"date"},"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760}},"required":["scopeId","schoolDate","mime","bytes"],"additionalProperties":false}
+      responses:
+        '201':
+          description: Write-only upload grant issued
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentGrant"}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /documents/{namespace}/{id}:
+    patch:
+      operationId: updateScopedPrivateDocument
+      summary: Validate staged bytes or cancel an unbound private document
+      description: "Finalize checks the exact staged object under current domain authority; ready files bind atomically in the existing authorized homework or excuse command. Cancellation by the issuing actor does not reveal document bytes. Web writes require same-origin CSRF."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework"]}}
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"action":{"type":"string","enum":["finalize","cancel"]}},"required":["action"],"additionalProperties":false}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentState"}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /documents/{namespace}/{id}/chunk:
+    get:
+      operationId: getScopedPrivateDocumentChunk
+      summary: Read an authorized private document chunk
+      description: "Rechecks exact current entity and child/teacher scope before and after storage I/O. Invalid or foreign entity grants are concealed. No signed read URL is returned."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework"]}}
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"entity","in":"query","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"child","in":"query","required":false,"schema":{"type":"string","format":"uuid"},"description":"Exact child scope for guardian read; omitted for authorized staff row or homework offering."}
+        - {"name":"offset","in":"query","required":true,"schema":{"type":"integer","minimum":0,"maximum":10485759,"multipleOf":524288},"description":"Exact chunk boundary; must be below current confirmed document bytes."}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentChunk"}},"required":["data"],"additionalProperties":false}
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /news/{id}/attachment:
+    post:
+      operationId: issueSchoolNewsDocument
+      summary: Issue a private news document grant
+      description: "Requires an authorized current draft revision; a publication has at most one active document. Web writes require same-origin CSRF. This is a write-only upload grant."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760},"revision":{"type":"integer","minimum":1,"maximum":9007199254740991}},"required":["mime","bytes","revision"]}
+      responses:
+        '201':
+          description: Write-only upload grant issued
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentGrant"}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /news/{id}/attachment/{uploadId}:
+    patch:
+      operationId: updateSchoolNewsDocument
+      summary: Finalize, cancel or remove a private news document
+      description: "Requires exact current draft and editor authority. A successful finalized attachment or removal advances publication revision; return the authoritative updated publication. Web writes require same-origin CSRF."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"uploadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"action":{"type":"string","enum":["finalize","cancel","remove"]},"revision":{"type":"integer","minimum":1,"maximum":9007199254740991}},"required":["action","revision"],"additionalProperties":false}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"type":"object","properties":{"transfer":{"$ref":"#/components/schemas/PrivateDocumentState"},"publication":{"$ref":"#/components/schemas/SchoolNewsEntry"}},"required":["transfer","publication"],"additionalProperties":false}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /news/{id}/attachment/{uploadId}/chunk:
+    get:
+      operationId: getSchoolNewsDocumentChunk
+      summary: Read a private news document chunk
+      description: "Rechecks exact draft editor or current published audience before and after storage I/O. Foreign, withdrawn or revoked attachment access is denied. No signed read URL."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"uploadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"offset","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":10485760,"multipleOf":524288,"default":0},"description":"Must be below current confirmed document bytes."}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentChunk"}},"required":["data"],"additionalProperties":false}
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /events/{id}/attachment:
+    post:
+      operationId: issueSchoolEventDocument
+      summary: Issue a private event document grant
+      description: "Requires an authorized current draft revision; a publication has at most one active document. Web writes require same-origin CSRF. This is a write-only upload grant."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760},"revision":{"type":"integer","minimum":1,"maximum":9007199254740991}},"required":["mime","bytes","revision"]}
+      responses:
+        '201':
+          description: Write-only upload grant issued
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentGrant"}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /events/{id}/attachment/{uploadId}:
+    patch:
+      operationId: updateSchoolEventDocument
+      summary: Finalize, cancel or remove a private event document
+      description: "Requires exact current draft and editor authority. A successful finalized attachment or removal advances publication revision; return the authoritative updated publication. Web writes require same-origin CSRF."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"uploadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"action":{"type":"string","enum":["finalize","cancel","remove"]},"revision":{"type":"integer","minimum":1,"maximum":9007199254740991}},"required":["action","revision"],"additionalProperties":false}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"type":"object","properties":{"transfer":{"$ref":"#/components/schemas/PrivateDocumentState"},"publication":{"$ref":"#/components/schemas/SchoolEventEntry"}},"required":["transfer","publication"],"additionalProperties":false}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /events/{id}/attachment/{uploadId}/chunk:
+    get:
+      operationId: getSchoolEventDocumentChunk
+      summary: Read a private event document chunk
+      description: "Rechecks exact draft editor or current published audience before and after storage I/O. Foreign, withdrawn or revoked attachment access is denied. No signed read URL."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"uploadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"offset","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":10485760,"multipleOf":524288,"default":0},"description":"Must be below current confirmed document bytes."}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentChunk"}},"required":["data"],"additionalProperties":false}
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
   /message-reports:
     get:
       operationId: listAssignedMessageReports
@@ -3558,7 +3947,7 @@ paths:
           description: Clean expired objects and assign outstanding reports
           content:
             application/json:
-              schema: {"type":"object","properties":{"data":{"type":"object","properties":{"claimed":{"type":"integer","minimum":0},"cleaned":{"type":"integer","minimum":0}},"required":["claimed","cleaned"]}},"required":["data"]}
+              schema: {"type":"object","properties":{"data":{"type":"object","properties":{"claimed":{"type":"integer","minimum":0},"cleaned":{"type":"integer","minimum":0},"documents":{"type":"object","properties":{"claimed":{"type":"integer","minimum":0},"cleaned":{"type":"integer","minimum":0}},"required":["claimed","cleaned"],"additionalProperties":false},"publications":{"type":"object","properties":{"claimed":{"type":"integer","minimum":0},"cleaned":{"type":"integer","minimum":0}},"required":["claimed","cleaned"],"additionalProperties":false}},"required":["claimed","cleaned","documents","publications"]}},"required":["data"]}
         default:
           $ref: '#/components/responses/AuthError'
   /threads/{id}/media/{mediaId}:
@@ -4537,6 +4926,21 @@ paths:
               schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/ReceiptMutation"}}}
         default:
           $ref: '#/components/responses/AuthError'
+  /finance/receipts/recovery:
+    get:
+      operationId: recoverFinanceReceiptOutcome
+      summary: Read the immutable outcome of a current-session receipt record command, without replay
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      responses:
+        '200':
+          description: Existing receipt record result under current posting authority
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/ReceiptMutation"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
   /finance/receipts/{id}:
     get:
       operationId: readFinanceReceipt
@@ -5050,6 +5454,38 @@ paths:
                       id:
                         type: string
                         format: uuid
+        default:
+          $ref: "#/components/responses/AuthError"
+  /finance/cashbook/bank-reconciliation:
+    post:
+      operationId: declareBankReconciliation
+      summary: Declare known bank statement opening and closing balances
+      description: Requires finance.post, one attributable bank version, current ledger fingerprint, period and declaration revision. Appends an audited declaration only.
+      security:
+        - webSession: []
+        - nativeBearer: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankReconciliationInputWire"
+      responses:
+        "201":
+          description: Authorized declaration ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: {type: string, format: uuid}
         default:
           $ref: "#/components/responses/AuthError"
   /finance/cashbook/export:
@@ -5628,11 +6064,16 @@ components:
       in: query
       schema: { type: string, minLength: 1, maxLength: 2048 }
   schemas:
+    PrivateDocumentMetadata: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760}},"required":["id","mime","bytes"],"additionalProperties":false}
+    PrivateDocumentGrant: {"type":"object","properties":{"uploadId":{"type":"string","format":"uuid"},"url":{"type":"string","format":"uri","description":"Write-only signed upload URL; HTTPS exact provider/bucket/object."},"expiresAt":{"type":"string","format":"date-time"},"maxBytes":{"type":"integer","const":10485760}},"required":["uploadId","url","expiresAt","maxBytes"],"additionalProperties":false}
+    PrivateDocumentState: {"oneOf":[{"type":"object","properties":{"state":{"const":"ready"},"document":{"$ref":"#/components/schemas/PrivateDocumentMetadata"}},"required":["state","document"],"additionalProperties":false},{"type":"object","properties":{"state":{"type":"string","enum":["staged","processing","failed","cancelled"]}},"required":["state"],"additionalProperties":false}]}
+    PrivateDocumentChunk: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760},"offset":{"type":"integer","minimum":0,"maximum":10485759,"multipleOf":524288,"description":"Less than confirmed bytes."},"data":{"type":"string","minLength":4,"maxLength":699052,"pattern":"^[A-Za-z0-9+/]+={0,2}$","contentEncoding":"base64","description":"Four-character-aligned base64 of exactly min(524288, bytes-offset) bytes."}},"required":["id","mime","bytes","offset","data"],"additionalProperties":false}
     AdminCandidate: {"type":"object","required":["accountId","displayName","email","personas","revision"],"properties":{"accountId":{"type":"string","format":"uuid"},"displayName":{"type":"string"},"email":{"type":"string","format":"email"},"personas":{"type":"array","items":{"type":"string","enum":["admin","teacher","guardian"]}},"revision":{"type":"integer","minimum":1}}}
     AdminMembershipResult: {"type":"object","required":["accountId","personas","revision"],"properties":{"accountId":{"type":"string","format":"uuid"},"personas":{"type":"array","items":{"type":"string","enum":["admin","teacher","guardian"]}},"revision":{"type":"integer","minimum":1}}}
     AutomaticBillingSettingsWire: {"type":"object","properties":{"enabled":{"type":"boolean"},"startMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"schoolMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"missingPayers":{"type":"integer","minimum":0,"maximum":9007199254740991},"payerIssues":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"reason":{"type":"string","enum":["payer_missing","payer_unreachable"]}},"required":["studentId","studentName","studentNumber","reason"],"additionalProperties":false}},"issueDay":{"type":"integer","minimum":1,"maximum":31},"issueTime":{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},"timezone":{"type":"string","minLength":1},"nextIssueAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"currentIssueAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"dueDay":{"anyOf":[{"type":"integer","minimum":1,"maximum":31},{"type":"null"}]}},"required":["enabled","startMonth","revision","schoolMonth","missingPayers","payerIssues","issueDay","issueTime","timezone","nextIssueAt","currentIssueAt","dueDay"],"additionalProperties":false}
     AutomaticBillingInputWire: {"type":"object","properties":{"enabled":{"type":"boolean"},"startMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"issueDay":{"type":"integer","minimum":1,"maximum":31},"issueTime":{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"}},"required":["enabled","startMonth","revision"],"additionalProperties":false}
-    CashbookMonthWire: {"type":"object","properties":{"month":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},"schoolDate":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"openingMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"balanceMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"incomeMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"expenseMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"depositsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"refundsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"correctionsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"closingMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"entries":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"kind":{"type":"string","enum":["fee","void","refund","income","donation","expense","bank_deposit"]},"signedMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"description":{"type":"string"},"actorId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"recordedAt":{"type":"string","format":"date-time","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"receiptId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"reversalOf":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"canReverse":{"type":"boolean"}},"required":["id","date","kind","signedMinor","description","actorId","recordedAt","receiptId"],"additionalProperties":false}},"entryCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"canPost":{"type":"boolean"}},"required":["month","currency","schoolDate","openingMinor","balanceMinor","incomeMinor","expenseMinor","depositsMinor","refundsMinor","correctionsMinor","closingMinor","entries","entryCount","canPost"],"additionalProperties":false}
+    CashbookMonthWire: {"type":"object","properties":{"month":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},"schoolDate":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"openingMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"balanceMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"incomeMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"expenseMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"depositsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"refundsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"correctionsMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"closingMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"entries":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"kind":{"type":"string","enum":["fee","void","refund","income","donation","expense","bank_deposit"]},"signedMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},"description":{"type":"string"},"actorId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"recordedAt":{"type":"string","format":"date-time","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"receiptId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"reversalOf":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"canReverse":{"type":"boolean"}},"required":["id","date","kind","signedMinor","description","actorId","recordedAt","receiptId"],"additionalProperties":false}},"entryCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"canPost":{"type":"boolean"},"recordedBank":{"type":"object","properties":{"inflowMinor":{"type":"integer","minimum":0,"maximum":9007199254740991},"outflowMinor":{"type":"integer","minimum":0,"maximum":9007199254740991},"netMinor":{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991}},"required":["inflowMinor","outflowMinor","netMinor"],"additionalProperties":false},"bankReconciliation":{"type":"object","properties":{"current":{"anyOf":[{"type":"object","properties":{"bankVersionId":{"type":"string","format":"uuid"},"maskedIban":{"type":"string"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},"periodEnd":{"type":"string","format":"date"},"recordedNetMinor":{"type":"integer","minimum":-100000000000000,"maximum":100000000000000},"ledgerFingerprint":{"type":"string","pattern":"^[a-f0-9]{64}$"},"revision":{"type":"integer","minimum":0,"maximum":9007199254740991},"canDeclare":{"type":"boolean"}},"required":["bankVersionId","maskedIban","currency","periodEnd","recordedNetMinor","ledgerFingerprint","revision","canDeclare"],"additionalProperties":false},{"type":"null"}]},"latest":{"anyOf":[{"type":"object","properties":{"bankVersionId":{"type":"string","format":"uuid"},"maskedIban":{"type":"string"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},"periodEnd":{"type":"string","format":"date"},"recordedNetMinor":{"type":"integer","minimum":-100000000000000,"maximum":100000000000000},"ledgerFingerprint":{"type":"string","pattern":"^[a-f0-9]{64}$"},"revision":{"type":"integer","minimum":0,"maximum":9007199254740991},"id":{"type":"string","format":"uuid"},"openingMinor":{"type":"integer","minimum":-100000000000000,"maximum":100000000000000},"closingMinor":{"type":"integer","minimum":-100000000000000,"maximum":100000000000000},"varianceMinor":{"type":"integer"},"statementReference":{"type":"string"},"actorId":{"type":"string","format":"uuid"},"recordedAt":{"type":"string","format":"date-time"}},"required":["bankVersionId","maskedIban","currency","periodEnd","recordedNetMinor","ledgerFingerprint","revision","id","openingMinor","closingMinor","varianceMinor","statementReference","actorId","recordedAt"],"additionalProperties":false},{"type":"null"}]}},"required":["current","latest"],"additionalProperties":false}},"required":["month","currency","schoolDate","openingMinor","balanceMinor","incomeMinor","expenseMinor","depositsMinor","refundsMinor","correctionsMinor","closingMinor","entries","entryCount","canPost"],"additionalProperties":false}
+    BankReconciliationInputWire: {"type":"object","properties":{"month":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"bankVersionId":{"type":"string","format":"uuid"},"expectedRevision":{"type":"integer","minimum":0,"maximum":9007199254740991},"ledgerFingerprint":{"type":"string","pattern":"^[a-f0-9]{64}$"},"periodEnd":{"type":"string","format":"date"},"openingMinor":{"type":"integer","minimum":-100000000000000,"maximum":100000000000000},"closingMinor":{"type":"integer","minimum":-100000000000000,"maximum":100000000000000},"statementReference":{"type":"string","minLength":3,"maxLength":160},"attested":{"type":"boolean","const":true}},"required":["month","bankVersionId","expectedRevision","ledgerFingerprint","periodEnd","openingMinor","closingMinor","statementReference","attested"],"additionalProperties":false}
     CashMovementInputWire: {"type":"object","properties":{"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"kind":{"type":"string","enum":["income","donation","expense","bank_deposit"]},"amountMinor":{"type":"integer","minimum":1,"maximum":100000000000000},"description":{"type":"string","minLength":3,"maxLength":500}},"required":["date","kind","amountMinor","description"],"additionalProperties":false}
     FamilyGroupDetailWire: {"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"displayName":{"type":"string","minLength":1,"maxLength":200},"guardianCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"childCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"situation":{"type":"string","enum":["unknown","together","separated","divorced","single","other"]},"guardians":{"type":"array","items":{"type":"object","properties":{"displayName":{"type":"string","minLength":1,"maxLength":200},"contactEmail":{"anyOf":[{"type":"string","maxLength":254,"format":"email","pattern":"^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"},{"type":"null"}]},"contactPhone":{"anyOf":[{"type":"string","minLength":1,"maxLength":48},{"type":"null"}]},"correspondenceLocale":{"type":"string","enum":["ar","de"]},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"linkedAccount":{"type":"boolean"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"birthDate":{"anyOf":[{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},{"type":"null"}]},"emergencyAddress":{"type":["string","null"]}},"required":["displayName","contactEmail","contactPhone","correspondenceLocale","id","linkedAccount","revision"]}},"children":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentNumber":{"type":"string","pattern":"^MA-\\d{6,}$"},"displayName":{"type":"string","minLength":1,"maxLength":200},"state":{"type":"string","enum":["active","inactive"]},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"birthDate":{"anyOf":[{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},{"type":"null"}]},"currentClass":{"anyOf":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}},"required":["id","code","nameAr","nameDe"]},{"type":"null"}]}},"required":["id","studentNumber","displayName","state","revision"]}},"links":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"guardianId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"state":{"type":"string","enum":["pending","approved","revoked"]},"studentName":{"type":"string","minLength":1,"maxLength":200},"studentNumber":{"type":"string"},"reason":{"type":"string"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"relationship":{"type":"string","enum":["unspecified","father","mother","legal","other"]}},"required":["id","guardianId","studentId","state","studentName","studentNumber","reason","revision"]}}},"required":["id","displayName","guardianCount","childCount","revision","situation","guardians","children","links"]}
     FamilyGroupSummaryWire: {"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"displayName":{"type":"string","minLength":1,"maxLength":200},"guardianCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"childCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991}},"required":["id","displayName","guardianCount","childCount","revision"],"additionalProperties":false}
@@ -5774,9 +6215,9 @@ components:
     PublishingAudience: {"oneOf":[{"type":"object","properties":{"kind":{"const":"school"}},"required":["kind"],"additionalProperties":false},{"type":"object","properties":{"kind":{"const":"class"},"classId":{"type":"string","format":"uuid"}},"required":["kind","classId"],"additionalProperties":false}]}
     SchoolEventTiming: {"type":"object","properties":{"start":{"$ref":"#/components/schemas/SchoolLocalMoment"},"end":{"anyOf":[{"$ref":"#/components/schemas/SchoolLocalMoment"},{"type":"null"}]},"allDay":{"type":"boolean"},"reminderEnabled":{"type":"boolean"}},"required":["start","end","allDay"]}
     SchoolLocalMoment: {"type":"object","properties":{"date":{"type":"string","format":"date"},"time":{"anyOf":[{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$"},{"type":"null"}]}},"required":["date","time"]}
-    SchoolNewsEntry: {"type":"object","properties":{"kind":{"const":"news"},"id":{"type":"string","format":"uuid"},"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}},"required":[]},"classAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"classDe":{"anyOf":[{"type":"string"},{"type":"null"}]},"state":{"type":"string","enum":["draft","published","withdrawn"]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"}},"required":["kind","id","audience","sourceLocale","copy","classAr","classDe","state","publishedAt","updatedAt","revision","canEdit"]}
-    SchoolEventEntry: {"type":"object","properties":{"kind":{"const":"event"},"id":{"type":"string","format":"uuid"},"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}},"required":[]},"classAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"classDe":{"anyOf":[{"type":"string"},{"type":"null"}]},"state":{"type":"string","enum":["draft","published","withdrawn"]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"},"timing":{"$ref":"#/components/schemas/SchoolEventTiming"},"timezone":{"type":"string"}},"required":["kind","id","audience","sourceLocale","copy","classAr","classDe","state","publishedAt","updatedAt","revision","canEdit","timing","timezone"]}
-    SchoolPublishingOptions: {"type":"object","properties":{"schoolDate":{"type":"string","format":"date"},"timezone":{"type":"string"},"schoolWide":{"type":"boolean"},"classes":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"},"canWrite":{"type":"boolean"}},"required":["id","code","nameAr","nameDe","canWrite"]}}},"required":["schoolDate","timezone","schoolWide","classes"]}
+    SchoolNewsEntry: {"type":"object","properties":{"kind":{"const":"news"},"id":{"type":"string","format":"uuid"},"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}},"required":[]},"classAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"classDe":{"anyOf":[{"type":"string"},{"type":"null"}]},"state":{"type":"string","enum":["draft","published","withdrawn"]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"},"document":{"anyOf":[{"$ref":"#/components/schemas/PrivateDocumentMetadata"},{"type":"null"}]}},"required":["kind","id","audience","sourceLocale","copy","classAr","classDe","state","publishedAt","updatedAt","revision","canEdit"]}
+    SchoolEventEntry: {"type":"object","properties":{"kind":{"const":"event"},"id":{"type":"string","format":"uuid"},"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}},"required":[]},"classAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"classDe":{"anyOf":[{"type":"string"},{"type":"null"}]},"state":{"type":"string","enum":["draft","published","withdrawn"]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"},"timing":{"$ref":"#/components/schemas/SchoolEventTiming"},"timezone":{"type":"string"},"document":{"anyOf":[{"$ref":"#/components/schemas/PrivateDocumentMetadata"},{"type":"null"}]}},"required":["kind","id","audience","sourceLocale","copy","classAr","classDe","state","publishedAt","updatedAt","revision","canEdit","timing","timezone"]}
+    SchoolPublishingOptions: {"type":"object","properties":{"schoolDate":{"type":"string","format":"date"},"timezone":{"type":"string"},"schoolWide":{"type":"boolean"},"classes":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"},"canWrite":{"type":"boolean"}},"required":["id","code","nameAr","nameDe","canWrite"]}},"notificationPreview":{"type":"object","properties":{"asOf":{"type":"string","format":"date-time"},"counts":{"type":"array","items":{"type":"object","properties":{"classId":{"type":["string","null"],"format":"uuid"},"eligibleCount":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["classId","eligibleCount"],"additionalProperties":false}}},"required":["asOf","counts"],"additionalProperties":false}},"required":["schoolDate","timezone","schoolWide","classes"]}
     NoticeTarget: {"oneOf":[{"type":"object","properties":{"kind":{"type":"string","enum":["thread","broadcast","child","application","invoice","receipt","fee_stop","news","event"]},"id":{"type":"string","format":"uuid"}},"required":["kind","id"]},{"type":"object","properties":{"kind":{"type":"string","enum":["exam","evaluation","activity","homework"]},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"}},"required":["kind","id","childId"]},{"type":"object","properties":{"kind":{"const":"attendance"},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","childId","date"]},{"type":"object","properties":{"kind":{"const":"calendar_day"},"id":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","date"]},{"type":"object","properties":{"kind":{"const":"timetable"},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","date"]}]}
     NoticeContext: {"type":"object","properties":{"title":{"type":"string"},"child":{"type":"string"},"subject":{"type":"string"},"date":{"type":"string","format":"date"}}}
     NoticeDestination: {"oneOf":[{"type":"object","properties":{"state":{"const":"open"},"targets":{"type":"array","items":{"$ref":"#/components/schemas/NoticeTarget"},"minItems":1,"maxItems":50},"contexts":{"type":"array","maxItems":50,"items":{"$ref":"#/components/schemas/NoticeContext"}}},"required":["state","targets"]},{"type":"object","properties":{"state":{"const":"unavailable"}},"required":["state"]}]}
@@ -5823,12 +6264,12 @@ components:
     EvaluationPublication: {"type":"object","required":["title","participation","understanding","preparation","strengths","improvements","id","revision","publishedAt","actorName","reason"],"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"participation":{"type":"integer","minimum":1,"maximum":5},"understanding":{"type":"integer","minimum":1,"maximum":5},"preparation":{"type":"integer","minimum":1,"maximum":5},"strengths":{"type":"string","maxLength":6000},"improvements":{"type":"string","maxLength":6000},"id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"publishedAt":{"type":"string","format":"date-time"},"actorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"reason":{"anyOf":[{"type":"string"},{"type":"null"}]}}}
     EvaluationPublicationReceipt: {"type":"object","required":["publicationId","revision","publishedAt"],"properties":{"publicationId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"publishedAt":{"type":"string","format":"date-time"}}}
     AssessmentPupil: {"type":"object","required":["studentId","enrollmentId","studentName","studentNumber"],"properties":{"studentId":{"type":"string","format":"uuid"},"enrollmentId":{"type":"string","format":"uuid"},"studentName":{"type":"string"},"studentNumber":{"type":"string"}}}
-    HomeworkGradingItem: {"type":"object","required":["homeworkId","offeringId","classId","classCode","subjectNameAr","subjectNameDe","title","issuedOn","dueOn","graded","total","canEdit"],"properties":{"homeworkId":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"title":{"type":"string"},"issuedOn":{"type":"string","format":"date"},"dueOn":{"type":"string","format":"date"},"graded":{"type":"integer","minimum":0},"total":{"type":"integer","minimum":0},"canEdit":{"type":"boolean"}}}
-    HomeworkGradeRow: {"type":"object","required":["rosterId","studentId","studentName","studentNumber","joinedOn","addedLater","score","feedback","revision","visible","canEdit","corrected"],"properties":{"rosterId":{"type":"string","format":"uuid"},"studentId":{"type":"string","format":"uuid"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"joinedOn":{"type":"string","format":"date"},"addedLater":{"type":"boolean"},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"feedback":{"anyOf":[{"type":"string","minLength":1,"maxLength":3000},{"type":"null"}]},"revision":{"type":"integer","minimum":1},"visible":{"type":"boolean"},"canEdit":{"type":"boolean"},"corrected":{"type":"boolean"}}}
+    HomeworkGradingItem: {"type":"object","required":["homeworkId","offeringId","classId","classCode","subjectNameAr","subjectNameDe","title","issuedOn","dueOn","graded","total","canEdit"],"properties":{"homeworkId":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"title":{"type":"string"},"issuedOn":{"type":"string","format":"date"},"dueOn":{"type":"string","format":"date"},"graded":{"type":"integer","minimum":0},"total":{"type":"integer","minimum":0},"canEdit":{"type":"boolean"},"submissionCounts":{"anyOf":[{"type":"object","required":["toGrade","notReceived","unknown","graded"],"properties":{"toGrade":{"type":"integer","minimum":0},"notReceived":{"type":"integer","minimum":0},"unknown":{"type":"integer","minimum":0},"graded":{"type":"integer","minimum":0}}},{"type":"null"}]}}}
+    HomeworkGradeRow: {"type":"object","required":["rosterId","studentId","studentName","studentNumber","joinedOn","addedLater","score","feedback","revision","visible","canEdit","corrected"],"properties":{"rosterId":{"type":"string","format":"uuid"},"studentId":{"type":"string","format":"uuid"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"joinedOn":{"type":"string","format":"date"},"addedLater":{"type":"boolean"},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"feedback":{"anyOf":[{"type":"string","minLength":1,"maxLength":3000},{"type":"null"}]},"revision":{"type":"integer","minimum":1},"visible":{"type":"boolean"},"canEdit":{"type":"boolean"},"corrected":{"type":"boolean"},"submission":{"anyOf":[{"type":"object","required":["state","revision"],"properties":{"state":{"enum":["unknown","received","not_received"]},"revision":{"type":"integer","minimum":0}}},{"type":"null"}]}}}
     HomeworkGradeReceipt: {"type":"object","required":["studentId","rosterId","revision","changed","correction"],"properties":{"studentId":{"type":"string","format":"uuid"},"rosterId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"changed":{"type":"boolean"},"correction":{"type":"boolean"}}}
     HomeworkGradeBulkReceipt: {"type":"object","required":["rows","changedCount","graded","total"],"properties":{"rows":{"type":"array","items":{"$ref":"#/components/schemas/HomeworkGradeReceipt"}},"changedCount":{"type":"integer","minimum":0},"graded":{"type":"integer","minimum":0},"total":{"type":"integer","minimum":0}}}
     HomeworkGradeCorrection: {"type":"object","required":["revision","previousScore","score","previousFeedback","feedback","actorName","occurredAt","reason"],"properties":{"revision":{"type":"integer","minimum":1},"previousScore":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"previousFeedback":{"anyOf":[{"type":"string","minLength":1,"maxLength":3000},{"type":"null"}]},"feedback":{"anyOf":[{"type":"string","minLength":1,"maxLength":3000},{"type":"null"}]},"actorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"occurredAt":{"type":"string","format":"date-time"},"reason":{"type":"string","minLength":1,"maxLength":500}}}
-    Homework: {"type":"object","required":["title","instructions","lessonId","issuedOn","dueOn","id","offeringId","classId","classCode","classNameAr","classNameDe","yearId","yearStart","yearEnd","subjectId","subjectNameAr","subjectNameDe","revision","rosterCount","canEdit","canGrade","joinedOn","addedLater","score","feedback"],"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"instructions":{"type":"string","minLength":1,"maxLength":12000},"lessonId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"issuedOn":{"type":"string","format":"date"},"dueOn":{"type":"string","format":"date"},"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"yearId":{"type":"string","format":"uuid"},"yearStart":{"type":"string","format":"date"},"yearEnd":{"type":"string","format":"date"},"subjectId":{"type":"string","format":"uuid"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"revision":{"type":"integer","minimum":1},"rosterCount":{"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},"canEdit":{"type":"boolean"},"canGrade":{"type":"boolean"},"joinedOn":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"addedLater":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"feedback":{"anyOf":[{"type":"string"},{"type":"null"}]}}}
+    Homework: {"type":"object","required":["title","instructions","lessonId","issuedOn","dueOn","id","offeringId","classId","classCode","classNameAr","classNameDe","yearId","yearStart","yearEnd","subjectId","subjectNameAr","subjectNameDe","revision","rosterCount","canEdit","canGrade","joinedOn","addedLater","score","feedback"],"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"instructions":{"type":"string","minLength":1,"maxLength":12000},"lessonId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"issuedOn":{"type":"string","format":"date"},"dueOn":{"type":"string","format":"date"},"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"yearId":{"type":"string","format":"uuid"},"yearStart":{"type":"string","format":"date"},"yearEnd":{"type":"string","format":"date"},"subjectId":{"type":"string","format":"uuid"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"revision":{"type":"integer","minimum":1},"rosterCount":{"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},"canEdit":{"type":"boolean"},"canGrade":{"type":"boolean"},"joinedOn":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"addedLater":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"feedback":{"anyOf":[{"type":"string"},{"type":"null"}]},"submission":{"anyOf":[{"type":"object","required":["state","revision"],"properties":{"state":{"enum":["unknown","received","not_received"]},"revision":{"type":"integer","minimum":0}}},{"type":"null"}]}}}
     TeachingEntry: {"type":"object","required":["id","offeringId","assignmentId","lessonId","lessonVersionId","actualDate","deliveredNotes","recordedAt","recordedByName","revision","canEdit","plannedDate","planTitleAr","planTitleDe"],"properties":{"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"assignmentId":{"type":"string","format":"uuid"},"lessonId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"lessonVersionId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"actualDate":{"type":"string","format":"date"},"deliveredNotes":{"type":"string","minLength":1,"maxLength":12000},"recordedAt":{"type":"string","format":"date-time"},"recordedByName":{"anyOf":[{"type":"string"},{"type":"null"}]},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"},"plannedDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"planTitleAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"planTitleDe":{"anyOf":[{"type":"string"},{"type":"null"}]}}}
     TeachingAssignmentChoice: {"type":"object","required":["id","teacherName"],"properties":{"id":{"type":"string","format":"uuid"},"teacherName":{"type":"string"}}}
     Activity: {"type":"object","required":["id","offeringId","date","title","maxScore","score","markId","markRevision","classId","classCode","subjectNameAr","subjectNameDe","canEdit"],"properties":{"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"},"title":{"type":"string"},"maxScore":{"type":"number","minimum":0.0001,"maximum":1000000,"multipleOf":0.0001},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":1000000,"multipleOf":0.0001},{"type":"null"}]},"markId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"markRevision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"canEdit":{"type":"boolean"}}}

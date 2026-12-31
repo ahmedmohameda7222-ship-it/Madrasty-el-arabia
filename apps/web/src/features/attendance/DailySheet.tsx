@@ -1,7 +1,7 @@
 "use client";
 
 import { AsyncRegion } from "@/ui/AsyncSurface";
-import { NativeActionGroup, NativeButton, NativeScopeSelect } from "../../ui/NativeControls";
+import { NativeActionGroup, NativeButton, NativeScopeSelect, NativeSearchField } from "../../ui/NativeControls";
 import {ActiveTask} from "@/ui/ScreenMode";
 import {NativeOverlay} from "@/ui/NativeOverlays";
 import {SchoolLink} from "@/ui/SchoolLink";
@@ -24,6 +24,9 @@ import { CachedAttendance } from "./CachedAttendance";
 import { sheetSlot } from "./draft-store";
 import { useAttendanceDrafts } from "./useAttendanceDrafts";
 import {readDailyAttendanceContext,writeDailyAttendanceContext,type DailyAttendanceContext} from "./daily-context";
+import {soleAttendanceClass} from "./sole-class";
+import {attendanceLiveLease} from "./live-lease";
+import styles from "./DailyRoster.module.css";
 
 const words={
   ar:{title:"الحضور اليومي",date:"يوم الحضور",apply:"اعرض اليوم",select:"اختر الفصل",pending:"كشوف بانتظار الاعتماد",
@@ -34,6 +37,7 @@ const words={
     approve:"اعتماد الحضور",confirmApproval:"اعتماد الكشف النهائي",locked:"الحالة مقفولة بسبب عذر الأسرة.",
     arrival:"حضور فعلي مؤكد",stale:"تغيّرت الحالة على الخادم.",outside:"الطالب خرج من كشف الفصل لليوم ده.",
     useServer:"استخدم الحالة المحفوظة",reapply:"احتفظ بتعديلي بالمراجعة الجديدة",tally:"كشف الحضور",refresh:"تحديث الكشف",
+    rosterSearch:"ابحث بالاسم أو رقم الطالب",allRows:"الكل",absentRows:"غائب",noMatch:"لا توجد نتائج تطابق البحث.",shownRows:"الطلاب المعروضون",allRosterScope:"الحفظ والتسجيل الجماعي والاعتماد يشملون الكشف كله، وليس نتائج البحث فقط.",
     conflicts:"بعض الحالات تحتاج مراجعة.",lockedCount:"صفوف مقفولة لم تتغيّر",more:"عرض المزيد",offline:"مسودات الحضور على الجهاز",
     pendingSend:"المسودة محفوظة على الجهاز وبانتظار المزامنة.",closedDraft:"الكشف مقفول. أي تعديلات غير مُرسلة لن تُحفظ لدى المدرسة."},
   de:{title:"Tägliche Anwesenheit",date:"Anwesenheitstag",apply:"Tag anzeigen",select:"Klasse auswählen",pending:"Listen zur Freigabe",
@@ -44,6 +48,7 @@ const words={
     approve:"Anwesenheit freigeben",confirmApproval:"Endgültige Anwesenheit bestätigen",locked:"Der Status ist durch eine Entschuldigung gesperrt.",
     arrival:"Ankunft bestätigt",stale:"Der gespeicherte Status hat sich geändert.",outside:"Das Kind gehört für diesen Tag nicht mehr zur Liste.",
     useServer:"Gespeicherten Status übernehmen",reapply:"Eigene Auswahl mit der neuen Version übernehmen",tally:"Anwesenheitsliste",refresh:"Liste aktualisieren",
+    rosterSearch:"Name oder Schülernummer suchen",allRows:"Alle",absentRows:"Abwesend",noMatch:"Keine passenden Schüler gefunden.",shownRows:"Angezeigte Schüler",allRosterScope:"Speichern, Sammelerfassung und Freigabe betreffen die gesamte Liste, nicht nur die Suchergebnisse.",
     conflicts:"Einige Einträge müssen geprüft werden.",lockedCount:"Gesperrte Einträge blieben unverändert",more:"Weitere anzeigen",offline:"Anwesenheitsentwürfe auf dem Gerät",
     pendingSend:"Der Entwurf wurde auf dem Gerät gespeichert und wartet auf Abgleich.",closedDraft:"Die Liste ist geschlossen. Ungesendete Änderungen werden nicht bei der Schule gespeichert."},
 } as const;
@@ -79,6 +84,7 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
   const [version,setVersion]=useState(0);
   const [editorStatus,setEditorStatus]=useState(cleanDailyStatus);
   const scopeLease=useRef(cleanDailyStatus);
+  const manualClassSelection=useRef(false);
   const previouslyAuthorized=useRef<{actorKey:string;classId:string;day:string}|undefined>(undefined);
   const [scopeAfter,setScopeAfter]=useState<ScopeDecision>();
   const scopeTrigger=useRef<HTMLElement|null>(null);
@@ -112,7 +118,7 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
   }
   function chooseClass(id:string,origin?:HTMLElement){
     if(id===selected)return;
-    requestScopeChange(()=>{setSelected(id);persist({classId:id});},origin);
+    requestScopeChange(()=>{manualClassSelection.current=true;setSelected(id);persist({classId:id});},origin);
   }
   const loadClasses=useCallback(async(path:`/${string}`,read:(path:`/${string}`)=>ReturnType<typeof requestApi<ReturnType<typeof attendanceClasses.parse>>>)=>{
     const {data}=await read(path);
@@ -124,6 +130,12 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
   const chosen=classes.value?.data?.classes.find((row)=>row.id===selected);
   const exactDay=classes.value?.data?.date;
   const catalogReady=!!classes.value?.data&&!classes.pending&&!classes.value.error&&classes.value.readRevision===version;
+  const suggestedClass=soleAttendanceClass({ready:catalogReady,selected,explicit:!!context.classId,manual:manualClassSelection.current,dirty:editorStatus.dirty,pending:editorStatus.pending,classes:classes.value?.data?.classes??[]});
+  useEffect(()=>{
+    // Do not act on an obsolete render after a click or while changing scope.
+    if(scopeLease.current.dirty||scopeLease.current.pending||manualClassSelection.current)return;
+    if(suggestedClass){setSelected(suggestedClass);persist({classId:suggestedClass});}
+  },[suggestedClass]);
   // The original authorized deep-link fetch may run in parallel with the
   // catalog. Rendering and the private draft owner still require the match.
   const directClass=persona==="teacher"?z.uuid().safeParse(selected).data:undefined;
@@ -208,7 +220,7 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
       <p>{scopeAfter?.blocked?(locale==="ar"?"الحفظ على الجهاز متعذّر. احفظ التعديلات أو راجعها قبل ما تغيّر الكشف.":"Der Entwurf konnte nicht lokal gespeichert werden. Speichern oder prüfen Sie die Änderungen vor dem Wechsel.")
         :(locale==="ar"?"تقدر تغيّر الكشف من غير ما تمسح المسودة المحلية.":"Sie können wechseln, ohne den lokalen Entwurf zu verwerfen.")}</p>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setScopeAfter(undefined)}>{locale==="ar"?"كمّل هنا":"Weiter bearbeiten"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setScopeAfter(undefined)}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
         {!scopeAfter?.blocked?<NativeButton variant="primary" onClick={()=>{const after=scopeAfter;setScopeAfter(undefined);after?.apply();}}>
           {locale==="ar"?"غيّر الكشف من غير حذف المسودة":"Wechseln, Entwurf behalten"}
         </NativeButton>:null}
@@ -288,6 +300,9 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
   const privateDraft=useAttendanceDrafts(actor,locale,sheetSlot(classId,day));
   const {drafts,setDrafts}=privateDraft;
   const [connection,setConnection]=useState(0);
+  const [rosterSearch,setRosterSearch]=useState("");
+  const [openRosterDetails,setOpenRosterDetails]=useState<ReadonlySet<string>>(()=>new Set());
+  const [rosterFilter,setRosterFilter]=useState<"all"|"unmarked"|"absent">("all");
   const lastSync=useRef<string | undefined>(undefined);
   const [patches,setPatches]=useState<Record<string,AttendanceRow>>({});
   const [issues,setIssues]=useState<Conflict[]>([]);
@@ -305,6 +320,12 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
   const authorityRef=useRef(false);
   authorityRef.current=authoritative;
   const owner=`${actor.accountId}/${actor.sessionId}/${classId}/${day}`;
+  // Retain only the already-authorized same-roster transport during a read.
+  // Closing and reopening SSE on every snapshot-triggered refresh otherwise
+  // causes the initial empty snapshot to restart that read indefinitely.
+  const streamLease=useRef<string|null>(null);
+  const streamKey=sheet?.state==="open"&&sheet.id?JSON.stringify([owner,actor.persona,sheet.id]):null;
+  streamLease.current=attendanceLiveLease(streamLease.current,streamKey,authoritative,lost);
   const dirty=Object.keys(drafts).length>0;
   const recover=!!privateDraft.local&&!authorityRef.current&&!lost&&(typeof navigator!=="undefined"&&!navigator.onLine||privateDraft.local.sync);
   const unsafe=privateDraft.storageUnavailable;
@@ -332,7 +353,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
       return changes;
     });
   }
-  useLiveAttendance(path,sheet?.state==="open"&&!lost&&catalogReady?sheet.id:null,persona,{patch:patchRows,refresh:()=>update()});
+  useLiveAttendance(path,streamLease.current?sheet?.id??null:null,persona,{patch:patchRows,refresh:()=>update()});
   useEffect(()=>{
     if(lost){privateDraft.forget();setPatches({});setIssues([]);setConfirm(undefined);}
   },[lost,privateDraft.forget]);
@@ -412,9 +433,19 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
     const counts={unmarked:0,present:0,late:0,absent_unexcused:0,absent_excused:0};
     for(const row of rows)counts[row.status??"unmarked"]++;
     const value={...confirmed,rows,counts};
-    const editable=authoritative&&value.state==="open"&&value.teachingDay&&value.canMark;
+    const sheetIsEditable=value.state==="open"&&value.teachingDay&&value.canMark;
+    const editable=authoritative&&sheetIsEditable;
     const rowsById=new Map(value.rows.map((row)=>[row.id,row]));
     const remaining=Object.keys(drafts).filter((id)=>!rowsById.has(id));
+    const search=rosterSearch.trim().toLocaleLowerCase(locale);
+    const visibleRows=value.rows.filter(row=>{
+      const local=drafts[row.id];
+      const status=local?local.status:row.status;
+      // Conflicting records must stay visible even when filtering.
+      if(openRosterDetails.has(row.id)||(local&&local.revision!==row.revision)||issues.some(issue=>issue.rowId===row.id))return true;
+      const matches=!search||[row.displayName,row.studentNumber,row.officialNumber??""].some(part=>part.toLocaleLowerCase(locale).includes(search));
+      return matches&&(rosterFilter==="all"||(rosterFilter==="unmarked"?status===null:status==="absent_excused"||status==="absent_unexcused"));
+    });
     const bulk=value.rows.filter((row)=>row.status===null&&!drafts[row.id]&&!row.confirmedArrivalAt);
     const edits=Object.entries(drafts).map(([rowId,edit])=>({rowId,...edit}));
     const id=value.id;
@@ -423,11 +454,11 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
     return <section className={persona === "teacher" ? "auth-card auth-form teacher-attendance-sheet" : "auth-card auth-form"} data-approval-ready={persona==="teacher"?approvalReady:undefined}>
       {/* The initial Open and approve-only actions are not editable yet,
           but their authoritative result must not race a persona or tab exit. */}
-      {(editable||pending||!!confirm||dirty) && <ActiveTask/>}
+      {(editable||sheetIsEditable&&streamLease.current!==null||pending||!!confirm||dirty) && <ActiveTask/>}
       <div className="header-actions">
         <h2 id="daily-attendance-sheet-heading" tabIndex={-1}><bdi>{locale==="ar"?value.classroom.nameAr:value.classroom.nameDe}</bdi></h2>
         <time dateTime={value.schoolDate}><bdi>{new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(value.schoolDate+"T12:00:00Z"))}</bdi></time>
-        <NativeButton disabled={pending||edits.length>0} busy={current.pending} busyLabel={dictionary(locale).loading} onClick={()=>update()}>{text.refresh}</NativeButton>
+        <NativeButton disabled={pending||!!confirm} busy={current.pending} busyLabel={dictionary(locale).loading} onClick={()=>update(true)}>{text.refresh}</NativeButton>
       </div>
       {!value.teachingDay&&<p className="notice">{text.closed}{value.closedReason&&<> <bdi>{value.closedReason}</bdi></>}</p>}
       {value.state==="unstarted"&&<>
@@ -441,22 +472,29 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
       </>}
       {id&&<>
         <h3>{value.state==="approved"?text.approved:text.draft}</h3>
-        {!editable&&edits.length>0&&<p role="status">{text.closedDraft}</p>}
+        {(value.state!=="open"||!value.teachingDay||!value.canMark)&&edits.length>0&&<p role="status">{text.closedDraft}</p>}
         {value.approvedAt&&<bdi>{new Date(value.approvedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi>}
         {value.state==="open"&&!editable&&!value.canApprove&&value.teachingDay&&<p>{text.readonly}</p>}
-        <ul className="group-list" aria-label={text.tally}>
-          {Object.entries(value.counts).map(([status,count])=><li key={status} className="group-row">
+        <ul className={styles.tally} aria-label={text.tally}>
+          {Object.entries(value.counts).map(([status,count])=><li key={status} className={styles.metric}>
             <span>{text[status as keyof typeof value.counts]}</span><bdi className="confirmed-number">{new Intl.NumberFormat(locale).format(count)}</bdi>
           </li>)}
         </ul>
-        <ul className="group-list attendance-roster">
-          {value.rows.map((row)=>{
+        <NativeSearchField locale={locale} label={text.rosterSearch} maxLength={100} value={rosterSearch} onValueChange={setRosterSearch} clear={()=>setRosterSearch("")} disabled={pending||!!confirm}/>
+        <div className={styles.filters} aria-label={text.tally} role="group">
+          {(["all","unmarked","absent"] as const).map(filter=><NativeButton key={filter} aria-pressed={rosterFilter===filter} disabled={pending||!!confirm} onClick={()=>setRosterFilter(filter)}>{filter==="all"?text.allRows:filter==="unmarked"?text.unmarked:text.absentRows}</NativeButton>)}
+        </div>
+        <p className={styles.summary} role="status">{text.shownRows}: {new Intl.NumberFormat(locale).format(visibleRows.length)} / {new Intl.NumberFormat(locale).format(value.rows.length)}</p>
+        {(rosterSearch.trim()||rosterFilter!=="all")&&openRosterDetails.size>0&&<p className={styles.summary}>{locale==="ar"?"تبقى تفاصيل الطالب المفتوحة ظاهرة عند التصفية.":"Geöffnete Schülerdetails bleiben beim Filtern sichtbar."}</p>}
+        {visibleRows.length===0&&<p>{text.noMatch}</p>}
+        <ul className={`group-list attendance-roster ${styles.responsiveRoster}`}>
+          {visibleRows.map((row)=>{
             const local=drafts[row.id];
             const race=issues.find((entry)=>entry.rowId===row.id);
             const conflict=(local&&local.revision!==row.revision)||Boolean(race);
-            return <li key={row.id} className="timetable-day">
-              <strong><bdi>{row.displayName}</bdi></strong> <small><bdi dir="ltr">{row.studentNumber}</bdi></small>
-              {editable&&!row.locked&&!row.confirmedArrivalAt?<label>
+            return <li key={row.id} className={`timetable-day ${styles.responsiveRow}`}>
+              <div className={styles.rowIdentity} data-attendance-row-identity><strong><bdi>{row.displayName}</bdi></strong> <small><bdi dir="ltr">{row.officialNumber??row.studentNumber}</bdi></small></div>
+              <div className={styles.rowMark} data-attendance-row-mark>{editable&&!row.locked&&!row.confirmedArrivalAt?<label>
                 <span className="screen-reader-only">{row.displayName}</span>
                 <NativeScopeSelect disabled={pending||!privateDraft.ready} value={(local?local.status:row.status)??""} onChange={(event)=>{
                   const status=event.target.value?attendanceStatus.parse(event.target.value):null;
@@ -465,7 +503,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
                   <option value="">{text.unmarked}</option>
                   {attendanceStatus.options.map((status)=><option key={status} value={status}>{text[status]}</option>)}
                 </NativeScopeSelect>
-              </label>:<p>{text[row.status??"unmarked"]}</p>}
+              </label>:<p>{text[row.status??"unmarked"]}</p>}</div>
               {authoritative&&value.state==="approved"&&<SchoolLink id={`attendance-details-${row.id}`} className="plain-button" href={`/${locale}/school/more/attendance/history?historyCaller=attendance&class=${classId}&returnDate=${day}&row=${row.id}`}>
                 {locale==="ar"?"تفاصيل الاعتماد":"Bestätigung anzeigen"}
               </SchoolLink>}
@@ -474,6 +512,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
               {(row.locked||value.state==="open"&&value.teachingDay&&value.canMark)&&<RowDetails locale={locale} id={row.id} sheetId={id}
                 authority={authoritative} canOpen={row.locked||!row.confirmedArrivalAt}
                 revision={row.revision} markable={editable} inheritedBusy={pending} dispatch={action}
+                onOpenChange={open=>{setOpenRosterDetails(previous=>{const next=new Set(previous);if(open)next.add(row.id);else next.delete(row.id);return next;});if(!open)requestAnimationFrame(()=>{if(document.activeElement===document.body)document.getElementById("daily-attendance-sheet-heading")?.focus({preventScroll:true});});}}
                 changed={changed=>{discard(changed.id);patchRows([changed]);update(true);}}/>}
               {conflict&&<div className="notice">
                 <p>{row.locked?text.locked:row.confirmedArrivalAt?text.arrival:text.stale} · {text[row.status??"unmarked"]}</p>
@@ -487,6 +526,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
             <NativeButton disabled={pending} onClick={()=>discard(id)}>{text.useServer}</NativeButton>
           </li>)}
         </ul>
+        {(editable||value.canApprove)&&(rosterSearch.trim()||rosterFilter!=="all")&&<p className={styles.summary}>{text.allRosterScope}</p>}
         {editable&&<div className="header-actions attendance-save-actions">
           <NativeButton variant={persona==="teacher"&&approvalReady?"secondary":"primary"} busy={operation==="save"} busyLabel={dictionary(locale).pending} disabled={pending||!edits.length} onClick={()=>void action(async()=>{
             const result=await privateDraft.send(value);
@@ -504,7 +544,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
         </div>}
         {confirm&&<fieldset className="attendance-inplace-confirm" disabled={pending}>
           <legend>{confirm.kind==="approve"?text.confirmApproval:text.confirmAll}</legend>
-          <p role="status">{reviewValid?`${new Intl.NumberFormat(locale).format(confirm.rows.length)} · ${text.tally}`:text.stale}</p>
+          <p role="status">{reviewValid?`${new Intl.NumberFormat(locale).format(confirm.rows.length)} · ${text.tally}. ${text.allRosterScope}`:text.stale}</p>
           <NativeActionGroup>
             <NativeButton autoFocus onClick={cancelConfirm}>{dictionary(locale).close}</NativeButton>
             <NativeButton variant="primary" busy={operation==="approve"||operation==="other"} busyLabel={dictionary(locale).pending}

@@ -15,14 +15,15 @@ function position(value?:string){
     return pagePosition.parse(JSON.parse(Buffer.from(value,"base64url").toString("utf8")));
   }catch{throw new ApiError("validation",{cursor:"error.validation"});}
 }
-const fields=(tx:Transaction)=>tx`id,offering_id as "offeringId",class_id as "classId",class_code as "classCode",
+const fields=(tx:Transaction,child?:string)=>tx`id,
+  (select jsonb_build_object('id',d.id,'mime',d.mime,'bytes',d.bytes) from app.scoped_document_visible('homework',h.id,${child??null}::uuid) d) as document,offering_id as "offeringId",class_id as "classId",class_code as "classCode",
   class_name_ar as "classNameAr",class_name_de as "classNameDe",year_id as "yearId",year_start::text as "yearStart",year_end::text as "yearEnd",
   subject_id as "subjectId",subject_name_ar as "subjectNameAr",subject_name_de as "subjectNameDe",lesson_id as "lessonId",
   title,instructions,issued_on::text as "issuedOn",due_on::text as "dueOn",revision,roster_count as "rosterCount",can_edit as "canEdit",
-  can_grade as "canGrade",joined_on::text as "joinedOn",added_later as "addedLater",score::float8 as score,feedback`;
+  can_grade as "canGrade",joined_on::text as "joinedOn",added_later as "addedLater",score::float8 as score,feedback,app.homework_submission_state(id,${child??null}::uuid) as submission`;
 
 export async function homeworkRecord(tx:Transaction,id:string,child?:string){
-  const [row]=await tx`select ${fields(tx)} from app.homework_projection(${child??null}::uuid,null,null,${id})`;
+  const [row]=await tx`select ${fields(tx,child)} from app.homework_projection(${child??null}::uuid,null,null,${id}) h`;
   if(!row)throw new ApiError("not_found");
   return homeworkEntry.parse(row);
 }
@@ -38,8 +39,8 @@ export function listHomework(actor:ActorContext,query:z.infer<typeof homeworkLis
   return withActor(actor,async(tx)=>{
     await academicReadScope(tx,actor,query.childId);
     const after=position(query.cursor);
-    const rows=homeworkEntry.array().parse(await tx`select ${fields(tx)}
-      from app.homework_projection(${query.childId??null}::uuid,${query.classId??null}::uuid,${query.offeringId??null}::uuid,null)
+    const rows=homeworkEntry.array().parse(await tx`select ${fields(tx,query.childId)}
+      from app.homework_projection(${query.childId??null}::uuid,${query.classId??null}::uuid,${query.offeringId??null}::uuid,null) h
       where (${after?.id??null}::uuid is null or (issued_on,id)<(${after?.issuedOn??null}::date,${after?.id??null}::uuid))
       order by issued_on desc,id desc limit ${query.limit+1}`);
     const items=rows.slice(0,query.limit),last=items.at(-1);
@@ -69,6 +70,7 @@ export function writeHomework(actor:ActorContext,key:string|null,input:HomeworkD
         ${id??null}::uuid,${offering}::uuid,${input.lessonId}::uuid,${input.title},${input.instructions},${input.issuedOn}::date,
         ${input.dueOn}::date,${revision}::integer)`;
       if(!saved)throw new ApiError("stale_revision");
+      if(input.documentId!==undefined)await tx`select app.bind_scoped_document('homework',${previous?.offeringId??offering}::uuid,${input.issuedOn}::date,${saved.id},${input.documentId}::uuid,${previous?.revision??null}::integer)`;
       await appendAudit(tx,{action:id?"academics.homework_updated":"academics.homework_assigned",aggregateId:saved.id});
       const current=await homeworkRecord(tx,saved.id);
       if(!previous||previous.revision!==current.revision){

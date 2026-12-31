@@ -1,5 +1,8 @@
 package de.madrasty.app.attendance
 
+import de.madrasty.app.documents.ScopedAttachmentDownload
+import androidx.compose.ui.platform.LocalConfiguration
+
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -54,7 +57,7 @@ private fun arrivalMatches(value:JSONObject,id:String,sheetId:String,status:Stri
 @Composable
 internal fun AttendanceRowDetails(model:IdentityViewModel,id:String,sheetId:String,markable:Boolean,revision:Int,
     scopeReady:Boolean,canOpen:Boolean,inheritedBusy:Boolean,
-    onDispatch:suspend (suspend ()->Unit)->Unit,changed:(JSONObject)->Unit){
+    onDispatch:suspend (suspend ()->Unit)->Unit,onOpenChange:(Boolean)->Unit={},changed:(JSONObject)->Unit){
     val attempts=remember(id,sheetId){mutableMapOf<String,Pair<String,String>>()}
     var open by remember(id,sheetId){mutableStateOf(false)}
     var picked by remember(id){mutableStateOf<String?>(null)}
@@ -96,13 +99,13 @@ internal fun AttendanceRowDetails(model:IdentityViewModel,id:String,sheetId:Stri
         }
     }
     if(!open){
-        if(canOpen)TextButton(enabled=scopeReady&&!inheritedBusy,modifier=Modifier.focusRequester(opener).onFocusChanged{openerFocused=it.isFocused},onClick={keyboardOpened=openerFocused;open=true}){
+        if(canOpen)TextButton(enabled=scopeReady&&!inheritedBusy,modifier=Modifier.focusRequester(opener).onFocusChanged{openerFocused=it.isFocused},onClick={keyboardOpened=openerFocused;open=true;onOpenChange(true)}){
             Text(stringResource(R.string.attendance_row_details))
         }
     }else Column{
         Text(stringResource(R.string.attendance_row_details),Modifier.focusRequester(heading).focusable().semantics { heading() },
             style=MaterialTheme.typography.titleSmall)
-        TextButton(enabled=!busy,onClick={open=false;picked=null;review=null;stale=false;recorded=false;returnFocus=keyboardOpened}){
+        TextButton(enabled=!busy,onClick={open=false;onOpenChange(false);picked=null;review=null;stale=false;recorded=false;returnFocus=keyboardOpened}){
             Text(stringResource(R.string.close))
         }
         if(stale||recorded)Text(stringResource(if(stale)R.string.attendance_arrival_retry else R.string.attendance_arrival),
@@ -114,6 +117,8 @@ internal fun AttendanceRowDetails(model:IdentityViewModel,id:String,sheetId:Stri
             if(current&&!data.isNull("excuseReason")){
                 Text(stringResource(R.string.excuse_reason),style=MaterialTheme.typography.titleSmall)
                 Text(isolate(data.getString("excuseReason")))
+                if(!data.isNull("excuseNote")){Text(stringResource(R.string.excuse_note),style=MaterialTheme.typography.titleSmall);Text(isolate(data.getString("excuseNote")))}
+                data.optJSONObject("excuseDocument")?.let{ScopedAttachmentDownload(model,LocalConfiguration.current.locales[0].language,"attendance",id,null,it,!busy)}
             }
             if(markable&&confirmedRow.isNull("confirmedArrivalAt")){
                 val mayEdit=current&&confirmedRevision==revision&&!inheritedBusy&&!busy

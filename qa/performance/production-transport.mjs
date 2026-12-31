@@ -61,7 +61,7 @@ async function inspectIsolatedJson(req,observe,kind,validate){
     validate(JSON.parse(body.toString("utf8")));
     return body;
   }
-  if(kind==="homework"||kind==="attendance-rows"||kind==="grade-bulk"||kind==="receipt-unapply")validate(JSON.parse(body.toString("utf8")));
+  if(kind==="homework"||kind==="attendance-rows"||kind==="grade-bulk"||kind==="receipt-unapply"||kind==="voice-message")validate(JSON.parse(body.toString("utf8")));
   const sha=value=>createHash("sha256").update(value).digest("hex");
   observe({keySha256:sha(key),bodySha256:sha(body)});
   return body;
@@ -69,7 +69,7 @@ async function inspectIsolatedJson(req,observe,kind,validate){
 
 // The TLS terminator is only for the disposable runner. No public listen
 // address, arbitrary upstream, trust bypass, or remote request forwarding.
-export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeCompletedDelivery,observeReceiptIdentity,isolatedNewsIdentity,isolatedHomeworkIdentity,isolatedAttendanceRowsIdentity,isolatedGradeBulkIdentity,isolatedReceiptUnapplyIdentity,isolatedVoiceAck}){
+export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observeStatus,beforeDelivery,observeDelivery,observeCompletedDelivery,observeReceiptIdentity,isolatedNewsIdentity,isolatedHomeworkIdentity,isolatedAttendanceRowsIdentity,isolatedGradeBulkIdentity,isolatedReceiptUnapplyIdentity,isolatedVoiceAck,isolatedReportReadRecovery,isolatedVoiceRetryMessage}){
   const target=new URL(origin);
   if(target.protocol!=="https:"||target.hostname!=="127.0.0.1"||target.username||target.password||
     target.pathname!=="/"||target.search||target.hash||!Number.isInteger(upstreamPort)||upstreamPort<1024||upstreamPort>65535){
@@ -111,9 +111,26 @@ export function loopbackProxy({key,cert,origin,upstreamPort,beforeForward,observ
         receiptBody=await inspectIsolatedJson(req,isolatedReceiptUnapplyIdentity.observeIdentity,"receipt-unapply",isolatedReceiptUnapplyIdentity.validate);
       }catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
     }
+    if(isolatedVoiceRetryMessage?.matches(req.method,req.url)){
+      try{
+        if(req.headers["x-school-persona"]!=="guardian"||!/^Bearer [^\s]+$/.test(String(req.headers.authorization??"")))throw Error("Unexpected voice retry actor");
+        receiptBody=await inspectIsolatedJson(req,isolatedVoiceRetryMessage.observeIdentity,"voice-message",isolatedVoiceRetryMessage.validate);
+      }catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
     if(isolatedVoiceAck&&req.method==="POST"&&req.url===isolatedVoiceAck.endpoint()){
       try{receiptBody=await inspectIsolatedJson(req,undefined,"voice-ack",isolatedVoiceAck.validate);}
       catch{isolatedVoiceAck.rejected?.();if(!res.destroyed){res.writeHead(400);res.end();}return;}
+    }
+    // Explicit isolated native manual-report recovery only; all normal
+    // loopback provider traffic continues through the original exact proxy.
+    if(isolatedReportReadRecovery?.matches(req.method,req.url)){
+      try{
+        if(req.headers["x-school-persona"]!=="teacher"||!/^Bearer [^\s]+$/.test(String(req.headers.authorization??"")))isolatedReportReadRecovery.rejectTransport();
+        if(await isolatedReportReadRecovery.shouldReject()){
+          if(!res.destroyed){res.once("finish",()=>isolatedReportReadRecovery.observeSyntheticDelivery());res.writeHead(503,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify({error:{code:"unavailable",message:"Synthetic read unavailable"}}));}
+          return;
+        }
+      }catch{if(!res.destroyed){res.writeHead(400);res.end();}return;}
     }
     if(beforeForward){
       try{await beforeForward({method:req.method,url:req.url});}

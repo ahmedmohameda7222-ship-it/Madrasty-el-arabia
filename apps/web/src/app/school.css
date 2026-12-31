@@ -281,6 +281,7 @@ button, a, [role="button"] { touch-action: manipulation; }
 .editor-action-area > .primary-button { min-block-size:50px; }
 .editor-action-area > .plain-button { min-block-size:48px; }
 .native-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding-inline:16px; min-block-size:48px; }
+.native-button > span:last-child { min-inline-size:0; max-inline-size:100%; overflow-wrap:anywhere; white-space:normal; }
 .native-button.primary-button { min-block-size:50px; }
 .school-shell[data-platform="android"] :is(.native-button,.native-icon-button) { min-inline-size:48px; }
 .school-shell[data-platform="android"] .native-button.primary-button { min-block-size:48px; }
@@ -458,11 +459,9 @@ button, a, [role="button"] { touch-action: manipulation; }
 label.auth-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-inline-size: 0; max-inline-size: 100%; }
 label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-size: 100%; text-overflow: ellipsis; }
 .auth-form { display: grid; gap: var(--public-form-gap,8px); margin-block-start: 16px; }
-.auth-qr { display: block; inline-size: min(100%, 240px); block-size: auto; padding: 16px; margin-block: 12px; background: #fff; }
 .auth-form input, .session-controls select { min-block-size: 48px; min-inline-size: 0; border-radius: 12px; padding: 8px var(--public-field-padding,12px); background: var(--canvas); color: var(--ink); border: 1px solid var(--control-outline); }
 .auth-form input[aria-invalid="true"] { border-color: var(--error); }
 .auth-form [role=alert], .session-controls [role=alert], .public-page .auth-card [role=alert] { color: var(--error); border-inline-start: 3px solid var(--error); padding-inline-start: 8px; }
-.password-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .auth-form .primary-button { margin-block-start: 8px; }
 .auth-form :is(button,input,select,textarea):disabled { background-color: var(--disabled-container); color: var(--on-disabled); opacity: 1; }
 .session-controls { display: grid; gap: 16px; justify-items: start; }
@@ -481,9 +480,6 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .auth-form fieldset { min-inline-size: 0; border: 1px solid var(--rule); border-radius: 12px; }
 .auth-form label.access-check { display: flex; min-block-size: 44px; align-items: center; gap: 8px; }
 .auth-form input[type=checkbox] { min-block-size: auto; inline-size: 20px; block-size: 20px; accent-color: var(--primary); }
-.access-item + .access-item { border-block-start: 1px solid var(--rule); }
-.access-dates { display: flex; flex-wrap: wrap; gap: 8px; padding-block-end: 8px; }
-.access-dates input { inline-size: 100%; }
 
 .calendar-layout { display: grid; gap: 16px; }
 .calendar-layout .auth-card { margin: 0; }
@@ -524,19 +520,13 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .inbox-filter-strip { display: flex; flex-wrap: nowrap; gap: 8px; min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; padding-block-end: 3px; }
 .inbox-filter-strip > button { flex: 0 0 auto; white-space: nowrap; }
 .inbox-filter-strip > button[aria-pressed='true'] { background: var(--primary); color: var(--on-primary); }
-.inbox-desktop-shortcuts { display: none; }
-.inbox-mobile-actions { display: flex; justify-content: space-between; align-items: start; gap: 8px; min-inline-size: 0; }
 .inbox-mobile-shortcuts { min-inline-size: 0; }
 .inbox-mobile-shortcuts summary { display: flex; align-items: center; justify-content: center; min-block-size: 44px; padding: 6px 12px; border-radius: 12px; background: var(--inset); color: var(--ink); font-weight: 600; cursor: pointer; }
 .inbox-mobile-shortcuts summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.inbox-shortcut-links { display: grid; gap: 8px; margin-block-start: 8px; }
-.inbox-shortcut-links > .plain-button { inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; white-space: normal; }
 @media (max-width: 959px) {
   .inbox-panel { padding: 16px; margin-block: 12px; gap: 8px; }
 }
 @media (min-width: 960px) {
-  .inbox-desktop-shortcuts { display: flex; }
-  .inbox-mobile-actions { display: none; }
   .inbox-filter-strip { flex-wrap: wrap; overflow-x: visible; }
 }
 
@@ -639,6 +629,10 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .admin-start-zero summary { cursor:pointer; color:var(--primary); min-block-size:44px; padding-block:10px; }
 .admin-task-row:focus-visible,.admin-start-zero summary:focus-visible { outline:2px solid var(--focus); outline-offset:-3px; }
 .admin-task-row .confirmed-number { flex:none; font-weight:700; }
+/* Queue routes nest their heading inside a grid; the generic direct-child
+   school heading wrap rule does not reach these long localized queue titles. */
+.admin-task-workspace[data-work-queue-state] { grid-template-columns:minmax(0,1fr); }
+.admin-task-workspace[data-work-queue-state] > h1 { min-inline-size:0; overflow-wrap:anywhere; }
 .admin-queue-list { display:grid; gap:12px; min-inline-size:0; }
 .admin-queue-row { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; padding:12px 16px; min-block-size:56px; overflow-wrap:anywhere; }
 .admin-queue-row small { color:var(--muted); }
@@ -648,6 +642,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .admin-start-hero .role-hero-summary { font-size:1.32rem; font-weight:700; line-height:1.25; margin-block:8px 10px; }
 .admin-start-hero .role-hero-summary[data-primary-kpi="true"] { font-size:2.25rem; line-height:2.75rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; padding-block:.3125rem; }
 .admin-start-hero .role-hero-highlights { list-style:none; padding:0; margin:0 0 12px; font-size:.82rem; line-height:1.45; display:grid; gap:4px; }
+.admin-start-hero .hero-highlight-link { display:flex; align-items:center; min-block-size:44px; color:inherit; text-decoration:underline; text-underline-offset:.2em; overflow-wrap:anywhere; }
 .admin-start-hero .role-hero > div { min-inline-size:0; }
 .admin-start-metrics .admin-start-panel { grid-template-rows:auto auto auto; align-content:start; }
 .admin-start-metrics .admin-start-panel dd { grid-row:2; }
@@ -666,7 +661,6 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .school-shell[data-platform="android"] .comms-contact-links .plain-button { min-inline-size:48px; min-block-size:48px; }
 
 .comms-directory h1 { margin-block: 8px 4px; }
-.comms-search { min-block-size:44px; inline-size:100%; min-inline-size:0; border:1px solid var(--control-outline); border-radius:14px; padding:10px 14px; color:var(--ink); background:var(--inset); font:inherit; }
 .comms-segments { display:flex; gap:4px; padding:4px; background:var(--inset); border-radius:14px; }
 .comms-segments button { flex:1; min-inline-size:0; min-block-size:44px; border:0; border-radius:11px; color:var(--ink); background:transparent; font:inherit; font-weight:600; overflow-wrap:anywhere; }
 .comms-segments button[aria-pressed=true] { background:var(--selected-container); box-shadow:0 1px 3px #0002; color:var(--on-selected-container); }
@@ -743,20 +737,13 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-send-button:not(:disabled):active{background:var(--primary-pressed);color:var(--on-primary-pressed)}
 .comms-media[data-idle=true]{grid-column:1;grid-row:1;position:relative}
 .comms-media[data-idle=false]{grid-column:1/-1;grid-row:2;display:grid;gap:8px;min-inline-size:0}
-.comms-attachment-menu{position:absolute;inset-block-end:calc(100% + 8px);inset-inline-start:0;z-index:5;inline-size:max-content;max-inline-size:min(250px,calc(100vw - 64px));border:1px solid var(--rule);border-radius:18px;box-shadow:0 8px 28px #0002;background:var(--card);overflow:hidden}
-.comms-media[data-idle=false] .comms-attachment-menu{position:static;max-inline-size:100%}
-.comms-attachment-menu button{display:flex;align-items:center;gap:12px;text-align:start;min-block-size:44px;width:100%;border:0;border-radius:0;padding:8px 14px;background:transparent;color:var(--ink);font:inherit}
-.comms-attachment-menu button+button{border-block-start:1px solid var(--rule)}
-.comms-attachment-menu button svg{flex:none;inline-size:20px;block-size:20px;color:var(--primary)}
-.comms-attachment-menu button:disabled{background:var(--disabled-container);color:var(--on-disabled);opacity:1}
-.comms-attachment-menu button:disabled svg{color:inherit}
 .comms-hub .plain-button,.comms-directory .plain-button,.comms-hub .primary-button,.comms-directory .primary-button{border-radius:22px}
 .comms-hub-tabs{border-radius:14px}
 .comms-hub-tabs a{border-radius:10px;background:transparent}
 .comms-hub-tabs a[aria-current=page]{background:var(--selected-container);color:var(--on-selected-container);box-shadow:0 1px 3px #0002}
 .comms-hub .inbox-filter-strip .plain-button{border-radius:999px}
 .comms-hub .comms-message-actions .plain-button{border-radius:22px}
-@media(prefers-reduced-motion:no-preference){.comms-icon-button{transition:transform 120ms var(--ease-out),opacity 120ms}.comms-icon-button:not(:disabled):active{background:var(--inset)}.comms-attachment-menu{animation:comms-send-in 140ms ease-out both}}
+@media(prefers-reduced-motion:no-preference){.comms-icon-button{transition:transform 120ms var(--ease-out),opacity 120ms}.comms-icon-button:not(:disabled):active{background:var(--inset)}}
 
 /* Existing reactions remain visible when message actions are collapsed. */
 .comms-reaction-strip{display:flex;flex-wrap:wrap;gap:4px;min-inline-size:0}
@@ -815,6 +802,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-hub .inbox-search input{min-inline-size:0;min-block-size:44px;max-inline-size:100%;font-size:16px}
 .comms-hub .inbox-filter-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible;padding-block-end:0}
 .comms-hub .inbox-filter-strip>button{min-inline-size:0;min-block-size:44px;white-space:normal;overflow-wrap:anywhere;padding:6px 3px;font-size:.8rem}
+.comms-hub .inbox-panel > .comms-segments{flex-wrap:wrap;min-inline-size:0}
+.comms-hub .inbox-panel > .comms-segments > button{flex:1 1 max-content;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;padding:6px 8px}
 .comms-hub-tabs a{min-inline-size:0;font-size:.9rem;padding-inline:4px}
 @media(max-width:360px){.comms-hub-tabs a{font-size:.8rem}.comms-hub .inbox-search>button{padding-inline:10px;font-size:.85rem}}
 
@@ -861,8 +850,9 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-calendar-day-actions{justify-content:space-between;gap:6px}
 .comms-calendar-day-actions>button{min-block-size:44px;min-inline-size:0;font-size:.8rem;padding:8px 12px;overflow-wrap:normal}
 .comms-calendar-day-actions>button:last-child{margin-inline-start:auto}
-.comms-feed .comms-feed-filters button{min-block-size:44px;min-inline-size:0;font-size:.9rem;padding:4px;white-space:normal;overflow-wrap:anywhere}
-.comms-feed .comms-feed-filters{gap:2px;padding:3px;flex-wrap:wrap}
+/* Keep localized labels intact at ordinary sizes; very long text may reflow at 200%. */
+.comms-feed .comms-feed-filters button{min-block-size:44px;min-inline-size:0;font-size:.9rem;padding:4px;white-space:normal;overflow-wrap:anywhere;flex:1 1 max-content;max-inline-size:100%;word-break:normal}
+.comms-feed .comms-feed-filters{gap:2px;padding:3px;flex-wrap:wrap;min-inline-size:0}
 .comms-feed .comms-feed-toolbar h1{font-size:1rem}
 .comms-thread-copy strong,.comms-person-label>.comms-person-name{display:block;white-space:normal;overflow-wrap:anywhere;text-align:start;font-size:var(--row-title-size);line-height:var(--row-title-line);font-weight:600}
 .comms-thread-meta{max-inline-size:60px;gap:4px}
@@ -894,6 +884,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-broadcast-row>svg{color:var(--muted)}
 .comms-broadcast-history details[open]>.comms-broadcast-row>svg{transform:rotate(180deg)}
 .comms-broadcast-detail,.comms-broadcast-review{display:grid;gap:12px;padding:16px;min-inline-size:0}
+/* Review actions wrap as whole controls before splitting a localized confirmation. */
+.comms-broadcast-review > .editor-action-area > :is(.primary-button,.plain-button){flex:1 1 max-content;max-inline-size:100%}
 .comms-broadcast-counts{display:grid;gap:4px;list-style:none;padding:0;margin:0}
 .comms-broadcast-copy{display:grid;gap:4px;min-inline-size:0;overflow-wrap:anywhere}
 .comms-broadcast-copy>h3{font-size:var(--row-title-size);line-height:var(--row-title-line);font-weight:600;margin:0}
@@ -972,16 +964,22 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-notice-controls button[aria-pressed=false]{color:var(--ink);background:var(--card)}
 .comms-notice-controls>.comms-notice-mark-all{grid-column:1/-1}
 .comms-notice-controls button[aria-pressed]:disabled{color:var(--on-disabled);background:var(--disabled-container);opacity:1}
+/* Fit the long German compound title without suppressing 200% reflow. */
+@container notice-list (max-width:400px){.comms-notifications[data-mode=list]:lang(de) > h1{--large-title-size:1.75rem}}
+@container notice-list (max-width:320px){.comms-notifications[data-mode=list]:lang(de) > h1{--large-title-size:1.5rem}}
 @container notice-list (max-width:22rem){.comms-notice-controls{grid-template-columns:minmax(0,1fr)}.comms-notice-action{padding-inline:16px}.comms-notice-action>.native-button{inline-size:100%}}
 .comms-publish-menu-items{max-inline-size:calc(100vw - 40px)}
 @media(max-width:360px){.comms-hub .comms-calendar{padding:8px}.comms-calendar .comms-month-heading h2{font-size:.875rem}.comms-calendar .school-month-grid>.comms-weekday{font-size:.7rem}.comms-feed .comms-feed-filters button{font-size:.85rem}}
 
-.comms-section-heading{display:flex;align-items:center;gap:6px;min-inline-size:0}
-.comms-section-heading>h1{flex:1;min-inline-size:0;margin:0}
-.comms-section-heading>h1,.comms-publications>h1{font-size:clamp(1.2rem,5vw,1.6rem);line-height:1.3;overflow-wrap:normal;hyphens:auto}
+.comms-publications>h1{font-size:clamp(1.2rem,5vw,1.6rem);line-height:1.3;overflow-wrap:normal;hyphens:auto}
 .comms-broadcast-screen .comms-segments{flex-wrap:wrap;gap:4px}
 .comms-broadcast-screen .comms-segments button{display:flex;align-items:center;justify-content:center;flex:1 1 8rem;gap:8px;min-block-size:44px;min-inline-size:44px;padding:8px;white-space:normal;overflow-wrap:anywhere;word-break:normal;box-shadow:none}
 .school-shell[data-platform="android"] .comms-broadcast-screen .comms-segments button{min-block-size:48px;min-inline-size:48px}
+/* Allocate each tab its real text and indicator width. At large text scale
+   wrap whole tabs (and, if needed, their indicator) rather than the label's
+   last letter. The label keeps normal word breaking and full readable text. */
+.comms-broadcast-screen .comms-broadcast-navigation > button{flex:1 1 max-content;flex-wrap:wrap;max-inline-size:100%;overflow-wrap:normal}
+.comms-broadcast-navigation .broadcast-navigation-label{max-inline-size:100%;overflow-wrap:normal;word-break:normal;hyphens:auto}
 .comms-broadcast-screen .comms-segments button:disabled{background:var(--disabled-container);color:var(--on-disabled);opacity:1}
 .broadcast-segment-check{display:grid;place-items:center;flex:0 0 20px;inline-size:20px;block-size:20px;visibility:hidden}
 .comms-broadcast-screen button[aria-pressed=true] .broadcast-segment-check{visibility:visible}
@@ -1029,7 +1027,6 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-workspace-heading,.family-profile-header{display:flex;align-items:center;gap:10px;min-inline-size:0}
 .family-workspace-heading h1,.family-profile-header h1,.family-wizard h1{font-size:clamp(1.35rem,5vw,1.85rem);line-height:1.25;margin:0;min-inline-size:0;overflow-wrap:anywhere}
 .family-workspace-heading h1{flex:1}
-.family-primary-icon{display:grid;place-items:center;inline-size:44px;block-size:44px;flex:none;border:0;border-radius:50%;background:var(--primary);color:var(--on-primary)}
 .family-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .family-metrics button{display:grid;gap:4px;align-content:start;text-align:start;min-inline-size:0;border:1px solid var(--rule);border-radius:14px;background:var(--card);color:var(--ink);padding:12px;min-block-size:64px}
 .family-metrics strong{font-size:1.55rem;color:var(--primary);line-height:1.2}.family-metrics small{font-size:.82rem;color:var(--muted);overflow-wrap:normal}
@@ -1051,7 +1048,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-list-row:not(:disabled):active{background:var(--inset)}
 .family-list-row:disabled{background:var(--disabled-container);color:var(--on-disabled);cursor:default}
 .family-list-row:disabled :is(small,svg){color:var(--on-disabled)}
-.family-list-row:focus-visible,.family-primary-icon:focus-visible,.family-segments button:focus-visible{outline: 2px solid var(--focus);outline-offset:-2px}
+.family-list-row:focus-visible,.family-segments button:focus-visible{outline: 2px solid var(--focus);outline-offset:-2px}
 .family-list-row strong{font-size:.95rem;line-height:1.3;font-weight:650}
 .family-row-label{display:grid;gap:2px;text-align:start;min-inline-size:0}
 .family-row-label strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
@@ -1077,7 +1074,8 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-group-cold-header i{display:block;inline-size:min(100%,14rem);block-size:1.05rem;border-radius:8px;background:var(--inset)}
 .family-group-cold-header i+i{margin-block-start:8px;inline-size:min(72%,9rem);block-size:.8rem}
 .family-group-profile .family-group-identity{inline-size:80px;block-size:80px}
-.family-group-profile .family-profile-header,.family-student-record .family-profile-header,.family-guardian-record .family-profile-header{--family-identity-size:80px}
+.family-group-profile .family-profile-header,.family-guardian-record .family-profile-header{--family-identity-size:80px}
+.family-student-record .family-profile-header{--family-identity-size:48px}
 .family-student-record,.family-guardian-record{display:grid;min-inline-size:0;gap:12px}
 .family-guardian-link{min-inline-size:0;display:grid;gap:12px;padding:12px;overflow-wrap:anywhere}
 .family-guardian-link+.family-guardian-link{border-block-start:1px solid var(--rule)}
@@ -1300,12 +1298,12 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 
 /* Account-scoped unread chat badge, independent of school notices. */
 .chat-nav-icon{position:relative;display:inline-flex;flex-shrink:0;align-items:center;justify-content:center}
-.chat-nav-count{position:absolute;inset-block-start:-7px;inset-inline-end:-11px;min-width:17px;height:17px;padding-inline:4px;border-radius:20px;display:grid;place-items:center;background:var(--primary);color:var(--on-primary);font-size:10px;font-weight:700;line-height:1;box-sizing:border-box;pointer-events:none}
+.chat-nav-count{position:absolute;inset-block-start:-7px;inset-inline-end:-11px;min-inline-size:1.0625rem;min-block-size:1.0625rem;padding-inline:.25rem;border-radius:20px;display:grid;place-items:center;background:var(--primary);color:var(--on-primary);font-size:.625rem;font-weight:700;line-height:1;white-space:nowrap;box-sizing:border-box;pointer-events:none}
 .chat-nav-screenreader{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 .chat-voice-preview{display:grid;gap:6px;min-width:0}.chat-voice-wave{height:40px;display:flex;align-items:center;gap:2px;overflow:hidden;padding:0 4px;color:var(--muted)}.chat-voice-wave span{flex:1;min-width:1px;max-width:5px;border-radius:4px;background:currentColor;opacity:.5}.chat-voice-wave span[data-played=true]{color:var(--primary);opacity:1}.chat-voice-time{font-size:.75rem;font-variant-numeric:tabular-nums}
 
-.comms-inbox-searchbar{display:flex;align-items:center;gap:6px;min-inline-size:0}.comms-inbox-searchbar .inbox-search{flex:1;min-inline-size:0;margin:0}.comms-inbox-searchbar>.comms-icon-button{flex:none}.comms-row-main{display:flex;align-items:center;gap:2px;min-inline-size:0}.comms-row-main>.comms-thread-row{flex:1;min-inline-size:0}.comms-row-menu{flex:none;color:var(--muted);background:transparent}.comms-row-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;padding-block:4px 8px}.comms-row-actions>button{min-block-size:44px;font-size:.82rem}.comms-swipe-row[data-current=true]{background:var(--inset)!important}.comms-split,.comms-split-thread{display:flex;flex:1 1 0;flex-direction:column;min-block-size:0;min-inline-size:0}
+.comms-inbox-searchbar{display:flex;align-items:center;gap:6px;min-inline-size:0}.comms-inbox-searchbar .inbox-search{flex:1;min-inline-size:0;margin:0}.comms-inbox-searchbar>.comms-icon-button{flex:none}.comms-row-main{display:flex;align-items:center;gap:2px;min-inline-size:0}.comms-row-main>.comms-thread-row{flex:1;min-inline-size:0}.comms-row-menu{flex:none;color:var(--muted);background:transparent}.comms-swipe-row[data-current=true]{background:var(--inset)!important}.comms-split,.comms-split-thread{display:flex;flex:1 1 0;flex-direction:column;min-block-size:0;min-inline-size:0}
 .comms-split[data-wide=true]{display:grid;grid-template-columns:minmax(320px,.65fr) minmax(360px,1fr);gap:24px;overflow:hidden}.comms-split-sidebar{overflow:auto;min-block-size:0;min-inline-size:0;overscroll-behavior:contain}.comms-split-sidebar .comms-hub-heading h2{margin:0;font-size:1.15rem}.comms-split-sidebar .inbox-panel{margin-block-start:12px}.comms-split-thread{overflow:hidden}
 
 .comms-message>p{touch-action:pan-y}
@@ -1538,3 +1536,22 @@ dialog.native-overlay:not([open]) { display:none; }
 @keyframes comms-action-enter{from{opacity:0}to{opacity:1}}
 
 @media (max-width:359px){.family-wizard-actions{grid-template-columns:minmax(0,1fr)}}
+
+/* Desktop-only read-only preview uses the existing authorized directory rows. */
+.family-directory-preview,.family-directory-preview-button{display:none}
+@media (min-width:1180px){
+ .family-directory-desktop{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px;align-items:start;min-inline-size:0}
+ .family-directory-entry{display:flex;align-items:center;min-inline-size:0}
+ .family-directory-entry>.family-list-row{flex:1;inline-size:auto;min-inline-size:0}
+ .family-directory-preview-button{display:inline-flex;align-items:center;min-block-size:44px;flex:none;margin-inline-end:8px;padding-inline:8px}
+ .family-directory-preview-button[aria-pressed=true]{color:var(--ink);background:var(--inset);outline:1px solid var(--rule);border-radius:8px}
+ .family-directory-preview{display:grid;gap:12px;min-inline-size:0;padding:16px;background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow-wrap:anywhere}
+ .family-directory-preview h2,.family-directory-preview h3,.family-directory-preview p{margin:0}
+ .family-directory-preview h2{font-size:1rem}
+ .family-directory-preview h3{font-size:.95rem}
+ .family-directory-preview p,.family-directory-preview dt,.family-directory-preview small{color:var(--muted);font-size:.8rem}
+ .family-directory-preview-content{display:grid;gap:12px;min-inline-size:0}
+ .family-directory-preview dl{display:grid;gap:8px;margin:0}
+ .family-directory-preview dl div{display:grid;gap:2px}
+ .family-directory-preview dd{margin:0;font-size:.95rem}
+}

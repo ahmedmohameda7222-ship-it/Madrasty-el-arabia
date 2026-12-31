@@ -6,7 +6,7 @@ import {z} from "zod";
 import {ApiResponseError,requestApi} from "@/api/client";
 import {webHeaders} from "@/api/client-headers";
 import {AsyncRegion,AsyncSurface} from "@/ui/AsyncSurface";
-import {billingMonth,schoolDateSchema,cashbookMonth,cashMovementInput,cashMovementKind,cashMovementReversalInput,financeLedgerEntry,financeLedgerChannel,type CashbookMonth,type FinanceLedgerEntry,type Locale} from "@madrasty/contracts";
+import {billingMonth,schoolDateSchema,cashbookMonth,cashMovementInput,cashMovementKind,cashMovementReversalInput,bankReconciliationInput,financeLedgerEntry,financeLedgerChannel,type CashbookMonth,type FinanceLedgerEntry,type Locale} from "@madrasty/contracts";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {AcademicPageItems,useAcademicPage,useAcademicDraftExit,type AcademicDraftExitGate} from "@/features/academics/shared";
 import {useSchoolCommand} from "@/api/commands";
@@ -35,7 +35,7 @@ const copy={
 export function Cashbook({locale,initialMonth}:{locale:Locale;initialMonth?:string}){
   const [month,setMonth]=useState(initialMonth??""),[refresh,update]=useState(0),[editing,setEditing]=useState(false),t=copy[locale];
   const result=useTimetableRead(`/finance/cashbook${month?"?month="+month:""}`,cashbookMonth,refresh);
-  return <section className={css.workspace}>
+  return <section className={css.workspace} data-cashbook-workspace>
     <h1>{t.title}</h1>
     <TimetableRead locale={locale} result={result} showRefresh>{data=>{
       if(month&&data.month!==month)return <AsyncSurface locale={locale} state={{kind:"error",retry:result.retry}}/>;
@@ -59,17 +59,17 @@ export function Cashbook({locale,initialMonth}:{locale:Locale;initialMonth?:stri
 function CashbookContents({locale,data,version,current,onEditing,refresh}:{locale:Locale;data:CashbookMonth;version:number;current:boolean;onEditing:(value:boolean)=>void;refresh:()=>void}){
   const t=copy[locale],ar=locale==="ar",money=(n:number)=>financeAmount(Math.abs(n),data.currency,locale);
   const [term,setTerm]=useState(""),[query,setQuery]=useState(""),[channel,setChannel]=useState<""|z.infer<typeof financeLedgerChannel>>("");
-  const [activeEditor,setActiveEditor]=useState<{owner:string;entry?:FinanceLedgerEntry}>();
-  const [confirmed,setConfirmed]=useState(false);
+  const [activeEditor,setActiveEditor]=useState<{owner:string;entry?:FinanceLedgerEntry}>(),[bankEditing,setBankEditing]=useState(false);
+  const [confirmed,setConfirmed]=useState<CashbookMonth["entries"][number]>();
   const editorOrigin=useRef<HTMLButtonElement|null>(null);
-  useLayoutEffect(()=>{onEditing(!!activeEditor);return()=>onEditing(false);},[activeEditor,onEditing]);
+  useLayoutEffect(()=>{onEditing(!!activeEditor||bankEditing);return()=>onEditing(false);},[activeEditor,bankEditing,onEditing]);
   function openEditor(owner:string,source:HTMLButtonElement,entry?:FinanceLedgerEntry){
-    if(activeEditor||!current||!data.canPost)return;
-    editorOrigin.current=source;setConfirmed(false);setActiveEditor({owner,entry});
+    if(activeEditor||bankEditing||!current||!data.canPost)return;
+    editorOrigin.current=source;setConfirmed(undefined);setActiveEditor({owner,entry});
   }
-  function closeEditor(saved:boolean){
+  function closeEditor(saved:CashbookMonth["entries"][number]|false){
     setActiveEditor(undefined);
-    if(saved){setConfirmed(true);refresh();}
+    if(saved){setConfirmed(saved);refresh();}
     const key=editorOrigin.current?.id;
     requestAnimationFrame(()=>{(key&&document.getElementById(key)||document.getElementById("cashbook-ledger-heading"))?.focus({preventScroll:true});});
   }
@@ -77,32 +77,94 @@ function CashbookContents({locale,data,version,current,onEditing,refresh}:{local
   const ledger=useAcademicPage(`/finance/ledger?limit=25&month=${data.month}${channel?"&channel="+channel:""}${query?"&q="+encodeURIComponent(query):""}`,ledgerRows,version,true,true);
   return <>
     <div className={css.balance}><span>{t.balance}</span><strong><bdi>{data.balanceMinor<0?"−":""}{money(data.balanceMinor)}</bdi></strong></div>
+    <p id="cashbook-period-summary" className={css.secondary}>{ar?"ملخص الخزنة للفترة المحددة · ":"Kassenübersicht für den gewählten Monat · "}<bdi>{financeDate(data.month,locale,"month")}</bdi></p>
     <div className={css.metrics}>{([["in",data.incomeMinor],["out",data.expenseMinor]] as const).map(([label,value])=><div key={label}><small>{t[label]}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div>
     <details className={css.disclosure}><summary>{locale==="ar"?"تفاصيل الشهر":"Monatsdetails"}</summary><div className={css.metrics}>{([["opening",data.openingMinor],["deposits",data.depositsMinor],["refunds",data.refundsMinor],["corrections",data.correctionsMinor],["closing",data.closingMinor]] as const).map(([label,value])=><div key={label}><small>{t[label]}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div></details>
-    {confirmed&&<p role="status">{t.saved}</p>}
-    {data.canPost&&!activeEditor&&<button id="cashbook-new" className="primary-button" type="button" disabled={!current} onClick={event=>openEditor("new",event.currentTarget)}>{t.new}</button>}
+    <section aria-label={ar?"الحركات البنكية المسجلة":"Erfasste Bankbewegungen"} className={css.panel}>
+      <h2>{ar?"الحركات البنكية المسجلة":"Erfasste Bankbewegungen"}</h2>
+      <p className={css.secondary}>{ar?"للفترة المحددة فقط؛ لا تمثل رصيد البنك أو كشف الحساب البنكي.":"Nur für den gewählten Monat; kein Bankkontostand und kein Bankauszug."}</p>
+      {data.recordedBank?<div className={css.metrics}>{([[ar?"وارد للبنك":"Bankzugänge",data.recordedBank.inflowMinor],[ar?"صادر من البنك":"Bankabgänge",data.recordedBank.outflowMinor],[ar?"صافي الحركات المسجلة":"Netto erfasst",data.recordedBank.netMinor]] as const).map(([label,value])=><div key={label}><small>{label}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div>:<p>{ar?"إجمالي الحركات البنكية غير متاح.":"Summe der Bankbewegungen nicht verfügbar."}</p>}
+    </section>
+    {data.bankReconciliation&&<BankReconciliation locale={locale} data={data} current={current&&!activeEditor} onEditing={setBankEditing} refresh={refresh}/>}
+    {confirmed&&<div role="status" className={css.panel}><strong>{t.saved}</strong><p><bdi>{confirmed.description}</bdi> · <bdi>{financeDate(confirmed.date,locale)}</bdi> · <bdi dir="ltr">{confirmed.signedMinor<0?"−":"+"}{money(confirmed.signedMinor)}</bdi></p></div>}
+    {!activeEditor&&current&&<a className="plain-button" href={"/"+locale+"/school/more/receipts?state=needs_matching&month="+data.month}>{ar?"مدفوعات تحتاج مطابقة":"Offene Zahlungszuordnungen"}</a>}
+    {data.canPost&&!activeEditor&&!bankEditing&&<button id="cashbook-new" className="primary-button" type="button" disabled={!current} onClick={event=>openEditor("new",event.currentTarget)}>{t.new}</button>}
     {activeEditor&&<CashbookWriteForm key={activeEditor.owner} locale={locale} data={data} current={current&&data.canPost}
       owner={activeEditor.owner} entry={activeEditor.entry} close={closeEditor}/>}
     <h2 id="cashbook-ledger-heading" tabIndex={-1}>{ar?"سجل الحسابات":"Buchungen"}</h2>
+    <p className={css.secondary}>{ar?"مرشح الحساب أدناه يغير السجل فقط، وليس رصيد الخزنة أعلاه.":"Der Kontofilter unten ändert nur die Buchungsliste, nicht den Kassenbestand oben."}</p>
     <NativeSearchField locale={locale} label={ar?"بحث في الحركات":"Buchungen suchen"} maxLength={100} disabled={!!activeEditor}
       value={term} onValueChange={setTerm} clear={()=>{setTerm("");setQuery("");}}/>
-    <label>{ar?"الحساب":"Konto"}<NativeScopeSelect value={channel} disabled={!!activeEditor} onChange={e=>setChannel(financeLedgerChannel.safeParse(e.target.value).data??"")}><option value="">{ar?"الكل":"Alle"}</option><option value="cash">{ar?"نقدي":"Kasse"}</option><option value="bank">{ar?"البنك":"Bank"}</option><option value="transfer">{ar?"نقل بين الحسابين":"Umbuchungen"}</option></NativeScopeSelect></label>
+    <label htmlFor="cashbook-account-filter">{ar?"الحساب":"Konto"}<NativeScopeSelect id="cashbook-account-filter" aria-label={ar?"الحساب":"Konto"} value={channel} disabled={!!activeEditor} onChange={e=>setChannel(financeLedgerChannel.safeParse(e.target.value).data??"")}><option value="">{ar?"الكل":"Alle"}</option><option value="cash">{ar?"نقدي":"Kasse"}</option><option value="bank">{ar?"البنك":"Bank"}</option><option value="transfer">{ar?"نقل بين الحسابين":"Umbuchungen"}</option></NativeScopeSelect></label>
+    {channel==="bank"&&<p className={css.secondary}>{ar?"سجل الحركات البنكية المسجلة فقط.":"Nur erfasste Bankbuchungen."}</p>}
     {current&&!activeEditor&&<details className={css.disclosure}><summary>{ar?"تنزيل دفتر الخزنة":"Kassenbuch herunterladen"}</summary><div className="header-actions">{data.entryCount===data.entries.length&&<a className="plain-button" download href={"/api/v1/finance/cashbook/export?month="+data.month}>{t.export}</a>}{data.entryCount<=100&&<a className="plain-button" download href={"/api/v1/finance/cashbook/pdf?month="+data.month+"&locale="+locale}>PDF</a>}</div>{data.entryCount>data.entries.length&&<p>{ar?"الملف أكبر من الحد المسموح.":"Die Datei überschreitet das Exportlimit."}</p>}</details>}
     <AsyncRegion shape="records">{ledger.visible?.items&&!cashbookLedgerMatches(ledger.visible.items,data.month,channel)?
       <AsyncSurface locale={locale} state={{kind:"error",retry:ledger.retry}}/>:
       <AcademicPageItems locale={locale} page={ledger} filteredEmpty={!!query||!!channel} emptyMessage={query||channel?undefined:t.empty}>{items=><ul className={css.entries}>{items.map(entry=><li key={entry.id}>
+       <strong className={entry.signedMinor<0?css.negative:css.positive}><bdi>{entry.channel==="transfer"?financeAmount(Math.abs(entry.signedMinor),entry.currency,locale):(entry.signedMinor<0?"−":"+")+financeAmount(Math.abs(entry.signedMinor),entry.currency,locale)}</bdi></strong>
        <div><strong>{entry.reversalOf?(ar?"تصحيح حركة":"Buchungskorrektur"):entry.kind==="fee"&&entry.channel==="bank"?(ar?"اشتراك بتحويل بنكي":"Schulgebühr per Überweisung"):t[entry.kind]}</strong>
-        <small>{entry.channel==="bank"?(ar?"البنك":"Bank"):entry.channel==="transfer"?(ar?"نقل بين الحسابين":"Umbuchung"):(ar?"الخزنة":"Kasse")} · <bdi>{financeDate(entry.date,locale)}</bdi></small><small><bdi>{entry.description}</bdi></small>
-        {entry.receiptId&&<a href={"/"+locale+"/school/more/receipts?receipt="+entry.receiptId}>{ar?"فتح الإيصال":"Beleg öffnen"}</a>}
-        {data.canPost&&entry.canReverse&&!activeEditor&&<button id={"cashbook-correct-"+entry.id} type="button" disabled={!current} className="plain-button" onClick={event=>openEditor(entry.id,event.currentTarget,entry)}>
+        <small>{entry.channel==="transfer"?(entry.signedMinor<0?(ar?"إلى البنك":"Zur Bank"):(ar?"إلى الخزنة":"Zur Kasse")):entry.channel==="bank"?(ar?"البنك":"Bank"):(ar?"الخزنة":"Kasse")} · <bdi>{financeDate(entry.date,locale)}</bdi></small><small>{entry.receiptId?(ar?"مرجع الإيصال: ":"Belegreferenz: "):""}<bdi>{entry.description}</bdi></small>
+        {entry.receiptId&&<a href={"/"+locale+"/school/more/receipts?receipt="+entry.receiptId+"&returnCashbook=1&month="+data.month}>{ar?"فتح الإيصال":"Beleg öffnen"}</a>}
+        {data.canPost&&entry.canReverse&&!activeEditor&&!bankEditing&&<button id={"cashbook-correct-"+entry.id} type="button" disabled={!current} className="plain-button" onClick={event=>openEditor(entry.id,event.currentTarget,entry)}>
           {ar?"تصحيح الحركة":"Buchung korrigieren"}</button>}
        </div>
-       <strong className={entry.signedMinor<0?css.negative:css.positive}><bdi>{entry.channel==="transfer"?(entry.signedMinor<0?(ar?"إلى البنك ":"Zur Bank "):(ar?"إلى الخزنة ":"Zur Kasse ")):(entry.signedMinor<0?"−":"+")}{financeAmount(Math.abs(entry.signedMinor),entry.currency,locale)}</bdi></strong>
       </li>)}</ul>}</AcademicPageItems>}</AsyncRegion>
 
   </>;
 }
-function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Locale;data:CashbookMonth;current:boolean;owner:string;entry?:FinanceLedgerEntry;close:(saved:boolean)=>void}){
+// A statement declaration never creates or changes a ledger movement.
+function signedStatementMinor(value:string,currency:string){
+  const normalized=value.trim().replace(/[٠-٩]/g,x=>String(x.charCodeAt(0)-1632)).replace(/[۰-۹]/g,x=>String(x.charCodeAt(0)-1776));
+  const negative=normalized.startsWith("-"),magnitude=negative?normalized.slice(1):normalized;
+  if(/^0+(?:[.,٫]0+)?$/.test(magnitude))return 0;
+  const parsed=inputAmountMinor(magnitude,currency,100000000000000);
+  return parsed===null?null:negative?-parsed:parsed;
+}
+function BankReconciliation({locale,data,current,onEditing,refresh}:{locale:Locale;data:CashbookMonth;current:boolean;onEditing:(value:boolean)=>void;refresh:()=>void}){
+  const ar=locale==="ar",status=data.bankReconciliation!,scope=status.current,latest=status.latest,actor=useAccountScope(),command=useSchoolCommand(actor.persona);
+  const [editing,setEditing]=useState(false),[opening,setOpening]=useState(""),[closing,setClosing]=useState(""),[reference,setReference]=useState(""),[attested,setAttested]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[confirmed,setConfirmed]=useState(false);
+  const [uncertain,setUncertain]=useState<z.infer<typeof bankReconciliationInput>>(),[receiptId,setReceiptId]=useState<string>();
+  const lock=useRef(false),gate=useRef<AcademicDraftExitGate|null>(null),identity=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,data.month]);
+  const live=useRef(identity);live.current=identity;useLayoutEffect(()=>{live.current=identity;return()=>{live.current="";};},[identity]);
+  useLayoutEffect(()=>{onEditing(editing);return()=>onEditing(false);},[editing,onEditing]);
+  const currentScope=()=>live.current===identity;
+  const guarded=useAcademicDraftExit({locale,gate,active:editing,dirty:!!(opening||closing||reference||attested||uncertain||receiptId),busy,flight:lock,pendingNote:()=>{}});
+  const amount=(n:number,currency:string)=>financeAmount(n,currency,locale);
+  const matched=!!(latest&&scope&&latest.bankVersionId===scope.bankVersionId&&latest.currency===scope.currency&&latest.periodEnd===scope.periodEnd&&latest.ledgerFingerprint===scope.ledgerFingerprint);
+  const draft=bankReconciliationInput.safeParse({month:data.month,bankVersionId:scope?.bankVersionId,expectedRevision:scope?.revision,ledgerFingerprint:scope?.ledgerFingerprint,periodEnd:scope?.periodEnd,openingMinor:signedStatementMinor(opening,data.currency),closingMinor:signedStatementMinor(closing,data.currency),statementReference:reference,attested});
+  function reset(){setEditing(false);setOpening("");setClosing("");setReference("");setAttested(false);setError("");setUncertain(undefined);setReceiptId(undefined);}
+  async function submit(event:FormEvent){
+    event.preventDefault();if(lock.current||!current||!currentScope()||!scope?.canDeclare)return;
+    const action=uncertain??(draft.success?draft.data:undefined);if(!action&&!receiptId)return;
+    lock.current=true;setBusy(true);setError("");
+    let id=receiptId;
+    try{
+      if(!id){setUncertain(action);const receipt=await command("/finance/cashbook/bank-reconciliation","POST",action,cashbookAcknowledgement);id=receipt.id;if(!currentScope())return;setReceiptId(id);}
+      const {data:verified}=await requestApi(`/finance/cashbook?month=${data.month}`,cashbookMonth,{headers:webHeaders(actor.persona),cache:"no-store"});
+      if(!currentScope())return;
+      const actual=verified.bankReconciliation?.latest;
+      if(!actual||actual.id!==id||(!action?false:actual.openingMinor!==action.openingMinor||actual.closingMinor!==action.closingMinor||actual.statementReference!==action.statementReference||actual.bankVersionId!==action.bankVersionId)){setError(ar?"لم يتم تأكيد الإقرار بعد. أعد التحقق دون تسجيل جديد.":"Erklärung noch nicht bestätigt. Erneut prüfen, nicht neu buchen.");return;}
+      reset();setConfirmed(true);refresh();
+    }catch(error){if(!currentScope())return;if(error instanceof ApiResponseError&&error.status<500&&error.status!==408&&error.status!==429&&!id){setUncertain(undefined);setAttested(false);setError(ar?"تغير السجل أو تعذر الحفظ. حدّث البيانات وراجعها.":"Buchungen geändert oder Speichern fehlgeschlagen. Daten aktualisieren und prüfen.");refresh();}else setError(ar?"النتيجة غير مؤكدة. أعد المحاولة نفسها.":"Ergebnis unklar. Dieselbe Anfrage erneut versuchen.");}
+    finally{lock.current=false;if(currentScope())setBusy(false);}
+  }
+  return <section className={css.panel} aria-label={ar?"مطابقة كشف البنك":"Bankauszug abstimmen"}>
+    <h2>{ar?"مطابقة كشف البنك":"Bankauszug abstimmen"}</h2><p>{ar?"إقرار يدوي من كشف الحساب؛ ليس رصيدًا مباشرًا ولا يغير الحركات.":"Manuelle Erklärung aus dem Kontoauszug; kein Live-Bankstand, keine Änderung der Buchungen."}</p>
+    {latest&&<><p><bdi>{latest.maskedIban}</bdi> · <bdi>{financeDate(latest.periodEnd,locale)}</bdi> · {ar?"مرجع الكشف":"Auszugsreferenz"}: <bdi>{latest.statementReference}</bdi></p><div className={css.metrics}>{([[ar?"افتتاحي مصرّح":"Erklärter Anfangsbestand",latest.openingMinor],[ar?"ختامي مصرّح":"Erklärter Endbestand",latest.closingMinor],[ar?"صافي التسجيل وقت الإقرار":"Netto bei Erklärung",latest.recordedNetMinor],[ar?"الفرق":"Abweichung",latest.varianceMinor]] as const).map(([label,n])=><div key={label}><small>{label}</small><strong><bdi>{amount(n,latest.currency)}</bdi></strong></div>)}</div><p role="status">{matched?(latest.varianceMinor===0?(ar?"مطابق حسب الإقرار":"Laut Erklärung abgestimmt"):(ar?"يوجد فرق حسب الإقرار":"Abweichung laut Erklärung")):(ar?"إقرار سابق؛ لا يعد مطابقًا للسجل الحالي.":"Frühere Erklärung; nicht mit aktuellem Stand abgestimmt.")}</p></>}
+    {!scope&&<p>{ar?"لا يمكن تحديد حساب واحد للحركات المسجلة. لا يمكن تسجيل مطابقة.":"Die erfassten Buchungen sind keinem eindeutigen Bankkonto zuordenbar. Keine Abstimmung möglich."}</p>}
+    {confirmed&&<p role="status">{ar?"تم تأكيد حفظ الإقرار.":"Gespeicherte Erklärung bestätigt."}</p>}
+    {scope?.canDeclare&&!editing&&<button type="button" className="plain-button" disabled={!current} onClick={()=>{setEditing(true);setConfirmed(false);}}>{ar?"إقرار مطابقة جديد":"Neue Erklärung"}</button>}
+    {editing&&!scope&&<button type="button" className="plain-button" disabled={busy} onClick={event=>guarded.requestExit(reset,event.currentTarget,true)}>{ar?"إلغاء":"Abbrechen"}</button>}
+    {editing&&scope&&<form className="auth-form" onSubmit={submit}><p><bdi>{scope.maskedIban}</bdi> · <bdi>{financeDate(scope.periodEnd,locale)}</bdi> · {ar?"صافي الحركات المسجلة":"Netto erfasst"} <bdi>{amount(scope.recordedNetMinor,scope.currency)}</bdi></p><fieldset disabled={busy||!!uncertain||!!receiptId||!current}>
+      <label>{ar?"رصيد البداية من الكشف":"Anfangsbestand laut Auszug"}<input inputMode="decimal" maxLength={24} value={opening} onChange={e=>setOpening(e.target.value)}/></label>
+      <label>{ar?"رصيد النهاية حتى التاريخ أعلاه":"Endbestand bis zum Datum oben"}<input inputMode="decimal" maxLength={24} value={closing} onChange={e=>setClosing(e.target.value)}/></label>
+      <label>{ar?"مرجع كشف الحساب":"Auszugsreferenz"}<input maxLength={160} value={reference} onChange={e=>setReference(e.target.value)}/></label>
+      <label><input type="checkbox" checked={attested} onChange={e=>setAttested(e.target.checked)}/>{ar?"أؤكد أن المبالغ لهذا الحساب والفترة من الكشف الأصلي.":"Ich bestätige die Beträge für dieses Konto und diesen Zeitraum aus dem Originalauszug."}</label>
+    </fieldset>{draft.success&&<p>{ar?"الفرق المتوقع":"Erwartete Abweichung"} <bdi>{amount(draft.data.closingMinor-draft.data.openingMinor-scope.recordedNetMinor,scope.currency)}</bdi></p>}{error&&<p role="alert">{error}</p>}
+    <button className="primary-button" disabled={busy||!current||(!draft.success&&!uncertain&&!receiptId)}>{receiptId?(ar?"إعادة التحقق":"Erneut prüfen"):uncertain?(ar?"إعادة المحاولة":"Erneut versuchen"):(ar?"حفظ الإقرار":"Erklärung speichern")}</button><button type="button" className="plain-button" disabled={busy} onClick={event=>guarded.requestExit(reset,event.currentTarget,true)}>{ar?"إلغاء":"Abbrechen"}</button></form>}{guarded.dialog}
+  </section>;
+}
+function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Locale;data:CashbookMonth;current:boolean;owner:string;entry?:FinanceLedgerEntry;close:(saved:CashbookMonth["entries"][number]|false)=>void}){
   const t=copy[locale],ar=locale==="ar",actor=useAccountScope(),command=useSchoolCommand(actor.persona);
   const [kind,setKind]=useState<z.infer<typeof cashMovementKind>>("expense"),[date,setDate]=useState(data.schoolDate),[amount,setAmount]=useState(""),[description,setDescription]=useState("");
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[attempted,setAttempted]=useState(false),[waitExit,setWaitExit]=useState(false);
@@ -141,10 +203,10 @@ function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Local
       if(!actual){report(ar?"لم تظهر الحركة في السجل بعد. أعد التحقق دون إعادة الحفظ.":"Die Buchung ist noch nicht sichtbar. Prüfe sie erneut, ohne zu speichern.");return;}
       if(receipt.currency!==action.expect.currency||!cashbookEntryMatches(actual,id,action.expect)){
         setPendingProof(undefined);setMismatch(true);
-        report(ar?"الحركة مش مطابقة للبيانات. راجع السجل قبل أي محاولة تانية.":"Die Buchung stimmt nicht mit den Daten überein. Prüfe den Verlauf vor einem weiteren Versuch.");
+        report(ar?"الحركة غير مطابقة للبيانات. راجع السجل قبل أي محاولة أخرى.":"Die Buchung stimmt nicht mit den Daten überein. Prüfe den Verlauf vor einem weiteren Versuch.");
         return;
       }
-      setPendingProof(undefined);setFrozenAction(undefined);close(true);
+      setPendingProof(undefined);setFrozenAction(undefined);close(actual);
     }catch{if(currentScope())report(ar?"تعذّر التحقق من تسجيل الحركة. أعد التحقق فقط.":"Die Buchung konnte nicht geprüft werden. Prüfe sie erneut.");}
   }
   async function submit(event:FormEvent<HTMLFormElement>){
@@ -171,7 +233,7 @@ function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Local
         setFrozenAction(undefined);report(timetableError(locale,problem));
       }else{
         setFrozenAction(action);
-        report(ar?"الرد ماوصلش. إعادة المحاولة هتستخدم نفس بيانات الحركة.":"Die Antwort fehlt. Wiederhole dieselbe Buchung ohne Änderungen.");
+        report(ar?"لم يصل الرد. ستستخدم إعادة المحاولة نفس بيانات الحركة.":"Die Antwort fehlt. Wiederhole dieselbe Buchung ohne Änderungen.");
       }
     }finally{lock.current=false;setBusy(false);setWaitExit(false);}
   }
@@ -179,7 +241,7 @@ function CashbookWriteForm({locale,data,current,owner,entry,close}:{locale:Local
     <ActiveTask/>
     <h2 ref={header} tabIndex={-1}>{reversing?(ar?"تصحيح الحركة":"Buchung korrigieren"):t.new}</h2>
     {guarded.dialog}
-    {waitExit&&<p role="status">{ar?"استنى لحد ما التسجيل يخلص.":"Warte, bis der Vorgang abgeschlossen ist."}</p>}
+    {waitExit&&<p role="status">{ar?"انتظر اكتمال التسجيل.":"Warte, bis der Vorgang abgeschlossen ist."}</p>}
     {error&&<p tabIndex={-1} ref={errorFocus} role="alert">{error}</p>}
     {pendingProof||mismatch?<NativeActionGroup>
       {pendingProof&&<NativeButton busy={busy} busyLabel={t.save} onClick={()=>{

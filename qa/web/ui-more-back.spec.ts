@@ -208,6 +208,9 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     const summary=await fixtureApi(school,"/finance/reports/summary",{token,persona:"guardian"});
     expect(summary.payload.data.scope).toBe("payer");
     expect(Array.isArray(summary.payload.data.totals)).toBe(true);
+    const {ahmed:childId}=await school.references();
+    const children=(await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"})).payload.data as {id:string}[];
+    expect(children.map(child=>child.id)).toEqual([childId]);
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:393,height:852});
     const selected=page.locator(".school-nav [aria-current=page]");
@@ -236,7 +239,10 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await expect(selected).toHaveText("Kinder");
     const entry=page.getByRole("link",{name:"Finanzen",exact:true});
     await expect(entry).toHaveCount(1,{timeout:30_000});
-    await expect(entry).toHaveAttribute("href",/\/more\/finance-reports\?returnChild=[^&]+$/);
+    // The pinned baseline predates child-scoped finance (W07). The current
+    // route must keep both the exact return target and actual selected child.
+    const childFinancePath=`/de/school/more/finance-reports?returnChild=${childId}${declaredBaseline?"":"&student="+childId}`;
+    await expect(entry).toHaveAttribute("href",childFinancePath);
     const area=page.locator(".school-content");
     const toolbar=page.locator(".school-shell > .school-header");
     await expect(toolbar).toHaveCount(1);
@@ -250,7 +256,7 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     expect(await toolbar.boundingBox()).toEqual(headerBefore);
     await area.evaluate(el=>el.scrollTop=0);
     await entry.click();
-    await expect(page).toHaveURL(/\/more\/finance-reports\?/,{timeout:performanceProduction?5000:20000});
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/finance-reports"&&url.searchParams.get("returnChild")===childId&&(declaredBaseline?!url.searchParams.has("student"):url.searchParams.get("student")===childId),{timeout:performanceProduction?5000:20000});
     await expect(selected).toHaveCount(1);
     await expect(selected).toHaveText("Kinder");
     await expect(page.locator("[data-parent-open-invoices]")).toBeVisible({timeout:30_000});

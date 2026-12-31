@@ -1,5 +1,6 @@
 "use client";
 
+import {ScopedAttachmentDownload} from "@/features/documents/ScopedAttachment";
 import { ActiveTask } from "../../ui/ScreenMode";
 import { NativeButton, NativeChoiceRow, NativeSurface } from "../../ui/NativeControls";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -11,19 +12,19 @@ import { useAccountScope } from "@/ui/AccountScope";
 import { TimetableRead, useTimetableRead } from "@/features/school/timetable/shared";
 
 const words={
-  ar:{details:"تفاصيل الحالة",reason:"العذر من ولي الأمر",arrival:"تأكيد الحضور الفعلي",present:"وصل في الموعد",late:"وصل متأخر",
+  ar:{details:"تفاصيل الحالة",reason:"العذر من ولي الأمر",note:"ملاحظات إضافية",arrival:"تأكيد الحضور الفعلي",present:"وصل في الموعد",late:"وصل متأخر",
     confirm:"سجّل الحضور الفعلي",changed:"تغيّرت الحالة. راجع الحالة الحالية وأكّد الحضور مرة أخرى.",
     recorded:"تم تسجيل الحضور الفعلي.",protected:"سبب العذر متاح للموظف المختص."},
-  de:{details:"Eintrag ansehen",reason:"Entschuldigung der Familie",arrival:"Tatsächliche Ankunft bestätigen",present:"Pünktlich eingetroffen",late:"Verspätet eingetroffen",
+  de:{details:"Eintrag ansehen",reason:"Entschuldigung der Familie",note:"Zusätzliche Anmerkungen",arrival:"Tatsächliche Ankunft bestätigen",present:"Pünktlich eingetroffen",late:"Verspätet eingetroffen",
     confirm:"Tatsächliche Ankunft erfassen",changed:"Der Eintrag wurde geändert. Prüfen Sie ihn und bestätigen Sie die Ankunft erneut.",
     recorded:"Die tatsächliche Ankunft wurde erfasst.",protected:"Der Grund ist für die zuständige Person sichtbar."},
 } as const;
 
 type RowSnapshot=ReturnType<typeof attendanceRowDetail.parse>;
 
-export function RowDetails({locale,id,sheetId,markable,changed,revision,authority,canOpen,inheritedBusy=false,dispatch}:{
+export function RowDetails({locale,id,sheetId,markable,changed,revision,authority,canOpen,inheritedBusy=false,dispatch,onOpenChange}:{
   locale:Locale;id:string;sheetId:string;markable:boolean;changed:(row:AttendanceRow)=>void;revision:number;
-  authority:boolean;canOpen:boolean;inheritedBusy?:boolean;dispatch:(run:()=>Promise<void>)=>Promise<void>;
+  authority:boolean;canOpen:boolean;inheritedBusy?:boolean;dispatch:(run:()=>Promise<void>)=>Promise<void>;onOpenChange?:(open:boolean)=>void;
 }){
   const text=words[locale],common=dictionary(locale),{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const [open,setOpen]=useState(false);
@@ -60,7 +61,7 @@ export function RowDetails({locale,id,sheetId,markable,changed,revision,authorit
 
   function close(){
     if(pin.current||pending)return;
-    setOpen(false);setReview(undefined);setPicked(undefined);setMessage(undefined);setRestoreFocus(true);
+    setOpen(false);onOpenChange?.(false);setReview(undefined);setPicked(undefined);setMessage(undefined);setRestoreFocus(true);
   }
   async function submit(status:"present"|"late",expected:number){
     if(pin.current||inheritedBusy||!live.current.current||!live.current.markable||live.current.revision!==expected)return;
@@ -84,16 +85,16 @@ export function RowDetails({locale,id,sheetId,markable,changed,revision,authorit
   }
 
   if(!open)return canOpen?<NativeButton disabled={!authority||inheritedBusy} onClick={event=>{
-    openedFrom.current=event.currentTarget;setOpen(true);
+    openedFrom.current=event.currentTarget;setOpen(true);onOpenChange?.(true);
   }}>{text.details}</NativeButton>:null;
   return <section className="attendance-row-detail auth-form">
     <h4 ref={heading} tabIndex={-1}>{text.details}</h4>
     <NativeButton disabled={pending} onClick={close}>{common.close}</NativeButton>
     {message&&<p role={message.error?"alert":"status"}>{message.text}</p>}
     {!authority&&!pending&&<p role="status">{common.loading}</p>}
-    {authority&&<TimetableRead locale={locale} result={details} shape="detail" showRefresh>{({row,excuseReason})=><>
+    {authority&&<TimetableRead locale={locale} result={details} shape="detail" showRefresh>{({row,excuseReason,excuseNote,excuseDocument})=><>
       {(authority&&current&&(excuseReason||row.locked))&&<NativeSurface>
-        {excuseReason?<><h5>{text.reason}</h5><p><bdi>{excuseReason}</bdi></p></>:<p>{text.protected}</p>}
+        {excuseReason?<><h5>{text.reason}</h5><p><bdi>{excuseReason}</bdi></p>{excuseNote&&<><h5>{text.note}</h5><p><bdi>{excuseNote}</bdi></p></>}{excuseDocument&&<ScopedAttachmentDownload locale={locale} namespace="attendance" entity={row.id} document={excuseDocument}/>}</>:<p>{text.protected}</p>}
       </NativeSurface>}
       {markable&&!row.confirmedArrivalAt&&<>
         {(picked||pending)&&<ActiveTask/>}

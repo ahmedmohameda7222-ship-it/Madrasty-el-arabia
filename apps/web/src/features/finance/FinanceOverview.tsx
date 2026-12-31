@@ -6,6 +6,7 @@ import { NativeSurface } from "@/ui/NativeControls";
 import {z} from "zod";
 import {automaticBillingSettings,cashbookMonth,type Locale} from "@madrasty/contracts";
 import {useTimetableRead,TimetableRead} from "@/features/school/timetable/shared";
+import {financeDate} from "./FinanceDateField";
 import {financeAmount} from "./invoice-ui";
 import css from "./FinanceWorkspace.module.css";
 const monthSchema=z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -60,7 +61,7 @@ function PaymentHistory({data,locale,viewed}:{data:Overview;locale:Locale;viewed
    };
  },[series,data.currency,hasMagnitude,viewed]);
  return <details ref={details} className={css.disclosure}><summary>{ar?"المدفوعات آخر ٦ شهور":"Zahlungen der letzten 6 Monate"}</summary><p><small>{ar?"صافي المقبوض حسب شهر الاستلام، بعد الإلغاءات والاستردادات.":"Nettoeingänge nach Eingangsmonat, abzüglich Stornos und Erstattungen."}</small></p>
- {data.months.length>0?<ul key={series} ref={chart} className={css.chart}>{data.months.map(row=><li key={row.month}><bdi dir="ltr">{row.month}</bdi>
+ {data.months.length>0?<ul key={series} ref={chart} className={css.chart}>{data.months.map(row=><li key={row.month}><bdi>{financeDate(row.month,locale,"month")}</bdi>
    <div className={css.track} aria-hidden="true"><span style={{width:(row.cash/max*100)+"%"}}/><span style={{width:(row.bank/max*100)+"%"}}/></div>
    <strong><bdi dir="ltr">{m(row.cash+row.bank)}</bdi></strong>
    <small className={css.chartValues}>{ar?"نقدي":"Bar"}: <bdi dir="ltr">{m(row.cash)}</bdi> · {ar?"تحويل بنكي":"Überweisung"}: <bdi dir="ltr">{m(row.bank)}</bdi></small>
@@ -80,7 +81,7 @@ export function FinanceOverview({locale,month,refresh,canPost=false,canIssue=fal
  <AsyncRegion shape="card"><TimetableRead locale={locale} result={cash}>{data=><NativeSurface variant="metric" className={css.balance}><small>{ar?"رصيد الخزنة الحالي":"Aktueller Kassenbestand"}</small><strong><bdi>{data.balanceMinor<0?"−":""}{financeAmount(Math.abs(data.balanceMinor),data.currency,locale)}</bdi></strong><div className={css.balanceRows}><span>{ar?"مصروفات الشهر":"Barausgaben im Monat"}</span><bdi>{financeAmount(data.expenseMinor,data.currency,locale)}</bdi><span>{ar?"الإيداعات البنكية":"Bankeinzahlungen"}</span><bdi>{financeAmount(data.depositsMinor,data.currency,locale)}</bdi></div></NativeSurface>}</TimetableRead></AsyncRegion>
  {canIssue&&<Link className="primary-button" href={root+"/issue-invoices"+(month?"?period="+month:"")}>{ar?"إنشاء فاتورة":"Rechnung erstellen"}</Link>}
  {canPost&&<Link className="plain-button" href={root+"/invoices?state=open"+(month?"&period="+month:"")}>{ar?"الفواتير غير المدفوعة":"Offene Rechnungen"}</Link>}
- {canIssue&&<TimetableRead locale={locale} result={billing}>{data=>data.payerIssues.length>0?<Link className={css.recordRow} href={root+"/fee-settings"}><span><strong>{ar?"طلاب يحتاجون متابعة":"Handlungsbedarf bei Zahlern"}</strong><small>{ar?"راجع مسؤول السداد وأهلية الإشعارات.":"Zahler und Benachrichtigungsbereitschaft prüfen."}</small></span><strong>{data.payerIssues.length}</strong><span className={css.chevron} aria-hidden="true"/></Link>:<p className={css.secondary}>{ar?"لا توجد مشاكل حالية في تعيين مسؤول السداد أو أهلية الإشعارات.":"Keine aktuellen Probleme bei Zahlerzuordnung oder Benachrichtigungsbereitschaft."}</p>}</TimetableRead>}
+ {canIssue&&<TimetableRead locale={locale} result={billing}>{data=>data.payerIssues.length>0?<Link className={css.recordRow} href={root+"/fee-settings"}><span><strong>{ar?"متابعة بيانات مسؤولي السداد":"Zahlerdaten prüfen"}</strong><small>{data.payerIssues.filter(item=>item.reason==="payer_missing").length>0&&<>{ar?"مسؤول سداد غير جاهز":"Zahler fehlt"} · {data.payerIssues.filter(item=>item.reason==="payer_missing").length}<br/></>}{data.payerIssues.filter(item=>item.reason==="payer_unreachable").length>0&&<>{ar?"إشعارات غير جاهزة":"Benachrichtigungen nicht möglich"} · {data.payerIssues.filter(item=>item.reason==="payer_unreachable").length}<br/></>}{ar?"متابعة إدارية، وليست دينًا.":"Verwaltungsaufgabe, kein offener Geldbetrag."}</small></span><strong>{data.payerIssues.length}</strong><span className={css.chevron} aria-hidden="true"/></Link>:<p className={css.secondary}>{ar?"لا توجد مشاكل حالية في تعيين مسؤول السداد أو أهلية الإشعارات.":"Keine aktuellen Probleme bei Zahlerzuordnung oder Benachrichtigungsbereitschaft."}</p>}</TimetableRead>}
 
  <AsyncRegion shape="finance"><TimetableRead locale={locale} result={result}>{data=>{
  const m=(n:number)=>financeAmount(n,data.currency,locale),last=data.months.at(-1);

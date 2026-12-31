@@ -38,13 +38,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
@@ -73,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -82,7 +82,6 @@ import de.madrasty.app.R
 import de.madrasty.app.api.WirePage
 import de.madrasty.app.api.decodeData
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.identity.loadAccountSurface
 import de.madrasty.app.identity.ProfileGreeting
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
@@ -91,12 +90,13 @@ import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.GuardianRoleHero
 import de.madrasty.app.ui.GuardianChildPicker
-import de.madrasty.app.ui.GuardianChildPicker
 import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.RoleHero
 import de.madrasty.app.ui.AdminRoleHero
 import de.madrasty.app.ui.isolate
 import de.madrasty.app.ui.formatMoney
+import de.madrasty.app.ui.formatSchoolDate
+import de.madrasty.app.ui.ConfirmedAt
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -147,14 +147,24 @@ fun SchoolHomeScreen(
     child: String?,
     pickChild: (String) -> Unit,
     openProfile: (String) -> Unit,
+    openGuardianExcuse:(String)->Unit,
+    openGuardianHomework:(String)->Unit,
+    openGuardianExams:(String)->Unit,
+    openGuardianFinance:(String)->Unit,
     openAttendance: (String, String?) -> Unit,
     openSchedule: (String?) -> Unit,
     openMore: () -> Unit,
     openUpdates: () -> Unit = openNews,
+    openPayment:(()->Unit)?=null,
     openNotificationPreferences: () -> Unit = {},
+    openStudents:(()->Unit)?=null,
     pullRefreshVersion: Int = 0,
     onRefreshSettled: () -> Unit = {},
     restoreTasksFocus:Boolean=false,onTasksFocusRestored:()->Unit={},
+    openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?=null,
+    singleAttendanceRoutingReady:Boolean=true,retrySingleAttendanceRouting:(()->Unit)?=null,
+    openTeachingFollowUp:((NativeHomeTeachingContext)->Unit)?=null,
+    openTeacherGrading:(()->Unit)?=null,
 ) {
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
@@ -168,13 +178,14 @@ fun SchoolHomeScreen(
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         ProfileGreeting(model,refresh,if(trackedDashboard)({greetingSettled=true})else onRefreshSettled)
-        de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
+        if(persona!=Persona.Admin)de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
         when (persona) {
             Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
-                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true})
-            Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true})
-            Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,language,refresh,openUpdates,{dashboardSettled=true})
+                openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true},openSingleAttendance,singleAttendanceRoutingReady,retrySingleAttendanceRouting,openStudents,openNotificationPreferences)
+            Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true},openTeachingFollowUp,openTeacherGrading)
+            Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,openGuardianExcuse,openGuardianHomework,openGuardianExams,openGuardianFinance,language,refresh,openUpdates,{dashboardSettled=true})
         }
+        HomeGuide(model)
     }
 }
 
@@ -207,8 +218,11 @@ private fun AdminHome(
     openQueue:(WorkQueueSelection)->Unit, directory:()->Unit, setup:()->Unit,
     more:()->Unit, addGuardian:()->Unit, events:()->Unit, news:()->Unit, issue:()->Unit, announce:()->Unit,
     language:String, refresh:Int, tasks:()->Unit, finance:()->Unit, attendance:(String)->Unit,
-    profile:()->Unit, schedule:()->Unit, openNewsItem:(String)->Unit, openEventItem:(String)->Unit, createEvent:()->Unit,
+    profile:()->Unit, schedule:()->Unit, openNewsItem:(String)->Unit, openEventItem:(String)->Unit, createEvent:()->Unit, recordPayment:(()->Unit)?,
     restoreTasksFocus:Boolean,onTasksFocusRestored:()->Unit,onDashboardSettled:()->Unit,
+    openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?,
+    singleAttendanceRoutingReady:Boolean,retrySingleAttendanceRouting:(()->Unit)?,
+    openStudents:(()->Unit)?,openNotificationPreferences:()->Unit,
 ) {
     val homeTaskFocus=remember{FocusRequester()}
     val windowFocused=LocalWindowInfo.current.isWindowFocused
@@ -236,6 +250,8 @@ private fun AdminHome(
     }
     val ready=read.current&&actor?.persona==Persona.Admin
     val allowed by rememberUpdatedState(ready)
+    val attendanceRouteReady by rememberUpdatedState(singleAttendanceRoutingReady)
+    val attendanceOpener by rememberUpdatedState(openSingleAttendance)
     fun ifCurrent(action:()->Unit){if(allowed&&model.session?.actor==actor)action()}
     fun finished(result:PickerResult<*>)=result.settled
     val summarySettled=path==null||finished(read)
@@ -251,6 +267,7 @@ private fun AdminHome(
                 stringResource(if(mayConfigure) R.string.school_calendar else R.string.directory_title),actionEnabled=ready) {
                 ifCurrent{if(mayConfigure)setup()else directory()}
             }
+            de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
             return@AsyncSurface
         }
         val today=summary.getString("today")
@@ -265,6 +282,34 @@ private fun AdminHome(
             Text(isolate(date(today)),style=MaterialTheme.typography.bodySmall)
         }
         if(summary.getString("asOf")!=today)Text(isolate(date(summary.getString("asOf"))),style=MaterialTheme.typography.bodySmall)
+        val overview=summary.optJSONObject("overview")
+        if(overview!=null){
+            val quick=buildList<Triple<Int,Int,()->Unit>>{
+                if(!overview.isNull("students")){
+                    openStudents?.let{add(Triple(R.string.admin_start_search,R.drawable.ic_comms_search,it))}
+                    add(Triple(R.string.admin_start_family,R.drawable.ic_people,addGuardian))
+                }
+                recordPayment?.let{add(Triple(R.string.receipt_record,R.drawable.ic_more,it))}
+                if(overview.optBoolean("mayPublish")){
+                    add(Triple(R.string.admin_start_event,R.drawable.ic_attendance,createEvent))
+                    add(Triple(R.string.admin_start_announce,R.drawable.ic_messages,announce))
+                }
+                if(overview.optBoolean("mayIssue"))add(Triple(R.string.admin_start_invoice,R.drawable.ic_more,issue))
+            }
+            if(quick.isNotEmpty()){
+                Text(stringResource(R.string.admin_start_quick),style=MaterialTheme.typography.titleMedium)
+                AdminDashboardGrid(quick.size,96.dp){cell->
+                    quick.forEach{(label,icon,action)->
+                        Card(Modifier.width(cell).clickable(enabled=ready,role=Role.Button,onClick={ifCurrent(action)}),shape=RoundedCornerShape(16.dp)){
+                            Column(Modifier.fillMaxWidth().padding(vertical=12.dp,horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
+                                Text(stringResource(label),style=MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         val detail=when{
             total>0->stringResource(R.string.admin_start_task_count,numbers.format(total))
             unavailable->stringResource(R.string.queue_unavailable)
@@ -272,11 +317,41 @@ private fun AdminHome(
             else->stringResource(R.string.admin_start_done)
         }
         val snippets=mutableListOf<String>()
-        for(row in queues.filter{it.optString("state")=="ready"&&it.optInt("count")>0}.take(2)){
+        val allPositiveQueues=queues.filter{it.optString("state")=="ready"&&it.optInt("count")>0}
+        val positiveQueues=allPositiveQueues.take(2)
+        for(row in positiveQueues){
             snippets.add(numbers.format(row.getInt("count"))+" "+stringResource(queueLabels.getValue(row.getString("key"))))
         }
+        val awaitingAttendanceAccess=!singleAttendanceRoutingReady&&positiveQueues.any{singleAttendanceTarget(it,summary.getString("asOf"))!=null}
+        fun openHomeQueue(row:JSONObject){ifCurrent{
+            val asOf=summary.getString("asOf");val target=singleAttendanceTarget(row,asOf)
+            if(target==null||attendanceRouteReady){
+                val opener=attendanceOpener
+                if(target!=null&&opener!=null)opener(target)
+                else openQueue(WorkQueueSelection(row.getString("key"),asOf))
+            }
+        }}
         AdminRoleHero(stringResource(R.string.queue_title),detail,stringResource(R.string.queue_open),snippets,{ifCurrent(tasks)},
-            actionModifier=Modifier.focusRequester(homeTaskFocus),actionEnabled=ready,primaryMetric=total>0)
+            actionModifier=Modifier.focusRequester(homeTaskFocus),actionEnabled=ready&&!awaitingAttendanceAccess,primaryMetric=total>0,
+            highlightActions=positiveQueues.map{row->{openHomeQueue(row)}})
+        val additional=allPositiveQueues.drop(2)
+        if(additional.isNotEmpty()){
+            Text(fm("Weitere offene Aufgaben","مهام مفتوحة أخرى"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+            PolishGroup{
+                additional.forEachIndexed{index,row->
+                    if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
+                    val target=singleAttendanceTarget(row,summary.getString("asOf"))
+                    PolishRow(title=stringResource(queueLabels.getValue(row.getString("key"))),subtitle=numbers.format(row.getInt("count")),
+                        enabled=ready&&(target==null||singleAttendanceRoutingReady),onClick={openHomeQueue(row)})
+                }
+            }
+        }
+        de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
+        if(awaitingAttendanceAccess||!singleAttendanceRoutingReady&&additional.any{singleAttendanceTarget(it,summary.getString("asOf"))!=null}){
+            Text(stringResource(if(retrySingleAttendanceRouting==null)R.string.loading else R.string.queue_unavailable),
+                Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
+            retrySingleAttendanceRouting?.let{retry->SchoolButton(stringResource(R.string.retry),retry)}
+        }
         LaunchedEffect(restoreTasksFocus,windowFocused,ready){
             if(restoreTasksFocus&&windowFocused&&ready){withFrameNanos{};if(homeTaskFocus.requestFocus())onTasksFocusRestored()}
         }
@@ -284,7 +359,6 @@ private fun AdminHome(
             if(total>0)Text(stringResource(R.string.queue_unavailable),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodySmall)
             if(ready)SchoolButton(stringResource(R.string.retry),{reload++})
         }
-        val overview=summary.optJSONObject("overview")
         if(overview!=null){
             val metrics=listOf(Triple("students",R.string.nav_students,R.drawable.ic_people),
                 Triple("classes",R.string.admin_start_classes,R.drawable.ic_home),
@@ -340,27 +414,6 @@ private fun AdminHome(
                     DashboardValue(R.string.admin_start_cash,formatMoney(cash,code,locale))
                     DashboardValue(R.string.admin_start_bank,formatMoney(bank,code,locale))
                     TextButton(enabled=ready,onClick={ifCurrent(finance)}){Text(stringResource(R.string.admin_start_open_finance))}
-                }
-            }
-            val quick=buildList<Triple<Int,Int,()->Unit>>{
-                if(!overview.isNull("students"))add(Triple(R.string.admin_start_family,R.drawable.ic_people,addGuardian))
-                if(overview.optBoolean("mayPublish")){
-                    add(Triple(R.string.admin_start_event,R.drawable.ic_attendance,createEvent))
-                    add(Triple(R.string.admin_start_announce,R.drawable.ic_messages,announce))
-                }
-                if(overview.optBoolean("mayIssue"))add(Triple(R.string.admin_start_invoice,R.drawable.ic_more,issue))
-            }
-            if(quick.isNotEmpty()){
-                Text(stringResource(R.string.admin_start_quick),style=MaterialTheme.typography.titleMedium)
-                AdminDashboardGrid(quick.size,96.dp){cell->
-                    quick.forEach{(label,icon,action)->
-                        Card(Modifier.width(cell).clickable(enabled=ready,role=Role.Button,onClick={ifCurrent(action)}),shape=RoundedCornerShape(16.dp)){
-                            Column(Modifier.fillMaxWidth().padding(vertical=12.dp,horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
-                                Icon(painterResource(icon),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
-                                Text(stringResource(label),style=MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
                 }
             }
             overview.optJSONObject("schoolDays")?.let{days->
@@ -436,6 +489,15 @@ internal class AdminTasksBrowse{
     fun clearPosition(){confirmedDay=null;offset=0;returnQueue=null;ready=false}
 }
 
+internal fun singleAttendanceTarget(row:JSONObject,asOf:String):SchoolWorkTarget.AttendanceSheet?=runCatching{
+    if(row.getString("key")!="unapproved_attendance"||row.getString("state")!="ready"||row.getInt("count")!=1||
+        row.getJSONObject("filters").getString("asOf")!=asOf||!timetableDate(asOf))return@runCatching null
+    val target=row.optJSONObject("singleAttendance")?:return@runCatching null
+    val date=target.getString("date")
+    check(target.getString("kind")=="attendance_sheet"&&timetableDate(date)&&date<=asOf)
+    SchoolWorkTarget.AttendanceSheet(canonicalWorkId(target.getString("classId")),date)
+}.getOrNull()
+
 internal fun validateNativeTaskProjection(summary:JSONObject,request:String){
     val rows=summary.getJSONArray("queues").tableRows()
     if(summary.optBoolean("setupRequired")){check(rows.isEmpty());return}
@@ -457,7 +519,11 @@ internal fun validateNativeTaskProjection(summary:JSONObject,request:String){
 }
 
 @Composable
-internal fun AdminTasksScreen(model:IdentityViewModel,browse:AdminTasksBrowse,open:(WorkQueueSelection)->Unit,close:()->Unit){
+internal fun AdminTasksScreen(model:IdentityViewModel,browse:AdminTasksBrowse,open:(WorkQueueSelection)->Unit,close:()->Unit,
+    openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?=null,
+    singleAttendanceRoutingReady:Boolean=true,retrySingleAttendanceRouting:(()->Unit)?=null){
+    val attendanceRouteReady by rememberUpdatedState(singleAttendanceRoutingReady)
+    val attendanceOpener by rememberUpdatedState(openSingleAttendance)
     val actor=model.session?.actor
     val locale=LocalConfiguration.current.locales[0]
     var reload by remember{mutableIntStateOf(0)}
@@ -535,14 +601,24 @@ internal fun AdminTasksScreen(model:IdentityViewModel,browse:AdminTasksBrowse,op
                                 if(index>0)HorizontalDivider()
                                 if(row.getString("state")=="ready"){
                                     val returnFocus=remember{FocusRequester()}
-                                    PolishRow(title=stringResource(queueLabels.getValue(key)),enabled=ready,
+                                    val attendance=singleAttendanceTarget(row,asOf)
+                                    val awaitingAttendanceAccess=attendance!=null&&!singleAttendanceRoutingReady
+                                    PolishRow(title=stringResource(queueLabels.getValue(key)),enabled=ready&&!awaitingAttendanceAccess,
                                         modifier=Modifier.focusRequester(returnFocus),
                                         trailing={Text(isolate(numbers.format(row.getInt("count"))),
                                             style=MaterialTheme.typography.titleMedium.copy(fontFeatureSettings="tnum"))}){
-                                        if(work.current&&model.session?.actor==actor&&browse.selected==requested&&browse.confirmedDay==asOf){
+                                        if(work.current&&model.session?.actor==actor&&browse.selected==requested&&browse.confirmedDay==asOf&&
+                                            (attendance==null||attendanceRouteReady)){
                                             val selection=WorkQueueSelection(key,asOf)
-                                            browse.offset=pageScroll.value;browse.returnQueue=selection;open(selection)
+                                            browse.offset=pageScroll.value;browse.returnQueue=selection
+                                            val opener=attendanceOpener
+                                            if(attendance!=null&&opener!=null)opener(attendance) else open(selection)
                                         }
+                                    }
+                                    if(awaitingAttendanceAccess){
+                                        Text(stringResource(if(retrySingleAttendanceRouting==null)R.string.loading else R.string.queue_unavailable),
+                                            Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
+                                        retrySingleAttendanceRouting?.let{retry->SchoolButton(stringResource(R.string.retry),retry)}
                                     }
                                     if(target?.key==key)LaunchedEffect(target){
                                         withFrameNanos{};if(returnFocus.requestFocus())browse.returnQueue=null
@@ -598,9 +674,11 @@ internal fun validateNativeHomeToday(value:JSONObject){
     }
 }
 
+private data class NativeTeacherHomeTasks(val correctionsNeeded:Int,val missingTeachingGroups:Int)
+
 @Composable
 private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Unit,schedule:(String?)->Unit,
-    openUpdates:()->Unit,language:String,refresh:Int,onDashboardSettled:()->Unit){
+    openUpdates:()->Unit,language:String,refresh:Int,onDashboardSettled:()->Unit,openTeachingFollowUp:((NativeHomeTeachingContext)->Unit)?,openTeacherGrading:(()->Unit)?){
     val actor=model.session?.actor
     val teacher=actor?.persona==Persona.Teacher
     var clockRevision by remember(actor){mutableIntStateOf(0)}
@@ -621,7 +699,17 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
     }
     val feed=timetablePickerRead(model,"/comms/feed?limit=2&locale=${if(language=="de")"de" else "ar"}&filter=all".takeIf{teacher},
         revision,expectedPersona=Persona.Teacher,fetch=model::records)
-    val settled=!teacher||assignments.settled&&dayRead.settled&&feed.settled
+    // The provider returns a complete count; a loaded grading page is never a total.
+    val grading=timetablePickerRead(model,"/academics/grading/summary".takeIf{teacher&&openTeacherGrading!=null},revision,expectedPersona=Persona.Teacher){path->
+        val taskSummary=model.timetableObject(path)
+        fun count(field:String):Int{
+            val value=taskSummary.get(field)
+            check(value is Int&&value>=0||value is Long&&value in 0L..Int.MAX_VALUE.toLong())
+            return (value as Number).toInt()
+        }
+        NativeTeacherHomeTasks(count("correctionsNeeded"),count("missingTeachingGroups"))
+    }
+    val settled=!teacher||assignments.settled&&dayRead.settled&&feed.settled&&(openTeacherGrading==null||grading.settled)
     LaunchedEffect(revision,settled){if(settled)onDashboardSettled()}
     val effective=(dayRead.value as? AsyncState.WithContent)?.content
     val scopeDay=effective?.optString("date")?.takeIf(::timetableDate)
@@ -645,36 +733,82 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
     val liveSchoolDay by rememberUpdatedState(scopeDay)
     val suffix=if(language=="de")"De" else "Ar"
     val formatter=DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.forLanguageTag(language))
+    val tasks:@Composable ()->Unit={if(teacher&&openTeacherGrading!=null){
+        val currentGrading by rememberUpdatedState(grading.current)
+        AsyncSurface(grading.value,SkeletonShape.Card){tasks->
+            PolishGroup{
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text(fm("Unterrichtsaufgaben","مهام التدريس"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                    val number=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
+                    Text(number.format(tasks.correctionsNeeded)+" "+fm(if(tasks.correctionsNeeded==1)"Abgabe wartet auf Korrektur" else "Abgaben warten auf Korrektur",if(tasks.correctionsNeeded==1)"تسليم بانتظار التصحيح" else "تسليمات تنتظر التصحيح"),Modifier.testTag("home-teacher-corrections-needed"),style=MaterialTheme.typography.bodyMedium)
+                    if(tasks.correctionsNeeded>0)SchoolButton(fm("Jetzt korrigieren","صحّح الآن"),enabled=grading.current,variant=de.madrasty.app.ui.SchoolButtonVariant.Primary,onClick={if(currentGrading&&model.session?.actor==actor)openTeacherGrading()})
+                    // Count assignment/day groups, not individual timetable slots or inferred finished records.
+                    if(tasks.missingTeachingGroups>0)Text(fm("Heutige Einsätze ohne Unterrichtsprotokoll","تكليفات تدريس اليوم بلا سجل شرح")+": "+number.format(tasks.missingTeachingGroups),Modifier.testTag("home-teacher-missing-groups"),style=MaterialTheme.typography.bodyMedium)
+                    if(tasks.missingTeachingGroups>0&&grading.current)FilledTonalButton(onClick={if(currentGrading&&model.session?.actor==actor)schedule(null)}){
+                        Text(fm("Unterrichtsplan ansehen","مراجعة جدول التدريس"))
+                    }
+                }
+            }
+        }
+    }}
+    val currentClock=clock?.takeIf{dayRead.current&&it.day==scopeDay&&it.timezone==zone}
+    val noCurrent=currentClock!=null&&effective?.getJSONArray("slots")?.tableRows()?.none{it.getBoolean("teaching")&&it.getInt("start")<=currentClock.minute&&currentClock.minute<it.getInt("end")}==true
+    val prioritizeTasks=noCurrent&&grading.current&&((grading.value as? AsyncState.Ready)?.content?.correctionsNeeded?:0)>0
+    if(prioritizeTasks)tasks()
     AsyncSurface(if(teacher)dayRead.value else AsyncState.Forbidden(),SkeletonShape.Calendar){today->
         val day=today.optString("date").takeIf(::timetableDate)
         if(day==null)Text(stringResource(R.string.school_setup_required))
         else{
             val lessons=today.getJSONArray("slots").tableRows().filterNot{row->!row.getBoolean("teaching")}
                 .sortedBy{it.getInt("start")}
-            val next=if(clock?.timezone==zone&&clock?.day==day)clock?.let{now->lessons.firstOrNull{it.getInt("start")>=now.minute}}else null
+            val activeLessonChoice=if(clock?.timezone==zone&&clock?.day==day)clock?.let{now->prioritizeHomeLessons(lessons,now.minute,{it.getInt("start")},{it.getInt("end")})}else null
+            val next=activeLessonChoice?.lessons?.singleOrNull()
+            fun openLesson(classId:String){
+                if(model.session?.actor==actor&&currentLessons&&liveSchoolDay==day){
+                    if(currentAttendance&&currentLessons&&liveAssignments.any{it.getString("classId")==classId&&nativeTeacherAttendance(it,day)})attendance(classId,day)
+                    else schedule(null)
+                }
+            }
+            fun followUp(row:JSONObject):NativeHomeTeachingContext?{
+                if(openTeachingFollowUp==null||!dayRead.current||!assignments.current||activeLessonChoice==null||activeLessonChoice.kind!=HomeLessonKind.Current||activeLessonChoice.lessons.none{it.getString("id")==row.getString("id")})return null
+                return nativeHomeTeachingContext(row,eligible,day)
+            }
+            fun openFollowUp(row:JSONObject){
+                val local=zone?.let{nativeSchoolHomeClock(it,Instant.now())}
+                if(model.session?.actor==actor&&currentLessons&&currentAttendance&&liveSchoolDay==day&&local!=null&&local.day==day&&local.minute>=row.getInt("start")&&local.minute<row.getInt("end"))
+                    nativeHomeTeachingContext(row,liveAssignments,day)?.let{openTeachingFollowUp?.invoke(it)}
+            }
             if(next!=null){
                 val classId=next.getString("classId")
                 val opensAttendance=assignments.current&&eligible.any{it.getString("classId")==classId&&nativeTeacherAttendance(it,day)}
-                RoleHero(Persona.Teacher,stringResource(R.string.home_next_lesson),
-                    isolate(formatMinutes(next.getInt("start")))+" · "+isolate(next.getString("className$suffix"))+
+                RoleHero(Persona.Teacher,if(activeLessonChoice?.kind==HomeLessonKind.Current)fm("Jetzt","الآن") else fm("Als Nächstes","الحصة التالية"),
+                    isolate("${formatMinutes(next.getInt("start"))} – ${formatMinutes(next.getInt("end"))}")+" · "+isolate(next.getString("className$suffix"))+
                         " · "+isolate(next.getString("subjectName$suffix")),
                     stringResource(if(opensAttendance)R.string.home_open_lesson else R.string.timetable_title),
-                    actionEnabled=dayRead.current){
-                    if(model.session?.actor==actor&&currentLessons&&liveSchoolDay==day){
-                        if(currentAttendance&&currentLessons&&liveAssignments.any{it.getString("classId")==classId&&nativeTeacherAttendance(it,day)})attendance(classId,day)
-                        else schedule(null)
-                    }
-                }
+                    actionEnabled=dayRead.current){openLesson(classId)}
+                if(followUp(next)!=null)SchoolButton(stringResource(R.string.home_lesson_follow_up),onClick={openFollowUp(next)})
             }
             PolishGroup{
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text(stringResource(R.string.home_lessons_today),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                     Text(isolate(LocalDate.parse(day).format(formatter)),style=MaterialTheme.typography.bodyMedium)
+                    if(lessons.isNotEmpty()&&dayRead.current&&clock?.day==day&&clock?.timezone==zone)Text(fm("Geplante Unterrichtsstunden","الحصص المجدولة")+": "+NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(lessons.size),style=MaterialTheme.typography.bodySmall)
+                    if(activeLessonChoice!=null&&activeLessonChoice.lessons.size>1)Text(stringResource(R.string.home_choose_lesson))
                     if(lessons.isEmpty()&&dayRead.current)
                         Text(stringResource(R.string.home_no_lessons),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                     lessons.forEach{row->
                         HorizontalDivider()
-                        HomeLesson(row,suffix,teacherLesson=true)
+                        val selected=activeLessonChoice?.lessons?.any{it.getString("id")==row.getString("id")}==true
+                        val verifiedClock=clock?.takeIf{dayRead.current&&it.day==day&&it.timezone==zone}
+                        // A timetable window ending does not confirm documentation or approval.
+                        val status=when{
+                            selected&&verifiedClock!=null->if(activeLessonChoice?.kind==HomeLessonKind.Current)fm("Jetzt","الآن") else fm("Als Nächstes","الحصة التالية")
+                            verifiedClock!=null&&row.getInt("end")<=verifiedClock.minute->fm("Zeitfenster beendet","انتهى الوقت المحدد")
+                            verifiedClock!=null&&row.getInt("start")>verifiedClock.minute->fm("Später heute","لاحقًا اليوم")
+                            else->null
+                        }
+                        HomeLesson(row,suffix,teacherLesson=true,status=status,enabled=dayRead.current,open={openLesson(row.getString("classId"))})
+                        if(next==null&&followUp(row)!=null)SchoolButton(stringResource(R.string.home_lesson_follow_up),onClick={openFollowUp(row)})
                     }
                     FilledTonalButton(enabled=dayRead.current,onClick={if(currentLessons&&model.session?.actor==actor)schedule(null)}){
                         Text(stringResource(R.string.timetable_title))
@@ -683,6 +817,7 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
             }
         }
     }
+    if(!prioritizeTasks)tasks()
     AsyncSurface(if(teacher)assignments.value else AsyncState.Forbidden(),SkeletonShape.Records){rows->
         Text(stringResource(R.string.teaching_overview),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
         if(rows.isEmpty()&&assignments.current)Text(stringResource(R.string.no_teaching_assignments),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
@@ -752,17 +887,90 @@ private suspend fun collectGuardianHomeChildren(model:IdentityViewModel,path:Str
     return actual.values.toList()
 }
 
+private data class GuardianHomeHints(val schoolDate:String,val checkedAt:String,val attendance:String,val homework:String,val exam:String,val fee:String,val dueDates:Map<Int,String>,val visibleItemCount:Int?,val recentChildNotice:String?)
+
+// The absence entry remains first. Only confirmed visible dates order the other links.
+private fun guardianHomeDueOrder(summary:GuardianHomeHints?):List<Int> = listOf(R.string.homework_title,R.string.exam_title,R.string.parent_finance)
+    .sortedBy{summary?.dueDates?.get(it)?:"9999-12-31"}
+
+// Only the confirmed selected-child response can create hints. A malformed
+// or unavailable section never turns into a false absence or zero balance.
+private fun parseGuardianHomeHints(row:JSONObject?,current:Boolean,locale:Locale):GuardianHomeHints?{
+    if(!current||row?.optString("state")!="ready")return null
+    val ar=locale.language=="ar"
+    fun word(de:String,arabic:String)=if(ar)arabic else de
+    fun date(value:String):String{check(timetableDate(value));return isolate(formatSchoolDate(value,locale))}
+    fun title(value:JSONObject):String{canonicalWorkId(value.getString("id"));val text=value.getString("title");check(text.isNotBlank()&&text.length<=200);return isolate(text)}
+    return runCatching{
+        val schoolDate=row.getString("schoolDate");check(timetableDate(schoolDate))
+        val checkedAt=row.getString("checkedAt");Instant.parse(checkedAt)
+        val attendance=row.getJSONObject("attendance")
+        val status=when(attendance.getString("state")){
+            "recorded"->when(attendance.getString("status")){
+                "present"->word("Anwesend","حاضر")
+                "late"->word("Verspätet","متأخر")
+                "absent_unexcused"->word("Unentschuldigt abwesend","غائب دون عذر")
+                "absent_excused"->word("Entschuldigt abwesend","غائب بعذر")
+                else->error("Unknown attendance status")
+            }
+            "not_recorded"->word("Nicht erfasst","غير مسجل")
+            "cancelled"->word("Ausgefallen","ملغى")
+            "unavailable"->word("Nicht verfügbar","غير متاح")
+            else->error("Unknown attendance state")
+        }
+        val work=row.getJSONObject("homework")
+        val homework=when(work.getString("state")){
+            "upcoming"->title(work)+" · "+date(work.getString("dueDate"))
+            "none"->word("Keine kommende Hausaufgabe","لا يوجد واجب قادم")
+            else->error("Unknown homework state")
+        }
+        val examRow=row.getJSONObject("exam")
+        val exam=when(examRow.getString("state")){
+            "upcoming"->{val time=if(examRow.isNull("time"))null else examRow.getString("time").also{check(Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]").matches(it))};title(examRow)+" · "+date(examRow.getString("date"))+(time?.let{" · "+isolate(it)}?:"")}
+            "none"->word("Keine kommende Prüfung","لا يوجد اختبار قادم")
+            else->error("Unknown exam state")
+        }
+        val invoice=row.getJSONObject("fee")
+        val fee=when(invoice.getString("state")){
+            "open"->{canonicalWorkId(invoice.getString("id"));val value=invoice.get("balanceMinor");check(value is Number);val amount=value.toDouble();check(amount.isFinite()&&amount>0&&amount<=9007199254740991.0&&amount%1.0==0.0);val currency=invoice.getString("currency");check(Regex("[A-Z]{3}").matches(currency));isolate(formatMoney(amount.toLong(),currency,locale))+" · "+date(invoice.getString("dueDate"))}
+            "no_visible_open_invoice"->word("Keine sichtbare offene Rechnung","لا توجد فاتورة مفتوحة ضمن صلاحياتك")
+            else->error("Unknown fee state")
+        }
+        val dueDates=buildMap{
+            if(work.getString("state")=="upcoming")put(R.string.homework_title,work.getString("dueDate"))
+            if(examRow.getString("state")=="upcoming")put(R.string.exam_title,examRow.getString("date"))
+            if(invoice.getString("state")=="open")put(R.string.parent_finance,invoice.getString("dueDate"))
+        }
+        val childNotice=row.optJSONObject("recentChildNotice")?.let{notice->
+            Instant.parse(notice.getString("createdAt"))
+            when(notice.getString("template")){
+                "attendance_unexcused"->word("Anwesenheitshinweis","إشعار حضور")
+                "attendance_corrected"->word("Anwesenheit aktualisiert","تحديث الحضور")
+                "arrival_confirmed"->word("Ankunft bestätigt","تم تأكيد الوصول")
+                "exam_scheduled"->word("Prüfungstermin","موعد اختبار")
+                "homework_assigned"->word("Neue Hausaufgabe","واجب جديد")
+                "homework_updated"->word("Hausaufgabe aktualisiert","تحديث واجب")
+                "result_published"->word("Veröffentlichtes Ergebnis","نتيجة منشورة")
+                "result_corrected"->word("Ergebnis aktualisiert","تحديث نتيجة")
+                else->error("Unknown child notice")
+            }
+        }
+        GuardianHomeHints(schoolDate,checkedAt,status,homework,exam,fee,dueDates,row.opt("visibleItemCount")?.let{value->(value as? Number)?.toDouble()?.takeIf{it>=0&&it<=Int.MAX_VALUE&&it%1.0==0.0}?.toInt()},childNotice)
+    }.getOrNull()
+}
+
 @Composable
 private fun GuardianHome(
     model:IdentityViewModel,chosen:String?,pick:(String)->Unit,profile:(String)->Unit,
-    schedule:(String?)->Unit,language:String,refresh:Int,openUpdates:()->Unit,onDashboardSettled:()->Unit,
+    schedule:(String?)->Unit,excuse:(String)->Unit,homework:(String)->Unit,exams:(String)->Unit,finance:(String)->Unit,
+    language:String,refresh:Int,openUpdates:()->Unit,onDashboardSettled:()->Unit,
 ){
     val actor=model.session?.actor
     val guardian=actor?.persona==Persona.Guardian
     var clockRevision by remember(actor){mutableIntStateOf(0)}
     val revision=refresh+clockRevision+model.attendanceNetworkRevision
     var confirmedChild by remember(actor){mutableStateOf<String?>(null)}
-    val roster=timetablePickerRead(model,"/me/children?limit=100".takeIf{guardian},revision,expectedPersona=Persona.Guardian){path->
+    val roster=timetablePickerRead(model,"/me/children?limit=100&home=1".takeIf{guardian},revision,expectedPersona=Persona.Guardian){path->
         collectGuardianHomeChildren(model,path)
     }
     val rows=(roster.value as? AsyncState.WithContent)?.content
@@ -811,7 +1019,8 @@ private fun GuardianHome(
     val dateFormatter=DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
     if(!guardian){AsyncSurface<Unit>(AsyncState.Forbidden()){};return}
     AsyncSurface(roster.value,SkeletonShape.Home){records->
-        val choices=records.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+        fun countLabel(count:Int)= (if(language=="ar")"واجبات واختبارات قادمة وفواتير مفتوحة: " else "Kommende Aufgaben, Prüfungen und offene Rechnungen: ")+java.text.NumberFormat.getIntegerInstance(locale).format(count)
+        val choices=records.map{ScopeOption(it.getString("id"),it.getString("displayName"),parseGuardianHomeHints(it.optJSONObject("homeSummary"),roster.current,locale)?.visibleItemCount?.let(::countLabel))}
         when{
             refused->{
                 AsyncSurface<Unit>(AsyncState.Forbidden()){}
@@ -827,8 +1036,33 @@ private fun GuardianHome(
                     ::choose,actionEnabled=scopeReady,pickerEnabled=scopeReady){
                     if(guardianCurrent&&activeChild==childScope&&model.session?.actor==actor)profile(childScope)
                 }
-                HomeUpdates(model,language,refresh,{if(guardianCurrent&&model.session?.actor==actor)openUpdates()},
-                    provided=feed.value,readOnly=!(scopeReady&&feed.current))
+                val summary=parseGuardianHomeHints(child.optJSONObject("homeSummary"),scopeReady,locale)
+                Text(stringResource(R.string.home_guardian_actions),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                PolishGroup{
+                    Column(Modifier.fillMaxWidth()){
+                        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            if(summary!=null){
+                                val label=if(language=="ar")"الحضور" else "Anwesenheit"
+                                Text(label+" · "+isolate(formatSchoolDate(summary.schoolDate,locale))+": "+summary.attendance,Modifier.testTag("home-summary-attendance").semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
+                                ConfirmedAt(summary.checkedAt)
+                            }else Text(if(language=="ar")"تعذر التحقق من ملخص الطفل" else "Kinderübersicht derzeit nicht verfügbar",Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
+                        }
+                        val dueOrder=guardianHomeDueOrder(summary)
+                        listOf(R.string.excuse_title to excuse,R.string.homework_title to homework,R.string.exam_title to exams,R.string.parent_finance to finance)
+                            .sortedBy{if(it.first==R.string.excuse_title)3 else dueOrder.indexOf(it.first)}
+                            .forEachIndexed{index,(label,action)->
+                                if(index>0)HorizontalDivider(Modifier.padding(start=16.dp,end=16.dp))
+                                val (part,hint)=when(label){R.string.homework_title->"homework" to summary?.homework;R.string.exam_title->"exam" to summary?.exam;R.string.parent_finance->"fee" to summary?.fee;else->null to null}
+                                PolishRow(title=stringResource(label),subtitle=hint,modifier=if(part!=null)Modifier.testTag("home-summary-$part") else Modifier,enabled=scopeReady,trailing={Icon(painterResource(R.drawable.ic_chevron_end),null,Modifier.size(16.dp))},onClick={
+                                    if(guardianCurrent&&activeChild==childScope&&model.session?.actor==actor)action(childScope)
+                                })
+                            }
+                        if(summary!=null)Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            summary.visibleItemCount?.let{Text(if(it==0)if(language=="ar")"لا توجد مهام مطلوبة حاليًا" else "Derzeit keine Aufgaben erforderlich" else countLabel(it),Modifier.testTag("home-summary-count"),style=MaterialTheme.typography.bodySmall)}
+                            summary.recentChildNotice?.let{title->Text((if(language=="ar")"إشعار حديث لهذا الطفل: " else "Aktueller Hinweis zu diesem Kind: ")+title,Modifier.testTag("home-summary-notice"),style=MaterialTheme.typography.bodySmall)}
+                        }
+                    }
+                }
                 AsyncSurface(dayRead.value,SkeletonShape.Calendar){value->
                     val day=value.optString("date").takeIf(::timetableDate)
                     if(day==null)Text(stringResource(R.string.school_setup_required))
@@ -847,14 +1081,17 @@ private fun GuardianHome(
                         }
                     }
                 }
+                HomeUpdates(model,language,refresh,{if(guardianCurrent&&model.session?.actor==actor)openUpdates()},
+                    provided=feed.value,readOnly=!(scopeReady&&feed.current))
             }
         }
     }
 }
 
 @Composable
-private fun HomeLesson(row:JSONObject,suffix:String,teacherLesson:Boolean=false){
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun HomeLesson(row:JSONObject,suffix:String,teacherLesson:Boolean=false,status:String?=null,enabled:Boolean=true,open:(()->Unit)?=null){
+    val actionModifier=if(open!=null)Modifier.fillMaxWidth().heightIn(min=56.dp).clickable(enabled=enabled,role=Role.Button,onClick=open)else Modifier
+    val content:@Composable ()->Unit={
         Text(
             isolate("${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"),
             style=if(teacherLesson)MaterialTheme.typography.bodySmall.copy(fontFeatureSettings="tnum")else MaterialTheme.typography.bodySmall,
@@ -867,8 +1104,14 @@ private fun HomeLesson(row:JSONObject,suffix:String,teacherLesson:Boolean=false)
             else isolate(row.getString("classCode"))+" · "+isolate(row.getString("roomCode")),
             style=MaterialTheme.typography.bodySmall,
         )
+        status?.let{Text(it,style=MaterialTheme.typography.bodyMedium)}
         if (row.getBoolean("substitute")) Text(stringResource(R.string.timetable_substitute))
     }
+    if(teacherLesson)Row(actionModifier,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){content()}
+        if(enabled)Icon(painterResource(R.drawable.ic_chevron_end),null,tint=MaterialTheme.colorScheme.primary)
+    }else Column(actionModifier,verticalArrangement=Arrangement.spacedBy(2.dp)){content()}
+
 }
 
 private val nativeWorkQueueKinds=mapOf(
@@ -1079,6 +1322,14 @@ private fun HomeUpdates(model:IdentityViewModel,language:String,refresh:Int,open
         else DashboardPanel{
             rows.take(2).forEachIndexed{index,item->
                 if(index>0)HorizontalDivider()
+                // Broadcasts use the established institutional sender; news is
+                // an official feed channel, not an exposed individual's name.
+                val source=when(item.getString("kind")){
+                    "announcement"->if(language=="de")"Schulverwaltung" else "إدارة المدرسة"
+                    "news"->if(language=="de")"Schulnachrichten" else "أخبار المدرسة"
+                    else->null
+                }
+                if(source!=null)Text(source,Modifier.testTag("home-update-source-"+item.getString("id")),style=MaterialTheme.typography.bodySmall)
                 Text(isolate(item.getString("title")),style=MaterialTheme.typography.titleMedium)
                 Text(isolate(item.getString("body")),maxLines=if(provided==null)2 else Int.MAX_VALUE,
                     overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)

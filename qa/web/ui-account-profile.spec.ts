@@ -83,7 +83,7 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
     const discard=main.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     await cancel.click();
     await expect(discard).toBeVisible();
-    await discard.getByRole("button",{name:"Abbrechen",exact:true}).click();
+    await discard.getByRole("button",{name:"Weiter bearbeiten",exact:true}).click();
     await expect(cancel).toBeFocused();
     await expect(phone).toHaveValue(changed);
     await cancel.click();

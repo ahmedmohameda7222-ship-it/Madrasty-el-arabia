@@ -1,6 +1,7 @@
 import {mkdir} from "node:fs/promises";
 import {expect,test,type Locator} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
+import {provisionPopulatedInboxEntry} from "../fixtures/populated-inbox-entry";
 import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
@@ -54,7 +55,7 @@ test("UI-T01-01 signed Inbox retains scope through Appearance and paints New Cha
   const school=schoolFixtures();
   try{
     await school.seed();
-    const token=await school.bearer("guardian-de","guardian"),auth={token,persona:"guardian" as const};
+    const token=await provisionPopulatedInboxEntry(school),auth={token,persona:"guardian" as const};
     const prefix=performanceProduction?"__Host-":"";
     const cookie={url:localOrigin,secure:performanceProduction,sameSite:"Lax" as const};
     await context.addCookies([
@@ -84,15 +85,20 @@ test("UI-T01-01 signed Inbox retains scope through Appearance and paints New Cha
           page.getByRole("button",{name:"Einstellungen speichern",exact:true}).click(),
         ]);
         expect(response.status()).toBe(200);
+        await expect(page.getByRole("status").filter({hasText:"Gespeichert"})).toBeVisible();
+        await expect(shell).toHaveAttribute("data-theme",theme);
       }
       expect(await preferences()).toMatchObject({theme,uiLocale:originalPrefs.uiLocale,correspondenceLocale:originalPrefs.correspondenceLocale});
       await page.locator(".school-header .more-back-link:visible, .school-content .more-back-link:visible").first().click();
       await expect(page).toHaveURL(new URL(inbox,localOrigin).href);
       await expect(shell).toHaveAttribute("data-platform",adapter);
       await expect(shell).toHaveAttribute("data-persona","guardian");
+      await expect(shell).toHaveAttribute("data-theme",theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
       expect(await claims()).toMatchObject({accountId:original.accountId,sessionId:original.sessionId,activePersona:"guardian"});
       await expect(action).toHaveAttribute("href","/de/directory");
       await expect(action).toBeVisible();
+      if(theme==="dark")await expect.poll(async()=>await paint(action)).toMatchObject({glyph:[7,56,46],control:[139,222,192]});
       const colors=await paint(action);
       if(theme==="dark")expect(colors).toMatchObject({glyph:[7,56,46],control:[139,222,192]});
       expect(colors.ratio,`${adapter} ${theme} New Chat SVG contrast: ${JSON.stringify(colors)}`).toBeGreaterThanOrEqual(3);

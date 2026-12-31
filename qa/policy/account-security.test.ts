@@ -19,8 +19,15 @@ test("authenticated password change verifies current password, rejects stale ses
   const body={currentPassword:old,newPassword:next};
   const change=(input:unknown,status:number,token=local.token,persona:"guardian"|"teacher"="guardian")=>
     fixtureApi(school,path,{method:"POST",token,persona,body:input,status});
+  async function mailIdsForAccount(){
+    const response=await fetch(localMail+"/api/v1/messages",{signal:AbortSignal.timeout(4000)});
+    assert.ok(response.ok,"isolated mail sink must be available");
+    const {messages}=await response.json() as {messages:{ID:string;To:{Address:string}[]}[]};
+    return messages.filter(message=>message.To.some(to=>to.Address.toLowerCase()===email.toLowerCase())).map(message=>message.ID).sort();
+  }
   try {
     await school.seed();
+    const initialMail=await mailIdsForAccount();
     const unrelated=await school.bearer("guardian-other","guardian");
     const unrelatedBefore=(await fixtureApi(school,"/auth/session",{token:unrelated})).payload.data;
     await fixtureApi(school,path,{method:"POST",body,status:401});
@@ -62,6 +69,8 @@ test("authenticated password change verifies current password, rejects stale ses
     }
     await fixtureApi(school,"/auth/session",{token:fresh.access_token,status:401});
     assert.ok((await signIn(old)).ok,"restored password must authenticate");
+    // Mail transport is asynchronous; hold the isolated fixture briefly and check a bounded observation window.
+    for(let i=0;i<5;i++){await new Promise(resolve=>setTimeout(resolve,300));assert.deepEqual(await mailIdsForAccount(),initialMail,"authenticated password change must not send email");}
     assert.equal((await fixtureApi(school,"/auth/session",{token:unrelated})).payload.data.accountId,unrelatedBefore.accountId);
     assert.ok((await provider("password",{email:fixtureEmail(school.run,"guardian-other"),password:old})).ok,"unrelated account password must remain usable");
   } finally { await local.cleanup(); await school.close(); }

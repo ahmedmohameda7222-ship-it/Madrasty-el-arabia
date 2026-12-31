@@ -4,7 +4,7 @@ import {useAnchoredOverlay} from "../../ui/NativeOverlays";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Locale } from "@madrasty/contracts";
 
-export type GuardianChildChoice = Readonly<{ id: string; displayName: string }>;
+export type GuardianChildChoice = Readonly<{ id: string; displayName: string; detail?: string }>;
 
 export function GuardianChildMenu({ locale, choices, selected, onSelect,enabled=true }: {
   locale: Locale; choices: readonly GuardianChildChoice[]; selected?: GuardianChildChoice; onSelect: (id: string) => void; enabled?:boolean;
@@ -34,9 +34,9 @@ export function GuardianChildMenu({ locale, choices, selected, onSelect,enabled=
       <bdi>{selected?.displayName ?? label}</bdi><span aria-hidden="true" className="guardian-child-chevron"/>
     </button>
     {showOptions && <span ref={menu} className="guardian-child-options" id={id} role="group" aria-label={label}>
-      {choices.map(choice => <button key={choice.id} type="button" className="guardian-child-choice" aria-pressed={choice.id === selected?.id}
+      {choices.map(choice => <button key={choice.id} type="button" className="guardian-child-choice" aria-pressed={choice.id === selected?.id} aria-label={choice.displayName} aria-describedby={choice.detail?id+"-"+choice.id:undefined}
         onClick={() => { if(!enabled)return;setOpen(false);onSelect(choice.id);trigger.current?.focus({preventScroll:true}); }}>
-        <bdi>{choice.displayName}</bdi><span aria-hidden="true">{choice.id === selected?.id ? "✓" : ""}</span>
+        <span><bdi>{choice.displayName}</bdi>{choice.detail&&<small id={id+"-"+choice.id} style={{display:"block"}}>{choice.detail}</small>}</span><span aria-hidden="true">{choice.id === selected?.id ? "✓" : ""}</span>
       </button>)}
     </span>}
   </span>;

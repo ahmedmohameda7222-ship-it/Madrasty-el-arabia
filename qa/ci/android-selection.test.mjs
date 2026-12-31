@@ -216,7 +216,8 @@ test('only the exact provider-backed wide chat variant adds an 840dp emulator ro
   assert.match(select.run,/voice-discard\).*matrix voice-discard.*length==1/);
   assert.deepEqual(androidMatrix('voice-expiry').include,[320,390].map(width=>({width,journey:'nativeContactVoiceDeliveryAndRecipientPlayback',variant:'voice-expiry'})));
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
-  assert.match(runner,/wide-voice"\|\|adaptiveThread\|\|adaptiveBrowse\?width===840:voiceDiscard\?width===390:\[320,390\].includes\(width\)/);
+  assert.match(runner,/const attendanceThirtyTablet=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.ownerAttendanceThirty&&width===768;/);
+  assert.match(runner,/wide-voice"\|\|adaptiveThread\|\|adaptiveBrowse\?width===840:voiceDiscard\?width===390:attendanceThirtyTablet\|\|\[320,390\].includes\(width\)/);
   assert.match(select.run,/voice-expiry\).*matrix voice-expiry.*width==390.*length==1/);
   assert.match(select.run,/voice-expiry-compact\).*matrix voice-expiry.*width==320.*length==1/);
 });
@@ -367,8 +368,9 @@ test('Native scope probe binds one existing promoted role and measures actual re
   assert.deepEqual(rows,[{width:390,journey:'nativePromotedTeacherSwitchesAdminAndReturnsToTeaching',variant:'held-teacher-read'}]);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_SCOPE_VARIANT,/matrix\.variant.*held-teacher-read/);
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
-  assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?gradeSaveGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery/);
-  assert.match(runner,/observeCompletedDelivery:scopeReadGate\?\.observeDelivery/);
+  assert.match(runner,/const childHomeSummaryJourney=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.ownerChildHomeSummary/);
+  assert.match(runner,/beforeDelivery:childHomeGate\?\.beforeDelivery\?\?receiptCrashGate\?\.beforeDelivery\?\?paymentRetryGate\?\.beforeDelivery\?\?gradeSaveGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery/);
+  assert.match(runner,/observeCompletedDelivery:childHomeGate\?\.observeDelivery\?\?scopeReadGate\?\.observeDelivery/);
   assert.match(runner,/if\(scopeReadGate\)\{\s*const outcome=scopeReadGate\.verifyCompleted\(\)/);
 });
 
@@ -380,7 +382,8 @@ test('Compose Inbox ends one isolated gesture lane without replacing the origina
   assert.match(jobs.matrix.steps.find(job=>job.id==='select').run,/inbox-pull-wide\).*matrix inbox-pull.*width==390.*length==1/);
   assert.match(jobs['authenticated-emulator'].env.QA_NATIVE_INBOX_VARIANT,/matrix\.variant == 'inbox-pull'/);
   const runner=readFileSync('qa/native/run-authenticated.mjs','utf8');
-  assert.match(runner,/beforeDelivery:paymentRetryGate\?\.beforeDelivery\?\?gradeSaveGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery\?\?inboxProbe\?\.beforeDelivery/);
+  assert.match(runner,/const childHomeSummaryJourney=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.ownerChildHomeSummary/);
+  assert.match(runner,/beforeDelivery:childHomeGate\?\.beforeDelivery\?\?receiptCrashGate\?\.beforeDelivery\?\?paymentRetryGate\?\.beforeDelivery\?\?gradeSaveGate\?\.beforeDelivery\?\?scopeReadGate\?\.beforeDelivery\?\?inboxProbe\?\.beforeDelivery/);
   assert.match(runner,/inboxProbe\?\.verifyCompleted\(\)/);
 });
 

@@ -4,6 +4,10 @@ import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
+import android.os.SystemClock
+import android.view.WindowInsets
+import android.view.inspector.WindowInspector
+import androidx.compose.ui.geometry.Rect
 import android.provider.MediaStore
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.*
@@ -88,6 +92,60 @@ class NativeNewsPublicationRetryTest {
             return node.assertIsDisplayed()
         }
         fun tap(match:SemanticsMatcher)=visible(match).assertIsEnabled().performTouchInput{click()}
+        data class PublicationTouchWindow(val focused:Int,val insetOwners:Int,val imeVisible:Boolean,val imeBottom:Int,val appOwned:Boolean)
+        fun touchWindow(hideIme:Boolean=false):PublicationTouchWindow{
+            var focused=0;var owners=0;var imeVisible=false;var bottom=0
+            instrumentation.runOnMainSync{
+                val windows=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()}
+                focused=windows.size
+                for(window in windows){
+                    val insets=window.rootWindowInsets?:continue
+                    owners++
+                    val ime=WindowInsets.Type.ime()
+                    imeVisible=imeVisible||insets.isVisible(ime)
+                    bottom=maxOf(bottom,insets.getInsets(ime).bottom)
+                    if(hideIme&&(insets.isVisible(ime)||insets.getInsets(ime).bottom>0))window.windowInsetsController?.hide(ime)
+                }
+            }
+            val root=instrumentation.uiAutomation.rootInActiveWindow
+            val appOwned=try{root?.packageName?.toString()==context.packageName}finally{root?.recycle()}
+            return PublicationTouchWindow(focused,owners,imeVisible,bottom,appOwned)
+        }
+        fun publicationTouch(match:SemanticsMatcher,stage:String):SemanticsNodeInteraction{
+            // The real preview asks for focus and hides the IME; its scroll
+            // owner can still be resizing even while a partial node is visible.
+            // Settle the actual app window, explicitly align the full action,
+            // then require stable enabled geometry before one real touch.
+            val action=match and isEnabled()
+            var prior:Rect?=null
+            var stableSince=0L
+            val minimum=44f*context.resources.displayMetrics.density
+            try{
+                compose.waitUntil(15_000){
+                    val window=touchWindow(hideIme=true)
+                    window.focused>0&&window.insetOwners>0&&window.appOwned&&!window.imeVisible&&window.imeBottom==0
+                }
+                exact(action).performScrollTo()
+                compose.waitUntil(15_000){
+                    val window=touchWindow(hideIme=true)
+                    val bounds=compose.onAllNodes(action).fetchSemanticsNodes().singleOrNull()?.boundsInWindow
+                    val ready=window.focused>0&&window.insetOwners>0&&window.appOwned&&!window.imeVisible&&window.imeBottom==0&&
+                        bounds!=null&&bounds.width>=minimum&&bounds.height>=minimum&&compose.onNode(action).isDisplayed()
+                    if(!ready){prior=null;false}else{
+                        if(prior!=bounds){prior=bounds;stableSince=SystemClock.elapsedRealtime()}
+                        SystemClock.elapsedRealtime()-stableSince>=450
+                    }
+                }
+                android.util.Log.i("MadrastyNativeQA","Native News touch geometry stage=$stage stable=true widthPx=${prior?.width} heightPx=${prior?.height}")
+                return exact(action).assertIsDisplayed().assertIsEnabled()
+            }catch(problem:Throwable){
+                val window=touchWindow()
+                android.util.Log.e("MadrastyNativeQA","Native News touch geometry blocked stage=$stage appOwned=${window.appOwned} focused=${window.focused} owners=${window.insetOwners} ime=${window.imeVisible} inset=${window.imeBottom}")
+                runCatching{capture("blocked-$stage",schoolWide)}
+                throw problem
+            }
+        }
+        fun tapPublication(match:SemanticsMatcher,stage:String)=publicationTouch(match,stage).performTouchInput{click()}
         fun fill(label:String,value:String){
             visible(named(label) and hasSetTextAction()).performTextReplacement(value)
         }
@@ -107,6 +165,11 @@ class NativeNewsPublicationRetryTest {
             val actor=requireNotNull(model.session).actor
             assertEquals(if(schoolWide)Persona.Admin else Persona.Teacher,actor.persona)
             val options=data("/school/publishing-options") as JSONObject
+            val previewCounts=options.getJSONObject("notificationPreview").getJSONArray("counts")
+            val count=(0 until previewCounts.length()).map(previewCounts::getJSONObject).single{row->
+                if(schoolWide)row.isNull("classId") else row.optString("classId")==classId
+            }.getInt("eligibleCount")
+            assertTrue(count>0)
             val option=if(schoolWide){
                 assertTrue(options.getBoolean("schoolWide"))
                 control("Ganze Schule")
@@ -119,7 +182,9 @@ class NativeNewsPublicationRetryTest {
             // Admin Home uses its ordinary Communications Updates caller too.
             // Keep the genuine shared New action, but assert and use only the
             // independently authorized schoolwide audience in the Admin case.
-            tap(control("Alle ansehen"))
+            // Home feeds are read-only until their independently authorized read settles.
+            // Wait for the real enabled control instead of touching a retained loading row.
+            tap(control("Alle ansehen") and isEnabled())
             compose.waitUntil(20_000){nav.page==WorkspacePage.Updates}
             val manage=hasClickAction() and hasContentDescription("Veröffentlichen und verwalten",substring=false)
             val popupAction=hasAnyAncestor(isPopup()) and hasClickAction()
@@ -158,19 +223,38 @@ class NativeNewsPublicationRetryTest {
             fill("Titel",title)
             fill("Text der Mitteilung",body)
             tap(control("Vorschau"))
+            visible(hasText("Speichern bleibt privat. Veröffentlichung unmittelbar nach Bestätigung; der Veranstaltungstermin ist kein Veröffentlichungszeitpunkt.",substring=false))
+            val recipientLabel=hasText("Berechtigte Benachrichtigungsempfänger beim Laden der Optionen:",substring=true) and
+                hasText(java.text.NumberFormat.getIntegerInstance(java.util.Locale.GERMANY).format(count),substring=true)
+            visible(recipientLabel)
             visible(hasText(title,substring=true))
-            tap(control("Speichern"))
-            visible(releaseAction).assertIsEnabled()
             val list="/news?limit=60&view=managed"+if(schoolWide)"" else "&classId=$classId"
+            fun matchingDrafts():List<JSONObject>{
+                val values=data(list) as org.json.JSONArray
+                return (0 until values.length()).map(values::getJSONObject).filter{
+                    it.optJSONObject("copy")?.optJSONObject("de")?.optString("title")==title
+                }
+            }
+            assertTrue("No signed draft may exist before the first Save touch",matchingDrafts().isEmpty())
+            publicationTouch(control("Speichern"),"ready-save")
+            capture("ready-to-save",schoolWide)
+            tapPublication(control("Speichern"),"save")
+            try{
+                visible(releaseAction).assertIsEnabled()
+            }catch(problem:Throwable){
+                val actual=runCatching{matchingDrafts().size}.getOrDefault(-1)
+                val failure=compose.onAllNodes(error).fetchSemanticsNodes().size
+                val saveAvailable=compose.onAllNodes(control("Speichern") and isEnabled()).fetchSemanticsNodes().size
+                android.util.Log.e("MadrastyNativeQA","Native News save failed signedDrafts=$actual error=$failure saveAvailable=$saveAvailable")
+                runCatching{capture("blocked-initial-save",schoolWide)}
+                throw problem
+            }
             fun assertAudience(record:JSONObject){
                 val audience=record.getJSONObject("audience")
                 assertEquals(if(schoolWide)"school" else "class",audience.getString("kind"))
                 if(schoolWide)assertFalse(audience.has("classId")) else assertEquals(classId,audience.getString("classId"))
             }
-            val records=data(list) as org.json.JSONArray
-            val seeded=(0 until records.length()).map(records::getJSONObject).single{
-                it.optJSONObject("copy")?.optJSONObject("de")?.optString("title")==title
-            }
+            val seeded=matchingDrafts().single()
             val id=seeded.getString("id")
             val revision=seeded.getInt("revision")
             assertEquals("draft",seeded.getString("state"))
@@ -208,7 +292,7 @@ class NativeNewsPublicationRetryTest {
                 exact(draft)
                 compose.runOnIdle{assertEquals(actor,model.session?.actor)}
             }
-            tap(releaseAction)
+            tapPublication(releaseAction,"publish-first")
             waitHeld("held")
             stateHeld()
             exact(named("Veröffentlichen")).performTouchInput{click()}
@@ -226,7 +310,7 @@ class NativeNewsPublicationRetryTest {
             assertEquals(revision,persisted.getInt("revision"))
             visible(error)
             capture("rejected",schoolWide)
-            tap(releaseAction)
+            tapPublication(releaseAction,"publish-retry")
             waitHeld("retry-held")
             stateHeld()
             mark("submit")

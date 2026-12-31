@@ -94,7 +94,7 @@ internal fun ProfileDiscardConfirmation(onDismiss:()->Unit,onConfirm:()->Unit,en
     // Dialog windows resolve their own Android resources. Capture the
     // owning Profile interface strings before entering the dialog content.
     val prompt=stringResource(R.string.profile_discard)
-    val cancelLabel=stringResource(R.string.cancel)
+    val cancelLabel=stringResource(R.string.publish_keep_editing)
     val discardLabel=stringResource(R.string.publish_discard_changes)
     val safeFocus=remember{FocusRequester()}
     AlertDialog(
@@ -161,11 +161,22 @@ internal fun ProfileGreeting(model: IdentityViewModel, refresh: Int, onSettled: 
         GreetingBand.Day -> R.string.profile_greeting_day
         GreetingBand.Evening -> R.string.profile_greeting_evening
     })
-    Text(
-        if (name.isBlank()) greeting else stringResource(R.string.profile_greeting_with_name, greeting, isolate(name)),
-        modifier=Modifier.semantics{heading()},
-        style = MaterialTheme.typography.headlineMedium,
-    )
+    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text(
+            if (name.isBlank()) greeting else stringResource(R.string.profile_greeting_with_name, greeting, isolate(name)),
+            modifier=Modifier.semantics{heading()},
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        if ((model.session?.personas?.size ?: 0)>1) {
+            val role = when(account?.persona) {
+                Persona.Admin -> R.string.nav_admin
+                Persona.Teacher -> R.string.nav_teacher_role
+                Persona.Guardian -> R.string.nav_guardian_role
+                null -> null
+            }
+            role?.let { Text(stringResource(it), style=MaterialTheme.typography.bodyMedium, color=MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
 }
 
 // One-use presentation anchor, scoped by the owning SchoolNavigation actor.
@@ -197,7 +208,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
     val savedLabel=stringResource(R.string.saved)
     LaunchedEffect(saveReceipt,snackbar){if(saveReceipt>0)snackbar.showSnackbar(savedLabel,duration=SnackbarDuration.Short)}
     val german=LocalConfiguration.current.locales[0].language=="de"
-    val attempts=remember { mutableMapOf<String,Pair<String,String>>() }
+    val attempts=remember(session.actor) { mutableMapOf<String,Pair<String,String>>() }
     var browseFocus by remember(session.actor){mutableStateOf(securityReturn?.let{"security:${it.action}"})}
     var rootReturnChild by remember(session.actor){mutableStateOf<String?>(null)}
     val finishEdit:()->Unit={browseFocus=if(childId!=null)"edit:child" else "edit:self";editing=false}
@@ -300,7 +311,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
                                 ChildProfileForm(child,{dirty=it},cancelEdit,formModifier,saving,cancelModifier=Modifier.focusRequester(cancelEditFocus)){body->
                                     saving=true
                                     try {
-                                        model.schoolCommand(attempts,"/account/profile","PATCH",body)
+                                        model.schoolCommand(attempts,"/account/profile","PATCH",body,validate=::validateProfileSaveReceipt)
                                         saveReceipt++
                                         state=AsyncState.Refreshing(profile,confirmedAt);dirty=false;finishEdit();refreshing=true;reload++
                                     } finally { saving=false }
@@ -313,7 +324,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
                                 PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey,{dirty=it},cancelEdit,formModifier,saving,cancelModifier=Modifier.focusRequester(cancelEditFocus)){body->
                                     saving=true
                                     try {
-                                        model.schoolCommand(attempts,"/account/profile","PATCH",body)
+                                        model.schoolCommand(attempts,"/account/profile","PATCH",body,validate=::validateProfileSaveReceipt)
                                         saveReceipt++
                                         state=AsyncState.Refreshing(profile,confirmedAt);dirty=false;finishEdit();refreshing=true;reload++
                                     } finally { saving=false }
@@ -655,6 +666,13 @@ private fun ProfileEditLayout(modifier:Modifier,cancel:()->Unit,saving:Boolean,f
     }
 }
 
+// Match the authoritative positive, safe integer profileSavedSchema, and retain
+// the existing idempotency key upon malformed/unknown receipt.
+private fun validateProfileSaveReceipt(receipt:JSONObject){
+    val revision=receipt.opt("revision")
+    require(revision is Number&&revision.toDouble().let{it.isFinite()&&it>=1.0&&it<=9007199254740991.0&&it%1.0==0.0})
+}
+
 @Composable
 private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,addressKey:String,changed:(Boolean)->Unit,cancel:()->Unit,modifier:Modifier,saving:Boolean,cancelModifier:Modifier,save:suspend(JSONObject)->Unit){
     var name by remember { mutableStateOf(displayName) }
@@ -676,7 +694,7 @@ private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,ad
         OutlinedTextField(phone,{phone=it;if(fieldError==ProfileField.Phone)fieldError=null},enabled=!saving,label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).focusRequester(phoneFocus),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone,imeAction=ImeAction.Next),textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),shape=SchoolInputShape(),colors=SchoolInputColors(),isError=fieldError==ProfileField.Phone,supportingText=if(fieldError==ProfileField.Phone){{ProfileErrorText()}}else null)
         OutlinedTextField(address,{address=it;if(fieldError==ProfileField.Address)fieldError=null},enabled=!saving,label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth().heightIn(min=112.dp).focusRequester(addressFocus),shape=SchoolInputShape(),colors=SchoolInputColors(),isError=fieldError==ProfileField.Address,supportingText=if(fieldError==ProfileField.Address){{ProfileErrorText()}}else null)
     },cancelModifier=cancelModifier){
-        Submit(!saving&&name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onHttpFailure={error->
+        Submit(!saving&&name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),failureLabel=R.string.profile_save_unconfirmed,onHttpFailure={error->
             fieldError=profileErrorField(error,kind,addressKey);errorAttempt++;fieldError!=null
         }){
             fieldError=null
@@ -702,7 +720,7 @@ private fun ChildProfileForm(row:JSONObject,changed:(Boolean)->Unit,cancel:()->U
         ProfileDate(birth,birthFocus,fieldError==ProfileField.Birth,enabled=!saving){birth=it;if(fieldError==ProfileField.Birth)fieldError=null}
         if(!row.isNull("age"))Text(stringResource(R.string.profile_age,row.getInt("age")))
     },cancelModifier=cancelModifier){
-        Submit(!saving&&name.trim().length in 1..200,R.string.profile_save,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onHttpFailure={error->
+        Submit(!saving&&name.trim().length in 1..200,R.string.profile_save,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),failureLabel=R.string.profile_save_unconfirmed,onHttpFailure={error->
             fieldError=profileErrorField(error,"child","");errorAttempt++;fieldError!=null
         }){
             fieldError=null

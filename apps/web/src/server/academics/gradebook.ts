@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  homeworkGradeBulkReceipt,homeworkGradeCorrection,homeworkGradeReceipt,homeworkGradeRow,homeworkGradingItem,
+  homeworkGradeBulkReceipt,homeworkGradeCorrection,homeworkGradeReceipt,homeworkGradeRow,homeworkGradingItem,homeworkGradingSummary,homeworkSubmissionCounts,
   type gradingInboxQuery,type homeworkGradeBulkInput,type homeworkGradeInput,type homeworkGradeRosterQuery,
 } from "@madrasty/contracts";
 import type { JSONValue } from "postgres";
@@ -46,7 +46,7 @@ export function gradingInbox(actor:ActorContext,input:z.infer<typeof gradingInbo
     const cursor=inboxCursor(input.cursor);
     const rows=homeworkGradingItem.array().parse(await tx`select homework_id as "homeworkId",offering_id as "offeringId",
       class_id as "classId",class_code as "classCode",subject_name_ar as "subjectNameAr",subject_name_de as "subjectNameDe",
-      title,issued_on::text as "issuedOn",due_on::text as "dueOn",graded,total,can_edit as "canEdit"
+      title,issued_on::text as "issuedOn",due_on::text as "dueOn",graded,total,can_edit as "canEdit",app.homework_submission_counts(homework_id) as "submissionCounts"
       from app.homework_grade_inbox(${input.classId??null}::uuid)
       where (${cursor?.id??null}::uuid is null or (due_on,homework_id)<(${cursor?.dueOn??null}::date,${cursor?.id??null}::uuid))
       order by due_on desc,homework_id desc limit ${input.limit+1}`);
@@ -56,13 +56,31 @@ export function gradingInbox(actor:ActorContext,input:z.infer<typeof gradingInbo
   });
 }
 
+export function gradingSummary(actor:ActorContext){
+  return withActor(actor,async tx=>{
+    await staff(tx,actor);
+    const [summary]=await tx`select app.homework_grading_summary() as "correctionsNeeded",app.teacher_missing_log_groups() as "missingTeachingGroups"`;
+    if(summary?.correctionsNeeded===null||summary?.missingTeachingGroups===null)throw new ApiError("not_found");
+    return homeworkGradingSummary.parse(summary);
+  });
+}
+
+export function gradingSubmissionCounts(actor:ActorContext,id:string){
+  return withActor(actor,async tx=>{
+    await canAccessGradebook(tx,actor,id);
+    const [row]=await tx`select app.homework_submission_counts(${id}) as totals`;
+    if(!row?.totals)throw new ApiError("not_found");
+    return homeworkSubmissionCounts.parse(row.totals);
+  });
+}
+
 export function gradingRoster(actor:ActorContext,id:string,input:z.infer<typeof homeworkGradeRosterQuery>){
   return withActor(actor,async(tx)=>{
     await canAccessGradebook(tx,actor,id);
     const rows=homeworkGradeRow.array().parse(await tx`select roster_id as "rosterId",student_id as "studentId",
-      student_name as "studentName",student_number as "studentNumber",joined_on::text as "joinedOn",added_later as "addedLater",
-      score::float8 as score,feedback,revision,visible,can_edit as "canEdit",corrected
-      from app.homework_grade_rows(${id}) where (${input.cursor??null}::uuid is null or student_id>${input.cursor??null}::uuid)
+      student_name as "studentName",student_number as "studentNumber",official_number as "officialNumber",joined_on::text as "joinedOn",added_later as "addedLater",
+      score::float8 as score,feedback,revision,visible,can_edit as "canEdit",corrected,app.homework_submission_state(${id},student_id) as submission
+      from app.homework_grade_rows_with_reference(${id}) where (${input.cursor??null}::uuid is null or student_id>${input.cursor??null}::uuid)
       order by student_id limit ${input.limit+1}`);
     return {items:rows.slice(0,input.limit),nextCursor:rows.length>input.limit?rows[input.limit-1].studentId:undefined};
   });

@@ -7,18 +7,18 @@ import { z } from "zod";
 import { authorizedChild,guardianSelectionLocation } from "@/features/school/guardian-selection";
 import { ApiResponseError,requestApi } from "@/api/client";
 import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
-import { Icon } from "@/ui/Icon";
 import {
-  academicReport,academicReportQuery,reportYear,chooseReportYear,childSummarySchema,curriculumOffering,reportPupil,
+  academicReport,academicReportQuery,reportYear,chooseReportYear,childSummarySchema,curriculumOffering,reportPupil,timetableTodaySchema,
   type AcademicReport as Report,type Locale,type ReportSource,type ReportYear,
 } from "@madrasty/contracts";
 import { dictionary } from "@/i18n";
 import { TimetableRead,useTimetableRead } from "@/features/school/timetable/shared";
 import { useAccountScope,useGuardianSelection } from "@/ui/AccountScope";
-import { NativeButton,NativeScopeSelect } from "@/ui/NativeControls";
+import { NativeAvatar,NativeButton,NativeScopeSelect } from "@/ui/NativeControls";
 import { ConfirmedAt } from "@/ui/RecordValues";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { AcademicPageItems,AcademicReadError,offeringText,useAcademicPage,loadAcademicGuardianChildren } from "./shared";
+import {currentTeacherReportPeriod} from "./report-period";
 
 const copy={
   ar:{title:"التقرير الأكاديمي",from:"من تاريخ",to:"إلى تاريخ",show:"عرض التقرير",period:"عرض الفترة",
@@ -81,11 +81,24 @@ function ReportRead({locale,read,children}:{locale:Locale;read:ReturnType<typeof
     {children(report)}
   </>}</TimetableRead>;
 }
-export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;initial?:string;initialPeriod?:Period;initialYear?:string}){
+export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;initial?:string;initialPeriod?:Period}){
   const {persona}=useAccountScope(),text=copy[locale],labels=dictionary(locale),guardian=persona==="guardian";
   const route=useSearchParams(),selection=useGuardianSelection();
   const [filter,setFilter]=useState(initialPeriod??emptyPeriod),[period,setPeriod]=useState<Period|undefined>(initialPeriod);
   const [pupil,setPupil]=useState(initial??""),[revision,setRevision]=useState(0),[dateError,setDateError]=useState(false);
+  // Explicit deep-link ranges and a manual edit always win over late defaults.
+  const editedPeriod=useRef(false);
+  const defaultNeeded=persona==="teacher"&&!period&&!route.has("from")&&!route.has("to");
+  const currentDay=useTimetableRead(defaultNeeded?"/school/timetable?view=today":null,timetableTodaySchema,revision);
+  const currentOfferings=useTimetableRead(defaultNeeded?"/academics/offerings":null,offerings,revision);
+  const defaultError=currentDay.value?.error??currentOfferings.value?.error;
+  const defaultReady=defaultNeeded&&!currentDay.pending&&!currentOfferings.pending&&!defaultError&&
+    currentDay.value?.readRevision===revision&&currentOfferings.value?.readRevision===revision&&
+    !!currentDay.value?.data&&!!currentOfferings.value?.data;
+  const suggestedPeriod=defaultReady?currentTeacherReportPeriod(currentDay.value!.data!.date,currentOfferings.value!.data!):undefined;
+  useEffect(()=>{
+    if(defaultReady&&suggestedPeriod&&!editedPeriod.current){setFilter(suggestedPeriod);setPeriod(suggestedPeriod);}
+  },[defaultReady,suggestedPeriod?.from,suggestedPeriod?.to]);
   const lastTeacherReturn=useRef("");
   const reportFocus=useRef<HTMLDivElement>(null);
   const refresh=()=>setRevision(n=>n+1);
@@ -110,7 +123,7 @@ export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;ini
     if(!id||!range)return;
     const key=`${id}/${range.from}/${range.to}`;
     if(key===lastTeacherReturn.current)return;
-    lastTeacherReturn.current=key;setPupil(id);setFilter(range);setPeriod(range);
+    lastTeacherReturn.current=key;editedPeriod.current=true;setPupil(id);setFilter(range);setPeriod(range);
   },[guardian,route]);
   const incomingYear=route.get("yearId"),explicitYear=z.uuid().safeParse(incomingYear).data??undefined;
   const chosenYear=explicitYear;
@@ -146,17 +159,20 @@ export function AcademicReport({locale,initial,initialPeriod}:{locale:Locale;ini
         legacy={legacy} invalid={badYear||!chosenYear&&(route.get("from")!==null||route.get("to")!==null)&&!legacy}
         revision={revision} refresh={refresh} current={childrenCurrent}/>}
     </>:<>
+      {defaultNeeded&&defaultError&&<AcademicReadError locale={locale} error={defaultError} retry={()=>{currentDay.retry();currentOfferings.retry();}}/>}
+      {defaultNeeded&&!defaultError&&!defaultReady&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"detail"}}/>}
+      {defaultReady&&!suggestedPeriod&&<p role="status">{locale==="ar"?"لا تتوفر فترة دراسية حالية مؤكدة؛ اختر التاريخين لعرض التقرير.":"Kein bestätigter aktueller Schulzeitraum. Wählen Sie beide Daten für den Bericht."}</p>}
       <form className="auth-card auth-form" noValidate onSubmit={event=>{
-        event.preventDefault();
+        event.preventDefault();editedPeriod.current=true;
         const parsed=academicReportQuery.safeParse(filter);
         if(!parsed.success){setDateError(true);return;}
         const range={from:parsed.data.from,to:parsed.data.to};
         setDateError(false);setPeriod(range);setPupil("");writeTeacherRoute(range);refresh();
       }}>
         <label>{text.from}<input type="date" aria-invalid={dateError||undefined} aria-describedby="date-format-academic-day" required value={filter.from}
-          onChange={event=>{setDateError(false);setFilter({...filter,from:event.target.value});}}/></label>
+          onChange={event=>{editedPeriod.current=true;setDateError(false);setFilter({...filter,from:event.target.value});}}/></label>
         <label>{text.to}<input type="date" aria-invalid={dateError||undefined} aria-describedby="date-format-academic-day" required min={filter.from||undefined}
-          value={filter.to} onChange={event=>{setDateError(false);setFilter({...filter,to:event.target.value});}}/></label>
+          value={filter.to} onChange={event=>{editedPeriod.current=true;setDateError(false);setFilter({...filter,to:event.target.value});}}/></label>
         <small className="date-format-hint" id="date-format-academic-day">{locale==="ar"
           ?"تنسيق التاريخ المعروض يعتمد على المتصفح. مثال: ٣١/١٢/٢٠٢٦؛ يمكنك الاختيار من التقويم."
           :"Das angezeigte Datumsformat hängt vom Browser ab. Beispiel: 31.12.2026; Datum im Kalender wählen."}</small>
@@ -245,7 +261,7 @@ function PupilSearch({locale,period,revision,selected,choose}:{
       <AcademicPageItems locale={locale} page={page} moreDisabled={!reportPupilSearchCurrent} filteredEmpty={!!active||!!classId}>{()=> <ul className="group-list">
         {(rows??[]).map(item=><li key={item.id}><button type="button" className="group-row" aria-pressed={item.id===selected}
           aria-disabled={!reportPupilSearchCurrent||undefined} onClick={()=>{if(reportPupilSearchCurrent)choose(item.id);}}>
-          <bdi>{item.displayName}</bdi><bdi dir="ltr">{item.studentNumber}</bdi></button></li>)}
+          <bdi>{item.displayName}</bdi><bdi dir="ltr">{item.officialNumber??item.studentNumber}</bdi></button></li>)}
       </ul>}</AcademicPageItems>)}
   </section>;
 }
@@ -262,8 +278,13 @@ function ReportPanel({locale,pupil,period,revision,refresh}:{
       {subject&&Boolean(read.value.value?.error)&&<NativeButton onClick={()=>setSubject("")}>{text.allSubjects}</NativeButton>}
     </div>
     <ReportRead locale={locale} read={read}>{value=><>
-      <h2><bdi>{value.student.displayName}</bdi></h2>
-      <p><bdi dir="ltr">{value.student.studentNumber}</bdi> · <bdi>{reportDate(value.from,locale)} – {reportDate(value.to,locale)}</bdi></p>
+      <header className="guardian-child-identity" data-teacher-pupil-summary>
+        <NativeAvatar size={48} name={value.student.displayName} locale={locale}/>
+        <div className="guardian-child-identity-copy"><h2><bdi>{value.student.displayName}</bdi></h2>
+        <p><bdi dir="ltr">{value.student.officialNumber??value.student.studentNumber}</bdi> · <bdi>{reportDate(value.from,locale)} – {reportDate(value.to,locale)}</bdi></p>
+        {!!value.enrollments.length&&<p>{locale==="ar"?"الفصول في التقرير: ":"Klassen im Bericht: "}{[...new Map(value.enrollments.map(item=>[item.classId,item])).values()].map((item,index)=><span key={item.classId}>{index>0?" · ":""}<bdi>{item.classCode} · {locale==="ar"?item.classNameAr:item.classNameDe}</bdi></span>)}</p>}
+        </div>
+      </header>
       {value.subjects.length>0&&<label>{text.subject}<NativeScopeSelect value={subject} disabled={!read.reportSourceCurrent}
         onChange={event=>{const id=event.target.value;if(read.reportSourceCurrent&&(!id||value.subjects.some(row=>row.id===id)))setSubject(id);}}>
         <option value="">{text.allSubjects}</option>{value.subjects.map(item=><option key={item.id} value={item.id}>{locale==="ar"?item.nameAr:item.nameDe}</option>)}
@@ -290,7 +311,7 @@ function ReportBody({locale,value,guardian,yearId,reportSourceCurrent}:{locale:L
     {attendance.days===0?<p>{locale==="ar"?"لا توجد أيام بحضور معتمد خلال هذه السنة.":"Für dieses Schuljahr sind keine bestätigten Anwesenheitstage erfasst."}</p>:<p>{locale==="ar"?`تم تسجيل ${accepted(attendance.days)} يومًا معتمدًا: حضور ${accepted(attendance.present)}، تأخر ${accepted(attendance.late)}، غياب بعذر ${accepted(attendance.absent_excused)}، وغياب دون عذر ${accepted(attendance.absent_unexcused)}.`:`Es sind ${accepted(attendance.days)} bestätigte Tage erfasst: anwesend ${accepted(attendance.present)}, verspätet ${accepted(attendance.late)}, entschuldigt abwesend ${accepted(attendance.absent_excused)} und unentschuldigt abwesend ${accepted(attendance.absent_unexcused)}.`}</p>}
     <p>{locale==="ar"?`الأيام الملغاة خارج الإجمالي: ${accepted(attendance.cancelled)}.`:`Ausgefallene Tage außerhalb der Summe: ${accepted(attendance.cancelled)}.`}</p>
     <h3 className="reference-report-heading">{locale==="ar"?"المواد":"Fächer"}</h3>
-    {!value.sources.length&&<p>{locale==="ar"?"لا توجد سجلات منشورة أو معتمدة لهذا العام.":"Für dieses Schuljahr liegen keine veröffentlichten oder bestätigten Einträge vor."}</p>}
+    {reportSourceCurrent&&!value.sources.length&&<p role="status">{locale==="ar"?"لا توجد سجلات منشورة أو معتمدة لهذا العام.":"Für dieses Schuljahr liegen keine veröffentlichten oder bestätigten Einträge vor."}</p>}
     {value.groups.map(group=>{
       const subject=value.subjects.find(item=>item.id===group.subjectId);if(!subject)return null;
       const ar=locale==="ar",n=accepted;
@@ -303,7 +324,7 @@ function ReportBody({locale,value,guardian,yearId,reportSourceCurrent}:{locale:L
       </section>;
     })}
     {!!value.enrollments.length&&<details><summary>{text.enrollment}</summary>{value.enrollments.map(e=><p key={e.enrollmentId}>{locale==="ar"?e.classNameAr:e.classNameDe}: {reportDate(e.enrolledFrom,locale)} – {reportDate(e.enrolledUntil,locale)}</p>)}</details>}
-    <details className="reference-report-group"><summary>{text.sources}</summary>{value.sources.length?<ul className="group-list">{value.sources.map(source=><li className="timetable-day" key={source.kind+"/"+source.sourceId}><SourceRow locale={locale} source={source} value={value} guardian yearId={yearId} current={reportSourceCurrent}/></li>)}</ul>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</details>
+    <details className="reference-report-group"><summary>{text.sources}</summary>{value.sources.length?<ul className="group-list">{value.sources.map(source=><li className="timetable-day" key={source.kind+"/"+source.sourceId}><SourceRow locale={locale} source={source} value={value} guardian yearId={yearId} current={reportSourceCurrent}/></li>)}</ul>:reportSourceCurrent?<AsyncSurface locale={locale} state={{kind:"empty"}}/>:null}</details>
   </>;
   return <>
     <section className="timetable-day">
@@ -333,7 +354,7 @@ function ReportBody({locale,value,guardian,yearId,reportSourceCurrent}:{locale:L
     <h3>{text.sources}</h3>
     {value.sources.length?<ul className="group-list">{value.sources.map((source)=><li className="timetable-day" key={`${source.kind}/${source.sourceId}`}>
       <SourceRow locale={locale} source={source} value={value} guardian={guardian} current={reportSourceCurrent}/>
-    </li>)}</ul>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}
+    </li>)}</ul>:reportSourceCurrent?<p role="status">{locale==="ar"?"لا توجد سجلات منشورة أو معتمدة خلال الفترة المحددة.":"Im gewählten Zeitraum liegen keine veröffentlichten oder bestätigten Einträge vor."}</p>:null}
   </>;
 }
 function sourceLink(locale:Locale,source:ReportSource,child?:string){

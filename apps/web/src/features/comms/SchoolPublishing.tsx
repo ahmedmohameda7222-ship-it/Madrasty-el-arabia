@@ -17,6 +17,7 @@ import {
 } from "@madrasty/contracts";
 import {useSchoolCommand} from "@/api/commands";
 import {ApiResponseError} from "@/api/client";
+import {PublicationDocument} from "./PublicationDocument";
 import {resolveCalendarFilters} from "@/features/school/calendar-model";
 import {AcademicPageItems,AcademicReadError,useAcademicPage} from "@/features/academics/shared";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
@@ -34,7 +35,7 @@ const words={
     preview:"معاينة",edit:"تعديل",save:"حفظ",publish:"نشر",withdraw:"سحب من العرض",back:"عودة",open:"عرض التفاصيل",
     saved:"حُفظ التعديل.",publishedDone:"تم النشر.",withdrawnDone:"أُزيل من العرض.",busy:"جارٍ الحفظ",
     previous:"الشهر السابق",next:"الشهر التالي",month:"كل أحداث الشهر",today:"اليوم",emptyDay:"لا توجد أحداث في هذا اليوم.",
-    discardQuestion:"تجاهل التعديلات غير المحفوظة؟",keepDraft:"متابعة التعديل",discardDraft:"تجاهل التعديلات",withdrawQuestion:"تحب تسحب المنشور من العرض؟",noAudience:"لا توجد صلاحية نشر حالية.",allDayLabel:"طوال اليوم"},
+    discardQuestion:"تجاهل التغييرات غير المحفوظة؟",keepDraft:"متابعة التعديل",discardDraft:"تجاهل التغييرات",withdrawQuestion:"تحب تسحب المنشور من العرض؟",noAudience:"لا توجد صلاحية نشر حالية.",allDayLabel:"طوال اليوم"},
   de:{news:"Schulnachrichten",event:"Veranstaltungskalender",write:"Neuer Beitrag",writeEvent:"Neue Veranstaltung",managed:"Beiträge verwalten",
     feed:"Veröffentlichte Beiträge",draft:"Entwurf",published:"Veröffentlicht",withdrawn:"Zurückgezogen",school:"Ganze Schule",class:"Klasse",
     allClasses:"Alle Klassen",audience:"Zielgruppe",original:"Originalsprache",ar:"Arabisch",de:"Deutsch",title:"Titel",body:"Text",
@@ -279,7 +280,7 @@ function PublishingPanel({locale,kind,selected,create,options,embedded,workspace
             const timing=record.timing,end=timing.end,final=end?(timing.allDay?asInclusiveEnd(end.date):end.date):timing.start.date;
             const range=timing.start.date!==final?shortDate(locale,timing.start.date)+" – "+shortDate(locale,final):"";
             const time=timing.allDay?text.allDayLabel:[timing.start.time,end?.time].filter(Boolean).join(" – ");
-            const row=<span><strong dir="auto">{localized(record,locale).title}</strong><small>{record.audience.kind==="school"?text.school:<bdi>{locale==="ar"?record.classAr:record.classDe}</bdi>} · <bdi>{[range,time].filter(Boolean).join(" · ")}</bdi></small>{record.state!=="published"&&<small>{text[record.state]}</small>}</span>;
+            const row=<span data-calendar-event-kind="event"><strong dir="auto">{localized(record,locale).title}</strong><small>{locale==="ar"?"حدث":"Veranstaltung"} · {record.audience.kind==="school"?text.school:<bdi>{locale==="ar"?record.classAr:record.classDe}</bdi>} · <bdi>{[range,time].filter(Boolean).join(" · ")}</bdi></small>{record.state!=="published"&&<small>{text[record.state]}</small>}</span>;
             return <li key={record.id}>{readyWorkspace
               ?<Link id={`event-agenda-${record.id}`} className="group-row calendar-agenda-row" href={detailHref(record.id)}>{row}<Icon name="chevron"/></Link>
               :<span className="group-row calendar-agenda-row" aria-disabled="true">{row}</span>}</li>;
@@ -373,6 +374,7 @@ function EventDetailRegion({locale,selected,result,edit}:{
   },[ready,record?.id]);
   const content=record?<div className="comms-event-detail" data-event-detail-ready={ready||undefined}>
     <ContentCard locale={locale} record={record} detail heading={heading}/>
+    {ready&&record.document&&<PublicationDocument locale={locale} record={record}/>}
     {ready&&record.canEdit&&<NativeButton onClick={edit}>{words[locale].edit}</NativeButton>}
   </div>:null;
   const state:AsyncState=refused?{kind:"forbidden"}
@@ -408,6 +410,7 @@ function NewsDetailRegion({locale,selected,result,currentNewsEditor,edit,newsDet
   },[canEdit,ready,record?.id,refused,restorationComplete,restoreNewsEdit,settled]);
   const content=record?<section className="comms-news-detail" data-news-detail-ready={ready||undefined}>
     <ContentCard locale={locale} record={record} detail heading={heading}/>
+    {ready&&record.document&&<PublicationDocument locale={locale} record={record}/>}
     {canEdit&&<NativeButton id="news-detail-edit" onClick={()=>{if(currentNewsEditor(record))edit();}}>{words[locale].edit}</NativeButton>}
   </section>:null;
   const state:AsyncState=refused?{kind:"forbidden"}
@@ -474,6 +477,7 @@ function PublishingEditor({locale,kind,options,record,dismiss,allowCreate=true,a
   const [reminderEnabled,setReminderEnabled]=useState(originalTiming?.reminderEnabled??false);
   const [hasEnd,setHasEnd]=useState(!!originalTiming?.end);
   const [review,setReview]=useState<PublishingContent>(),[signed,setSigned]=useState(false);
+  const [attachmentPending,setAttachmentPending]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const existingAudience=!!record?.canEdit&&(record.audience.kind==="school"?classId==="school":classId===record.audience.classId);
   const audienceAllowed=(classId==="school"?options.schoolWide:classes.some(choice=>choice.id===classId))||(eventEditor||editingNews)&&existingAudience;
@@ -589,7 +593,7 @@ function PublishingEditor({locale,kind,options,record,dismiss,allowCreate=true,a
     finally{flight.current=false;if(active.current)setBusy(false);}
   }
   async function lifecycle(action:"publish"|"withdraw",confirmedWithdraw=false){
-    if(!selected||busy||flight.current||action==="publish"&&!signed||!authoringAllowed)return;
+    if(!selected||busy||flight.current||action==="publish"&&(!signed||attachmentPending)||!authoringAllowed)return;
     if(newsEditor&&(selected.kind!=="news"||action==="publish"&&newsReviewSnapshot.current!==editorState||action==="withdraw"&&selected.state!=="published"))return;
     if(action==="withdraw"&&!confirmedWithdraw){setWithdrawOpen(true);return;}
     setWithdrawOpen(false);
@@ -618,6 +622,14 @@ function PublishingEditor({locale,kind,options,record,dismiss,allowCreate=true,a
       <h2 ref={focusPreview} tabIndex={guidedTask?-1:undefined}>{text.preview}</h2>
       <p>{review.audience.kind==="school"?text.school:<bdi>{reviewName}</bdi>}</p>
       {"timing" in review&&<EventDate locale={locale} timing={review.timing} zone={options.timezone}/>}
+      <p>{locale==="ar"?"القناة: منشور مدرسي في التطبيق، بدون رد جماعي. يمكن إضافة مرفق خاص اختياري إلى المسودة.":"Kanal: Schulbeitrag in der App, ohne Gruppen-Antwort. Ein optionaler privater Anhang kann zum Entwurf hinzugefügt werden."}</p>
+      <p>{selected?.state==="published"?(locale==="ar"?"حفظ تعديل منشور قائم يحدّثه فورًا.":"Speichern aktualisiert einen veröffentlichten Beitrag sofort."):(locale==="ar"?"حفظ المسودة لا ينشرها. النشر بعد التأكيد مباشرة؛ موعد الحدث ليس موعد النشر.":"Speichern bleibt privat. Veröffentlichung unmittelbar nach Bestätigung; der Veranstaltungstermin ist kein Veröffentlichungszeitpunkt.")}</p>
+      {(()=>{
+        const preview=options.notificationPreview;
+        const count=preview?.counts.find(row=>row.classId===(review.audience.kind==="school"?null:review.audience.classId));
+        return <p>{locale==="ar"?"مستلمو الإشعار المؤهلون عند تحميل الخيارات:":"Berechtigte Benachrichtigungsempfänger beim Laden der Optionen:"} {count?<bdi>{new Intl.NumberFormat(intl(locale)).format(count.eligibleCount)}</bdi>:(locale==="ar"?"غير متاح":"Nicht verfügbar")}. {locale==="ar"?"قد يتغير العدد؛ لا يعني التسليم.":"Die Anzahl kann sich ändern; keine Zustellbestätigung."}</p>;
+      })()}
+
       {originalLocales.map((key)=>{
         const value=review.copy[key];
         return value&&<article className="timetable-day" lang={key} dir={key==="ar"?"rtl":"ltr"} key={key}>
@@ -625,10 +637,14 @@ function PublishingEditor({locale,kind,options,record,dismiss,allowCreate=true,a
           <p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.body}</p>
         </article>;
       })}
+      {selected&&<PublicationDocument key={selected.id} locale={locale} record={selected} editable={signed&&selected.state==="draft"&&authoringAllowed} disabled={busy}
+        onBusy={value=>{flight.current=value;setBusy(value);}} onPending={setAttachmentPending}
+        onUpdated={value=>{if(active.current&&value.id===selected.id){setSelected(value);setSigned(true);setNotice(locale==="ar"?"حُفظ تعديل المرفق. راجع المنشور قبل النشر.":"Anhang geändert. Prüfe den Beitrag vor dem Veröffentlichen.");}}}/>}
+      {!selected&&<p>{locale==="ar"?"يمكن إضافة مرفق اختياري بعد حفظ المسودة.":"Ein optionaler Anhang kann nach dem Speichern des Entwurfs hinzugefügt werden."}</p>}
       <NativeActionGroup>
         {!signed&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} disabled={!authoringAllowed} onClick={()=>void save()}>{text.save}</NativeButton>}
-        {signed&&selected?.state!=="published"&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} disabled={!authoringAllowed} onClick={()=>void lifecycle("publish")}>{text.publish}</NativeButton>}
-        <NativeButton disabled={busy} onClick={()=>setReview(undefined)}>{text.edit}</NativeButton>
+        {signed&&selected?.state!=="published"&&<NativeButton variant="primary" busy={busy} busyLabel={text.busy} disabled={!authoringAllowed||attachmentPending} onClick={()=>void lifecycle("publish")}>{text.publish}</NativeButton>}
+        <NativeButton disabled={busy||attachmentPending} onClick={()=>setReview(undefined)}>{text.edit}</NativeButton>
       </NativeActionGroup>
     </section>:<form className="auth-form" onSubmit={preview} noValidate={guidedTask}>
       <label>{text.audience}<select value={classId} onChange={(event)=>{setClassId(event.target.value);if(newsEditor)setError("");}} disabled={authoringLocked}>

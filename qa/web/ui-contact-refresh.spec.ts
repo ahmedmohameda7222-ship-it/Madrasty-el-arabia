@@ -1,5 +1,6 @@
 import { expect,test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
+import {provisionPopulatedInboxEntry} from "../fixtures/populated-inbox-entry";
 import {fixtureEmail, localOrigin, performanceProduction} from "../support/target";
 
 test.use({ hasTouch: true, serviceWorkers: "block" });
@@ -8,7 +9,7 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
   const school=schoolFixtures();
   try {
     await school.seed();
-    const token=await school.bearer("guardian-de","guardian");
+    const token=await provisionPopulatedInboxEntry(school);
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     const inboxRead=(response:{url():string;request():{method():string}})=>
@@ -26,7 +27,7 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
     const top=(await header.boundingBox())!.y;
     const inbox=page.locator(".inbox-panel");
     await expect(inbox.getByRole("searchbox")).toBeEnabled();
-    const retained=inbox.locator("ul.group-list").or(inbox.getByText("Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.",{exact:true}));
+    const retained=inbox.locator("ul.group-list").or(inbox.getByText("Noch keine Unterhaltungen.",{exact:true}));
     await expect(retained).toBeVisible();
     const beforeRefresh=await retained.innerText();
     const indicator=page.getByRole("status",{name:"Aktualisieren"});
@@ -86,7 +87,7 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
     await failed;
     const failure=inbox.getByRole("alert").filter({hasText:"Der Dienst ist vorübergehend nicht verfügbar."});
     await expect(failure).toBeVisible();
-    await expect(retained).toHaveText(beforeRefresh);
+    await expect(retained).toHaveText(beforeRefresh,{useInnerText:true});
     await expect(indicator).toHaveCount(0);
     const retry=page.waitForResponse(r=>inboxRead(r)&&r.ok(),{timeout:15_000});
     await touch("touchstart",240);await touch("touchmove",384);await touch("touchend",384);

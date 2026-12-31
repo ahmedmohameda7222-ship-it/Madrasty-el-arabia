@@ -69,7 +69,7 @@ export function NativeAvatar({ name, locale, size = 40 }: { name?:string | null;
   const value=name?.trim()??"";
   const graphemes=typeof Intl.Segmenter==="function"
     ? Array.from(new Intl.Segmenter(locale,{granularity:"grapheme"}).segment(value),part=>part.segment)
-    : Array.from(value);
+    : value.match(/[^\p{M}]\p{M}*|\p{M}+/gu) ?? [];
   const initial=graphemes.find(part=>/^[\p{L}\p{N}]/u.test(part));
   return <span className="native-avatar" data-size={size} aria-hidden="true">
     {initial?<bdi>{initial}</bdi>:<AccountIcon name="user"/>}

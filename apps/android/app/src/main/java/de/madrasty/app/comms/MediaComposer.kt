@@ -93,7 +93,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 private class PreparedChatMedia {
@@ -134,9 +133,11 @@ internal fun MediaComposer(
     var recording by remember(thread){mutableStateOf(false)}
     var permissionPending by remember(thread){mutableStateOf(false)}
     var uploading by remember(thread){mutableStateOf(false)}
+    var uploadAttempt by remember(thread){mutableIntStateOf(0)}
     var error by remember(thread){mutableStateOf<Int?>(null)}
     var elapsed by remember(thread){mutableIntStateOf(0)}
     var progress by remember(thread){mutableStateOf<Int?>(null)}
+    var checkingUpload by remember(thread){mutableStateOf(false)}
     var menuOpen by remember(thread){mutableStateOf(initialMenuOpen)}
     LaunchedEffect(locked,capturing,recording,draft){if(locked||capturing||recording||draft!=null)menuOpen=false}
 
@@ -165,19 +166,20 @@ internal fun MediaComposer(
 
     fun submit(entry:ChatMediaDraft){
         if(draft!==entry||uploading||ready!=null||locked)return
-        uploading=true;error=null;progress=null
+        val attempt=++uploadAttempt
+        uploading=true;error=null;progress=null;checkingUpload=entry.mayHaveUploaded
         resources.sending=scope.launch{
             try{
                 val id=uploadChatMedia(model,thread,entry){percent->
-                    scope.launch{if(draft===entry&&uploading)progress=percent}
+                    scope.launch{if(draft===entry&&uploading&&uploadAttempt==attempt){progress=percent;checkingUpload=percent>=100}}
                 }
-                if(draft===entry){ready=id;onReady(id);sendReady?.invoke(id)}
+                if(draft===entry&&uploadAttempt==attempt){ready=id;onReady(id);sendReady?.invoke(id)}
             }catch(cancelled:CancellationException){throw cancelled}
-            catch(_:UnsupportedChatMedia){if(draft===entry)error=R.string.chat_media_unsupported}
+            catch(_:UnsupportedChatMedia){if(draft===entry&&uploadAttempt==attempt)error=R.string.chat_media_unsupported}
             catch(failure:HttpFailure){
-                if(draft===entry)error=if(failure.status in listOf(401,403,404))R.string.chat_media_expired else R.string.chat_media_upload_error
-            }catch(_:Exception){if(draft===entry)error=R.string.chat_media_upload_error}
-            finally{if(draft===entry)uploading=false}
+                if(draft===entry&&uploadAttempt==attempt)error=if(failure.status in listOf(401,403,404))R.string.chat_media_expired else R.string.chat_media_upload_error
+            }catch(_:Exception){if(draft===entry&&uploadAttempt==attempt)error=R.string.chat_media_upload_error}
+            finally{if(draft===entry&&uploadAttempt==attempt)uploading=false}
         }
     }
     fun photo(uri:Uri,temporary:File?=null){
@@ -284,8 +286,9 @@ internal fun MediaComposer(
         ChatMediaPreview(entry.kind,entry.bytes)
         if(ready!=null)Text(stringResource(R.string.chat_media_ready))
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            if(ready==null)TextButton(enabled=!locked&&!uploading,onClick={submit(entry)}){Text(stringResource(if(error==R.string.chat_media_upload_error)R.string.retry else R.string.chat_send))}
+            if(ready==null)TextButton(enabled=!locked&&!uploading,onClick={submit(entry)}){Text(stringResource(if(error==R.string.chat_media_upload_error){if(entry.mayHaveUploaded)R.string.chat_media_retry_check else R.string.retry} else R.string.chat_send))}
             TextButton(enabled=!locked,onClick={
+                uploadAttempt++
                 resources.sending?.cancel()
                 draft=null;ready=null;progress=null;uploading=false;error=null;onReady(null)
                 val id=entry.uploadId
@@ -296,10 +299,11 @@ internal fun MediaComposer(
     if(capturing)Text(stringResource(R.string.chat_media_preparing))
     if(uploading) {
         val measured=progress
-        if(measured==null)LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+        Text(stringResource(if(checkingUpload)R.string.chat_media_check_upload else if(measured!=null)R.string.chat_media_upload_bytes else R.string.chat_media_preparing),modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        if(measured==null||checkingUpload)LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
         else LinearProgressIndicator(progress={measured/100f},modifier=Modifier.fillMaxWidth())
     }
-    error?.let{Text(stringResource(it))}
+    error?.let{Text(stringResource(it),modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite});if(it==R.string.chat_media_permission)Text(stringResource(R.string.chat_media_text_fallback))}
 }
 
 private fun cameraUri(context:Context,file:File):Uri=

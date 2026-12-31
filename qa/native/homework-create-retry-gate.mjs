@@ -37,7 +37,9 @@ export function createHomeworkCreateRetryGate({binding,authority,barrier}){
       }
       attempts++;
       if(identities!==attempts||attempts>2)fail("Unexpected duplicate Homework create");
-      const deadline=performance.now()+8000;
+      // First hold includes actual duplicate touch + raster. It must stay
+      // inside the 10s socket read timeout; later retry also spans delivery.
+      const deadline=performance.now()+(attempts===1?9000:8000);
       if(attempts===1){
         await authority().absent();
         await barrier("held","reject",deadline);

@@ -274,7 +274,7 @@ test("Teacher iPhone homework and grading show one operable class picker", async
   try {
     await school.seed();
     await setUpCalendar(school, await school.bearer("admin", "admin"));
-    await context.addCookies([{ name: "madrasty-session", value: await school.bearer("teacher", "teacher"), url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await context.addCookies([{ name: performanceProduction?"__Host-madrasty-session":"madrasty-session", value: await school.bearer("teacher", "teacher"), url: localOrigin,secure:performanceProduction, httpOnly: true, sameSite: "Lax" }]);
     for (const [locale, route, label] of [
       ["ar", "grading", "الفصل"], ["ar", "homework", "المادة والفصل والسنة"],
       ["de", "grading", "Klasse"], ["de", "homework", "Fach, Klasse und Schuljahr"],
@@ -346,7 +346,7 @@ test("Teacher offering selectors show the selected context at 320px", async ({ b
         isMobile:device.adapter==="android",hasTouch:device.adapter==="android",locale:"de-DE",colorScheme:"light",
       });
       try{
-        await ctx.addCookies([{ name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax" }]);
+        await ctx.addCookies([{ name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax" }]);
         for (const [route, label] of [["academics", "Fach, Klasse und Schuljahr"], ["curriculum", "Klasse und Schuljahr"]]) {
           const page = await ctx.newPage();
           await page.setViewportSize({width:device.width,height:device.height});
@@ -473,7 +473,7 @@ test("Teacher exam editing and reviewed publication remain separate from Parent 
     const title="QA oral exam "+randomUUID().slice(0,8),updatedTitle=title+" updated";
     const created=(await fixtureApi(school,"/academics/exams",{token:teacher,persona:"teacher",method:"POST",key:randomUUID(),status:201,body:{offeringId:offering.offeringId,date:clock.day,time:"11:00",kind:"oral",title,maxScore:25}})).payload.data;
     const root=`/academics/exams/${created.id}`,family=`${root}?childId=${ids.ahmed}`;
-    await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:teacher,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"},{name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,secure:performanceProduction,sameSite:"Lax"}]);
     await page.goto(`/de/school/more/exams?exam=${created.id}`);
     await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible({timeout:25_000});
     await page.getByRole("button",{name:"Prüfung bearbeiten",exact:true}).click();
@@ -518,7 +518,7 @@ test("Teacher exam editing and reviewed publication remain separate from Parent 
     const marks=(await fixtureApi(school,`${root}/marks`,{token:teacher})).payload.data;
     expect(marks.find((entry:{studentId:string})=>entry.studentId===ids.omar)?.score).toBeNull();
     await page.close();
-    await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"ar",url:localOrigin,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:parent,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"ar",url:localOrigin,sameSite:"Lax"}]);
     const familyPage=await context.newPage();
     try{
       await familyPage.emulateMedia({colorScheme:"dark"});
@@ -549,7 +549,7 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     const write=(body:unknown)=>({token:teacher,persona:"teacher" as const,method:"POST" as const,key:randomUUID(),status:201,body});
     const work=(await fixtureApi(school,"/academics/homework",write({offeringId:offering.offeringId,title:workTitle,instructions:"QA synthetic assignment",lessonId:null,issuedOn:clock.day,dueOn:clock.homeworkDue}))).payload.data;
     const evaluation=(await fixtureApi(school,"/academics/evaluations",write({offeringId:offering.offeringId,studentId:ids.ahmed,title:evaluationTitle,strengths:"QA original strengths",improvements:"",participation:4,understanding:5,preparation:3,periodStart:clock.startsOn,periodEnd:clock.day}))).payload.data;
-    await context.addCookies([{name:"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:teacher,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"},{name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,secure:performanceProduction,sameSite:"Lax"}]);
     await page.goto(`/de/school/more/homework?work=${work.id}`);
     await expect(page.getByRole("heading",{name:workTitle,exact:true})).toBeVisible({timeout:25_000});
     await page.getByRole("button",{name:"Hausaufgabe bearbeiten",exact:true}).click();
@@ -616,11 +616,16 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     await expect(evaluationPage.getByText("QA reviewed strengths",{exact:true})).toBeVisible({timeout:25_000});
     await expect(review).toBeEnabled({timeout:25_000});
     await review.click();
-    const reviewPanel=evaluationPage.locator("form.notice").filter({has: evaluationPage.getByRole("heading",{name:"Veröffentlichung prüfen",exact:true})});
+    // The real review belongs to the form containing the exact review
+    // heading, not the retired notice styling class or the detail behind it.
+    const reviewHeading=evaluationPage.getByRole("heading",{name:"Veröffentlichung prüfen",exact:true});
+    const reviewPanel=evaluationPage.locator("form").filter({has:reviewHeading});
+    await expect(reviewHeading).toBeVisible();
+    await expect(reviewPanel).toHaveCount(1);
     await expect(reviewPanel.getByText("QA reviewed strengths",{exact:true})).toBeVisible();
     await expect(reviewPanel.getByText("5 / 5",{exact:true})).toHaveCount(2);
     await expect(reviewPanel.getByText("QA original strengths",{exact:true})).toHaveCount(0);
-    const publish=evaluationPage.getByRole("button",{name:"Beurteilung veröffentlichen",exact:true});
+    const publish=reviewPanel.getByRole("button",{name:"Beurteilung veröffentlichen",exact:true});
     await expectReadablePublishAction(publish);
     await captureAcademicState(evaluationPage,browserName,"teacher","de","light","evaluation-publication-review",publish);
     const report=`/academics/reports/students/${ids.ahmed}?from=${clock.startsOn}&to=${clock.day}`;
@@ -632,7 +637,7 @@ test("Teacher homework and evaluation editors keep saved content and explicit pu
     expect(result.strengths).toBe("QA reviewed strengths");
     }finally{await evaluationPage.close();}
     await page.close();
-    await context.addCookies([{name:"madrasty-session",value:parent,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"ar",url:localOrigin,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:parent,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"ar",url:localOrigin,sameSite:"Lax"}]);
     const familyPage=await context.newPage();
     try{
       await familyPage.emulateMedia({colorScheme:"dark"});

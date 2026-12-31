@@ -2,7 +2,6 @@
 import {AsyncSurface,type AsyncState} from "@/ui/AsyncSurface";
 import {NativeAvatar,NativeButton,NativeSearchField} from "@/ui/NativeControls";
 import {useEffect,useRef,useState} from "react";
-import {z} from "zod";
 import {guardianSchema,studentSchema,type Guardian,type Student,type Locale} from "@madrasty/contracts";
 import {ApiResponseError,requestScopedRead} from "@/api/client";
 import {useAccountScope} from "@/ui/AccountScope";
@@ -52,7 +51,7 @@ export function ExistingPersonPicker({locale,kind,exclude=[],select,disabled=fal
  const display=<ul className="group-list family-list">{rows?.map(row=><li key={row.id}><button type="button" className="family-list-row" data-lines="2"
    disabled={disabled||busy||!!current?.error} onClick={()=>{if(!pending.current&&!disabled&&!current?.error)select(row);}}>
    <NativeAvatar name={row.displayName} locale={locale}/><span className="family-row-label"><strong><bdi>{row.displayName}</bdi></strong>
-   {"studentNumber" in row&&<small><bdi>{row.studentNumber}</bdi></small>}</span></button></li>)}</ul>;
+   {"studentNumber" in row&&<small><bdi>{row.officialNumber??row.studentNumber}</bdi></small>}</span></button></li>)}</ul>;
  const state:AsyncState|undefined=current?.forbidden?{kind:"forbidden"}
    :busy&&current?.at?{kind:"refreshing",content:display,lastConfirmed:current.at}
    :busy?{kind:"initialLoading",shape:"directory"}

@@ -1,13 +1,11 @@
 package de.madrasty.app.school
 
-import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.ui.SchoolStepCaption
 import de.madrasty.app.ui.SchoolButton
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.DisposableEffect
@@ -56,13 +54,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import de.madrasty.app.ui.SchoolToggleRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,8 +92,14 @@ private val fields = mapOf(
     "childName" to R.string.import_child_name, "guardianKey" to R.string.import_guardian_key,
     "guardianName" to R.string.import_guardian_name, "email" to R.string.guardian_email,
     "communicationLocale" to R.string.guardian_locale, "payerCandidate" to R.string.import_candidate,
+    "studentOfficialNumber" to R.string.student_metadata_official, "studentGivenName" to R.string.student_metadata_given,
+    "studentFamilyName" to R.string.student_metadata_family, "studentNationality" to R.string.student_metadata_nationality,
+    "studentGender" to R.string.student_metadata_gender, "studentHomeLanguage" to R.string.student_metadata_home_language,
+    "studentPickupNote" to R.string.student_metadata_pickup,
+    "studentRawContactEmails" to R.string.student_metadata_raw_emails,"studentRawContactPhones" to R.string.student_metadata_raw_phones,
+    "studentRawFatherName" to R.string.student_metadata_raw_father,"studentRawMotherName" to R.string.student_metadata_raw_mother,"studentRawAddress" to R.string.student_metadata_raw_address,
 )
-private val optional = setOf("studentNumber", "payerCandidate","familyKey","familyName")
+private val optional = setOf("studentNumber", "payerCandidate","familyKey","familyName","studentOfficialNumber","studentGivenName","studentFamilyName","studentNationality","studentGender","studentHomeLanguage","studentPickupNote","studentRawContactEmails","studentRawContactPhones","studentRawFatherName","studentRawMotherName","studentRawAddress")
 private val dispositions = mapOf("new" to R.string.import_new, "existing" to R.string.import_existing,
     "duplicate" to R.string.import_duplicate, "conflict" to R.string.import_conflict, "revoked" to R.string.import_revoked,
     "skipped" to R.string.import_skipped)
@@ -148,6 +148,48 @@ private fun ImportChoice(label:String,value:String,options:List<ScopeOption>,ena
 fun ImportScreen(model:IdentityViewModel,invitations:(String)->Unit,initialJob:String?=null,close:()->Unit,
     registerExit:(ImportExternalExit?)->Unit={}){
     key(model.session?.actor,initialJob){ImportWorkspace(model,invitations,initialJob,close,registerExit)}
+}
+
+@Composable
+private fun ImportDiagnosticsExport(model:IdentityViewModel,review:JSONObject,current:Boolean){
+    val context=LocalContext.current
+    val coroutine=rememberCoroutineScope()
+    val actor=model.session?.actor
+    val job=review.getString("id")
+    val revision=review.getInt("revision")
+    val items=review.getJSONArray("rows").objects().flatMap{row->
+        val diagnostics=row.optJSONArray("diagnostics")?.objects().orEmpty().ifEmpty{listOf(row)}
+        diagnostics.map{issue->ImportDiagnostic(row.getInt("rowNo"),issue.optString("reason"),issue.optString("column"))}
+    }
+    val csv=importDiagnosticCsv(items)
+    val scopeKey="$job:$revision"
+    val latestScope by rememberUpdatedState(scopeKey)
+    val stillCurrent by rememberUpdatedState(current)
+    var request by remember(actor){mutableStateOf<Pair<String,String>?>(null)}
+    var feedback by remember(actor,scopeKey){mutableStateOf<Boolean?>(null)}
+    fun owns(claim:Pair<String,String>)=actor!=null&&model.session?.actor==actor&&stillCurrent&&claim.first==latestScope&&request===claim
+    val create=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->
+        val claim=request
+        if(uri==null||claim==null||!owns(claim))request=null
+        else coroutine.launch{
+            try{
+                if(!owns(claim))return@launch
+                withContext(Dispatchers.IO){
+                    if(!owns(claim))return@withContext
+                    requireNotNull(context.contentResolver.openOutputStream(uri,"w")).use{stream->stream.write(claim.second.toByteArray(Charsets.UTF_8))}
+                }
+                if(owns(claim))feedback=true
+            }catch(cancelled:CancellationException){throw cancelled}
+            catch(_:Exception){if(owns(claim))feedback=false}
+            finally{if(request===claim)request=null}
+        }
+    }
+    if(csv.contains("\r\n"))SchoolButton(fm("Fehlerbericht herunterladen","تنزيل تقرير الأخطاء"),enabled=current&&request==null,onClick={
+        if(!current||actor==null||model.session?.actor!=actor||request!=null)return@SchoolButton
+        feedback=null;request=scopeKey to csv;create.launch("import-diagnostics.csv")
+    })
+    feedback?.let{result->Text(if(result)fm("Fehlerbericht gespeichert","تم حفظ تقرير الأخطاء")else fm("Fehlerbericht konnte nicht gespeichert werden.","تعذّر حفظ تقرير الأخطاء."),
+        Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=if(result)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)}
 }
 
 @Composable
@@ -414,6 +456,7 @@ private fun ImportWorkspace(model:IdentityViewModel,invitations:(String)->Unit,i
             val id=current.getString("id")
             Text(stringResource(R.string.import_columns),Modifier.focusRequester(stageHeading).focusable().semantics { heading() },style=MaterialTheme.typography.titleLarge)
             Text(isolate(current.getString("fileName")))
+            Text(fm("Verwenden Sie einen eindeutigen externen Schülerschlüssel als Text. Ein gemeinsamer Vertrag für Geschwister gehört nicht in denselben Schülerschlüssel. Eine interne Schülernummer muss bereits in der Schule existieren, z. B. MA-000001. Ohne interne Nummer bleibt das optionale Feld unzugeordnet.","استخدم مفتاحًا خارجيًا نصيًا فريدًا لكل طالب. لا تستخدم نفس مفتاح العقد لطالبين من الإخوة. رقم الطالب الداخلي يجب أن يكون موجودًا في النظام مثل MA-000001. عند عدم توفره اترك الحقل الاختياري دون ربط."))
             val sheets=current.getJSONArray("worksheets")
             if(sheets.length()>0)ImportChoice(stringResource(R.string.import_worksheet),current.optString("worksheet"),
                 List(sheets.length()){index->val label=sheets.getString(index);ScopeOption(label,label)},enabled=operation==null){value,opener->
@@ -424,13 +467,36 @@ private fun ImportWorkspace(model:IdentityViewModel,invitations:(String)->Unit,i
                 if(value!=current.getString("delimiter"))requestExit(opener){launchOperation("inspect"){inspect(id,"?delimiter=${Uri.encode(value)}")}}
             }
             val columns=current.getJSONArray("columns").objects()
+            val samples=current.optJSONArray("sampleRows")?.objects().orEmpty()
+            var showSamples by remember(id,current.optString("worksheet"),current.optString("delimiter")){mutableStateOf(false)}
+            if(samples.isNotEmpty()){
+                SchoolButton(fm("Erste fünf Datenzeilen","أول خمسة صفوف من البيانات"),onClick={showSamples=!showSamples},enabled=operation==null)
+                if(showSamples)samples.forEach{sample->
+                    Text(fm("Zeile","صف")+" "+sample.getInt("rowNo"),style=MaterialTheme.typography.titleSmall)
+                    sample.getJSONArray("cells").objects().forEach{cell->
+                        val index=cell.getInt("index")
+                        val heading=columns.firstOrNull{it.getInt("index")==index}?.getString("label")?:fm("Spalte","عمود")
+                        val value=if(cell.optString("kind")=="formula")stringResource(R.string.import_formula)else cell.optString("value")+(if(cell.optBoolean("truncated"))"…"else "")
+                        Text(isolate("$index · $heading: $value"))
+                    }
+                }
+            }
             fields.forEach{(field,label)->
-                ImportChoice(stringResource(label),mapping[field]?.toString().orEmpty(),
+                ImportChoice(when(field){
+                    "childKey"->fm("Externer Schülerschlüssel","مفتاح الطالب الخارجي")
+                    "studentNumber"->fm("Interne Schülernummer (optional)","رقم الطالب الداخلي (اختياري)")
+                    else->stringResource(label)
+                },mapping[field]?.toString().orEmpty(),
                     listOf(ScopeOption("",stringResource(R.string.import_unused)))+columns.map{
                         val index=it.getInt("index").toString();ScopeOption(index,"$index · ${it.getString("label")}")
                     },enabled=operation==null){value,_->
                     if(operation==null){mapping=if(value.isBlank())mapping-field else mapping+(field to value.toInt());preview=null}
                 }
+            }
+            val unused=columns.filter{column->column.getInt("index") !in mapping.values}
+            if(unused.isNotEmpty()){
+                Text(fm("Nicht zugeordnete Spalten werden nicht importiert:","لن تُستورد الأعمدة غير المرتبطة:"))
+                unused.forEach{column->Text(isolate(column.getInt("index").toString()+" · "+column.getString("label")))}
             }
             val unique=mapping.values.toSet().size==mapping.size
             val canMap=fields.keys.all{it in optional||it in mapping}&&unique
@@ -464,6 +530,7 @@ private fun ImportWorkspace(model:IdentityViewModel,invitations:(String)->Unit,i
                     dispositions.forEach{(state,label)->Text("${stringResource(label)} · ${counts.getInt(state)}")}
                 }
             }
+            ImportDiagnosticsExport(model,review,operation==null&&!reviewNeedsReload&&activeJob==id)
             ImportChoice(fm("Status filtern","تصفية الحالة"),filter,
                 listOf(ScopeOption("all",fm("Alle","الكل")))+dispositions.map{(value,label)->ScopeOption(value,stringResource(label))},
                 enabled=operation==null){next,origin->
@@ -657,7 +724,9 @@ private fun RowDecision(model:IdentityViewModel,jobId:String,row:JSONObject,enab
                 val family=it.optString("familyName").takeUnless{name->name.isBlank()||name=="null"}
                 Text(listOfNotNull(family,it.getString("childName"),it.getString("guardianName")).joinToString(" · "){name->isolate(name)})
             }
-            val reason=when(row.optString("reason")){
+            val diagnostics=row.optJSONArray("diagnostics")?.objects().orEmpty().ifEmpty{listOf(row)}
+            diagnostics.forEach{issue->
+            val reason=when(issue.optString("reason")){
                 "identifier_needs_text"->R.string.import_text_key
                 "formula"->R.string.import_formula
                 "student_number_unknown"->R.string.import_unknown_number
@@ -673,9 +742,10 @@ private fun RowDecision(model:IdentityViewModel,jobId:String,row:JSONObject,enab
                 else->null
             }
             reason?.let{code->
-                val field=fields[row.optString("column")]
+                val field=fields[issue.optString("column")]
                 val description=stringResource(code)
                 Text(if(field==null)description else "$description · ${stringResource(field)}")
+            }
             }
             if(open){
                 ImportChoice(fm("Entscheidung","القرار"),decision,decisions.map{(value,titleId)->ScopeOption(value,stringResource(titleId))},

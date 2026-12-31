@@ -33,7 +33,7 @@ const words={
     planDay:"تاريخ الدرس المخطّط",published:"تاريخ النشر",draft:"مسودة",draftChanges:"مسودة فيها تعديلات بانتظار النشر",
     delivered:"آخر شرح مسجّل",deliveryPending:"لم يُسجَّل شرح للدرس",source:"لغة النص الأصلي",arabic:"العربية",german:"الألمانية",
     titleAr:"عنوان الدرس بالعربية",bodyAr:"نص الدرس بالعربية",titleDe:"عنوان الدرس بالألمانية",bodyDe:"نص الدرس بالألمانية",
-    save:"حفظ",cancel:"إلغاء",saved:"اتحفظت التغييرات.",unit:"وحدة الدرس",newUnit:"وحدة جديدة",order:"الترتيب داخل الخطة",
+    save:"حفظ",cancel:"إلغاء",saved:"تم حفظ التغييرات.",unit:"وحدة الدرس",newUnit:"وحدة جديدة",order:"الترتيب داخل الخطة",
     preview:"معاينة النشر",previewLanguage:"لغة المعاينة",confirm:"انشر الدرس",live:"نُشر الدرس.",more:"عرض المزيد",refresh:"تحديث",
     originalAr:"النص الأصلي بالعربية",originalDe:"النص الأصلي بالألمانية"},
   de:{title:"Fächer und Unterricht",child:"Kind",subject:"Fach",newSubject:"Fach anlegen",editSubject:"Fach bearbeiten",archived:"Archiviert",

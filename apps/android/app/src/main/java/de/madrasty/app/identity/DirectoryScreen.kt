@@ -4,8 +4,6 @@ import de.madrasty.app.ui.SkeletonShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.key
 import de.madrasty.app.ui.SchoolSearchField
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +76,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -90,7 +87,6 @@ import de.madrasty.app.R
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.api.WirePage
 import de.madrasty.app.api.decodeData
-import de.madrasty.app.comms.StartConversation
 import de.madrasty.app.school.Field
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
@@ -453,13 +449,14 @@ internal fun ColumnScope.FirstContactMessage(model:IdentityViewModel,row:JSONObj
             Text(isolate(title(row,language)),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    Text(stringResource(if(!admin||senderMode=="personal")R.string.first_contact_direct_context else R.string.first_contact_office_context),
+        style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(admin){
         Text(stringResource(R.string.chat_sender_mode),style=MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             if(!personalOnly)DirectoryViewChip(senderMode=="school",R.string.comms_administration,enabled=!sending){selectSender("school")}
             DirectoryViewChip(senderMode=="personal",R.string.chat_sender_personal,enabled=!sending){selectSender("personal")}
         }
-        Text(stringResource(if(senderMode=="school")R.string.chat_sender_shared_hint else R.string.chat_sender_private_hint))
         SchoolButton(label=stringResource(R.string.conversation_open),onClick={send(false,openOnly=true)},enabled=!sending,
             modifier=Modifier.focusRequester(openFocus),busy=pendingAction=="open",reserveBusy=true,busyLabel=stringResource(R.string.loading))
     }
@@ -495,47 +492,6 @@ private suspend fun directoryPage(model: IdentityViewModel, query: String, view:
         val rows = value as JSONArray
         List(rows.length(),rows::getJSONObject)
     }
-
-@Composable
-private fun DirectoryDetail(model: IdentityViewModel, id: String, refresh: Int, language: String, openThread:(String)->Unit) {
-    val context = LocalContext.current
-    var retry by remember { mutableStateOf(0) }
-    var state by remember(id,refresh) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
-    var unavailable by remember(id) { mutableStateOf(false) }
-
-    fun open(scheme: String, value: String, action: String) {
-        unavailable = try {
-            context.startActivity(Intent(action,Uri.fromParts(scheme,value,null)))
-            false
-        } catch (_: ActivityNotFoundException) { true }
-    }
-    LaunchedEffect(id,refresh,retry) {
-        state = loadAccountSurface({ retry++ }) {
-            decodeData(model.schoolRequest("/directory/$id")) { it as JSONObject }.data
-        }
-    }
-    AsyncSurface(state,SkeletonShape.Detail) { row ->
-        val title = title(row,language)
-        Text(isolate(row.optional("displayName") ?: title),style = MaterialTheme.typography.titleLarge)
-        if (row.optional("displayName") != null) Text(isolate(title))
-        val contexts = row.getJSONArray("contexts")
-        for (index in 0 until contexts.length()) {
-            val item = contexts.getJSONObject(index)
-            Text(isolate(item.getString(if (language == "de") "nameDe" else "nameAr")))
-        }
-        val target=row.getJSONObject("target")
-        StartConversation(model,target.getString("kind"),target.getString("id"),open=openThread)
-        row.optional("workEmail")?.let { email ->
-            TextButton(onClick = { open("mailto",email,Intent.ACTION_SENDTO) }) { Text(stringResource(R.string.directory_mail)) }
-        }
-        row.optional("workPhone")?.let { phone ->
-            if (phone.any(Char::isDigit)) TextButton(onClick = { open("tel",phone,Intent.ACTION_DIAL) }) {
-                Text(stringResource(R.string.directory_call))
-            }
-        }
-        if (unavailable) Text(stringResource(R.string.directory_external_unavailable))
-    }
-}
 
 private fun title(row: JSONObject, language: String) = row.getString(if (language == "de") "titleDe" else "titleAr")
 private fun JSONObject.optional(key: String) = if (isNull(key)) null else getString(key)

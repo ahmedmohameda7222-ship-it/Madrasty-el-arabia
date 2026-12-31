@@ -1,6 +1,8 @@
 package de.madrasty.app.attendance
 
+import de.madrasty.app.school.studentReference
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -21,10 +23,13 @@ import androidx.compose.ui.window.DialogProperties
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
+import de.madrasty.app.ui.SchoolSearchField
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -130,6 +136,7 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
     if(actor.persona!=Persona.Teacher)return
     val language=if (LocalConfiguration.current.locales[0].language=="de") "de" else "ar"
     var chosen by remember(actor,initialClass) { mutableStateOf(initialClass.orEmpty()) }
+    var manualClassSelection by remember(actor,initialClass) { mutableStateOf(initialClass!=null) }
     var day by remember(actor,initialDate) { mutableStateOf(initialDate?.takeIf(::timetableDate).orEmpty()) }
     var input by remember(actor,initialDate) { mutableStateOf(initialDate?.takeIf(::timetableDate).orEmpty()) }
     var edit by remember(actor,chosen,day) { mutableStateOf(DailyScopeEdit()) }
@@ -175,6 +182,11 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
     }
     val snapshot=(classes as? AsyncState.WithContent)?.content
     val known=snapshot?.getString("date")
+    LaunchedEffect(catalogReady,chosen,manualClassSelection,edit.dirty,edit.busy,snapshot) {
+        if(catalogReady&&chosen.isEmpty()&&!manualClassSelection&&!edit.dirty&&!edit.busy){
+            snapshot?.getJSONArray("classes")?.tableRows()?.singleOrNull()?.let { chosen=it.getString("id") }
+        }
+    }
     val authorized=snapshot?.getJSONArray("classes")?.tableRows()?.any { it.getString("id")==chosen }==true
     SideEffect { if(catalogReady&&authorized&&known!=null)previouslyAuthorized=known }
     val denied=classes is AsyncState.Forbidden||catalogReady&&!authorized&&previouslyAuthorized==known
@@ -210,7 +222,7 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
                     Text(classLabel(it,language),style=MaterialTheme.typography.titleMedium)
                 }
                 if(catalogReady&&!edit.busy)PolishScopeSelector(options.map { ScopeOption(it.getString("id"),classLabel(it,language)) },chosen){
-                    if(it!=chosen)requestScope {chosen=it}
+                    if(it!=chosen)requestScope {manualClassSelection=true;chosen=it}
                 }
             }
         }
@@ -258,6 +270,9 @@ private fun ActiveSheet(
     val local=remember(slot){AttendanceDraftController(model,slot)}
     val coroutine=rememberCoroutineScope()
     val drafts=local.drafts
+    var rosterSearch by remember(path){mutableStateOf("")}
+    var openRosterDetails by remember(path){mutableStateOf(setOf<String>())}
+    var rosterFilter by remember(path){mutableStateOf("all")}
     LaunchedEffect(slot){local.load()}
     var conflicts by remember { mutableStateOf(emptyMap<String,String>()) }
     var feedback by remember { mutableStateOf<AttendanceFeedback?>(null) }
@@ -271,6 +286,16 @@ private fun ActiveSheet(
     val currentSheet=DailyRead(refresh,retry,network)
     val denied=catalogDenied||sheet is AsyncState.Forbidden
     val authoritative=catalogReady&&!denied&&sheet is AsyncState.Ready&&sheetLease==currentSheet
+    // Loading the encrypted slot completes before its first confirmed roster
+    // snapshot is installed. A visible enabled chip must never call edit() with
+    // no cache (or a previous read lease's cache), where the controller returns.
+    var baselineLease by remember(path){mutableStateOf<DailyRead?>(null)}
+    val readySheet=(sheet as? AsyncState.Ready)?.content
+    val draftScopeReady=authoritative&&local.ready&&baselineLease==currentSheet&&local.cached?.let{cached->
+        readySheet!=null&&!readySheet.isNull("id")&&cached.optString("sheetId")==readySheet.optString("id")&&
+            cached.optString("schoolDate")==day&&cached.optJSONObject("classroom")?.optString("id")==classId
+    }==true
+    val latestDraftScopeReady by rememberUpdatedState(draftScopeReady)
     val latestAuthority by rememberUpdatedState(authoritative)
     val latestEdit by rememberUpdatedState(onEdit)
     val heading=remember(path){FocusRequester()}
@@ -317,7 +342,9 @@ private fun ActiveSheet(
         if(denied&&local.ready){local.purge();patches=emptyMap();conflicts=emptyMap();closeReview()}
     }
     fun discard(id:String) { coroutine.launch{local.edit{it-id}};conflicts=conflicts-id }
+    fun discardChoice(id:String){if(latestDraftScopeReady)discard(id)}
     fun select(row:JSONObject,status:String?) {
+        if(!latestDraftScopeReady)return
         val id=row.getString("id")
         if (row.status()==status) discard(id)
         else {
@@ -373,7 +400,11 @@ private fun ActiveSheet(
     LaunchedEffect(authoritative,sheetLease,local.ready){
         val read=(sheet as? AsyncState.Ready)?.content?:return@LaunchedEffect
         if(!authoritative||!local.ready||!dailyRosterMatches(read,classId,day))return@LaunchedEffect
+        val lease=sheetLease?:return@LaunchedEffect
+        baselineLease=null
         local.baseline(read)
+        if(sheetLease!=lease||!latestAuthority)return@LaunchedEffect
+        baselineLease=lease
         if(local.cached?.optBoolean("sync")==true){
             // Recompose the new authority before trying the original send owner.
             submit {
@@ -386,7 +417,8 @@ private fun ActiveSheet(
     val saveAction:@Composable (JSONObject)->Unit={value->
         SchoolButton(stringResource(R.string.attendance_save),modifier=Modifier.fillMaxWidth(),
             variant=SchoolButtonVariant.Primary,busy=saving,reserveBusy=true,
-            enabled=authoritative&&!busy&&drafts.isNotEmpty()&&local.ready,onClick={coroutine.launch{
+            enabled=draftScopeReady&&!busy&&drafts.isNotEmpty(),onClick={coroutine.launch{
+                if(!latestDraftScopeReady)return@launch
                 submit(save=true) {
                     val delivered=local.send(value,false)
                     delivered.changes?.let(::apply)
@@ -454,7 +486,24 @@ private fun ActiveSheet(
                 } else marks.forEach { (status,label) -> Text("${stringResource(label)} · ${counts[status]?:0}") }
                 val bulk=rows.filter { it.status()==null&&it.getString("id") !in drafts&&it.isNull("confirmedArrivalAt") }
                 val missing=drafts.keys-rows.map{it.getString("id")}.toSet()
-                rows.forEach { row ->
+                val search=rosterSearch.trim()
+                val visibleRows=rows.filter{row->
+                    val rowId=row.getString("id")
+                    val localDraft=drafts[rowId]
+                    val status=if(localDraft==null)row.status() else localDraft.status
+                    if(rowId in openRosterDetails||rowId in conflicts||localDraft!=null&&localDraft.revision!=row.getInt("revision"))true
+                    else (search.isEmpty()||row.getString("displayName").contains(search,ignoreCase=true)||row.studentReference().contains(search,ignoreCase=true)||row.getString("studentNumber").contains(search,ignoreCase=true))&&
+                        (rosterFilter=="all"||(rosterFilter=="unmarked"&&status==null)||(rosterFilter=="absent"&&status in setOf("absent_excused","absent_unexcused")))
+                }
+                SchoolSearchField(R.string.attendance_roster_search,rosterSearch,{rosterSearch=it.take(100)},enabled=!busy&&confirmation==null)
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    for((filter,label) in listOf("all" to R.string.attendance_all_rows,"unmarked" to R.string.attendance_unmarked,"absent" to R.string.attendance_absent_rows))
+                        FilterChip(selected=rosterFilter==filter,onClick={rosterFilter=filter},enabled=!busy&&confirmation==null,label={Text(stringResource(label))})
+                }
+                Text(stringResource(R.string.attendance_shown_rows,number.format(visibleRows.size),number.format(rows.size)),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                if((rosterSearch.isNotBlank()||rosterFilter!="all")&&openRosterDetails.isNotEmpty())Text(stringResource(R.string.attendance_open_details_visible),style=MaterialTheme.typography.bodySmall)
+                if(visibleRows.isEmpty())Text(stringResource(R.string.attendance_no_match))
+                visibleRows.forEach { row ->
                     val rowId=row.getString("id")
                     key(rowId) {
                         val draft=drafts[rowId]
@@ -462,25 +511,46 @@ private fun ActiveSheet(
                         val locked=row.getBoolean("locked")
                         val arrived=!row.isNull("confirmedArrivalAt")
                         HorizontalDivider()
-                        Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
-                        Text(isolate(row.getString("studentNumber")))
-                        if(editable&&!locked&&!arrived){
-                            val selected=if(draft==null)row.status() else draft.status
-                            val choices: @Composable () -> Unit = { marks.forEach { (status,label) ->
-                                val requested=status.takeIf(String::isNotEmpty)
-                                FilterChip(selected==requested,enabled=authoritative&&!busy&&local.ready,onClick={select(row,requested)},
-                                    modifier=Modifier.heightIn(min=48.dp).testTag("attendance-mark-$rowId-$status"),label={Text(stringResource(label))})
-                            } }
-                            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                choices()
+                        BoxWithConstraints(Modifier.fillMaxWidth().testTag("attendance-row-layout-$rowId")) {
+                            val wide=maxWidth>=560.dp&&LocalDensity.current.fontScale<1.4f
+                            val identity: @Composable () -> Unit = {
+                                if(wide) Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                    Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
+                                    Text(isolate(row.studentReference()),style=MaterialTheme.typography.bodySmall)
+                                } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    Text(isolate(row.getString("displayName")),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                                    Text(isolate(row.studentReference()),style=MaterialTheme.typography.bodySmall)
+                                }
                             }
-                        }else Text(stringResource(marks.getValue(row.status().orEmpty())))
+                            val markContent: @Composable () -> Unit = {
+                                if(editable&&!locked&&!arrived){
+                                    val selected=if(draft==null)row.status() else draft.status
+                                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        marks.forEach { (status,label) ->
+                                            val requested=status.takeIf(String::isNotEmpty)
+                                            FilterChip(selected==requested,enabled=draftScopeReady&&!busy,onClick={select(row,requested)},
+                                                modifier=Modifier.heightIn(min=48.dp).testTag("attendance-mark-$rowId-$status"),label={Text(stringResource(label))})
+                                        }
+                                    }
+                                }else Text(stringResource(marks.getValue(row.status().orEmpty())))
+                            }
+                            if(wide) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.Top) {
+                                Column(Modifier.weight(0.9f).testTag("attendance-row-identity-$rowId")) { identity() }
+                                Column(Modifier.weight(1.1f).testTag("attendance-row-mark-$rowId")) { markContent() }
+                            } else Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Column(Modifier.fillMaxWidth().testTag("attendance-row-identity-$rowId")) { identity() }
+                                Column(Modifier.fillMaxWidth().testTag("attendance-row-mark-$rowId")) { markContent() }
+                            }
+                        }
                         if(state=="approved")TextButton(enabled=authoritative&&!busy,onClick={openHistory(rowId)}){Text(stringResource(R.string.history_detail))}
                         if(locked)Text(stringResource(R.string.attendance_locked))
                         if(arrived)Text(stringResource(R.string.attendance_arrival))
                         if(locked||editable)key(rowId) {
                             AttendanceRowDetails(model,rowId,id,editable&&!arrived,row.getInt("revision"),
-                                scopeReady=authoritative,canOpen=locked||!arrived,inheritedBusy=busy,onDispatch={run->submit(action=run)}) { changed ->
+                                scopeReady=authoritative,canOpen=locked||!arrived,inheritedBusy=busy,onDispatch={run->submit(action=run)},onOpenChange={open->
+                                    openRosterDetails=if(open)openRosterDetails+rowId else openRosterDetails-rowId
+                                    if(!open&&(rosterSearch.isNotBlank()||rosterFilter!="all"))coroutine.launch{withFrameNanos{};runCatching{heading.requestFocus()}}
+                                }) { changed ->
                                 discard(rowId)
                                 patch(listOf(changed))
                                 reload(true)
@@ -488,8 +558,8 @@ private fun ActiveSheet(
                         }
                         if(reason!=null){
                             Text(stringResource(conflictLabels.getValue(reason))+" · "+stringResource(marks.getValue(row.status().orEmpty())))
-                            TextButton(enabled=authoritative&&!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
-                            if(draft!=null&&editable&&!locked&&!arrived)TextButton(enabled=authoritative&&!busy,onClick={select(row,draft.status)}) {
+                            TextButton(enabled=draftScopeReady&&!busy,onClick={discardChoice(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
+                            if(draft!=null&&editable&&!locked&&!arrived)TextButton(enabled=draftScopeReady&&!busy,onClick={select(row,draft.status)}) {
                                 Text(stringResource(R.string.attendance_reapply))
                             }
                         }
@@ -497,29 +567,31 @@ private fun ActiveSheet(
                 }
                 missing.forEach { rowId ->
                     Text(stringResource(R.string.attendance_outside))
-                    TextButton(enabled=authoritative&&!busy,onClick={discard(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
+                    TextButton(enabled=draftScopeReady&&!busy,onClick={discardChoice(rowId)}) {Text(stringResource(R.string.attendance_use_server))}
                 }
+                if((editable||canApprove)&&(rosterSearch.isNotBlank()||rosterFilter!="all"))Text(stringResource(R.string.attendance_filter_scope),style=MaterialTheme.typography.bodySmall)
                 if(editable){
                     if (viewportHeader == null) saveAction(value)
-                    TextButton(enabled=authoritative&&!busy&&bulk.isNotEmpty(),modifier=Modifier.focusRequester(bulkOpener).onFocusChanged{bulkFocused=it.isFocused},onClick={reviewFocused=bulkFocused;confirmation=Confirmation(false,id,reviewedRows(bulk))}) {
+                    TextButton(enabled=draftScopeReady&&!busy&&bulk.isNotEmpty(),modifier=Modifier.focusRequester(bulkOpener).onFocusChanged{bulkFocused=it.isFocused},onClick={if(latestDraftScopeReady){reviewFocused=bulkFocused;confirmation=Confirmation(false,id,reviewedRows(bulk))}}) {
                         Text(stringResource(R.string.attendance_mark_all))
                     }
                 }
                 if(canApprove){
-                    TextButton(enabled=authoritative&&!busy&&(counts[""]?:0)==0&&drafts.isEmpty(),modifier=Modifier.focusRequester(approvalOpener).onFocusChanged{approvalFocused=it.isFocused},onClick={
-                        reviewFocused=approvalFocused;confirmation=Confirmation(true,id,reviewedRows(rows),value.getInt("approvalRevision"))
+                    TextButton(enabled=draftScopeReady&&!busy&&(counts[""]?:0)==0&&drafts.isEmpty(),modifier=Modifier.focusRequester(approvalOpener).onFocusChanged{approvalFocused=it.isFocused},onClick={
+                        if(latestDraftScopeReady){reviewFocused=approvalFocused;confirmation=Confirmation(true,id,reviewedRows(rows),value.getInt("approvalRevision"))}
                     }) {Text(stringResource(R.string.attendance_approve))}
                 }
                 confirmation?.let { request ->
-                    val reviewReady=authoritative&&dailyReviewIsCurrent(request,value,rows,drafts.keys)
+                    val reviewReady=draftScopeReady&&dailyReviewIsCurrent(request,value,rows,drafts.keys)
                     AttendanceConfirmationDialog(
                         approval=request.approval,
                         busy=busy,
+                        affectedCount=request.rows.length(),
                         canConfirm=reviewReady,
                         onDismiss=::closeReview,
                         onConfirm={coroutine.launch {
                             val effective=rows.map{row->patches[row.getString("id")]?.takeIf{it.getInt("revision")>row.getInt("revision")}?:row}
-                            if(!latestAuthority||!dailyReviewIsCurrent(request,value,effective,local.drafts.keys))return@launch
+                            if(!latestDraftScopeReady||!dailyReviewIsCurrent(request,value,effective,local.drafts.keys))return@launch
                             submit {
                                 if(request.approval){
                                     val payload=JSONObject().put("approvalRevision",request.approvalRevision).put("expectedRows",request.rows)
@@ -576,14 +648,21 @@ internal fun AttendanceConfirmationDialog(
     onDismiss:()->Unit,
     onConfirm:()->Unit,
     canConfirm:Boolean=true,
+    affectedCount:Int?=null,
 ){
     val label=stringResource(if(approval)R.string.attendance_confirm_approval else R.string.attendance_confirm_bulk)
     val cancel=stringResource(R.string.cancel)
+    val conflictLabel=stringResource(R.string.conflict)
+    val affectedLabel=if(affectedCount!=null)stringResource(R.string.attendance_affected_count,affectedCount)else null
+    val scopeLabel=stringResource(R.string.attendance_filter_scope)
     AlertDialog(
         onDismissRequest={if(!busy)onDismiss()},
         properties=DialogProperties(dismissOnBackPress=!busy,dismissOnClickOutside=!busy),
         title={Text(label)},
-        text=if(!canConfirm&&!busy) {{Text(stringResource(R.string.conflict))}} else null,
+        text=if(!canConfirm&&!busy) {{Text(conflictLabel)}} else if(affectedLabel!=null) {{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(affectedLabel)
+            Text(scopeLabel)
+        }}} else null,
         confirmButton={SchoolButton(label,onClick=onConfirm,variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true,enabled=canConfirm)},
         dismissButton={TextButton(enabled=!busy,onClick=onDismiss){Text(cancel)}},
     )

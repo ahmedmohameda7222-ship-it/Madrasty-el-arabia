@@ -3,11 +3,12 @@
 import { gestureAxis, recentGestureSamples, releaseHorizontal, type GestureSample } from "../../../ui/NativeMotion";
 import { NativeOverlay } from "../../../ui/NativeOverlays";
 import { NativeButton, NativeIconButton, NativeScopeSelect } from "../../../ui/NativeControls";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import {
-  childSummarySchema, schoolClassSchema, schoolDateSchema, timetableSlot, timetableWeekSchema, yearSchema,
+  attendanceClasses, childSummarySchema, schoolClassSchema, schoolDateSchema, timetableSlot, timetableWeekSchema, yearSchema,
   type Locale, type TimetableSlot, type TimetableWeek,
 } from "@madrasty/contracts";
 import { ApiResponseError } from "@/api/client";
@@ -298,7 +299,8 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   const pickerOffline=typeof navigator!=="undefined"&&!navigator.onLine&&(!yearData&&!!yearList.value?.error||!classData&&!!classList.value?.error);
   return <div className={css.page} data-guardian-view={persona === "guardian" ? "true" : undefined}>
     <header className={css.compactHeader}>
-      <h1 ref={adminWeekHeading} tabIndex={admin&&classId?-1:undefined}>{text.title}</h1>
+      <div><h1 ref={adminWeekHeading} tabIndex={admin&&classId?-1:undefined}>{text.title}</h1>
+      <p>{locale==="ar"?"الحصص الأسبوعية، أوقاتها والفصول":"Wochenstunden, Unterrichtszeiten und Klassen"}</p></div>
       {admin&&classId&&!editor&&<div className={css.toolbarActions}>
         <button type="button" className="plain-button" onClick={moveToPicker}>
           {locale==="ar"?"كل الفصول":"Alle Klassen"}</button>
@@ -309,10 +311,10 @@ export function Timetable({locale,child,initialClass,initialYear}:{
 
     {admin&&classId&&savedOccurrence&&<p ref={buildReceiptFocus} tabIndex={-1} role="status">
       {savedOccurrence==="cancelled"?(locale==="ar"?"اتأكد إلغاء الحصة حسب النطاق المختار.":"Absage für den gewählten Umfang bestätigt."):
-        (locale==="ar"?"اتحفظ تعديل الحصة.":"Änderung des Termins gespeichert.")}
+        (locale==="ar"?"تم حفظ تعديل الحصة.":"Änderung des Termins gespeichert.")}
     </p>}
     {admin&&classId&&savedBuildCount!==undefined&&<p ref={buildReceiptFocus} tabIndex={-1} role="status">
-      {locale==="ar"?`اتحفظت الحصص: ${new Intl.NumberFormat(locale).format(savedBuildCount)}`:
+      {locale==="ar"?`تم حفظ الحصص: ${new Intl.NumberFormat(locale).format(savedBuildCount)}`:
         `Gespeicherte Stunden: ${new Intl.NumberFormat(locale).format(savedBuildCount)}`}
     </p>}
 
@@ -386,7 +388,7 @@ export function Timetable({locale,child,initialClass,initialYear}:{
 
     {canRead&&(!admin||!editor)&&(weekOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:view.retry}}/>:
      <TimetableRead locale={locale} result={view} shape="calendar" showRefresh>{week=>
-      <WeekRows locale={locale} week={week} guardian={guardian} persistentDay={admin||teacher} displayClass={teacher} edit={admin&&currentAdminWeek?(id,schoolDate,opener,keyboard)=>{
+      <WeekRows locale={locale} week={week} guardian={guardian} persistentDay={admin||teacher} displayClass={teacher} teacherAttendance={teacher&&currentTeacherWeek} attendanceRevision={reload} edit={admin&&currentAdminWeek?(id,schoolDate,opener,keyboard)=>{
         if(!week.slots.some(slot=>slot.id===id&&slot.classId===classId&&slot.date===schoolDate))return;
         const owner=opener.closest<HTMLElement>("#school-content");
         occurrenceReturn.current=owner?{returnKey:occurrenceReturnKey,href:window.location.href,
@@ -397,8 +399,8 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   </div>;
 }
 
-export function WeekRows({locale,week,edit,guardian=false,persistentDay=false,displayClass=false}:{
-  locale:Locale;week:TimetableWeek;guardian?:boolean;persistentDay?:boolean;displayClass?:boolean;edit?:(id:string,date:string,opener:HTMLButtonElement,keyboard:boolean)=>void;
+export function WeekRows({locale,week,edit,guardian=false,persistentDay=false,displayClass=false,teacherAttendance=false,attendanceRevision=0}:{
+  locale:Locale;week:TimetableWeek;guardian?:boolean;persistentDay?:boolean;displayClass?:boolean;teacherAttendance?:boolean;attendanceRevision?:number;edit?:(id:string,date:string,opener:HTMLButtonElement,keyboard:boolean)=>void;
 }){
   const text=timetableWords[locale];
   const [picked,setPicked]=useState<string>();
@@ -433,7 +435,7 @@ export function WeekRows({locale,week,edit,guardian=false,persistentDay=false,di
         <span className={css.lessonIndicator} data-teaching={week.slots.some(slot=>slot.date===entry.date&&slot.teaching)} aria-hidden="true"/>
       </button>)}
     </div>
-    <div className={css.dayGroups}>
+    <div className={css.dayGroups} data-full-week={!day||guardian?"true":undefined}>
     {week.days.filter(entry=>guardian||!day||entry.date===day).map(({date,teaching})=>{
       const lessons=week.slots.filter(slot=>slot.date===date).sort((a,b)=>a.start-b.start);
       const hasTeaching=lessons.some(slot=>slot.teaching);
@@ -443,21 +445,34 @@ export function WeekRows({locale,week,edit,guardian=false,persistentDay=false,di
         <div className={css.dayBody}>
           {lessons.length===0&&<p className={css.emptyDay}>{teaching
             ?(locale==="ar"?"لا توجد حصص":"Keine Stunden"):guardian?(locale==="ar"?"إجازة":"Unterrichtsfrei"):text.canceled}</p>}
-          {lessons.map(slot=><div className={css.lesson} key={slot.id}>
+          <DayAttendance locale={locale} date={date} enabled={teacherAttendance&&hasTeaching} revision={attendanceRevision}>{authorizedClasses=>lessons.map(slot=><div className={css.lesson} data-calendar-event-kind="lesson" key={slot.id}>
             <time dir="ltr"><strong>{minutes(slot.start)}</strong><br/>{minutes(slot.end)}</time>
             <div className={css.lessonDetails}>
               <strong>{locale==="ar"?slot.subjectNameAr:slot.subjectNameDe}</strong>
+              <small>{locale==="ar"?"حصة":"Unterrichtsstunde"}</small>
               <small>{(locale==="ar"?slot.roomNameAr:slot.roomNameDe)||slot.roomCode}{slot.teacherName&&<> · <bdi>{slot.teacherName}</bdi></>}</small>
               {(edit||displayClass)&&<small><bdi>{locale==="ar"?slot.classNameAr:slot.classNameDe}</bdi></small>}
               {slot.substitute&&<span className={css.badge}>{text.substitute}</span>}
               {!slot.teaching&&<span className={css.badge}>{text.canceled}</span>}
+              {slot.teaching&&authorizedClasses.has(slot.classId)&&<Link className="plain-button native-button" href={`/${locale}/school/attendance?class=${slot.classId}&date=${slot.date}`}>{locale==="ar"?"افتح حضور الفصل":"Klassenanwesenheit öffnen"}</Link>}
               {edit&&<button id={`timetable-occurrence-edit-${slot.id}-${slot.date}`} type="button" className="plain-button"
                 onClick={event=>edit(slot.id,slot.date,event.currentTarget,event.detail===0)}>{text.edit}</button>}
             </div>
-          </div>)}
+          </div>)}</DayAttendance>
         </div>
       </article>;
     })}
     </div>
   </section>;
+}
+
+// Lesson occurrence and class-day attendance are distinct records. Only the exact
+// current teacher's authorized attendance catalog permits the shortcut.
+function DayAttendance({locale,date,enabled,revision,children}:{locale:Locale;date:string;enabled:boolean;revision:number;children:(classIds:Set<string>)=>ReactNode}){
+  const attendance=useTimetableRead(enabled?`/attendance/classes?date=${date}`:null,attendanceClasses,revision);
+  const current=enabled&&!attendance.pending&&!attendance.value?.error&&attendance.value?.readRevision===revision&&attendance.value?.data?.date===date;
+  const authorizedClasses=new Set(current?attendance.value!.data!.classes.map(row=>row.id):[]);
+  const error=attendance.value?.error;
+  const denied=error instanceof ApiResponseError&&[401,403,404].includes(error.status);
+  return <>{children(authorizedClasses)}{enabled&&error!==undefined&&<AsyncSurface locale={locale} state={denied?{kind:"forbidden"}:{kind:"error",message:locale==="ar"?"تعذر التحقق من الوصول إلى حضور الفصل.":"Zugriff auf die Klassenanwesenheit konnte nicht geprüft werden.",retry:attendance.retry}}/>}</>;
 }

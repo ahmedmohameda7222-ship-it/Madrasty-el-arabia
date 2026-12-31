@@ -93,7 +93,7 @@ test("UI-T06-04 Guardian Directory Clear restores scoped people and school offic
     await bind(token,"de");
     await page.goto("/de/school/messages");
     const officeBaseline=fromChannel("office",null).then(rows);
-    await page.getByRole("link",{name:"Neue Nachricht",exact:true}).click();
+    await page.getByRole("link",{name:/^(Neue Nachricht|Unterhaltung beginnen)$/}).click();
     await expect(page).toHaveURL(url=>url.pathname==="/de/directory"&&!url.search);
     const caller=page.url();
     await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);

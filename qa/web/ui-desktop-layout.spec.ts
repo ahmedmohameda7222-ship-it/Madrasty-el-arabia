@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { schoolFixtures } from "../fixtures/school";
 import { localOrigin } from "../support/target";
 
-for(const width of [768,1024,1280]){
+for(const width of [768,1024,1280,1366]){
   test("admin student and family directory is balanced at "+width+"px rather than occupying half a desktop grid",async({page,context})=>{
     const school=schoolFixtures();
     try {
@@ -16,6 +16,12 @@ for(const width of [768,1024,1280]){
       await expect(panel).toHaveCount(1);
       await expect(panel).toBeVisible({timeout:30000});
       await expect(panel.getByRole("searchbox")).toBeVisible();
+      const rail=page.locator(".school-nav");
+      await expect(rail.locator('a[aria-current="page"]')).toBeVisible();
+      const flow=await rail.evaluate(el=>({display:getComputedStyle(el).display,direction:getComputedStyle(el).flexDirection}));
+      if(width>=960){expect(flow.display).toBe("flex");expect(flow.direction).toBe("column");}
+      else expect(flow.display).toBe("grid");
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
       await expect(panel.locator(".family-directory-list .family-list, .family-directory-list [data-async-state='empty']").first()).toBeVisible({timeout:30000});
       const measured=await panel.evaluate(el=>{
         const card=el.getBoundingClientRect();
@@ -75,7 +81,7 @@ test("German guardian child details retain a readable desktop measure with the l
   }finally{await school.close();}
 });
 
-test("existing data-heavy guardian home retains the full desktop rail",async({page,context})=>{
+test("selected-child guardian home retains the full desktop rail and permits switching children",async({page,context})=>{
   const school=schoolFixtures();
   try {
     await school.seed();
@@ -84,13 +90,20 @@ test("existing data-heavy guardian home retains the full desktop rail",async({pa
     await page.setViewportSize({width:1280,height:900});
     await page.goto("/ar/school/home");
     const cards=page.locator('.role-hero[data-persona="guardian"]');
-    await expect(cards).toHaveCount(2,{timeout:30000});
+    await expect(cards).toHaveCount(1,{timeout:30000});
     for(const card of await cards.all()){
       await expect(card.locator(":scope > div > h2")).toBeVisible();
       const box=await card.evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,scroll:el.scrollWidth-el.clientWidth};});
-      expect(box.width,"each child card retains the desktop reading rail").toBeGreaterThanOrEqual(700);
+      expect(box.width,"selected child card retains the desktop reading rail").toBeGreaterThanOrEqual(700);
       expect(box.scroll).toBeLessThanOrEqual(1);
     }
+    const childTrigger=cards.locator(".guardian-child-trigger");
+    const before=await childTrigger.locator("bdi").innerText();
+    await childTrigger.click();
+    await cards.locator(".guardian-child-choice").filter({hasNotText:before}).first().click();
+    await expect(childTrigger.locator("bdi")).not.toHaveText(before);
+    await expect(cards).toHaveCount(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
     await expect(page.locator(".school-content dialog.scope-sheet")).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("dir","rtl");
   }finally{await school.close();}

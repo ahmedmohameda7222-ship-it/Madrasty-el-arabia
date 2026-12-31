@@ -14,7 +14,7 @@ export const billingCopy={
   student:"الطالب",allPupils:"كل الطلبة المؤهلين",classes:"الفصل",allClasses:"كل الفصول",pupils:"اختيار الطلبة",
   search:"ابحث بالاسم أو رقم الطالب",find:"بحث",missing:"من غير فاتورة شهرية",selectPupil:"اختار الطالب",guardian:"ولي الأمر",
   activeLater:"الحساب في انتظار التفعيل",selected:"الطلبة المختارون",preview:"معاينة",confirm:"تأكيد الإصدار",edit:"تعديل",
-  save:"حفظ",busy:"جارٍ التنفيذ",saved:"اتحفظ.",back:"عودة",open:"فتح الفاتورة",total:"إجمالي الفاتورة",allocated:"المبلغ المسجّل",balance:"المبلغ المتبقي",
+  save:"حفظ",busy:"جارٍ التنفيذ",saved:"تم الحفظ.",back:"عودة",open:"فتح الفاتورة",total:"إجمالي الفاتورة",allocated:"المبلغ المسجّل",balance:"المبلغ المتبقي",
   monthly:"فاتورة شهرية",manual:"رسوم إضافية",additional:"بند إضافي مستقل",lineAr:"البند بالعربي",lineDe:"البند بالألماني",
   remove:"حذف البند",amount:"المبلغ",add:"إضافة بند",lineItems:"بنود الفاتورة",issued:"اتصدرت",skipped:"تعذّر الإصدار",existing:"فاتورة صادرة بالفعل",
   paid:"مسددة",partial:"مسددة جزئيًا",unpaid:"مستحقة",cancelled:"ملغاة",allStates:"كل الحالات",status:"الحالة",
@@ -38,7 +38,7 @@ export const billingCopy={
   paid:"Bezahlt",partial:"Teilweise bezahlt",unpaid:"Offen",cancelled:"Storniert",allStates:"Alle Status",status:"Status",
   issueSnapshot:"Überweisungsdaten bei Ausstellung",ask:"Buchhaltung kontaktieren",reference:"Verwendungszweck",bank:"Zahlungskonto",clear:"Auswahl löschen",
   stale:"Die Rechnungsdaten haben sich geändert oder die Vorschau ist abgelaufen. Erstelle eine neue Vorschau.",
-  emptyPayer:"Für dieses Schülerprofil gibt es noch keine bestätigte Verknüpfung.",ready:"Bereit zur Ausstellung",stopped:"Abmeldung genehmigt",
+  emptyPayer:"Für dieses Schülerprofil gibt es noch keine bestätigte Verknüpfung.",ready:"Bereit zur Ausstellung",stopped:"Teilnahme in diesem Zeitraum ausgesetzt",
   not_enrolled:"Keine gültige Einschreibung in diesem Monat",payer_missing:"Zahlungspflichtige Person fehlt",
   payer_inactive:"Zahlungspflichtiges Konto wartet auf Aktivierung",bank_missing:"Zahlungskonto fehlt",tariff_missing:"Gültiger Gebührentarif fehlt",
   currency_mismatch:"Tarifwährung weicht von der Schulwährung ab",monthly_charge:"Die Position ist bereits einem Monatstarif zugeordnet",
@@ -107,14 +107,15 @@ export function InvoiceSummaryRow({locale,item,href,staff=false,onOpen}:{locale:
       <strong><bdi>{item.studentName}</bdi></strong>
       <small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small>
       <small data-state={item.state}>{text[item.state]}</small>
+      {item.balanceMinor>0&&item.state!=="cancelled"&&<small>{text.due} · <bdi>{financeDate(item.dueDate,locale)}</bdi></small>}
     </span>
     <span className={css.payerInvoiceValue}>
       <strong aria-label={text.total+": "+financeAmount(item.totalMinor,item.currency,locale)}><bdi dir="ltr">{financeAmount(item.totalMinor,item.currency,locale)}</bdi></strong>
-      {item.state==="partial"&&<small>{locale==="ar"?"متبقي":"Offen"}: <bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></small>}
+      {item.state==="partial"&&<><small>{text.allocated}: <bdi dir="ltr">{financeAmount(item.allocatedMinor,item.currency,locale)}</bdi></small><small>{text.balance}: <bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></small></>}
     </span><span className={css.chevron} aria-hidden="true"/>
   </Link>;
   return <Link className={`${css.recordRow} ${css.invoiceRow}`} href={href} onClick={onOpen} data-invoice-id={item.id}>
-    <span><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small></span>
-    <span className={css.recordValue}><small>{outstanding?text.balance:text.total}</small><strong><bdi dir="ltr">{financeAmount(outstanding?item.balanceMinor:item.totalMinor,item.currency,locale)}</bdi></strong><small data-state={item.state}>{text[item.state]}</small>{!staff&&item.state==="partial"&&<small>{text.balance}: <bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></small>}</span><span className={css.chevron} aria-hidden="true"/>
+    <span><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small>{item.balanceMinor>0&&item.state!=="cancelled"&&<small>{text.due} · <bdi>{financeDate(item.dueDate,locale)}</bdi></small>}</span>
+    <span className={css.recordValue}><small>{outstanding?text.balance:text.total}</small><strong><bdi dir="ltr">{financeAmount(outstanding?item.balanceMinor:item.totalMinor,item.currency,locale)}</bdi></strong><small data-state={item.state}>{text[item.state]}</small>{item.state==="partial"&&<><small>{text.total}: <bdi dir="ltr">{financeAmount(item.totalMinor,item.currency,locale)}</bdi></small><small>{text.allocated}: <bdi dir="ltr">{financeAmount(item.allocatedMinor,item.currency,locale)}</bdi></small></>}</span><span className={css.chevron} aria-hidden="true"/>
   </Link>;
 }

@@ -111,7 +111,7 @@ test("communication entry links remain inside their touch targets at 320px",asyn
       expect(bounds.width).toBeGreaterThanOrEqual(44);
       expect(bounds.height).toBeGreaterThanOrEqual(44);
     }
-    await checkTarget(page.getByRole("link",{name:"Neue Nachricht",exact:true}),"Neue Nachricht");
+    await checkTarget(page.getByRole("link",{name:/^(Neue Nachricht|Unterhaltung beginnen)$/}),"Neue Nachricht");
     const nav=page.locator("nav.school-nav");
     await checkTarget(nav.getByRole("link",{name:"Kalender",exact:true}),"Kalender");
     await nav.getByRole("link",{name:"Start",exact:true}).click();
@@ -122,4 +122,37 @@ test("communication entry links remain inside their touch targets at 320px",asyn
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
     expect(overflow,"expanded links do not create page overflow").toBeLessThanOrEqual(1);
   }finally{await school.close();}
+});
+
+// W21: Only an authoritative, unfiltered empty inbox offers a direct way to
+// start a conversation. Filtered emptiness remains a clear-filter task.
+test("confirmed empty inbox has a working start-conversation action",async({page,context})=>{
+  const school=schoolFixtures();
+  let isolated=false;
+  try{
+    await school.seed();
+    expect(await school.references(school.collisionRun)).toEqual({});
+    await school.seed(school.collisionRun);
+    isolated=true;
+    const token=await school.bearer("guardian-de","guardian",school.collisionRun);
+    await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
+    await page.setViewportSize({width:320,height:844});
+    await page.goto("/de/school/messages");
+    const action=page.getByRole("link",{name:"Unterhaltung beginnen",exact:true});
+    await expect(page.locator(".inbox-panel [data-async-state='empty']")).toBeVisible({timeout:30000});
+    await expect(action).toBeVisible();
+    await expect(action).toHaveAttribute("href","/de/directory");
+    expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const search=page.locator('.inbox-search input[type="search"]');
+    await search.fill("QA unmatched contact");
+    await expect(page.locator(".inbox-panel [data-async-state='filtered-empty']")).toBeVisible({timeout:30000});
+    await expect(action).toHaveCount(0);
+    await search.fill("");
+    await expect(action).toBeVisible({timeout:30000});
+    await action.click();
+    await expect(page).toHaveURL(/\/de\/directory(?:\?.*)?$/);
+  }finally{
+    try{await page.close();if(isolated)expect(await school.purgeUnused(school.collisionRun)).toBe(12);}
+    finally{await school.close();}
+  }
 });

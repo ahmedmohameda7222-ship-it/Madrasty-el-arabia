@@ -50,41 +50,46 @@ export default async function SchoolPage({ params, searchParams }: {
       return <><h1>{tab==="students"?text.students:text.more}</h1><RouteReadFailure locale={locale} denied={denied}/></>;
     }
   }
+  // The existing request-scoped menu authorization is shared with the shell.
+  // If it is unavailable on Home, omit the privileged shortcut rather than
+  // inventing access or suppressing the otherwise independent dashboard read.
+  if(tab==="home"&&session.activePersona==="admin")menu=await schoolMenuAccess(session).catch(()=>menu);
   const {capabilities,moderation,stopManager}=menu;
   const [, calendar, placement, teacherInvites, academic, attendance, bank, billing, finance, posting] = schoolMenuKeys.map(key => capabilities.some(capability=>capability===key));
   const showLearning=session.activePersona!=="admin"||calendar||academic||teacherInvites||moderation;
   const showAdmissions=placement||calendar||academic||stopManager||session.activePersona==="guardian";
   const showFinance=session.activePersona!=="guardian"&&(finance||billing||posting||bank);
-  const invites = teacherInvites || placement;
   const families = tab === "students" && placement;
   if (tab === "students" && !families) notFound();
   const familyAccess = families ? [billing, finance, posting, attendance, academic, stopManager] : [false,false,false,false,false,false];
   const welcome=tab==="home"?await schoolProfile(session).catch(()=>null):null;
   return (
     <>
-      {tab === "home" ? <HomeGreeting locale={locale} name={welcome?.displayName} /> : tab !== "messages" && tab !== "students" && (
+      {tab === "home" ? <HomeGreeting locale={locale} name={welcome?.displayName} persona={session.personas.length>1?session.activePersona:undefined} /> : tab !== "messages" && tab !== "students" && (
         <h1>{tab === "calendar" ? (locale === "ar" ? "التقويم" : "Kalender") : text[tab as Exclude<Tab, "calendar">]}</h1>
       )}
       {tab==="messages"&&<CommunicationHub locale={locale} thread={z.uuid().safeParse(search.thread).data} section={search.section}/>}
       {tab==="calendar"&&<SchoolPublishing locale={locale} kind="event" embedded selected={z.uuid().safeParse(search.item).data} create={search.add==="1"}/>}
-      {tab === "home" && <SchoolHome locale={locale} asOf={schoolDateSchema.safeParse(search.asOf).data} />}
+      {tab === "home" && <SchoolHome locale={locale} asOf={schoolDateSchema.safeParse(search.asOf).data} canPost={posting} />}
       {families&&<StudentsDirectoryWorkspace locale={locale} access={{financeIssue:familyAccess[0],financeRead:familyAccess[0]||familyAccess[1]||familyAccess[2],oversight:familyAccess[3]&&familyAccess[4],stops:familyAccess[5]}}
         batchId={z.uuid().safeParse(search.batchId).data} invitationId={z.uuid().safeParse(search.invite).data}/>}
       {tab === "children" && <Children locale={locale} />}
       {tab === "attendance" && session.activePersona === "teacher" && <DailyAttendance locale={locale} initialClass={z.uuid().safeParse(search.class).data} initialDate={schoolDateSchema.safeParse(search.date).data} />}
       {tab === "more" && <div className="more-index">
         {!showLearning&&!showAdmissions&&!showFinance&&<AsyncSurface locale={locale} state={{kind:"empty"}}/>}
-        {showLearning&&<MoreGroup group="learning" title={<><Icon name="school"/>{locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit"}</>}>
+        {session.activePersona==="teacher"&&<MoreGroup group="teaching" title={<><Icon name="school"/>{locale==="ar"?"التدريس":"Unterricht"}</>}><div className="more-rows">
+            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/homework`}>{locale==="ar"?"الواجبات":"Hausaufgaben"}</MoreLink>}
+            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/grading`}>{locale==="ar"?"تصحيح الواجبات":"Hausaufgaben korrigieren"}</MoreLink>}
+            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/exams`}>{locale==="ar"?"الامتحانات":"Prüfungen"}</MoreLink>}
+            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/evaluations`}>{locale==="ar"?"التقييمات الدورية":"Regelmäßige Beurteilungen"}</MoreLink>}
+        </div></MoreGroup>}
+        {showLearning&&<MoreGroup group="learning" title={<><Icon name="school"/>{session.activePersona==="teacher"?(locale==="ar"?"إدارة الفصل والتقارير":"Klasse und Berichte"):(locale === "ar" ? "التعليم والحضور" : "Unterricht und Anwesenheit")}</>}>
           <div className="more-rows">
             {session.activePersona==="admin" && (academic && attendance) &&
               <MoreLink href={`/${locale}/school/more/oversight`}>
                 {locale==="ar"?"متابعة الفصول":"Klassen im Blick"}
               </MoreLink>}
-            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/grading`}>{locale==="ar"?"تصحيح الواجبات":"Hausaufgaben korrigieren"}</MoreLink>}
             {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/reports`}>{locale==="ar"?"التقرير الأكاديمي":"Lernbericht"}</MoreLink>}
-            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/exams`}>{locale==="ar"?"الامتحانات":"Prüfungen"}</MoreLink>}
-            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/evaluations`}>{locale==="ar"?"التقييمات الدورية":"Regelmäßige Beurteilungen"}</MoreLink>}
-            {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/homework`}>{locale==="ar"?"الواجبات":"Hausaufgaben"}</MoreLink>}
             {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/academics`}>{locale==="ar"?"الشرح والأنشطة":"Unterricht und Aktivitäten"}</MoreLink>}
             {session.activePersona==="teacher"&&<MoreLink href={`/${locale}/school/more/curriculum`}>{locale==="ar"?"المواد والدروس":"Fächer und Unterricht"}</MoreLink>}
             {moderation&&<MoreLink href={`/${locale}/school/more/message-reports`}>{locale==="ar"?"بلاغات الرسائل":"Gemeldete Nachrichten"}</MoreLink>}

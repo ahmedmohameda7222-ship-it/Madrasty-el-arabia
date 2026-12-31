@@ -4,6 +4,7 @@ import {randomUUID} from "node:crypto";
 import {schoolFixtures} from "../fixtures/school";
 import {fixtureEmail} from "../support/target";
 import {setUpCalendar} from "../fixtures/calendar";
+import {schoolClock} from "../fixtures/clock";
 import {fixtureApi} from "../support/api";
 import {adminOperationalCapabilities} from "../../packages/contracts/src/capabilities";
 
@@ -49,6 +50,7 @@ test("existing accounts gain Admin without losing teacher or guardian identity; 
      const p=staff[0];
      assert.equal(p.role,"teacher");
      assert.equal(p.membership.wasAdmin,true);
+     assert.deepEqual(p.assignmentToday,{asOf:schoolClock.day,state:"assigned"});
      const body={accountId:p.accountId,displayName:p.displayName,role:p.role,titleAr:p.titleAr,titleDe:p.titleDe,workEmail:p.workEmail,workPhone:p.workPhone,activeFrom:p.activeFrom,activeUntil:p.activeUntil,revision:p.revision};
      await fixtureApi(school,"/school/staff/"+p.id,{token:ordinary,persona:"admin",method:"PATCH",key:randomUUID(),body,status:403});
      for(const action of ["deactivate","delete","reactivate"]){

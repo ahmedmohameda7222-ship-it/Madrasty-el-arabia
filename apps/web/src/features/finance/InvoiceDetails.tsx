@@ -293,7 +293,7 @@ function InvoiceCorrection({locale,item,root,suffix,current,refresh,onTaskChange
         router.push(root+"?invoice="+changed.id+suffix);
       }else{
         setReason("");setAttempted(false);setBaseline(changed.revision);
-        setConfirmed(ar?"تم إلغاء الفاتورة. لم يتم رد أي مبلغ.":"Rechnung storniert. Es wurde kein Geld erstattet.");
+        setConfirmed(ar?`تم إلغاء الفاتورة ${item.invoiceNumber}. لم يتم رد أي مبلغ.`:`Rechnung ${item.invoiceNumber} storniert. Es wurde kein Geld erstattet.`);
         refresh();
         requestAnimationFrame(()=>feedbackFocus.current?.focus({preventScroll:true}));
       }

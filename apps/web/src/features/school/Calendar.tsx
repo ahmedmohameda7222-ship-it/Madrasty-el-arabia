@@ -320,8 +320,8 @@ export function SchoolCalendar({ locale }: { locale: Locale }) {
     } else setModal(null);
   }
   function keepModalDraft() {setDiscardPrompt(false);}
-  const discardLabel=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
-  const discardAction=locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen";
+  const discardLabel=locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const discardAction=locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen";
   const discardNotice = <NativeOverlay open={discardPrompt} trigger={discardReturnFocus} onDismiss={keepModalDraft}
     shouldRestoreFocus={()=>!discardAccepted.current} className={styles.modal} aria-label={discardLabel}>
     <h2>{discardLabel}</h2>

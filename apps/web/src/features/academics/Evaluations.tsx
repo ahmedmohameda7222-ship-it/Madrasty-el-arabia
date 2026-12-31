@@ -27,7 +27,7 @@ const copy={
     unpublished:"تعديلات المسودة بانتظار النشر",participation:"المشاركة",understanding:"الفهم",preparation:"التحضير",
     strengths:"نقاط القوة",improvements:"نقاط التحسين",unfilled:"غير محدد",save:"حفظ المسودة",back:"العودة إلى التقييمات",
     review:"مراجعة للنشر",publish:"نشر التقييم",correct:"تصحيح تقييم منشور",confirm:"اعتماد التصحيح",
-    cancel:"إلغاء",reason:"سبب التصحيح",history:"النسخ المنشورة",done:"اتحفظ التقييم.",live:"نُشر التقييم.",
+    cancel:"إلغاء",reason:"سبب التصحيح",history:"النسخ المنشورة",done:"تم حفظ التقييم.",live:"نُشر التقييم.",
     updated:"نُشر التصحيح.",refresh:"تحديث",more:"عرض المزيد"},
   de:{title:"Regelmäßige Beurteilungen",newEvaluation:"Beurteilung anlegen",edit:"Entwurf bearbeiten",pupil:"Schülerin oder Schüler",subject:"Fach",
     periodStart:"Beginn des Zeitraums",periodEnd:"Ende des Zeitraums",label:"Titel der Beurteilung",draft:"Entwurf",published:"Veröffentlicht",
@@ -64,6 +64,7 @@ export function Evaluations({locale}:{locale:Locale}){
   const gate=useRef<AcademicDraftExitGate|null>(null);
   return <>
     <h1>{copy[locale].title}</h1>
+    <p>{locale==="ar"?"متابعة الطالب خلال فترة: المشاركة والفهم والتحضير، منفصلة عن درجات الاختبارات.":"Beurteilung eines Zeitraums: Mitarbeit, Verständnis und Vorbereitung, getrennt von Prüfungsnoten."}</p>
     <AssessmentScope locale={locale} gate={gate} allow={offering=>offering.canGrade||offering.canPublish}
       staffEmptyMessage={locale==="ar"?"لا توجد فصول متاحة لإعداد التقييمات حاليًا.":"Für Sie sind derzeit keine Klassen zur Beurteilung verfügbar."}>
       {scope=><EvaluationList key={scope.child??scope.offering?.id??"record"} locale={locale} scope={scope} gate={gate}/>}
@@ -162,7 +163,7 @@ function EvaluationList({locale,scope,gate}:{locale:Locale;scope:AssessmentConte
             <ul className="group-list">{(rows??[]).map(row=><li key={row.id}><button id={`evaluation-row-${row.id}`} className="group-row" type="button"
               aria-disabled={!evaluationBrowseCurrent||undefined} onClick={event=>open(row,event.currentTarget,event.detail===0)}>
               <bdi>{row.title}</bdi><bdi>{row.studentName}</bdi><bdi>{guardianAcademicPeriod(locale,row.periodStart,row.periodEnd)}</bdi>
-              <span>{row.publishedId?text.published:text.draft}</span>
+              <span className="academic-record-state" style={row.publishedId?{color:"var(--success)"}:undefined}><span aria-hidden="true">{row.publishedId?"✓":"○"}</span> {row.publishedId?text.published:text.draft}</span>
             </button></li>)}</ul>}</AcademicPageItems>}
       </AsyncRegion>}
     </div></div>
@@ -279,7 +280,7 @@ function DraftForm({locale,offering,item,cancel,saved,current,version=0,gate:ext
           }} required>
             <option value="">{labels.choose}</option>
             {pupil&&!choices?.some(row=>row.studentId===pupil)&&<option value={pupil}>{text.pupil}</option>}
-            {choices?.map(row=><option value={row.studentId} key={row.studentId} disabled={!rosterCurrent}>{row.studentName} · {row.studentNumber}</option>)}
+            {choices?.map(row=><option value={row.studentId} key={row.studentId} disabled={!rosterCurrent}>{row.studentName} · {row.officialNumber??row.studentNumber}</option>)}
           </NativeScopeSelect>
         </label>}</AcademicPageItems>}
     </>}

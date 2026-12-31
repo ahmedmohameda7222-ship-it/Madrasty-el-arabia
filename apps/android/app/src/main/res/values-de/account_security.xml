@@ -16,4 +16,5 @@
     <string name="password_changed">Das Passwort wurde erfolgreich geändert.</string>
     <string name="password_created">Das Passwort wurde erfolgreich festgelegt.</string>
     <string name="password_continue_signin">Weiter zur Anmeldung</string>
+    <string name="password_confirmation_mismatch">Die Passwörter stimmen nicht überein.</string>
 </resources>

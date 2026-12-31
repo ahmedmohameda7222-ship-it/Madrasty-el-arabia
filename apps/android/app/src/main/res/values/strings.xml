@@ -167,7 +167,7 @@
     <string name="academic_invalid_maximum">أدخل درجة أكبر من صفر ولا تتجاوز ١٬٠٠٠٬٠٠٠، بأربع منازل عشرية كحد أقصى.</string>
     <string name="academic_roster">كشف درجات النشاط</string>
     <string name="academic_score">الدرجة</string>
-    <string name="academic_invalid_score">راجع الدرجة. سيبها فاضية بس لو عايز تمسح الدرجة المسجلة.</string>
+    <string name="academic_invalid_score">راجع الدرجة. اتركها فارغة فقط إذا أردت حذف الدرجة المسجلة.</string>
     <string name="academic_mark_unchanged">لم تتغيّر الدرجة.</string>
     <string name="academic_mark_pending">الدرجة غير مسجلة</string>
     <string name="academic_edit_mark">تعديل الدرجة</string>
@@ -352,7 +352,7 @@
     <string name="chat_report_message">الإبلاغ عن الرسالة</string>
     <string name="chat_report_reason">سبب البلاغ</string>
     <string name="chat_report_submit">إرسال البلاغ</string>
-    <string name="chat_report_sent">اتسجّل البلاغ للمراجعة.</string>
+    <string name="chat_report_sent">تم تسجيل البلاغ للمراجعة.</string>
     <string name="chat_report_empty">لا توجد بلاغات مخصصة لك حاليًا.</string>
     <string name="chat_report_open">مراجعة البلاغ</string>
     <string name="chat_report_more">بلاغات أقدم</string>
@@ -562,7 +562,7 @@
     <string name="finance_report_title">نظرة مالية</string>
     <string name="finance_report_period">شهر إصدار الرسوم (YYYY-MM)</string>
     <string name="finance_report_class">الفصل في فترة الفاتورة</string>
-    <string name="finance_report_asof">الأرصدة في تاريخ (YYYY-MM-DD)</string>
+    <string name="finance_report_asof">الأرصدة في تاريخ</string>
     <string name="finance_report_received_from">السداد المستلم من (YYYY-MM-DD)</string>
     <string name="finance_report_received_through">السداد المستلم حتى (YYYY-MM-DD)</string>
     <string name="finance_report_apply">عرض التقرير</string>
@@ -595,6 +595,7 @@
     <string name="stop_staff_queue">طلبات وقف القيد</string>
     <string name="stop_new_request">تسجيل توقف مؤقت</string>
     <string name="stop_open_request">فتح الطلب</string>
+    <string name="stop_view_requests">عرض طلبات التوقف</string>
     <string name="stop_child">الطالب</string>
     <string name="stop_last">آخر شهر حضور (YYYY-MM)</string>
     <string name="stop_start">يبدأ الوقف من</string>
@@ -603,12 +604,12 @@
     <string name="stop_indefinite">لأجل غير محدد</string>
     <string name="stop_reason">سبب الطلب</string>
     <string name="stop_note">ملاحظة القرار</string>
-    <string name="stop_submit">تأكيد التوقف</string>
+    <string name="stop_submit">إرسال طلب توقف</string>
     <string name="stop_withdraw">سحب الطلب</string>
     <string name="stop_pending">بانتظار القرار</string>
-    <string name="stop_withdrawn">اتسحب</string>
+    <string name="stop_withdrawn">تم سحب الطلب</string>
     <string name="stop_approved">تم تسجيل التوقف</string>
-    <string name="stop_rejected">اترَفض</string>
+    <string name="stop_rejected">تم رفض الطلب</string>
     <string name="stop_approve">الموافقة على الطلب</string>
     <string name="stop_reject">رفض الطلب</string>
     <string name="stop_review_title">تسويات وقف القيد</string>
@@ -647,6 +648,15 @@
     <string name="cashbook_donation">تبرع</string>
     <string name="cashbook_expense">مصروف</string>
     <string name="cashbook_deposit">إيداع في البنك</string>
+    <string name="cashbook_recorded_bank">الحركات البنكية المسجلة</string>
+    <string name="cashbook_recorded_bank_hint">للفترة المحددة فقط؛ لا تمثل رصيد البنك أو كشف الحساب البنكي.</string>
+    <string name="cashbook_bank_inflow">وارد للبنك</string>
+    <string name="cashbook_bank_outflow">صادر من البنك</string>
+    <string name="cashbook_bank_net">صافي الحركات المسجلة (وليس الرصيد)</string>
+    <string name="cashbook_bank_totals_unavailable">إجمالي الحركات البنكية غير متاح.</string>
+    <string name="cashbook_receipt_reference">مرجع الإيصال</string>
+    <string name="cashbook_to_bank">إلى البنك</string>
+    <string name="cashbook_to_cash">إلى الخزنة</string>
     <string name="cashbook_balance">رصيد الخزنة</string>
     <string name="cashbook_description">السبب</string>
     <string name="cashbook_month">الشهر</string>
@@ -655,7 +665,7 @@
     <string name="finance_auto_start">شهر البداية</string>
     <string name="finance_auto_enabled">إصدار تلقائي</string>
     <string name="finance_auto_missing">طلاب بدون مسؤول سداد: %1$d</string>
-    <string name="finance_payer_issues">طلاب يحتاجون متابعة: %1$d</string>
+    <string name="finance_payer_issues">متابعة بيانات مسؤولي السداد: %1$d</string>
     <string name="finance_payer_unreachable">الحساب غير جاهز للإشعارات</string>
     <string name="finance_payer_missing">مسؤول سداد غير جاهز</string>
     <string name="finance_payer_issue_hint">راجع مسؤول السداد وتفعيل حساب ولي الأمر قبل الاعتماد على الإشعارات.</string>
@@ -706,7 +716,7 @@
     <string name="receipt_special">تسجيل دفعة استثنائية</string>
     <string name="finance_cash_bank">الخزنة والبنك</string>
     <string name="finance_payment_history">سجل المدفوعات</string>
-    <string name="stop_next_month_only">التوقف للشهر القادم فقط. رسوم الشهر الحالي لا تتغير.</string>
+    <string name="stop_next_month_only">الطلب للشهر القادم فقط. يبدأ التوقف فقط بعد تأكيد الموافقة في نظام المدرسة. رسوم الشهر الحالي لا تتغير؛ وأي تغيير في الرسوم اللاحقة يُؤكَّد بعد القرار.</string>
     <string name="finance_invoice_correction">تصحيح الفاتورة</string>
     <string name="finance_replacement_open">فتح الفاتورة البديلة</string>
     <string name="finance_cancel_hint">إلغاء المطالبة بالمبلغ مع الاحتفاظ بالفاتورة الأصلية. لا يتم رد أي مبلغ بهذه العملية.</string>
@@ -819,14 +829,14 @@
     <string name="finance_invoice_filtered_empty">لا توجد فواتير مطابقة للاختيار.</string>
     <string name="finance_invoice_cancelled_notice">تم إلغاء الفاتورة. لم يتم رد أي مبلغ.</string>
     <string name="finance_invoice_reason_invalid">اكتب سببًا من ٣ إلى ٥٠٠ حرف.</string>
-    <string name="receipt_proof_mismatch">الإيصال مش مطابق للسداد المطلوب. راجع سجل المدفوعات قبل ما تسجّل مرة تانية.</string>
+    <string name="receipt_proof_mismatch">الإيصال غير مطابق للسداد المطلوب. راجع سجل المدفوعات قبل تسجيل دفعة أخرى.</string>
     <string name="receipt_proof_retry_info">أُرسلت الدفعة، لكن التحقق من الإيصال لم يكتمل بعد. أعد التحقق فقط.</string>
     <string name="receipt_history_expanded">السجل معروض</string>
     <string name="receipt_history_collapsed">السجل مطوي</string>
     <string name="receipt_change_proof_pending">أُرسل التعديل، لكن سجل الإيصال لم يؤكده بعد. أعد التحقق دون إعادة الإرسال.</string>
     <string name="receipt_change_proof_mismatch">لا يطابق التعديل المسجّل العملية المطلوبة. راجع تفاصيل الإيصال قبل إجراء تعديل آخر.</string>
     <string name="receipt_proof_retry">تحقّق من الإيصال</string>
-    <string name="receipt_uncertain_info">الرد ماوصلش. أعد نفس المحاولة من غير تغيير البيانات.</string>
+    <string name="receipt_uncertain_info">لم يصل الرد. أعد نفس المحاولة دون تغيير البيانات.</string>
     <string name="receipt_retry_same_payment">أعد نفس محاولة التسجيل</string>
     <string name="receipt_accept_updated_invoice">راجعت المبلغ المحدّث</string>
     <string name="receipt_filter_empty">لا توجد مدفوعات مطابقة للاختيار.</string>
@@ -834,6 +844,6 @@
     <string name="cashbook_proof_pending">لم تظهر الحركة في السجل بعد. أعد التحقق دون إعادة الحفظ.</string>
     <string name="cashbook_proof_mismatch">لا تطابق الحركة البيانات. راجع السجل.</string>
     <string name="cashbook_proof_retry">تحقق من الحركة</string>
-    <string name="cashbook_uncertain">الرد ماوصلش. أعد نفس محاولة الحفظ من غير تغييرات.</string>
+    <string name="cashbook_uncertain">لم يصل الرد. أعد نفس محاولة الحفظ دون تغييرات.</string>
     <string name="cashbook_filtered_empty">لا توجد حركات مطابقة للبحث.</string>
 </resources>

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { ApiError, api, data, readJson } from "@/server/http";
 import { requireActor } from "@/server/identity/actor";
 import { readAccess, replaceAccess } from "@/server/access/capabilities";
-import { requestCredential } from "@/server/identity/session";
 
 type Route = { params: Promise<{ id: string }> };
 

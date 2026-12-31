@@ -29,7 +29,7 @@ test("UIX17 teacher attendance is READY in Arabic and German with a real synthet
         expect(documentResponse?.status()).toBe(200);
         const apiResponse=await classesResponse;
         expect(apiResponse.status(), `${locale} ${width}px must fetch a configured attendance catalogue`).toBe(200);
-        await expect(page).toHaveURL(new RegExp(`${route}$`));
+        await expect(page).toHaveURL(new RegExp(`${route}(?:\\?.*)?$`));
         const main=page.locator(".school-content");
         await expect(main).toBeVisible();
         await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:30000});
@@ -52,7 +52,11 @@ test("UIX17 teacher attendance is READY in Arabic and German with a real synthet
           expect(Math.min(...contrast),`${locale} ${width}px picker outline against inner and outer surfaces`).toBeGreaterThanOrEqual(3);
         }
         await expect.poll(()=>classes.locator("option").count()).toBeGreaterThan(1);
-        await classes.selectOption({index:1});
+        const values=await classes.locator("option").evaluateAll(options=>options.map(option=>(option as HTMLOptionElement).value).filter(Boolean));
+        if(values.length===1){
+          await expect(classes).toHaveValue(values[0]!);
+          await expect.poll(()=>new URL(page.url()).searchParams.get("class")).toBe(values[0]);
+        }else await classes.selectOption({index:1});
         await expect(main.getByRole("button",{name:openLabel})).toBeVisible();
         const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
         expect(overflow, `${locale} ${width}px attendance horizontal overflow`).toBeLessThanOrEqual(1);

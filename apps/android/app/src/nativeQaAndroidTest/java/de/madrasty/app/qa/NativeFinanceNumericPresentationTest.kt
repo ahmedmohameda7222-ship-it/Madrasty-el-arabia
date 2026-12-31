@@ -167,15 +167,12 @@ class NativeFinanceNumericPresentationTest {
         // production money formatter, so sign, decimal scale and unit are tested.
         fun amount(expected:String)=SemanticsMatcher("exact money $expected"){node->
             (if(SemanticsProperties.Text in node.config) node.config[SemanticsProperties.Text] else emptyList())
-                .any{it.text.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"")==expected}
+                .any{it.text.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"").replace('\u00a0', ' ').replace('\u202f', ' ')==expected}
         }
         val outstanding=hasText("Offene Summe",substring=false)
-        val zero=amount("0.00 EUR") and hasAnySibling(outstanding)
-        val cash=amount("37.66 EUR") and hasAnySibling(hasText("Kassenbestand",substring=false))
-        val debitText=SemanticsMatcher("exact signed ledger suffix -12.34 EUR"){node->
-            (if(SemanticsProperties.Text in node.config) node.config[SemanticsProperties.Text] else emptyList())
-                .any{it.text.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"").endsWith(" · -12.34 EUR")}
-        }
+        val zero=amount("0,00 €") and hasAnySibling(outstanding)
+        val cash=amount("37,66 €") and hasAnySibling(hasText("Kassenbestand",substring=false))
+        val debitText=amount("-12,34 €")
         try{
             compose.setContent{
                 InterfaceLanguageProvider("de",{}){
@@ -226,7 +223,15 @@ class NativeFinanceNumericPresentationTest {
             assertEquals(beforeInvoice.getLong("revision"),afterInvoice.getLong("revision"))
             assertEquals(0L,afterInvoice.getLong("balanceMinor"))
             assertEquals(1,afterInvoice.getJSONArray("receiptIds").length())
-            assertEquals(3766L,read("/finance/cashbook").getLong("balanceMinor"))
+            val verifiedBook=read("/finance/cashbook")
+            assertEquals(3766L,verifiedBook.getLong("balanceMinor"))
+            val recordedBank=verifiedBook.getJSONObject("recordedBank")
+            assertEquals(4500L,recordedBank.getLong("inflowMinor"))
+            assertEquals(0L,recordedBank.getLong("outflowMinor"))
+            assertEquals(4500L,recordedBank.getLong("netMinor"))
+            textNode(hasText("Erfasste Bankbewegungen",substring=false))
+            textNode(hasText("Nur für den gewählten Monat; kein Bankkontostand und kein Bankauszug.",substring=false))
+            textNode(hasText("Netto erfasst (kein Kontostand) · ",substring=true) and hasText("45,00",substring=true))
             assertEquals(actor,model.session?.actor)
             mark("finished")
         }finally{
@@ -237,4 +242,77 @@ class NativeFinanceNumericPresentationTest {
             instrumentation.runOnMainSync{store.clear()}
         }
     }
+    @Test fun nativeW29BankDeclaration(){
+        val args=InstrumentationRegistry.getArguments()
+        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
+        assertEquals("de.madrasty.app.nativeqa",context.packageName)
+        assertEquals("private-file",args.getString("fixtureMode"))
+        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
+        val period=fixture.getJSONObject("numericFinance").getString("period")
+        val email=fixture.getJSONObject("emails").getString("finance")
+        check(email.matches(Regex("qa-[a-f0-9]{32}\\.finance@madrasty\\.invalid")))
+        val store=ViewModelStore(); val nav=SchoolNavigation()
+        lateinit var model:IdentityViewModel
+        instrumentation.runOnMainSync{
+            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
+        }
+        fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+        fun textNode(match:SemanticsMatcher):SemanticsNodeInteraction{
+            compose.waitUntil(20_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+            return compose.onNode(match).performScrollTo().assertIsDisplayed()
+        }
+        try{
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{model.session?.let{SchoolWorkspace(model,it,nav)}}}}}
+            instrumentation.runOnMainSync{model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending&&model.session!=null}
+            val actor=requireNotNull(model.session).actor
+            assertEquals(Persona.Admin,actor.persona)
+            val verifiedBook=read("/finance/cashbook?month=$period")
+            assertEquals(3766L,verifiedBook.getLong("balanceMinor"))
+            assertTrue(verifiedBook.getJSONObject("bankReconciliation").isNull("latest"))
+            compose.runOnIdle{nav.open(WorkspacePage.Receipts())}
+            // Signed ledger is read independently; a statement declaration must
+            // never create, reverse, or mutate any money movement or receipt.
+            val ledgerPath="/finance/ledger?month=$period&limit=25"
+            fun ledger()=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(ledgerPath)).getJSONArray("data").toString()}
+            val originalLedger=ledger()
+            val scope=verifiedBook.getJSONObject("bankReconciliation").getJSONObject("current")
+            assertEquals(4500L,scope.getLong("recordedNetMinor"));assertTrue(scope.getBoolean("canDeclare"))
+            val initialRevision=scope.getInt("revision")
+            val originalBank=scope.getString("bankVersionId")
+            fun statementField(label:String,value:String){
+                textNode(hasSetTextAction() and hasText(label,substring=false)).performTextInput(value)
+            }
+            for((index,closing) in listOf("145.00","146.00").withIndex()){
+                textNode(hasClickAction() and hasText("Neue Erklärung",substring=false)).performTouchInput{click()}
+                statementField("Anfangsbestand laut Auszug","100.00")
+                statementField("Endbestand laut Auszug",closing)
+                val reference="QA Native statement ${index+1}"
+                statementField("Auszugsreferenz",reference)
+                val save=textNode(hasClickAction() and hasText("Speichern",substring=false))
+                save.assertIsNotEnabled()
+                textNode(hasClickAction() and hasText("Ich bestätige die Beträge für dieses Konto und diesen Zeitraum aus dem Originalauszug.",substring=false)).performTouchInput{click()}
+                save.assertIsEnabled().performTouchInput{click()}
+                val expectedStatus=if(index==0)"Laut Erklärung abgestimmt" else "Abweichung laut Erklärung"
+                textNode(hasText(expectedStatus,substring=false))
+                val refreshed=read("/finance/cashbook?month=$period")
+                val latest=refreshed.getJSONObject("bankReconciliation").getJSONObject("latest")
+                assertEquals(initialRevision+index+1,latest.getInt("revision"))
+                assertEquals(originalBank,latest.getString("bankVersionId"))
+                assertEquals(10000L,latest.getLong("openingMinor"))
+                assertEquals(if(index==0)14500L else 14600L,latest.getLong("closingMinor"))
+                assertEquals(if(index==0)0L else 100L,latest.getLong("varianceMinor"))
+                assertEquals(reference,latest.getString("statementReference"))
+                assertEquals(4500L,latest.getLong("recordedNetMinor"))
+                assertEquals(originalLedger,ledger())
+                assertEquals(3766L,refreshed.getLong("balanceMinor"))
+                capture(if(index==0)"statement-matched" else "statement-variance")
+            }
+            assertEquals(actor,model.session?.actor)
+        }finally{
+            if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending}}
+            instrumentation.runOnMainSync{store.clear()}
+        }
+    }
+
 }

@@ -24,10 +24,11 @@ async function teachingDay(tx:Transaction,child:string,date:string){
 
 function receipts(tx:Transaction,childId:string,date:string,id?:string){
   return tx`
-    select id,student_id as "studentId",school_date::text as "schoolDate",reason,state,revision,
+    select r.id,student_id as "studentId",school_date::text as "schoolDate",reason,note,state,revision,
+      (select jsonb_build_object('id',d.id,'mime',d.mime,'bytes',d.bytes) from app.scoped_document_visible('attendance',r.id,${childId}) d) as document,
       row_revision as "rowRevision",withdrawable,
       to_char(submitted_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "submittedAt"
-    from app.family_excuse_receipts(${childId},${date}::date,${id??null}::uuid)
+    from app.family_excuse_receipts_v2(${childId},${date}::date,${id??null}::uuid) r
     order by submitted_at desc,id desc limit 50`.then((rows)=>familyExcuseReceipt.array().parse(rows));
 }
 async function oneReceipt(tx:Transaction,childId:string,date:string,id:string){
@@ -48,13 +49,14 @@ export function readFamilyExcuses(actor:ActorContext,childId:string,requested?:s
 }
 
 export function submitFamilyExcuse(actor:ActorContext,childId:string,key:string|null,input:z.infer<typeof familyExcuseInput>){
-  return commitCommand(actor,"attendance.family_excuse.create",key,hashCommand({childId,...input}),{
+  return commitCommand(actor,"attendance.family_excuse.create",key,hashCommand({childId,schoolDate:input.schoolDate,reason:input.reason,...(input.note?{note:input.note}:{}),...(input.documentId?{documentId:input.documentId}:{})}),{
     authorize:async(tx)=>{await requireChild(actor,tx,childId);},
     mutate:async(tx)=>{
       await tx`select app.lock_school_calendar()`;
       if(!await teachingDay(tx,childId,input.schoolDate))throw new ApiError("closed_day");
       const [created]=await tx<{id:string}[]>`
-        select excuse_key as id from app.record_family_excuse(${childId},${input.schoolDate}::date,${input.reason})`;
+        select excuse_key as id from app.record_family_excuse_v2(${childId},${input.schoolDate}::date,${input.reason},${input.note??null}::text)`;
+      if(input.documentId)await tx`select app.bind_scoped_document('attendance',${childId},${input.schoolDate}::date,${created.id},${input.documentId})`;
       return oneReceipt(tx,childId,input.schoolDate,created.id);
     },
   });
@@ -82,8 +84,10 @@ export function withdrawFamilyExcuse(actor:ActorContext,childId:string,id:string
 async function rowDetail(tx:Transaction,id:string,showReason=false){
   const [row]=await tx`
     select sheet_id as "sheetId",class_id as "classId",school_date::text as "schoolDate",
-      row_payload as row,case when ${showReason} then excuse_reason end as "excuseReason"
-    from app.private_attendance_row(${id})`;
+      row_payload as row,case when ${showReason} then excuse_reason end as "excuseReason",
+      case when ${showReason} then excuse_note end as "excuseNote",
+      case when ${showReason} then (select jsonb_build_object('id',d.id,'mime',d.mime,'bytes',d.bytes) from app.scoped_document_visible('attendance',${id},null) d) end as "excuseDocument"
+    from app.private_attendance_row_v2(${id})`;
   if(!row)throw new ApiError("not_found");
   return attendanceRowDetail.parse(row);
 }

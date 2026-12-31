@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.school.studentReference
 import android.net.Uri
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
@@ -14,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -130,6 +132,7 @@ fun EvaluationScreen(model:IdentityViewModel,persona:Persona,child:String?,initi
         Column(Modifier.widthIn(max=760.dp).fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(scroll).padding(space),
             verticalArrangement=Arrangement.spacedBy(8.dp)){
             PolishDetailHeader(R.string.evaluation_title,::back,backEnabled=draftGate?.pending!=true)
+            Text(stringResource(R.string.academic_evaluation_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(actor?.persona==persona)key(actor){
                 AssessmentScope(model,persona,language,child,initial,version,scroll,draftGate,{it.optBoolean("canGrade")||it.optBoolean("canPublish")}){
                     EvaluationList(model,it,language,version,scroll,{evaluationDetailBack=it},{draftGate=it}){version++}
@@ -343,7 +346,7 @@ private fun EvaluationDraftForm(model:IdentityViewModel,offering:String,item:JSO
             Text(stringResource(R.string.evaluation_pupil),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
             if(page.data.isEmpty()&&optionsCurrent)AsyncSurface<Nothing>(AsyncState.Empty()){}
             if(optionsCurrent&&!inFlight&&rows.isNotEmpty())PolishScopeSelector(rows.map{
-                ScopeOption(it.getString("studentId"),isolate(it.getString("studentName"))+" · "+isolate(it.getString("studentNumber")))
+                ScopeOption(it.getString("studentId"),isolate(it.getString("studentName"))+" · "+isolate(it.studentReference()))
             },pupil){id->
                 val choice=rows.find{it.getString("studentId")==id}
                 if(optionsCurrent&&choice!=null){pupil=id;enrollment=choice.getString("enrollmentId")}
@@ -397,7 +400,7 @@ internal fun EvaluationScale(label:Int,value:Int?,language:String,teacher:Boolea
             FilterChip(value==score,enabled=enabled,onClick={change(score)},label={Text(number.format(score))})
         }
     }
-    if (teacher) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { choices() }
+    if (teacher) FlowRow(Modifier.testTag("evaluation-scale-$label"),horizontalArrangement = Arrangement.spacedBy(8.dp)) { choices() }
     else choices()
 }
 
@@ -617,7 +620,7 @@ private fun EvaluationReview(
         }else{
             val snapshot=reviewedNow?.fields?:original
             PolishGroup{
-                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.testTag("evaluation-publication-review").padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     val subject=baseline.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
                     Text(isolate(baseline.getString("studentName"))+" · "+isolate(subject))
                     Text(isolate(reportDate(baseline.getString("periodStart"),language))+" – "+isolate(reportDate(baseline.getString("periodEnd"),language)))

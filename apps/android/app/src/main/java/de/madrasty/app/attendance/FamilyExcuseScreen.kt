@@ -1,5 +1,10 @@
 package de.madrasty.app.attendance
 
+import de.madrasty.app.documents.SelectedScopedDocument
+import de.madrasty.app.documents.ScopedAttachmentPicker
+import de.madrasty.app.documents.ScopedAttachmentDownload
+import de.madrasty.app.documents.stageScopedDocument
+
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.SchoolButtonVariant
@@ -76,6 +81,8 @@ import org.json.JSONObject
 import java.time.Instant
 import java.util.UUID
 
+private fun excuseNote(value:JSONObject?)=value?.takeUnless{it.isNull("note")}?.optString("note").orEmpty()
+
 private val outcomes=mapOf("pending" to R.string.excuse_received,"withdrawn" to R.string.excuse_withdrawn,"superseded" to R.string.attendance_arrival)
 
 @Composable
@@ -135,10 +142,12 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
     }
     val uiLocale=androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val language=uiLocale.language
-    suspend fun persist(record:JSONObject){
+    suspend fun persist(record:JSONObject):Boolean{
         val date=record.getString("schoolDate")
         records=records+(date to record)
-        storageFailed=!writes.withLock{model.saveAttendanceDraft(familyDraftSlot(child,date),record)}
+        val saved=writes.withLock{model.saveAttendanceDraft(familyDraftSlot(child,date),record)}
+        storageFailed=!saved
+        return saved
     }
     LaunchedEffect(confirmed){
         if(confirmed!=null){
@@ -146,12 +155,12 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
             val current=records[date]?:model.readAttendanceDraft(familyDraftSlot(child,date))
             val attempt=current?.optJSONObject("inFlight")
             val sent=attempt!=null&&confirmed.getJSONArray("receipts").tableRows().any{
-                it.getString("state")=="pending"&&it.getString("reason")==attempt.getString("reason")
+                it.getString("state")=="pending"&&it.getString("reason")==attempt.getString("reason")&&excuseNote(it)==excuseNote(attempt)&&it.optJSONObject("document")?.optString("id")==attempt.optString("documentId").takeIf(String::isNotEmpty)
             }
             val expiry=model.session?.expiresAt?.let{Instant.parse(it).toEpochMilli()}?:return@LaunchedEffect
             val value=JSONObject().put("kind","excuse").put("child",confirmed.getJSONObject("child")).put("schoolDate",date)
                 .put("validUntil",expiry).put("confirmedAt",Instant.now().toString()).put("teachingDay",confirmed.getBoolean("teachingDay"))
-                .put("reason",if(sent)"" else current?.optString("reason").orEmpty()).putOpt("inFlight",if(sent)null else attempt)
+                .put("reason",if(sent)"" else current?.optString("reason").orEmpty()).put("note",if(sent)"" else excuseNote(current)).putOpt("inFlight",if(sent)null else attempt)
             persist(value)
         }
     }
@@ -206,14 +215,16 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
                 cachedExcusePending=pending;cachedExcuseFailed=failed
             }){updated->records=records+(date to updated)}
             val retryCached=(result as? AsyncState.Error)?.retry
-            SchoolButton(stringResource(R.string.retry),onClick={retryCached?.invoke()},enabled=retryCached!=null&&!cachedExcusePending&&!cachedExcuseFailed,
+            SchoolButton(stringResource(R.string.excuse_reconnect),onClick={retryCached?.invoke()},enabled=retryCached!=null&&!cachedExcusePending&&!cachedExcuseFailed,
                 busy=result is AsyncState.InitialLoading,reserveBusy=true,busyLabel=stringResource(R.string.loading))
         }else AsyncSurface(result,shape=SkeletonShape.Excuse){ data->
             val date=data.getString("schoolDate")
             val current=records[date]
             val reason=current?.optString("reason").orEmpty()
+            val note=excuseNote(current)
             val receipts=data.getJSONArray("receipts").tableRows()
             val teaching=data.getBoolean("teachingDay")
+            var attachment by remember(child,date,model.session?.actor){mutableStateOf<SelectedScopedDocument?>(null)}
             PolishGroup {
                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text(isolate(data.getJSONObject("child").getString("displayName")),Modifier.focusRequester(childHeadingFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
@@ -229,12 +240,21 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             OutlinedTextField(reason,{ updated ->
                                 if(reasonError){reasonError=false;sendError=null}
-                                coroutine.launch{persist(JSONObject(current.toString()).put("reason",updated.take(500)))}
+                                coroutine.launch{persist(JSONObject((records[date]?:current).toString()).put("reason",updated.take(500)))}
                             },Modifier.fillMaxWidth().heightIn(min=112.dp).focusRequester(reasonFocus),
                                 label={Text(stringResource(R.string.excuse_reason))},enabled=ready&&!writePending,minLines=3,maxLines=5,
                                 shape=SchoolInputShape(),colors=SchoolInputColors(),textStyle=MaterialTheme.typography.bodyLarge,
                                 isError=reasonError,supportingText=if(reasonError){{ExcuseNotice(R.string.generic_error,error=true)}}else null)
-                            if(reason.isNotEmpty())ExcuseNotice(R.string.excuse_draft)
+                            OutlinedTextField(note,{ updated ->
+                                coroutine.launch{persist(JSONObject((records[date]?:current).toString()).put("note",updated.take(500).let{if(it.lastOrNull()?.isHighSurrogate()==true)it.dropLast(1)else it}))}
+                            },Modifier.fillMaxWidth().heightIn(min=112.dp),label={Text(stringResource(R.string.excuse_note_optional))},
+                                enabled=ready&&!writePending,minLines=3,maxLines=5,shape=SchoolInputShape(),colors=SchoolInputColors(),textStyle=MaterialTheme.typography.bodyLarge)
+                            if(current.optJSONObject("inFlight")?.optString("documentId")?.isNotEmpty()==true&&attachment==null){
+                                Text(if(language=="ar")"مرفق مؤكد من المحاولة السابقة." else "Bestätigter Anhang des vorherigen Versuchs.")
+                                TextButton(enabled=ready&&!writePending,onClick={coroutine.launch{persist(JSONObject((records[date]?:current).toString()).apply{remove("inFlight")})}}){Text(if(language=="ar")"المتابعة دون المرفق السابق" else "Ohne vorherigen Anhang fortfahren")}
+                            }
+                            ScopedAttachmentPicker(model,language,attachment,null,ready&&!writePending,{attachment=it})
+                            if(reason.isNotEmpty()||note.isNotEmpty())ExcuseNotice(R.string.excuse_draft)
                         }
                         LaunchedEffect(reasonError,reasonErrorSequence,writePending,ready){if(reasonError&&ready&&!writePending)reasonFocus.requestFocus()}
                         Submit(ready&&!writePending&&reason.isNotBlank(),R.string.excuse_send,success=null,onPendingChange={sendPending=it},
@@ -247,16 +267,18 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
                     reasonError=false
                     sendError=null
                     val sentReason=reason.trim()
+                    val sentNote=note.trim()
                     val previous=current.optJSONObject("inFlight")
-                    val candidate=previous?.takeIf{it.getString("reason")==sentReason}
-                        ?: JSONObject().put("key",UUID.randomUUID().toString()).put("reason",sentReason)
-                    persist(JSONObject(current.toString()).put("inFlight",candidate))
-                    val body=JSONObject().put("schoolDate",date).put("reason",sentReason)
+                    val doc=attachment?.let{stageScopedDocument(model,"attendance",child,date,it)}?:previous?.optString("documentId")?.takeIf(String::isNotEmpty)
+                    val candidate=previous?.takeIf{it.getString("reason")==sentReason&&excuseNote(it)==sentNote&&it.optString("documentId").takeIf(String::isNotEmpty)==doc}
+                        ?: JSONObject().put("key",UUID.randomUUID().toString()).put("reason",sentReason).apply{if(sentNote.isNotEmpty())put("note",sentNote);if(doc!=null)put("documentId",doc)}
+                    if(!persist(JSONObject(current.toString()).put("inFlight",candidate)))return@Submit
+                    val body=JSONObject().put("schoolDate",date).put("reason",sentReason).apply{if(sentNote.isNotEmpty())put("note",sentNote);if(doc!=null)put("documentId",doc)}
                     try{
                         val response=model.schoolRequest(base,body,"POST",candidate.getString("key"))
                         decodeData(response){it as JSONObject}
-                        persist(JSONObject(current.toString()).put("reason","").apply{remove("inFlight")})
-                        refresh++
+                        persist(JSONObject(current.toString()).put("reason","").put("note","").apply{remove("inFlight")})
+                        attachment=null;refresh++
                     }catch(error:HttpFailure){
                         if(error.status<500)refresh++
                         throw error
@@ -274,6 +296,8 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
                             Column(Modifier.fillMaxWidth().heightIn(min=88.dp).padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 Text(stringResource(outcomes.getValue(row.getString("state"))),style=MaterialTheme.typography.titleMedium)
                                 Text(isolate(row.getString("reason")),style=MaterialTheme.typography.bodyLarge)
+                                if(excuseNote(row).isNotEmpty()){Text(stringResource(R.string.excuse_note),style=MaterialTheme.typography.titleSmall);Text(isolate(excuseNote(row)),style=MaterialTheme.typography.bodyLarge)}
+                                if(ready)row.optJSONObject("document")?.let{ScopedAttachmentDownload(model,language,"attendance",row.getString("id"),child,it,!writePending)}
                                 if(row.getBoolean("withdrawable"))TextButton(enabled=ready&&!writePending,onClick={withdraw=row},
                                     modifier=(if(withdrawReturn==row.getString("id"))Modifier.focusRequester(withdrawOpener) else Modifier).sizeIn(minWidth=48.dp,minHeight=48.dp),
                                     contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp),

@@ -13,7 +13,7 @@ import {useAccountScope} from "@/ui/AccountScope";
 import {useAdminCommand} from "@/api/commands";
 import {dictionary,localizedError} from "@/i18n";
 import {ExistingAdminAccount} from "./ExistingAdminAccount";
-import {DirectStaffForm} from "./DirectStaffForm";
+import {DirectStaffForm,type StaffProvisionReceipt} from "./DirectStaffForm";
 import css from "./StaffWorkspace.module.css";
 
 const list=staffSchema.array();
@@ -54,6 +54,30 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
  const [cursor,setCursor]=useState<string|undefined>(),[reload,setReload]=useState(0);
  const [newRole,setNewRole]=useState<"teacher"|"admin"|"choose"|"existing"|null>(null),[editing,setEditing]=useState(false);
  const [provisionReceipt,setProvisionReceipt]=useState("");
+ const [provisionedTeacher,setProvisionedTeacher]=useState(false);
+ const receiptScope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona]);
+ const [createdStaff,setCreatedStaff]=useState<{scope:string;receipt:StaffProvisionReceipt}>();
+ const [createdProfile,setCreatedProfile]=useState<{scope:string;id:string;person?:StaffProfile;failed?:boolean}>();
+ const [confirmedRetry,retryConfirmed]=useState(0);
+ const currentCreated=createdStaff?.scope===receiptScope?createdStaff.receipt:undefined;
+ const currentProfile=createdProfile?.scope===receiptScope&&createdProfile.id===currentCreated?.staffId?createdProfile:undefined;
+ useEffect(()=>{
+   if(!currentCreated||currentCreated.role!=="teacher")return;
+   const ctrl=new AbortController();const target=currentCreated;
+   setCreatedProfile(undefined);
+   requestApi(`/school/staff/${target.staffId}`,staffSchema,{signal:ctrl.signal}).then(({data})=>{
+      if(ctrl.signal.aborted)return;
+      if(data.id!==target.staffId||data.accountId!==target.accountId||data.role!=="teacher"||data.disabled){
+        setCreatedProfile({scope:receiptScope,id:target.staffId,failed:true});return;
+      }
+      setCreatedProfile({scope:receiptScope,id:target.staffId,person:data});
+   }).catch(()=>{if(!ctrl.signal.aborted)setCreatedProfile({scope:receiptScope,id:target.staffId,failed:true});});
+   return()=>ctrl.abort();
+ },[currentCreated,receiptScope,confirmedRetry]);
+ const confirmedTeacher=currentProfile?.person;
+ const nextAssignmentHref=currentCreated&&confirmedTeacher?`/${locale}/school/more/assignments?${new URLSearchParams({advanced:"1",staff:confirmedTeacher.id,...(currentCreated.classId&&currentCreated.yearId?{class:currentCreated.classId,year:currentCreated.yearId}:{})})}`:undefined;
+ const nextTimetableHref=currentCreated&&confirmedTeacher?`/${locale}/school/more/timetable${currentCreated.classId&&currentCreated.yearId?`?${new URLSearchParams({class:currentCreated.classId,year:currentCreated.yearId})}`:""}`:undefined;
+
  const provisionOpener=useRef<HTMLButtonElement>(null),receiptPending=useRef(false),entryFocus=useRef(false);
  const creatingStaff=newRole==="teacher"||(newRole==="admin"&&canCreateAdmin);
  const grantingAdmin=newRole==="existing"&&canCreateAdmin;
@@ -76,7 +100,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
  const accountOpener=useRef<HTMLElement>(null),discardOpener=useRef<HTMLElement>(null);
  const operationActive=useRef(false),dirtyRef=useRef(false),discardCommitted=useRef(false);
  const detachGuard=useRef<(()=>void)|undefined>(undefined);
- const discardLabel=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+ const discardLabel=locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
  function closeEditor(){dirtyRef.current=false;setEditing(false);setProblem("");setProblemField(undefined);}
  function requestExit(commit:()=>void,origin:HTMLElement|null){
    if(operationActive.current)return;
@@ -150,7 +174,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     if(ctrl.signal.aborted)return;
     if(error instanceof ApiResponseError&&[401,403,404].includes(error.status)){
       confirmed.current=undefined;setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);setReadStatus("forbidden");
-      setPendingAction(undefined);closeEditor();setDiscard(undefined);setNewRole(null);setFeedback("");setProvisionReceipt("");setSafeLink(false);
+      setPendingAction(undefined);closeEditor();setDiscard(undefined);setNewRole(null);setFeedback("");setProvisionReceipt("");setProvisionedTeacher(false);setCreatedStaff(undefined);setCreatedProfile(undefined);setSafeLink(false);
     }else{
       if(error instanceof ApiResponseError&&error.status<500){
         confirmed.current=undefined;setPeople([]);setSelected(null);setCursor(undefined);setHasConfirmed(false);
@@ -236,8 +260,8 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
   <div className={css.heading}>
     <h1 className={css.title}>{t.heading}</h1>
     <div className={css.actions}>
-      <NativeButton className={css.primary} variant="primary" disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;setProvisionReceipt("");setNewRole("teacher");closeEditor();}}>{t.addTeacher}</NativeButton>
-      {canCreateAdmin&&<NativeButton className={css.secondary} disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;entryFocus.current=true;setProvisionReceipt("");setNewRole("choose");closeEditor();}}>{t.addAdmin}</NativeButton>}
+      <NativeButton className={css.primary} variant="primary" disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;setProvisionReceipt("");setProvisionedTeacher(false);setCreatedStaff(undefined);setCreatedProfile(undefined);setNewRole("teacher");closeEditor();}}>{t.addTeacher}</NativeButton>
+      {canCreateAdmin&&<NativeButton className={css.secondary} disabled={busy||editing||newRole!==null} onClick={event=>{provisionOpener.current=event.currentTarget;entryFocus.current=true;setProvisionReceipt("");setProvisionedTeacher(false);setCreatedStaff(undefined);setCreatedProfile(undefined);setNewRole("choose");closeEditor();}}>{t.addAdmin}</NativeButton>}
     </div>
   </div>
   <div className={css.toolbar}>
@@ -259,9 +283,18 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
     receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم منح دور الإدارة":"Admin-Rolle gespeichert");setNewRole(null);setReload(value=>value+1);
   }}/>}
   {creatingStaff&&<DirectStaffForm key={newRole} locale={locale} role={newRole==="admin"?"admin":"teacher"} canCreateAdmin={canCreateAdmin}
-    saved={()=>{receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم إنشاء الحساب":"Konto erstellt");setNewRole(null);setReload(value=>value+1);}}
+    saved={receipt=>{receiptPending.current=true;setProvisionReceipt(locale==="ar"?"تم إنشاء الحساب":"Konto erstellt");setProvisionedTeacher(receipt.role==="teacher");setCreatedStaff({scope:receiptScope,receipt});setNewRole(null);setReload(value=>value+1);}}
     cancel={cancelProvision}/>}
-  {provisionReceipt&&<p id="staff-created-feedback" className={css.success} role="status" tabIndex={-1}>{provisionReceipt}</p>}
+  {provisionReceipt&&(!provisionedTeacher||currentCreated)&&<><p id="staff-created-feedback" className={css.success} role="status" tabIndex={-1}>{provisionReceipt}</p>
+   {provisionedTeacher&&currentCreated&&<section className={css.card} data-staff-provision-receipt={currentCreated.staffId}>
+     <p>{locale==="ar"?"تم إنشاء بيانات الدخول مباشرة، ولم تُرسل دعوة.":"Die Anmeldedaten wurden direkt erstellt. Es wurde keine Einladung gesendet."}</p>
+     {confirmedTeacher?<><h3><bdi>{confirmedTeacher.displayName}</bdi></h3>
+       <p>{locale==="ar"?"أكمل تكليف المدرس والفصول والصلاحيات اللازمة.":"Vervollständige Klassen, Fächer und erforderliche Zugriffsrechte der Lehrkraft."}</p>
+       <div className={css.actions}>
+         <Link className={css.smallButton} href={nextAssignmentHref!}>{t.classLink}</Link>
+         <Link className={css.smallButton} href={nextTimetableHref!}>{locale==="ar"?"فتح الجدول الدراسي":"Wochenplan öffnen"}</Link>
+       </div></>:currentProfile?.failed?<><p role="status">{locale==="ar"?"تعذّر تأكيد ملف المدرس.":"Das Lehrkraftprofil konnte nicht bestätigt werden."}</p><NativeButton onClick={()=>retryConfirmed(n=>n+1)}>{dictionary(locale).retry}</NativeButton></>:<p role="status">{dictionary(locale).pending}</p>}
+   </section>}</>}
   <div className={css.grid} inert={creatingStaff||grantingAdmin||newRole==="choose"||undefined}>
     <section className={css.card}>
       <div className={css.cardHeader}><h2 className={css.cardTitle}>{t.list}</h2></div>
@@ -280,6 +313,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
           <span className={css.personInfo}>
             <bdi className={css.personName}>{person.displayName}</bdi>
             <span className={css.personMeta}>{person.workEmail??person.membership?.email??(person.accountId?"":t.notLinked)}</span>
+            {viewStatus==="ready"&&person.assignmentToday?.state==="missing"&&<span className={css.personMeta}>{locale==="ar"?"لا يوجد تكليف في":"Keine Zuordnung am"} <bdi>{person.assignmentToday.asOf}</bdi></span>}
           </span>
           <span className={css.role}>{roles(person)}{selected===person.id&&<Icon name="check" density="dense"/>}</span>
         </button>
@@ -307,10 +341,11 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
         </form>:<>
           {(chosen.workEmail||chosen.membership?.email)&&<p className={`${css.muted} ${css.workIdentifier}`}><bdi>{chosen.workEmail??chosen.membership?.email}</bdi></p>}
           {chosen.workPhone&&<p className={css.muted}><bdi>{chosen.workPhone}</bdi></p>}
+          {viewStatus==="ready"&&chosen.assignmentToday?.state==="missing"&&!!chosen.accountId&&!chosen.disabled&&<div className={css.actions}><p>{locale==="ar"?"لا يوجد تكليف لهذا المدرس في":"Keine Zuordnung für diese Lehrkraft am"} <bdi>{chosen.assignmentToday.asOf}</bdi></p><Link className={css.smallButton} href={`/${locale}/school/more/assignments?advanced=1&staff=${encodeURIComponent(chosen.id)}`}>{locale==="ar"?"إكمال التكليف":"Zuordnung vervollständigen"}</Link></div>}
           <p className={css.muted}>{t.activeFrom}: <bdi>{chosen.activeFrom}</bdi></p>
           {chosen.activeUntil&&<p className={css.muted}>{t.activeUntil}: <bdi>{chosen.activeUntil}</bdi></p>}
           {(chosen.membership?.status!=="deleted"&&(chosen.membership?.wasAdmin?canCreateAdmin:chosen.role==="teacher"||canCreateAdmin))&&<button type="button" id="staff-open-editor" className={css.secondary} disabled={busy||viewStatus!=="ready"} onClick={()=>{dirtyRef.current=false;setEditing(true);}}>{t.edit}</button>}
-          {chosen.role==="teacher"&&<Link className={css.smallButton} href={`/${locale}/school/more/classes`}>{t.classLink}</Link>}
+          {chosen.role==="teacher"&&chosen.assignmentToday?.state!=="missing"&&<Link className={css.smallButton} href={`/${locale}/school/more/assignments?advanced=1&staff=${encodeURIComponent(chosen.id)}`}>{t.classLink}</Link>}
           {chosen.membership?.canManage&&chosen.membership.status!=="deleted"&&<div className={css.actions}>
             {canCreateAdmin&&chosen.membership.status==="active"&&chosen.membership.wasAdmin&&(()=>{
               const next=chosen.membership.personas.includes("admin")?"adminOff":"adminOn";
@@ -350,7 +385,7 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
         if(!discard)return;
         discardCommitted.current=true;dirtyRef.current=false;detachGuard.current?.();
         setDiscard(undefined);closeEditor();discard.commit();
-      }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
     </NativeActionGroup>
   </NativeOverlay>
  </main>;

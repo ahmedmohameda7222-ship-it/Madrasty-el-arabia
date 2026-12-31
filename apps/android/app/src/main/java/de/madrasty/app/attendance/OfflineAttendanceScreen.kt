@@ -124,6 +124,7 @@ fun OfflineAttendanceScreen(model:IdentityViewModel,session:SchoolSession,close:
     var offlineBrowseOrigin by remember(session.actor){mutableStateOf<OfflineBrowseOrigin?>(null)}
     var offlineBrowseReturn by remember(session.actor){mutableStateOf<OfflineBrowseOrigin?>(null)}
     val offlineOnly=session.offlineOnly
+    val family=session.actor.persona==Persona.Guardian
     fun select(slot:String?){
         selected=slot;checked=null
         if(slot==null){
@@ -227,16 +228,16 @@ fun OfflineAttendanceScreen(model:IdentityViewModel,session:SchoolSession,close:
         val items=records
         val target=items?.find{it.first==selected}
         if(close!=null||target!=null)SchoolButton(stringResource(R.string.back),enabled=!cachedStoragePending,onClick={if(target!=null)exitSelection() else close?.invoke()},modifier=Modifier.focusRequester(backFocus))
-        Text(stringResource(R.string.drafts_on_device),Modifier.focusRequester(headingFocus).focusable().semantics { heading() },style=MaterialTheme.typography.headlineMedium)
+        Text(stringResource(if(family)R.string.excuse_offline_drafts else R.string.drafts_on_device),Modifier.focusRequester(headingFocus).focusable().semantics { heading() },style=MaterialTheme.typography.headlineMedium)
         LaunchedEffect(focusDetail,target?.first){
             if(focusDetail&&target!=null){backFocus.requestFocus();focusDetail=false}
         }
         LaunchedEffect(recordFocus,target?.first,items){
             if(recordFocus!=null&&target==null&&items!=null&&items.none{it.first==recordFocus}){headingFocus.requestFocus();recordFocus=null}
         }
-        if(offlineOnly)SchoolButton(stringResource(R.string.retry),enabled=!cachedStoragePending&&!cachedStorageFailed,onClick=model::reconnectAttendance,variant=SchoolButtonVariant.Primary)
+        if(offlineOnly)SchoolButton(stringResource(if(family)R.string.excuse_reconnect else R.string.retry),enabled=!cachedStoragePending&&!cachedStorageFailed,onClick=model::reconnectAttendance,variant=SchoolButtonVariant.Primary)
         if(items==null)AsyncSurface<Unit>(AsyncState.InitialLoading(SkeletonShape.OfflineRecords)){}
-        if(items!=null&&items.isEmpty())Text(stringResource(R.string.offline_no_roster))
+        if(items!=null&&items.isEmpty())Text(stringResource(if(family)R.string.excuse_offline_empty else R.string.offline_no_roster))
         if(target!=null&&checked!=target.first)AsyncSurface<Unit>(AsyncState.InitialLoading(
             if(target.second.getString("kind")=="sheet")SkeletonShape.OfflineRoster else SkeletonShape.OfflineExcuse)){}
         if(target!=null&&checked==target.first)key(target.first){
@@ -247,7 +248,7 @@ fun OfflineAttendanceScreen(model:IdentityViewModel,session:SchoolSession,close:
             }
         } else if(target==null){
             if(!items.isNullOrEmpty()){
-                Text(stringResource(R.string.offline_copy),style=MaterialTheme.typography.bodyMedium)
+                Text(stringResource(if(family)R.string.excuse_offline_saved else R.string.offline_copy),style=MaterialTheme.typography.bodyMedium)
                 PolishGroup {
                     items?.forEachIndexed {index,(slot,entry)->
                         key(slot){
@@ -361,7 +362,7 @@ internal fun CachedAttendanceEditor(model:IdentityViewModel,slot:String,initial:
             if(saved)durableCachedEntry=value
             if(version==saveVersion&&model.session?.actor==actor){
                 writing=false;failed=!saved;saveFeedback=if(saved){
-                    if(value.getString("kind")=="sheet")R.string.offline_queued else R.string.saved
+                    if(value.getString("kind")=="sheet")R.string.offline_queued else R.string.excuse_offline_saved
                 }else R.string.offline_storage_failed
                 if(saved)changed(value)
                 onStorageStatus?.invoke(false,!saved)
@@ -378,12 +379,12 @@ internal fun CachedAttendanceEditor(model:IdentityViewModel,slot:String,initial:
             Modifier.heightIn(min=21.dp).semantics { liveRegion = LiveRegionMode.Polite },
             style=MaterialTheme.typography.bodyMedium,
             color=if(feedback==R.string.offline_storage_failed)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-        if(failed&&!writing)SchoolButton(stringResource(R.string.retry),enabled=allowed(entry)&&
+        if(failed&&!writing)SchoolButton(stringResource(if(entry.optString("kind")=="excuse")R.string.excuse_retry_save else R.string.retry),enabled=allowed(entry)&&
             (entry.optString("kind")!="sheet"||!initial.optBoolean("readonly",true)),onClick=::retryCachedWrite)
     }
     PolishGroup {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.offline_copy),style=MaterialTheme.typography.titleSmall)
+            Text(stringResource(if(entry.optString("kind")=="excuse")R.string.excuse_offline_detail else R.string.offline_copy),style=MaterialTheme.typography.titleSmall)
             ConfirmedAt(entry.getString("confirmedAt"))
         }
     }
@@ -401,6 +402,10 @@ internal fun CachedAttendanceEditor(model:IdentityViewModel,slot:String,initial:
             },Modifier.fillMaxWidth().heightIn(min=112.dp),label={Text(stringResource(R.string.excuse_reason))},
                 minLines=3,maxLines=5,shape=SchoolInputShape(),textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Content),
                 supportingText={Text(cachedExcuseCount)})
+            OutlinedTextField(entry.optString("note",""),{text->
+                if(allowCachedExcuseEdit(initial,entry,allowed(entry)))change(JSONObject(entry.toString()).put("note",boundedCachedExcuseReason(text)))
+            },Modifier.fillMaxWidth().heightIn(min=112.dp),label={Text(stringResource(R.string.excuse_note_optional))},
+                minLines=3,maxLines=5,shape=SchoolInputShape(),textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Content))
         }else if(!initial.optBoolean("teachingDay"))Text(stringResource(R.string.excuse_closed))
         else Text(stringResource(R.string.read_only))
         writeFeedback()

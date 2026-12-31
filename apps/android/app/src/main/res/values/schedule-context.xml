@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timetable_weekly_context">الحصص الأسبوعية، أوقاتها والفصول</string>
+    <string name="school_calendar_context">أيام الدراسة والإجازات والاستثناءات</string>
+    <string name="schedule_lesson_type">حصة</string>
+    <string name="schedule_event_type">حدث</string>
+    <string name="schedule_class_attendance">افتح حضور الفصل</string>
+</resources>

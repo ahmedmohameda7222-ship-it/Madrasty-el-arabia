@@ -33,6 +33,7 @@ export default async function SignIn({ params, searchParams }: {
       <SignInForm locale={locale} destination={destination} refreshable={refreshable} />
       <div className="public-sign-in-actions">
         <RecoveryLink locale={locale} />
+        <p data-invitation-guidance>{locale==="ar"?"هل هذه أول مرة؟ افتح رابط الدعوة الذي أرسلته المدرسة لإنشاء حسابك.":"Zum ersten Mal hier? Öffnen Sie den Einladungslink Ihrer Schule, um Ihr Konto einzurichten."}</p>
         <OptionalInstallLink locale={locale} />
       </div>
     </main>

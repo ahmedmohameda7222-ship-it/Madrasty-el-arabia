@@ -139,10 +139,12 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
         await page.goto("/de/school/children?child="+ids.ahmed);
         await expect(page.locator(".guardian-child-identity h2")).toBeVisible({timeout:30000});
         const entry=page.locator("#child-action-finance-reports");
-        await expect(entry).toHaveAttribute("href","/de/school/more/finance-reports?returnChild="+ids.ahmed);
+        await expect(entry).toHaveAttribute("href","/de/school/more/finance-reports?returnChild="+ids.ahmed+"&student="+ids.ahmed);
         await entry.click();
-        await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("returnChild")===ids.ahmed&&!url.searchParams.has("student"));
-        await expect(preview.locator("[data-invoice-id]")).toHaveCount(2);
+        await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("returnChild")===ids.ahmed&&url.searchParams.get("student")===ids.ahmed);
+        await expect(preview.locator("[data-invoice-id]")).toHaveCount(1);
+        await expect(preview.locator(`[data-invoice-id="${partial.id}"]`)).toBeVisible();
+        await expect(page.getByText("25,00 €",{exact:true})).toBeVisible();
         const select=async(label:string,option:string)=>{
           await page.getByRole("button",{name:new RegExp("^"+label)}).click();
           const sheet=page.getByRole("dialog",{name:label,exact:true});

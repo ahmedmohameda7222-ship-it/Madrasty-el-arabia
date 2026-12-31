@@ -59,14 +59,17 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     const familyName="Synthetische Testfamilie V3";
     const adultName="QA Erwachsen Bezugsberechtigt";
     await family.getByRole("textbox",{name:"Familienname",exact:true}).fill(familyName);
-    await family.getByRole("button",{name:"Weiter",exact:true}).click();
     const guardian=family.locator('input[name="guardian1Name"]');
     await guardian.fill(adultName);
+    await family.locator('input[name="child1Name"]').fill("QA Child");
+    await family.getByRole("button",{name:"Weiter",exact:true}).click();
     await selectArabic(page);
-    await expect(guardian).toHaveValue(adultName);
+    await expect(family.locator(".family-review-card")).toContainText(adultName);
     await expect(family.locator(".family-step-track li[aria-current=step] span")).toHaveText("2");
     await family.getByRole("button",{name:"السابق",exact:true}).click();
     await expect(family.getByRole("textbox",{name:"اسم الأسرة",exact:true})).toHaveValue(familyName);
+    await expect(guardian).toHaveValue(adultName);
+    await expect(family.locator('input[name="child1Name"]')).toHaveValue("QA Child");
     await checkTaskLanguageLayout(page);
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/admissions-draft-language-"+adapter+".png",animations:"disabled"});
@@ -103,7 +106,7 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     const canGuardHistory=browserName!=="webkit"&&await imports.evaluate(()=>
       typeof (window as Window&{navigation?:{traverseTo?:unknown}}).navigation?.traverseTo==="function");
     const back=imports.locator(".family-import .family-back");
-    const leave=imports.getByRole("dialog",{name:"تجاهل التعديلات غير المحفوظة؟",exact:true});
+    const leave=imports.getByRole("dialog",{name:"تجاهل التغييرات غير المحفوظة؟",exact:true});
     const importTaskUrl=imports.url();
     const requestLeave=async()=>{
       await back.focus();
@@ -121,7 +124,7 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     expect(await file.evaluate(el=>Array.from((el as HTMLInputElement).files??[]).map(f=>[f.name,f.size]))).toEqual([[filename,data.length]]);
     expect(writes).toBe(0);
     await requestLeave();
-    await leave.getByRole("button",{name:"تجاهل التعديلات",exact:true}).click();
+    await leave.getByRole("button",{name:"تجاهل التغييرات",exact:true}).click();
     await expect(leave).toBeHidden();
     await expect(imports).toHaveURL(/\/school\/students$/);
     await expect(imports.locator(".school-shell")).toHaveAttribute("data-persona","admin");

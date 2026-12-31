@@ -3,7 +3,7 @@ import {schoolDateSchema} from "../http";
 
 const id=z.uuid(),day=schoolDateSchema;
 const subject=z.object({subjectAr:z.string(),subjectDe:z.string()});
-const pupil=z.object({studentId:id,name:z.string(),number:z.string()});
+const pupil=z.object({studentId:id,name:z.string(),number:z.string(),officialNumber:z.string().max(80).nullable().optional()});
 const publishedMark=z.object({studentId:id,studentName:z.string(),score:z.number().nullable(),
   maxScore:z.number(),feedback:z.string().nullable()});
 const attendanceStatus=z.enum(["present","late","absent_unexcused","absent_excused"]).nullable();

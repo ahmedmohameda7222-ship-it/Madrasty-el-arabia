@@ -18,6 +18,8 @@ import { dictionary, localizedError } from "@/i18n";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import {Icon} from "@/ui/Icon";
 import { ClassTeachersPanel } from "./ClassTeachersPanel";
+import {useAccountScope} from "@/ui/AccountScope";
+import {countTransferSeats,transferSeatPageLimit,type TransferSeats} from "./transfer-seats";
 
 const labels = {
   ar: {
@@ -108,6 +110,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
   const text = labels[locale],router=useRouter(),browse=useClassBrowse();
   const [initialBrowse]=useState<ClassBrowseAnchor|undefined>(()=>browse?.peek());
   const resumeBrowse=useRef(initialBrowse);
+  const manualYearSelection=useRef(false);
   const [years, setYears] = useState<SchoolYear[]>();
   const params = useSearchParams();
   const yearId = routeId.safeParse(params.get("year")).data ?? "";
@@ -129,7 +132,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
   const rolloverExitState=useRef<(()=>"clean"|"dirty"|"pending")|null>(null);
   const rolloverTrigger=useRef<HTMLButtonElement|null>(null);
   const [confirmRolloverClose,setConfirmRolloverClose]=useState(false);
-  const rolloverCloseTitle=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const rolloverCloseTitle=locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   const [classDirty,setClassDirty]=useState(false);
   const [classBusy,setClassBusy]=useState(false);
   const [classExit,setClassExit]=useState<{commit:()=>void;leave:boolean}>();
@@ -200,6 +203,11 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
       }).finally(()=>{if(!request.signal.aborted)setClassReading(false);});
     return () => request.abort();
   }, [yearId, reload,!!years?.some(row=>row.id===yearId)]);
+  useEffect(()=>{
+    if(!student||yearId||params.has("year")||yearReading||failure||manualYearSelection.current||inspectExit()!=="clean")return;
+    const activeYears=years?.filter(row=>row.state==="active");
+    if(activeYears?.length===1)choose(activeYears[0].id,classId);
+  },[student,yearId,yearReading,failure,years,classId,params]);
   const [editingClass,setEditingClass]=useState<string>();
   const [classReceipt,setClassReceipt]=useState<string>();
   const year = years?.find((row) => row.id === yearId);
@@ -215,7 +223,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
     <section className="auth-card class-year-panel enrollment-surface">
       <label className="auth-form">{text.year}<select id="classes-year" value={year?.id??""} disabled={pending} onChange={(event) => {
         const next=event.currentTarget.value;
-        guardClassChange(()=>{browse?.forget();resumeBrowse.current=undefined;setRosterRestoring(false);setClassReceipt(undefined);setEditingClass(undefined);choose(next);setClasses(undefined);showRollover(false);},event.currentTarget);
+        guardClassChange(()=>{manualYearSelection.current=true;browse?.forget();resumeBrowse.current=undefined;setRosterRestoring(false);setClassReceipt(undefined);setEditingClass(undefined);choose(next);setClasses(undefined);showRollover(false);},event.currentTarget);
       }}>
         <option value="">{text.choose}</option>{years.map((row) => <option value={row.id} key={row.id}>{period(row)}</option>)}
       </select></label>
@@ -281,7 +289,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
           if(rolloverExitState.current?.()==="pending")return;
           setConfirmRolloverClose(false);
           showRollover(false);
-        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+        }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
   </>;
@@ -292,7 +300,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
       {content?<AsyncSurface locale={locale} state={(yearReading||classReading)&&!problem?{kind:"refreshing",content}:{kind:"ready",content}}/>:!problem&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>}
     </>}
     <NativeOverlay open={!!classExit&&!problem} trigger={classExitOrigin} restoreFallback onDismiss={()=>setClassExit(undefined)}
-      className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
+      className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
       <h2>{rolloverCloseTitle}</h2><p>{locale==="ar"?"لم تُحفَظ التعديلات بعد.":"Die Änderungen sind noch nicht gespeichert."}</p>
       <NativeActionGroup>
         <NativeButton autoFocus onClick={()=>setClassExit(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
@@ -301,7 +309,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
           if(!exit||inspectExit()==="pending")return;
           if(exit.leave){detachExitGuard.current?.();browse?.forget();}
           setClassExit(undefined);setClassDirty(false);exit.commit();
-        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+        }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
   </>;
@@ -341,6 +349,32 @@ function ClassForm({ locale, initial, yearId, saved, onDraftChange, onPendingCha
   </form>;
 }
 
+// Read only the chosen class and date; a role/date/class switch hides the old
+// result immediately. The authoritative transfer command remains unchanged.
+function TransferSeatAvailability({locale,target,date,source}:{locale:Locale;target:SchoolClass;date:string;source:Enrollment}){
+  const actor=useAccountScope(),ar=locale==="ar";
+  const [attempt,retry]=useState(0);
+  const scope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,source.id,target.id,target.yearId,date,attempt]);
+  const [read,setRead]=useState<{scope:string;seats?:TransferSeats;failed?:boolean}>();
+  const current=read?.scope===scope?read:undefined;
+  useEffect(()=>{
+    if(actor.persona!=="admin")return;
+    const controller=new AbortController();
+    void countTransferSeats({classId:target.id,yearId:target.yearId,date},async cursor=>{
+      const result=await requestApi(`/school/classes/${target.id}/roster?date=${encodeURIComponent(date)}&limit=${transferSeatPageLimit}${cursor?"&cursor="+encodeURIComponent(cursor):""}`,rosterSchema,{signal:controller.signal,headers:{"X-School-Persona":actor.persona}});
+      return {data:result.data,nextCursor:result.meta?.nextCursor};
+    },controller.signal).then(seats=>{if(!controller.signal.aborted)setRead({scope,seats});}).catch(()=>{if(!controller.signal.aborted)setRead({scope,failed:true});});
+    return()=>controller.abort();
+  },[scope]);
+  if(actor.persona!=="admin")return null;
+  const seats=current?.seats;
+  return <section aria-label={ar?"المقاعد في التاريخ المحدد":"Plätze am gewählten Datum"} data-transfer-seat-state={current?.failed?"unknown":seats?"ready":"loading"}>
+    <p role="status">{!current?ar?"جارٍ التحقق من المقاعد…":"Plätze werden geprüft…":current.failed?ar?"تعذّر تأكيد عدد المقاعد.":"Platzanzahl nicht bestätigt.":seats?.capacity===null?ar?"لا يوجد حد سعة محدد للفصل.":"Für diese Klasse ist keine Kapazität festgelegt.":<>{ar?"المقاعد المتاحة في":"Freie Plätze am"} <bdi>{date}</bdi>: <bdi>{seats?.available}</bdi> {ar?"من":"von"} <bdi>{seats?.capacity}</bdi>.</>}</p>
+    {current?.failed&&<NativeButton type="button" onClick={()=>retry(n=>n+1)}>{dictionary(locale).retry}</NativeButton>}
+    {seats&&<p>{ar?"هذه قراءة للتاريخ المحدد فقط. يُتحقق من السعة طوال فترة النقل عند الحفظ.":"Diese Angabe gilt nur für das gewählte Datum. Beim Speichern wird die Kapazität für den gesamten Zeitraum geprüft."}</p>}
+  </section>;
+}
+
 type RosterMove={record:Enrollment;action:"transfer"|"withdraw"};
 
 function Roster({ locale, schoolClass, classes, editable, student,exitState,onExitStatus,resumeRoster,onRestoring,onBrowse }: {
@@ -363,7 +397,9 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
   const [students, setStudents] = useState<z.infer<typeof studentsSchema>>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [move,setMove]=useState<RosterMove>();
+  const [moveReview,setMoveReview]=useState<{target:string;date:string;reason:string}>({target:"",date:"",reason:""});
   const [moveExit,setMoveExit]=useState<{next:RosterMove|undefined}>();
+  useEffect(()=>setMoveReview({target:"",date:"",reason:""}),[move?.record.id,move?.action]);
   const moveForm=useRef<HTMLFormElement>(null);
   const placementForm=useRef<HTMLFormElement>(null);
   const [moveDirty,setMoveDirty]=useState(false);
@@ -375,7 +411,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
   const historyHeading=useRef<HTMLHeadingElement>(null);
   const moveExitOrigin=useRef<HTMLButtonElement|null>(null);
   const moveExitAccepted=useRef(false);
-  const discardMovePrompt=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const discardMovePrompt=locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   const [history, setHistory] = useState<Enrollment[]>([]);
   const action = useAction(locale), command = useAdminCommand();
   const [studentError,setStudentError] = useState<unknown>();
@@ -472,8 +508,8 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
       <p><bdi>{roster.date}</bdi>{!roster.teachingDay && <> · {text.closed}</>}</p>
       {roster.rows.length === 0 && <p>{dictionary(locale).empty}</p>}
       <ul className="group-list">
-        {roster.rows.map(({ displayName, studentNumber, enrollment }) => <li className="class-roster-row" key={enrollment.id}>
-          <div className="class-roster-identity"><strong><bdi>{displayName}</bdi></strong><bdi dir="ltr">{studentNumber}</bdi></div>
+        {roster.rows.map(({ displayName, studentNumber, officialNumber, enrollment }) => <li className="class-roster-row" key={enrollment.id}>
+          <div className="class-roster-identity"><strong><bdi>{displayName}</bdi></strong><bdi dir="ltr">{officialNumber??studentNumber}</bdi></div>
           <div className="class-roster-actions"><NativeButton id={`classes-history-${enrollment.id}`} disabled={action.pending} busy={action.operation==="history:"+enrollment.id} busyLabel={dictionary(locale).pending} onClick={() => void action.run(async () => {
             setHistory((await requestApi(`/school/students/${enrollment.studentId}/enrollments`, historySchema)).data);setHistoryStudent(enrollment.studentId);
             requestAnimationFrame(()=>historyHeading.current?.focus({preventScroll:true}));
@@ -494,7 +530,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
         {row.voided && <> · {text.voided}</>}{row.endingReason && <> · <bdi>{row.endingReason}</bdi></>}
       </li>)}
     </ul></>}
-    {move && <form key={move.record.id + move.action} ref={moveForm} className="auth-form" onChange={event=>{const values=new FormData(event.currentTarget);setMoveDirty(["date","class","reason"].some(field=>!!values.get(field)));if((event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement)&&event.target.validity.valid&&event.target.name===invalid)setInvalid(undefined);}} onInvalid={event=>{if(event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement){const name=event.target.name;setInvalid(previous=>previous??name);}}} onSubmit={(event) => runSubmit(event, {operation:"move"}, async (form) => {
+    {move && <form key={move.record.id + move.action} ref={moveForm} className="auth-form" onChange={event=>{const values=new FormData(event.currentTarget);setMoveDirty(["date","class","reason"].some(field=>!!values.get(field)));setMoveReview({target:String(values.get("class")??""),date:String(values.get("date")??""),reason:String(values.get("reason")??"")});if((event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement)&&event.target.validity.valid&&event.target.name===invalid)setInvalid(undefined);}} onInvalid={event=>{if(event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement){const name=event.target.name;setInvalid(previous=>previous??name);}}} onSubmit={(event) => runSubmit(event, {operation:"move"}, async (form) => {
       await command(`/school/enrollments/${move.record.id}/${move.action}`, "POST", {
         effectiveDate: form.get("date"), reason: form.get("reason"), revision: move.record.revision,
         ...(move.action === "transfer" && { toClassId: form.get("class") }),
@@ -504,12 +540,16 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
     })}>
       <ActiveTask/>
       <h3>{move.action === "transfer" ? text.move : text.withdraw}</h3>
+      <p><strong><bdi>{roster?.rows.find(row=>row.enrollment.id===move.record.id)?.displayName}</bdi></strong> · <bdi>{name(schoolClass,locale)}</bdi></p>
       <label>{text.from}<input id="classes-move-from" name="date" type="date" dir="ltr" aria-invalid={invalid==="date"||undefined} aria-describedby={invalid==="date"?"classes-move-date-error":undefined} required disabled={action.pending} /><ClassFieldError locale={locale} id="classes-move-date-error" show={invalid==="date"}/></label>
       {move.action === "transfer" && <label>{text.destination}<select id="classes-move-target" name="class" aria-invalid={invalid==="class"||undefined} aria-describedby={invalid==="class"?"classes-move-class-error":undefined} required disabled={action.pending}>
         <option value="">{text.destination}</option>{classes.filter((value) => value.id !== schoolClass.id).map((value) =>
-          <option value={value.id} key={value.id}>{name(value, locale)}</option>)}
+          <option value={value.id} key={value.id}>{name(value, locale)}{value.capacity!==null?` · ${text.capacity}: ${value.capacity}`:""}</option>)}
       </select><ClassFieldError locale={locale} id="classes-move-class-error" show={invalid==="class"}/></label>}
       <label>{text.reason}<input id="classes-move-reason" name="reason" dir="auto" aria-invalid={invalid==="reason"||undefined} aria-describedby={invalid==="reason"?"classes-move-reason-error":undefined} required maxLength={400} disabled={action.pending} /><ClassFieldError locale={locale} id="classes-move-reason-error" show={invalid==="reason"}/></label>
+      {move.action==="transfer"&&moveReview.date>=move.record.effectiveFrom&&moveReview.date<move.record.effectiveUntil&&/^\d{4}-\d{2}-\d{2}$/.test(moveReview.date)&&classes.find(item=>item.id===moveReview.target)&&
+        <TransferSeatAvailability key={move.record.id} locale={locale} target={classes.find(item=>item.id===moveReview.target)!} date={moveReview.date} source={move.record}/>}
+      {move.action==="transfer"&&moveReview.target&&moveReview.date&&moveReview.reason.trim()&&<p role="status">{locale==="ar"?"راجع النقل قبل الحفظ:":"Wechsel vor dem Speichern prüfen:"} <bdi>{name(schoolClass,locale)}</bdi> → <bdi>{classes.find(item=>item.id===moveReview.target)?.code}</bdi> · <bdi>{moveReview.date}</bdi></p>}
       <NativeActionGroup><NativeButton type="submit" variant="primary" busy={action.operation==="move"} disabled={action.pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
       <NativeButton disabled={action.pending} onClick={event=>requestMove(undefined,event.currentTarget)}>{dictionary(locale).close}</NativeButton></NativeActionGroup>
     </form>}
@@ -523,7 +563,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
           moveExitAccepted.current=true;if(moveExit.next)moveOpener.current=moveExitOrigin.current;
           setMove(moveExit.next);setMoveDirty(false);
           setMoveExit(undefined);
-        }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+        }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
     {editable && <>
@@ -539,7 +579,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
       {action.operation==="search"&&committedSearch===undefined&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>}
       {committedSearch!==undefined&&students.every(row=>row.state!=="active")&&<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!committedSearch}}/>}
       {students.filter((row) => row.state === "active").map((row) => <NativeChoiceRow className="access-check" key={row.id} disabled={action.pending} checked={picked.includes(row.id)} onChange={(event) => setPicked(event.target.checked ? [...picked, row.id] : picked.filter((id) => id !== row.id))}>
-        <bdi>{row.displayName}</bdi> · <bdi dir="ltr">{row.studentNumber}</bdi>
+        <bdi>{row.displayName}</bdi> · <bdi dir="ltr">{row.officialNumber??row.studentNumber}</bdi>
       </NativeChoiceRow>)}
       <form ref={placementForm} className="auth-form" onInvalid={()=>setPlacementInvalid(true)} onSubmit={(event) => runSubmit(event, {operation:"placement"}, async (form) => {
         await command(`/school/classes/${schoolClass.id}/enrollments`, "POST", {
@@ -647,9 +687,9 @@ function Rollover({ locale, source, years, classes, confirmable, exitState, onEx
       </>}
     </div>
     <Feedback action={action} locale={locale} />
-    <NativeOverlay open={!!targetExit} trigger={targetOrigin} restoreFallback onDismiss={()=>setTargetExit(undefined)} className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
-      <h2>{locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}</h2>
-      <NativeActionGroup><NativeButton autoFocus onClick={()=>setTargetExit(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton><NativeButton variant="destructive" disabled={action.pending} onClick={()=>{if(!targetExit||action.pending)return;chooseTarget(targetExit.next);setTargetExit(undefined);}}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton></NativeActionGroup>
+    <NativeOverlay open={!!targetExit} trigger={targetOrigin} restoreFallback onDismiss={()=>setTargetExit(undefined)} className="scope-sheet auth-form" aria-label={locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}>
+      <h2>{locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?"}</h2>
+      <NativeActionGroup><NativeButton autoFocus onClick={()=>setTargetExit(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton><NativeButton variant="destructive" disabled={action.pending} onClick={()=>{if(!targetExit||action.pending)return;chooseTarget(targetExit.next);setTargetExit(undefined);}}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton></NativeActionGroup>
     </NativeOverlay>
   </section>;
 }

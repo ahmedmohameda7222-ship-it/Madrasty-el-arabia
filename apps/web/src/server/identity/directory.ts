@@ -1,5 +1,5 @@
 import "server-only";
-import { directoryEntrySchema, directoryTargetSchema, type DirectoryTarget, type directoryQuerySchema } from "@madrasty/contracts";
+import { directoryEntrySchema, type directoryQuerySchema } from "@madrasty/contracts";
 import type { z } from "zod";
 import { withActor, type ActorContext, type Transaction } from "@/server/db/scoped";
 import { ApiError } from "@/server/http";
@@ -39,14 +39,4 @@ export function readDirectoryEntry(actor: ActorContext, id: string) {
     if (!row) throw new ApiError("not_found");
     return directoryEntrySchema.parse(row);
   });
-}
-
-export async function resolveDirectoryTarget(tx: Transaction, descriptor: DirectoryTarget) {
-  const target = directoryTargetSchema.parse(descriptor);
-  const [result] = await tx<{ accountId: string | null; persona: "guardian" | "teacher" | "admin" | null }[]>`
-    select account_id as "accountId", target_persona as persona from app.directory_contacts_filtered(${target.id},null,null)
-    where (account_id is null) = ${target.kind === "office"}
-  `;
-  if (!result) throw new ApiError("not_found");
-  return result;
 }

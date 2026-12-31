@@ -38,10 +38,12 @@ export function ParentFinanceTabs({locale,section,student,period}:{locale:Locale
 }
 
 export function CashBrowseTabs({locale,cash}:{locale:Locale;cash:boolean}){
-  const mode=useScreenMode(),root=`/${locale}/school/more/receipts`,ar=locale==="ar";
+  const mode=useScreenMode(),root=`/${locale}/school/more/receipts`,ar=locale==="ar",params=useSearchParams();
+  const month=billingMonth.safeParse(params.get("month")).data;
+  const cashMonthSuffix=month?"&month="+month:"";
   if(mode!=="browse"&&mode!=="root")return null;
   return <nav className={css.tabs} aria-label={ar?"الخزنة والبنك":"Kasse & Bank"}>
-    <Link className="plain-button" aria-current={!cash?"page":undefined} href={root}>{ar?"سجل المدفوعات":"Zahlungsverlauf"}</Link>
-    <Link className="plain-button" aria-current={cash?"page":undefined} href={root+"?view=cashbook"}>{ar?"الخزنة":"Kasse"}</Link>
+    <Link className="plain-button" aria-current={!cash?"page":undefined} href={root+(month?"?month="+month:"")}>{ar?"سجل المدفوعات":"Zahlungsverlauf"}</Link>
+    <Link className="plain-button" aria-current={cash?"page":undefined} href={root+"?view=cashbook"+cashMonthSuffix}>{ar?"الخزنة":"Kasse"}</Link>
   </nav>;
 }

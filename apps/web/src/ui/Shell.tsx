@@ -1,5 +1,7 @@
 "use client";
 
+import { guardianHomeReturn,teacherLessonHomeReturn } from "@/features/school/guardian-home-return";
+
 import {compactPillStep,nativeMotionVars,titleCollapseProgress} from "./NativeMotion";
 import {NativeOverlay} from "./NativeOverlays";
 import {trackChatViewport} from "./chat-viewport";
@@ -409,6 +411,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const guardian=actor.persona==="guardian";
   const parentFinance=guardian&&[root+"/more/invoices",root+"/more/finance-reports"].includes(pathname);
   const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
+  const parentReceiptDetail=guardian&&pathname===root+"/more/receipts"&&childScope.safeParse(routeParams.get("receipt")).success;
   const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{routeParams.get("returnFinanceOverview")==="1"?(locale==="ar"?"نظرة عامة":"Übersicht"):(locale==="ar"?"الفواتير":"Rechnungen")}</SchoolLink>:null;
   const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`||pathname===`${root}/more/classes`;
   const taskLanguage=preserveDraftLanguage&&screenMode==="task";
@@ -532,6 +535,8 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const profileBack=<SchoolLink className="plain-button more-back-link" href={onNotifications?noticeBackHref:returnTo} replace><Icon name="back"/>{noticeDetail?(locale==="ar"?"العودة إلى الإشعارات":"Zurück zu den Benachrichtigungen"):text.back}</SchoolLink>;
   const childPath = pathname.startsWith(`${root}/children/`) ? pathname.slice(`${root}/children/`.length).split("/")[0] : undefined;
   const returnChild = actor.persona === "guardian" ? childScope.safeParse(routeParams.get("returnChild")).data ?? childScope.safeParse(childPath).data : undefined;
+  const homeReturnHref=guardianHomeReturn(locale,pathname,actor.persona,routeParams)??teacherLessonHomeReturn(locale,pathname,actor.persona,routeParams);
+  const homeBack=homeReturnHref?<SchoolLink className="plain-button more-back-link" href={homeReturnHref} replace><Icon name="back"/>{locale==="ar"?"العودة إلى الصفحة الرئيسية":"Zurück zu Start"}</SchoolLink>:null;
   const year = childScope.safeParse(routeParams.get("year")).data;
   const classId = childScope.safeParse(routeParams.get("class")).data;
   const returnClass = actor.persona === "admin" && routeParams.get("returnToClass")==="1" && year && classId
@@ -568,7 +573,9 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const evaluationOwnsBack=pathname===`${root}/more/evaluations`&&academicBackClaim?.kind==="evaluations"&&academicBackClaim.partition===partition;
   const gradingOwnsBack=pathname===`${root}/more/grading`&&academicBackClaim?.kind==="grading"&&academicBackClaim.partition===partition;
   const localAcademicOwnsBack=assessedDetailOwnsBack||curriculumOwnsBack||homeworkOwnsBack||examOwnsBack||evaluationOwnsBack||gradingOwnsBack;
-  const showBack = !reportLocalBack && !localAcademicOwnsBack && !timetableWeekOwnsBack && !monitorClassOwnsBack && !monitorPupilOwnsBack && !staffHistoryOwnsBack && !newsAuthorOwnsBack && !stopTaskOwnsBack && !stopDetailOwnsBack && !stopReviewDetailOwnsBack && !newsDetailOwnsBack && pathname!==root+"/more/record-payment" && !(pathname===root+"/more/grading" && screenMode==="task") && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
+  // ReceiptDetails owns its exact invoice/overview return; the generic child
+  // Back must not compete with it or jump past the document caller.
+  const showBack = !reportLocalBack && !parentReceiptDetail && !localAcademicOwnsBack && !timetableWeekOwnsBack && !monitorClassOwnsBack && !monitorPupilOwnsBack && !staffHistoryOwnsBack && !newsAuthorOwnsBack && !stopTaskOwnsBack && !stopDetailOwnsBack && !stopReviewDetailOwnsBack && !newsDetailOwnsBack && pathname!==root+"/more/record-payment" && !(pathname===root+"/more/grading" && screenMode==="task") && (onProfile || showMoreBack || Boolean(returnChild && (pathname.startsWith(`${root}/children/`) || pathname===`${root}/calendar`)));
   const compactBack = pathname !== `/${locale}/directory` && (showBack||localAcademicOwnsBack);
   const academicBack=localAcademicOwnsBack&&academicBackClaim?<button type="button" className="plain-button more-back-link" data-academic-back={academicBackClaim.kind}
     onClick={event=>academicBackClaim.back(event.currentTarget)}><Icon name="back"/>{text.back}</button>:null;
@@ -887,7 +894,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       }}>{roleName(role)}</button>)}
     </NativeOverlay>
   );
-  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} accountTrigger={accountTrigger} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={academicBack??(compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined)}>
+  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} accountTrigger={accountTrigger} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={academicBack??(compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack??homeBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined)}>
     {showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}
     {taskLanguage&&draftLanguageAction}
   </SchoolHeader>;
@@ -967,7 +974,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
           {canPullRefresh && <PullRefreshIndicator locale={locale} offset={refreshOffset} refreshing={refreshing}/>}
           {switchError && <p role="alert">{locale === "ar" ? "تعذر تغيير الواجهة. حاول مرة أخرى." : "Die Ansicht konnte nicht gewechselt werden. Bitte erneut versuchen."}</p>}
           {academicBack&&<div className="shell-context-back">{academicBack}</div>}
-          {showBack && (onProfile||onPreferences||noticeBack||invoiceBack||attendanceBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
+          {showBack && (onProfile||onPreferences||noticeBack||invoiceBack||attendanceBack||homeBack?<div className={compactBack?"shell-context-back":undefined}>{(onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack??homeBack}</div>:<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} className={compactBack ? "shell-context-back" : undefined} />)}
           {scopePicker && <div className="shell-scope-row">{scopePicker}</div>}
           {selectedScope && <p className="scope-label"><bdi>{selectedScope.label}</bdi>{selectedScope.detail && <> · <bdi>{selectedScope.detail}</bdi></>}</p>}
           {!taskLanguage&&draftLanguageAction}

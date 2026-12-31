@@ -95,7 +95,6 @@ import de.madrasty.app.ui.isolate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.collect
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -116,7 +115,7 @@ internal enum class PublicationSection(val endpoint:String,val heading:Int,val n
     Events("/events",R.string.school_events,R.string.publish_new_event),
 }
 private data class PublishingClass(val id:String,val name:String,val canWrite:Boolean)
-private data class PublishingCalendar(val date:LocalDate,val timezone:String,val schoolWide:Boolean,val classes:List<PublishingClass>){
+private data class PublishingCalendar(val date:LocalDate,val timezone:String,val schoolWide:Boolean,val classes:List<PublishingClass>,val notificationCounts:Map<String,Int> = emptyMap()){
     val canCompose get()=schoolWide||classes.any{it.canWrite}
 }
 internal typealias PublicationCreateExternalExit=(proceed:()->Unit,cancel:()->Unit)->Unit
@@ -177,7 +176,13 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
                 val record=choices.getJSONObject(i)
                 PublishingClass(record.getString("id"),isolate(record.getString("code"))+" · "+
                     isolate(record.getString(if(language=="de")"nameDe" else "nameAr")),record.getBoolean("canWrite"))
-            })
+            },data.optJSONObject("notificationPreview")?.optJSONArray("counts")?.let{counts->
+                (0 until counts.length()).mapNotNull{index->
+                    val row=counts.optJSONObject(index)?:return@mapNotNull null
+                    val count=row.optInt("eligibleCount",-1)
+                    if(count<0||!row.has("classId"))null else (if(row.isNull("classId"))"school" else row.getString("classId")) to count
+                }.toMap()
+            }?:emptyMap())
     }}
     var lastCreateOptions by remember(readPartition,language,publicationTask){mutableStateOf<Pair<Int,PublishingCalendar>?>(null)}
     var lastCreateConfirmedAt by remember(readPartition,language,publicationTask){mutableStateOf<String?>(null)}
@@ -360,6 +365,7 @@ private fun NativePublicationDetail(model:IdentityViewModel,section:PublicationS
         }else{
             val editAllowed=confirmed&&entry.getBoolean("canEdit")
             NativePublicationDetailCard(section,entry,language,Modifier.focusRequester(detailTitleFocus).focusable())
+            if(confirmed&&entry.optJSONObject("document")!=null)PublicationDocumentControl(model,section.endpoint,entry,language)
             if(editAllowed)TextButton(onClick={restoreEditFocus=true;onEdit()},modifier=Modifier.focusRequester(editFocus).heightIn(min=48.dp)){
                 Text(stringResource(R.string.publish_edit))
             }
@@ -522,7 +528,7 @@ private fun PublicationFeed(
                             LaunchedEffect(filter.returnEvent,windowFocused,calendarLayoutSettled){
                                 if(filter.returnEvent==itemId&&windowFocused&&calendarLayoutSettled){withFrameNanos{};if(itemFocus.requestFocus())clearReturn()}
                             }
-                            de.madrasty.app.ui.PolishRow(title=isolate(content.getString("title")),subtitle=listOf(audienceLabel,range.takeIf{it.isNotBlank()}?.let(::isolate),time.takeIf{it.isNotBlank()}?.let(::isolate)).filterNotNull().filter{it.isNotBlank()}.joinToString(" · "),
+                            de.madrasty.app.ui.PolishRow(title=isolate(content.getString("title")),subtitle=listOf(stringResource(R.string.schedule_event_type),audienceLabel,range.takeIf{it.isNotBlank()}?.let(::isolate),time.takeIf{it.isNotBlank()}?.let(::isolate)).filterNotNull().filter{it.isNotBlank()}.joinToString(" · "),
                                 modifier=Modifier.focusRequester(itemFocus),onClick={onEventReturn(itemId);open(itemId)})
                             HorizontalDivider()
                         }
@@ -909,6 +915,7 @@ private fun PublicationEditor(
     var preview by remember{mutableStateOf<JSONObject?>(null)}
     var saved by remember{mutableStateOf(record)}
     var reviewedSaved by remember{mutableStateOf(false)}
+    var attachmentPending by remember{mutableStateOf(false)}
     var request by remember{mutableStateOf<SavedCommand?>(null)}
     var status by remember{mutableStateOf<Int?>(null)}
     var alert by remember{mutableStateOf<Int?>(null)}
@@ -957,6 +964,7 @@ private fun PublicationEditor(
     }
     val requestExit=rememberUpdatedState<()->Unit>({
         if(busy)Unit
+        else if(attachmentPending)showDiscard()
         else when(exitGuard.request(snapshot(),busy)){
             PublicationExit.Stay->Unit
             PublicationExit.ConfirmDiscard->showDiscard()
@@ -967,7 +975,7 @@ private fun PublicationEditor(
     // Deregister when this editor leaves composition, never retain a stale draft.
     val externalHandler=rememberUpdatedState<PublicationCreateExternalExit>({proceed,cancel->
         if(confirmation)confirmation=false
-        when(exitGuard.request(snapshot(),busy)){
+        when(if(attachmentPending&&!busy)PublicationExit.ConfirmDiscard else exitGuard.request(snapshot(),busy)){
             PublicationExit.Stay->cancel()
             PublicationExit.ConfirmDiscard->{
                 externalCreateExit?.cancel?.invoke()
@@ -1061,7 +1069,7 @@ private fun PublicationEditor(
         if(busy||!taskAuthority)return
         if((newEvent||newNews)&&(!createOptionsCurrent||!newAudienceAllowed))return
         if(publicationEdit&&!publicationEditWritable)return
-        if((publicationEdit||newNews)&&action=="publish"&&!reviewedSaved)return
+        if(action=="publish"&&(!reviewedSaved||attachmentPending))return
         if((action=="save"||action=="publish")&&(!newAudienceAllowed||draftReviewSnapshot!=snapshot()))return
         val current=saved
         if(action=="withdraw"&&(current?.optString("state")!="published"||!newAudienceAllowed))return
@@ -1143,6 +1151,13 @@ private fun PublicationEditor(
         if(classKey=="school")Text(stringResource(R.string.publish_whole_school))
         else Text(options.firstOrNull{it.id==classKey}?.name?:isolate(record?.string(if(language=="de")"classDe" else "classAr").orEmpty()))
         value.optJSONObject("timing")?.let{EventTimingLine(it,calendar.timezone,language)}
+        Text(stringResource(R.string.publish_preview_channel))
+        Text(stringResource(if(saved?.optString("state")=="published")R.string.publish_preview_update_now else R.string.publish_preview_publish_now))
+        val eligible=calendar.notificationCounts[classKey]
+        val countLabel=eligible?.let{java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(it)}
+            ?:stringResource(R.string.publish_preview_count_unavailable)
+        Text(stringResource(R.string.publish_preview_eligible_count)+" "+isolate(countLabel)+". "+stringResource(R.string.publish_preview_not_delivered))
+
         val versions=value.getJSONObject("copy")
         for(loc in listOf("ar","de"))versions.optJSONObject(loc)?.let{copy->
             val dir=if(loc=="ar")TextDirection.ContentOrRtl else TextDirection.ContentOrLtr
@@ -1150,11 +1165,15 @@ private fun PublicationEditor(
             Text(isolate(copy.getString("title")),style=MaterialTheme.typography.titleMedium.copy(textDirection=dir))
             Text(isolate(copy.getString("body")),style=MaterialTheme.typography.bodyLarge.copy(textDirection=dir))
         }
+        saved?.let{entry->
+            PublicationDocumentControl(model,section.endpoint,entry,language,editable=reviewedSaved&&taskAuthority&&newAudienceAllowed&&entry.optString("state")=="draft",disabled=busy,
+                onBusy={busy=it},onPending={attachmentPending=it},onUpdated={updated->saved=updated;reviewedSaved=true;status=R.string.saved})
+        }?:Text(if(language=="de")"Ein optionaler Anhang kann nach dem Speichern des Entwurfs hinzugefügt werden." else "يمكن إضافة مرفق اختياري بعد حفظ المسودة.")
         if(!reviewedSaved)SchoolButton(stringResource(R.string.school_save),{commit("save")},modifier=Modifier.fillMaxWidth(),
             variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed,busy=busy,reserveBusy=true)
         if(reviewedSaved&&saved?.optString("state")!="published")SchoolButton(stringResource(R.string.publish_commit),{commit("publish")},modifier=Modifier.fillMaxWidth(),
-            variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed,busy=busy,reserveBusy=true)
-        TextButton(enabled=!busy,onClick={focusFormReturn=true;preview=null}){Text(stringResource(R.string.publish_edit))}
+            variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed&&!attachmentPending,busy=busy,reserveBusy=true)
+        TextButton(enabled=!busy&&!attachmentPending,onClick={focusFormReturn=true;preview=null}){Text(stringResource(R.string.publish_edit))}
     }else{
         Text(stringResource(R.string.broadcast_audience),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
         if(eventCreateError=="audience"&&!newAudienceAllowed)

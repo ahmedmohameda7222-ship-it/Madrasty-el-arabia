@@ -1,4 +1,5 @@
 import "server-only";
+import {createHash} from "node:crypto";
 import {
   receiptMutation,receiptOptions,receiptPayerDetail,receiptPosting,receiptStaffDetail,receiptSummary,receiptRefundInput,receiptRefundResult,
   type receiptQuery,type recordReceiptInput,
@@ -93,7 +94,15 @@ export async function finalizeReceiptPosting(tx:Transaction,actor:ActorContext,r
     state:posting.kind==="void_receipt"?"voided":row.remainderMinor>0?"needs_matching":"allocated"});
 }
 
+function currentReceiptRecoveryKey(actor:ActorContext,key:string|null){
+  const binding=createHash("sha256").update(actor.accountId+":"+actor.sessionId+":"+actor.persona).digest("hex");
+  const prefix="w05."+binding+".";
+  return !!key&&key.startsWith(prefix)&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key.slice(prefix.length));
+}
 export async function recordReceipt(actor:ActorContext,key:string|null,input:z.infer<typeof recordReceiptInput>){
+  // Legacy command callers retain their existing key contract. A new
+  // recovery-bound payment cannot POST under a different refreshed actor.
+  if(key?.startsWith("w05.")&&!currentReceiptRecoveryKey(actor,key))throw new ApiError("forbidden");
   const recorded=await commitCommand(actor,"finance.receipt.record",key,hashCommand(input),{
     authorize:(tx)=>requireReceiptPosting(tx,actor,undefined,input.allocations?.map(line=>line.invoiceId)??(input.invoiceId?[input.invoiceId]:[])),
     mutate:async(tx)=>{
@@ -108,6 +117,25 @@ export async function recordReceipt(actor:ActorContext,key:string|null,input:z.i
     },
   });
   return recorded.data;
+}
+
+// Outcome lookup is read-only and intentionally limited to new session-bound
+// receipt-record keys. It neither replays a command nor returns another
+// operation's result. The ordinary actor/RLS and current posting targets apply.
+export async function recoverReceiptCommand(actor:ActorContext,key:string|null){
+  return withActor(actor,async(tx)=>{
+    await requireReceiptPosting(tx,actor);
+    if(!currentReceiptRecoveryKey(actor,key))throw new ApiError("not_found");
+    const [row]=await tx<{result:unknown}[]>`
+      select result from app.command_receipt
+      where account_id = ${actor.accountId} and persona = ${actor.persona}::app.persona
+        and operation = 'finance.receipt.record' and idempotency_key = ${key}
+    `;
+    if(!row)throw new ApiError("not_found");
+    const result=receiptMutation.parse(row.result);
+    await requireReceiptPosting(tx,actor,result.id,result.items.map(item=>item.invoiceId));
+    return result;
+  });
 }
 
 export async function refundReceipt(actor:ActorContext,id:string,key:string|null,input:z.infer<typeof receiptRefundInput>){

@@ -29,7 +29,7 @@ const copy={
     stale:"انتهت صلاحية المعاينة أو تغيّر المستلمون. أنشئ معاينة جديدة قبل النشر.",until:"المعاينة صالحة حتى",
     noRecipients:"لا يوجد مستلمون مخوّلون لهذا الإعلان.",published:"نُشرت الرسالة الجماعية",waiting:"بانتظار التجهيز",queued:"أصبح جاهزًا للتسليم",
     skipped:"خارج نطاق التوصيل",email:"البريد الإلكتروني",emailPending:"قيد الانتظار",emailAccepted:"قبله المزوّد",emailDelivered:"تم التسليم",emailUnresolved:"بحاجة لمتابعة",reload:"تحديث"},
-  de:{title:"Schulmitteilungen",compose:"Neue Mitteilung",history:"Veröffentlichte Mitteilungen",
+  de:{title:"Mitteilungen",compose:"Neue Mitteilung",history:"Veröffentlichte Mitteilungen",
     audience:"Zielgruppe",all_guardians:"Alle Sorgeberechtigten",class_guardians:"Sorgeberechtigte der Klasse",all_teachers:"Alle Lehrkräfte",class:"Klasse",
     ar:"Arabisch",de:"Deutsch",subject:"Titel",body:"Text der Mitteilung",preview:"Vorschau erstellen",edit:"Entwurf bearbeiten",
     confirm:"Veröffentlichung bestätigen",preparing:"Vorschau wird erstellt",publishing:"Wird veröffentlicht",count:"Anzahl der Empfänger",
@@ -59,6 +59,7 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
   const [initialBrowse]=useState(()=>contact?undefined:browse?.peek());
   const restoreCount=initialBrowse?.loadedCount??0;
   const [expandedIds,setExpandedIds]=useState<string[]>(initialBrowse?.expandedIds??[]);
+  const [publicationTarget,setPublicationTarget]=useState<string>();
   const [mode,setMode]=useState<"compose"|"history">(contact?"compose":"history");
   const [historyStarted,setHistoryStarted]=useState(!contact);
   const [refresh,setRefresh]=useState(0),[confirmExit,setConfirmExit]=useState(false);
@@ -79,7 +80,7 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
   const choice=options.value?.data;
   const optionError=options.value?.error;
   const noScope=!!choice&&!(choice.schoolWide||choice.classes.length);
-  const denyScope=()=>{deniedRef.current=true;setDenied(true);setDraft(emptyDraft(locale));setReview(undefined);setReceipt(undefined);setError("");setTouched([]);setFieldErrors({});setExpandedIds([]);setConfirmExit(false);if(!contact)browse?.forget();};
+  const denyScope=()=>{deniedRef.current=true;setDenied(true);setDraft(emptyDraft(locale));setReview(undefined);setReceipt(undefined);setError("");setTouched([]);setFieldErrors({});setExpandedIds([]);setPublicationTarget(undefined);setConfirmExit(false);if(!contact)browse?.forget();};
   useLayoutEffect(()=>{if(permissionDenied&&!denied)denyScope();},[permissionDenied,denied]);
   useEffect(()=>{if(noScope&&!optionError&&!options.pending&&!pendingRef.current){setDraft(emptyDraft(locale));setReview(undefined);setReceipt(undefined);setError("");setTouched([]);setFieldErrors({});setExpandedIds([]);if(!contact)browse?.forget();}},[noScope,optionError,options.pending,busy,locale,contact,browse]);
   useEffect(()=>{
@@ -142,6 +143,11 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
   },[mode,sent.visible,sent.refreshing]);
   const exitLabel=locale==="ar"?"تجاهل المسودة؟":"Entwurf verwerfen?";
   const shape=mode==="compose"?"excuse":"list";
+  useLayoutEffect(()=>{
+    if(mode!=="history"||!publicationTarget||sent.refreshing||sent.busy||sent.visible?.error||sent.notice!==undefined||!sent.visible?.items?.some(item=>item.id===publicationTarget))return;
+    document.getElementById(`broadcast-history-${publicationTarget}`)?.focus();
+    setPublicationTarget(undefined);
+  },[mode,publicationTarget,sent.refreshing,sent.busy,sent.visible,sent.notice]);
   const historyReady=permissionDenied||!!optionError&&!choice||!!choice&&(!(choice.schoolWide||choice.classes.length)||!!sent.visible&&!sent.refreshing);
   return <section className="comms-broadcast-screen" data-mode={mode} data-broadcast-ready={mode==="history"&&historyReady} data-broadcast-denied={permissionDenied||noScope}>
     {(mode==="compose"||dirty||busy)&&persona!=="guardian"&&!permissionDenied&&<ActiveTask/>}
@@ -156,15 +162,20 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
         {optionError!==undefined&&<div className="notice"><p role="alert">{timetableError(locale,optionError)}</p>{options.value?.confirmedAt&&<ConfirmedAt locale={locale} value={options.value.confirmedAt}/>}<NativeButton id="broadcast-options-retry" busy={options.pending} busyLabel={dictionary(locale).loading} disabled={busy} onClick={retryOptions}>{dictionary(locale).retry}</NativeButton></div>}
         {!choice?(!optionError&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape}}/>):
         !(choice.schoolWide||choice.classes.length)?<AsyncSurface locale={locale} state={{kind:"empty",message:labels.noRecipients}}/>:<><div className="comms-broadcast-navigation comms-segments">
-          <button id="broadcast-compose-mode" type="button" aria-label={labels.compose} aria-pressed={mode==="compose"} disabled={busy} onClick={()=>{if(!pendingRef.current)setMode("compose");}}><span className="broadcast-segment-check"><Icon name="check" density="dense"/></span>{locale==="ar"?"جديد":"Neu"}</button>
-          <button id="broadcast-history-mode" type="button" aria-label={labels.history} aria-pressed={mode==="history"} disabled={busy} onClick={()=>{if(!pendingRef.current){restoreHistoryFocus.current=historyFocus.current;setMode("history");setHistoryStarted(true);setRefresh(n=>n+1);}}}><span className="broadcast-segment-check"><Icon name="check" density="dense"/></span>{locale==="ar"?"المرسلة":"Gesendet"}</button>
+          <button id="broadcast-compose-mode" type="button" aria-label={labels.compose} aria-pressed={mode==="compose"} disabled={busy} onClick={()=>{if(!pendingRef.current)setMode("compose");}}><span className="broadcast-segment-check"><Icon name="check" density="dense"/></span><span className="broadcast-navigation-label">{locale==="ar"?"جديد":"Neu"}</span></button>
+          <button id="broadcast-history-mode" type="button" aria-label={labels.history} aria-pressed={mode==="history"} disabled={busy} onClick={()=>{if(!pendingRef.current){restoreHistoryFocus.current=historyFocus.current;setMode("history");setHistoryStarted(true);setRefresh(n=>n+1);}}}><span className="broadcast-segment-check"><Icon name="check" density="dense"/></span><span className="broadcast-navigation-label">{locale==="ar"?"المنشورة":"Veröffentlicht"}</span></button>
       </div>
-      {mode==="compose"?<BroadcastComposer locale={locale} options={choice} savedDraft={draft} saveDraft={setDraft} busy={busy} setBusy={setBusy} pendingRef={pendingRef} deniedRef={deniedRef} command={command} review={review} setReview={setReview} receipt={receipt} setReceipt={setReceipt} error={error} setError={setError} touched={touched} setTouched={setTouched} fieldErrors={fieldErrors} setFieldErrors={setFieldErrors} denyScope={denyScope} published={()=>setRefresh((n)=>n+1)}/>:<>
+      {mode==="compose"?<BroadcastComposer locale={locale} options={choice} savedDraft={draft} saveDraft={setDraft} busy={busy} setBusy={setBusy} pendingRef={pendingRef} deniedRef={deniedRef} command={command} review={review} setReview={setReview} receipt={receipt} setReceipt={setReceipt} error={error} setError={setError} touched={touched} setTouched={setTouched} fieldErrors={fieldErrors} setFieldErrors={setFieldErrors} denyScope={denyScope} published={()=>setRefresh((n)=>n+1)} openPublished={id=>{if(!dirty&&!pendingRef.current){setPublicationTarget(id);setExpandedIds(old=>old.includes(id)?old:[...old,id]);setMode("history");setHistoryStarted(true);setRefresh(n=>n+1);}}}/>:<>
+        {publicationTarget&&!sent.refreshing&&!sent.busy&&!sent.visible?.error&&sent.notice===undefined&&sent.visible?.items&&!sent.visible.items.some(item=>item.id===publicationTarget)&&<p role="status">{locale==="ar"?"المنشور المؤكد غير ظاهر في الصفحة الحالية. حدّث السجل أو اعرض المزيد.":"Die bestätigte Mitteilung ist auf dieser Seite nicht sichtbar. Aktualisiere die Liste oder zeige weitere Einträge an."}</p>}
         {sent.refreshing&&sent.visible?.items&&<AsyncSurface locale={locale} state={{kind:"refreshing",content:null,lastConfirmed:sent.visible.confirmedAt}}/>}
         <AsyncRegion shape="list"><AcademicPageItems locale={locale} page={sent} moreId="broadcast-history-more" onMore={()=>{retryFocus.current="broadcast-history-more";}}>{(entries)=><ul className="comms-broadcast-history" onFocusCapture={event=>{if(event.target.id)historyFocus.current=event.target.id;}}>
         {entries.map((item)=><li key={item.id}>
-          <details open={expandedIds.includes(item.id)} onToggle={event=>{const open=event.currentTarget.open;setExpandedIds(old=>open?(old.includes(item.id)?old:[...old,item.id]):old.filter(id=>id!==item.id));}}><summary id={`broadcast-history-${item.id}`} className="comms-broadcast-row"><span><strong><bdi>{item.copy[locale].title}</bdi></strong><small className="comms-broadcast-meta"><bdi>{date(item.publishedAt)}</bdi></small></span><Icon name="chevronDown"/></summary><div className="comms-broadcast-detail">
-            <p>{labels[item.audience.kind]} {item.audience.kind==="class_guardians"&&<bdi>{locale==="ar"?item.classAr:item.classDe}</bdi>}</p>
+          <details open={expandedIds.includes(item.id)} onToggle={event=>{const open=event.currentTarget.open;setExpandedIds(old=>open?(old.includes(item.id)?old:[...old,item.id]):old.filter(id=>id!==item.id));}}><summary id={`broadcast-history-${item.id}`} className="comms-broadcast-row"><span><strong><bdi>{item.copy[locale].title}</bdi></strong><small className="comms-broadcast-meta"><bdi>{date(item.publishedAt)}</bdi></small>
+            <small data-broadcast-publication-status>{locale==="ar"?"نُشر في التطبيق":"In der App veröffentlicht"}</small>
+            <small data-broadcast-dispatch-summary>{labels.waiting} · {count(item.dispatch.pending)} · {labels.queued} · {count(item.dispatch.queued)}</small>
+            <small data-broadcast-email-summary>{labels.email}: {labels.emailDelivered} · {count(item.emailDelivery.delivered)}</small>
+          </span><Icon name="chevronDown"/></summary><div className="comms-broadcast-detail">
+            <p>{item.audience.kind==="class_guardians"?(locale==="ar"?"أولياء الأمور":"Sorgeberechtigte"):labels[item.audience.kind]} {item.audience.kind==="class_guardians"&&<>· <bdi>{locale==="ar"?item.classAr:item.classDe}</bdi></>}</p>
             <p>{labels.count} · {count(item.recipientCount)}</p>
             <ul className="comms-broadcast-counts">
               <li>{labels.waiting} · {count(item.dispatch.pending)}</li>
@@ -192,9 +203,10 @@ function BroadcastScope({locale,contact,retryDenied}:{locale:Locale;contact:bool
 }
 
 type Options=ReturnType<typeof broadcastOptions.parse>;
-function BroadcastComposer({locale,options,published,savedDraft,saveDraft,busy,setBusy,pendingRef,command,review,setReview,receipt,setReceipt,error,setError,denyScope,deniedRef,touched,setTouched,fieldErrors,setFieldErrors}:{
+function BroadcastComposer({locale,options,published,openPublished,savedDraft,saveDraft,busy,setBusy,pendingRef,command,review,setReview,receipt,setReceipt,error,setError,denyScope,deniedRef,touched,setTouched,fieldErrors,setFieldErrors}:{
   locale:Locale;options:Options;published:()=>void;savedDraft:ComposeDraft;saveDraft:(update:(old:ComposeDraft)=>ComposeDraft)=>void;busy:boolean;setBusy:(busy:boolean)=>void;
   pendingRef:{current:boolean};deniedRef:{current:boolean};command:ReturnType<typeof useSchoolCommand>;review:BroadcastPreview|undefined;setReview:(value:BroadcastPreview|undefined)=>void;
+  openPublished:(id:string)=>void;
   receipt:BroadcastReceipt|undefined;setReceipt:(value:BroadcastReceipt|undefined)=>void;error:string;setError:(value:string)=>void;denyScope:()=>void;touched:string[];setTouched:(update:(old:string[])=>string[])=>void;fieldErrors:Record<string,string>;setFieldErrors:(update:Record<string,string>|((old:Record<string,string>)=>Record<string,string>))=>void;
 }){
   const labels=copy[locale];
@@ -277,15 +289,20 @@ function BroadcastComposer({locale,options,published,savedDraft,saveDraft,busy,s
 
   return <div className="comms-broadcast-editor">
     {error&&<p id="broadcast-editor-error" tabIndex={-1} role="alert">{error}</p>}
-    {receipt&&<p id="broadcast-publish-receipt" tabIndex={-1} role="status">{labels.published} · {labels.count} {formatter.format(receipt.recipientCount)}</p>}
+    {receipt&&<><p id="broadcast-publish-receipt" tabIndex={-1} role="status">{labels.published} · {labels.count} {formatter.format(receipt.recipientCount)}</p>{!kind&&!classId&&Object.values(content).every(item=>!item.title&&!item.body)&&<NativeButton disabled={busy} onClick={()=>openPublished(receipt.publicationId)}>{locale==="ar"?"عرض المنشور":"Mitteilung ansehen"}</NativeButton>}</>}
     {review?<section className="comms-broadcast-review native-surface">
       <h2 id="broadcast-preview-heading" tabIndex={-1}>{labels.preview}</h2>
-      <p>{labels[review.audience.kind]} {reviewClass&&<bdi>{locale==="ar"?reviewClass.nameAr:reviewClass.nameDe}</bdi>}</p>
+      <p data-preview-audience>{reviewClass?(locale==="ar"?"أولياء الأمور":"Sorgeberechtigte"):labels[review.audience.kind]} {reviewClass&&<>· <bdi>{locale==="ar"?reviewClass.nameAr:reviewClass.nameDe}</bdi></>}</p>
       <p>{labels.count} · {formatter.format(total)}</p>
-      <p>{labels.until} · <bdi>{new Date(review.expiresAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"})}</bdi></p>
       {!total&&<p role="status">{labels.noRecipients}</p>}
       {locales.map((language)=><BroadcastText key={language} locale={language} heading={`${labels[language]} · ${formatter.format(review.counts[language])}`}
         {...review.copy[language]}/>)}
+      <p data-preview-channel-summary>{locale==="ar"?"نشر في التطبيق ومحادثات خاصة. لا يوجد رد جماعي. التسليم مسجل بشكل مستقل.":"App-Mitteilung und private Unterhaltungen. Keine Gruppen-Antwort; Zustellung wird getrennt erfasst."}</p>
+      <p>{labels.until} · <bdi>{new Date(review.expiresAt).toLocaleTimeString(locale==="ar"?"ar":"de-DE",{hour:"2-digit",minute:"2-digit"})}</bdi></p>
+      <details data-preview-delivery-help><summary>{locale==="ar"?"كيف يتم الإرسال؟":"Wie erfolgt die Zustellung?"}</summary>
+        <p>{locale==="ar"?"يتم النشر بعد التأكيد. عدد المستلمين المخوّلين في المعاينة لا يعني أن الرسالة وصلت إليهم. حالة التسليم تظهر بشكل مستقل في سجل الإعلانات.":"Die Mitteilung wird nach Bestätigung veröffentlicht. Die Anzahl der berechtigten Empfänger in der Vorschau ist keine Zustellbestätigung. Der Zustellstatus erscheint getrennt im Verlauf."}</p>
+        <p>{locale==="ar"?"القناة: إعلان المدرسة والمحادثات الخاصة بشؤون المدرسة. الردّ متاح فقط حسب صلاحية المحادثة الفردية، وليس ردًا جماعيًا. حالة الإشعارات والبريد منفصلة.":"Kanal: Schulmitteilung und private Unterhaltungen mit der Schulverwaltung. Antworten hängen von den Rechten der jeweiligen Unterhaltung ab; es gibt keine Gruppen-Antwort. Benachrichtigungs- und E-Mail-Status sind getrennt."}</p>
+      </details>
       <NativeActionGroup>
         <NativeButton type="button" variant="primary" busy={busy} busyLabel={labels.publishing} disabled={!total||!reviewScopeValid} onClick={()=>void confirm()}>{labels.confirm}</NativeButton>
         <NativeButton type="button" disabled={busy} onClick={()=>{setReview(undefined);setError("");}}>{labels.edit}</NativeButton>
@@ -299,7 +316,7 @@ function BroadcastComposer({locale,options,published,savedDraft,saveDraft,busy,s
         <option value="">{locale==="ar"?"اختر الفصل":"Klasse auswählen"}</option>
         {options.classes.map((item)=><option key={item.id} value={item.id}>{item.code} · {locale==="ar"?item.nameAr:item.nameDe}</option>)}
       </NativeScopeSelect>{classError&&<small id="broadcast-class-error" role="alert">{classError}</small>}</label>}
-      <label>{locale==="ar"?"اللغة":"Sprache"}<NativeScopeSelect value={translated?"translated":"same"} disabled={busy} onChange={e=>{saveDraft(old=>({...old,translated:e.target.value==="translated",language:locale}));}}>
+      <label htmlFor="broadcast-language">{locale==="ar"?"اللغة":"Sprache"}<NativeScopeSelect id="broadcast-language" aria-label={locale==="ar"?"اللغة":"Sprache"} value={translated?"translated":"same"} disabled={busy} onChange={e=>{saveDraft(old=>({...old,translated:e.target.value==="translated",language:locale}));}}>
         <option value="same">{locale==="ar"?"نفس المحتوى للجميع":"Gleicher Inhalt für alle"}</option><option value="translated">{locale==="ar"?"إدخال ترجمة إضافية":"Eigene Übersetzung hinzufügen"}</option></NativeScopeSelect></label>
       {translated&&<div className="comms-segments" role="group" aria-label={locale==="ar"?"لغة الإعلان":"Sprache der Mitteilung"}>{locales.map(l=><button type="button" key={l} aria-pressed={language===l} disabled={busy} onClick={()=>setLanguage(l)}><span className="broadcast-segment-check"><Icon name="check" density="dense"/></span>{labels[l]}{content[l].title.trim()&&content[l].body.trim()?" ✓":""}</button>)}</div>}
       {[translated?language:locale].map((language)=><fieldset className="auth-form" key={language} disabled={busy}>

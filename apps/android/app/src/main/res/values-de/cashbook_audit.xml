@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cashbook_opening_period">Anfangsbestand des Monats</string>
+    <string name="cashbook_closing_period">Endbestand des Monats</string>
+    <string name="cashbook_current_not_filtered">Der Kontofilter ändert nur die Buchungsliste, nicht den Kassenbestand oben.</string>
+    <string name="cashbook_open_matching">Offene Zahlungszuordnungen</string>
+    <string name="cashbook_bank_balance_unavailable">Der Bankkontostand wird hier nicht geführt. Die Liste zeigt nur erfasste Bankbuchungen.</string>
+    <string name="bank_statement_title">Bankauszug abstimmen</string>
+    <string name="bank_statement_hint">Manuelle Erklärung aus dem Kontoauszug; kein Live-Bankstand, keine Änderung der Buchungen.</string>
+    <string name="bank_statement_reference">Auszugsreferenz</string>
+    <string name="bank_statement_opening">Anfangsbestand laut Auszug</string>
+    <string name="bank_statement_closing">Endbestand laut Auszug</string>
+    <string name="bank_statement_saved_net">Netto bei Erklärung</string>
+    <string name="bank_statement_variance">Abweichung</string>
+    <string name="bank_statement_stale">Frühere Erklärung; nicht mit aktuellem Stand abgestimmt.</string>
+    <string name="bank_statement_matched">Laut Erklärung abgestimmt</string>
+    <string name="bank_statement_difference">Abweichung laut Erklärung</string>
+    <string name="bank_statement_unattributed">Die erfassten Buchungen sind keinem eindeutigen Bankkonto zuordenbar. Keine Abstimmung möglich.</string>
+    <string name="bank_statement_new">Neue Erklärung</string>
+    <string name="bank_statement_attest">Ich bestätige die Beträge für dieses Konto und diesen Zeitraum aus dem Originalauszug.</string>
+</resources>

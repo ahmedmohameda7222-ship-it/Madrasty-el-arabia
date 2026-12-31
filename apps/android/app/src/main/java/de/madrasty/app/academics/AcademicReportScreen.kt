@@ -1,11 +1,14 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.school.studentReference
 import de.madrasty.app.ui.SkeletonShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.heading
@@ -26,16 +29,14 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.layout.fillMaxWidth
 import de.madrasty.app.ui.GuardianChildPicker
+import de.madrasty.app.ui.SchoolAvatar
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,6 +75,25 @@ data class ReportTarget(val kind:String,val id:String,val child:String?)
 private data class DateSpan(val from:String="",val to:String=""){
     val valid get()=timetableDate(from)&&timetableDate(to)&&from<=to
     val query get()="from=$from&to=$to"
+}
+
+/** School date and offering year ranges are authoritative. A school-year end
+ * is exclusive. Never infer a period from the device clock or ambiguous years. */
+private fun currentTeacherReportPeriod(day:String?,offerings:List<JSONObject>):DateSpan? {
+    if(day==null||!timetableDate(day))return null
+    val ranges=mutableMapOf<String,Pair<String,String>>()
+    for(item in offerings){
+        val id=item.optString("yearId")
+        val start=item.optString("yearStart")
+        val end=item.optString("yearEnd")
+        if(id.isBlank()||!timetableDate(start)||!timetableDate(end)||start>=end)return null
+        val range=start to end
+        val prior=ranges[id]
+        if(prior!=null&&prior!=range)return null
+        ranges[id]=range
+    }
+    val chosen=ranges.values.filter{(start,end)->start<=day&&day<end}.singleOrNull()?:return null
+    return DateSpan(chosen.first,day)
 }
 
 private data class NativeReportClaim(val report:JSONObject,val revision:Int)
@@ -141,10 +161,29 @@ private fun ReportFilters(model:IdentityViewModel,persona:Persona,language:Strin
         if(child!=null)key(child.id){GuardianYearReport(model,language,child.id,version,initialYear.takeIf{initial==child.id},child.current,open,refresh,rememberReport)}
         return
     }
-    PolishDateField(R.string.history_from,draft.from,adaptiveDialog=true){draft=draft.copy(from=it)}
+    var editedPeriod by remember{mutableStateOf(false)}
+    val defaultNeeded=dates==null&&!editedPeriod
+    val actor=model.session?.actor
+    val schoolDay=scheduleRead("/school/timetable?view=today".takeIf{defaultNeeded},version,
+        {model.timetableObject(it)},retainedScope=actor)
+    val offerings=scheduleRead("/academics/offerings".takeIf{defaultNeeded},version,
+        {model.records(it)},retainedScope=actor)
+    val currentDay=(schoolDay as? AsyncState.Ready)?.content?.string("date")
+    val catalog=(offerings as? AsyncState.Ready)?.content
+    val suggestedPeriod=if(defaultNeeded&&catalog!=null)currentTeacherReportPeriod(currentDay,catalog)else null
+    LaunchedEffect(suggestedPeriod,defaultNeeded){
+        if(defaultNeeded&&!editedPeriod&&suggestedPeriod!=null){draft=suggestedPeriod;dates=suggestedPeriod}
+    }
+    if(defaultNeeded)AsyncSurface(schoolDay,SkeletonShape.Detail){
+        AsyncSurface(offerings,SkeletonShape.Detail){
+            if(suggestedPeriod==null)Text(if(language=="ar")"لا تتوفر فترة دراسية حالية مؤكدة؛ اختر التاريخين لعرض التقرير." else
+                "Kein bestätigter aktueller Schulzeitraum. Wählen Sie beide Daten für den Bericht.",Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        }
+    }
+    PolishDateField(R.string.history_from,draft.from,adaptiveDialog=true){editedPeriod=true;draft=draft.copy(from=it)}
     PolishDateField(R.string.history_to,draft.to,adaptiveDialog=true,
-        errorMessage=if(timetableDate(draft.from)&&timetableDate(draft.to)&&!draft.valid)stringResource(R.string.history_invalid_range)else null){draft=draft.copy(to=it)}
-    TextButton(enabled=draft.valid,onClick={if(draft.valid){if(dates!=null&&dates!=draft)pupil=null;dates=draft;refresh()}}){Text(stringResource(R.string.report_show_period))}
+        errorMessage=if(timetableDate(draft.from)&&timetableDate(draft.to)&&!draft.valid)stringResource(R.string.history_invalid_range)else null){editedPeriod=true;draft=draft.copy(to=it)}
+    TextButton(enabled=draft.valid,onClick={if(draft.valid){editedPeriod=true;if(dates!=null&&dates!=draft)pupil=null;dates=draft;refresh()}}){Text(stringResource(R.string.report_show_period))}
     val period=dates?:return
     key(period){ReportPupilSearch(model,language,period,pupil,version){pupil=it}}
     val selected=pupil
@@ -250,7 +289,7 @@ private fun ReportPupilSearch(model:IdentityViewModel,language:String,period:Dat
         if(reportPupilCurrent&&page.data.isEmpty())AsyncSurface<Nothing>(AsyncState.Empty()){}
         for(item in page.data)key(item.getString("id")){
             val id=item.getString("id")
-            PolishGroup{PolishRow(title=isolate(item.getString("displayName")),subtitle=isolate(item.getString("studentNumber")),
+            PolishGroup{PolishRow(title=isolate(item.getString("displayName")),subtitle=isolate(item.studentReference()),
                 selected=pupil==id,enabled=reportPupilCurrent,onClick={if(reportPupilCurrent)choose(id)})}
         }
         if(page.nextCursor!=null)Submit(scopeCurrent&&begun==version&&history.current&&!history.morePending,R.string.staff_more,success=null){history.more()}
@@ -268,8 +307,17 @@ private fun FilteredReport(model:IdentityViewModel,language:String,pupil:String,
     AsyncSurface(state,SkeletonShape.Detail){claim->
         val value=claim.report
         val child=value.getJSONObject("student")
-        Text(isolate(child.getString("displayName")),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
-        Text(isolate(child.getString("studentNumber"))+" · "+isolate(reportDate(period.from,language)+" – "+reportDate(period.to,language)))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+            SchoolAvatar(child.getString("displayName"),48.dp)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(isolate(child.getString("displayName")),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                Text(isolate(child.studentReference())+" · "+isolate(reportDate(period.from,language)+" – "+reportDate(period.to,language)),style=MaterialTheme.typography.bodySmall)
+                val contexts=value.getJSONArray("enrollments").reportObjects().distinctBy{it.getString("classId")}
+                if(contexts.isNotEmpty())Text((if(language=="ar")"الفصول في التقرير: " else "Klassen im Bericht: ")+contexts.joinToString(" · "){
+                    isolate(it.getString("classCode")+" · "+it.getString(if(language=="ar")"classNameAr" else "classNameDe"))
+                },style=MaterialTheme.typography.bodySmall)
+            }
+        }
         if(!nativeReportSourceCurrent)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
         val options=value.getJSONArray("subjects").reportObjects()
         if(options.isNotEmpty())FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){

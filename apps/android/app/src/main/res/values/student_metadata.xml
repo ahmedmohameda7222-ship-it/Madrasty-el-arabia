@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="student_metadata_official">رقم الطالب الرسمي</string>
+    <string name="student_metadata_given">الاسم الأول</string>
+    <string name="student_metadata_family">اسم العائلة</string>
+    <string name="student_metadata_nationality">الجنسية</string>
+    <string name="student_metadata_gender">النوع</string>
+    <string name="student_metadata_home_language">لغة المنزل</string>
+    <string name="student_metadata_pickup">ملاحظة الاستلام (لا تمنح صلاحية)</string>
+    <string name="student_metadata_raw_emails">بيانات البريد الأصلية (غير مؤكدة)</string>
+    <string name="student_metadata_raw_phones">بيانات الهاتف الأصلية (غير مؤكدة)</string>
+    <string name="student_metadata_emails">بريد التواصل المؤكد (عنوان في كل سطر، ليس حساب دخول)</string>
+    <string name="student_metadata_phones">هواتف التواصل المؤكدة (رقم في كل سطر)</string>
+    <string name="student_metadata_raw_father">اسم الأب (غير مؤكد)</string>
+    <string name="student_metadata_raw_mother">اسم الأم (غير مؤكد)</string>
+    <string name="student_metadata_raw_address">العنوان (غير مؤكد)</string>
+</resources>

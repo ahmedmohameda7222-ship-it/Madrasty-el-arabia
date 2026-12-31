@@ -90,10 +90,10 @@ internal fun StopQueue(model: IdentityViewModel,id:String?,student:String?,staff
     var decisionBusy by remember(actor,id) { mutableStateOf(false) }
     var decisionExit by remember(actor,id){mutableStateOf<(() -> Unit)?>(null)}
     val stopReceiptFocus=remember(actor,id){FocusRequester()}
-    val directChildRequest=remember(actor,id,student,staff){id==null&&!staff&&student!=null&&!browse.visited}
+    var directChildRequest by remember(actor,id,student,staff){mutableStateOf(id==null&&!staff&&student!=null&&!browse.visited)}
     var requestOpen by remember(actor,id,student,staff){mutableStateOf(directChildRequest)}
     var requestBusy by remember(actor,id,student){mutableStateOf(false)}
-    var requestExit by remember(actor,id,student){mutableStateOf<(() -> Unit)?>(null)}
+    var requestExit by remember(actor,id,student){mutableStateOf<StopRequestLocalExit?>(null)}
     var restoreOpener by remember(actor,id,student){mutableStateOf(false)}
     val rowScroll=remember(actor,id,student){ScrollState(0)}
     val opener=remember(actor,id,student){FocusRequester()}
@@ -106,9 +106,13 @@ internal fun StopQueue(model: IdentityViewModel,id:String?,student:String?,staff
         requestOpen=false;browse.visited=true
         if(directChildRequest)close() else restoreOpener=true
     }
+    fun showHistory(){
+        requestOpen=false;browse.visited=true;restoreOpener=true
+        directChildRequest=false
+    }
     fun back(){
         if(requestBusy||decisionBusy)return
-        if(requestVisible)requestExit?.invoke()?:closeRequest()
+        if(requestVisible)requestExit?.invoke(::closeRequest)?:closeRequest()
         else if(id!=null)decisionExit?.invoke()?:close()
         else close()
     }
@@ -122,9 +126,15 @@ internal fun StopQueue(model: IdentityViewModel,id:String?,student:String?,staff
         contentScroll=rowScroll.takeIf{id==null&&!requestOpen},backEnabled=!requestBusy&&!decisionBusy,
         headingModifier=if(id==null&&!requestOpen)Modifier.focusRequester(rowsHeading).focusable()else Modifier){
         if(id==null){
-            if(requestVisible&&!staff)StopRequest(model,student,open,updated={refresh++},close=::closeRequest,
-                registerExit={requestExit=it},reportBusy={requestBusy=it},registerExternalExit=registerStopRequestExit)
-            else{
+            if(requestVisible&&!staff){
+                // History belongs to the routed child, even if an unfinished
+                // request selected a sibling. Use the same dirty/busy exit owner.
+                if(student!=null)SchoolButton(stringResource(R.string.stop_view_requests),{
+                    if(!requestBusy)requestExit?.invoke(::showHistory)?:showHistory()
+                },enabled=!requestBusy,variant=SchoolButtonVariant.Secondary)
+                StopRequest(model,student,open,updated={refresh++},close=::closeRequest,
+                    registerExit={requestExit=it},reportBusy={requestBusy=it},registerExternalExit=registerStopRequestExit)
+            }else{
                 if(!staff)SchoolButton(stringResource(R.string.stop_new_request),{requestOpen=true},modifier=Modifier.focusRequester(opener),
                     variant=SchoolButtonVariant.Primary)
                 StopFinanceRows(model,"/enrollment-stops?limit=25",student,refresh+model.attendanceNetworkRevision,

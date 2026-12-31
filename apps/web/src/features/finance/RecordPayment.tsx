@@ -7,7 +7,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from "react";
 import {invoiceDetail,receiptMutation,receiptDetail,receiptOptions,recordReceiptInput,schoolDateSchema,type Locale} from "@madrasty/contracts";
-import {useSchoolCommand} from "@/api/commands";
+import {PaymentRecoveryNotice,usePaymentRecovery,type PaymentRecoveryOwner} from "./PaymentRecovery";
 import {ApiResponseError,requestApi} from "@/api/client";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
@@ -40,10 +40,10 @@ function basicPaymentDetailMatches(proof:ReturnType<typeof receiptDetail.parse>,
 }
 export function RecordPayment({locale,invoice,advanced=false,listQuery="",fromList=false}:{locale:Locale;invoice?:string;advanced?:boolean;listQuery?:string;fromList?:boolean}){
   const ar=locale==="ar",text=receiptCopy[locale],options=useTimetableRead("/finance/receipt-options",receiptOptions);
-  const router=useRouter();
+  const router=useRouter(),recovery=usePaymentRecovery();
   const root=`/${locale}/school/more`,listHref=root+"/invoices"+(listQuery?"?"+listQuery:""),invoiceHref=invoice?root+"/invoices?invoice="+invoice+(listQuery?"&"+listQuery:""):listHref;
   const exitHref=invoice?(fromList?listHref:invoiceHref):advanced?root+"/receipts":listHref;
-  const discardLabel=ar?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+  const discardLabel=ar?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   const paymentPending=useRef(false),back=useRef<HTMLAnchorElement>(null),discardOrigin=useRef<HTMLElement|null>(null);
   const [blockingExit,setBlockingExit]=useState(false),[exitNotice,setExitNotice]=useState(false);
   const [dirty,setDirty]=useState(false),[discardDestination,setDiscardDestination]=useState<PaymentExit>();
@@ -98,34 +98,36 @@ export function RecordPayment({locale,invoice,advanced=false,listQuery="",fromLi
       <TimetableRead locale={locale} result={selected} showRefresh>{target=>{
         if(target.id!==invoice)return <AsyncSurface locale={locale} state={{kind:"error",retry:selected.retry}}/>;
         const paymentCurrent=!selected.pending&&!selected.value?.error&&!options.pending&&!options.value?.error;
-        return advanced?<PaymentForm key={target.id} locale={locale} options={value} initial={target} paymentCurrent={paymentCurrent} onPending={setPaymentPending} onDirty={setDirty}/>:
-          <SimpleInvoicePayment key={target.id} locale={locale} options={value} initial={target} paymentCurrent={paymentCurrent}
+        if(recovery.phase.kind!=="ready")return <PaymentRecoveryNotice locale={locale} owner={recovery} invoice={advanced?undefined:target.id} listHref={listHref} onPending={setPaymentPending}/>;
+        return advanced?<PaymentForm key={target.id} locale={locale} options={value} initial={target} paymentCurrent={paymentCurrent} onPending={setPaymentPending} onDirty={setDirty} recovery={recovery}/>:
+          <SimpleInvoicePayment key={target.id} locale={locale} options={value} initial={target} paymentCurrent={paymentCurrent} recovery={recovery}
             listHref={listHref} invoiceHref={invoiceHref} listQuery={listQuery} fromList={fromList} reload={selected.retry}
             onPending={setPaymentPending} onDirty={setDirty} onExit={exitBlocked}/>;
       }}</TimetableRead>:
-      <PaymentForm locale={locale} options={value} paymentCurrent={!options.pending&&!options.value?.error} onPending={setPaymentPending} onDirty={setDirty}/>}</TimetableRead>
+      recovery.phase.kind!=="ready"?<PaymentRecoveryNotice locale={locale} owner={recovery} listHref={listHref} onPending={setPaymentPending}/>:
+      <PaymentForm locale={locale} options={value} paymentCurrent={!options.pending&&!options.value?.error} onPending={setPaymentPending} onDirty={setDirty} recovery={recovery}/>}</TimetableRead>
     <NativeOverlay open={!!discardDestination} onDismiss={()=>setDiscardDestination(undefined)} trigger={discardOrigin}
       className={css.paymentDiscardConfirmation} aria-label={discardLabel}>
       <h2>{discardLabel}</h2>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setDiscardDestination(undefined)}>{ar?"إلغاء":"Abbrechen"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setDiscardDestination(undefined)}>{ar?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{
           if(!discardDestination||paymentPending.current)return;
           const destination=discardDestination;detachExit.current?.();
           setDirty(false);setDiscardDestination(undefined);
           if("traverse" in destination)destination.traverse();else router.push(destination.href);
-        }}>{ar?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+        }}>{ar?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
   </section>;
 }
 
 
-function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,invoiceHref,listQuery,fromList,reload,onPending,onDirty,onExit}:{
+function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,invoiceHref,listQuery,fromList,reload,onPending,onDirty,onExit,recovery}:{
   locale:Locale;options:Options;initial:InvoiceCandidate;paymentCurrent:boolean;listHref:string;invoiceHref:string;listQuery:string;fromList:boolean;
-  reload:()=>void;onPending:(value:boolean)=>void;onDirty:(value:boolean)=>void;onExit:(href:string,origin:HTMLElement|null)=>boolean;
+  recovery:PaymentRecoveryOwner;reload:()=>void;onPending:(value:boolean)=>void;onDirty:(value:boolean)=>void;onExit:(href:string,origin:HTMLElement|null)=>boolean;
 }){
-  const ar=locale==="ar",text=receiptCopy[locale],actor=useAccountScope(),{persona}=actor,command=useSchoolCommand(persona);
+  const ar=locale==="ar",text=receiptCopy[locale],actor=useAccountScope(),{persona}=actor;
   const currency=initial.currency,root=`/${locale}/school/more`;
   const initialMethod=options.cashEnabled?"cash":"bank",initialAmount=financeAmount(initial.balanceMinor,currency).split(" ")[0];
   const advancedHref=root+"/record-payment?advanced=1&invoice="+initial.id+(listQuery?"&"+listQuery:"")+(fromList?"&from=list":"");
@@ -164,8 +166,8 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
         explain(ar?"تعذّر مطابقة الإيصال. راجع سجل المدفوعات قبل تسجيل أي سداد آخر.":"Der Beleg konnte nicht eindeutig zugeordnet werden. Prüfe den Zahlungsverlauf vor einer weiteren Buchung.");
         return;
       }
-      setPendingProof(undefined);setFreezeAttempt(undefined);setError("");setReceipt(posted);
-    }catch(problem){if(live.current.scope===scope)explain(ar?"تعذّر التحقق من الإيصال بعد التسجيل. أعد التحقق، من غير تسجيل دفعة تانية.":"Der Beleg konnte noch nicht geprüft werden. Prüfe erneut, ohne eine weitere Zahlung zu erfassen.");}
+      await recovery.complete();if(live.current.scope!==scope)return;setPendingProof(undefined);setFreezeAttempt(undefined);setError("");setReceipt(posted);
+    }catch(problem){if(live.current.scope===scope)explain(ar?"تعذّر التحقق من الإيصال بعد التسجيل. أعد التحقق، دون تسجيل دفعة أخرى.":"Der Beleg konnte noch nicht geprüft werden. Prüfe erneut, ohne eine weitere Zahlung zu erfassen.");}
   }
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
@@ -182,12 +184,13 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
     const intent=parsed.data,snapshot=freezeAttempt?.initial??initial;
     submitting.current=true;onPending(true);setBusy(true);
     try{
-      const posted=await command("/finance/receipts","POST",intent,receiptMutation);
+      const key=await recovery.reserve();if(!key||live.current.scope!==scope)return;
+      const {data:posted}=await requestApi("/finance/receipts",receiptMutation,{method:"POST",body:JSON.stringify(intent),headers:{...webHeaders(persona),"Idempotency-Key":key}});
       if(live.current.scope!==scope)return;
       setFreezeAttempt(undefined);
       if(!basicPaymentPostingMatches(posted,snapshot,intent)){
         setAmbiguous(true);
-        explain(ar?"الرد مش مطابق للسداد المطلوب. راجع سجل المدفوعات قبل إعادة التسجيل.":"Die Antwort entspricht nicht der erfassten Zahlung. Prüfe den Zahlungsverlauf vor einer erneuten Buchung.");
+        explain(ar?"الرد غير مطابق للسداد المطلوب. راجع سجل المدفوعات قبل إعادة التسجيل.":"Die Antwort entspricht nicht der erfassten Zahlung. Prüfe den Zahlungsverlauf vor einer erneuten Buchung.");
         return;
       }
       setPendingProof({posted,intent});
@@ -195,12 +198,15 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
     }catch(problem){
       if(live.current.scope!==scope)return;
       if(problem instanceof ApiResponseError&&problem.status<500&&![408,429].includes(problem.status)){
-        setFreezeAttempt(undefined);
+        // A later rejection after a lost response does not prove that the
+        // earlier attempt never committed. Preserve its read-only pointer.
+        if(freezeAttempt){recovery.inspect();return;}
+        await recovery.complete();if(live.current.scope!==scope)return;setFreezeAttempt(undefined);
         if(problem.status===409){setRestoreNeeded(true);explain(ar?"تغيّرت الفاتورة أو المرجع. حدّث الفاتورة وراجع سجل السداد قبل المحاولة.":"Rechnung oder Buchungsreferenz hat sich geändert. Aktualisiere die Rechnung und prüfe den Zahlungsverlauf.");}
         else explain(timetableError(locale,problem));
       }else{
         setFreezeAttempt({intent,initial:snapshot});
-        explain(ar?"الرد ماوصلش. إعادة المحاولة هتستخدم نفس بيانات السداد، من غير طلب مختلف.":"Die Antwort fehlt. Beim erneuten Versuch werden exakt dieselben Zahlungsdaten verwendet.");
+        explain(ar?"لم يصل الرد. ستستخدم إعادة المحاولة نفس بيانات السداد، دون إنشاء طلب مختلف.":"Die Antwort fehlt. Beim erneuten Versuch werden exakt dieselben Zahlungsdaten verwendet.");
       }
     }finally{submitting.current=false;onPending(false);setBusy(false);}
   }
@@ -273,10 +279,10 @@ function advancedPaymentDetailMatches(details:ReturnType<typeof receiptDetail.pa
     return !!expected&&live.some(entry=>entry.id===item.allocationId&&entry.invoiceId===item.invoiceId&&entry.amountMinor===expected.amountMinor);
   });
 }
-function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty}:{
-  locale:Locale;options:Options;initial?:InvoiceCandidate;paymentCurrent:boolean;onPending:(value:boolean)=>void;onDirty:(value:boolean)=>void;
+function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,recovery}:{
+  locale:Locale;options:Options;initial?:InvoiceCandidate;paymentCurrent:boolean;recovery:PaymentRecoveryOwner;onPending:(value:boolean)=>void;onDirty:(value:boolean)=>void;
 }){
-  const text=receiptCopy[locale],ar=locale==="ar",actor=useAccountScope(),{persona}=actor,command=useSchoolCommand(persona),{currency}=options;
+  const text=receiptCopy[locale],ar=locale==="ar",actor=useAccountScope(),{persona}=actor,{currency}=options;
   const amountText=(n:number)=>financeAmount(n,currency).split(" ")[0];
   const initialMethod=options.cashEnabled?"cash":"bank";
   const initialAmount=initial&&initial.balanceMinor>0&&initial.state!=="cancelled"&&initial.currency===currency?amountText(initial.balanceMinor):"";
@@ -330,10 +336,10 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty}:{
       if(latest.current.scope!==review.scope)return;
       if(!advancedPaymentDetailMatches(details,posted,review.intent)){
         setNeedsReceiptProof(undefined);setUncertainPosting(true);
-        explain(ar?"الإيصال مش مطابق للمراجعة. راجع سجل المدفوعات، من غير تسجيل دفعة تانية.":"Der Beleg stimmt nicht mit der Prüfung überein. Prüfe den Zahlungsverlauf ohne eine weitere Buchung.");
+        explain(ar?"الإيصال غير مطابق للمراجعة. راجع سجل المدفوعات، دون تسجيل دفعة أخرى.":"Der Beleg stimmt nicht mit der Prüfung überein. Prüfe den Zahlungsverlauf ohne eine weitere Buchung.");
         return;
       }
-      setNeedsReceiptProof(undefined);setFrozenReview(undefined);setUncertainPosting(false);setError("");setReceipt(posted);
+      await recovery.complete();if(latest.current.scope!==review.scope)return;setNeedsReceiptProof(undefined);setFrozenReview(undefined);setUncertainPosting(false);setError("");setReceipt(posted);
       setPreview(undefined);setReference("");cashReference.current=undefined;setPayerAnchor(undefined);
       setAmount("");setAmountEdited(false);setVerified(false);setRows([]);
     }catch{if(latest.current.scope===review.scope)explain(ar?"أُرسلت عملية السداد، لكن التحقق من الإيصال غير متاح بعد. أعد التحقق فقط.":"Die Zahlung wurde gesendet, der Beleg ist aber noch nicht bestätigt. Prüfe nur den Beleg erneut.");}
@@ -344,24 +350,26 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty}:{
     if(!frozenReview&&(lockedReview.intent.receivedDate>options.schoolDate||lockedReview.intent.method==="cash"&&!options.cashEnabled))return;
     confirming.current=true;onPending(true);setBusy(true);setError("");
     try{
-      const posted=await command("/finance/receipts","POST",lockedReview.intent,receiptMutation);
+      const key=await recovery.reserve();if(!key||latest.current.scope!==lockedReview.scope)return;
+      const {data:posted}=await requestApi("/finance/receipts",receiptMutation,{method:"POST",body:JSON.stringify(lockedReview.intent),headers:{...webHeaders(persona),"Idempotency-Key":key}});
       if(latest.current.scope!==lockedReview.scope)return;
       setFrozenReview(undefined);
       if(!advancedPaymentPostingMatches(posted,lockedReview)){
-        setUncertainPosting(true);explain(ar?"الرد مش مطابق للمراجعة. راجع سجل المدفوعات قبل تسجيل أي دفعة تانية.":"Die Antwort stimmt nicht mit der Prüfung überein. Prüfe vor einer erneuten Buchung den Zahlungsverlauf.");return;
+        setUncertainPosting(true);explain(ar?"الرد غير مطابق للمراجعة. راجع سجل المدفوعات قبل تسجيل أي دفعة أخرى.":"Die Antwort stimmt nicht mit der Prüfung überein. Prüfe vor einer erneuten Buchung den Zahlungsverlauf.");return;
       }
       setNeedsReceiptProof({posted,review:lockedReview});
       await verifyAdvancedReceipt(posted,lockedReview);
     }catch(problem){
       if(latest.current.scope!==lockedReview.scope)return;
       if(problem instanceof ApiResponseError&&problem.status<500&&![408,429].includes(problem.status)){
-        setFrozenReview(undefined);
+        if(frozenReview){recovery.inspect();return;}
+        await recovery.complete();if(latest.current.scope!==lockedReview.scope)return;setFrozenReview(undefined);
         if(problem.status===409){setPreview(undefined);setReloadNeeded(true);}
         explain(timetableError(locale,problem));
       }else{
         // A retry is only safe for the same actor and immutable submitted body.
         setFrozenReview(lockedReview);
-        explain(ar?"الرد ماوصلش. أعد نفس عملية التسجيل بدون تغييرات.":"Die Antwort fehlt. Wiederhole dieselbe Buchung ohne Änderungen.");
+        explain(ar?"لم يصل الرد. أعد نفس عملية التسجيل بدون تغييرات.":"Die Antwort fehlt. Wiederhole dieselbe Buchung ohne Änderungen.");
       }
     }finally{confirming.current=false;onPending(false);setBusy(false);}
   }
@@ -401,7 +409,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty}:{
     {error&&<p ref={errorFocus} tabIndex={-1} role="alert">{error}</p>}
     {receipt?<div className="notice auth-form" role="status"><p ref={receiptFocus} tabIndex={-1}>{text.recorded} · <bdi>{receipt.receiptNumber}</bdi> · {text[receipt.state]}</p>
       <Link className="plain-button" href={`/${locale}/school/more/receipts?receipt=${receipt.id}`}>{text.open}</Link>
-      <NativeButton onClick={()=>{setReceipt(undefined);requestAnimationFrame(()=>formFocus.current?.focus());}}>{ar?"تسجيل دفعة تانية":"Weitere Zahlung erfassen"}</NativeButton>
+      <NativeButton onClick={()=>{setReceipt(undefined);requestAnimationFrame(()=>formFocus.current?.focus());}}>{ar?"تسجيل دفعة أخرى":"Weitere Zahlung erfassen"}</NativeButton>
     </div>:needsReceiptProof||uncertainPosting?<div className="auth-form">
       {needsReceiptProof&&<NativeButton variant="primary" busy={busy} busyLabel={text.record} onClick={()=>{
         if(confirming.current)return;
@@ -433,7 +441,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty}:{
         {options.cashEnabled&&<label>{ar?"طريقة الدفع":"Zahlungsart"}<select value={method} onChange={event=>setMethod(event.target.value==="cash"?"cash":"bank")}><option value="cash">{text.cash}</option><option value="bank">{text.bank}</option></select></label>}
         {!options.cashEnabled&&<p>{text.bank}</p>}
         <FinanceDateField locale={locale} label={text.received} type="date" value={date} min="1900-01-01" max={options.schoolDate} aria-invalid={!validDate} onChange={event=>setDate(event.target.value)} required/>
-        {!validDate&&<p role="alert">{ar?"اختر تاريخ استلام صحيح لحد النهارده.":"Wähle ein gültiges Eingangsdatum bis heute."}</p>}
+        {!validDate&&<p role="alert">{ar?"اختر تاريخ استلام صحيحًا، لا يتجاوز اليوم.":"Wähle ein gültiges Eingangsdatum bis heute."}</p>}
         </div>
         {method==="bank"&&<label>{text.reference}<input value={reference} dir="auto" maxLength={160} onChange={event=>setReference(event.target.value)} required/></label>}
         {rows.length>0&&<h2>{ar?"الفواتير المختارة":"Ausgewählte Rechnungen"}</h2>}

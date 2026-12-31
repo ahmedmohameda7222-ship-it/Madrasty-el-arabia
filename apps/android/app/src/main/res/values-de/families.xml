@@ -5,6 +5,7 @@
     <string name="add_student">Schüler hinzufügen</string>
     <string name="add_guardian">Sorgeberechtigte hinzufügen</string>
     <string name="family_query">Nach Name oder Schülernummer suchen</string>
+    <string name="family_student_directory_query">Nach Name, Schülernummer oder Erziehungsberechtigten suchen</string>
     <string name="search_family">Suchen</string>
     <string name="student_number">Schülernummer</string>
     <string name="family_name">Name</string>

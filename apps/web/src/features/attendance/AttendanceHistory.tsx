@@ -34,7 +34,7 @@ const copy={
     reason:"سبب التصحيح",preview:"مراجعة التغيير",confirm:"اعتماد التصحيح",confirmCancel:"تأكيد إلغاء اليوم",
     current:"الحالة المعتمدة الحالية",after:"الحالة المقترحة",reviewReason:"السبب المحفوظ مع التصحيح",updated:"حُفظ التصحيح.",
     calendarDone:"أُلغي اليوم مع الاحتفاظ بسجل الاعتماد الأصلي.",calendarExplain:"لن يُحتسب اليوم الملغى ضمن إجماليات الحضور.",
-    original:"حالة قبل التغيير",date:"اليوم الدراسي",records:"سجل الحضور المعتمد",discard:"هل تريد تجاهل التغييرات غير المحفوظة؟",keep:"متابعة التعديل",leave:"إلغاء التغييرات",conflict:"تغيّر السجل. راجع أحدث نسخة قبل الاعتماد."},
+    original:"حالة قبل التغيير",date:"اليوم الدراسي",records:"سجل الحضور المعتمد",discard:"هل تريد تجاهل التغييرات غير المحفوظة؟",keep:"متابعة التعديل",leave:"تجاهل التغييرات",conflict:"تغيّر السجل. راجع أحدث نسخة قبل الاعتماد."},
   de:{title:"Anwesenheitsverlauf",from:"Ab Datum",to:"Bis Datum",filter:"Verlauf anzeigen",status:"Anwesenheitsstatus",all:"Alle Status",child:"Kind",
     present:"Anwesend",late:"Verspätet",absent_unexcused:"Unentschuldigt abwesend",absent_excused:"Entschuldigt abwesend",cancelled:"Unterrichtstag abgesagt",
     preliminary:"Eingegangene Entschuldigungen vor Freigabe",seeExcuse:"Entschuldigungsbeleg anzeigen",empty:"Für diesen Zeitraum liegt keine bestätigte Anwesenheit vor.",

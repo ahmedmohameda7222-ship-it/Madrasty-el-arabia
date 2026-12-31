@@ -1,7 +1,7 @@
 import "server-only";
 import {
-  queueItemSchema, queuePageSchema, schoolQueueKeySchema, workQueuesSchema,
-  type SchoolQueueKey, type WorkQueueKey, type queueListQuery,
+  attendanceQueueTargetSchema, queueItemSchema, queuePageSchema, schoolQueueKeySchema, workQueuesSchema,
+  type WorkQueueKey, type queueListQuery,
 } from "@madrasty/contracts";
 import type { z } from "zod";
 import { ApiError } from "@/server/http";
@@ -87,7 +87,20 @@ export async function readWorkQueues(actor: ActorContext, asOf?: string) {
           const [result]=await scoped<{count:number}[]>`select count(*)::int as count from ${source(scoped,key,date.asOf)}`;
           return result.count;
         });
-        queues.push({...target,state:"ready",count});
+        let singleAttendance:ReturnType<typeof attendanceQueueTargetSchema.parse>|undefined;
+        if(key==="unapproved_attendance"&&count===1){
+          // The destination requires both capabilities. Re-read inside the same actor scope,
+          // limit two to detect a changed count; a failed shortcut must not hide the queue.
+          try{singleAttendance=await tx.savepoint(async scoped=>{
+            const [allowed]=await scoped<{allowed:boolean}[]>`select app.has_capability('attendance.supervise') and app.has_capability('academics.supervise') as allowed`;
+            if(!allowed?.allowed)return undefined;
+            const rows=await scoped<{target:unknown}[]>`select target from ${source(scoped,key,date.asOf)} order by id limit 2`;
+            if(rows.length!==1)return undefined;
+            const parsed=attendanceQueueTargetSchema.safeParse(rows[0].target);
+            return parsed.success&&parsed.data.date<=date.asOf?parsed.data:undefined;
+          });}catch{/* Keep the confirmed count; ordinary scoped queue navigation remains. */}
+        }
+        queues.push({...target,state:"ready",count,...(singleAttendance?{singleAttendance}:{})});
       }catch{
         queues.push({...target,state:"unavailable"});
       }

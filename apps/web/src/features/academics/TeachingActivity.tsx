@@ -1,4 +1,5 @@
 "use client";
+import {LessonWrapUp} from "./LessonWrapUp";
 
 import { NativeActionGroup,NativeButton,NativeScopeSelect } from "../../ui/NativeControls";
 import { useAcademicBack } from "../../ui/Shell";
@@ -8,7 +9,7 @@ import {
   activityCreate,activityEntry,activityHistoryRow,activityMarkInput,activityMarkReceipt,activityRosterRow,
   childSummarySchema,curriculumLesson,curriculumOffering,curriculumSubject,lessonReceipt,schoolDateSchema,
   teachingAssignmentChoice,teachingEntry,teachingLogChange,teachingLogCreate,
-  type ActivityEntry,type ActivityRosterRow,type CurriculumOffering,type Locale,type TeachingEntry,
+  type ActivityEntry,type ActivityRosterRow,type CurriculumOffering,type Locale,type TeachingEntry,type HomeTeachingContext,
 } from "@madrasty/contracts";
 import { useSchoolCommand } from "@/api/commands";
 import { ApiResponseError,requestApi } from "@/api/client";
@@ -24,6 +25,7 @@ import { TimetableRead,timetableError,useTimetableRead } from "@/features/school
 import { AcademicPageItems, AcademicOfferingScope,offeringText,scoreInput,useAcademicPage,guardianAcademicDate,groupAcademicRows } from "./shared";
 import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { Icon } from "@/ui/Icon";
+import Link from "next/link";
 import { ConfirmedAt } from "@/ui/RecordValues";
 
 const copy={
@@ -82,7 +84,7 @@ function activityCreationReceipt(value:ActivityEntry,input:ReturnType<typeof act
   return value.offeringId===input.offeringId&&value.date===input.date&&value.title===input.title&&value.maxScore===input.maxScore;
 }
 
-export function TeachingActivity({locale,initialChild,initialActivity}:{locale:Locale;initialChild?:string;initialActivity?:string}){
+export function TeachingActivity({locale,initialChild,initialActivity,initialContext}:{locale:Locale;initialChild?:string;initialActivity?:string;initialContext?:HomeTeachingContext}){
   const {persona,accountId,sessionId}=useAccountScope(),guardian=persona==="guardian",text=copy[locale];
   const shared=useGuardianSelection();
   const [refresh,setRefresh]=useState(0);
@@ -139,23 +141,35 @@ export function TeachingActivity({locale,initialChild,initialActivity}:{locale:L
       {childOptionsReady&&chosen&&!linked&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
       {linked&&<ActivitiesPanel key={linked.id} locale={locale} refresh={childRead.value?.readRevision??0} child={linked.id} scopeReady={childOptionsReady}
         logGuard={logGuard} initial={!requested&&(!initialChild||initialChild===linked.id)?initialActivity:undefined}/>}
-    </>:<StaffWork polished={persona==="teacher"} locale={locale} refresh={refresh} initialActivity={initialActivity} logGuard={logGuard}/>}
+    </>:<StaffWork key={JSON.stringify([accountId,sessionId,persona,initialContext])} polished={persona==="teacher"} locale={locale} refresh={refresh} initialActivity={initialActivity} initialContext={persona==="teacher"?initialContext:undefined} logGuard={logGuard}/>}
   </>;
 }
 
-function StaffWork({locale,refresh,initialActivity,polished,logGuard}:{
-  locale:Locale;refresh:number;initialActivity?:string;polished:boolean;logGuard:RefObject<LogEditorGate|null>;
+function StaffWork({locale,refresh,initialActivity,initialContext,polished,logGuard}:{
+  locale:Locale;refresh:number;initialActivity?:string;initialContext?:HomeTeachingContext;polished:boolean;logGuard:RefObject<LogEditorGate|null>;
 }){
   const text=copy[locale];
   const options=useTimetableRead("/academics/offerings",offeringOptions,refresh);
   const subjects=useTimetableRead("/academics/subjects?limit=100",subjectOptions,refresh);
   const [type,setType]=useState<"teaching"|"activity">(initialActivity?"activity":"teaching");
   const [offering,setOffering]=useState("");
-  const [logOffering,setLogOffering]=useState("");
+  const [logOffering,setLogOffering]=useState(initialContext?.offeringId??"");
+  const [context,setContext]=useState(initialContext);
+  const [contextConfirmed,setContextConfirmed]=useState(false);
+  const [summaryRevision,setSummaryRevision]=useState(0);
   const source=options.value?.data??[];
   const usable=source.filter(item=>type==="teaching"?item.canLog:item.canGrade);
-  const scopeReady=!!options.value?.data&&!options.value?.error&&!options.pending&&options.value.readRevision===refresh;
-  const currentTeachingOffering=teachingScope(source,logOffering);
+  const baseScopeReady=!!options.value?.data&&!options.value?.error&&!options.pending&&options.value.readRevision===refresh;
+  const candidate=teachingScope(source,logOffering);
+  const contextOffering=!!context&&!!candidate&&candidate.id===context.offeringId&&candidate.classId===context.classId&&context.date>=candidate.yearStart&&context.date<candidate.yearEnd;
+  const contextual=type==="teaching"&&!!context;
+  const datedRead=useTimetableRead(contextual&&contextOffering&&baseScopeReady?`/academics/teaching-log/assignments?offeringId=${context!.offeringId}&date=${context!.date}`:null,assignments,refresh);
+  const datedCurrent=!!datedRead.value?.data&&!datedRead.value.error&&!datedRead.pending&&datedRead.value.readRevision===refresh;
+  const contextCurrent=contextual&&contextOffering&&baseScopeReady&&datedCurrent&&datedRead.value!.data!.filter(row=>row.id===context!.assignmentId).length===1;
+  const contextDenied=contextual&&(baseScopeReady&&!contextOffering||datedCurrent&&!contextCurrent||datedRead.value?.error instanceof ApiResponseError&&[401,403,404].includes(datedRead.value.error.status));
+  useLayoutEffect(()=>{if(contextCurrent)setContextConfirmed(true);else if(contextDenied)setContextConfirmed(false);},[contextCurrent,contextDenied]);
+  const scopeReady=baseScopeReady&&(!contextual||!!contextCurrent);
+  const currentTeachingOffering=contextual?contextOffering&&!contextDenied&&(contextCurrent||contextConfirmed)?candidate:undefined:candidate;
   const currentActivityScope=activityLogOffering(source,offering);
   const selected=type==="teaching"?currentTeachingOffering:currentActivityScope;
   useLayoutEffect(()=>{
@@ -175,6 +189,11 @@ function StaffWork({locale,refresh,initialActivity,polished,logGuard}:{
       setType(kind);
     },origin);
   }
+  function beginLessonActivity(origin:HTMLElement){
+    if(type!=="teaching"||!scopeReady||!selected?.canGrade)return;
+    const exactOffering=selected.id;
+    change(()=>{setOffering(exactOffering);setType("activity");},origin);
+  }
   const subjectName=(option:CurriculumOffering)=>{
     const subject=subjects.value?.data?.find(item=>item.id===option.subjectId);
     return locale==="ar"?option.subjectNameAr??subject?.nameAr??"":option.subjectNameDe??subject?.nameDe??"";
@@ -187,10 +206,10 @@ function StaffWork({locale,refresh,initialActivity,polished,logGuard}:{
       <NativeButton aria-pressed={type==="activity"} onClick={event=>enter("activity",event.currentTarget)}>{text.activity}</NativeButton>
     </div>
     <TimetableRead result={options} locale={locale} shape="roster" showRefresh>{()=>usable.length?<label className={polished?"auth-card academic-course-scope":"auth-card"}>{text.context}
-      <NativeScopeSelect value={selected?.id??""} disabled={!scopeReady} onChange={event=>{
+      <NativeScopeSelect value={selected?.id??""} disabled={!baseScopeReady} onChange={event=>{
         const id=event.target.value;
         if(type==="teaching"){
-          if(scopeReady&&usable.some(item=>item.id===id))change(()=>setLogOffering(id),event.currentTarget);
+          if(baseScopeReady&&usable.some(item=>item.id===id))change(()=>{setContext(undefined);setContextConfirmed(false);setLogOffering(id);},event.currentTarget);
         }else if(scopeReady&&usable.some(item=>item.id===id))change(()=>setOffering(id),event.currentTarget);
       }}>
         {!selected&&<option value="">{text.token}</option>}
@@ -198,17 +217,23 @@ function StaffWork({locale,refresh,initialActivity,polished,logGuard}:{
       </NativeScopeSelect>
       {polished&&selected&&<AcademicOfferingScope offering={selected} locale={locale} subject={subjectName(selected)}/>}
     </label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>
-    {type==="teaching"&&scopeReady&&logOffering&&!currentTeachingOffering&&usable.length>0&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {contextual&&contextDenied&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {contextual&&!contextDenied&&!contextCurrent&&<TimetableRead result={datedRead} locale={locale} shape="detail" showRefresh>{()=>null}</TimetableRead>}
+    {!contextual&&type==="teaching"&&scopeReady&&logOffering&&!currentTeachingOffering&&usable.length>0&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
+    {type==="teaching"&&scopeReady&&selected&&<section className="auth-card auth-form">
+      <LessonWrapUp key={selected.id+":"+(context?.date??"")} locale={locale} offering={selected} initialDate={contextCurrent?context?.date:undefined} scopeReady={scopeReady} revision={refresh+summaryRevision} blocked={!!logGuard.current?.pending||!!logGuard.current?.dirty}/>
+      {selected.canGrade&&<NativeButton onClick={event=>beginLessonActivity(event.currentTarget)}>{locale==="ar"?"أنشطة نفس الفصل والمادة":"Aktivitäten für diese Klasse und dieses Fach"}</NativeButton>}
+    </section>}
     {type==="teaching"&&selected&&<TeachingPanel key={selected.id} locale={locale} offering={selected.id}
-      scopeReady={scopeReady} refresh={options.value?.readRevision??0} logGuard={logGuard}/>}
+      scopeReady={scopeReady} refresh={options.value?.readRevision??0} logGuard={logGuard} canPlan={selected.canPlan} initialContext={context} onConfirmed={()=>setSummaryRevision(n=>n+1)}/>}
     {type==="activity"&&scopeReady&&offering&&!currentActivityScope&&usable.length>0&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {type==="activity"&&(selected||initialActivity&&!offering)&&<ActivitiesPanel key={selected?.id??"detail"} locale={locale} offering={selected?.id}
       refresh={options.value?.readRevision??0} initial={!offering?initialActivity:undefined} scopeReady={scopeReady} logGuard={logGuard}/>}
   </>;
 }
 
-function TeachingPanel({locale,offering,refresh,scopeReady,logGuard}:{
-  locale:Locale;offering:string;refresh:number;scopeReady:boolean;logGuard:RefObject<LogEditorGate|null>;
+function TeachingPanel({locale,offering,refresh,scopeReady,logGuard,canPlan,initialContext,onConfirmed}:{
+  locale:Locale;offering:string;refresh:number;scopeReady:boolean;logGuard:RefObject<LogEditorGate|null>;canPlan:boolean;initialContext?:HomeTeachingContext;onConfirmed?:()=>void;
 }){
   const text=copy[locale],teacher=useAccountScope().persona==="teacher";
   const [changed,setChanged]=useState(0),[confirmed,setConfirmed]=useState(false);
@@ -228,7 +253,7 @@ function TeachingPanel({locale,offering,refresh,scopeReady,logGuard}:{
   function finish(saved:boolean){
     const target=openFrom.current;
     setEditing(undefined);openFrom.current=undefined;
-    if(saved){setChanged(value=>value+1);setConfirmed(true);}
+    if(saved){setChanged(value=>value+1);setConfirmed(true);onConfirmed?.();}
     requestAnimationFrame(()=>{
       const control=target&&document.getElementById(target);
       (control instanceof HTMLButtonElement&&control.isConnected&&!control.disabled?control:heading.current)?.focus({preventScroll:true});
@@ -238,9 +263,11 @@ function TeachingPanel({locale,offering,refresh,scopeReady,logGuard}:{
     <h2 ref={heading} tabIndex={-1} aria-label={teacher?text.teaching:undefined}>{teacher?<span className="teacher-teaching-label"><TeachingLabel locale={locale}/></span>:text.teaching}</h2>
     {!editing&&<NativeButton id="log-opener-new" variant={teacher?"primary":"secondary"} className={teacher?"teacher-academic-create":undefined}
       disabled={!current} onClick={event=>start("new",event.currentTarget)}>{text.newLog}</NativeButton>}
+    {!editing&&current&&canPlan&&teacher&&<Link className="plain-button native-button" href={`/${locale}/school/more/homework?offering=${offering}&create=1`}>
+      {locale==="ar"?"إضافة واجب":"Hausaufgabe anlegen"}</Link>}
     <p role="status" className={confirmed?"notice":"screen-reader-only"}>{confirmed?text.saved:""}</p>
     {editing&&<TeachingForm key={editing==="new"?"new":editing.id} locale={locale} offering={offering}
-      sourceCurrent={sourceCurrent} readVersion={readVersion} logGuard={logGuard} item={editing==="new"?undefined:editing}
+      sourceCurrent={sourceCurrent} readVersion={readVersion} logGuard={logGuard} initialContext={editing==="new"?initialContext:undefined} item={editing==="new"?undefined:editing}
       cancel={()=>finish(false)} saved={()=>finish(true)} refresh={()=>setChanged(n=>n+1)}/>}
     {!editing&&(accessLost?<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>:
       <AcademicPageItems locale={locale} page={list}>{()=> <ul className="group-list">{listed?.map(entry=><li key={entry.id} className="timetable-day">
@@ -255,12 +282,14 @@ function TeachingPanel({locale,offering,refresh,scopeReady,logGuard}:{
   </section>;
 }
 
-function TeachingForm({locale,offering,item,cancel,saved,refresh,sourceCurrent,readVersion,logGuard}:{
-  locale:Locale;offering:string;item?:TeachingEntry;cancel:()=>void;saved:()=>void;refresh:()=>void;
+function TeachingForm({locale,offering,item,cancel,saved,refresh,sourceCurrent,readVersion,logGuard,initialContext}:{
+  locale:Locale;offering:string;item?:TeachingEntry;initialContext?:HomeTeachingContext;cancel:()=>void;saved:()=>void;refresh:()=>void;
   sourceCurrent:boolean;readVersion:number;logGuard:RefObject<LogEditorGate|null>;
 }){
   const text=copy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
-  const [date,setDate]=useState(item?.actualDate??""),[teacher,setTeacher]=useState(item?.assignmentId??"");
+  const initialDate=item?.actualDate??(initialContext?.offeringId===offering?initialContext.date:"");
+  const initialTeacher=item?.assignmentId??(initialContext?.offeringId===offering?initialContext.assignmentId:"");
+  const [date,setDate]=useState(initialDate),[teacher,setTeacher]=useState(initialTeacher);
   const [notes,setNotes]=useState(item?.deliveredNotes??""),[lesson,setLesson]=useState(item?.lessonId??"");
   const [version,setVersion]=useState(item?.lessonVersionId??"");
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -269,7 +298,7 @@ function TeachingForm({locale,offering,item,cancel,saved,refresh,sourceCurrent,r
   const detachGuard=useRef<(() => void)|null>(null);
   const guardTitle=useId();
   const validDate=schoolDateSchema.safeParse(date).success;
-  const dirty=date!==(item?.actualDate??"")||teacher!==(item?.assignmentId??"")||notes!==(item?.deliveredNotes??"")
+  const dirty=date!==initialDate||teacher!==initialTeacher||notes!==(item?.deliveredNotes??"")
     ||lesson!==(item?.lessonId??"")||version!==(item?.lessonVersionId??"");
   const assignmentPath=validDate&&sourceCurrent?`/academics/teaching-log/assignments?offeringId=${offering}&date=${date}` as const:null;
   const choices=useTimetableRead(assignmentPath,assignments,readVersion);
@@ -373,11 +402,11 @@ function TeachingForm({locale,offering,item,cancel,saved,refresh,sourceCurrent,r
       <NativeButton disabled={busy} onClick={event=>requestExit(cancel,event.currentTarget)}>{text.cancel}</NativeButton>
     </NativeActionGroup>
     <NativeOverlay open={!!asking} trigger={exitTrigger} restoreFallback role="alertdialog" aria-labelledby={guardTitle} onDismiss={()=>setAsking(undefined)}>
-      <h3 id={guardTitle}>{locale==="ar"?"هل تريد تجاهل التعديلات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
+      <h3 id={guardTitle}>{locale==="ar"?"هل تريد تجاهل التغييرات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"كمّل التعديل":"Weiter bearbeiten"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{const action=asking?.action;exiting.current=true;detachGuard.current?.();setAsking(undefined);action?.();}}>
-          {locale==="ar"?"إلغاء التعديلات":"Änderungen verwerfen"}
+          {locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}
         </NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
@@ -566,18 +595,18 @@ function NewActivity({locale,offering,current,cancel,saved,logGuard}:{
     <label>{text.name}<input ref={titleFocus} required maxLength={200} disabled={busy} dir="auto" value={title} onChange={event=>setTitle(event.target.value)}/></label>
     <label>{text.date}<input type="date" required disabled={busy} value={date} onChange={event=>setDate(event.target.value)}/></label>
     <label>{text.maximum}<input inputMode="decimal" required disabled={busy} value={max} onChange={event=>setMax(event.target.value)}/></label>
-    {!current&&<p role="status">{locale==="ar"?"استنى لحد ما الفصل يتأكد قبل الحفظ.":"Warten Sie vor dem Speichern auf die Bestätigung der Klasse."}</p>}
+    {!current&&<p role="status">{locale==="ar"?"انتظر تأكيد الفصل قبل الحفظ.":"Warten Sie vor dem Speichern auf die Bestätigung der Klasse."}</p>}
     {error&&<p role="alert">{error}</p>}
     <NativeActionGroup>
       <NativeButton type="submit" variant="primary" busy={busy} busyLabel={dictionary(locale).pending} disabled={!current||!input.success}>{text.save}</NativeButton>
       <NativeButton disabled={busy} onClick={event=>requestExit(cancel,event.currentTarget)}>{text.cancel}</NativeButton>
     </NativeActionGroup>
     <NativeOverlay open={!!ask} trigger={trigger} restoreFallback role="alertdialog" aria-labelledby={guardId} onDismiss={()=>setAsk(undefined)}>
-      <h3 id={guardId}>{locale==="ar"?"هل تريد تجاهل التعديلات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
+      <h3 id={guardId}>{locale==="ar"?"هل تريد تجاهل التغييرات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setAsk(undefined)}>{locale==="ar"?"كمّل التعديل":"Weiter bearbeiten"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setAsk(undefined)}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{const action=ask;exiting.current=true;detach.current?.();setAsk(undefined);action?.();}}>
-          {locale==="ar"?"إلغاء التعديلات":"Änderungen verwerfen"}
+          {locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}
         </NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
@@ -643,7 +672,7 @@ function ActivityRoster({locale,activity,refresh,detailCurrent,logGuard,reverify
     rows&&!validRows?<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>:
     <AcademicPageItems locale={locale} page={list} moreDisabled={!rosterCurrent||!!activeMark}>{(items)=><ul className="group-list">
       {items.map(row=><li key={row.studentId} className="timetable-day">
-        <strong><bdi>{row.studentName}</bdi></strong> · <bdi dir="ltr">{row.studentNumber}</bdi>
+        <strong><bdi>{row.studentName}</bdi></strong> · <bdi dir="ltr">{row.officialNumber??row.studentNumber}</bdi>
         <p><bdi>{scoreLabel(locale,row.score,activity.maxScore)}</bdi></p>
         {activity.canEdit&&!activeMark&&<NativeButton id={`mark-opener-${row.studentId}`} disabled={!rosterCurrent}
           onClick={()=>{if(rosterCurrent){setNotice("");setActiveMark(row);}}}>{text.edit}</NativeButton>}
@@ -734,11 +763,11 @@ function ActivityMark({locale,activity,row,current,logGuard,cancel,onPending,rev
       <NativeButton disabled={busy} onClick={event=>requestExit(cancel,event.currentTarget)}>{text.cancel}</NativeButton>
     </NativeActionGroup>
     <NativeOverlay open={!!asking} trigger={trigger} restoreFallback role="alertdialog" aria-labelledby={detailMarkGuard} onDismiss={()=>setAsking(undefined)}>
-      <h3 id={detailMarkGuard}>{locale==="ar"?"هل تريد تجاهل التعديلات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
+      <h3 id={detailMarkGuard}>{locale==="ar"?"هل تريد تجاهل التغييرات غير المحفوظة؟":"Ungespeicherte Änderungen verwerfen?"}</h3>
       <NativeActionGroup>
-        <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"كمّل التعديل":"Weiter bearbeiten"}</NativeButton>
+        <NativeButton autoFocus onClick={()=>setAsking(undefined)}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
         <NativeButton variant="destructive" onClick={()=>{const action=asking;exiting.current=true;detach.current?.();setAsking(undefined);action?.();}}>
-          {locale==="ar"?"إلغاء التعديلات":"Änderungen verwerfen"}
+          {locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}
         </NativeButton>
       </NativeActionGroup>
     </NativeOverlay>

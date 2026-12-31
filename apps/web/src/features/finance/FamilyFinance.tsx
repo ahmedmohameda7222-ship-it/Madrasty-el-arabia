@@ -48,7 +48,7 @@ function Balances({family,locale,full=false}:{family:Summary;locale:Locale;full?
   </div>)}
  </div>;
 }
-export function FamilyFinance({locale,family,period,schoolMonth,canIssue,canPost,initialQuery="",initialState,initialChildCursor}:{locale:Locale;family?:string;period?:string;schoolMonth:string;canIssue:boolean;canPost:boolean;initialQuery?:string;initialState?:string;initialChildCursor?:string}){
+export function FamilyFinance({locale,family,period,schoolMonth,canIssue,initialQuery="",initialState,initialChildCursor}:{locale:Locale;family?:string;period?:string;schoolMonth:string;canIssue:boolean;initialQuery?:string;initialState?:string;initialChildCursor?:string}){
  const ar=locale==="ar",root=`/${locale}/school/more`,route=useSearchParams();
  const searchLabel=ar?"بحث باسم العائلة أو الطالب أو ولي الأمر":"Familie, Schüler oder Erziehungsberechtigte suchen";
  const familiesLabel=ar?"فواتير العائلات":"Familienrechnungen",monthLabel=ar?"الشهر":"Monat";

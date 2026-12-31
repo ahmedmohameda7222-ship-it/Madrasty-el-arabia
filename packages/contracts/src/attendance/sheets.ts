@@ -14,7 +14,7 @@ export const attendancePendingSchema = z.object({
     rosterRevision:revisionSchema,approvalRevision:revisionSchema}).array(),
 });
 export const attendanceRowSchema = z.object({
-  id:z.uuid(),studentId:z.uuid(),studentNumber:z.string(),displayName:z.string(),enrollmentId:z.uuid(),
+  id:z.uuid(),studentId:z.uuid(),studentNumber:z.string(),officialNumber:z.string().max(80).nullable().optional(),displayName:z.string(),enrollmentId:z.uuid(),
   status:attendanceStatus.nullable(),revision:revisionSchema,locked:z.boolean(),confirmedArrivalAt:z.iso.datetime().nullable(),
 });
 export const attendanceSheetSchema = z.object({

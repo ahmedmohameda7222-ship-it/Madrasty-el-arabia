@@ -8,6 +8,8 @@ import android.provider.Settings
 import android.view.Choreographer
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.Lifecycle
@@ -81,7 +83,10 @@ class NativeAdminWorkQueueKpiTest {
         val final=hasText(finalDetail,substring=false)
         // Entire literal numeric detail (other normal dashboard numbers are
         // unrelated). No hidden semantics or intermediate value substituted.
-        val detail=initial or hasText(" offene Aufgaben",substring=true)
+        val numericDetail=Regex("[0-9]+(?:[.\\u00a0\\u202f][0-9]{3})* offene Aufgaben")
+        val detail=initial or SemanticsMatcher("Complete numeric WorkQueue hero value"){node->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any{numericDetail.matches(it.text)}
+        }
         fun current():String?{
             val nodes=compose.onAllNodes(detail).fetchSemanticsNodes()
             assertTrue(nodes.size<=1)

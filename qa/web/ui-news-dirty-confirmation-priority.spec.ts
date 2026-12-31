@@ -10,7 +10,7 @@ import {localOrigin,performanceProduction} from "../support/target";
 const adapter=process.env.QA_V3_NEWS_DIRTY_CONFIRMATION_ADAPTER??"android";
 const labels={
  de:{manage:"Veröffentlichen & verwalten",create:"Neue Neuigkeit",newAction:"Neuer Beitrag",title:"Titel",body:"Text",audience:"Zielgruppe",back:"Zurück",prompt:"Nicht gespeicherte Änderungen verwerfen?",keep:"Weiter bearbeiten",discard:"Änderungen verwerfen"},
- ar:{manage:"نشر وإدارة",create:"خبر جديد",newAction:"منشور جديد",title:"العنوان",body:"النص",audience:"الجمهور",back:"عودة",prompt:"تجاهل التعديلات غير المحفوظة؟",keep:"متابعة التعديل",discard:"تجاهل التعديلات"},
+ ar:{manage:"نشر وإدارة",create:"خبر جديد",newAction:"منشور جديد",title:"العنوان",body:"النص",audience:"الجمهور",back:"عودة",prompt:"تجاهل التغييرات غير المحفوظة؟",keep:"متابعة التعديل",discard:"تجاهل التغييرات"},
 } as const;
 
 test("UI-T07-07 actual News unsaved-exit confirmation has safe focus and distinct localized actions",async({browser,browserName})=>{

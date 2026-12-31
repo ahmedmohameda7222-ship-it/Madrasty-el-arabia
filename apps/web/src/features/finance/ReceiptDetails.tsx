@@ -150,7 +150,7 @@ function useReceiptEditor({locale,item,current,dirty,close,reload}:{locale:Local
       if(live.current!==actorScope)return;
       if(data.scope!=="staff"||!verification.verify(data)){
         setPendingVerification(undefined);setMismatch(true);
-        setError(ar?"الإيصال مش مطابق للتصحيح. راجع السجل قبل تسجيل عملية تانية.":"Der Beleg stimmt nicht mit der Änderung überein. Prüfe den Verlauf vor einer weiteren Buchung.");
+        setError(ar?"الإيصال غير مطابق للتصحيح. راجع السجل قبل تسجيل عملية أخرى.":"Der Beleg stimmt nicht mit der Änderung überein. Prüfe den Verlauf vor einer weiteren Buchung.");
         return;
       }
       setPendingVerification(undefined);setError("");close(verification.message);
@@ -173,12 +173,12 @@ function useReceiptEditor({locale,item,current,dirty,close,reload}:{locale:Local
         setError(timetableError(locale,problem));if(problem.status===409)reload();
       }else{
         setFrozenReceiptAction(operation);
-        setError(ar?"الرد ماوصلش. أعد نفس محاولة التسجيل من غير تغييرات.":"Die Antwort fehlt. Wiederhole exakt denselben Vorgang ohne Änderungen.");
+        setError(ar?"لم يصل الرد. أعد نفس محاولة التسجيل دون تغييرات.":"Die Antwort fehlt. Wiederhole exakt denselben Vorgang ohne Änderungen.");
       }
     }finally{lock.current=false;setBusy(false);setPendingExit(false);}
   }
   const status=<>{guarded.dialog}
-    {pendingExit&&<p role="status">{ar?"استنى الحفظ يخلص.":"Warte, bis gespeichert wurde."}</p>}
+    {pendingExit&&<p role="status">{ar?"انتظر اكتمال الحفظ.":"Warte, bis gespeichert wurde."}</p>}
     {outdated&&<p role="alert">{ar?"اتغير الإيصال. اخرج من التعديل وراجع النسخة الحالية.":"Der Beleg hat sich geändert. Beende die Bearbeitung und prüfe die aktuelle Revision."}</p>}
     {error&&<p role="alert">{error}</p>}
     {pendingVerification&&<NativeButton busy={busy} busyLabel={ar?"جارٍ التحقق":"Wird geprüft"} onClick={()=>{

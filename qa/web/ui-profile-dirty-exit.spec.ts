@@ -55,7 +55,7 @@ test("UI-T04-04 own Profile guards supported exits with no persisted edit",async
   await back.click();
   await expect(discard).toBeVisible();
   await expect(page).toHaveURL(old);
-  await discard.getByRole("button",{name:"Abbrechen",exact:true}).click();
+  await discard.getByRole("button",{name:"Weiter bearbeiten",exact:true}).click();
   await expect(back).toBeFocused();
   await expect(phone).toHaveValue(staged);
   expect(await read()).toEqual(before);

@@ -601,3 +601,160 @@ end
 $$;
 revoke all on function qa.project_historical_broadcast_fixture(text,uuid,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
 grant execute on function qa.project_historical_broadcast_fixture(text,uuid,uuid) to madrasty_qa_fixture;
+
+-- W31: Synthetic existing-provider invitation fixtures. The actual browser claim
+-- must create school membership; no dispatch event, email, or pre-granted role.
+create or replace function qa.seed_invitation_claim(run text, principal_name text, subject_id uuid, token_digest text, expired boolean)
+returns uuid language plpgsql security definer set search_path=pg_catalog
+as $$
+declare creator uuid; recipient uuid; invite_id uuid := gen_random_uuid(); mailbox text;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' or principal_name !~ '^inv-(chromium|webkit|firefox|native)-(valid|expired)$'
+      or token_digest !~ '^[0-9a-f]{64}$' or expired is distinct from (principal_name like '%-expired') then
+    raise exception 'Expected synthetic claim fixture';
+  end if;
+  mailbox := run || '.' || principal_name || '@madrasty.invalid';
+  select account_id into strict creator from qa.actor where run_id=run and principal='admin';
+  if not exists(select 1 from auth.users u where u.id=subject_id and u.email=mailbox and u.email_confirmed_at is not null)
+    or exists(select 1 from app.account a where a.provider_subject=subject_id) then
+    raise exception 'Expected confirmed local identity without school membership';
+  end if;
+  insert into app.teacher_invite_contact(display_name,email,correspondence_locale)
+    values ('QA Invitation Teacher',mailbox,'de') returning id into recipient;
+  insert into app.invitation(id,kind,recipient_id,email,locale,generation,token_hash,delivery,created_by,expires_at)
+    values (invite_id,'teacher',recipient,mailbox,'de',1,token_digest,'ready',creator,
+      now()+case when expired then interval '-1 minute' else interval '30 minutes' end);
+  return invite_id;
+end
+$$;
+create or replace function qa.read_invitation_claim(run text, principal_name text, invite_id uuid)
+returns jsonb language sql stable security definer set search_path=pg_catalog
+as $$
+  select jsonb_build_object('id',i.id,'validity',i.validity,'revision',i.revision,
+    'expired',i.expires_at<=now(),'accountId',t.account_id,'consumed',i.consumed_at is not null,
+    'teacherGranted',exists(select 1 from app.persona_grant p where p.account_id=t.account_id and p.persona='teacher' and p.revoked_at is null))
+  from app.invitation i join app.teacher_invite_contact t on t.id=i.recipient_id
+  join qa.actor a on a.account_id=i.created_by and a.run_id=run and a.principal='admin'
+  where run ~ '^qa-[0-9a-f]{32}$' and principal_name ~ '^inv-(chromium|webkit|firefox|native)-(valid|expired)$'
+    and i.id=invite_id and i.kind='teacher' and i.email=run||'.'||principal_name||'@madrasty.invalid'
+    and t.email=i.email and t.display_name='QA Invitation Teacher'
+$$;
+revoke all on function qa.seed_invitation_claim(text,text,uuid,text,boolean),qa.read_invitation_claim(text,text,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.seed_invitation_claim(text,text,uuid,text,boolean),qa.read_invitation_claim(text,text,uuid) to madrasty_qa_fixture;
+
+-- W28 historical read-only regression: pre-policy legacy records are synthetic
+-- data in the disposable QA database only; never expose a new business command.
+create or replace function qa.seed_historical_stop_pair(run text)
+returns uuid[] language plpgsql security definer set search_path=pg_catalog
+as $$
+declare requester uuid; administrator uuid; first_child uuid; second_child uuid;
+  last_month date; first_stop uuid; second_stop uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' then raise exception 'Expected synthetic QA run'; end if;
+  select f.account_id into strict requester from qa.actor f join app.account a on a.id=f.account_id
+    join auth.users u on u.id=a.provider_subject where f.run_id=run and f.principal='guardian-ar'
+    and u.email=run||'.guardian-ar@madrasty.invalid' and u.email_confirmed_at is not null;
+  select f.account_id into strict administrator from qa.actor f join app.account a on a.id=f.account_id
+    join auth.users u on u.id=a.provider_subject where f.run_id=run and f.principal='admin'
+    and u.email=run||'.admin@madrasty.invalid' and u.email_confirmed_at is not null;
+  select id into strict first_child from app.student where source_namespace=run and external_key='ahmed';
+  select id into strict second_child from app.student where source_namespace=run and external_key='omar';
+  if not exists(select 1 from app.guardian_profile g join app.child_link l on l.guardian_id=g.id
+      where g.account_id=requester and g.source_namespace=run and g.external_key='guardian-ar'
+      and l.student_id=first_child and l.state='approved' and l.effective_until is null)
+    or not exists(select 1 from app.guardian_profile g join app.child_link l on l.guardian_id=g.id
+      where g.account_id=requester and g.source_namespace=run and g.external_key='guardian-ar'
+      and l.student_id=second_child and l.state='approved' and l.effective_until is null)
+    or exists(select 1 from app.enrollment_stop s where s.student_id in (first_child,second_child))
+    then raise exception 'Expected exact unused linked synthetic siblings'; end if;
+  last_month:=(app.billing_school_month()-interval '2 months')::date;
+  insert into app.enrollment_stop(student_id,requester_id,last_month,start_month,duration,reason,state,created_at)
+    values(first_child,requester,last_month,(last_month+interval '1 month')::date,
+      'indefinite','QA historical pending request','pending',now()-interval '2 months') returning id into first_stop;
+  insert into app.enrollment_stop(student_id,requester_id,last_month,start_month,duration,reason,state,decision_note,revision,created_at,resolved_at,resolved_by)
+    values(second_child,requester,last_month,(last_month+interval '1 month')::date,
+      'indefinite','QA historical rejected request','rejected','QA historical refusal',2,
+      now()-interval '2 months',now()-interval '1 month',administrator) returning id into second_stop;
+  return array[first_stop,second_stop];
+end
+$$;
+revoke all on function qa.seed_historical_stop_pair(text) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.seed_historical_stop_pair(text) to madrasty_qa_fixture;
+
+-- W04: invoke only the existing worker transition on a genuine invitation
+-- created by this disposable synthetic admin. No dispatch or external email.
+create or replace function qa.mark_w04_invitation_bounced(run text, target_invite uuid, target_guardian uuid, target_generation integer)
+returns boolean language plpgsql security definer set search_path=pg_catalog
+as $$
+declare creator uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' or target_generation is distinct from 1 then
+    raise exception 'Expected initial synthetic W04 invitation';
+  end if;
+  select f.account_id into strict creator from qa.actor f join app.account a on a.id=f.account_id
+    join auth.users u on u.id=a.provider_subject where f.run_id=run and f.principal='admin'
+    and u.email=run||'.admin@madrasty.invalid' and u.email_confirmed_at is not null;
+  if not exists(
+    select 1 from app.invitation i join app.guardian_profile g on g.id=i.recipient_id
+      join app.family_group_guardian member on member.guardian_id=g.id
+      join app.family_group family on family.id=member.family_id
+    where i.id=target_invite and i.recipient_id=target_guardian and i.created_by=creator
+      and i.kind='guardian' and i.generation=target_generation and i.validity='pending'
+      and i.email=g.contact_email and g.account_id is null
+      and ((i.email='qa-w04-'||run||'@example.invalid' and g.display_name='QA W04 Parent A' and family.display_name='QA W04 Family')
+        or (i.email='qa-w04-native-'||run||'@example.invalid' and g.display_name='QA W04 Native Parent A' and family.display_name='QA W04 Native Family'))
+      and (select count(*) from app.family_group_student s join app.child_link l on l.student_id=s.student_id
+        where s.family_id=family.id and l.guardian_id=g.id and l.state='approved' and l.effective_until is null)=2
+      and (select count(*) from app.family_group_student s where s.family_id=family.id)=2
+  ) then raise exception 'Expected exact authorized synthetic W04 guardian and family'; end if;
+  return app.mark_invitation_delivery(target_invite,target_generation,'bounced');
+end
+$$;
+revoke all on function qa.mark_w04_invitation_bounced(text,uuid,uuid,integer) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker,app_invite_worker;
+grant execute on function qa.mark_w04_invitation_bounced(text,uuid,uuid,integer) to madrasty_qa_fixture;
+
+-- W06: project only a genuine signed fixture-teacher exam event. No provider
+-- transport, no direct notice creation, and no production runtime grant.
+-- Project the exact already-published homework before the exam is even
+-- created. The native runner drains pending communication events before
+-- opening Home; leaving an older homework event queued makes its newly
+-- created notice newer than the explicitly projected exam.
+create or replace function qa.project_w06_homework_notice(run text,target uuid)
+returns boolean language plpgsql security definer set search_path=pg_catalog
+as $$
+declare source uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' then raise exception 'Expected local synthetic namespace'; end if;
+  select e.id into strict source
+    from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run and a.principal='teacher'
+    where e.aggregate_id=target and e.type='homework.changed' and e.payload->>'change'='initial';
+  if not exists(select 1 from app.notification_projection p where p.event_id=source and p.state='projected') then
+    if app.consume_notification_event(source,true)<>'projected' then raise exception 'Expected real homework projection'; end if;
+  end if;
+  return exists(select 1 from app.notification n join qa.actor a on a.account_id=n.recipient_id and a.run_id=run
+    where n.event_id=source and a.principal='guardian-ar' and n.recipient_persona='guardian'
+      and n.template_key='homework_assigned' and n.superseded_at is null);
+end
+$$;
+revoke all on function qa.project_w06_homework_notice(text,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.project_w06_homework_notice(text,uuid) to madrasty_qa_fixture;
+
+create or replace function qa.project_w06_exam_notice(run text,target uuid)
+returns boolean language plpgsql security definer set search_path=pg_catalog
+as $$
+declare source uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' then raise exception 'Expected local synthetic namespace'; end if;
+  select e.id into strict source
+    from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run and a.principal='teacher'
+    where e.aggregate_id=target and e.type='exam.published';
+  if not exists(select 1 from app.notification_projection p where p.event_id=source and p.state='projected') then
+    if app.consume_notification_event(source,true)<>'projected' then raise exception 'Expected real exam projection'; end if;
+  end if;
+  return exists(select 1 from app.notification n join qa.actor a on a.account_id=n.recipient_id and a.run_id=run
+    where n.event_id=source and a.principal='guardian-ar' and n.recipient_persona='guardian'
+      and n.template_key='exam_scheduled' and n.superseded_at is null);
+end
+$$;
+revoke all on function qa.project_w06_exam_notice(text,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.project_w06_exam_notice(text,uuid) to madrasty_qa_fixture;

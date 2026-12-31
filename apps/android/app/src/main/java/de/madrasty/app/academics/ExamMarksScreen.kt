@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.school.studentReference
 import android.net.Uri
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -214,8 +216,8 @@ internal fun ExamMarksScreen(model:IdentityViewModel,exam:JSONObject,language:St
                     }
                 }
                 PolishGroup{
-                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        Text(isolate(row.getString("studentName"))+" · "+isolate(row.getString("studentNumber")),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                    Column(Modifier.testTag("exam-mark-row-$student").padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Text(isolate(row.getString("studentName"))+" · "+isolate(row.studentReference()),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
                         Text(stringResource(if(published)R.string.exam_result else R.string.exam_result_pending))
                         Text(examPoints(language,if(published)examValue(row,"publishedScore") else score,examValue(row,"publishedMaxScore")?:maximum))
                         row.string("feedback")?.let{Text(isolate(it))}
@@ -259,7 +261,7 @@ private fun ExamBatchReview(model:IdentityViewModel,path:String,review:ReviewedB
     LaunchedEffect(window,restore){if(window&&restore){withFrameNanos{};restore=false;runCatching{heading.requestFocus()}}}
     PolishEditor(true){
         Text(stringResource(R.string.exam_batch_review),Modifier.focusRequester(heading).focusable().semantics{heading()},style=MaterialTheme.typography.titleMedium)
-        review.entries.forEach{row->Text(isolate(row.name)+" · "+examPoints(language,row.score,review.maximum))}
+        review.entries.forEach{row->Text(isolate(row.name)+" · "+examPoints(language,row.score,review.maximum),Modifier.testTag("exam-reviewed-pupil-${row.student}"))}
         if(!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
         notice?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}
         SchoolButton(stringResource(R.string.exam_publish_results),enabled=isCurrent&&!inFlight,variant=SchoolButtonVariant.Primary,busy=inFlight,reserveBusy=true,onClick={

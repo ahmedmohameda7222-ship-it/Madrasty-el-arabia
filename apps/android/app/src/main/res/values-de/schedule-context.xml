@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timetable_weekly_context">Wochenstunden, Unterrichtszeiten und Klassen</string>
+    <string name="school_calendar_context">Unterrichtstage, Ferien und Ausnahmen</string>
+    <string name="schedule_lesson_type">Unterrichtsstunde</string>
+    <string name="schedule_event_type">Veranstaltung</string>
+    <string name="schedule_class_attendance">Klassenanwesenheit öffnen</string>
+</resources>

@@ -54,7 +54,7 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true,exitS
  const [retrying,setRetrying]=useState(false),[hasRead,setHasRead]=useState(false),[writeDenied,setWriteDenied]=useState(false);
  const [invalid,setInvalid]=useState<string>();
  const readDenied=readProblem instanceof ApiResponseError&&[401,403].includes(readProblem.status);
- const exitTitle=locale==="ar"?"تجاهل التعديلات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
+ const exitTitle=locale==="ar"?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
  const hasDraft=open&&!writeDenied&&!readDenied&&(teacherId!==""||start!==year.startsOn||end!==year.endsExclusive);
  useLayoutEffect(()=>{
   const inspect=():ClassExitStatus=>busyRef.current?"pending":hasDraft?"dirty":"clean";
@@ -165,7 +165,7 @@ export function ClassTeachersPanel({locale,schoolClass,year,canManage=true,exitS
         if(busyRef.current)return;
         const leave=advancedExit?.leave;exitAccepted.current=true;setAdvancedExit(undefined);resetEditor();
         if(leave)router.push(detailUrl);else requestAnimationFrame(()=>document.getElementById("classes-teacher-add")?.focus({preventScroll:true}));
-      }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
     </NativeActionGroup>
   </NativeOverlay>
  </section>;

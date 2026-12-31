@@ -47,8 +47,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,11 +63,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
-import de.madrasty.app.academics.academicRead
 import de.madrasty.app.comms.StartConversation
 import de.madrasty.app.identity.IdentityViewModel
-import de.madrasty.app.school.Field
-import de.madrasty.app.school.Submit
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.ConfirmedAt
@@ -242,10 +237,14 @@ private fun InvoiceList(model:IdentityViewModel,student:String?,period:String?,o
                             else{
                                 val stateLabel=invoiceStates.getValue(item.getString("state"))
                                 val displayedPeriod=YearMonth.parse(item.getString("period")).format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))
+                                val outstanding=item.getLong("balanceMinor")>0L
+                                val displayedAmountLabel=stringResource(if(outstanding)R.string.fee_balance else R.string.fee_total)
+                                val due=if(outstanding&&item.getString("state")!="cancelled")"\n"+stringResource(R.string.fee_due)+" · "+isolate(formatSchoolDate(item.getString("dueDate"),locale)) else ""
+                                val partial=if(item.getString("state")=="partial")"\n"+stringResource(R.string.fee_total)+" · "+financeMoney(item.getLong("totalMinor"),item.getString("currency"))+"\n"+stringResource(R.string.fee_allocated)+" · "+financeMoney(item.getLong("allocatedMinor"),item.getString("currency")) else ""
                                 FinanceRecordRow(title=isolate(item.getString("studentName")),
-                                    subtitle=isolate(displayedPeriod)+" · "+isolate(item.getString("invoiceNumber")),
+                                    subtitle=isolate(displayedPeriod)+" · "+isolate(item.getString("invoiceNumber"))+due+partial,
                                     amount=financeMoney(item.getLong("balanceMinor").takeIf{it>0L}?:item.getLong("totalMinor"),item.getString("currency")),
-                                    status=stringResource(stateLabel),modifier=rowFocus,onClick=openDocument)
+                                    status=displayedAmountLabel+" · "+stringResource(stateLabel),modifier=rowFocus,onClick=openDocument)
                                 if(payment!=null&&item.getLong("balanceMinor")>0L&&item.getString("state")!="cancelled"){
                                     val payFocus=if(restoreInvoice?.id==id&&restoreInvoice.payment)Modifier.focusRequester(invoiceActionFocus) else Modifier
                                     TextButton(modifier=payFocus,onClick={
@@ -330,12 +329,13 @@ private fun InvoiceDocument(model:IdentityViewModel,item:JSONObject,thread:(Stri
     } else {
         Text(isolate(item.getString("studentName")), style = MaterialTheme.typography.titleLarge)
         FinanceBalanceCard(stringResource(R.string.fee_balance), financeMoney(item.getLong("balanceMinor"),currency))
+        if(current&&payment!=null&&payable)SchoolButton(stringResource(R.string.receipt_record),variant=SchoolButtonVariant.Primary,onClick={payment(item.getString("id"))})
         Text(isolate(item.getString("invoiceNumber")), style = MaterialTheme.typography.bodyMedium)
         if(current)FinancePdfButton(model,"invoices",item.getString("id"),item.getString("invoiceNumber"))
         Text(pupilFinanceLabel(item))
         Text(isolate(item.getString("period")) + " · " + stringResource(kind))
         Text(stringResource(R.string.fee_payer) + " · " + isolate(item.getString("payerName")))
-        Text(stringResource(R.string.fee_due) + " · " + isolate(item.getString("dueDate")))
+        Text(stringResource(R.string.fee_due) + " · " + isolate(formatSchoolDate(item.getString("dueDate"),LocalConfiguration.current.locales[0])))
         Text(status)
         ConfirmedAt(item.getString("issuedAt"))
         FeeLineSummary(item.financeRows("lines"), currency)
@@ -351,7 +351,7 @@ private fun InvoiceDocument(model:IdentityViewModel,item:JSONObject,thread:(Stri
     (0 until receipts.length()).map{receipts.getString(it)}.distinct().forEachIndexed{index,id->
         TextButton(enabled=current,onClick={receipt(id)}){Text(stringResource(R.string.receipt_open)+" "+(index+1))}
     }
-    if(current&&payment!=null&&payable)TextButton(onClick={payment(item.getString("id"))}){Text(stringResource(R.string.receipt_record))}
+
     if(current&&item.getBoolean("canInquire")){
         StartConversation(model, "office", "accounts", "invoice", item.getString("id"), R.string.fee_ask, thread)
     }
@@ -490,7 +490,7 @@ private fun InvoiceCorrectionPanel(model:IdentityViewModel,item:JSONObject,openI
             SchoolButton(stringResource(R.string.finance_reissue_invoice),variant=SchoolButtonVariant.Primary,
                 enabled=editable&&!dirty,busy=busyAction=="reissue",reserveBusy=true,onClick={submit("reissue")})
         }
-        reply?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
+        reply?.let{Text(stringResource(it)+" · "+isolate(item.getString("invoiceNumber")),Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
         error?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}
     }
 }

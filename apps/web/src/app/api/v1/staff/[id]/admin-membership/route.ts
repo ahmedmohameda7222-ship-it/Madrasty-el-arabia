@@ -2,7 +2,6 @@ import {adminMembershipInput} from "@madrasty/contracts";
 import {z} from "zod";
 import {ApiError,api,data,readJson} from "@/server/http";
 import {requireActor} from "@/server/identity/actor";
-import {requestCredential} from "@/server/identity/session";
 import {changeAdminMembership} from "@/server/access/admin-membership";
 export const PATCH=api(async(request,context,route:{params:Promise<{id:string}>})=>{
  const actor=await requireActor(request,context);

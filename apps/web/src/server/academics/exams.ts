@@ -21,7 +21,7 @@ function cursorFrom(value?:string){
   }catch{throw new ApiError("validation",{cursor:"error.validation"});}
 }
 const scheduleGroup=(tx:Transaction)=>tx`case when result_id is not null then 'results' when announced_date>app.school_today() or (announced_date=app.school_today() and (announced_time is null or announced_time>= (now() at time zone (select timezone from app.timetable_week_info(null)))::time)) then 'upcoming' else 'pending' end`;
-const fields=(tx:Transaction,child?:string)=>tx`id,offering_id as "offeringId",class_id as "classId",class_code as "classCode",
+const fields=(tx:Transaction)=>tx`id,offering_id as "offeringId",class_id as "classId",class_code as "classCode",
   class_name_ar as "classNameAr",class_name_de as "classNameDe",year_id as "yearId",year_start::text as "yearStart",year_end::text as "yearEnd",
   subject_id as "subjectId",subject_name_ar as "subjectNameAr",subject_name_de as "subjectNameDe",exam_date::text as date,
   left(exam_time::text,5) as time,exam_kind as kind,title,max_score::float8 as "maxScore",revision,
@@ -32,7 +32,7 @@ const fields=(tx:Transaction,child?:string)=>tx`id,offering_id as "offeringId",c
   to_char(result_published_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "resultPublishedAt",
   can_edit as "canEdit",can_announce as "canAnnounce",can_review as "canReview",can_mark as "canMark",can_publish as "canPublish"`;
 async function examRecord(tx:Transaction,id:string,child?:string){
-  const [raw]=await tx`select ${fields(tx,child)} from app.exam_projection(${child??null}::uuid,null,null,${id}) p left join lateral app.exam_room_details(${child??null}::uuid,p.id) r on true`;
+  const [raw]=await tx`select ${fields(tx)} from app.exam_projection(${child??null}::uuid,null,null,${id}) p left join lateral app.exam_room_details(${child??null}::uuid,p.id) r on true`;
   if(!raw)throw new ApiError("not_found");
   return examEntry.parse(raw);
 }
@@ -56,14 +56,14 @@ export function listExams(actor:ActorContext,input:z.infer<typeof examListQuery>
       const orderTime=tx`coalesce(announced_time,time '23:59:59')`;
       const order=ascending?tx`asc`:tx`desc`;
       const compare=ascending?tx`>`:tx`<`;
-      const raw=await tx`select ${fields(tx,input.childId)},(${orderDate})::text as "cursorDate",(${orderTime})::text as "cursorTime" from app.exam_projection(${input.childId}::uuid,${input.offeringId??null}::uuid,${input.classId??null}::uuid,null) p left join lateral app.exam_room_details(${input.childId}::uuid,p.id) r on true
+      const raw=await tx`select ${fields(tx)},(${orderDate})::text as "cursorDate",(${orderTime})::text as "cursorTime" from app.exam_projection(${input.childId}::uuid,${input.offeringId??null}::uuid,${input.classId??null}::uuid,null) p left join lateral app.exam_room_details(${input.childId}::uuid,p.id) r on true
         where (${scheduleGroup(tx)})=${input.group} and (${cursor?.id??null}::uuid is null or (${orderDate},${orderTime},id) ${compare} (${cursor?.date??null}::date,${cursor?.time??null}::time,${cursor?.id??null}::uuid))
         order by ${orderDate} ${order},${orderTime} ${order},id ${order} limit ${input.limit+1}`;
       const items=examEntry.array().parse(raw.slice(0,input.limit)),last=raw[input.limit-1];
       return {items,nextCursor:raw.length>input.limit&&last?Buffer.from(JSON.stringify({date:last.cursorDate,time:last.cursorTime,id:last.id,group:input.group})).toString("base64url"):undefined};
     }
     if(cursor?.group)throw new ApiError("validation",{cursor:"error.validation"});
-    const rows=examEntry.array().parse(await tx`select ${fields(tx,input.childId)} from app.exam_projection(
+    const rows=examEntry.array().parse(await tx`select ${fields(tx)} from app.exam_projection(
       ${input.childId??null}::uuid,${input.offeringId??null}::uuid,${input.classId??null}::uuid,null) p left join lateral app.exam_room_details(${input.childId??null}::uuid,p.id) r on true
       where (${cursor?.id??null}::uuid is null or (exam_date,id)<(${cursor?.date??null}::date,${cursor?.id??null}::uuid))
       order by exam_date desc,id desc limit ${input.limit+1}`);
@@ -141,11 +141,11 @@ async function requirePupil(tx:Transaction,exam:string,pupil:string){
 export function listExamMarks(actor:ActorContext,id:string,query:z.infer<typeof examRosterQuery>){
   return withActor(actor,async(tx)=>{
     await rosterScope(tx,actor,id);
-    const rows=examRosterRow.array().parse(await tx`select student_id as "studentId",student_name as "studentName",student_number as "studentNumber",
+    const rows=examRosterRow.array().parse(await tx`select student_id as "studentId",student_name as "studentName",student_number as "studentNumber",official_number as "officialNumber",
       enrollment_id as "enrollmentId",result_id as "resultId",revision,score::float8 as score,feedback,published_id as "publishedId",
       published_revision as "publishedRevision",published_score::float8 as "publishedScore",published_max_score::float8 as "publishedMaxScore",
       can_mark as "canMark",can_correct as "canCorrect",eligible,ready_to_publish as "readyToPublish"
-      from app.exam_mark_roster(${id})
+      from app.exam_mark_roster_with_reference(${id})
       where (${query.cursor??null}::uuid is null or student_id>${query.cursor??null}::uuid)
       order by student_id limit ${query.limit+1}`);
     return {items:rows.slice(0,query.limit),nextCursor:rows.length>query.limit?rows[query.limit-1].studentId:undefined};

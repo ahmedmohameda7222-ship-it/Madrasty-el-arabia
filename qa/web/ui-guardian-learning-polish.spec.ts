@@ -143,7 +143,8 @@ test("Parent pause summary remains readable before explicit confirmation", async
     const summary = page.locator(".guardian-stop-months");
     await expect(summary).toBeVisible({ timeout: 25_000 });
     await expect(summary.locator("dt")).toHaveCount(4);
-    await expect(page.getByRole("button", { name: "Pause bestätigen" })).toBeEnabled();
+    await expect(page.getByText(/Die Schule muss den Antrag genehmigen/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pausenantrag senden" })).toBeEnabled();
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     expect(await page.getByRole("main").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
@@ -151,7 +152,7 @@ test("Parent pause summary remains readable before explicit confirmation", async
       const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/de/light`;
       mkdirSync(directory, { recursive: true });
       await page.screenshot({ path: `${directory}/enrollment-stop-summary-320-after.png`, animations: "disabled" });
-      await page.getByRole("button", { name: "Pause bestätigen" }).scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: "Pausenantrag senden" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${directory}/enrollment-stop-confirmation-320-after.png`, animations: "disabled" });
     }
   } finally { await school.close(); }

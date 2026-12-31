@@ -30,9 +30,16 @@
     padding: 16px;
   }
 
+  .teacher-attendance-controls > .auth-form {
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+  }
+
   .teacher-attendance-controls label {
     display: grid;
     gap: 5px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .teacher-attendance-controls :is(select, input[type="date"]),
@@ -65,11 +72,17 @@
   }
 
   .teacher-attendance-sheet {
+    /* The auth-form implicit auto track otherwise expands to the widest
+       localized heading/roster item at enlarged text sizes. */
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
     padding: 16px;
   }
 
   .teacher-attendance-sheet > .header-actions:first-child {
     justify-content: flex-start;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .teacher-attendance-sheet .attendance-roster {
@@ -132,3 +145,20 @@
 .attendance-inplace-confirm p,.attendance-row-detail p { margin:0; overflow-wrap:anywhere; }
 .attendance-row-detail { min-inline-size:0; padding:12px; border:1px solid var(--rule); border-radius:16px; }
 .attendance-row-detail h4,.attendance-row-detail h5 { margin:0; }
+
+/* Academic owner screenshot follow-up: scoped to teacher cards only. */
+.school-content .gradebook-roster-card { padding:12px; display:grid; gap:10px; min-inline-size:0; }
+.school-content .gradebook-roster-card p { margin:0; }
+.school-content .gradebook-roster-card .teacher-gradebook-entry { gap:8px; min-inline-size:0; }
+.school-content .gradebook-roster-card .grade-submission-status { justify-self:start; background:var(--inset); border-radius:12px; padding:6px 10px; }
+.school-content .gradebook-roster-card .grade-submission-status[data-submission-state="received"] { color:var(--primary); font-weight:650; }
+.school-content .gradebook-roster-card .grade-submission-actions summary { color:var(--muted); cursor:pointer; padding-block:8px; }
+.school-content .gradebook-roster-card .grade-submission-actions .header-actions { margin-block-start:6px; }
+.teacher-task-list { display:grid; gap:8px; }
+.teacher-task-list p { margin:0; overflow-wrap:anywhere; }
+.teacher-task-primary { background:var(--primary);color:var(--on-primary);text-decoration:none;min-block-size:48px;display:grid;place-items:center; }
+.teacher-home-lesson.group-row { display:grid; grid-template-columns:minmax(0,1fr) 18px; align-items:center; gap:12px;text-decoration:none; }
+.teacher-home-lesson-text { display:grid; gap:4px; min-inline-size:0; }
+.teacher-home-lesson.group-row svg { inline-size:18px; }
+.teacher-home-lesson.group-row:focus-visible { outline:2px solid var(--primary); outline-offset:-3px; }
+@media (max-width: 26rem) { .school-shell[data-persona="teacher"] .role-hero[data-persona="teacher"] img { max-inline-size:22%; } }

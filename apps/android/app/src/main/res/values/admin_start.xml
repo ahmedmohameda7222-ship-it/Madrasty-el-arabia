@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="admin_start_task_count">%1$s مهام مفتوحة</string>
-    <string name="admin_start_done">كل المهام خلصت</string>
+    <string name="admin_start_done">تم إنجاز جميع المهام</string>
     <string name="admin_start_overview">نظرة على المدرسة</string>
     <string name="admin_start_classes">الفصول</string>
     <string name="admin_start_teachers">المدرسون</string>
@@ -20,7 +20,8 @@
     <string name="admin_start_cash">نقدي</string>
     <string name="admin_start_bank">تحويل بنكي</string>
     <string name="admin_start_open_finance">فتح الحسابات</string>
-    <string name="admin_start_family">أسرة</string>
+    <string name="admin_start_search">بحث عن طالب</string>
+    <string name="admin_start_family">إضافة أسرة</string>
     <string name="admin_start_event">حدث</string>
     <string name="admin_start_announce">إعلان</string>
     <string name="admin_start_invoice">فاتورة</string>

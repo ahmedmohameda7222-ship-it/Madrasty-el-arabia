@@ -1,5 +1,10 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.documents.SelectedScopedDocument
+import de.madrasty.app.documents.ScopedAttachmentPicker
+import de.madrasty.app.documents.ScopedAttachmentDownload
+import de.madrasty.app.documents.stageScopedDocument
+
 import android.net.Uri
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
@@ -39,8 +44,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,26 +74,39 @@ import de.madrasty.app.R
 import de.madrasty.app.comms.HomeworkConversation
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Field
-import de.madrasty.app.ui.SchoolSubmit
 import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableDate
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.Notice
 import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.ScopeOption
 import de.madrasty.app.ui.GuardianChildPicker
-import de.madrasty.app.ui.rememberAuthorizedGuardianChild
 import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.PolishGroup
-import de.madrasty.app.ui.PolishEditor
 import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.text.NumberFormat
 import java.util.Locale
 import org.json.JSONObject
+
+private fun guardianHomeworkGroups(rows:List<JSONObject>):List<Pair<String,List<JSONObject>>> {
+    val priority=Comparator<JSONObject>{a,b->
+        val pendingA=a.isNull("score")
+        val pendingB=b.isNull("score")
+        if(pendingA!=pendingB){if(pendingA)-1 else 1}
+        else{
+            val byDate=if(pendingA)a.getString("dueOn").compareTo(b.getString("dueOn"))
+                else b.getString("dueOn").compareTo(a.getString("dueOn"))
+            if(byDate!=0)byDate else a.getString("id").compareTo(b.getString("id"))
+        }
+    }
+    return rows.groupBy{it.getString("subjectId")}.map{(id,group)->id to group.sortedWith(priority)}
+        .sortedWith{a,b->priority.compare(a.second.first(),b.second.first()).takeIf{it!=0}?:a.first.compareTo(b.first)}
+}
 
 private fun homeworkChildChoice(items:List<ScopeOption>,requested:String?,remembered:String?):ScopeOption? =
     if(requested!=null)items.firstOrNull{it.id==requested}else items.firstOrNull{it.id==remembered}?:items.firstOrNull()
@@ -122,6 +139,7 @@ private data class HomeworkDetailProof(val item:JSONObject,val revision:Int)
 @Composable
 fun HomeworkScreen(
     model:IdentityViewModel,persona:Persona,initialChild:String?,initialWork:String?,openLesson:(String?,String)->Unit,openGrades:(String)->Unit,openThread:(String)->Unit,close:()->Unit,
+    initialOffering:String?=null,initialCreate:Boolean=false,
 ){
     val language=if(LocalConfiguration.current.locales[0].language=="de")"de" else "ar"
     val actor=model.session?.actor
@@ -151,7 +169,7 @@ fun HomeworkScreen(
             if(actor?.persona==persona)key(actor){
                 if(persona==Persona.Guardian)FamilyHomework(model,language,initialChild,initialWork,refresh,openLesson,openThread,scroll){homeworkDetailBack=it}
                 else if(persona==Persona.Teacher)StaffHomework(model,language,initialWork,refresh,openLesson,openGrades,scroll,
-                    draftGate,{draftGate=it},{refresh++}){homeworkDetailBack=it}
+                    draftGate,{draftGate=it},{refresh++},initialOffering=initialOffering,initialCreate=initialCreate){homeworkDetailBack=it}
             }
         }
     }
@@ -191,9 +209,10 @@ private fun FamilyHomework(model:IdentityViewModel,language:String,initialChild:
 @Composable
 private fun StaffHomework(model:IdentityViewModel,language:String,initial:String?,refresh:Int,openLesson:(String?,String)->Unit,
     openGrades:(String)->Unit,scroll:ScrollState,gate:NativeTeachingGate?,publish:(NativeTeachingGate?)->Unit,refreshScope:()->Unit,
-    detailBack:((() -> Unit)?)->Unit){
+    initialOffering:String?=null,initialCreate:Boolean=false,detailBack:((() -> Unit)?)->Unit){
     val actor=model.session?.actor
-    var selected by remember(actor){mutableStateOf<String?>(null)}
+    var selected by remember(actor,initialOffering){mutableStateOf(initialOffering)}
+    var createConsumed by remember(actor,initialOffering){mutableStateOf(false)}
     var retained by remember(actor){mutableStateOf<JSONObject?>(null)}
     val available=scheduleRead("/academics/offerings",refresh,{VersionedAcademicScope(model.records(it),refresh)},retainConfirmed=true,retainedScope=actor)
     val subjects=academicRead("/academics/subjects?limit=100",refresh){model.records(it)}
@@ -216,22 +235,23 @@ private fun StaffHomework(model:IdentityViewModel,language:String,initial:String
         }
         if(options.isNotEmpty()){
             Text(stringResource(R.string.academic_context),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
-            active?.let{Text(label(it))}
+            active?.let{Text(label(it),Modifier.testTag("homework-selected-course-${it.getString("id")}"))}
             if(current&&gate?.pending!=true)PolishScopeSelector(options.map{ScopeOption(it.getString("id"),label(it))},id){choice->
                 if(choice!=id&&options.any{it.getString("id")==choice}){
-                    val action={selected=choice}
+                    val action={createConsumed=true;selected=choice}
                     if(gate!=null)gate.requestExit(action)else action()
                 }
             }
         }
-        if(current&&active==null&&selected!=null)AsyncSurface<Nothing>(AsyncState.Forbidden()){}
-        else if(current&&options.isEmpty()&&initial==null)AsyncSurface<Nothing>(AsyncState.Empty()){}
+        if(current&&(active==null&&selected!=null||initialCreate&&!createConsumed&&active?.optBoolean("canPlan")!=true))AsyncSurface<Nothing>(AsyncState.Forbidden()){}
+        else if(current&&options.isEmpty()&&initial==null)Notice(stringResource(R.string.homework_no_assignment))
     }
     val offer=active?:retained?.takeIf{gate?.dirty==true||gate?.pending==true}
     if(offer!=null||selected==null&&initial!=null)key(offer?.getString("id")){
         HomeworkList(model,language,null,offer,if(selected==null)initial else null,refresh,openLesson,openGrades,{},
             scopeCurrent=current&&(offer==null||offer.getString("id")==id),scroll=scroll,
-            detailBack=detailBack,publish=publish,refreshScope=refreshScope)
+            detailBack=detailBack,publish=publish,refreshScope=refreshScope,
+            initialCreate=initialCreate&&!createConsumed&&offer?.getString("id")==initialOffering,consumeCreate={createConsumed=true})
     }
 }
 
@@ -239,11 +259,13 @@ private fun StaffHomework(model:IdentityViewModel,language:String,initial:String
 private fun HomeworkList(
     model:IdentityViewModel,language:String,child:String?,offering:JSONObject?,initial:String?,refresh:Int,openLesson:(String?,String)->Unit,openGrades:(String)->Unit,openThread:(String)->Unit,
     scopeCurrent:Boolean,scroll:ScrollState,detailBack:((() -> Unit)?)->Unit,publish:(NativeTeachingGate?)->Unit={},refreshScope:()->Unit={},
+    initialCreate:Boolean=false,consumeCreate:()->Unit={},
 ){
     val actor=model.session?.actor
     val offeringId=offering?.getString("id")
     var work by remember(actor,initial){mutableStateOf(initial)}
     var collapsed by remember(actor,child){mutableStateOf(setOf<String>())}
+    var subjectFilter by remember(actor,child){mutableStateOf("")}
     var adding by remember(actor){mutableStateOf(false)}
     var version by remember(actor){mutableStateOf(0)}
     var saved by remember(actor){mutableStateOf<Int?>(null)}
@@ -260,6 +282,15 @@ private fun HomeworkList(
         mergePages={first,last->nativeHomeworkRows(first+last,offeringId,child!=null)}){nativeHomeworkRows(it,offeringId,child!=null)}
     val homeworkCurrent=scopeCurrent&&listRevision==requested&&history.current&&!history.morePending
     val homeworkCreateReady=actor?.persona==Persona.Teacher&&offeringId!=null&&offering.optBoolean("canPlan")&&homeworkCurrent
+    val schoolDay=scheduleRead(child?.takeIf{scopeCurrent}?.let{"/school/timetable?view=today&childId=${Uri.encode(it)}"},requested,{model.timetableObject(it)},retainedScope=actor)
+    val familySchoolDay=if(scopeCurrent)(schoolDay as? AsyncState.Ready)?.content?.string("date")?.takeIf(::timetableDate)else null
+
+    var createConsumed by remember(actor,offeringId){mutableStateOf(false)}
+    LaunchedEffect(initialCreate,homeworkCreateReady){
+        if(initialCreate&&homeworkCreateReady&&!createConsumed&&work==null){
+            createConsumed=true;consumeCreate();adding=true;saved=null
+        }
+    }
     val latestBack by rememberUpdatedState(detailBack)
     fun returnList(){
         work=null;expectedOffering=null;adding=false;saved=null;returning=origin;origin=null
@@ -287,7 +318,8 @@ private fun HomeworkList(
         return
     }
     if(adding&&offeringId!=null){
-        HomeworkForm(model,offeringId,language,null,::returnList,homeworkCreateReady,publish,{version++;refreshScope()}){created,_->
+        HomeworkForm(model,offeringId,language,null,::returnList,homeworkCreateReady,publish,{version++;refreshScope()},
+            offeringCaption=offering?.let{offeringLabel(it,language)}){created,_->
             expectedOffering=offeringId;work=created;adding=false;version++;saved=R.string.saved
         }
         return
@@ -310,17 +342,33 @@ private fun HomeworkList(
             })
     if(rows.isNotEmpty()&&!homeworkCurrent)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     AsyncSurface(history.state,SkeletonShape.Records){page->
-        if(page.data.isEmpty()&&homeworkCurrent)AsyncSurface<Nothing>(AsyncState.Empty()){}
+        if(page.data.isEmpty()&&homeworkCurrent){
+            if(actor?.persona==Persona.Teacher&&offeringId!=null)Notice(stringResource(R.string.homework_no_class_entries))
+            else AsyncSurface<Nothing>(AsyncState.Empty()){}
+        }
         fun open(item:JSONObject){
             if(!homeworkCurrent)return
             val key=item.getString("id");origin=HomeworkOrigin(key,scroll.value);expectedOffering=offeringId;work=key;saved=null
         }
-        if(child!=null)page.data.groupBy{it.getString("subjectId")}.forEach{(subjectId,group)->
+        // Preserve the approved subject disclosure; prioritize the actual
+        // unassessed work by due date; recorded submissions are distinct from grades.
+        if(child!=null){
+            if(page.nextCursor!=null)Text(if(language=="ar")"لا تزال هناك واجبات أخرى." else "Weitere Aufgaben sind verfügbar.",style=MaterialTheme.typography.bodySmall)
+            if(page.data.isNotEmpty()){
+                val subjectChoices=listOf(ScopeOption("",if(language=="ar")"كل المواد" else "Alle Fächer"))+guardianHomeworkGroups(page.data).map{(subjectId,items)->ScopeOption(subjectId,items.first().getString(if(language=="ar")"subjectNameAr" else "subjectNameDe"))}
+                PolishScopeSelector(subjectChoices,subjectFilter){subjectFilter=it}
+            }
+            listOf("today","past","upcoming","unassessed","received","assessed").forEach{kind->
+                val phase=page.data.filter{row->(subjectFilter.isEmpty()||row.getString("subjectId")==subjectFilter)&& (if(!row.isNull("score"))"assessed" else if(row.optJSONObject("submission")?.optString("state")=="received")"received" else if(familySchoolDay==null)"unassessed" else if(row.getString("dueOn")==familySchoolDay)"today" else if(row.getString("dueOn")<familySchoolDay)"past" else "upcoming")==kind}
+                if(phase.isNotEmpty())Text(when(kind){"today"->if(language=="ar")"المطلوب اليوم" else "Heute fällig";"past"->if(language=="ar")"مواعيد مضت" else "Vergangene Abgabetermine";"upcoming"->if(language=="ar")"الواجبات القادمة" else "Kommende Aufgaben";"assessed"->stringResource(R.string.homework_assessed_history);"received"->stringResource(R.string.homework_received_pending);else->if(language=="ar")"الواجبات المفتوحة" else "Offene Aufgaben"},
+                    Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                guardianHomeworkGroups(phase).forEach{(subjectId,group)->
             val subject=group.first().getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
-            val expanded=subjectId !in collapsed
+            val groupKey=kind+":"+subjectId
+            val expanded=groupKey !in collapsed
             val disclosure=stringResource(if(expanded)R.string.school_section_expanded else R.string.school_section_collapsed)
             val arrow=if(expanded)"⌄" else if(LocalLayoutDirection.current==LayoutDirection.Rtl)"‹" else "›"
-            TextButton(onClick={collapsed=if(expanded)collapsed+subjectId else collapsed-subjectId},
+            TextButton(onClick={collapsed=if(expanded)collapsed+groupKey else collapsed-groupKey},
                 modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).semantics{stateDescription=disclosure;heading()}){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                     Box(Modifier.weight(1f)){Text(isolate(subject)+" · "+NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(group.size))}
@@ -328,7 +376,7 @@ private fun HomeworkList(
                 }
             }
             if(expanded)PolishGroup{
-                group.sortedByDescending{it.getString("dueOn")}.forEachIndexed{index,item->
+                group.forEachIndexed{index,item->
                     val key=item.getString("id")
                     key(key){
                         if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
@@ -337,9 +385,16 @@ private fun HomeworkList(
                             val formatter=NumberFormat.getNumberInstance(Locale.forLanguageTag(language)).apply{maximumFractionDigits=1}
                             formatter.format(item.getDouble("score"))+" / "+formatter.format(20)
                         }
-                        PolishRow(title=isolate(item.getString("title")),subtitle=isolate(date)+" · "+isolate(score),enabled=homeworkCurrent,
+                        val dueContext=if(item.isNull("score")&&familySchoolDay!=null)when{
+                            item.getString("dueOn")<familySchoolDay->stringResource(R.string.homework_due_passed)
+                            item.getString("dueOn")==familySchoolDay->stringResource(R.string.homework_due_today)
+                            else->stringResource(R.string.homework_due_upcoming)
+                        }else null
+                        PolishRow(title=isolate(item.getString("title")),subtitle=listOfNotNull(isolate(date),isolate(score),dueContext,stringResource(homeworkSubmissionLabel(item.optJSONObject("submission")?.optString("state")))).joinToString(" · "),enabled=homeworkCurrent,
                             modifier=homeworkFocus(key,returning,homeworkCurrent,scroll){returning=null},onClick={open(item)})
                     }
+                }
+            }
                 }
             }
         }else if(page.data.isNotEmpty())PolishGroup {
@@ -416,6 +471,7 @@ private fun HomeworkDetails(
             Text(stringResource(R.string.homework_due)+" · "+isolate(reportDate(item.getString("dueOn"),language)))
             Text(stringResource(R.string.homework_instructions),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
             Text(isolate(item.getString("instructions")),style=MaterialTheme.typography.bodyLarge)
+            if(current)item.optJSONObject("document")?.let{ScopedAttachmentDownload(model,language,"homework",id,child,it)}
         }
     }
     if(!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
@@ -423,6 +479,7 @@ private fun HomeworkDetails(
         TextButton(onClick={openLesson(child,lesson)}){Text(stringResource(R.string.homework_open_lesson))}
     }
     if(child!=null){
+        Text(stringResource(homeworkSubmissionLabel(item.optJSONObject("submission")?.optString("state"))),style=MaterialTheme.typography.bodyMedium)
         FamilyHomeworkResult(item,language)
         if(actions.conversation||contactPending&&current)HomeworkConversation(model,id,current=current,onPending={pending->
             contactPending=pending
@@ -462,20 +519,26 @@ private fun matchingNativeHomeworkReceipt(output:JSONObject,offering:String,body
     if(output.optString("id").isBlank()||output.optString("offeringId")!=offering)return false
     fun matches(row:JSONObject)=listOf("title","instructions","issuedOn","dueOn","lessonId").all{row.string(it)==body.string(it)}
     val base=original?.optInt("revision",-1)
-    val revision=if(original==null)1 else (base?:-1)+(if(matches(original))0 else 1)
+    if(body.has("documentId")&&output.optJSONObject("document")?.optString("id")!=body.string("documentId"))return false
+    val revision=if(original==null)1 else (base?:-1)+(if(matches(original)&&!body.has("documentId"))0 else 1)
     return matches(output)&&output.opt("revision") is Number&&output.optDouble("revision")==revision.toDouble()&&
         (original==null||output.optString("id")==original.optString("id"))
 }
 
 @Composable
 private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String,item:JSONObject?,cancel:()->Unit,
-    current:Boolean=true,publish:(NativeTeachingGate?)->Unit={},reload:()->Unit={},saved:(String,Boolean)->Unit){
+    current:Boolean=true,publish:(NativeTeachingGate?)->Unit={},reload:()->Unit={},offeringCaption:String?=null,saved:(String,Boolean)->Unit){
     val actor=model.session?.actor
     var title by remember{mutableStateOf(item?.string("title").orEmpty())}
     var instructions by remember{mutableStateOf(item?.string("instructions").orEmpty())}
     var issue by remember{mutableStateOf(item?.string("issuedOn").orEmpty())}
     var due by remember{mutableStateOf(item?.string("dueOn").orEmpty())}
+    var initialIssue by remember{mutableStateOf(item?.string("issuedOn").orEmpty())}
+    var initialDue by remember{mutableStateOf(item?.string("dueOn").orEmpty())}
+    var dateEdited by remember{mutableStateOf(false)}
     var lesson by remember{mutableStateOf(item?.string("lessonId"))}
+    var attachment by remember(actor){mutableStateOf<SelectedScopedDocument?>(null)}
+    var removedDocument by remember(actor){mutableStateOf(false)}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     var inFlight by remember{mutableStateOf(false)}
     var exit by remember{mutableStateOf<(() -> Unit)?>(null)}
@@ -490,27 +553,46 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
     }
     val latestPublish by rememberUpdatedState(publish)
     val dirty=title!=item?.string("title").orEmpty()||instructions!=item?.string("instructions").orEmpty()||
-        issue!=item?.string("issuedOn").orEmpty()||due!=item?.string("dueOn").orEmpty()||lesson!=item?.string("lessonId")
+        issue!=initialIssue||due!=initialDue||lesson!=item?.string("lessonId")||attachment!=null||removedDocument
     val latestDirty by rememberUpdatedState(dirty)
     fun requestExit(action:()->Unit){if(!inFlight&&exit==null){if(latestDirty)exit=action else action()}}
     DisposableEffect(dirty,inFlight){
         latestPublish(NativeTeachingGate(dirty,inFlight,::requestExit))
         onDispose{latestPublish(null)}
     }
+    val schoolDay=scheduleRead("/school/timetable?view=today".takeIf{item==null&&current&&!dateEdited},0,{model.timetableObject(it)},retainedScope=actor)
+    val today=(schoolDay as? AsyncState.Ready)?.content?.string("date")?.takeIf(::timetableDate)
+    val plans=teachingPager(model,"/academics/lessons?offeringId=${Uri.encode(offering)}&limit=20",offering,0,current)
+    val planPage=(plans.state as? AsyncState.Ready)?.content
+    val choices=(plans.state as? AsyncState.WithContent)?.content?.data.orEmpty()
+    val available=plans.current&&!plans.morePending
+    val nextDate=if(today!=null&&available&&!plans.moreError&&planPage!=null&&planPage.nextCursor==null&&choices.all{it.optString("offeringId")==offering})
+        choices.filter{it.has("latestDeliveryDate")&&it.isNull("latestDeliveryDate")}.mapNotNull{it.string("plannedDate")?.takeIf{date->timetableDate(date)&&date>today}}.minOrNull()
+        else null
+    LaunchedEffect(today,nextDate,current){
+        if(item==null&&current&&!dateEdited&&today!=null){
+            if(issue.isBlank()){issue=today;initialIssue=today}
+            if(due.isBlank()&&nextDate!=null){due=nextDate;initialDue=nextDate}
+        }
+    }
     ActiveTask(preventBack=inFlight)
     PolishGroup{
         Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(stringResource(if(item==null)R.string.homework_new else R.string.homework_edit),
                 Modifier.focusRequester(editorHeading).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+            if(item==null&&offeringCaption!=null)Text(offeringCaption)
             Field(R.string.homework_label,title,editable=!inFlight){title=it.take(200)}
             AcademicLongField(R.string.homework_instructions,instructions,12000,enabled=!inFlight){instructions=it}
-            PolishDateField(R.string.homework_issued,issue,enabled=!inFlight,adaptiveDialog=true){issue=it}
+            PolishDateField(R.string.homework_issued,issue,enabled=!inFlight,adaptiveDialog=true){dateEdited=true;issue=it}
             PolishDateField(R.string.homework_due,due,enabled=!inFlight,adaptiveDialog=true,
-                errorMessage=if(timetableDate(issue)&&timetableDate(due)&&issue>due)stringResource(R.string.history_invalid_range)else null){due=it}
+                errorMessage=if(timetableDate(issue)&&timetableDate(due)&&issue>due)stringResource(R.string.history_invalid_range)else null){dateEdited=true;due=it}
             TextButton(enabled=!inFlight,onClick={lesson=null}){Text(stringResource(R.string.academic_no_plan))}
-            val plans=teachingPager(model,"/academics/lessons?offeringId=${Uri.encode(offering)}&limit=20",offering,0,current)
-            val choices=(plans.state as? AsyncState.WithContent)?.content?.data.orEmpty()
-            val available=plans.current&&!plans.morePending
+            if(item==null&&today!=null)Text(if(language=="ar")"يمكن تعديل التاريخين المقترحين." else "Die vorgeschlagenen Daten können geändert werden.")
+            if(timetableDate(issue)){
+                Text(stringResource(R.string.homework_family_visibility)+" · "+isolate(reportDate(issue,language)),style=MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.homework_family_visibility_explanation),style=MaterialTheme.typography.bodyMedium)
+            }
+
             AsyncSurface(plans.state,SkeletonShape.List){page->
                 if(available&&!inFlight&&choices.isNotEmpty())PolishScopeSelector(choices.map{entry->
                     val label=entry.getString(if(language=="ar")"titleAr" else "titleDe").ifBlank{entry.getString(if(language=="ar")"titleDe" else "titleAr")}
@@ -519,6 +601,7 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
                 if(page.nextCursor!=null)Submit(available&&!inFlight,R.string.staff_more,success=null){plans.more()}
                 if(plans.moreError)Text(stringResource(R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
             }
+            ScopedAttachmentPicker(model,language,attachment,if(removedDocument)null else item?.optJSONObject("document"),current&&!inFlight,{attachment=it},{removedDocument=item?.optJSONObject("document")!=null})
             val linkAllowed=lesson==null||lesson==item?.string("lessonId")||available&&choices.any{it.getString("id")==lesson}
             val canSave=current&&actor?.persona==Persona.Teacher&&title.isNotBlank()&&instructions.isNotBlank()&&timetableDate(issue)&&timetableDate(due)&&issue<=due&&linkAllowed
             val ready by rememberUpdatedState(canSave)
@@ -532,6 +615,9 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
                     inFlight=true;notice=null
                     coroutine.launch{
                         try{
+                            val doc=attachment?.let{stageScopedDocument(model,"homework",offering,issue,it)}
+                            if(doc!=null)body.put("documentId",doc) else if(removedDocument)body.put("documentId",JSONObject.NULL)
+                            check(model.session?.actor==actor)
                             val verify:(JSONObject)->Unit={check(matchingNativeHomeworkReceipt(it,offering,body,item))}
                             val result=if(item==null)model.schoolCommand(attempts,"/academics/homework","POST",body.put("offeringId",offering),verify)
                             else model.schoolCommand(attempts,"/academics/homework/${Uri.encode(item.getString("id"))}","PATCH",body.put("revision",item.getInt("revision")),verify)

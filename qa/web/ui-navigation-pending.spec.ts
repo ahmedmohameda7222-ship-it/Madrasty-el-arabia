@@ -102,7 +102,7 @@ test("opening Students does not dispatch a redundant router history update",asyn
     for(let i=0;i<2;i++){
       await students.click();
       await expect(page).toHaveURL(/\/school\/students(?:\?.*)?$/,{timeout:navigationTimeout});
-      await expect(page.getByRole("searchbox",{name:"بحث بالاسم أو رقم الطالب"})).toBeVisible();
+      await expect(page.getByRole("searchbox",{name:"بحث بالاسم أو رقم الطالب أو ولي الأمر"})).toBeVisible();
       // Observe the entire documented 250 ms search debounce on an unchanged query.
       await page.waitForTimeout(350);
       await expect(page.locator("html")).toHaveAttribute("data-qa-directory-noop","0");

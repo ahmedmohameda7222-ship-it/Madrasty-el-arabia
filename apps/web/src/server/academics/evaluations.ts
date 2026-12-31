@@ -68,8 +68,8 @@ export function assessmentRoster(actor:ActorContext,input:z.infer<typeof assessm
   return withActor(actor,async(tx)=>{
     await evaluateScope(tx,actor,input.offeringId,input.date,null);
     const rows=assessmentPupil.array().parse(await tx`
-      select student_id as "studentId",enrollment_id as "enrollmentId",student_name as "studentName",student_number as "studentNumber"
-      from app.assessment_pupil_options(${input.offeringId},${input.date}::date)
+      select student_id as "studentId",enrollment_id as "enrollmentId",student_name as "studentName",student_number as "studentNumber",official_number as "officialNumber"
+      from app.assessment_pupil_options_with_reference(${input.offeringId},${input.date}::date)
       where (${input.cursor??null}::uuid is null or student_id>${input.cursor??null}::uuid)
       order by student_id limit ${input.limit+1}`);
     return {items:rows.slice(0,input.limit),nextCursor:rows.length>input.limit?rows[input.limit-1].studentId:undefined};

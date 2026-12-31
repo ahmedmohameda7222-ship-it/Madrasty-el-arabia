@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
+import android.os.SystemClock
+import android.view.WindowInsets
+import android.view.inspector.WindowInspector
 import android.provider.MediaStore
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,13 +44,39 @@ class NativeHomeworkCreateRetryTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
 
-    private fun appOwnsActiveWindow():Boolean {
-        var focused=false
+    private data class ImeWitness(val shownRoots:Int,val focusedRoots:Int,val insetOwners:Int,val visible:Boolean?,val bottomPx:Int)
+    private fun imeWitness():ImeWitness{
+        var result=ImeWitness(0,0,0,null,0)
         instrumentation.runOnMainSync{
-            focused=android.view.inspector.WindowInspector.getGlobalWindowViews().any{it.hasWindowFocus()}
+            val shown=WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown}
+            val focused=shown.filter{it.hasWindowFocus()}
+            val owners=focused.mapNotNull{it.rootWindowInsets}
+            result=ImeWitness(shown.size,focused.size,owners.size,
+                if(owners.isEmpty())null else owners.any{it.isVisible(WindowInsets.Type.ime())},
+                owners.maxOfOrNull{it.getInsets(WindowInsets.Type.ime()).bottom}?:0)
         }
+        return result
+    }
+    private fun hideOwnedIme(){
+        instrumentation.runOnMainSync{
+            WindowInspector.getGlobalWindowViews().filter{it.isAttachedToWindow&&it.isShown&&it.hasWindowFocus()}
+                .forEach{it.windowInsetsController?.hide(WindowInsets.Type.ime())}
+        }
+    }
+    private fun activeWindowKind():String{
         val root=instrumentation.uiAutomation.rootInActiveWindow
-        try{return focused&&root?.packageName?.toString()==context.packageName}finally{root?.recycle()}
+        try{return when(val name=root?.packageName?.toString()){
+            null->"missing"
+            context.packageName->"app"
+            "com.android.systemui"->"system-ui"
+            "com.android.documentsui","com.google.android.documentsui"->"document-picker"
+            android.provider.Settings.Secure.getString(context.contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/') -> "ime"
+            else->"other"
+        }}finally{root?.recycle()}
+    }
+    private fun appOwnsActiveWindow():Boolean=imeWitness().focusedRoots>0&&activeWindowKind()=="app"
+    private fun imeLog(stage:String,witness:ImeWitness=imeWitness()){
+        android.util.Log.e("MadrastyNativeQA","homework-create-ime stage=$stage shown=${witness.shownRoots} focused=${witness.focusedRoots} owners=${witness.insetOwners} visible=${witness.visible} bottomPx=${witness.bottomPx} active=${activeWindowKind()}")
     }
 
     private fun capture(stage:String){
@@ -59,6 +88,9 @@ class NativeHomeworkCreateRetryTest {
             bitmap.recycle()
             error("Unexpected external window obscured Native Homework capture")
         }
+        persistCapture(stage,bitmap)
+    }
+    private fun persistCapture(stage:String,bitmap:Bitmap){
         val resolver=context.contentResolver
         val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
             put(MediaStore.Downloads.DISPLAY_NAME,"teacher-de-homework-create-retry-$stage.png")
@@ -94,7 +126,14 @@ class NativeHomeworkCreateRetryTest {
         }
         fun marker(stage:String)=context.filesDir.resolve("native-qa-homework-create-"+stage)
         fun mark(stage:String){check(marker(stage).createNewFile())}
-        fun ready(stage:String){compose.waitUntil(20_000){marker(stage).isFile}}
+        var startedAt=0L
+        fun timing(label:String){android.util.Log.e("MadrastyNativeQA","homework-create-clock stage=$label elapsedMs="+(SystemClock.elapsedRealtime()-startedAt))}
+        fun ready(stage:String){
+            val deadline=SystemClock.elapsedRealtime()+20_000
+            while(!marker(stage).isFile&&SystemClock.elapsedRealtime()<deadline)Thread.sleep(25)
+            assertTrue("Missing exact host marker $stage",marker(stage).isFile)
+            timing(stage)
+        }
         fun named(text:String)=hasText(text,substring=false)
         fun exact(matcher:SemanticsMatcher):SemanticsNodeInteraction{
             compose.waitUntil(15_000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
@@ -104,6 +143,10 @@ class NativeHomeworkCreateRetryTest {
         fun button(text:String)=named(text) and hasClickAction()
         fun tap(match:SemanticsMatcher)=shown(match).assertIsEnabled().performTouchInput{click()}
         fun field(text:String)=named(text) and hasSetTextAction()
+        // While the real form is disabled, Compose need not expose SetText or
+        // Click actions. Identify the same exact label and value semantics.
+        fun pendingField(text:String)=named(text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText) and isNotEnabled()
+        fun pendingDate(text:String)=named(text) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button) and isNotEnabled()
         fun step(name:String,block:()->Unit){
             try{block()}catch(error:Throwable){
                 android.util.Log.e("MadrastyNativeQA","Native Homework create stage="+name+" failure="+error.javaClass.simpleName)
@@ -151,34 +194,114 @@ class NativeHomeworkCreateRetryTest {
             }
             val exactCourse=(0 until scope.length()).map(scope::getJSONObject).single{it.getString("id")==offering}
             assertTrue(exactCourse.getBoolean("canPlan"))
+            val subjectName=exactCourse.optString("subjectNameDe").takeIf{it.isNotBlank()}?:runBlocking(Dispatchers.Main.immediate){
+                val subjects=JSONObject(model.schoolRequest("/academics/subjects?limit=100")).getJSONArray("data")
+                (0 until subjects.length()).map(subjects::getJSONObject).single{it.getString("id")==exactCourse.getString("subjectId")}.getString("nameDe")
+            }
+            // Verify the exact course identity plus its visible class, subject and year,
+            // not simply the first class label shared by several subject offerings.
             val course=hasClickAction() and hasText(exactCourse.getString("classNameDe"),substring=true) and
+                hasText(exactCourse.getString("classCode"),substring=true) and hasText(subjectName,substring=true) and
+                hasText(exactCourse.getString("yearStart"),substring=true) and hasText(exactCourse.getString("yearEnd"),substring=true) and
                 SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
-            fun draftHeld(){
-                shown(field("Titel der Hausaufgabe")).assertTextContains(title,substring=false)
-                shown(field("Aufgabenstellung")).assertTextContains(body,substring=false)
-                shown(button("Aufgegeben am")).assertTextContains(display,substring=true)
-                shown(button("Fällig am")).assertTextContains(display,substring=true)
+            fun draftHeld(scroll:Boolean=true){
+                fun resolve(m:SemanticsMatcher)=if(scroll)shown(m)else exact(m)
+                resolve(field("Titel der Hausaufgabe")).assertTextContains(title,substring=false)
+                resolve(field("Aufgabenstellung")).assertTextContains(body,substring=false)
+                resolve(button("Aufgegeben am")).assertTextContains(display,substring=true)
+                resolve(button("Fällig am")).assertTextContains(display,substring=true)
                 compose.onAllNodes(success).assertCountEquals(0)
                 compose.runOnIdle{
                     assertEquals(WorkspacePage.Homework(),nav.page)
                     assertEquals(actor,model.session?.actor)
                 }
             }
+            fun prepareHomeworkTouch(){
+                // Align the actual save footer, cancel a pending app-owned IME
+                // request, then verify the real focused window and zero-inset
+                // geometry through a stable interval before arming the hold.
+                try{
+                    shown(save).assertIsEnabled()
+                    compose.waitUntil(10_000){imeWitness().visible!=null}
+                    imeLog("before-hide")
+                    hideOwnedIme()
+                    shown(save).assertIsEnabled()
+                    var last:androidx.compose.ui.geometry.Rect?=null
+                    var since=0L
+                    compose.waitUntil(10_000){
+                        val bounds=compose.onAllNodes(save and isEnabled()).fetchSemanticsNodes().singleOrNull()?.boundsInWindow
+                        val witness=imeWitness()
+                        if(witness.visible==true||witness.bottomPx>0)hideOwnedIme()
+                        val ready=witness.visible==false&&witness.bottomPx==0&&appOwnsActiveWindow()&&bounds!=null&&bounds.width>0f&&bounds.height>0f&&compose.onNode(save).isDisplayed()
+                        if(!ready){last=null;false}else{
+                            if(last!=bounds){last=bounds;since=SystemClock.elapsedRealtime()}
+                            SystemClock.elapsedRealtime()-since>=450
+                        }
+                    }
+                    imeLog("settled-before-arm")
+                }catch(problem:Throwable){imeLog("blocked-before-arm");throw problem}
+                draftHeld(scroll=false)
+                exact(save).assertIsDisplayed().assertIsEnabled()
+            }
+            fun touchHomework(){
+                startedAt=SystemClock.elapsedRealtime()
+                timing("before-touch")
+                compose.onNode(save and isEnabled()).performTouchInput{click()}
+                timing("after-touch")
+            }
+            fun checkPending():SemanticsNodeInteraction{
+                timing("before-pending-check")
+                val action=compose.onNode(save)
+                action.assertIsDisplayed()
+                val nodes=compose.onAllNodes(SemanticsMatcher("actual merged homework editor semantics"){true}).fetchSemanticsNodes()
+                fun unique(matcher:SemanticsMatcher)=nodes.single{matcher.matches(it)}
+                val saveNode=unique(save)
+                assertTrue("Actual homework save action must be disabled",isNotEnabled().matches(saveNode))
+                assertEquals("Wird gespeichert",saveNode.config[SemanticsProperties.StateDescription])
+                timing("disabled-busy-confirmed")
+                // Same exact mounted form assertions, one coherent UI snapshot.
+                assertEquals(androidx.compose.ui.text.AnnotatedString(title),unique(pendingField("Titel der Hausaufgabe")).config[SemanticsProperties.EditableText])
+                assertEquals(androidx.compose.ui.text.AnnotatedString(body),unique(pendingField("Aufgabenstellung")).config[SemanticsProperties.EditableText])
+                assertTrue(hasText(display,substring=true).matches(unique(pendingDate("Aufgegeben am"))))
+                assertTrue(hasText(display,substring=true).matches(unique(pendingDate("Fällig am"))))
+                assertEquals(0,nodes.count{success.matches(it)})
+                instrumentation.runOnMainSync{
+                    assertEquals(WorkspacePage.Homework(),nav.page)
+                    assertEquals(actor,model.session?.actor)
+                }
+                return action
+            }
             fun repeatWhileDisabled(){
-                val disabled=shown(save).assertIsNotEnabled().assert(
-                    SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Wird gespeichert"))
+                val disabled=checkPending()
                 // Real hit on the actual disabled button, not a semantics click.
                 disabled.performTouchInput{click()}
-                disabled.assertIsNotEnabled()
-                compose.onAllNodes(success).assertCountEquals(0)
+                checkPending()
+            }
+            fun captureHeld(stage:String,release:()->Unit){
+                imeLog("$stage-before-raster")
+                assertTrue("Actual app must own the held-window raster",appOwnsActiveWindow())
+                val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+                try{
+                    assertTrue("No external window may obscure the held raster",appOwnsActiveWindow())
+                    checkPending()
+                    timing("$stage-frame")
+                    release()
+                }catch(problem:Throwable){bitmap.recycle();throw problem}
+                persistCapture(stage,bitmap)
             }
             step("actual-homework-editor"){
                 tap(button("Mehr") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
                 compose.waitUntil(15_000){nav.tab==SchoolTab.More}
                 tap(button("Hausaufgaben"))
                 compose.waitUntil(15_000){nav.page==WorkspacePage.Homework()}
-                shown(course).let{ if(!it.fetchSemanticsNode().config[SemanticsProperties.Selected])it.performTouchInput{click()} }
-                shown(course).assertIsSelected()
+                // The native scope rows are in the real modal sheet, not in the
+                // underlying screen (which shows the current scope caption).
+                tap(button("Auswahl ändern"))
+                shown(course).assertIsEnabled().performTouchInput{click()}
+                shown(hasTestTag("homework-selected-course-$offering")).assertIsDisplayed()
+                tap(button("Auswahl ändern"))
+                shown(course).assertIsSelected().performTouchInput{click()}
+                shown(hasTestTag("homework-selected-course-$offering")).assertIsDisplayed()
                 tap(button("Hausaufgabe anlegen"))
                 shown(field("Titel der Hausaufgabe")).performTextReplacement(title)
                 shown(field("Aufgabenstellung")).performTextReplacement(body)
@@ -188,12 +311,11 @@ class NativeHomeworkCreateRetryTest {
                 shown(save).assertIsEnabled()
             }
             step("first-held-does-not-create"){
-                tap(save and isEnabled())
+                prepareHomeworkTouch()
+                touchHomework()
                 ready("held")
-                draftHeld()
                 repeatWhileDisabled()
-                capture("held")
-                mark("reject")
+                captureHeld("held"){mark("reject")}
             }
             step("rejection-retains-form"){
                 shown(genericError)
@@ -202,13 +324,12 @@ class NativeHomeworkCreateRetryTest {
                 capture("rejected")
             }
             step("retry-then-authoritative-held-201"){
-                tap(save and isEnabled())
+                prepareHomeworkTouch()
+                touchHomework()
                 ready("retry-held")
-                draftHeld()
                 repeatWhileDisabled()
                 mark("submit")
                 ready("authoritative")
-                draftHeld()
                 repeatWhileDisabled()
                 mark("deliver")
             }

@@ -233,7 +233,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [contracts, school, policy, academics, communication, finance, dispatch]
+        suite: [contracts, school, policy, academics, academics-monitor, academics-excuse, communication, finance, dispatch]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -265,7 +265,10 @@ jobs:
           # Each suite starts with its own disposable provider and seeded identities.
           pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-name-pattern="unconfigured school" qa/contracts/fixtures.test.ts
           case "$QA_DOMAIN_SUITE" in
-            contracts|school|policy|academics|communication|finance)
+            academics|academics-monitor|academics-excuse)
+              node qa/ci/academic-domain.mjs "$QA_DOMAIN_SUITE"
+              ;;
+            contracts|school|policy|communication|finance)
               pnpm "qa:$QA_DOMAIN_SUITE"
               ;;
             dispatch)

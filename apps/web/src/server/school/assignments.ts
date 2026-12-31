@@ -20,8 +20,19 @@ const profileFields = (tx: Transaction) => tx`id, account_id as "accountId", dis
   title_ar as "titleAr", title_de as "titleDe", work_email as "workEmail", work_phone as "workPhone",
   active_from::text as "activeFrom", active_until::text as "activeUntil", disabled_at is not null as disabled, revision, app.staff_workspace_membership(account_id) as membership`;
 
-async function profile(tx: Transaction, id: string, lock = false) {
-  const [row] = await tx`select ${profileFields(tx)} from app.staff_profile where id = ${id} ${lock ? tx`for update` : tx``}`;
+// Only current reads include this dated projection. Command receipts retain
+// their previous immutable profile shape rather than a changing school-day value.
+const assignmentTodayField=(tx:Transaction)=>tx`case when p.role <> 'teacher' or app.school_today() is null then null else jsonb_build_object(
+        'asOf', app.school_today()::text, 'state', case
+          when p.disabled_at is not null or app.school_today()<p.active_from or (p.active_until is not null and app.school_today()>=p.active_until) then 'inactive'
+          when exists (select 1 from app.teaching_assignment t where t.staff_id=p.id and t.revoked_at is null and t.effective_from<=app.school_today() and app.school_today()<t.effective_until)
+            or exists (select 1 from app.substitute_assignment d join app.teaching_assignment t on t.id=d.assignment_id
+              where d.staff_id=p.id and t.revoked_at is null and t.effective_from<=app.school_today() and app.school_today()<t.effective_until
+                and d.revoked_at is null and d.effective_from<=app.school_today() and app.school_today()<d.effective_until) then 'assigned'
+          else 'missing' end) end as "assignmentToday"`;
+
+async function profile(tx: Transaction, id: string, lock = false, includeToday=false) {
+  const [row] = await tx`select ${profileFields(tx)}${includeToday?tx`, ${assignmentTodayField(tx)}`:tx``} from app.staff_profile p where id = ${id} ${lock ? tx`for update` : tx``}`;
   if (!row) throw new ApiError("not_found");
   return staffSchema.parse(row);
 }
@@ -37,8 +48,14 @@ export function listStaff(ctx: ActorContext, input: z.infer<typeof staffListInpu
   return withActor(ctx, async (tx) => {
     await editor(ctx, tx);
     const term = (input.query ?? "").toLowerCase();
+    // Same editor and table RLS as listAssignments. The direct/cover predicates mirror
+    // app.teacher_applies and profile_active_at; those internal functions are not granted
+    // to app_runtime, so no grants or authority are added. Half-open school-local day.
+    // Before school settings exist there is no authoritative civil date; omit this
+    // optional projection instead of inventing a missing assignment or invalid date.
     const records = await tx`
-      select ${profileFields(tx)} from app.staff_profile where
+      select ${profileFields(tx)}, ${assignmentTodayField(tx)}
+      from app.staff_profile p where
         (${input.cursor ?? null}::uuid is null or id > ${input.cursor ?? null}::uuid)
         and (${term} = '' or strpos(lower(display_name || ' ' || coalesce(work_email, '') || ' ' || coalesce(app.staff_workspace_membership(account_id)->>'email', '')), ${term}) > 0)
       order by id limit ${input.limit + 1}`;
@@ -48,7 +65,7 @@ export function listStaff(ctx: ActorContext, input: z.infer<typeof staffListInpu
 }
 
 export function readStaff(ctx: ActorContext, id: string) {
-  return withActor(ctx, async (tx) => { await editor(ctx, tx); return profile(tx, id); });
+  return withActor(ctx, async (tx) => { await editor(ctx, tx); return profile(tx, id, false, true); });
 }
 
 export function createStaff(ctx: ActorContext, key: string | null, input: z.infer<typeof staffInput>) {

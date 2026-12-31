@@ -12,7 +12,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Button
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -107,11 +107,19 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
     initialGuardian: String? = null, initialLink: String? = null, addGuardian: Boolean = false,
     openEnrollment: (String)->Unit = {},openImport:(()->Unit)?=null,openPayer:((String)->Unit)?=null,openInvoices:((String)->Unit)?=null,openStops:((String)->Unit)?=null,initialGroup:String?=null,
     closeWorkspace:(()->Unit)?=null,rootScroll:ScrollState?=null,studentsBrowse:NativeStudentBrowse?=null,familiesBrowse:NativeStudentBrowse?=null,ungroupedBrowse:NativeStudentBrowse?=null,
+    openOversight:((String,String)->Unit)?=null,
 ) {
     var mode by rememberSaveable(initialGuardian) { mutableStateOf(if(initialGuardian!=null)"guardians" else "students") }
     var target by rememberSaveable(initialGuardian,initialStudent) { mutableStateOf(initialGuardian ?: initialStudent) }
     var wizard by rememberSaveable(addGuardian) { mutableStateOf(addGuardian) }
     var group by rememberSaveable(initialGroup) { mutableStateOf(initialGroup) }
+    var directoryAction by rememberSaveable(model.session?.actor){mutableStateOf<String?>(null)}
+    var directoryActionCaller by rememberSaveable(model.session?.actor){mutableStateOf<String?>(null)}
+    var groupAction by rememberSaveable(model.session?.actor){mutableStateOf<String?>(null)}
+    var addStudentMenu by rememberSaveable(model.session?.actor){mutableStateOf(false)}
+    val addStudentFocus=remember{FocusRequester()}
+    var addStudentWasFocused by remember{mutableStateOf(false)}
+    var restoreAddStudentFocus by remember{mutableStateOf(false)}
     var forStudent by rememberSaveable { mutableStateOf<String?>(null) }
     var retainedRelationshipCaller by remember(model.session?.actor){mutableStateOf<NativeRelationshipCaller?>(null)}
     var relationshipReturn by remember(model.session?.actor){mutableStateOf<NativeRelationshipCaller?>(null)}
@@ -148,6 +156,10 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
         else -> mode!="guardians"||forStudent==null&&!legacyFromDirectory
     }
     fun back(){
+        if(directoryAction!=null&&group==null&&target==null&&!wizard){
+            mode=directoryActionCaller?:mode;directoryAction=null;directoryActionCaller=null
+            return
+        }
         if(atEntry){closeWorkspace?.invoke();return}
         val relationshipStudent=forStudent
         val source=studentRecordCaller
@@ -160,7 +172,7 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
         when{
             wizard->wizard=false
             target!=null->target=null
-            group!=null->group=null
+            group!=null->{group=null;groupAction=null;directoryActionCaller?.let{mode=it};directoryActionCaller=null}
             mode=="guardians"&&relationshipStudent!=null->{
                 val caller=retainedRelationshipCaller?.takeIf{it.student==relationshipStudent}
                 relationshipReturn=caller;retainedRelationshipCaller=null
@@ -173,7 +185,20 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
     fun guardedBack(){
         if(wizard||target!=null||group!=null)editGate.request(editorBack,::back)else back()
     }
-    BackHandler(enabled=closeWorkspace!=null||wizard||target!=null||group!=null||mode=="guardians"){guardedBack()}
+    BackHandler(enabled=closeWorkspace!=null||wizard||target!=null||group!=null||mode=="guardians"||directoryAction!=null){guardedBack()}
+    LaunchedEffect(addStudentMenu,restoreAddStudentFocus,windowFocused,wizard,group,target){
+        if(!addStudentMenu&&restoreAddStudentFocus&&windowFocused&&!wizard&&group==null&&target==null){
+            restoreAddStudentFocus=false;withFrameNanos{};runCatching{addStudentFocus.requestFocus()}
+        }
+    }
+    fun beginFamilyAction(action:String){
+        if(directoryAction==null)directoryActionCaller=mode
+        directoryAction=action;forStudent=null;mode="families"
+        navigationScope.launch{rootScroll?.scrollTo(0)}
+    }
+    fun selectDirectoryMode(next:String){
+        directoryAction=null;directoryActionCaller=null;groupAction=null;mode=next;forStudent=null
+    }
     if(wizard){
         SchoolButton(stringResource(R.string.back),onClick={guardedBack()},modifier=Modifier.testTag("family-wizard-exit").focusRequester(editorBack),enabled=!editGate.pending)
         key(editGate.reset){FamilyWizard(model,openPayer!=null,requests,editGate){id->
@@ -198,7 +223,7 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
             },openGuardian={destination->
                 if(mode=="students")studentRecordCaller=NativeStudentRecordCaller(id,group,"guardians",destination,rootScroll?.value?:0,keyboard)
                 mode="guardians";target=destination;navigationScope.launch{rootScroll?.scrollTo(0)}
-            },openPayer=openPayer,openInvoices=openInvoices,openStops=openStops,
+            },openPayer=openPayer,openInvoices=openInvoices,openStops=openStops,openOversight=openOversight,
             restoreRelationship=relationshipReturn?.takeIf{it.student==id},rootScroll=rootScroll,editGate=editGate,
             restoreStudentRecord=returningStudentRecord?.takeIf{it.student==id},studentRecordRestored={returningStudentRecord=null},
             relationshipRestored={relationshipReturn=null}){target=it}}
@@ -211,7 +236,8 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
         SchoolButton(stringResource(R.string.back),onClick={guardedBack()},modifier=Modifier.focusRequester(editorBack))
         key(model.session?.actor,id){FamilyGroupScreen(model,id,requests,openPayer,editGate,rootScroll,
             returningMember=returningGroupMember?.takeIf{it.group==id},memberRestored={returningGroupMember=null},
-            creationConfirmed=createdFamily==id,creationAcknowledged={if(createdFamily==id)createdFamily=null}){kind,person->
+            creationConfirmed=createdFamily==id,creationAcknowledged={if(createdFamily==id)createdFamily=null},
+            initialAction=groupAction,initialActionAcknowledged={groupAction=null}){kind,person->
             returningGroupMember=NativeFamilyGroupMemberCaller(id,kind,person,rootScroll?.value?:0,keyboard)
             mode=kind;target=person
             navigationScope.launch{rootScroll?.scrollTo(0)}
@@ -232,39 +258,54 @@ internal fun FamiliesScreen(model: IdentityViewModel, initialStudent: String? = 
     val actor=model.session?.actor
     var overview by remember(actor){mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading(SkeletonShape.Card))}
     var retryOverview by remember(actor){mutableStateOf(0)}
-    LaunchedEffect(actor,retryOverview){
+    val overviewError=fm("Übersicht zu Schülern und Familien konnte nicht geladen werden","تعذّر تحميل ملخص الطلاب والأسر")
+    LaunchedEffect(actor,retryOverview,overviewError){
         if(actor==null){overview=AsyncState.Forbidden();return@LaunchedEffect}
         overview=AsyncState.InitialLoading(SkeletonShape.Card)
         overview=try{
             val data=item(model,"/school/families/summary")
             if(model.session?.actor==actor)AsyncState.Ready(data)else AsyncState.Forbidden()
         }catch(cancel:CancellationException){throw cancel}
-        catch(error:HttpFailure){if(error.status in listOf(401,403,404))AsyncState.Forbidden()else AsyncState.Error({retryOverview++})}
-        catch(_:Exception){if(!model.hasValidatedNetwork())AsyncState.Offline{retryOverview++}else AsyncState.Error({retryOverview++})}
+        catch(error:HttpFailure){if(error.status in listOf(401,403,404))AsyncState.Forbidden()else AsyncState.Error({retryOverview++},overviewError)}
+        catch(_:Exception){if(!model.hasValidatedNetwork())AsyncState.Offline{retryOverview++}else AsyncState.Error({retryOverview++},overviewError)}
     }
     Text(fm("Schüler und Familien","الطلاب والأسر"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
     AsyncSurface(overview,SkeletonShape.Card){data->
         Text(fm("Aktive Schüler: ","الطلاب النشطون: ")+data.optInt("activeStudents")+" · "+fm("Familien: ","الأسر: ")+data.optInt("families"))
     }
-    Button(onClick={wizard=true},modifier=Modifier.fillMaxWidth()){Text(fm("+ Neue Familie","+ أسرة جديدة"))}
-    if(openImport!=null)TextButton(onClick=openImport){Text(stringResource(R.string.import_families))}
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        FilterChip(mode=="students",onClick={mode="students";forStudent=null},label={Text(stringResource(R.string.nav_students))})
-        FilterChip(mode=="families",onClick={mode="families";forStudent=null},label={Text(stringResource(R.string.families))})
+    SchoolButton(fm("Schüler hinzufügen","إضافة طالب"),onClick={
+        restoreAddStudentFocus=addStudentWasFocused;addStudentMenu=true
+    },variant=SchoolButtonVariant.Primary,modifier=Modifier.fillMaxWidth().focusRequester(addStudentFocus).onFocusChanged{addStudentWasFocused=it.isFocused})
+    if(openImport!=null)SchoolButton(stringResource(R.string.import_families),onClick=openImport,modifier=Modifier.fillMaxWidth())
+    SchoolButton(fm("Person zur Familie hinzufügen","إضافة ولي أمر لأسرة"),onClick={beginFamilyAction("guardian")},modifier=Modifier.fillMaxWidth())
+    if(addStudentMenu){
+        val choices=listOf(ScopeOption("new",fm("Neue Familie hinzufügen","إضافة أسرة جديدة")),
+            ScopeOption("existing",fm("Schüler zu bestehender Familie hinzufügen","إضافة طالب لأسرة موجودة")))
+        PolishScopeSheet(choices,null,onDismiss={addStudentMenu=false},onSelect={choice->
+            addStudentMenu=false;restoreAddStudentFocus=false
+            if(choice=="new"){directoryAction=null;directoryActionCaller=null;wizard=true}
+            else if(choice=="existing")beginFamilyAction("child")
+        })
     }
-    if(mode=="guardians"||closeWorkspace!=null)TextButton(onClick={back()}){Text(stringResource(R.string.back))}
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        FilterChip(mode=="students",onClick={selectDirectoryMode("students")},label={Text(stringResource(R.string.nav_students))})
+        FilterChip(mode=="families",onClick={selectDirectoryMode("families")},label={Text(stringResource(R.string.families))})
+    }
+    if(directoryAction!=null)Text(fm("Wählen Sie zuerst die Familie aus.","اختر الأسرة أولًا."),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    if(mode=="guardians"||closeWorkspace!=null||directoryAction!=null)TextButton(onClick={back()}){Text(stringResource(R.string.back))}
     if(mode=="students")NativeStudentDirectory(model,studentsBrowse?:localStudentBrowse,rootScroll){row->
         target=row.getString("id")
         navigationScope.launch{rootScroll?.scrollTo(0)}
     }else if(mode=="families")NativeFamilyDirectory(model,familiesBrowse?:localFamilyBrowse,rootScroll,
         onLegacyOpenerReady={familyLauncherFocus=true}){row->
+        groupAction=directoryAction;directoryAction=null
         group=row.getString("id")
         navigationScope.launch{rootScroll?.scrollTo(0)}
     }else if(mode=="guardians"&&forStudent==null)NativeUngroupedDirectory(model,ungroupedBrowse?:localUngroupedBrowse,rootScroll){row->
         target=row.getString("id")
         navigationScope.launch{rootScroll?.scrollTo(0)}
     }else key(mode){RecordPicker(model,mode){row->target=row.getString("id")}}
-    if(mode=="families"){
+    if(mode=="families"&&directoryAction==null){
         val groupCount=(overview as? AsyncState.Ready)?.content?.takeIf{it.has("ungroupedGuardians")}?.optInt("ungroupedGuardians")
         val label=fm("Sorgeberechtigte ohne Familiengruppe","أولياء الأمور بدون أسرة")
         val keyboard=LocalInputModeManager.current.inputMode==InputMode.Keyboard
@@ -489,7 +530,7 @@ private fun NativeScopedDirectory(model:IdentityViewModel,mode:NativeDirectoryMo
     Text(title,Modifier.semantics{heading()}.then(if(returnFocus=="heading")Modifier.focusRequester(focus).focusable() else Modifier),
         style=MaterialTheme.typography.titleLarge)
     if(state !is AsyncState.Forbidden){
-        Field(R.string.family_query,browse.query){browse.query=it.take(120)}
+        Field(if(students)R.string.family_student_directory_query else R.string.family_query,browse.query){browse.query=it.take(120)}
         SchoolButton(stringResource(R.string.search_family),onClick={search()},
             enabled=!loadingPage&&(waitingQuery||state !is AsyncState.InitialLoading&&state !is AsyncState.Refreshing))
         if(students){
@@ -511,7 +552,7 @@ private fun NativeScopedDirectory(model:IdentityViewModel,mode:NativeDirectoryMo
                 val name=row.getString("displayName")
                 val subtitle=if(students){
                     val className=row.optJSONObject("currentClass")?.let{isolate(classLabel(it,language))}?:fm("Ohne Klasse","بدون فصل")
-                    "\u2066${row.getString("studentNumber")}\u2069 · $className"
+                    "\u2066${row.studentReference()}\u2069 · $className"
                 }else if(families)fm("Kinder: ","الأطفال: ")+row.getInt("childCount")+" · "+
                     fm("Sorgeberechtigte: ","أولياء الأمور: ")+row.getInt("guardianCount")
                 else if(row.optBoolean("linkedAccount"))fm("Konto verbunden","حساب مرتبط")else fm("Kein aktives Konto","بدون حساب مفعّل")
@@ -563,51 +604,69 @@ private fun NativeScopedDirectory(model:IdentityViewModel,mode:NativeDirectoryMo
 
 @Composable
 internal fun RecordPicker(model: IdentityViewModel, mode: String, ungrouped:Boolean=false,exclude:Set<String> = emptySet(), select: (JSONObject) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf("") }
-    var status by rememberSaveable { mutableStateOf("") }
-    var classId by rememberSaveable { mutableStateOf("") }
-    var classes by remember { mutableStateOf(emptyList<JSONObject>()) }
+    val actor=model.session?.actor?:return
+    var query by rememberSaveable(actor,mode,ungrouped) { mutableStateOf("") }
+    var filter by rememberSaveable(actor,mode,ungrouped) { mutableStateOf("") }
+    var status by rememberSaveable(actor,mode,ungrouped) { mutableStateOf("") }
+    var classId by rememberSaveable(actor,mode,ungrouped) { mutableStateOf("") }
+    var classRetry by remember(actor,mode){mutableStateOf(0)}
+    var classes by remember(actor,mode){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading(SkeletonShape.List))}
     val language=LocalConfiguration.current.locales[0].language
-    LaunchedEffect(mode){if(mode=="students")classes=try{model.records("/school/classes?limit=100")}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}}
-    var generation by remember { mutableStateOf(0) }
-    var after by remember { mutableStateOf<String?>(null) }
-    var currentRows by remember { mutableStateOf(emptyList<JSONObject>()) }
-    var state by remember { mutableStateOf<Picker>(AsyncState.InitialLoading()) }
-    LaunchedEffect(query){delay(250);if(filter!=query.trim()){filter=query.trim();after=null;currentRows=emptyList();generation++}}
-    LaunchedEffect(status,classId){after=null;currentRows=emptyList();generation++}
-    LaunchedEffect(generation) {
-        state = AsyncState.InitialLoading()
+    LaunchedEffect(actor,mode,classRetry){if(mode=="students"){
+        classes=AsyncState.InitialLoading(SkeletonShape.List)
+        classes=try{AsyncState.Ready(model.records("/school/classes?limit=100"))}catch(e:CancellationException){throw e}
+        catch(e:HttpFailure){if(e.status in listOf(401,403,404))AsyncState.Forbidden()else AsyncState.Error(retry={classRetry++})}
+        catch(_:Exception){AsyncState.Error(retry={classRetry++})}
+    }}
+    var generation by remember(actor,mode,ungrouped) { mutableStateOf(0) }
+    var after by remember(actor,mode,ungrouped) { mutableStateOf<String?>(null) }
+    var currentRows by remember(actor,mode,ungrouped) { mutableStateOf(emptyList<JSONObject>()) }
+    var state by remember(actor,mode,ungrouped) { mutableStateOf<Picker>(AsyncState.InitialLoading()) }
+    var confirmedScope by remember(actor,mode,ungrouped){mutableStateOf<Triple<String,String,String>?>(null)}
+    LaunchedEffect(actor,mode,ungrouped,query){delay(250);if(filter!=query.trim()){filter=query.trim();after=null;currentRows=emptyList();generation++}}
+    LaunchedEffect(actor,mode,ungrouped,status,classId){after=null;currentRows=emptyList();generation++}
+    LaunchedEffect(actor,mode,ungrouped,generation) {
+        val requestScope=Triple(filter,status,classId)
+        state = AsyncState.InitialLoading(SkeletonShape.Directory)
         state = try {
             val cursor = after?.let { "&cursor=${Uri.encode(it)}" }.orEmpty()
             val page = listPage(model, "/school/$mode?query=${Uri.encode(filter)}&sort=name${if(ungrouped) "&ungrouped=true" else ""}${if(mode=="students"&&status.isNotEmpty())"&state=$status" else ""}${if(mode=="students"&&classId.isNotEmpty())"&classId=$classId" else ""}$cursor")
+            if(model.session?.actor!=actor||requestScope!=Triple(filter,status,classId))return@LaunchedEffect
             currentRows = if (after == null) page.data else currentRows + page.data
+            confirmedScope=requestScope
             AsyncState.Ready(page.copy(data = currentRows))
         } catch (error: CancellationException) { throw error }
         catch (error: HttpFailure) {
-            if (error.status in listOf(401, 403)) AsyncState.Forbidden()
+            if (error.status in listOf(401, 403, 404)) AsyncState.Forbidden()
             else AsyncState.Error(retry = { generation++ })
         } catch (_: Exception) { AsyncState.Error(retry = { generation++ }) }
     }
-    Field(R.string.family_query, query) { query = it }
+    Field(if(mode=="students")R.string.family_student_directory_query else R.string.family_query, query) { query = it }
     TextButton(onClick = { filter = query.trim(); after = null; currentRows = emptyList(); generation++ }) {
         Text(stringResource(R.string.search_family))
     }
     if(mode=="students"){
         FamilyChoice(fm("Status","الحالة"),status,listOf("" to fm("Alle","الكل"),"active" to fm("Aktiv","نشط"),"inactive" to fm("Inaktiv","غير نشط"))){status=it}
-        FamilyChoice(fm("Klasse","الفصل"),classId,listOf("" to fm("Alle","الكل"),"none" to fm("Ohne Klasse","بدون فصل"))+classes.map{it.getString("id") to classLabel(it,language)}){classId=it}
+        AsyncSurface(classes,SkeletonShape.List){classRows->
+            val known=classRows.map{it.getString("id") to classLabel(it,language)}
+            val retained=if(classId.isNotBlank()&&classId!="none"&&known.none{it.first==classId})listOf(classId to fm("Ausgewählte Klasse","الفصل المختار"))else emptyList()
+            FamilyChoice(fm("Klasse","الفصل"),classId,listOf("" to fm("Alle","الكل"),"none" to fm("Ohne Klasse","بدون فصل"))+retained+known){classId=it}
+        }
     }
-    AsyncSurface(state,SkeletonShape.Directory) { page ->
-        if (page.data.isEmpty()) Text(stringResource(if (filter.isEmpty()) R.string.empty else R.string.filtered_empty))
-        page.data.filter{it.getString("id") !in exclude}.forEach { row ->
-            ListItem(modifier=Modifier.fillMaxWidth().clickable{select(row)},headlineContent={Text(isolate(row.getString("displayName")))},supportingContent={
-                if(row.has("studentNumber"))Text(row.getString("studentNumber")+" · "+(row.optJSONObject("currentClass")?.let{classLabel(it,LocalConfiguration.current.locales[0].language)}?:fm("Ohne Klasse","بدون فصل")))
+    val appliedScope=Triple(filter,status,classId)
+    val loadingQuery=query.trim()!=filter||(state is AsyncState.Ready&&confirmedScope!=appliedScope)
+    AsyncSurface(if(loadingQuery)AsyncState.InitialLoading(SkeletonShape.Directory) else state,SkeletonShape.Directory) { page ->
+        val candidates=page.data.filter{it.getString("id") !in exclude}
+        if(candidates.isEmpty()&&page.nextCursor==null)Text(stringResource(if(filter.isEmpty()&&status.isEmpty()&&classId.isEmpty()&&exclude.isEmpty())R.string.empty else R.string.filtered_empty))
+        candidates.forEach { row ->
+            ListItem(modifier=Modifier.fillMaxWidth().clickable(enabled=state is AsyncState.Ready&&!loadingQuery){if(model.session?.actor==actor&&confirmedScope==Triple(filter,status,classId)&&query.trim()==filter)select(row)},headlineContent={Text(isolate(row.getString("displayName")))},supportingContent={
+                if(row.has("studentNumber"))Text(row.studentReference()+" · "+(row.optJSONObject("currentClass")?.let{classLabel(it,LocalConfiguration.current.locales[0].language)}?:fm("Ohne Klasse","بدون فصل")))
                 else if(row.has("childCount"))Text(fm("Kinder: ","الأطفال: ")+row.optInt("childCount")+" · "+fm("Sorgeberechtigte: ","أولياء الأمور: ")+row.optInt("guardianCount"))
                 else Text(if(row.optBoolean("linkedAccount"))fm("Konto verbunden","حساب مرتبط")else fm("Kein Konto","بدون حساب"))
             })
             HorizontalDivider()
         }
-        page.nextCursor?.let { cursor -> TextButton(onClick = { after = cursor; generation++ }) {
+        page.nextCursor?.let { cursor -> TextButton(enabled=state is AsyncState.Ready&&!loadingQuery,onClick = { after = cursor; generation++ }) {
             Text(stringResource(R.string.staff_more))
         } }
     }
@@ -666,7 +725,7 @@ private fun NativeStudentExitDialog(gate:NativeStudentEditGate){
 private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
     requests: MutableMap<String, Pair<String, String>>, focusLink: String?, forStudent:String?,
     openEnrollment:(String)->Unit,pickGuardian:(String)->Unit,openGroup:(String)->Unit={},openGuardian:(String)->Unit={},
-    openPayer:((String)->Unit)?=null,openInvoices:((String)->Unit)?=null,openStops:((String)->Unit)?=null,
+    openPayer:((String)->Unit)?=null,openInvoices:((String)->Unit)?=null,openStops:((String)->Unit)?=null,openOversight:((String,String)->Unit)?=null,
     restoreRelationship:NativeRelationshipCaller?=null,rootScroll:ScrollState?=null,editGate:NativeStudentEditGate,
     restoreStudentRecord:NativeStudentRecordCaller?=null,studentRecordRestored:()->Unit={},relationshipRestored:()->Unit={},saved:(String)->Unit,
 ) {
@@ -748,14 +807,56 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
         if(!new){
             val displayName=record.getString("displayName")
             PolishGroup{
-                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    SchoolAvatar(displayName,80.dp)
+                Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+                    SchoolAvatar(displayName,if(isStudent)48.dp else 80.dp)
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(isolate(displayName),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                     if(isStudent){
-                        Text("${stringResource(R.string.student_number)} · \u2066${record.getString("studentNumber")}\u2069")
+                        Text("${stringResource(R.string.student_number)} · \u2066${record.studentReference()}\u2069")
+                        record.stringOrEmpty("nationality").takeIf{it.isNotBlank()}?.let{Text(stringResource(R.string.student_metadata_nationality)+" · "+isolate(it))}
                         record.optJSONObject("currentClass")?.let{Text(isolate(classLabel(it,LocalConfiguration.current.locales[0].language)))}
-                            ?:Text(fm("Ohne Klasse","بدون فصل"))
+                            ?:Text(if(record.has("currentClass")&&record.isNull("currentClass"))fm("Ohne Klasse","بدون فصل")else fm("Klasse nicht bestätigt","الفصل غير مؤكد"))
+                        when(record.optString("state")) {
+                            "active"->Text(stringResource(R.string.record_active))
+                            "inactive"->Text(stringResource(R.string.record_inactive))
+                            else->Unit
+                        }
                     }else Text(stringResource(if(record.optBoolean("linkedAccount"))R.string.activated_email else R.string.guardian_profile))
+                    }
+                }
+            }
+            if(readyStudent){
+                Text(fm("Überblick und Einschreibung","المتابعة والقيد"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                val classId=record.optJSONObject("currentClass")?.optString("id")?.takeIf{raw->runCatching{java.util.UUID.fromString(raw).toString()==raw}.getOrDefault(false)}
+                if(classId!=null&&openOversight!=null){
+                    val origin=remember(id,classId){FocusRequester()}
+                    SchoolButton(fm("Schülerakte","ملف المتابعة"),modifier=Modifier.focusRequester(origin).fillMaxWidth(),
+                        enabled=!editGate.pending,onClick={editGate.request(origin){openOversight(classId,id)}})
+                }
+                val enrollment=remember{FocusRequester()}
+                SchoolButton(if(record.optJSONObject("currentClass")!=null)fm("In eine andere Klasse versetzen","نقل إلى فصل آخر")else stringResource(R.string.place_students),modifier=Modifier.focusRequester(enrollment),
+                    enabled=!editGate.pending,onClick={editGate.request(enrollment){openEnrollment(id)}})
+                }
+                if(openPayer!=null||openInvoices!=null||openStops!=null){
+                    Text(fm("Finanzen und Teilnahme","الرسوم والمشاركة"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                openPayer?.let{go->
+                    val origin=remember{FocusRequester()}
+                    SchoolButton(fm("Zahlungspflichtige Person","مسؤول السداد"),modifier=Modifier.focusRequester(origin),
+                        enabled=!editGate.pending,onClick={editGate.request(origin){go(id)}})
+                }
+                openInvoices?.let{go->
+                    val origin=remember{FocusRequester()}
+                    SchoolButton(stringResource(R.string.fee_invoices),modifier=Modifier.focusRequester(origin),
+                        enabled=!editGate.pending,onClick={editGate.request(origin){go(id)}})
+                }
+                openStops?.let{go->
+                    val origin=remember{FocusRequester()}
+                    SchoolButton(stringResource(R.string.stop_title),modifier=Modifier.focusRequester(origin),
+                        enabled=!editGate.pending,onClick={editGate.request(origin){go(id)}})
+                }
+                    }
                 }
             }
             key(id,editGate.reset){
@@ -809,36 +910,48 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
                 fun open(origin:FocusRequester,action:()->Unit){editGate.request(origin,action)}
                 SchoolButton(stringResource(R.string.choose_guardian_for_student),modifier=Modifier.focusRequester(relationshipLauncher),
                     enabled=!editGate.pending,onClick={open(relationshipLauncher){pickGuardian(record.getString("displayName"))}})
-                val enrollment=remember{FocusRequester()}
-                SchoolButton(stringResource(R.string.place_students),modifier=Modifier.focusRequester(enrollment),
-                    enabled=!editGate.pending,onClick={open(enrollment){openEnrollment(id)}})
-                openPayer?.let{go->
-                    val origin=remember{FocusRequester()}
-                    SchoolButton(fm("Zahlungspflichtige Person","مسؤول السداد"),modifier=Modifier.focusRequester(origin),
-                        enabled=!editGate.pending,onClick={open(origin){go(id)}})
-                }
-                openInvoices?.let{go->
-                    val origin=remember{FocusRequester()}
-                    SchoolButton(stringResource(R.string.fee_invoices),modifier=Modifier.focusRequester(origin),
-                        enabled=!editGate.pending,onClick={open(origin){go(id)}})
-                }
-                openStops?.let{go->
-                    val origin=remember{FocusRequester()}
-                    SchoolButton(stringResource(R.string.stop_title),modifier=Modifier.focusRequester(origin),
-                        enabled=!editGate.pending,onClick={open(origin){go(id)}})
-                }
             }
+
         }
         if(!new&&!isStudent)key(editGate.reset){RelationshipEditor(model,record,requests,focusLink,forStudent,readyGuardian,editGate){generation++}}
     }
 }
 
-private data class NativeStudentProfileDraft(val name:String,val state:String,val birthDate:String,val revision:Int)
+internal val nativeStudentMetadataFields=listOf(
+    Triple("officialNumber",R.string.student_metadata_official,80),
+    Triple("givenName",R.string.student_metadata_given,200),
+    Triple("familyName",R.string.student_metadata_family,200),
+    Triple("nationality",R.string.student_metadata_nationality,100),
+    Triple("gender",R.string.student_metadata_gender,50),
+    Triple("homeLanguage",R.string.student_metadata_home_language,100),
+    Triple("authorizedPickupNote",R.string.student_metadata_pickup,500),
+    Triple("rawFatherName",R.string.student_metadata_raw_father,200),
+    Triple("rawMotherName",R.string.student_metadata_raw_mother,200),
+    Triple("rawAddress",R.string.student_metadata_raw_address,1000),
+    Triple("rawContactEmails",R.string.student_metadata_raw_emails,1000),
+    Triple("rawContactPhones",R.string.student_metadata_raw_phones,1000),
+    Triple("contactEmails",R.string.student_metadata_emails,2048),
+    Triple("contactPhones",R.string.student_metadata_phones,400),
+)
+private fun isStudentContactList(key:String)=key=="contactEmails"||key=="contactPhones"
+internal fun studentMetadataValue(key:String,value:String):Any {
+    val trimmed=value.trim();if(trimmed.isEmpty())return JSONObject.NULL
+    return if(isStudentContactList(key))JSONArray(trimmed.lines().map{it.trim()}.filter{it.isNotBlank()})else trimmed
+}
+private fun JSONObject.studentMetadataText(key:String)=if(isStudentContactList(key))optJSONArray(key)?.let{a->(0 until a.length()).joinToString("\n"){a.getString(it)}}.orEmpty()else stringOrEmpty(key)
+@Composable
+internal fun StudentMetadataInput(key:String,label:Int,value:String,enabled:Boolean,onChange:(String)->Unit){
+    if(isStudentContactList(key)||key in setOf("rawContactEmails","rawContactPhones","rawAddress","authorizedPickupNote"))
+        OutlinedTextField(value,onChange,Modifier.fillMaxWidth(),label={Text(stringResource(label))},shape=SchoolInputShape(),enabled=enabled,minLines=2,maxLines=5)
+    else Field(label,value,editable=enabled,edit=onChange)
+}
+internal fun JSONObject.studentReference()=stringOrEmpty("officialNumber").ifBlank{getString("studentNumber")}
+private data class NativeStudentProfileDraft(val name:String,val state:String,val birthDate:String,val revision:Int,val metadata:Map<String,String>)
 
 @Composable
 private fun NativeStudentProfileEditor(record:JSONObject,ready:Boolean,gate:NativeStudentEditGate,command:suspend(JSONObject)->Unit){
     val fromRecord=NativeStudentProfileDraft(record.getString("displayName"),record.getString("state"),
-        record.stringOrEmpty("birthDate"),record.getInt("revision"))
+        record.stringOrEmpty("birthDate"),record.getInt("revision"),nativeStudentMetadataFields.associate{(key,_,_)->key to record.studentMetadataText(key)})
     var baseline by remember{mutableStateOf(fromRecord)}
     var draft by remember{mutableStateOf(fromRecord)}
     var receipt by remember{mutableStateOf(false)}
@@ -860,18 +973,25 @@ private fun NativeStudentProfileEditor(record:JSONObject,ready:Boolean,gate:Nati
             PolishDateField(label=R.string.profile_birth,value=draft.birthDate,allowedDate={it in earliest..latest},
                 modifier=Modifier.focusRequester(dateFocus),enabled=enabled,adaptiveDialog=true,restoreFocus=dateFocus,
                 onChange={change(draft.copy(birthDate=it))})
+            var metadataExpanded by remember{mutableStateOf(false)}
+            TextButton(onClick={metadataExpanded=!metadataExpanded},enabled=enabled){Text(fm("Weitere Schülerdaten (optional)","بيانات الطالب الإضافية (اختياري)"))}
+            if(metadataExpanded)nativeStudentMetadataFields.forEach{(key,label,max)->
+                StudentMetadataInput(key,label,draft.metadata[key].orEmpty(),enabled){change(draft.copy(metadata=draft.metadata+(key to it.take(max))))}
+            }
             Column(Modifier.selectableGroup()){
                 PolishRow(title=stringResource(R.string.record_active),selected=draft.state=="active",enabled=enabled){change(draft.copy(state="active"))}
                 HorizontalDivider(Modifier.padding(start=16.dp))
                 PolishRow(title=stringResource(R.string.record_inactive),selected=draft.state=="inactive",enabled=enabled){change(draft.copy(state="inactive"))}
             }
-            val valid=draft.name.trim().length in 1..200&&validFamilyBirth(draft.birthDate)
+            val valid=draft.name.trim().length in 1..200&&validFamilyBirth(draft.birthDate)&&nativeStudentMetadataFields.all{(key,_,max)->draft.metadata[key].orEmpty().length<=max}
             val clean=draft==baseline
             if(!valid&&!clean)Text(stringResource(R.string.profile_invalid),color=MaterialTheme.colorScheme.error)
-            Submit(valid&&ready,success=null,modifier=Modifier.fillMaxWidth().testTag("native-student-save"),
+            Submit(valid&&ready&&!clean&&!receipt,success=null,modifier=Modifier.fillMaxWidth().testTag("native-student-save"),
                 onPendingChange={gate.pending=it;if(it)receipt=false},receiptResetKey=draft){
                 command(JSONObject().put("displayName",draft.name.trim()).put("revision",baseline.revision)
-                    .put("birthDate",draft.birthDate.trim().takeIf{it.isNotEmpty()}?:JSONObject.NULL).put("state",draft.state))
+                    .put("birthDate",draft.birthDate.trim().takeIf{it.isNotEmpty()}?:JSONObject.NULL).put("state",draft.state).apply{
+                        nativeStudentMetadataFields.forEach{(key,_,_)->put(key,studentMetadataValue(key,draft.metadata[key].orEmpty()))}
+                    })
                 gate.dirty=false;receipt=true
             }
             if(receipt)Text(stringResource(R.string.saved),
@@ -931,7 +1051,7 @@ private fun NativeGuardianProfileEditor(record:JSONObject,ready:Boolean,gate:Nat
             }
             val valid=draft.name.trim().length in 1..200&&draft.phone.length<=48&&draft.email.length<=254&&validFamilyBirth(draft.birthDate)&&draft.address.length<=500
             if(!valid&&draft!=baseline)Text(stringResource(R.string.profile_invalid),color=MaterialTheme.colorScheme.error)
-            Submit(valid&&enabled,success=null,modifier=Modifier.fillMaxWidth().testTag("native-guardian-save"),receiptResetKey=draft){
+            Submit(valid&&enabled&&draft!=baseline&&!receipt,success=null,modifier=Modifier.fillMaxWidth().testTag("native-guardian-save"),receiptResetKey=draft){
                 gate.guardedWrite{
                     receipt=false
                     command(JSONObject().put("displayName",draft.name.trim()).put("revision",baseline.revision)
@@ -961,7 +1081,7 @@ private fun ProfileForm(record: JSONObject, student: Boolean, new: Boolean, comm
     var address by remember { mutableStateOf(record.stringOrEmpty("emergencyAddress")) }
     if(!new)Field(R.string.profile_birth,birth){birth=it}
     if(!new&&!student)Field(R.string.profile_address,address){address=it}
-    if (student && !new) Text("${stringResource(R.string.student_number)} · \u2066${record.getString("studentNumber")}\u2069")
+    if (student && !new) Text("${stringResource(R.string.student_number)} · \u2066${record.studentReference()}\u2069")
     Field(R.string.family_name, name) { name = it }
     if (student && !new) {
         FilterChip(state == "active", { state = "active" }, label = { Text(stringResource(R.string.record_active)) })
@@ -986,6 +1106,97 @@ private fun ProfileForm(record: JSONObject, student: Boolean, new: Boolean, comm
                 .put("correspondenceLocale", locale)
         }
         command(input)
+    }
+}
+
+@Composable
+private fun GuardianInvitationStatus(model:IdentityViewModel,record:JSONObject,requests:MutableMap<String,Pair<String,String>>,
+    ready:Boolean,gate:NativeStudentEditGate,eligible:Boolean){
+    val actor=model.session?.actor
+    val guardian=record.getString("id")
+    var retry by remember(actor,guardian){mutableStateOf(0)}
+    var confirmedAt by remember(actor,guardian,record.optInt("revision")){mutableStateOf<String?>(null)}
+    var rows by remember(actor,guardian,record.optInt("revision")){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading(SkeletonShape.List))}
+    fun validateInvitation(invite:JSONObject){
+        check(invite.optString("recipientId")==guardian&&invite.optString("kind")=="guardian")
+        val id=invite.getString("id")
+        check(java.util.UUID.fromString(id).toString()==id&&invite.getInt("revision")>=1&&invite.getInt("generation")>=1)
+        check(invite.getString("validity") in setOf("pending","expired","replaced","revoked","activated"))
+        check(invite.getString("delivery") in setOf("ready","queued","sent","bounced"))
+    }
+    LaunchedEffect(actor,guardian,record.optInt("revision"),retry){
+        val previous=(rows as? AsyncState.WithContent<List<JSONObject>>)?.content
+        val lastAt=confirmedAt
+        rows=if(previous!=null&&lastAt!=null)AsyncState.Refreshing(previous,lastAt)else AsyncState.InitialLoading(SkeletonShape.List)
+        val result=try{
+            val list=model.records("/school/guardians/$guardian/invitations")
+            if(list.any{it.optString("recipientId")!=guardian||it.optString("kind")!="guardian"})AsyncState.Forbidden()
+            else{list.forEach(::validateInvitation);AsyncState.Ready(list)}
+        }catch(e:CancellationException){throw e}
+        catch(e:HttpFailure){
+            if(e.status in listOf(401,403,404))AsyncState.Forbidden()
+            else if(previous!=null&&lastAt!=null)AsyncState.Stale(previous,lastAt){retry++}
+            else AsyncState.Error({retry++})
+        }catch(_:Exception){
+            if(previous!=null&&lastAt!=null)AsyncState.Stale(previous,lastAt){retry++}
+            else if(!model.hasValidatedNetwork())AsyncState.Offline{retry++}else AsyncState.Error({retry++})
+        }
+        if(model.session?.actor==actor){
+            if(result is AsyncState.Ready)confirmedAt=java.time.Instant.now().toString()
+            if(result is AsyncState.Forbidden)confirmedAt=null
+            rows=result
+        }
+    }
+    suspend fun issueOrReissue(latest:JSONObject?){
+        val priorId=latest?.getString("id")
+        val path=if(priorId==null)"/invitations" else "/invitations/$priorId/reissue"
+        val body=if(priorId==null)JSONObject().put("kind","guardian").put("recipientId",guardian).put("locale",record.getString("correspondenceLocale"))
+            else JSONObject().put("revision",requireNotNull(latest).getInt("revision"))
+        var receipt:JSONObject?=null
+        gate.guardedWrite{
+            receipt=model.schoolCommand(requests,path,"POST",body){confirmed->
+                validateInvitation(confirmed)
+                check(confirmed.getString("validity")=="pending"&&confirmed.getString("email").equals(record.getString("contactEmail"),ignoreCase=true))
+                if(latest!=null)check(confirmed.getString("id")!=priorId&&confirmed.getInt("generation")==latest.getInt("generation")+1)
+            }
+        }
+        // The confirmed command result belongs to this exact actor/recipient.
+        // Keep it visibly confirmed while the authoritative list is refreshed.
+        // Never replay automatically if the command response was lost.
+        if(model.session?.actor==actor)receipt?.let{result->
+            val at=java.time.Instant.now().toString();confirmedAt=at
+            rows=AsyncState.Refreshing(listOf(result),at);retry++
+        }
+    }
+    Text(fm("Elternzugang","حساب ولي الأمر"),style=MaterialTheme.typography.titleMedium)
+    AsyncSurface(rows){list->
+        val latest=list.firstOrNull()
+        val linked=record.getBoolean("linkedAccount")
+        Text(if(linked)fm("Konto aktiviert","الحساب مفعل")else when(latest?.optString("validity")){
+            "pending"->fm("Einladung ausstehend","دعوة بانتظار التفعيل")
+            "expired"->fm("Einladung abgelaufen","انتهت الدعوة")
+            "replaced"->fm("Einladung ersetzt","تم استبدال الدعوة")
+            "revoked"->fm("Einladung widerrufen","دعوة ملغاة")
+            "activated"->fm("Konto aktiviert","الحساب مفعل")
+            else->fm("Noch keine Einladung","لم تُرسل دعوة بعد")
+        })
+        latest?.let{invitation->Text(when(invitation.optString("delivery")){
+            "ready"->fm("Zum Versand vorbereitet","الدعوة جاهزة للإرسال")
+            "queued"->fm("Versand eingeplant","الإرسال مجدول")
+            "sent"->fm("Versand bestätigt, Zustellung nicht bestätigt","أُرسلت، لم يُؤكد التسليم")
+            "bounced"->fm("Einladung konnte nicht zugestellt werden","تعذّر تسليم الدعوة")
+            else->fm("Versandstatus nicht verfügbar","حالة الإرسال غير متاحة")
+        })}
+        // Keep the actual Submit composition mounted while guardedWrite sets
+        // pending=true. Removing it would cancel its coroutine after dispatch.
+        val eligibleAction=!linked&&eligible&&!record.isNull("contactEmail")
+        val canWrite=ready&&rows is AsyncState.Ready&&eligibleAction&&!gate.pending&&gate.discard==null
+        if(latest==null&&eligibleAction)Submit(canWrite,R.string.invite_queue,success=null){issueOrReissue(null)}
+        else if(latest!=null&&eligibleAction&&latest.optString("validity") in setOf("pending","expired")){
+            Text(fm("Korrigieren Sie bei Bedarf zuerst die E-Mail-Adresse im Profil.","صحّح البريد الإلكتروني في الملف أولًا عند الحاجة."))
+            Submit(canWrite,R.string.invite_reissue,success=null){issueOrReissue(latest)}
+        }
+        SchoolButton(fm("Einladungsstatus aktualisieren","تحديث حالة الدعوة"),enabled=rows is AsyncState.Ready&&!gate.pending,onClick={retry++})
     }
 }
 
@@ -1052,16 +1263,7 @@ private fun RelationshipEditor(model:IdentityViewModel,record:JSONObject,
         }
     }
     Text(stringResource(R.string.family_links),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
-    if(!record.getBoolean("linkedAccount")&&!record.isNull("contactEmail")&&records.any{it.getString("state")=="approved"}){
-        Submit(enabled,R.string.invite_queue,success=null){
-            gate.guardedWrite{
-                receipt=false
-                model.schoolCommand(requests,"/invitations","POST",JSONObject().put("kind","guardian")
-                    .put("recipientId",account).put("locale",record.getString("correspondenceLocale")))
-                receipt=true
-            }
-        }
-    }
+    GuardianInvitationStatus(model,record,requests,ready,gate,records.any{it.getString("state")=="approved"})
     if(records.isEmpty())Text(stringResource(R.string.empty))
     else PolishGroup{
         records.forEachIndexed{index,row->
@@ -1077,7 +1279,7 @@ private fun RelationshipEditor(model:IdentityViewModel,record:JSONObject,
                     SchoolAvatar(linkedName)
                     Column(Modifier.weight(1f)){
                         Text(isolate(linkedName),style=MaterialTheme.typography.titleMedium)
-                        Text("\u2066${row.getString("studentNumber")}\u2069")
+                        Text("\u2066${row.studentReference()}\u2069")
                         Text(familyLinkLabel(state))
                     }
                 }
@@ -1109,7 +1311,7 @@ private fun RelationshipEditor(model:IdentityViewModel,record:JSONObject,
         selected?.let{student->
             Text(isolate(student.getString("displayName")),Modifier.bringIntoViewRequester(chosenPlacement)
                 .focusRequester(chosenFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleMedium)
-            Text("\u2066${student.getString("studentNumber")}\u2069")
+            Text("\u2066${student.studentReference()}\u2069")
             FilterChip(immediate,onClick={immediate=!immediate;mark()},enabled=enabled,
                 label={Text(stringResource(R.string.immediate_link))})
             if(immediate)Field(R.string.link_reason,reason,editable=enabled){reason=it.take(400);mark()}
@@ -1269,13 +1471,6 @@ internal fun ChildrenScreen(model: IdentityViewModel,
         if(exactReady)selection.choose(next)
         selectChild(next)
     }
-    if(actor?.persona==Persona.Guardian&&state !is AsyncState.Forbidden)openOffline?.let{open->
-        PolishGroup{
-            PolishRow(title=stringResource(R.string.drafts_on_device),
-                leading={Icon(painterResource(R.drawable.ic_attendance),null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)},
-                trailing={Icon(painterResource(R.drawable.ic_comms_back),null,Modifier.size(16.dp).rotate(180f))},onClick=open)
-        }
-    }
     if(explicitlyDenied){
         AsyncSurface(AsyncState.Forbidden()){}
         if(!choices.isNullOrEmpty())GuardianChildPicker(choices,null,fm("Kind auswählen","اختر الطفل"),::choose)
@@ -1293,7 +1488,7 @@ internal fun ChildrenScreen(model: IdentityViewModel,
                         if(exactReady)GuardianChildPicker(choices.orEmpty(),id,displayName,::choose)
                         else Text(isolate(displayName),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                         Text(
-                            "${stringResource(R.string.student_number)} · \u2066${child.getString("studentNumber")}\u2069",
+                            "${stringResource(R.string.student_number)} · \u2066${child.studentReference()}\u2069",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         child.optJSONObject("currentClass")?.let {
@@ -1301,27 +1496,36 @@ internal fun ChildrenScreen(model: IdentityViewModel,
                         }
                     }
                 }
-                ChildActionGroup(fm("Lernen", "التعلّم"), listOf(
+                ChildActionGroup(fm("Schnellzugriff","إجراءات سريعة"), listOf(
+                    ChildAction(R.string.homework_title, R.drawable.ic_comms_compose) { openHomework(id) },
+                    ChildAction(R.string.excuse_title, R.drawable.ic_comms_compose) { openExcuse(id) },
+                    ChildAction(R.string.parent_finance, R.drawable.ic_comms_compose) { openFinance(id) },
+                ),returnFocus,onKeyboardActionFocus,onReturnFocused,enabled=activeChild==id)
+                ChildActionGroup(fm("Lernfortschritt","التقدم الدراسي"), listOf(
                     ChildAction(R.string.timetable_title, R.drawable.ic_calendar) { openTimetable(id) },
                     ChildAction(R.string.report_title, R.drawable.ic_comms_compose) { openReport(id) },
                     ChildAction(R.string.exam_title, R.drawable.ic_attendance) { openExams(id) },
                     ChildAction(R.string.evaluation_title, R.drawable.ic_attendance) { openEvaluations(id) },
-                    ChildAction(R.string.homework_title, R.drawable.ic_comms_compose) { openHomework(id) },
                     ChildAction(R.string.academic_activities, R.drawable.ic_people) { openActivities(id) },
                     ChildAction(R.string.curriculum_title, R.drawable.ic_home) { openCurriculum(id) },
                 ),returnFocus,onKeyboardActionFocus,onReturnFocused,enabled=activeChild==id)
                 ChildActionGroup(stringResource(R.string.nav_attendance), listOf(
                     ChildAction(R.string.history_title, R.drawable.ic_attendance) { openHistory(id) },
-                    ChildAction(R.string.excuse_title, R.drawable.ic_comms_compose) { openExcuse(id) },
                 ),returnFocus,onKeyboardActionFocus,onReturnFocused,enabled=activeChild==id)
                 ChildActionGroup(fm("Zahlungen und Teilnahme", "الرسوم والقيد"), listOf(
-                    ChildAction(R.string.parent_finance, R.drawable.ic_comms_compose) { openFinance(id) },
                     ChildAction(R.string.stop_title, R.drawable.ic_calendar) { openStop(id) },
                 ),returnFocus,onKeyboardActionFocus,onReturnFocused,enabled=activeChild==id)
                 ChildActionGroup(fm("Schule", "المدرسة"), listOf(
                     ChildAction(R.string.school_news, R.drawable.ic_messages, openNews),
                     ChildAction(R.string.school_events, R.drawable.ic_calendar, openEvents),
                 ),returnFocus,onKeyboardActionFocus,onReturnFocused,enabled=activeChild==id)
+        }
+    }
+    if(actor?.persona==Persona.Guardian&&state !is AsyncState.Forbidden)openOffline?.let{open->
+        PolishGroup{
+            PolishRow(title=stringResource(R.string.drafts_on_device),
+                leading={Icon(painterResource(R.drawable.ic_attendance),null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)},
+                trailing={Icon(painterResource(R.drawable.ic_comms_back),null,Modifier.size(16.dp).rotate(180f))},onClick=open)
         }
     }
 }

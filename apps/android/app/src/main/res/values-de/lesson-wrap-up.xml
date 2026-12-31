@@ -1,0 +1,31 @@
+<resources>
+    <string name="lesson_wrap_title">Übersicht anzeigen</string>
+    <string name="home_lesson_follow_up">Unterricht nachbereiten</string>
+    <string name="lesson_wrap_date">Datum der Einträge</string>
+    <string name="lesson_wrap_attendance">Tagesanwesenheit der Klasse</string>
+    <string name="lesson_wrap_notes">Lehrkraftnotizen (schulintern)</string>
+    <string name="lesson_wrap_family">Vorschau der für Familien sichtbaren Angaben</string>
+    <string name="lesson_wrap_unknown">Dieser Teil kann derzeit nicht bestätigt werden.</string>
+    <string name="lesson_wrap_loading">Dieser Teil wird geladen</string>
+    <string name="lesson_wrap_unavailable">Für dieses Konto an diesem Datum nicht verfügbar</string>
+    <string name="lesson_wrap_partial">Nur ein Teil der Liste ist geladen; die Anzahl ist nicht vollständig.</string>
+    <string name="lesson_wrap_records">Bestätigte Einträge an diesem Datum</string>
+    <string name="lesson_wrap_none">Keine Einträge an diesem Datum im berechtigten Umfang</string>
+    <string name="lesson_wrap_more">Weitere Einträge für dieses Datum laden</string>
+    <string name="lesson_wrap_refresh">Übersicht aktualisieren</string>
+    <string name="lesson_wrap_closed">Kein Unterrichtstag für diese Klasse</string>
+    <string name="lesson_wrap_approved">Bestätigte Anwesenheit</string>
+    <string name="lesson_wrap_open">Offene Anwesenheitsliste</string>
+    <string name="lesson_wrap_unstarted">Anwesenheitsliste nicht begonnen</string>
+    <string name="lesson_wrap_unmarked">Nicht erfasst</string>
+    <string name="lesson_wrap_absent">Abwesend</string>
+    <string name="lesson_wrap_private">Unterrichtsnotizen sind schulintern. Berechtigte Familien können das Unterrichtsdatum und gegebenenfalls den veröffentlichten Titel sehen, nicht die internen Notizen.</string>
+    <string name="lesson_wrap_title_unavailable">Kein eindeutig bestätigter veröffentlichter Titel in diesem Eintrag</string>
+    <string name="lesson_wrap_activity_family">Die berechtigte Familie sieht das Ergebnis einer Aktivität erst, wenn es für das Kind erfasst wurde.</string>
+    <string name="lesson_wrap_homework_family">Berechtigte Familien sehen Titel, Aufgabe und Abgabetermin ab dem Ausgabedatum bzw. späteren Klasseneintritt.</string>
+    <string name="lesson_wrap_independent">Übersicht nach Klasse, Fach und Datum, kein gemeinsamer Abschluss. Anwesenheit gilt für den ganzen Klassentag, nicht für diese einzelne Stunde. Aktivität und Hausaufgabe sind optional; jeder Teil wird getrennt gespeichert.</string>
+    <string name="lesson_wrap_date_required">Gültiges Datum auswählen</string>
+    <string name="lesson_wrap_attendance_tab">Öffne den Anwesenheitsbereich und prüfe Klasse und Datum; die Liste gilt für den gesamten Tag.</string>
+    <string name="lesson_wrap_attendance_open">Anwesenheitsliste ansehen</string>
+    <string name="lesson_wrap_linked_publication">Veröffentlichter Titel zum Unterrichtseintrag; Familien können eine neuere veröffentlichte Fassung sehen.</string>
+</resources>

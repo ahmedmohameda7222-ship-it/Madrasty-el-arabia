@@ -21,7 +21,7 @@ import {Icon} from "@/ui/Icon";
 import {NativeActionGroup,NativeAvatar,NativeButton} from "@/ui/NativeControls";
 
 const copy={
- ar:{title:"الملف الشخصي",mine:"بياناتي",children:"أبنائي",name:"الاسم",birth:"تاريخ الميلاد",phone:"رقم الهاتف",address:"العنوان (اختياري)",age:"العمر",years:"سنة",save:"حفظ",reload:"تحديث البيانات",invalid:"راجع البيانات المدخلة.",edit:"تعديل",cancel:"إلغاء",email:"البريد الإلكتروني لتسجيل الدخول",changeEmail:"تغيير البريد الإلكتروني",changePassword:"تغيير كلمة السر",security:"أمان الحساب",missing:"غير محدد",class:"الفصل",discard:"تجاهل التعديلات غير المحفوظة؟",teaching:"الفصول والمواد",noTeaching:"لا توجد تكليفات تدريس حالية."},
+ ar:{title:"الملف الشخصي",mine:"بياناتي",children:"أبنائي",name:"الاسم",birth:"تاريخ الميلاد",phone:"رقم الهاتف",address:"العنوان (اختياري)",age:"العمر",years:"سنة",save:"حفظ",reload:"تحديث البيانات",invalid:"راجع البيانات المدخلة.",edit:"تعديل",cancel:"إلغاء",email:"البريد الإلكتروني لتسجيل الدخول",changeEmail:"تغيير البريد الإلكتروني",changePassword:"تغيير كلمة السر",security:"أمان الحساب",missing:"غير محدد",class:"الفصل",discard:"تجاهل التغييرات غير المحفوظة؟",teaching:"الفصول والمواد",noTeaching:"لا توجد تكليفات تدريس حالية."},
  de:{title:"Profil",mine:"Meine Daten",children:"Meine Kinder",name:"Name",birth:"Geburtsdatum",phone:"Handynummer",address:"Wohnadresse (optional)",age:"Alter",years:"Jahre",save:"Speichern",reload:"Daten aktualisieren",invalid:"Bitte prüfen Sie die Eingaben.",edit:"Bearbeiten",cancel:"Abbrechen",email:"E-Mail-Adresse zur Anmeldung",changeEmail:"E-Mail-Adresse ändern",changePassword:"Passwort ändern",security:"Kontosicherheit",missing:"Nicht angegeben",class:"Klasse",discard:"Nicht gespeicherte Änderungen verwerfen?",teaching:"Klassen und Fächer",noTeaching:"Keine aktuellen Unterrichtszuweisungen."},
 } as const;
 type Child=AccountProfile["children"][number];
@@ -284,6 +284,8 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
   const submitted=input(new FormData(event.currentTarget));
   const result=accountProfilePatch.safeParse(submitted);
   if(!result.success){setFeedback({error:true,message:t.invalid,field:profileField(result.error.issues.map(issue=>String(issue.path[0])),submitted.kind)});return}
+  const unconfirmedSave=locale==="ar"?"تعذّر تأكيد الحفظ. لم تُحذف المدخلات؛ أعد المحاولة عند توفر الاتصال.":"Speichern konnte nicht bestätigt werden. Ihre Eingaben bleiben erhalten; versuchen Sie es bei bestehender Verbindung erneut.";
+  if(typeof navigator!=="undefined"&&navigator.onLine===false){setFeedback({error:true,message:unconfirmedSave});return;}
   writeActive.current=true;
   ++profileReadVersion.current; // A pre-save read must never overwrite the confirmed save.
   setProfilePending(false);
@@ -297,6 +299,7 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
   }catch(error){
    if(confirmedWrite){if(profileDenied(error))denyProfile();else setReadError(errorMessage(error))}
    else if(submitted.kind!=="child"&&profileDenied(error))denyProfile();
+   else if(!(error instanceof ApiResponseError)||error.status>=500)setFeedback({error:true,message:unconfirmedSave});
    else setFeedback({error:true,message:errorMessage(error),field:error instanceof ApiResponseError&&error.code==="validation"?profileField(Object.keys(error.fields??{}),submitted.kind):undefined});
   }finally{writeActive.current=false;setBusy(false)}
  }
@@ -366,13 +369,13 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
   <NativeOverlay open={!!discardAction} trigger={discardTrigger} className={styles.discardConfirmation} aria-label={t.discard} restoreFallback shouldRestoreFocus={()=>!discardConfirmed.current} onDismiss={dismissDiscard}>
     <h2>{t.discard}</h2>
     <NativeActionGroup>
-      <NativeButton autoFocus onClick={dismissDiscard}>{t.cancel}</NativeButton>
+      <NativeButton autoFocus onClick={dismissDiscard}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
       <NativeButton variant="destructive" disabled={busy} onClick={()=>{
         if(!discardAction||busy||writeActive.current)return;
         discardConfirmed.current=true;setDiscardAction(undefined);
         if(typeof discardAction==="string")finishDiscard(discardAction);
         else{detachExitGuard.current?.();finishDiscard("cancel");discardAction.commit();}
-      }}>{locale==="ar"?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton>
+      }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
     </NativeActionGroup>
   </NativeOverlay>
  </div>

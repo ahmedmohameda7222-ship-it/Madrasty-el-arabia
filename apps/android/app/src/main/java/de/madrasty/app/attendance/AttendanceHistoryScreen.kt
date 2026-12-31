@@ -23,9 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -75,11 +73,9 @@ import de.madrasty.app.academics.examUuid
 import de.madrasty.app.academics.reportDate
 import de.madrasty.app.school.scheduleRead
 import de.madrasty.app.ui.PolishRow
-import de.madrasty.app.school.Field
 import de.madrasty.app.school.classLabel
 import de.madrasty.app.school.tableRows
 import de.madrasty.app.school.Submit
-import de.madrasty.app.school.records
 import de.madrasty.app.school.schoolCommand
 import de.madrasty.app.school.timetableDate
 import de.madrasty.app.school.timetableObject
@@ -181,13 +177,16 @@ fun SupervisorAttendanceScreen(model:IdentityViewModel,initialClass:String?=null
         (!supervisorClassCurrent||available!=null&&available.day==scoped.day&&available.rooms.any{it.getString("id")==scoped.id})){
         key(scoped.id,scoped.day){
             val state=remember{StaffHistoryBrowse(scoped.day)}
-            AttendanceHistoryScreen(model,null,scoped.id,null,{_,_->},{},::returnReview,initialDate=scoped.day,classTitle=scoped.label,
+            // Exact queue deep links return to their real caller; a class
+            // picked from this screen retains the normal browse origin.
+            AttendanceHistoryScreen(model,null,scoped.id,null,{_,_->},{},
+                {if(initialClass!=null&&supervisorBrowseOrigin==null)close()else returnReview()},initialDate=scoped.day,classTitle=scoped.label,
                 retainedStaffBrowse=state)
         }
         return
     }
     val refused=!staff||supervisorClassCurrent&&requested!=null&&(matching==null||scoped!=null&&scoped.day!=available?.day)
-    fun back(){if(requested!=null||supervisorReviewScope!=null)returnReview()else close()}
+    fun back(){if(initialClass!=null&&supervisorBrowseOrigin==null)close()else if(requested!=null||supervisorReviewScope!=null)returnReview()else close()}
     BackHandler(onBack=::back)
     LaunchedEffect(supervisorReturn,supervisorClassCurrent,refused){
         val old=supervisorReturn?:return@LaunchedEffect
@@ -379,6 +378,8 @@ private fun StaffAttendanceHistoryScreen(model:IdentityViewModel,classId:String?
             if(id==null){
                 classTitle?.let{Text(isolate(it),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)}
                 if(role!=Persona.Teacher)Text(stringResource(R.string.attendance_approved_only))
+                if(role==Persona.Admin&&classId!=null&&browse.filters.from==browse.filters.to&&timetableDate(browse.filters.from))
+                    ScopedAttendanceFollowUp(model,classId,browse.filters.from)
                 StaffAttendanceHistoryList(model,classId,browse,scroll,historyHeading,
                     openRow=if(role==Persona.Teacher)({value->browse.returnId=value;browse.offset=scroll.value;browse.ready=false;selected=value})else null)
             }else key(actor,id){
@@ -386,6 +387,26 @@ private fun StaffAttendanceHistoryScreen(model:IdentityViewModel,classId:String?
             }
         }
     }
+}
+
+/** Show only the admin-authorized public completion status for the exact day,
+ * never fetch the teacher's private draft rows or imply approval authority. */
+@Composable
+private fun ScopedAttendanceFollowUp(model:IdentityViewModel,classId:String,day:String){
+    val actor=model.session?.actor
+    val language=LocalConfiguration.current.locales[0].language
+    val revision=model.attendanceNetworkRevision
+    val state=scheduleRead(if(actor?.persona==Persona.Admin&&examUuid.matches(classId)&&timetableDate(day))"/school/oversight?date=${Uri.encode(day)}" else null,
+        revision,{path->
+            val response=model.timetableObject(path)
+            if(response.optString("date")!=day)throw HttpFailure(404,"not_found")
+            val matching=response.getJSONArray("classes").tableRows().filter{it.optString("classId")==classId}
+            if(matching.size!=1)throw HttpFailure(404,"not_found")
+            Pair(revision,matching.single().optString("attendanceFollowUp"))
+        },retainConfirmed=false,retainedScope=actor)
+    val status=(state as? AsyncState.Ready)?.content?.takeIf{it.first==revision}?.second
+    if(status=="awaiting_approval")Text(if(language=="ar")"كشف الحضور بانتظار اعتماد المعلم. ستظهر السجلات المعتمدة هنا." else "Die Anwesenheitsliste wartet auf die Bestätigung der Lehrkraft. Bestätigte Einträge erscheinen hier.",
+        Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private fun staffHistoryPath(classId:String?,filters:HistoryFilters)="/attendance/history?"+filters.query(classId?.let(Uri::encode))
@@ -844,28 +865,27 @@ private fun GuardianAttendanceHistoryList(
     }
 }
 
+internal fun familyAttendanceFraction(counts:List<Int>):Double? = counts.sum().takeIf{it>0}?.let{(counts[0]+counts[1]).toDouble()/it}
+
 @Composable
-private fun FamilyAttendanceSummary(summary:JSONObject,selected:String,enabled:Boolean,change:(String)->Unit){
+internal fun FamilyAttendanceSummary(summary:JSONObject,selected:String,enabled:Boolean,change:(String)->Unit){
     val counts=guardianStatuses.map{summary.optInt(it)}
     val total=counts.sum()
     val theme=MaterialTheme.colorScheme
-    val colors=listOf(theme.primary,theme.tertiary,theme.secondary,MaterialTheme.colorScheme.error)
     val neutral=theme.surfaceVariant
     val locale=LocalConfiguration.current.locales[0]
     val number=remember(locale){NumberFormat.getIntegerInstance(locale)}
     val percent=remember(locale){NumberFormat.getPercentInstance(locale)}
     val label=stringResource(R.string.history_approved_records)
-    val percentage=if(total>0)percent.format((counts[0]+counts[1]).toDouble()/total) else "–"
+    val fraction=familyAttendanceFraction(counts)
+    val percentage=fraction?.let{percent.format(it)}?:stringResource(R.string.history_no_counted_days)
     val enlarged=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f
     val ring:@Composable ()->Unit={
         Box(Modifier.size(100.dp),contentAlignment=Alignment.Center){
             Canvas(Modifier.size(96.dp)){
-                if(total==0)drawArc(neutral,0f,360f,false,style=Stroke(9.dp.toPx()))
-                else{var start=-90f;counts.forEachIndexed{index,count->
-                    val sweep=360f*count/total
-                    if(sweep>0)drawArc(colors[index],start,sweep,false,style=Stroke(9.dp.toPx()))
-                    start+=sweep
-                }}
+                drawArc(neutral,0f,360f,false,style=Stroke(9.dp.toPx()))
+                val sweep=(fraction?:0.0).toFloat()*360f
+                if(sweep>0f)drawArc(theme.primary,-90f,sweep,false,style=Stroke(9.dp.toPx()))
             }
             Text(percentage,style=MaterialTheme.typography.titleMedium)
         }
@@ -873,6 +893,7 @@ private fun FamilyAttendanceSummary(summary:JSONObject,selected:String,enabled:B
     val statuses:@Composable ()->Unit={
         Column{
             Text(label+" · "+number.format(total),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.history_counted_days,number.format(total)),style=MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 guardianStatuses.forEachIndexed{index,status->
                     FilterChip(selected==status,onClick={change(if(selected==status)"" else status)},enabled=enabled,label={
@@ -886,10 +907,10 @@ private fun FamilyAttendanceSummary(summary:JSONObject,selected:String,enabled:B
     PolishGroup{
         BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp)){
             if(maxWidth<380.dp||enlarged)Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                if(enlarged)Text(percentage,style=MaterialTheme.typography.titleLarge) else ring()
+                if(enlarged||fraction==null)Text(percentage,style=MaterialTheme.typography.titleLarge) else ring()
                 statuses()
             }else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                ring();Box(Modifier.weight(1f)){statuses()}
+                if(fraction==null)Text(percentage,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge) else ring();Box(Modifier.weight(1f)){statuses()}
             }
         }
     }

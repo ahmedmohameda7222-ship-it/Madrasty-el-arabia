@@ -1,6 +1,6 @@
 import "server-only";
 import type { z } from "zod";
-import { normalizedImportSchema, importPreviewRowSchema, type importColumns, type NormalizedFamilyImport,
+import { normalizedImportSchema, importPreviewRowSchema, importStudentMetadata, importStudentMetadataMap, type importColumns, type NormalizedFamilyImport,
   type ImportReason, type importDecision } from "@madrasty/contracts";
 import { hashCommand } from "@/server/db/commands";
 import type { Transaction } from "@/server/db/scoped";
@@ -15,6 +15,7 @@ export type ReviewRow = {
   fields: NormalizedFamilyImport | null;
   issue: ImportReason | null;
   issueColumn: string | null;
+  diagnostics?: NonNullable<Preview["diagnostics"]>;
   decision: Decision | null;
   matchedOverride: string | null;
   payerOverride: boolean | null;
@@ -32,6 +33,7 @@ export type Reviewed = {
 };
 
 const identifiers = new Set(["childKey", "guardianKey", "studentNumber", "familyKey"]);
+const optionalMetadata=new Set(Object.keys(importStudentMetadataMap));
 
 function payer(value: string) {
   if (!value) return null;
@@ -45,23 +47,31 @@ export function normalizeRows(parsed: ParsedImport, columns: z.infer<typeof impo
     const review: ReviewRow = { rowNo, fields: null, issue: null, issueColumn: null,
       decision: null, matchedOverride: null, payerOverride: null };
     const fields: Record<string, unknown> = {};
+    const diagnostics:NonNullable<Preview["diagnostics"]>=[];
     for (const [key, index] of Object.entries(columns)) {
       const cell = cells.get(index);
       const value = cell?.value.trim() ?? "";
-      if (cell?.kind === "formula" || (identifiers.has(key) && /^[=+@]/.test(value))) {
-        return { ...review, issue: "formula", issueColumn: key };
+      if (cell?.kind === "formula" || ((identifiers.has(key)||key==="studentOfficialNumber") && /^[=+@]/.test(value))) {
+        diagnostics.push({reason:"formula",column:key});
+      } else if ((identifiers.has(key)||(key==="studentOfficialNumber"&&!/^\d+$/.test(value))) && cell?.kind === "number") {
+        diagnostics.push({reason:"identifier_needs_text",column:key});
       }
-      if (identifiers.has(key) && cell?.kind === "number") {
-        return { ...review, issue: "identifier_needs_text", issueColumn: key };
-      }
-      fields[key] = value;
+      fields[key] = optionalMetadata.has(key)?value||null:value;
     }
     const candidate = payer(typeof fields.payerCandidate === "string" ? fields.payerCandidate : "");
     const parsedRow = normalizedImportSchema.safeParse({
       ...fields, familyKey:fields.familyKey||null,familyName:fields.familyName||null, studentNumber: fields.studentNumber || null, payerCandidate: candidate,
     });
-    return parsedRow.success ? { ...review, fields: parsedRow.data }
-      : { ...review, issue: "invalid_value", issueColumn: String(parsedRow.error.issues[0]?.path[0] ?? "") };
+    if(!parsedRow.success){
+      for(const issue of parsedRow.error.issues){
+        const column=String(issue.path[0]??"");
+        if(!diagnostics.some(problem=>problem.column===column))diagnostics.push({reason:"invalid_value",column});
+      }
+    }
+    // Structural errors retain their original first-error priority and never
+    // produce normalized fields, even if a cached formula value parses.
+    if(diagnostics.length)return {...review,issue:diagnostics[0].reason,issueColumn:diagnostics[0].column,diagnostics:diagnostics.slice(0,20)};
+    return parsedRow.success?{...review,fields:parsedRow.data}:review;
   });
 }
 
@@ -96,11 +106,14 @@ export async function reviewRows(tx: Transaction, rows: ReviewRow[]) {
   const emailKeys = new Map<string, Set<string>>();
   const inconsistent = new Set<string>();
   const families=new Map<string,string>();
+  const officialOwners=new Map<string,string>();
   for (const item of rows) {
     if (!item.fields || item.decision === "skip") continue;
     const fields = item.fields;
     if(fields.familyKey&&fields.familyName){if(families.has(fields.familyKey)&&families.get(fields.familyKey)!==fields.familyName)inconsistent.add("family:"+fields.familyKey);families.set(fields.familyKey,fields.familyName);}
-    const child = hashCommand([fields.childName, fields.studentNumber]);
+    const metadata=importStudentMetadata(fields);
+    if(metadata.officialNumber){const previous=officialOwners.get(metadata.officialNumber);if(previous&&previous!==fields.childKey){inconsistent.add("child:"+previous);inconsistent.add("child:"+fields.childKey);}officialOwners.set(metadata.officialNumber,fields.childKey);}
+    const child = hashCommand([fields.childName, fields.studentNumber,metadata]);
     const guardian = hashCommand([fields.guardianName, fields.email, fields.communicationLocale]);
     if (children.has(fields.childKey) && children.get(fields.childKey) !== child) inconsistent.add("child:" + fields.childKey);
     if (adults.has(fields.guardianKey) && adults.get(fields.guardianKey) !== guardian) inconsistent.add("guardian:" + fields.guardianKey);
@@ -143,6 +156,16 @@ export async function reviewRows(tx: Transaction, rows: ReviewRow[]) {
     }
     if (!childOverride && student?.external && student.external !== fields.childKey) {
       preview.disposition = "conflict"; preview.reason = "source_key_mismatch"; preview.column = "childKey"; continue;
+    }
+    const metadata=importStudentMetadata(fields);
+    if(metadata.officialNumber){
+      const [collision]=await tx<{studentId:string}[]>`select student_id as "studentId" from app.student_metadata where official_number=${metadata.officialNumber}`;
+      if(collision&&collision.studentId!==student?.id){preview.disposition="conflict";preview.reason="identity_fields_differ";preview.column="studentOfficialNumber";continue;}
+    }
+    if(student&&Object.keys(metadata).length){
+      const [saved]=await tx`select official_number as "officialNumber",given_name as "givenName",family_name as "familyName",nationality,gender,home_language as "homeLanguage",authorized_pickup_note as "authorizedPickupNote",raw_father_name as "rawFatherName",raw_mother_name as "rawMotherName",raw_address as "rawAddress",raw_contact_emails as "rawContactEmails",raw_contact_phones as "rawContactPhones" from app.student_metadata where student_id=${student.id}`;
+      const mismatch=Object.entries(metadata).find(([key,value])=>saved?.[key]!==value);
+      if(mismatch){preview.disposition="conflict";preview.reason="identity_fields_differ";preview.column=Object.entries(importStudentMetadataMap).find(([,key])=>key===mismatch[0])?.[0]??null;continue;}
     }
     if (!guardian) {
       const [collision] = await tx`select id from app.guardian_profile where contact_email = ${fields.email} limit 1`;

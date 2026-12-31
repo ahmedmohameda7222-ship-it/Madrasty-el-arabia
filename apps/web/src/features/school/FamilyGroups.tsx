@@ -29,7 +29,7 @@ const err=(locale:Locale,e:unknown)=>e instanceof ApiResponseError?localizedErro
 export type GroupBrowse={scope:string;opener:string;scroll:number;pages:number};
 type GroupDirectoryRead={scope:string;rows?:Summary[];next?:string;error?:unknown;forbidden?:boolean};
 const cannotReadGroup=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
-export function FamilyGroupList({locale,select,browse}:{locale:Locale;select:(id:string,beforeNavigate:()=>void)=>void;browse:RefObject<GroupBrowse|undefined>}){
+export function FamilyGroupList({locale,select,browse,onEmpty}:{locale:Locale;select:(id:string,beforeNavigate:()=>void)=>void;browse:RefObject<GroupBrowse|undefined>;onEmpty?:()=>void}){
  const t=copy[locale],params=useSearchParams(),actor=useAccountScope(),saved=(params.get("familyQuery")??"").slice(0,120).trim();
  const [query,setQuery]=useState(saved),[filter,setFilter]=useState(saved),[state,setState]=useState<GroupDirectoryRead>();
  const [reading,setReading]=useState(true),[generation,refresh]=useState(0),[busy,setBusy]=useState(false),[pageError,setPageError]=useState("");
@@ -39,6 +39,14 @@ export function FamilyGroupList({locale,select,browse}:{locale:Locale;select:(id
  const scope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,path]);
  const visible=state?.scope===scope?state:undefined;
  const rowKey=(id:string)=>`family-group-directory-${id}`;
+ const waitingQuery=query.trim()!==filter;
+ function clearSearch(){
+   browse.current=undefined;setQuery("");setFilter("");
+   const url=new URL(window.location.href);url.searchParams.delete("familyQuery");
+   history.replaceState(history.state,"",url);
+   anchor.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus({preventScroll:true});
+ }
+
 
  useEffect(()=>{setQuery(saved);setFilter(saved);},[saved]);
  useEffect(()=>{
@@ -113,22 +121,23 @@ export function FamilyGroupList({locale,select,browse}:{locale:Locale;select:(id
    }finally{if(pageFlight.current===controller){pageFlight.current=null;setBusy(false);}}
  }
  function selectGroup(id:string){
-   if(reading||visible?.error||!visible?.rows?.some(row=>row.id===id))return;
+   if(reading||waitingQuery||visible?.error||!visible?.rows?.some(row=>row.id===id))return;
    const position={scope,opener:id,pages:confirmed.current?.scope===scope?confirmed.current.pages:1,
      scroll:document.querySelector<HTMLElement>(".school-content")?.scrollTop??0};
    select(id,()=>{browse.current=position;});
  }
  const content=<ul className="group-list family-list">{visible?.rows?.map(row=><li key={row.id}><button className="family-list-row" type="button"
-   id={rowKey(row.id)} data-lines="2" disabled={reading||!!visible?.error} onClick={()=>selectGroup(row.id)}>
+   id={rowKey(row.id)} data-lines="2" disabled={reading||waitingQuery||!!visible?.error} onClick={()=>selectGroup(row.id)}>
    <span className="family-avatar"><Icon name="students"/></span><span className="family-row-label"><strong><bdi>{row.displayName}</bdi></strong>
    <small>{row.childCount} {t.children} · {row.guardianCount} {t.adults}</small></span><Icon name="chevron"/></button></li>)}</ul>;
  const lastRead=confirmed.current?.scope===scope?confirmed.current.at:undefined;
  const status:AsyncState=visible?.forbidden?{kind:"forbidden"}
-  :reading&&visible?.rows&&lastRead?{kind:"refreshing",content,lastConfirmed:lastRead}
-  :reading||!visible?{kind:"initialLoading",shape:"directory"}
+  :(reading||waitingQuery)&&visible?.rows&&lastRead?{kind:"refreshing",content,lastConfirmed:lastRead}
+  :reading||waitingQuery||!visible?{kind:"initialLoading",shape:"directory"}
   :visible.error&&visible.rows&&lastRead?{kind:"stale",content,lastConfirmed:lastRead,retry}
   :visible.error?{kind:typeof navigator!=="undefined"&&!navigator.onLine?"offline":"error",message:err(locale,visible.error),retry}
-  :visible.rows?.length?{kind:"ready",content}:{kind:"empty",filtered:!!filter,message:filter?undefined:t.empty};
+  :visible.rows?.length?{kind:"ready",content}:{kind:"empty",filtered:!!filter,message:filter?undefined:t.empty,
+    action:filter?<NativeButton onClick={clearSearch}>{locale==="ar"?"مسح التصفية":"Filter zurücksetzen"}</NativeButton>:onEmpty?<NativeButton onClick={onEmpty}>{locale==="ar"?"إضافة أول أسرة":"Erste Familie hinzufügen"}</NativeButton>:undefined};
  return <div className="family-directory-list" ref={anchor} tabIndex={-1} aria-label={t.search}>
    {!visible?.forbidden&&<NativeSearchField locale={locale} label={t.search} placeholder={t.search} value={query} onValueChange={setQuery} maxLength={120}/>}
    <AsyncSurface locale={locale} state={status}/>
@@ -198,12 +207,12 @@ export function useFamilyNavigationExit({registerExit,guardInvitation,draft,flig
  return {requestExit,confirmation,discard,discardOpener,didDiscard,dismiss,confirm,abandon};
 }
 export function FamilyDiscardDialog({locale,exit}:{locale:Locale;exit:ReturnType<typeof useFamilyNavigationExit>}){
- const ar=locale==="ar",title=ar?"تجاهل التعديلات؟":"Änderungen verwerfen?";
+ const ar=locale==="ar",title=ar?"تجاهل التغييرات؟":"Änderungen verwerfen?";
  return <NativeOverlay open={!!exit.discard} trigger={exit.discardOpener} restoreFallback shouldRestoreFocus={()=>!exit.didDiscard.current}
    onDismiss={exit.dismiss} aria-label={title}>
    <h3>{title}</h3>
    <NativeActionGroup><NativeButton autoFocus onClick={exit.dismiss}>{ar?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
-   <NativeButton variant="destructive" onClick={exit.confirm}>{ar?"تجاهل التعديلات":"Änderungen verwerfen"}</NativeButton></NativeActionGroup>
+   <NativeButton variant="destructive" onClick={exit.confirm}>{ar?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton></NativeActionGroup>
  </NativeOverlay>;
 }
 
@@ -315,7 +324,7 @@ export function FamilyGroupProfile({locale,id,financeIssue=false,initialAction,o
    <label>{t.situation}<select name="situation" defaultValue={group.situation}>{familySituation.options.map(v=><option key={v} value={v}>{situationNames[locale][v]}</option>)}</select></label></fieldset>
    <NativeActionGroup><NativeButton type="submit" variant="primary" disabled={!ready} busy={busy} busyLabel={labels.pending}>{t.save}</NativeButton><NativeButton disabled={busy} onClick={event=>closePanel(event.currentTarget)}>{t.cancel}</NativeButton></NativeActionGroup>
   </form>}
-  <section className="auth-card family-detail-card"><h2>{t.children}</h2>{group.children.length?<ul className="group-list family-list family-member-list">{group.children.map(child=><li key={child.id}><button type="button" className="family-list-row" disabled={busy||!ready} ref={restoringMember==="child:"+child.id?memberOpener:undefined} onClick={()=>member("students",child.id,"child:"+child.id)}><span className="family-avatar"><Icon name="students"/></span><span className="family-row-label"><strong><bdi>{child.displayName}</bdi></strong><small><bdi>{child.studentNumber}</bdi></small></span><Icon name="chevron"/></button>
+  <section className="auth-card family-detail-card"><h2>{t.children}</h2>{group.children.length?<ul className="group-list family-list family-member-list">{group.children.map(child=><li key={child.id}><button type="button" className="family-list-row" disabled={busy||!ready} ref={restoringMember==="child:"+child.id?memberOpener:undefined} onClick={()=>member("students",child.id,"child:"+child.id)}><span className="family-avatar"><Icon name="students"/></span><span className="family-row-label"><strong><bdi>{child.displayName}</bdi></strong><small><bdi>{child.officialNumber??child.studentNumber}</bdi></small></span><Icon name="chevron"/></button>
    {financeIssue&&ready&&<Link className="family-sub-action" href={`/${locale}/school/more/fee-settings?student=${child.id}`}>{t.payer}</Link>}</li>)}</ul>:<p role="status">{labels.empty}</p>}
    <button type="button" className="plain-button family-add-action" disabled={busy||!ready} onClick={event=>start("student",event.currentTarget)}><Icon name="plus"/>{t.addChild}</button></section>
   <section className="auth-card family-detail-card"><h2>{t.adults}</h2>{group.guardians.length?<ul className="group-list family-list family-member-list">{group.guardians.map(adult=><li key={adult.id}><button type="button" className="family-list-row" disabled={busy||!ready} ref={restoringMember==="guardian:"+adult.id?memberOpener:undefined} onClick={()=>member("guardians",adult.id,"guardian:"+adult.id)}><span className="family-avatar"><Icon name="students"/></span><span className="family-row-label"><strong><bdi>{adult.displayName}</bdi></strong><small>{adult.linkedAccount?t.active:t.inactive}</small></span><Icon name="chevron"/></button></li>)}</ul>:<p role="status">{labels.empty}</p>}<button type="button" className="plain-button family-add-action" disabled={busy||!ready} onClick={event=>start("guardian",event.currentTarget)}><Icon name="plus"/>{t.addAdult}</button></section>

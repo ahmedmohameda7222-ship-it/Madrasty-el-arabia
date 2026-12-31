@@ -1,4 +1,5 @@
 "use client";
+import { studentDetailFields,studentMetadataFormText,studentMetadataFormValue,studentMetadataMultiline } from "./StudentMetadataFields";
 
 import {ActiveTask} from "@/ui/ScreenMode";
 import {NativeActionGroup,NativeAvatar,NativeButton,NativeChoiceRow,NativeSearchField} from "@/ui/NativeControls";
@@ -32,7 +33,7 @@ const copy = {
   ar: {
     family: "الأسر", pupil: "طالب", adult: "ولي أمر", createPupil: "إضافة طالب", createAdult: "إضافة ولي أمر",
     name: "الاسم", number: "رقم الطالب", email: "البريد الإلكتروني", phone: "رقم الهاتف", language: "لغة المراسلات",
-    query: "بحث بالاسم أو رقم الطالب", guardianQuery: "بحث باسم ولي الأمر", search: "بحث", state: "الحالة", active: "نشط",
+    query: "بحث بالاسم أو رقم الطالب أو ولي الأمر", guardianQuery: "بحث باسم ولي الأمر", search: "بحث", state: "الحالة", active: "نشط",
     inactive: "غير نشط", save: "حفظ", moreRows: "نتائج إضافية", attached: "حساب مفعّل",
     emailHelp: "تغيير بريد الحساب المفعّل من إعدادات أمان الحساب.", links: "روابط الأبناء",
     pending: "بانتظار المراجعة", approved: "معتمد", revoked: "ملغى", reason: "السبب",
@@ -42,7 +43,7 @@ const copy = {
   de: {
     family: "Familien", pupil: "Schüler", adult: "Sorgeberechtigte", createPupil: "Schüler hinzufügen", createAdult: "Sorgeberechtigte hinzufügen",
     name: "Name", number: "Schülernummer", email: "E-Mail-Adresse", phone: "Telefonnummer", language: "Sprache für Mitteilungen",
-    query: "Nach Name oder Schülernummer suchen", guardianQuery: "Nach Name suchen", search: "Suchen", state: "Status", active: "Aktiv",
+    query: "Nach Name, Schülernummer oder Erziehungsberechtigten suchen", guardianQuery: "Nach Name suchen", search: "Suchen", state: "Status", active: "Aktiv",
     inactive: "Inaktiv", save: "Speichern", moreRows: "Weitere Ergebnisse", attached: "Konto aktiviert",
     emailHelp: "Die E-Mail-Adresse eines aktiven Kontos wird in den Sicherheitseinstellungen geändert.", links: "Verknüpfte Kinder",
     pending: "Zur Prüfung", approved: "Bestätigt", revoked: "Widerrufen", reason: "Grund",
@@ -194,10 +195,25 @@ export function Families({locale,access,invitationExit}:{locale:Locale;access:Fa
  const list=(next:Mode,legacyView=false)=>go({view:next==="students"?"students":legacyView?"legacy":"guardians"});
  const openGroup=(id:string,beforeNavigate?:()=>void)=>go({view:"guardians",family:id,familyAction:action==="student"?"child":action},false,beforeNavigate);
  const openPerson=(kind:Mode,id:string,replace=false,beforeNavigate?:()=>void)=>go({view:kind,guardian:kind==="guardians"?id:undefined,student:kind==="students"?id:undefined,forStudent:kind==="guardians"?forStudent:undefined,fromFamily:group??fromFamily,returnStudent:kind==="guardians"&&id===guardian?returnStudent:undefined},replace,beforeNavigate);
- const back=()=>go(group&&!target&&returnStudent?{view:"students",student:returnStudent,fromFamily}
-   : mode==="guardians"&&forStudent&&!(guardian&&returnStudent)
-   ? guardian?{view:"guardians",forStudent,fromFamily}:{view:"students",student:forStudent,fromFamily}
-   : directoryBackTarget({mode,legacy,guardian,group,fromFamily,returnStudent}));
+ const back=()=>{
+   const destination:Record<string,string|undefined>=group&&!target&&returnStudent?{view:"students",student:returnStudent,fromFamily}
+     : mode==="guardians"&&forStudent&&!(guardian&&returnStudent)
+     ? guardian?{view:"guardians",forStudent,fromFamily}:{view:"students",student:forStudent,fromFamily}
+     : directoryBackTarget({mode,legacy,guardian,group,fromFamily,returnStudent});
+   go(destination,false,()=>{
+     // A full route hop (e.g. Schülerakte and browser Back) remounts this
+     // workspace, so its original browse ref may be gone. Reconstruct only
+     // the validated current student identity and current URL filter scope.
+     // The picker restores preview/focus ONLY after a new authorized list
+     // confirms that exact row; no profile data or cross-account state is kept.
+     if(mode==="students"&&target&&destination.view==="students"&&!destination.student){
+       const path=directoryReadPath("students",readDirectorySearch(search,"students"),studentStateParam(search.get("studentState")),studentClassParam(search.get("studentClass")),false);
+       const scope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,path]);
+       if(studentBrowse.current?.scope!==scope||studentBrowse.current?.opener!==target)
+         studentBrowse.current={scope,opener:target,scroll:0,pages:1};
+     }
+   });
+ }
  const returnThread=search.get("from")==="contact"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search.get("thread")??"")?search.get("thread"):null;
  const cancelRecord=()=>returnThread?exitDirectoryTask(()=>router.push(`/${locale}/school/messages?thread=${returnThread}`)):back();
  const relationshipHref=(studentId:string,guardianId:string,linkId:string)=>`/${locale}/school/students?${guardianRelationshipDestination(new URLSearchParams(search.toString()),studentId,guardianId,linkId,fromFamily)}`;
@@ -229,39 +245,42 @@ export function Families({locale,access,invitationExit}:{locale:Locale;access:Fa
    studentFamilyHref={studentFamilyHref} openStudentMember={openStudentMember} registerStudentExit={registerGroupExit} guardInvitation={guardInvitation}
    cancel={cancelRecord} saved={id=>{openPerson(mode,id,true);overview.retry();}}/></div>;
  return <div className="family-workspace">
-   <header className="family-workspace-heading"><h1>{ar?"الطلاب والأسر":"Schüler und Familien"}</h1>
-     <button className="family-primary-icon" type="button" aria-label={ar?"إضافة":"Hinzufügen"} aria-expanded={menu} aria-controls={menu?"family-add-options":undefined} ref={menuOpener} onClick={()=>setMenu(v=>!v)}><Icon name={menu?"close":"plus"}/></button>
-   </header>
-   {menu&&<div className="family-action-menu" id="family-add-options" role="group" aria-label={ar?"إضافة":"Hinzufügen"} onKeyDown={event=>{
+   <header className="family-workspace-heading"><h1>{ar?"الطلاب والأسر":"Schüler und Familien"}</h1></header>
+   <NativeActionGroup>
+     <button className="primary-button native-button" type="button" aria-expanded={menu} aria-controls={menu?"family-add-options":undefined} ref={menuOpener}
+       onClick={()=>setMenu(v=>!v)} onKeyDown={event=>{if(event.key==="Escape"&&menu){event.preventDefault();setMenu(false);}}}><span>{text.createPupil}</span></button>
+     <Link className="family-import-link plain-button" href={`/${locale}/school/students/import`}>{ar?"استيراد الأسر":"Familien importieren"}</Link>
+     <NativeButton onClick={()=>go({view:"guardians",familyAction:"guardian"})}>{ar?"إضافة ولي أمر لأسرة":"Person zur Familie hinzufügen"}</NativeButton>
+   </NativeActionGroup>
+   {menu&&<div className="family-action-menu" id="family-add-options" role="group" aria-label={text.createPupil} onKeyDown={event=>{
      if(event.key==="Escape"){event.preventDefault();setMenu(false);menuOpener.current?.focus();}
    }}>
      <button type="button" className="family-list-row" onClick={()=>go({view:"guardians",add:"family"})}><span>{ar?"إضافة أسرة جديدة":"Neue Familie hinzufügen"}</span><Icon name="chevron"/></button>
-     <button type="button" className="family-list-row" onClick={()=>go({view:"guardians",familyAction:"child"})}><span>{ar?"إضافة طفل لأسرة":"Kind zur Familie hinzufügen"}</span><Icon name="chevron"/></button>
-     <button type="button" className="family-list-row" onClick={()=>go({view:"guardians",familyAction:"guardian"})}><span>{ar?"إضافة ولي أمر لأسرة":"Person zur Familie hinzufügen"}</span><Icon name="chevron"/></button>
-     <Link className="family-list-row" href={`/${locale}/school/students/import`}><span>{ar?"استيراد الأسر":"Familien importieren"}</span><Icon name="chevron"/></Link>
+     <button type="button" className="family-list-row" onClick={()=>go({view:"guardians",familyAction:"child"})}><span>{ar?"إضافة طالب لأسرة موجودة":"Schüler zu bestehender Familie hinzufügen"}</span><Icon name="chevron"/></button>
    </div>}
    {overview.error!=null&&<AsyncSurface locale={locale} state={overview.error instanceof ApiResponseError&&[401,403,404].includes(overview.error.status)
-     ?{kind:"forbidden"}:{kind:"error",message:errorText(locale,overview.error),retry:overview.retry}}/>}
-   {overview.data&&<div className="family-metrics"><button type="button" onClick={()=>list("students")}><small>{ar?"الطلاب النشطون":"Aktive Schüler"}</small><strong>{overview.data.activeStudents}</strong></button><button type="button" onClick={()=>list("guardians")}><small>{text.family}</small><strong>{overview.data.families}</strong></button></div>}
+     ?{kind:"forbidden"}:{kind:"error",message:ar?"تعذّر تحميل ملخص الطلاب والأسر":"Übersicht zu Schülern und Familien konnte nicht geladen werden",retry:overview.retry}}/>}
+   {overview.data&&!overview.error&&<div className="family-metrics"><button type="button" onClick={()=>list("students")}><small>{ar?"الطلاب النشطون":"Aktive Schüler"}</small><strong>{overview.data.activeStudents}</strong></button><button type="button" onClick={()=>list("guardians")}><small>{text.family}</small><strong>{overview.data.families}</strong></button></div>}
    <div className="family-segments" role="group" aria-label={ar?"نوع السجل":"Verzeichnis"}><button type="button" aria-pressed={mode==="students"} onClick={()=>list("students")}>{dictionary(locale).students}</button><button type="button" aria-pressed={mode==="guardians"} onClick={()=>list("guardians")}>{text.family}</button></div>
    {action&&<p className="family-hint">{ar?"اختر الأسرة أولًا.":"Wählen Sie zuerst die Familie aus."}</p>}
-   {mode==="students"?<RecordPicker key="students" locale={locale} mode="students" select={(id,beforeNavigate)=>openPerson("students",id,false,beforeNavigate)} persistSearch browse={studentBrowse}/>:legacy?<><button type="button" className="family-back plain-button" onClick={forStudent?back:()=>go({view:"guardians"},false,()=>{focusLegacyOpener.current=true;})}><Icon name="back"/>{forStudent?(ar?"العودة إلى الطالب":"Zurück zum Schülerprofil"):text.family}</button>
+   {mode==="students"?<RecordPicker key="students" locale={locale} mode="students" select={(id,beforeNavigate)=>openPerson("students",id,false,beforeNavigate)} persistSearch browse={studentBrowse} onEmpty={!overview.error&&overview.data?()=>go({view:"guardians",add:"family"}):undefined}/>:legacy?<><button type="button" className="family-back plain-button" onClick={forStudent?back:()=>go({view:"guardians"},false,()=>{focusLegacyOpener.current=true;})}><Icon name="back"/>{forStudent?(ar?"العودة إلى الطالب":"Zurück zum Schülerprofil"):text.family}</button>
       <h2>{forStudent?(ar?"اختر ولي أمر للطالب":"Sorgeberechtigte Person auswählen"):ar?"أولياء أمور بدون أسرة مسجلة":"Nicht zugeordnete Sorgeberechtigte"}</h2>
       <RecordPicker key={`guardian:${forStudent??"legacy"}`} locale={locale} mode="guardians" select={(id,beforeNavigate)=>openPerson("guardians",id,false,beforeNavigate)} persistSearch ungrouped={!forStudent} pickerContext={forStudent} browse={forStudent?relationshipBrowse:ungroupedGuardianBrowse}/></>:<>
-      <FamilyGroupList locale={locale} select={openGroup} browse={groupBrowse}/>
+      <FamilyGroupList locale={locale} select={openGroup} browse={groupBrowse} onEmpty={!action&&!overview.error&&overview.data?()=>go({view:"guardians",add:"family"}):undefined}/>
       <button className="plain-button family-legacy-link" ref={legacyDirectoryOpener} type="button" onClick={()=>list("guardians",true)}>{ar?"أولياء أمور بدون أسرة مسجلة":"Nicht zugeordnete Sorgeberechtigte"} {overview.data&&<small>({overview.data.ungroupedGuardians})</small>}<Icon name="chevron"/></button>
     </>}
-    <Link className="family-import-link plain-button" href={`/${locale}/school/students/import`}>{ar?"استيراد الأسر":"Familien importieren"}</Link>
  </div>;
 }
 const studentStateParam=(raw:string|null)=>raw==="active"||raw==="inactive"?raw:"";
 const studentClassParam=(raw:string|null)=>raw==="none"?raw:recordId.safeParse(raw).data??"";
+const directoryReadPath=(mode:Mode,filter:string,stateFilter:string,classFilter:string,ungrouped:boolean)=>
+ `/school/${mode}?sort=name&query=${encodeURIComponent(filter)}${mode==="students"&&stateFilter?"&state="+encodeURIComponent(stateFilter):""}${mode==="students"&&classFilter?"&classId="+encodeURIComponent(classFilter):""}${ungrouped?"&ungrouped=true":""}` as const;
 type PickerItem=Student|Guardian;
 type PickerRead={scope:string;rows?:PickerItem[];next?:string;error?:unknown;forbidden?:boolean};
 const accessRefused=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
-function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,browse,pickerContext}:{
+function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,browse,pickerContext,onEmpty}:{
   locale:Locale;mode:Mode;select:(id:string,beforeNavigate?:()=>void)=>void;persistSearch?:boolean;ungrouped?:boolean;
-  browse?:RefObject<StudentBrowse|undefined>;pickerContext?:string;
+  browse?:RefObject<StudentBrowse|undefined>;pickerContext?:string;onEmpty?:()=>void;
 }){
  const params=useSearchParams(),actor=useAccountScope(),ar=locale==="ar",text=copy[locale];
  const stored=persistSearch?readDirectorySearch(params,mode):"";
@@ -272,15 +291,17 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
  const [showFilters,setShowFilters]=useState(Boolean(initialState||initialClass));
  const [state,setState]=useState<PickerRead>(),[generation,setGeneration]=useState(0),[reading,setReading]=useState(true);
  const [busy,setBusy]=useState(false),[moreError,setMoreError]=useState("");
+ const [preview,setPreview]=useState<{scope:string;id:string}>();
  const pageFlight=useRef<AbortController|null>(null),filterOpener=useRef<HTMLButtonElement>(null),filterFocus=useRef<HTMLSelectElement>(null);
  const editFilterFocus=useRef(false),listAnchor=useRef<HTMLDivElement>(null),confirmed=useRef<{scope:string;at:string;pages:number}|undefined>(undefined);
  const classes=useRead(mode==="students"&&showFilters?"/school/classes?limit=100":null,classList);
- const path=`/school/${mode}?sort=name&query=${encodeURIComponent(filter)}${mode==="students"&&stateFilter?"&state="+encodeURIComponent(stateFilter):""}${mode==="students"&&classFilter?"&classId="+encodeURIComponent(classFilter):""}${ungrouped?"&ungrouped=true":""}` as const;
+ const path=directoryReadPath(mode,filter,stateFilter,classFilter,ungrouped);
  const actorPathScope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,path]);
  const scope=pickerContext?JSON.stringify([actorPathScope,pickerContext]):actorPathScope;
  const visible=state?.scope===scope?state:undefined;
  const rowKey=(id:string)=>`family-directory-${mode}-${id}`;
  const selectedFilters=!!(filter||stateFilter||classFilter);
+ const waitingQuery=query.trim()!==filter;
 
  useEffect(()=>{setQuery(stored);setFilter(stored);},[stored,mode]);
  useEffect(()=>{setStateFilter(initialState);setClassFilter(initialClass);if(initialState||initialClass)setShowFilters(true);},[initialState,initialClass]);
@@ -296,6 +317,16 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
    },250);
    return()=>clearTimeout(timeout);
  },[query,mode,persistSearch]);
+ function clearFilters(){
+   if(browse)browse.current=undefined;
+   setQuery("");setFilter("");setStateFilter("");setClassFilter("");
+   if(persistSearch){
+     const url=new URL(window.location.href),next=writeDirectorySearch(url.searchParams,mode,"");
+     next.delete("studentState");next.delete("studentClass");url.search=next.toString();
+     history.replaceState(history.state,"",url);
+   }
+   listAnchor.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus({preventScroll:true});
+ }
  function setFilterValue(key:"studentState"|"studentClass",value:string){
    (key==="studentState"?setStateFilter:setClassFilter)(value);
    if(persistSearch){
@@ -346,6 +377,7 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
    if(reading||visible?.error||visible?.forbidden||!visible?.rows||returning?.scope!==scope)return;
    if(!browse)return;
    browse.current=undefined;
+   if(mode==="students"&&visible.rows.some(row=>row.id===returning.opener))setPreview({scope,id:returning.opener});
    const scroll=document.querySelector<HTMLElement>(".school-content");
    if(scroll)scroll.scrollTo(0,Math.min(returning.scroll,Math.max(0,scroll.scrollHeight-scroll.clientHeight)));
    const opener=visible.rows?.some(row=>row.id===returning.opener)?document.getElementById(rowKey(returning.opener)):undefined;
@@ -375,7 +407,7 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
    }finally{if(pageFlight.current===controller){pageFlight.current=null;setBusy(false);}}
  }
  function selectRow(id:string){
-   if(reading||visible?.error||visible?.forbidden||!visible?.rows?.some(row=>row.id===id))return;
+   if(reading||waitingQuery||visible?.error||visible?.forbidden||!visible?.rows?.some(row=>row.id===id))return;
    const anchor={scope,opener:id,pages:confirmed.current?.scope===scope?confirmed.current.pages:1,
      scroll:document.querySelector<HTMLElement>(".school-content")?.scrollTop??0};
    select(id,browse?()=>{browse.current=anchor;}:undefined);
@@ -383,18 +415,27 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
 
  const hint=mode==="students"?text.query:text.guardianQuery;
  const classOptions=classes.data??[];
- const content=<ul className="group-list family-list">{visible?.rows?.map(row=><li key={row.id}><button type="button" className="family-list-row"
-   id={rowKey(row.id)} data-lines={"studentNumber" in row?3:2} disabled={reading||!!visible.error} onClick={()=>selectRow(row.id)}>
+ const previewRow=mode==="students"&&!reading&&!waitingQuery&&!visible?.forbidden&&!visible?.error&&preview?.scope===scope
+   ?visible?.rows?.find((row):row is Student=>"studentNumber" in row&&row.id===preview.id):undefined;
+ const content=<div className={mode==="students"?"family-directory-desktop":"family-directory-single"}><ul className="group-list family-list">{visible?.rows?.map(row=><li key={row.id} className={mode==="students"?"family-directory-entry":undefined}><button type="button" className="family-list-row"
+   id={rowKey(row.id)} data-lines={"studentNumber" in row?3:2} disabled={reading||waitingQuery||!!visible.error} onClick={()=>selectRow(row.id)}>
    <NativeAvatar name={row.displayName} locale={locale}/><span className="family-row-label"><strong><bdi>{row.displayName}</bdi></strong>
-   {"studentNumber" in row?<><small><bdi>{row.studentNumber}</bdi> · {row.currentClass?(ar?row.currentClass.nameAr:row.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</small><small>{text[row.state]}</small></>:<small>{row.linkedAccount?text.attached:(ar?"لا يوجد حساب مفعّل":"Kein aktives Konto")}</small>}</span><Icon name="chevron"/></button></li>)}</ul>;
+   {"studentNumber" in row?<><small><bdi>{row.officialNumber??row.studentNumber}</bdi> · {row.currentClass?(ar?row.currentClass.nameAr:row.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</small><small>{text[row.state]}</small></>:<small>{row.linkedAccount?text.attached:(ar?"لا يوجد حساب مفعّل":"Kein aktives Konto")}</small>}</span><Icon name="chevron"/></button>
+   {mode==="students"&&"studentNumber" in row&&<button type="button" className="plain-button family-directory-preview-button" aria-label={`${ar?"معاينة":"Vorschau"} ${row.displayName} · ${row.officialNumber??row.studentNumber}`} aria-pressed={previewRow?.id===row.id} disabled={reading||waitingQuery||!!visible.error} onClick={()=>setPreview({scope,id:row.id})}>{ar?"معاينة":"Vorschau"}</button>}</li>)}</ul>
+   {mode==="students"&&<aside className="family-directory-preview" aria-label={ar?"ملخص الطالب":"Schülervorschau"}>
+     <h2>{ar?"ملخص الطالب":"Schülervorschau"}</h2>
+     {previewRow?<div key={previewRow.id} aria-live="polite" className="family-directory-preview-content"><div className="family-profile-header"><NativeAvatar name={previewRow.displayName} locale={locale} size={48}/><div><h3><bdi>{previewRow.displayName}</bdi></h3><small><bdi>{previewRow.officialNumber??previewRow.studentNumber}</bdi></small></div></div><dl><div><dt>{ar?"الفصل":"Klasse"}</dt><dd>{previewRow.currentClass?(ar?previewRow.currentClass.nameAr:previewRow.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</dd></div><div><dt>{text.state}</dt><dd>{text[previewRow.state]}</dd></div></dl><NativeButton onClick={()=>selectRow(previewRow.id)}>{ar?"فتح ملف الطالب":"Schülerprofil öffnen"}</NativeButton></div>
+       :<p>{ar?"اختر معاينة من قائمة الطلاب.":"Wählen Sie eine Vorschau in der Schülerliste."}</p>}
+   </aside>}</div>;
  const lastRead=confirmed.current?.scope===scope?confirmed.current.at:undefined;
  const stateView:AsyncState=visible?.forbidden?{kind:"forbidden"}
-  :reading&&visible?.rows&&lastRead?{kind:"refreshing",content,lastConfirmed:lastRead}
-  :reading||!visible?{kind:"initialLoading",shape:"directory"}
+  :(reading||waitingQuery)&&visible?.rows&&lastRead?{kind:"refreshing",content,lastConfirmed:lastRead}
+  :reading||waitingQuery||!visible?{kind:"initialLoading",shape:"directory"}
   :visible.error&&visible.rows&&lastRead?{kind:"stale",content,lastConfirmed:lastRead,retry}
   :visible.error?{kind:typeof navigator!=="undefined"&&!navigator.onLine?"offline":"error",retry,message:errorText(locale,visible.error)}
   :visible.rows?.length?{kind:"ready",content}
-  :{kind:"empty",filtered:selectedFilters,message:selectedFilters?undefined:ar?"لا توجد سجلات.":"Keine Einträge vorhanden."};
+   :{kind:"empty",filtered:selectedFilters,message:selectedFilters?undefined:ar?"لا توجد سجلات.":"Keine Einträge vorhanden.",
+    action:selectedFilters?<NativeButton onClick={clearFilters}>{ar?"مسح جميع المرشحات":"Alle Filter zurücksetzen"}</NativeButton>:onEmpty?<NativeButton onClick={onEmpty}>{ar?"إضافة أول أسرة":"Erste Familie hinzufügen"}</NativeButton>:undefined};
  return <div className="family-directory-list" ref={listAnchor} tabIndex={-1} aria-label={hint}>
    {!visible?.forbidden&&<>
      <div className="family-search"><NativeSearchField locale={locale} label={hint} placeholder={hint} value={query} maxLength={120} onValueChange={setQuery}/>
@@ -477,7 +518,34 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
   return (
     <section className={`auth-card family-detail-card family-person-profile${isStudent?" family-student-record":" family-guardian-record"}`}>
       <AsyncSurface locale={locale} state={status}/>
-      <header className="family-profile-header">{data?<NativeAvatar size={80} name={data.displayName} locale={locale}/>:<span className="family-avatar"><Icon name="students"/></span>}<div><h1 ref={recordHeading} tabIndex={-1}><bdi>{data?.displayName??(mode==="students"?text.pupil:text.adult)}</bdi></h1><p>{mode==="students"?text.pupil:text.adult}</p></div></header>
+      <header className="family-profile-header">{data?<NativeAvatar size={isStudent?48:80} name={data.displayName} locale={locale}/>:<span className="family-avatar"><Icon name="students"/></span>}<div>
+        <h1 ref={recordHeading} tabIndex={-1}><bdi>{data?.displayName??(mode==="students"?text.pupil:text.adult)}</bdi></h1>
+        {data&&"studentNumber" in data?<div>
+          <p>{text.number} · <bdi dir="ltr">{data.officialNumber??data.studentNumber}</bdi></p>
+          {data.nationality&&<p>{ar?"الجنسية":"Staatsangehörigkeit"} · <bdi>{data.nationality}</bdi></p>}
+          <p>{ar?"الفصل":"Klasse"} · <bdi>{data.currentClass?(ar?data.currentClass.nameAr:data.currentClass.nameDe):data.currentClass===null?(ar?"بدون فصل":"Ohne Klasse"):(ar?"الفصل غير مؤكد":"Klasse nicht bestätigt")}</bdi></p>
+          <p>{text.state} · {text[data.state]}</p>
+        </div>:<p>{mode==="students"?text.pupil:text.adult}</p>}
+      </div></header>
+      {ready&&currentStudent&&<>
+        <section className="auth-form" data-student-action-group="academic">
+          <h2>{ar?"المتابعة والقيد":"Überblick und Einschreibung"}</h2>
+          <div className="family-profile-actions">
+            {access.oversight&&currentStudent.currentClass&&<Link className="plain-button" href={`/${locale}/school/more/oversight?class=${currentStudent.currentClass.id}&student=${target}`}>{ar?"ملف المتابعة":"Schülerakte"}</Link>}
+        <Link className="plain-button" href={`/${locale}/school/more/classes?student=${target}${currentStudent.currentClass?`&class=${currentStudent.currentClass.id}`:""}`}>
+          {currentStudent.currentClass?(locale === "ar" ? "نقل إلى فصل آخر" : "In eine andere Klasse versetzen"):(locale === "ar" ? "سكّن في فصل" : "In eine Klasse einschreiben")}
+        </Link>
+          </div>
+        </section>
+        {(access.financeIssue||access.financeRead||access.stops)&&<section className="auth-form" data-student-action-group="finance">
+          <h2>{ar?"الرسوم والمشاركة":"Finanzen und Teilnahme"}</h2>
+          <div className="family-profile-actions">
+        {access.financeIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings?student=${target}`}>{locale==="ar"?"مسؤول السداد":"Zahlungsverantwortung"}</Link>}
+        {access.financeRead&&<Link className="plain-button" href={`/${locale}/school/more/invoices?student=${target}`}>{locale==="ar"?"الفواتير والمدفوعات":"Rechnungen"}</Link>}
+        {access.stops&&<Link className="plain-button" href={`/${locale}/school/more/enrollment-stops?student=${target}`}>{locale==="ar"?"فترات التوقف":"Teilnahmepausen"}</Link>}
+          </div>
+        </section>}
+      </>}
       {target === "new" || data ? (
         <ProfileForm key={`${formRecord?.revision??0}:${resetForm}`} locale={locale} mode={mode} record={formRecord}
           studentFlight={flight} onCancel={cancel}
@@ -485,9 +553,9 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
             if(dirty&&!recordDraftParts.current.has("profile")){pinnedRecord.current=record;setReceipt("");}
             if(!dirty)pinnedRecord.current=undefined;setRecordDraftPart("profile",dirty);
           }}
-          onConfirmed={()=>{
+          onConfirmed={name=>{
             setRecordDraftPart("profile",false);pinnedRecord.current=undefined;
-            setReceipt(isStudent?(ar?"تم حفظ بيانات الطالب.":"Schülerdaten gespeichert."):(ar?"تم حفظ بيانات ولي الأمر.":"Daten der sorgeberechtigten Person gespeichert."));
+            setReceipt((isStudent?(ar?"تم حفظ بيانات الطالب.":"Schülerdaten gespeichert."):(ar?"تم حفظ بيانات ولي الأمر.":"Daten der sorgeberechtigten Person gespeichert."))+" · "+name);
             reload.retry();
           }}
           saved={(id) => { saved(id); if (id === target) reload.retry(); }} />
@@ -508,13 +576,6 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
         }}>
           {locale === "ar" ? "اربط بولي أمر" : "Sorgeberechtigte zuordnen"}
         </Link>
-        <Link className="plain-button" href={`/${locale}/school/more/classes?student=${target}`}>
-          {locale === "ar" ? "سكّن في فصل" : "In eine Klasse einschreiben"}
-        </Link>
-        {access.financeIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings?student=${target}`}>{locale==="ar"?"مسؤول السداد":"Zahlungsverantwortung"}</Link>}
-        {access.financeRead&&<Link className="plain-button" href={`/${locale}/school/more/invoices?student=${target}`}>{locale==="ar"?"الفواتير والمدفوعات":"Rechnungen"}</Link>}
-        {access.oversight&&data.currentClass&&<Link className="plain-button" href={`/${locale}/school/more/oversight?class=${data.currentClass.id}&student=${target}`}>{locale==="ar"?"ملف المتابعة":"Schülerakte"}</Link>}
-        {access.stops&&<Link className="plain-button" href={`/${locale}/school/more/enrollment-stops?student=${target}`}>{locale==="ar"?"فترات التوقف":"Teilnahmepausen"}</Link>}
         </div>
       </section>}
       {data&&"links" in data&&<Relationships key={`relationship:${resetForm}`} locale={locale} record={data} initialLink={initialLink}
@@ -531,11 +592,12 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
 function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,onConfirmed,ready=true}: {
   locale: Locale; mode: Mode; record?: z.infer<typeof recordSchema>; saved: (id: string) => void;
   studentFlight?:RefObject<symbol|null>;onDirty?:(dirty:boolean,record?:z.infer<typeof recordSchema>)=>void;
-  onCancel?:()=>void;onConfirmed?:()=>void;ready?:boolean;
+  onCancel?:()=>void;onConfirmed?:(name:string)=>void;ready?:boolean;
 }) {
   const text = copy[locale];
   const command = useAdminCommand();
   const [pending, setPending] = useState(false);
+  const [changed,setChanged]=useState(false);
   const [failure,setFailure]=useState(""),[invalid,setInvalid]=useState(false);
   const localFlight=useRef<symbol|null>(null),flight=studentFlight??localFlight,errorTarget=useRef<HTMLParagraphElement>(null);
   const ownFlight=useRef<symbol|null>(null);
@@ -547,18 +609,19 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if(!ready||flight.current)return;
+    if(!ready||flight.current||(record&&!changed))return;
     const token=Symbol();flight.current=token;ownFlight.current=token;setPending(true);setFailure("");setInvalid(false);
     const form = new FormData(event.currentTarget);
     const fields = { displayName: form.get("name"), revision:record?.revision,birthDate:form.get("birthDate")||null };
     try {
       if (isStudent) {
-        const validated = (record ? updateStudentInput : createStudentInput).safeParse({ ...fields, state: form.get("state") });
+        const metadata=Object.fromEntries(studentDetailFields.map(({key})=>[key,studentMetadataFormValue(key,String(form.get(key)??""))]));
+        const validated = (record ? updateStudentInput : createStudentInput).safeParse({ ...fields,...metadata, state: form.get("state") });
         if (!validated.success) {setInvalid(true);throw validation();}
         const row = await command(record ? `/school/students/${record.id}` : "/school/students",
           record ? "PATCH" : "POST", validated.data, studentSchema);
         if(flight.current!==token)return;
-        if(onConfirmed&&row.id===record?.id)onConfirmed();else saved(row.id);
+        if(onConfirmed&&row.id===record?.id){setChanged(false);onConfirmed(row.displayName);}else saved(row.id);
       } else {
         const validated = (record ? updateGuardianInput : createGuardianInput).safeParse({
           ...fields, contactEmail: form.get("email") || null, contactPhone: form.get("phone") || null,
@@ -568,30 +631,29 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
         const row = await command(record ? `/school/guardians/${record.id}` : "/school/guardians",
           record ? "PATCH" : "POST", validated.data, guardianSchema);
         if(flight.current!==token)return;
-        if(onConfirmed&&row.id===record?.id)onConfirmed();else saved(row.id);
+        if(onConfirmed&&row.id===record?.id){setChanged(false);onConfirmed(row.displayName);}else saved(row.id);
       }
     } catch (error) {if(flight.current===token)setFailure(errorText(locale,error)); }
     finally {if(flight.current===token){flight.current=null;ownFlight.current=null;setPending(false);}}
   }
   return (
-    <form className="auth-form" onSubmit={submit} aria-busy={pending} onChangeCapture={onDirty?event=>{
+    <form className="auth-form" onSubmit={submit} aria-busy={pending} onChangeCapture={event=>{
       const values=new FormData(event.currentTarget);
       const identity=values.get("name")!==(record?.displayName??"")||values.get("birthDate")!==(record?.birthDate??"");
-      const details=isStudent?values.get("state")!==(child?.state??null)
+      const details=isStudent?values.get("state")!==(child?.state??null)||studentDetailFields.some(({key})=>values.get(key)!==studentMetadataFormText(child?.[key]))
         :values.get("email")!==(adult?.contactEmail??"")||values.get("phone")!==(adult?.contactPhone??"")||
           values.get("language")!==(adult?.correspondenceLocale??locale)||values.get("emergencyAddress")!==(adult?.emergencyAddress??"");
-      onDirty(identity||details,record);
-    }:undefined}>
+      setChanged(identity||details);onDirty?.(identity||details,record);
+    }}>
       <ActiveTask/>
-      {child && <p>{text.number} <bdi dir="ltr">{child.studentNumber}</bdi></p>}
       <fieldset className="family-group-fields" disabled={pending}>
       {adult?.linkedAccount && <p>{text.attached}. {text.emailHelp}</p>}
       <label>{text.name}<input name="name" dir="auto" defaultValue={record?.displayName} required maxLength={200} /></label>
       {child && <label>{text.state}<select name="state" defaultValue={child.state}>
         <option value="active">{text.active}</option><option value="inactive">{text.inactive}</option>
       </select></label>}
-      {child&&<p>{locale==="ar"?"الفصل":"Klasse"} · <bdi>{child.currentClass?(locale==="ar"?child.currentClass.nameAr:child.currentClass.nameDe):(locale==="ar"?"بدون فصل":"Ohne Klasse")}</bdi></p>}
       <label>{locale==="ar"?"تاريخ الميلاد":"Geburtsdatum"}<input name="birthDate" type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} defaultValue={record?.birthDate??""}/></label>
+      {isStudent&&<details><summary>{locale==="ar"?"بيانات الطالب الإضافية (اختياري)":"Weitere Schülerdaten (optional)"}</summary><div className="auth-form">{studentDetailFields.map(({key,max,de,ar})=><label key={key}>{locale==="ar"?ar:de}{studentMetadataMultiline(key)?<textarea aria-label={locale==="ar"?ar:de} name={key} maxLength={max} defaultValue={studentMetadataFormText(child?.[key])}/>:<input name={key} dir={key==="officialNumber"?"ltr":"auto"} maxLength={max} defaultValue={studentMetadataFormText(child?.[key])}/>}</label>)}</div></details>}
       {adult&&<label>{locale==="ar"?"عنوان الطوارئ":"Notfalladresse"}<textarea name="emergencyAddress" maxLength={500} defaultValue={adult.emergencyAddress??""}/></label>}
       {!isStudent && <>
         <label>{text.email}<input name="email" type="email" dir="ltr" defaultValue={adult?.contactEmail ?? ""} readOnly={adult?.linkedAccount} /></label>
@@ -602,7 +664,7 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
       </>}
       </fieldset>
       {failure && <p ref={errorTarget} tabIndex={-1} role="alert" data-student-validation={isStudent&&invalid||undefined}>{failure}</p>}
-      <NativeActionGroup><NativeButton type="submit" variant="primary" disabled={!ready} busy={pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
+      <NativeActionGroup><NativeButton type="submit" variant="primary" disabled={!ready||!!record&&!changed} busy={pending} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
       {onCancel&&<NativeButton disabled={pending} onClick={onCancel}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>}</NativeActionGroup>
     </form>
   );
@@ -788,21 +850,23 @@ function ChildDetail({locale,child,choices,onSelect,canAct}:{locale:Locale;child
     return `${school}/${path}?${search}`;
   }
   const groups = [
-    { title: ar ? "التعلّم" : "Lernen", rows: [
+    { title: ar ? "إجراءات سريعة" : "Schnellzugriff", rows: [
+      [ar ? "الواجبات" : "Hausaufgaben", childLink("more/homework", "child"), "file"],
+      [ar ? "تبرير الغياب" : "Abwesenheit entschuldigen", childLink(`children/${id}/excuse`), "file"],
+      [ar ? "الرسوم والمدفوعات" : "Finanzen", childLink("more/finance-reports", "student"), "receipt"],
+    ] },
+    { title: ar ? "التقدم الدراسي" : "Lernfortschritt", rows: [
       [ar ? "الجدول الأسبوعي" : "Wochenplan", childLink("more/timetable", "child"), "calendar"],
       [ar ? "التقرير الأكاديمي" : "Lernbericht", childLink("more/reports", "child"), "receipt"],
       [ar ? "الاختبارات" : "Prüfungen", childLink("more/exams", "child"), "calendar"],
       [ar ? "التقييمات الدورية" : "Regelmäßige Beurteilungen", childLink("more/evaluations", "child"), "check"],
-      [ar ? "الواجبات" : "Hausaufgaben", childLink("more/homework", "child"), "file"],
       [ar ? "الأنشطة المقيمة" : "Bewertete Aktivitäten", childLink("more/academics", "child"), "star"],
       [ar ? "المواد والدروس" : "Fächer und Unterricht", childLink("more/curriculum", "child"), "book"],
     ] },
     { title: ar ? "الحضور" : "Anwesenheit", rows: [
       [ar ? "تاريخ الحضور" : "Anwesenheitsverlauf", childLink(`children/${id}/attendance`), "clock"],
-      [ar ? "تبرير الغياب" : "Abwesenheit entschuldigen", childLink(`children/${id}/excuse`), "file"],
     ] },
     { title: ar ? "الرسوم والقيد" : "Zahlungen und Teilnahme", rows: [
-      [ar ? "الرسوم والمدفوعات" : "Finanzen", childLink("more/finance-reports"), "receipt"],
       [ar ? "تعليق المشاركة" : "Teilnahmepause", childLink("more/enrollment-stops", "student"), "pause"],
     ] },
     { title: ar ? "المدرسة" : "Schule", rows: [
@@ -816,7 +880,7 @@ function ChildDetail({locale,child,choices,onSelect,canAct}:{locale:Locale;child
         <div className="guardian-child-identity-copy"><h2 id="children-identity-heading" tabIndex={-1}>
           {canAct?<GuardianChildMenu locale={locale} choices={choices} selected={child} onSelect={onSelect}/>:<bdi>{child.displayName}</bdi>}
         </h2>
-        <p>{copy[locale].number} <bdi dir="ltr">{child.studentNumber}</bdi></p>
+        <p>{copy[locale].number} <bdi dir="ltr">{child.officialNumber??child.studentNumber}</bdi></p>
         {child.currentClass&&<p><bdi>{(ar?child.currentClass.nameAr:child.currentClass.nameDe)||child.currentClass.code}</bdi></p>}
         </div>
       </header>

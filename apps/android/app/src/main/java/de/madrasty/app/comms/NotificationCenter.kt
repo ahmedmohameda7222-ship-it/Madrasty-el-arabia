@@ -94,7 +94,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.madrasty.app.R
-import de.madrasty.app.academics.academicRead
 import de.madrasty.app.api.decodeData
 import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
@@ -188,9 +187,6 @@ internal fun ChatThreadCounts(model:IdentityViewModel,refresh:Int=0):ChatCounts{
     }
     return count
 }
-
-@Composable
-internal fun ChatUnreadCount(model:IdentityViewModel):Int=ChatThreadCounts(model).unread
 
 internal data class NoticeBrowsePosition(val onlyUnread:Boolean,val depth:Int,val anchor:String?,val offset:Int,val focus:String?)
 internal data class NoticeTargetAnchor(val kind:String,val id:String,val child:String,val date:String,val occurrence:Int)

@@ -2,7 +2,7 @@
 
 import {playReadyDashboard} from "../../ui/NativeMotion";
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { queuePageSchema, schoolDateSchema, schoolPublishingEntry, workQueuesSchema, type Locale, type QueueItem, type WorkQueueKey } from "@madrasty/contracts";
+import { queuePageSchema, queueSummarySchema, schoolDateSchema, schoolPublishingEntry, workQueuesSchema, type Locale, type QueueItem, type WorkQueueKey } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { dictionary } from "@/i18n";
 import { useAccountScope } from "@/ui/AccountScope";
@@ -12,8 +12,10 @@ import { NativeButton } from "@/ui/NativeControls";
 import { SchoolLink } from "@/ui/SchoolLink";
 import { RoleHero } from "@/ui/RoleHero";
 import { HomeUpdates } from "../comms/HomeUpdates";
+import { NotificationOnboarding } from "../comms/NotificationCenter";
 import { Icon } from "@/ui/Icon";
 import { timetableError, useTimetableRead } from "./timetable/shared";
+import taskStyles from "./AdminTaskPreview.module.css";
 
 const queueLabels: Record<Locale,Record<WorkQueueKey,string>> = {
   ar:{guardian_links:"روابط الأسر للمراجعة",family_imports:"دفعات استيراد مفتوحة",class_assignments:"فصول ينقصها تكليف",
@@ -31,6 +33,10 @@ const copy={
 } as const;
 const query=(asOf?:string)=>asOf?`?asOf=${asOf}`:"";
 const queueRoute=(locale:Locale,route:string,asOf:string)=>`/${locale}${route}${query(asOf)}`;
+function taskRoute(locale:Locale,row:ReturnType<typeof queueSummarySchema.parse>){
+  const target=row.state==="ready"&&row.count===1&&row.key==="unapproved_attendance"?row.singleAttendance:undefined;
+  return target&&target.date<=row.filters.asOf?`/${locale}/school/more/attendance?class=${target.classId}&date=${target.date}`:queueRoute(locale,row.route,row.filters.asOf);
+}
 const publications = schoolPublishingEntry.array();
 const overviewCopy = {
   ar: {title:"المدرسة في أرقام", quick:"إجراءات سريعة", students:"الطلبة", classes:"الفصول", teachers:"المدرسون",
@@ -42,8 +48,8 @@ const overviewCopy = {
 } as const;
 
 const dashboardCopy={
-  de:{done:"Alles erledigt",tasks:"offene Aufgaben",partial:"Einige Aufgaben konnten nicht geladen werden.",all:"Alle Aufgaben",overview:"Schulübersicht",last:"Letzter Schultag",today:"Heutiger Schultag",next:"Nächster Schultag",present:"Anwesend",late:"Verspätet",absent:"Abwesend",approved:"Bestätigte Klassen",noAttendance:"Noch keine bestätigte Anwesenheit.",finance:"Finanzen",income:"Einnahmen nach Erstattungen",cash:"Barzahlung",bank:"Überweisung",openFinance:"Finanzen öffnen",openAttendance:"Anwesenheit ansehen",classMonitor:"Klassen im Blick",schedule:"Stundenplan",noNext:"Kein weiterer Schultag geplant.",unknown:"Nicht verfügbar",family:"Familie",event:"Termin",announce:"Mitteilung",invoice:"Rechnung",news:"Aktuelles",newsType:"Schulnachricht",eventType:"Veranstaltung",noNews:"Keine aktuellen Einträge.",profile:"Profil",allNews:"Alle Nachrichten",allEvents:"Alle Termine"},
-  ar:{done:"كل المهام خلصت",tasks:"مهام مفتوحة",partial:"تعذّر تحميل بعض المهام.",all:"كل المهام",overview:"نظرة على المدرسة",last:"آخر يوم دراسي",today:"اليوم الدراسي",next:"اليوم الدراسي القادم",present:"حاضر",late:"متأخر",absent:"غائب",approved:"فصول تم اعتمادها",noAttendance:"لا يوجد حضور معتمد حتى الآن.",finance:"الحسابات",income:"المتحصلات بعد الاسترداد",cash:"نقدي",bank:"تحويل بنكي",openFinance:"فتح الحسابات",openAttendance:"عرض الحضور",classMonitor:"متابعة الفصول",schedule:"الجدول الدراسي",noNext:"لا يوجد يوم دراسي قادم محدد.",unknown:"غير متاح",family:"أسرة",event:"حدث",announce:"إعلان",invoice:"فاتورة",news:"أخبار المدرسة",newsType:"خبر",eventType:"حدث",noNews:"لا توجد أخبار أو أحداث حاليًا.",profile:"الملف الشخصي",allNews:"كل الأخبار",allEvents:"كل الأحداث"},
+  de:{done:"Alles erledigt",tasks:"offene Aufgaben",partial:"Einige Aufgaben konnten nicht geladen werden.",all:"Alle Aufgaben",overview:"Schulübersicht",last:"Letzter Schultag",today:"Heutiger Schultag",next:"Nächster Schultag",present:"Anwesend",late:"Verspätet",absent:"Abwesend",approved:"Bestätigte Klassen",noAttendance:"Noch keine bestätigte Anwesenheit.",finance:"Finanzen",income:"Einnahmen nach Erstattungen",cash:"Barzahlung",bank:"Überweisung",openFinance:"Finanzen öffnen",openAttendance:"Anwesenheit ansehen",classMonitor:"Klassen im Blick",schedule:"Stundenplan",noNext:"Kein weiterer Schultag geplant.",unknown:"Nicht verfügbar",event:"Termin",announce:"Mitteilung",invoice:"Rechnung",news:"Aktuelles",newsType:"Schulnachricht",eventType:"Veranstaltung",noNews:"Keine aktuellen Einträge.",profile:"Profil",allNews:"Alle Nachrichten",allEvents:"Alle Termine"},
+  ar:{done:"تم إنجاز جميع المهام",tasks:"مهام مفتوحة",partial:"تعذّر تحميل بعض المهام.",all:"كل المهام",overview:"نظرة على المدرسة",last:"آخر يوم دراسي",today:"اليوم الدراسي",next:"اليوم الدراسي القادم",present:"حاضر",late:"متأخر",absent:"غائب",approved:"فصول تم اعتمادها",noAttendance:"لا يوجد حضور معتمد حتى الآن.",finance:"الحسابات",income:"المتحصلات بعد الاسترداد",cash:"نقدي",bank:"تحويل بنكي",openFinance:"فتح الحسابات",openAttendance:"عرض الحضور",classMonitor:"متابعة الفصول",schedule:"الجدول الدراسي",noNext:"لا يوجد يوم دراسي قادم محدد.",unknown:"غير متاح",event:"حدث",announce:"إعلان",invoice:"فاتورة",news:"أخبار المدرسة",newsType:"خبر",eventType:"حدث",noNews:"لا توجد أخبار أو أحداث حاليًا.",profile:"الملف الشخصي",allNews:"كل الأخبار",allEvents:"كل الأحداث"},
 } as const;
 const dateLabel=(day:string,locale:Locale)=>new Intl.DateTimeFormat(locale,{dateStyle:"long",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
 function HomeAction({allowed,href,className,children}:{allowed:boolean;href:string;className?:string;children:ReactNode}){
@@ -129,6 +135,8 @@ function AdminTaskList({locale,initialDay}:{locale:Locale;initialDay?:string}){
   const current=!result.pending&&result.value?.readRevision===version&&!error&&!!settled&&!denied;
   const refreshPending=!!settled&&!error&&!current&&!denied;
   const [allOpen,setAllOpen]=useState(false);
+  const [sortCount,setSortCount]=useState(false);
+  const [taskPreview,setTaskPreview]=useState<{scope:string;key:WorkQueueKey}>();
   const confirmedDay=settled?.asOf;
   const taskDisclosureScope=confirmedDay?JSON.stringify([accountId,sessionId,persona,confirmedDay]):undefined;
   const [readyDisclosure,setReadyDisclosure]=useState<string>();
@@ -183,22 +191,38 @@ function AdminTaskList({locale,initialDay}:{locale:Locale;initialDay?:string}){
     const rows=queues.filter(row=>row.state==="unavailable"||row.count>0);
     const zeros=queues.filter(row=>row.state==="ready"&&row.count===0);
     const number=new Intl.NumberFormat(locale);
+    const ordered=sortCount?[...rows].sort((a,b)=>(b.state==="ready"?b.count:-1)-(a.state==="ready"?a.count:-1)):rows;
+    const preview=current&&taskDisclosureScope&&taskPreview?.scope===taskDisclosureScope?(allOpen?queues:ordered).find(row=>row.key===taskPreview.key&&row.state==="ready"):undefined;
     const rowView=(row:typeof queues[number])=>{
       const content=<><span dir="auto">{queueLabels[locale][row.key]}</span>
         {row.state==="ready"?<bdi className="confirmed-number">{number.format(row.count)}</bdi>:<small>{text.unavailable}</small>}</>;
-      if(current&&row.state==="ready")return <SchoolLink key={row.key} id={`admin-task-${row.key}`}
-        className="admin-start-row admin-task-row group-row" href={queueRoute(locale,row.route,row.filters.asOf)}
-        onClick={event=>event.currentTarget.focus({preventScroll:true})}>{content}<Icon name="chevron"/></SchoolLink>;
-      return <div key={row.key} className="admin-start-row admin-task-row">{content}</div>;
+      return <div key={row.key} className={taskStyles.row}>
+        {current&&row.state==="ready"?<SchoolLink id={`admin-task-${row.key}`} className="admin-start-row admin-task-row group-row" href={taskRoute(locale,row)}
+          onClick={event=>event.currentTarget.focus({preventScroll:true})}>{content}<Icon name="chevron"/></SchoolLink>:
+          <div className="admin-start-row admin-task-row">{content}</div>}
+        {current&&row.state==="ready"&&taskDisclosureScope&&<NativeButton className={taskStyles.previewAction}
+          aria-label={`${locale==="ar"?"معاينة":"Vorschau"} ${queueLabels[locale][row.key]}`}
+          aria-pressed={preview?.key===row.key} aria-controls="admin-task-preview"
+          onClick={()=>setTaskPreview({scope:taskDisclosureScope,key:row.key})}>{locale==="ar"?"معاينة":"Vorschau"}</NativeButton>}
+      </div>;
     };
     return <>
       <p className="admin-start-date"><span>{text.date}</span><time dateTime={summary.asOf}>{dateLabel(summary.asOf,locale)}</time></p>
-      {rows.length>0||zeros.length>0?<section className="admin-start-panel admin-start-list" aria-label={text.work}>
-        {rows.map(rowView)}
+      {rows.length>0&&<NativeButton className={taskStyles.sortAction} disabled={!current} aria-pressed={sortCount} onClick={()=>setSortCount(value=>!value)}>{locale==="ar"?"العدد الأكبر أولًا":"Größte Anzahl zuerst"}</NativeButton>}
+      {rows.length>0||zeros.length>0?<div className={taskStyles.grid}><section className="admin-start-panel admin-start-list" aria-label={text.work}>
+        {ordered.map(rowView)}
         {zeros.length>0&&<details className="admin-start-zero" open={allOpen} onToggle={event=>toggleAll(event.currentTarget.open)}>
           <summary id="admin-task-zero">{task.all}</summary>{zeros.map(rowView)}
         </details>}
-      </section>:null}
+      </section><aside id="admin-task-preview" className={taskStyles.preview} aria-label={locale==="ar"?"معاينة المهام":"Aufgabenvorschau"}>
+         {preview&&preview.state==="ready"?<>
+           <h2>{queueLabels[locale][preview.key]}</h2>
+           <p>{text.date}: <time dateTime={preview.filters.asOf}>{dateLabel(preview.filters.asOf,locale)}</time></p>
+           <p>{locale==="ar"?"العدد المؤكد":"Bestätigte Anzahl"}: <bdi>{number.format(preview.count)}</bdi></p>
+           {preview.key==="unapproved_attendance"&&preview.count===1&&preview.singleAttendance&&<p>{locale==="ar"?"يتوفر كشف حضور واحد للفتح المباشر.":"Eine Anwesenheitsliste ist direkt verfügbar."}</p>}
+           <SchoolLink className="plain-button native-button" href={taskRoute(locale,preview)}>{locale==="ar"?"فتح الفئة":"Aufgabe öffnen"}</SchoolLink>
+         </>:<p>{locale==="ar"?"اختر معاينة مهمة من القائمة.":"Wählen Sie die Vorschau einer Aufgabe aus der Liste."}</p>}
+       </aside></div>:null}
       {!rows.length&&current&&<AsyncSurface locale={locale} state={{kind:"empty",message:text.empty}}/>}
       {rows.some(row=>row.state==="unavailable")&&current?<section className="admin-start-panel">
         <p role="status">{task.partial}</p><NativeButton onClick={retry} busyLabel={labels.loading}>{labels.retry}</NativeButton>
@@ -212,7 +236,7 @@ function AdminTaskList({locale,initialDay}:{locale:Locale;initialDay?:string}){
     :settled?current?{kind:"ready",content:renderSummary(settled)}
       :{kind:"refreshing",content:renderSummary(settled),lastConfirmed:result.value?.confirmedAt}
       :{kind:"initialLoading",shape:"list"};
-  return <div className="admin-start admin-task-workspace" data-task-state={denied?"denied":error?"error":current&&disclosureReady?"ready":"pending"}
+  return <div className={`admin-start admin-task-workspace ${taskStyles.workspace}`} data-task-state={denied?"denied":error?"error":current&&disclosureReady?"ready":"pending"}
     data-task-day={current?confirmedDay:undefined}>
     <SchoolLink id="admin-task-back" className="plain-button admin-task-back" href={`${base}/home`}><Icon name="back"/>{text.back}</SchoolLink>
     {!denied&&settled?.setupRequired!==true?<section className="admin-start-panel">
@@ -226,13 +250,13 @@ function AdminTaskList({locale,initialDay}:{locale:Locale;initialDay?:string}){
   </div>;
 }
 
-export function AdminWork({locale,initialDay,tasksOnly=false}:{locale:Locale;initialDay?:string;tasksOnly?:boolean}){
-  return tasksOnly?<AdminTaskList locale={locale} initialDay={initialDay}/>:<AdminHomeWork locale={locale} initialDay={initialDay}/>;
+export function AdminWork({locale,initialDay,tasksOnly=false,canPost=false}:{locale:Locale;initialDay?:string;tasksOnly?:boolean;canPost?:boolean}){
+  return tasksOnly?<AdminTaskList locale={locale} initialDay={initialDay}/>:<AdminHomeWork locale={locale} initialDay={initialDay} canPost={canPost}/>;
 }
 
 let lastAdminHomeMotion:string|undefined;
 
-function AdminHomeWork({locale,initialDay}:{locale:Locale;initialDay?:string}){
+function AdminHomeWork({locale,initialDay,canPost}:{locale:Locale;initialDay?:string;canPost:boolean}){
   const text=copy[locale],t=dashboardCopy[locale],labels=overviewCopy[locale],d=dictionary(locale),base=`/${locale}/school`;
   const actor=useAccountScope();
   const motionKey=JSON.stringify([actor.accountId,actor.sessionId,actor.persona]);
@@ -264,10 +288,10 @@ function AdminHomeWork({locale,initialDay}:{locale:Locale;initialDay?:string}){
     return ()=>window.removeEventListener("focus",refresh);
   },[]);
   function summaryContent(summary:AdminTaskProjection){
-    if(summary.setupRequired===true)return <RoleHero persona="admin" title={text.work}
+    if(summary.setupRequired===true)return <><RoleHero persona="admin" title={text.work}
       detail={locale==="ar"?"إعدادات المدرسة مطلوبة قبل عرض المهام.":"Die Schule muss eingerichtet werden."}
       action={summary.mayConfigure?{href:`${base}/more/calendar`,label:locale==="ar"?"إعداد المدرسة":"Schule einrichten",disabled:!ready}
-        :{href:`/${locale}/directory`,label:text.directory,disabled:!ready}}/>;
+        :{href:`/${locale}/directory`,label:text.directory,disabled:!ready}}/><NotificationOnboarding locale={locale}/></>;
     const overview=summary.overview;
     const queues=summary.queues.filter(row=>row.key!=="noncontinuation_requests");
     const active=queues.filter(row=>row.state==="ready"&&row.count>0);
@@ -285,14 +309,34 @@ function AdminHomeWork({locale,initialDay}:{locale:Locale;initialDay?:string}){
     const detail=total>0?`${number(total)} ${t.tasks}`:unavailable?t.partial:queues.length===0?d.empty:t.done;
     return <div className="admin-start" ref={dashboard}>
       <div className="admin-start-date"><time dateTime={summary.today}>{dateLabel(summary.today,locale)}</time></div>
+      {overview&&(overview.students!=null||overview.mayIssue||overview.mayPublish||canPost)&&<section data-ready-section className="admin-start-section"><h2>{labels.quick}</h2>
+        <div className="admin-start-actions">
+          {overview.students!=null&&<>
+            <HomeAction allowed={ready} href={`${base}/students`}><span><Icon name="search"/></span>{locale==="ar"?"بحث عن طالب":"Schüler suchen"}</HomeAction>
+            <HomeAction allowed={ready} href={`${base}/students?add=family`}><span><Icon name="students"/></span>{labels.addStudent}</HomeAction>
+          </>}
+          {canPost&&<HomeAction allowed={ready} href={`${base}/more/invoices?view=all&state=open`}><span><Icon name="receipt"/></span>{locale==="ar"?"تسجيل سداد":"Zahlung erfassen"}</HomeAction>}
+          {overview.mayPublish&&<><HomeAction allowed={ready} href={`${base}/calendar?add=1`}><span><Icon name="attendance"/></span>{t.event}</HomeAction>
+            <HomeAction allowed={ready} href={`${base}/more/broadcasts`}><span><Icon name="messages"/></span>{t.announce}</HomeAction></>}
+          {overview.mayIssue&&<HomeAction allowed={ready} href={`${base}/more/issue-invoices`}><span><Icon name="receipt"/></span>{t.invoice}</HomeAction>}
+        </div>
+      </section>}
       <div className="admin-start-hero" data-ready-section>
         {summary.asOf!==summary.today?<p className="admin-start-muted">{text.date} <time dateTime={summary.asOf}>{dateLabel(summary.asOf,locale)}</time></p>:null}
         <RoleHero persona="admin" title={text.work} detail={detail} emphasizeDetail primaryMetric={total>0}
           highlights={active.slice(0,2).map(row=>`${number(row.state==="ready"?row.count:0)} ${queueLabels[locale][row.key]}`)}
+          highlightLinks={active.slice(0,2).map(row=>taskRoute(locale,row))}
           action={{href:tasksHref,label:text.open,id:"admin-home-open-tasks",disabled:!ready}}/>
         {unavailable&&total>0&&<p className="admin-start-muted">{t.partial}</p>}
         {unavailable&&ready?<NativeButton onClick={retry} busyLabel={d.loading}>{d.retry}</NativeButton>:null}
       </div>
+      {active.length>2&&<section data-ready-section className="admin-start-section" aria-label={locale==="ar"?"مهام مفتوحة أخرى":"Weitere offene Aufgaben"}>
+        <h2>{locale==="ar"?"مهام مفتوحة أخرى":"Weitere offene Aufgaben"}</h2>
+        <div className="admin-start-panel admin-start-list">{active.slice(2).map(row=><HomeAction key={row.key} allowed={ready} className="admin-start-row" href={taskRoute(locale,row)}>
+          <span dir="auto">{queueLabels[locale][row.key]}</span><bdi className="confirmed-number">{number(row.state==="ready"?row.count:0)}</bdi><Icon name="chevron"/>
+        </HomeAction>)}</div>
+      </section>}
+      <NotificationOnboarding locale={locale}/>
       {metrics.length>0&&<section data-ready-section className="admin-start-section"><h2>{t.overview}</h2>
         <dl className="admin-start-metrics">{metrics.map(key=><div key={key} className="admin-start-panel">
           <Icon name={key==="students"?"students":key==="classes"?"school":"teacher"}/>
@@ -320,14 +364,6 @@ function AdminHomeWork({locale,initialDay}:{locale:Locale;initialDay?:string}){
         <dl className="admin-start-split"><div><dt>{t.cash}</dt><dd><bdi>{currency(finance.cash)}</bdi></dd></div><div><dt>{t.bank}</dt><dd><bdi>{currency(finance.bank)}</bdi></dd></div></dl>
         <HomeAction allowed={ready} className="admin-start-inline" href={`${base}/more/finance-reports?period=${finance.month}`}>{t.openFinance}<Icon name="chevron"/></HomeAction>
       </div></section>}
-      {overview&&(overview.students!=null||overview.mayIssue||overview.mayPublish)&&<section data-ready-section className="admin-start-section"><h2>{labels.quick}</h2>
-        <div className="admin-start-actions">
-          {overview.students!=null&&<HomeAction allowed={ready} href={`${base}/students?add=family`}><span><Icon name="students"/></span>{t.family}</HomeAction>}
-          {overview.mayPublish&&<><HomeAction allowed={ready} href={`${base}/calendar?add=1`}><span><Icon name="attendance"/></span>{t.event}</HomeAction>
-            <HomeAction allowed={ready} href={`${base}/more/broadcasts`}><span><Icon name="messages"/></span>{t.announce}</HomeAction></>}
-          {overview.mayIssue&&<HomeAction allowed={ready} href={`${base}/more/issue-invoices`}><span><Icon name="receipt"/></span>{t.invoice}</HomeAction>}
-        </div>
-      </section>}
       {overview?.schoolDays&&<section data-ready-section className="admin-start-section"><h2>{t.next}</h2><div className="admin-start-panel">
         <p className="admin-start-value">{overview.schoolDays.next?<time dateTime={overview.schoolDays.next}>{dateLabel(overview.schoolDays.next,locale)}</time>:t.noNext}</p>
         {overview.maySchedule&&<HomeAction allowed={ready} className="admin-start-inline" href={`${base}/more/timetable`}>{t.schedule}<Icon name="chevron"/></HomeAction>}

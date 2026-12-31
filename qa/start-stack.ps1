@@ -51,6 +51,10 @@ verify_enabled = false
 double_confirm_changes = true
 enable_confirmations = true
 secure_password_change = true
+
+# Authenticated changes use current-password proof; no change notification mail.
+[auth.email.notification.password_changed]
+enabled = false
 [auth.email.template.email_change]
 subject = "Madrasty El Arabia — تأكيد تغيير البريد / E-Mail-Adresse ändern"
 content_path = "./supabase/templates/email-change.html"

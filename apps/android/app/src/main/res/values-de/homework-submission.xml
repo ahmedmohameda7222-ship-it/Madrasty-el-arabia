@@ -1,0 +1,9 @@
+<resources>
+ <string name="gradebook_submission_to_grade">Zu korrigieren</string>
+ <string name="gradebook_submission_missing">Nicht abgegeben</string>
+ <string name="gradebook_submission_received">Abgegeben</string>
+ <string name="gradebook_submission_record_received">Abgabe erfassen</string>
+ <string name="gradebook_submission_record_missing">Nichtabgabe erfassen</string>
+ <string name="homework_received_pending">Abgegeben · Bewertung ausstehend</string>
+ <string name="gradebook_full_roster">Gesamte Liste</string>
+</resources>

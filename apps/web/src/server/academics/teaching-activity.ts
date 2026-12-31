@@ -133,8 +133,8 @@ export function activityRoster(actor:ActorContext,id:string,query:z.infer<typeof
     await staffRead(tx,actor);
     await activityRecord(tx,id);
     const rows=activityRosterRow.array().parse(await tx`
-      select student_id as "studentId",student_name as "studentName",student_number as "studentNumber",enrollment_id as "enrollmentId",
-        score::float8 as score,mark_id as "markId",revision,visible from app.assessed_activity_roster(${id})
+      select student_id as "studentId",student_name as "studentName",student_number as "studentNumber",official_number as "officialNumber",enrollment_id as "enrollmentId",
+        score::float8 as score,mark_id as "markId",revision,visible from app.assessed_activity_roster_with_reference(${id})
       where (${query.cursor??null}::uuid is null or student_id>${query.cursor??null}::uuid)
       order by student_id limit ${query.limit+1}`);
     return {items:rows.slice(0,query.limit),nextCursor:rows.length>query.limit?rows[query.limit-1].studentId:undefined};

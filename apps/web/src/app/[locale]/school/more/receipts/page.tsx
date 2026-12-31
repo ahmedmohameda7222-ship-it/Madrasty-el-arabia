@@ -10,7 +10,7 @@ import { mayUseMany} from "@/server/access/capabilities";
 import {webSchoolSession} from "@/server/identity/web-session";
 
 export default async function ReceiptsPage({params,searchParams}:{
-  params:Promise<{locale:Locale}>;searchParams:Promise<{receipt?:string;state?:string;view?:string;month?:string;invoice?:string;period?:string;q?:string;student?:string;listState?:string;receiptRows?:string;returnFinanceOverview?:string;returnChild?:string;returnFamily?:string}>;
+  params:Promise<{locale:Locale}>;searchParams:Promise<{receipt?:string;state?:string;view?:string;month?:string;invoice?:string;period?:string;q?:string;student?:string;listState?:string;receiptRows?:string;returnFinanceOverview?:string;returnChild?:string;returnFamily?:string;returnCashbook?:string}>;
 }){
   const [{locale},query,session]=await Promise.all([presentationParams(params),searchParams,webSchoolSession()]);
   if(!session)redirect(`/${locale}/account/sign-in`);
@@ -25,7 +25,15 @@ export default async function ReceiptsPage({params,searchParams}:{
     if(student)overview.set("student",student);
     if(child)overview.set("returnChild",child);
     if(query.returnFamily==="1")overview.set("returnFamily","1");
-    const guardianReturn=query.returnFinanceOverview==="1"?`/${locale}/school/more/finance-reports${overview.size?"?"+overview.toString():""}`:returnHref;
+    // Invoice links carry the exact caller. The overview flag belongs to that
+    // invoice's own Back action; a receipt must not skip the open invoice.
+    if(invoice){
+      if(child)back.set("returnChild",child);
+      if(query.returnFamily==="1")back.set("returnFamily","1");
+      if(query.returnFinanceOverview==="1")back.set("returnFinanceOverview","1");
+    }
+    const guardianReturn=invoice?`/${locale}/school/more/invoices?${back.toString()}`
+      :query.returnFinanceOverview==="1"?`/${locale}/school/more/finance-reports${overview.size?"?"+overview.toString():""}`:undefined;
     return <ReceiptDetails locale={locale} id={id} staff={false} returnHref={guardianReturn}/>;
   }
   const [read,post,issue,bank]=await mayUseMany(session,["finance.read","finance.post","finance.issue","bank.configure"]);
@@ -37,7 +45,9 @@ export default async function ReceiptsPage({params,searchParams}:{
     receiptBack.set("focusReceipt",id);receiptBack.set("receiptRows",query.receiptRows);
   }
   const receiptBrowseReturn=`/${locale}/school/more/receipts${receiptBack.size?"?"+receiptBack:""}`;
-  if(id)return <><FinanceNavigation locale={locale} section="cash" read={read} post={post} issue={issue} bank={bank}/><ReceiptDetails locale={locale} id={id} staff returnHref={returnHref??receiptBrowseReturn}/></>;
+  const cashbookReturnMonth=billingMonth.safeParse(query.month).data;
+  const cashbookReturn=query.returnCashbook==="1"&&cashbookReturnMonth?`/${locale}/school/more/receipts?view=cashbook&month=${cashbookReturnMonth}`:undefined;
+  if(id)return <><FinanceNavigation locale={locale} section="cash" read={read} post={post} issue={issue} bank={bank}/><ReceiptDetails locale={locale} id={id} staff returnHref={returnHref??cashbookReturn??receiptBrowseReturn}/></>;
   const cash=query.view==="cashbook";
   return <><FinanceNavigation locale={locale} section="cash" read={read} post={post} issue={issue} bank={bank}/><div className="auth-form">
     <CashBrowseTabs locale={locale} cash={cash}/>

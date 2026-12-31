@@ -148,3 +148,38 @@ test("unapproved absence is silent; approved absence and correction are scoped a
     assert.equal((await school.notificationSourceEvidence("guardian-ar",pupil.id)).notices.length,0);
   }finally{await school.close();}
 });
+
+test("single pending attendance shortcut carries only the authorized exact sheet and falls back for zero or many",async()=>{
+    const school=schoolFixtures();
+    try{
+      const admin=await school.bearer("admin","admin");
+      const {apple,berry}=await setUpCalendar(school,admin);
+      const teacher=await school.bearer("teacher","teacher");
+      const otherTeacher=await school.bearer("teacher-other","teacher");
+      const finance=await school.bearer("finance","admin");
+      const guardian=await school.bearer("guardian-ar","guardian");
+      const summaryPath=`/school/work-queues?asOf=${clock.holiday}`;
+      const summary=async(token=admin,persona:"admin"|"teacher"|"guardian"="admin")=>(await fixtureApi(school,summaryPath,{token,persona})).payload.data.queues
+        .find((row:{key:string})=>row.key==="unapproved_attendance");
+      const initial=await summary();
+      assert.equal(initial.state,"ready");
+      assert.equal(initial.count,0);
+      assert.equal(initial.singleAttendance,undefined);
+      const open=async(classId:string,token:string,label:string)=>attendanceSheetSchema.parse((await fixtureApi(school,
+        `/attendance/classes/${classId}/days/${clock.holiday}/open`,{method:"POST",token,persona:"teacher",key:school.run+".direct-attendance."+label})).payload.data);
+      const first=await open(apple.id,teacher,"apple");
+      assert.equal(first.state,"open");
+      const single=await summary();
+      assert.equal(single.count,1);
+      assert.deepEqual(single.singleAttendance,{kind:"attendance_sheet",classId:apple.id,date:clock.holiday});
+      const items=(await fixtureApi(school,`/school/work-queues/unapproved_attendance?asOf=${clock.holiday}`,{token:admin,persona:"admin"})).payload.data.items;
+      assert.equal(items.length,1);assert.equal(items[0].id,first.id);assert.deepEqual(items[0].target,single.singleAttendance);
+      assert.equal(await summary(teacher,"teacher"),undefined);
+      // All verified Admin personas have operational parity by existing server policy.
+      assert.deepEqual(await summary(finance),single);
+      assert.equal(await summary(guardian,"guardian"),undefined);
+      const second=await open(berry.id,otherTeacher,"berry");
+      assert.equal(second.state,"open");assert.notEqual(first.id,second.id);
+      const multiple=await summary();assert.equal(multiple.count,2);assert.equal(multiple.singleAttendance,undefined);
+    }finally{await school.close();}
+});
