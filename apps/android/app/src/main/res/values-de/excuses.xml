@@ -17,4 +17,6 @@
     <string name="attendance_actual_late">Verspätet eingetroffen</string>
     <string name="attendance_actual_save">Tatsächliche Ankunft erfassen</string>
     <string name="attendance_arrival_retry">Der Eintrag wurde geändert. Prüfen Sie ihn und bestätigen Sie die Ankunft erneut.</string>
+    <string name="excuse_note_optional">Zusätzliche Anmerkungen (optional)</string>
+    <string name="excuse_note">Zusätzliche Anmerkungen</string>
 </resources>

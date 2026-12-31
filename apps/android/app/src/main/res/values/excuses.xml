@@ -17,4 +17,6 @@
     <string name="attendance_actual_late">وصل متأخر</string>
     <string name="attendance_actual_save">سجّل الحضور الفعلي</string>
     <string name="attendance_arrival_retry">تغيّرت الحالة. راجعها وأكّد الحضور مرة أخرى.</string>
+    <string name="excuse_note_optional">ملاحظات إضافية (اختياري)</string>
+    <string name="excuse_note">ملاحظات إضافية</string>
 </resources>

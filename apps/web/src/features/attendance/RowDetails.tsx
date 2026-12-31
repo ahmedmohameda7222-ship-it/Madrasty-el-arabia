@@ -11,10 +11,10 @@ import { useAccountScope } from "@/ui/AccountScope";
 import { TimetableRead, useTimetableRead } from "@/features/school/timetable/shared";
 
 const words={
-  ar:{details:"تفاصيل الحالة",reason:"العذر من ولي الأمر",arrival:"تأكيد الحضور الفعلي",present:"وصل في الموعد",late:"وصل متأخر",
+  ar:{details:"تفاصيل الحالة",reason:"العذر من ولي الأمر",note:"ملاحظات إضافية",arrival:"تأكيد الحضور الفعلي",present:"وصل في الموعد",late:"وصل متأخر",
     confirm:"سجّل الحضور الفعلي",changed:"تغيّرت الحالة. راجع الحالة الحالية وأكّد الحضور مرة أخرى.",
     recorded:"تم تسجيل الحضور الفعلي.",protected:"سبب العذر متاح للموظف المختص."},
-  de:{details:"Eintrag ansehen",reason:"Entschuldigung der Familie",arrival:"Tatsächliche Ankunft bestätigen",present:"Pünktlich eingetroffen",late:"Verspätet eingetroffen",
+  de:{details:"Eintrag ansehen",reason:"Entschuldigung der Familie",note:"Zusätzliche Anmerkungen",arrival:"Tatsächliche Ankunft bestätigen",present:"Pünktlich eingetroffen",late:"Verspätet eingetroffen",
     confirm:"Tatsächliche Ankunft erfassen",changed:"Der Eintrag wurde geändert. Prüfen Sie ihn und bestätigen Sie die Ankunft erneut.",
     recorded:"Die tatsächliche Ankunft wurde erfasst.",protected:"Der Grund ist für die zuständige Person sichtbar."},
 } as const;
@@ -91,9 +91,9 @@ export function RowDetails({locale,id,sheetId,markable,changed,revision,authorit
     <NativeButton disabled={pending} onClick={close}>{common.close}</NativeButton>
     {message&&<p role={message.error?"alert":"status"}>{message.text}</p>}
     {!authority&&!pending&&<p role="status">{common.loading}</p>}
-    {authority&&<TimetableRead locale={locale} result={details} shape="detail" showRefresh>{({row,excuseReason})=><>
+    {authority&&<TimetableRead locale={locale} result={details} shape="detail" showRefresh>{({row,excuseReason,excuseNote})=><>
       {(authority&&current&&(excuseReason||row.locked))&&<NativeSurface>
-        {excuseReason?<><h5>{text.reason}</h5><p><bdi>{excuseReason}</bdi></p></>:<p>{text.protected}</p>}
+        {excuseReason?<><h5>{text.reason}</h5><p><bdi>{excuseReason}</bdi></p>{excuseNote&&<><h5>{text.note}</h5><p><bdi>{excuseNote}</bdi></p></>}</>:<p>{text.protected}</p>}
       </NativeSurface>}
       {markable&&!row.confirmedArrivalAt&&<>
         {(picked||pending)&&<ActiveTask/>}

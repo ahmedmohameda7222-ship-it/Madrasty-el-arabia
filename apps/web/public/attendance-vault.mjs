@@ -181,7 +181,7 @@ export async function listAttendanceVaultRecords(actor) {
 }
 
 export function hasUnsentAttendance(record) {
-  return Boolean(record&&(Object.keys(record.drafts??{}).length||record.reason?.trim()||record.inFlight));
+  return Boolean(record&&(Object.keys(record.drafts??{}).length||record.reason?.trim()||(typeof record.note==="string"&&record.note.trim())||record.inFlight));
 }
 
 export async function countAttendanceDrafts(actor) {

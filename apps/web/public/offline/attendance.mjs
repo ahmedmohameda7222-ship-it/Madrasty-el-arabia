@@ -5,12 +5,12 @@ import {offlineLocale,offlineHome} from "./recovery.mjs";
 
 const copy={
   ar:{loading:"جارٍ التحميل",stillLoading:"جارٍ تحميل البيانات",refreshing:"جارٍ التحديث",pending:"جارٍ الحفظ",loadError:"تعذّر تحميل البيانات",school:"مدرستي العربية",retry:"إعادة المحاولة",home:"الصفحة الرئيسية",title:"مسودات الحضور على الجهاز",offline:"النسخة المحفوظة على الجهاز للاستخدام بدون اتصال.",empty:"فيه اتصال مطلوب قبل عرض أي كشف محفوظ.",
-    last:"آخر تأكيد من المدرسة",back:"رجوع",unsent:"تعديلات غير مُرسلة",reason:"سبب الغياب",kept:"المسودة محفوظة على الجهاز.",
+    last:"آخر تأكيد من المدرسة",back:"رجوع",unsent:"تعديلات غير مُرسلة",reason:"سبب الغياب",note:"ملاحظات إضافية (اختياري)",kept:"المسودة محفوظة على الجهاز.",
     error:"تعذّر حفظ المسودة على هذا الجهاز.",lock:"إزالة المسودات من الجهاز",cancel:"إلغاء",warning:"إزالة المسودات والتسجيل المحفوظ من هذا الجهاز؟",
     reconnect:"افتح النسخة المتصلة",closed:"لا يمكن إرسال عذر لليوم ده.",locked:"الحالة مقفولة",readonly:"الكشف للعرض فقط.",arrival:"حضور فعلي مؤكد.",
     marks:{"":"بدون تسجيل",present:"حاضر",late:"متأخر",absent_unexcused:"غائب بدون عذر",absent_excused:"غائب بعذر"}},
   de:{loading:"Wird geladen",stillLoading:"Daten werden weiterhin geladen",refreshing:"Wird aktualisiert",pending:"Wird gespeichert",loadError:"Daten konnten nicht geladen werden",school:"Madrasty El Arabia",retry:"Erneut versuchen",home:"Zur Startseite",title:"Anwesenheitsentwürfe auf dem Gerät",offline:"Auf diesem Gerät gespeicherte Daten für die Nutzung ohne Verbindung.",empty:"Vor dem Anzeigen gespeicherter Listen ist eine Verbindung erforderlich.",
-    last:"Zuletzt von der Schule bestätigt",back:"Zurück",unsent:"Ungesendete Änderungen",reason:"Grund der Abwesenheit",kept:"Der Entwurf wurde auf dem Gerät gespeichert.",
+    last:"Zuletzt von der Schule bestätigt",back:"Zurück",unsent:"Ungesendete Änderungen",reason:"Grund der Abwesenheit",note:"Zusätzliche Anmerkungen (optional)",kept:"Der Entwurf wurde auf dem Gerät gespeichert.",
     error:"Der Entwurf konnte auf diesem Gerät nicht gespeichert werden.",lock:"Entwürfe vom Gerät entfernen",cancel:"Abbrechen",warning:"Entwürfe und gespeicherte Anwesenheit von diesem Gerät entfernen?",
     reconnect:"Verbundene Ansicht öffnen",closed:"Für diesen Tag kann keine Entschuldigung gesendet werden.",locked:"Status gesperrt",readonly:"Die Liste kann nur gelesen werden.",arrival:"Ankunft bestätigt.",
     marks:{"":"Ohne Eintrag",present:"Anwesend",late:"Verspätet",absent_unexcused:"Unentschuldigt abwesend",absent_excused:"Entschuldigt abwesend"}},
@@ -302,7 +302,11 @@ async function render(){
       input.maxLength=500;
       input.value=record.reason;
       input.addEventListener("input",()=>{record.reason=input.value;save(scope,slot,record,status,text);});
-      group.append(input);panel.append(group,node("p",text.unsent));
+      group.append(input);
+      const noteGroup=node("label",text.note),noteInput=node("textarea");
+      noteInput.maxLength=500;noteInput.value=record.note??"";
+      noteInput.addEventListener("input",()=>{record.note=noteInput.value;save(scope,slot,record,status,text);});
+      noteGroup.append(noteInput);panel.append(group,noteGroup,node("p",text.unsent));
     }else panel.append(node("p",text.closed));
     const reconnect=node("a",text.reconnect);
     reconnect.href=pathFor(scope,slot);

@@ -75,6 +75,7 @@ class NativeOfflineExcuseOwnerTest {
     private fun touch(match:SemanticsMatcher){shown(match and hasClickAction()).assertIsEnabled().performTouchInput{click()}}
     private fun heading(name:String)=text(isolate(name)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
     private fun field()=shown(text("Grund der Abwesenheit") and hasSetTextAction()).assertIsEnabled()
+    private fun noteField()=shown(text("Zusätzliche Anmerkungen (optional)") and hasSetTextAction()).assertIsEnabled()
     private fun stableIme(){
         var hiddenAt:Long?=null
         compose.waitUntil(15_000){var ready=false;instrumentation.runOnMainSync{
@@ -95,15 +96,16 @@ class NativeOfflineExcuseOwnerTest {
         assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"));assertFalse(marker.exists())
         fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText());binding=fixture.getJSONObject("offlineExcuse")
         val a=binding.getString("childId");val b=binding.getString("siblingId");val aName=binding.getString("childName");val bName=binding.getString("siblingName");val day=binding.getString("day")
-        val reason=binding.getString("reason");val revised=binding.getString("revisedReason");val classId=binding.getString("classId");val sheetId=binding.getString("sheetId")
+        val reason=binding.getString("reason");val revised=binding.getString("revisedReason");val note="QA W12 note Ahmad";val revisedNote="QA W12 note Ahmad offline";val classId=binding.getString("classId");val sheetId=binding.getString("sheetId")
         val sheetPath="/attendance/classes/$classId/days/$day";val send=button("Entschuldigung an die Schule senden");val unsent="Entschuldigung nicht gesendet"
         fun slot(child:String)="excuse/$child/$day"
         fun draft(child:String)=runBlocking{model.readAttendanceDraft(slot(child))}
-        fun expectCached(child:String,expected:String){
-            compose.waitUntil(25_000){draft(child)?.let{it.getJSONObject("child").getString("id")==child&&it.getString("schoolDate")==day&&it.getString("reason")==expected&&it.optJSONObject("inFlight")==null}==true}
+        fun expectCached(child:String,expected:String,expectedNote:String=""){
+            compose.waitUntil(25_000){draft(child)?.let{it.getJSONObject("child").getString("id")==child&&it.getString("schoolDate")==day&&it.getString("reason")==expected&&it.optString("note","")==expectedNote&&it.optJSONObject("inFlight")==null}==true}
         }
         fun receipts(child:String)=rows(obj("/children/$child/attendance/excuses?date=$day").getJSONArray("receipts"))
         fun exactReason(value:String){assertEquals(value,field().fetchSemanticsNode().config[SemanticsProperties.EditableText].text)}
+        fun exactNote(value:String){assertEquals(value,noteField().fetchSemanticsNode().config[SemanticsProperties.EditableText].text)}
         fun chooseChild(name:String,other:String){
             compose.waitUntil(25_000){compose.onAllNodes(heading(name) or heading(other)).fetchSemanticsNodes().size==1}
             if(compose.onAllNodes(heading(name)).fetchSemanticsNodes().isEmpty()){
@@ -123,20 +125,20 @@ class NativeOfflineExcuseOwnerTest {
             compose.waitUntil(45_000){!model.pending};assertNull(model.session);signIn("guardian-ar",Persona.Guardian);val guardian=requireNotNull(model.session).actor
             assertEquals(setOf(a,b),list("/me/children?limit=100").map{it.getString("id")}.toSet());assertEquals(0,receipts(a).size);assertEquals(0,receipts(b).size)
             childrenTab();enterExcuse(bName,aName);exactReason("");expectCached(b,"");shown(send).assertIsNotEnabled();touch(button("Zurück"));
-            enterExcuse(aName,bName);field().performTextReplacement(reason);exactReason(reason);expectCached(a,reason);expectCached(b,"");shown(text(unsent));stableIme()
+            enterExcuse(aName,bName);field().performTextReplacement(reason);noteField().performTextReplacement(note);exactReason(reason);exactNote(note);expectCached(a,reason,note);expectCached(b,"");shown(text(unsent));stableIme()
             assertTrue(marker.createNewFile());phase="cold-restore-real-transport-outage"
             replaceModel();compose.waitUntil(45_000){model.session?.offlineOnly==true};assertEquals(guardian,model.session?.actor)
             shown(text("Anwesenheitsentwürfe auf dem Gerät"));compose.onAllNodes(hasTestTag("workspace-account-menu")).assertCountEquals(0)
-            offlineChild(aName);exactReason(reason);field().performTextReplacement(revised);stableIme();shown(text("Gespeichert"));expectCached(a,revised);capture("offline-a-saved")
-            touch(button("Zurück"));offlineChild(bName);exactReason("");expectCached(b,"");capture("offline-b-blank")
-            touch(button("Zurück"));offlineChild(aName);exactReason(revised);expectCached(a,revised);expectCached(b,"");assertTrue(requireNotNull(model.session).offlineOnly)
+            offlineChild(aName);exactReason(reason);exactNote(note);field().performTextReplacement(revised);noteField().performTextReplacement(revisedNote);stableIme();shown(text("Gespeichert"));expectCached(a,revised,revisedNote);capture("offline-a-saved")
+            touch(button("Zurück"));offlineChild(bName);exactReason("");exactNote("");expectCached(b,"");capture("offline-b-blank")
+            touch(button("Zurück"));offlineChild(aName);exactReason(revised);exactNote(revisedNote);expectCached(a,revised,revisedNote);expectCached(b,"");assertTrue(requireNotNull(model.session).offlineOnly)
             phase="reconnect-selected-child";assertTrue(marker.delete());touch(button("Erneut versuchen"));compose.waitUntil(45_000){model.session?.offlineOnly==false};assertEquals(guardian,model.session?.actor)
-            shown(heading(aName));exactReason(revised);shown(send).assertIsEnabled();assertEquals(0,receipts(a).size);assertEquals(0,receipts(b).size)
+            shown(heading(aName));exactReason(revised);exactNote(revisedNote);shown(send).assertIsEnabled();assertEquals(0,receipts(a).size);assertEquals(0,receipts(b).size)
             phase="one-real-send";touch(send);shown(text("Entschuldigung eingegangen"));compose.onAllNodes(send).assertCountEquals(0)
-            val submitted=receipts(a).single();assertEquals(a,submitted.getString("studentId"));assertEquals(day,submitted.getString("schoolDate"));assertEquals(revised,submitted.getString("reason"));assertEquals("pending",submitted.getString("state"));assertEquals(0,receipts(b).size)
+            val submitted=receipts(a).single();assertEquals(a,submitted.getString("studentId"));assertEquals(day,submitted.getString("schoolDate"));assertEquals(revised,submitted.getString("reason"));assertEquals(revisedNote,submitted.getString("note"));assertEquals("pending",submitted.getString("state"));assertEquals(0,receipts(b).size)
             expectCached(a,"");expectCached(b,"");capture("one-confirmed-receipt")
             phase="teacher-signed-approval";signOut();signIn("teacher",Persona.Teacher)
-            var sheet=obj(sheetPath);assertEquals(sheetId,sheet.getString("id"));val initial=rows(sheet.getJSONArray("rows"));assertEquals("absent_excused",initial.single{it.getString("studentId")==a}.getString("status"))
+            var sheet=obj(sheetPath);assertEquals(sheetId,sheet.getString("id"));val initial=rows(sheet.getJSONArray("rows"));val excused=initial.single{it.getString("studentId")==a};assertEquals("absent_excused",excused.getString("status"));assertEquals(revisedNote,obj("/attendance/rows/"+excused.getString("id")+"?detail=private").getString("excuseNote"));assertTrue(obj("/attendance/rows/"+excused.getString("id")).isNull("excuseNote"))
             val sibling=initial.single{it.getString("studentId")==b}
             val change=obj("/attendance/sheets/$sheetId/rows",JSONObject().put("edits",JSONArray().put(JSONObject().put("rowId",sibling.getString("id")).put("revision",sibling.getInt("revision")).put("status","present"))),"PATCH")
             assertEquals(0,change.getJSONArray("conflicts").length());assertEquals(0,change.getJSONArray("skippedLocked").length())

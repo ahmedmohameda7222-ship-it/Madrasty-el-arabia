@@ -12,11 +12,11 @@ import {localOrigin,performanceProduction} from "../support/target";
 import {browserOptionsFor} from "../support/editor-platform";
 
 const copy={
-  de:{reason:"Grund der Abwesenheit",draft:"Entschuldigung nicht gesendet",submit:"Entschuldigung an die Schule senden",
+  de:{reason:"Grund der Abwesenheit",note:"Zusätzliche Anmerkungen (optional)",draft:"Entschuldigung nicht gesendet",submit:"Entschuldigung an die Schule senden",
     offline:"Sie sind offline. Die Entschuldigung wurde nicht an die Schule gesendet. Versuchen Sie es erneut, sobald die Verbindung besteht.",
     saved:"Der Entwurf wurde auf dem Gerät gespeichert.",unsent:"Ungesendete Änderungen",back:"Zurück",
     receipt:"Entschuldigung eingegangen",history:"Entschuldigt abwesend"},
-  ar:{reason:"سبب الغياب",draft:"عذر غير مُرسل",submit:"إرسال العذر للمدرسة",
+  ar:{reason:"سبب الغياب",note:"ملاحظات إضافية (اختياري)",draft:"عذر غير مُرسل",submit:"إرسال العذر للمدرسة",
     offline:"أنت غير متصل بالإنترنت. لم يُرسل العذر إلى المدرسة؛ يمكنك إعادة المحاولة عند عودة الاتصال.",
     saved:"المسودة محفوظة على الجهاز.",unsent:"تعديلات غير مُرسلة",back:"رجوع",
     receipt:"تم استلام العذر",history:"غائب بعذر"}
@@ -64,11 +64,14 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
     const stageAhmed=locale==="ar"?"مسودة أحمد فقط، اختبار":"Nur Ahmeds synthetischer Entwurf";
     const updatedAhmed=stageAhmed+(locale==="ar"?" بعد التعديل دون اتصال":" offline korrigiert");
     const reason=page.getByRole("textbox",{name:text.reason,exact:true});
+    const note=page.getByRole("textbox",{name:text.note,exact:true});
+    const noteAhmed="QA W12 note Ahmad "+locale,noteOmar="QA W12 note Omar "+locale,updatedNote=noteAhmed+" offline";
     const submit=page.getByRole("button",{name:text.submit,exact:true});
-    async function stage(child:string,name:string,value:string){
+    async function stage(child:string,name:string,value:string,noteValue:string){
       await page.goto(onlineRoute(child),{waitUntil:"domcontentloaded"});
       await expect(page.getByRole("heading",{name,exact:true})).toBeVisible({timeout:25_000});
       await reason.fill(value);
+      await note.fill(noteValue);
       await expect(page.getByText(text.draft,{exact:true})).toBeVisible();
       // Confirm the actual encrypted vault has committed the correct child slot
       // before cutting the whole document's connection, not just memory state.
@@ -78,11 +81,11 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
         const scope=await vault.activeAttendanceScope();
         if(!scope)return null;
         const record=await vault.readAttendanceVault(scope,`excuse/${child}/${day}`);
-        return record?.reason??null;
-      },{child,day}),{timeout:20_000}).toBe(value);
+        return record?{reason:record.reason,note:record.note??""}:null;
+      },{child,day}),{timeout:20_000}).toEqual({reason:value,note:noteValue});
     }
-    await stage(ids.omar,second.child.displayName,stageOmar);
-    await stage(ids.ahmed,initial.child.displayName,stageAhmed);
+    await stage(ids.omar,second.child.displayName,stageOmar,noteOmar);
+    await stage(ids.ahmed,initial.child.displayName,stageAhmed,noteAhmed);
     await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:25_000}).toBe(true);
     await context.setOffline(true);
     await expect.poll(()=>page.evaluate(()=>navigator.onLine)).toBe(false);
@@ -105,15 +108,19 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
     };
     await select(initial.child.displayName);
     await expect(reason).toHaveValue(stageAhmed);
+    await expect(note).toHaveValue(noteAhmed);
     await reason.fill(updatedAhmed);
+    await note.fill(updatedNote);
     await expect(page.getByText(text.saved,{exact:true})).toBeVisible();
     await page.getByRole("button",{name:text.back,exact:true}).click();
     await select(second.child.displayName);
     await expect(reason).toHaveValue(stageOmar);
+    await expect(note).toHaveValue(noteOmar);
     await expect(submit).toHaveCount(0);
     await page.getByRole("button",{name:text.back,exact:true}).click();
     await select(initial.child.displayName);
     await expect(reason).toHaveValue(updatedAhmed);
+    await expect(note).toHaveValue(updatedNote);
     expect(posts).toHaveLength(0);
     expect((await snapshot(ids.ahmed)).receipts).toHaveLength(0);
     await page.screenshot({path:`qa-artifacts/w12-offline-excuse/${locale}-offline-child-return.png`,animations:"disabled"});
@@ -123,6 +130,7 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
     await expect(page.locator(".school-shell")).toBeVisible({timeout:30_000});
     await expect(page).toHaveURL(url=>url.pathname.endsWith("/"+ids.ahmed+"/excuse"));
     await expect(reason).toHaveValue(updatedAhmed);
+    await expect(note).toHaveValue(updatedNote);
     await expect(submit).toBeEnabled();
     expect(posts).toHaveLength(0);
     const sent=page.waitForResponse(response=>response.request().method()==="POST"&&new URL(response.url()).pathname==="/api/v1"+path(ids.ahmed));
@@ -131,10 +139,10 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
     await expect(page.getByText(text.receipt,{exact:true})).toBeVisible({timeout:25_000});
     const received=await snapshot(ids.ahmed);
     expect(received.receipts).toHaveLength(1);
-    expect(received.receipts[0]).toMatchObject({studentId:ids.ahmed,schoolDate:day,reason:updatedAhmed,state:"pending"});
+    expect(received.receipts[0]).toMatchObject({studentId:ids.ahmed,schoolDate:day,reason:updatedAhmed,note:updatedNote,state:"pending"});
     expect((await snapshot(ids.omar)).receipts).toHaveLength(0);
     expect(posts).toHaveLength(1);
-    expect(posts[0]).toMatchObject({child:ids.ahmed,key:expect.stringMatching(/^[0-9a-f-]{36}$/i),body:{schoolDate:day,reason:updatedAhmed}});
+    expect(posts[0]).toMatchObject({child:ids.ahmed,key:expect.stringMatching(/^[0-9a-f-]{36}$/i),body:{schoolDate:day,reason:updatedAhmed,note:updatedNote}});
     await page.reload({waitUntil:"domcontentloaded"});
     await expect(page.getByText(text.receipt,{exact:true})).toBeVisible({timeout:25_000});
     expect(posts).toHaveLength(1);
@@ -142,7 +150,10 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
 
     // Authorized teacher reviews actual absence row and approves the school day.
     let sheet=attendanceSheetSchema.parse((await fixtureApi(school,sheetPath,teacher)).payload.data);
-    expect(sheet.rows.find(row=>row.studentId===ids.ahmed)?.status).toBe("absent_excused");
+    const excused=sheet.rows.find(row=>row.studentId===ids.ahmed)!;
+    expect(excused.status).toBe("absent_excused");
+    expect((await fixtureApi(school,`/attendance/rows/${excused.id}?detail=private`,teacher)).payload.data.excuseNote).toBe(updatedNote);
+    expect((await fixtureApi(school,`/attendance/rows/${excused.id}`,teacher)).payload.data.excuseNote).toBeNull();
     const omarRow=sheet.rows.find(row=>row.studentId===ids.omar)!;
     await fixtureApi(school,`/attendance/sheets/${sheet.id}/rows`,{...teacher,method:"PATCH",key:randomUUID(),
       body:{edits:[{rowId:omarRow.id,revision:omarRow.revision,status:"present"}]}});

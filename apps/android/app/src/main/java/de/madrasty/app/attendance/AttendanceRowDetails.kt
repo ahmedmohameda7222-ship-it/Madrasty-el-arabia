@@ -114,6 +114,7 @@ internal fun AttendanceRowDetails(model:IdentityViewModel,id:String,sheetId:Stri
             if(current&&!data.isNull("excuseReason")){
                 Text(stringResource(R.string.excuse_reason),style=MaterialTheme.typography.titleSmall)
                 Text(isolate(data.getString("excuseReason")))
+                if(!data.isNull("excuseNote")){Text(stringResource(R.string.excuse_note),style=MaterialTheme.typography.titleSmall);Text(isolate(data.getString("excuseNote")))}
             }
             if(markable&&confirmedRow.isNull("confirmedArrivalAt")){
                 val mayEdit=current&&confirmedRevision==revision&&!inheritedBusy&&!busy

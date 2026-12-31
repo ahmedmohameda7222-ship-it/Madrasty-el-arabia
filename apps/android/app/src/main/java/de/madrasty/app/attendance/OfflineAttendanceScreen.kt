@@ -401,6 +401,10 @@ internal fun CachedAttendanceEditor(model:IdentityViewModel,slot:String,initial:
             },Modifier.fillMaxWidth().heightIn(min=112.dp),label={Text(stringResource(R.string.excuse_reason))},
                 minLines=3,maxLines=5,shape=SchoolInputShape(),textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Content),
                 supportingText={Text(cachedExcuseCount)})
+            OutlinedTextField(entry.optString("note",""),{text->
+                if(allowCachedExcuseEdit(initial,entry,allowed(entry)))change(JSONObject(entry.toString()).put("note",boundedCachedExcuseReason(text)))
+            },Modifier.fillMaxWidth().heightIn(min=112.dp),label={Text(stringResource(R.string.excuse_note_optional))},
+                minLines=3,maxLines=5,shape=SchoolInputShape(),textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Content))
         }else if(!initial.optBoolean("teachingDay"))Text(stringResource(R.string.excuse_closed))
         else Text(stringResource(R.string.read_only))
         writeFeedback()
