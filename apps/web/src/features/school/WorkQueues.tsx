@@ -15,6 +15,7 @@ import { HomeUpdates } from "../comms/HomeUpdates";
 import { NotificationOnboarding } from "../comms/NotificationCenter";
 import { Icon } from "@/ui/Icon";
 import { timetableError, useTimetableRead } from "./timetable/shared";
+import taskStyles from "./AdminTaskPreview.module.css";
 
 const queueLabels: Record<Locale,Record<WorkQueueKey,string>> = {
   ar:{guardian_links:"روابط الأسر للمراجعة",family_imports:"دفعات استيراد مفتوحة",class_assignments:"فصول ينقصها تكليف",
@@ -134,6 +135,8 @@ function AdminTaskList({locale,initialDay}:{locale:Locale;initialDay?:string}){
   const current=!result.pending&&result.value?.readRevision===version&&!error&&!!settled&&!denied;
   const refreshPending=!!settled&&!error&&!current&&!denied;
   const [allOpen,setAllOpen]=useState(false);
+  const [sortCount,setSortCount]=useState(false);
+  const [taskPreview,setTaskPreview]=useState<{scope:string;key:WorkQueueKey}>();
   const confirmedDay=settled?.asOf;
   const taskDisclosureScope=confirmedDay?JSON.stringify([accountId,sessionId,persona,confirmedDay]):undefined;
   const [readyDisclosure,setReadyDisclosure]=useState<string>();
@@ -188,22 +191,38 @@ function AdminTaskList({locale,initialDay}:{locale:Locale;initialDay?:string}){
     const rows=queues.filter(row=>row.state==="unavailable"||row.count>0);
     const zeros=queues.filter(row=>row.state==="ready"&&row.count===0);
     const number=new Intl.NumberFormat(locale);
+    const ordered=sortCount?[...rows].sort((a,b)=>(b.state==="ready"?b.count:-1)-(a.state==="ready"?a.count:-1)):rows;
+    const preview=current&&taskDisclosureScope&&taskPreview?.scope===taskDisclosureScope?(allOpen?queues:ordered).find(row=>row.key===taskPreview.key&&row.state==="ready"):undefined;
     const rowView=(row:typeof queues[number])=>{
       const content=<><span dir="auto">{queueLabels[locale][row.key]}</span>
         {row.state==="ready"?<bdi className="confirmed-number">{number.format(row.count)}</bdi>:<small>{text.unavailable}</small>}</>;
-      if(current&&row.state==="ready")return <SchoolLink key={row.key} id={`admin-task-${row.key}`}
-        className="admin-start-row admin-task-row group-row" href={taskRoute(locale,row)}
-        onClick={event=>event.currentTarget.focus({preventScroll:true})}>{content}<Icon name="chevron"/></SchoolLink>;
-      return <div key={row.key} className="admin-start-row admin-task-row">{content}</div>;
+      return <div key={row.key} className={taskStyles.row}>
+        {current&&row.state==="ready"?<SchoolLink id={`admin-task-${row.key}`} className="admin-start-row admin-task-row group-row" href={taskRoute(locale,row)}
+          onClick={event=>event.currentTarget.focus({preventScroll:true})}>{content}<Icon name="chevron"/></SchoolLink>:
+          <div className="admin-start-row admin-task-row">{content}</div>}
+        {current&&row.state==="ready"&&taskDisclosureScope&&<NativeButton className={taskStyles.previewAction}
+          aria-label={`${locale==="ar"?"معاينة":"Vorschau"} ${queueLabels[locale][row.key]}`}
+          aria-pressed={preview?.key===row.key} aria-controls="admin-task-preview"
+          onClick={()=>setTaskPreview({scope:taskDisclosureScope,key:row.key})}>{locale==="ar"?"معاينة":"Vorschau"}</NativeButton>}
+      </div>;
     };
     return <>
       <p className="admin-start-date"><span>{text.date}</span><time dateTime={summary.asOf}>{dateLabel(summary.asOf,locale)}</time></p>
-      {rows.length>0||zeros.length>0?<section className="admin-start-panel admin-start-list" aria-label={text.work}>
-        {rows.map(rowView)}
+      {rows.length>0&&<NativeButton className={taskStyles.sortAction} disabled={!current} aria-pressed={sortCount} onClick={()=>setSortCount(value=>!value)}>{locale==="ar"?"العدد الأكبر أولًا":"Größte Anzahl zuerst"}</NativeButton>}
+      {rows.length>0||zeros.length>0?<div className={taskStyles.grid}><section className="admin-start-panel admin-start-list" aria-label={text.work}>
+        {ordered.map(rowView)}
         {zeros.length>0&&<details className="admin-start-zero" open={allOpen} onToggle={event=>toggleAll(event.currentTarget.open)}>
           <summary id="admin-task-zero">{task.all}</summary>{zeros.map(rowView)}
         </details>}
-      </section>:null}
+      </section><aside id="admin-task-preview" className={taskStyles.preview} aria-label={locale==="ar"?"معاينة المهام":"Aufgabenvorschau"}>
+         {preview&&preview.state==="ready"?<>
+           <h2>{queueLabels[locale][preview.key]}</h2>
+           <p>{text.date}: <time dateTime={preview.filters.asOf}>{dateLabel(preview.filters.asOf,locale)}</time></p>
+           <p>{locale==="ar"?"العدد المؤكد":"Bestätigte Anzahl"}: <bdi>{number.format(preview.count)}</bdi></p>
+           {preview.key==="unapproved_attendance"&&preview.count===1&&preview.singleAttendance&&<p>{locale==="ar"?"يتوفر كشف حضور واحد للفتح المباشر.":"Eine Anwesenheitsliste ist direkt verfügbar."}</p>}
+           <SchoolLink className="plain-button native-button" href={taskRoute(locale,preview)}>{locale==="ar"?"فتح الفئة":"Aufgabe öffnen"}</SchoolLink>
+         </>:<p>{locale==="ar"?"اختر معاينة مهمة من القائمة.":"Wählen Sie die Vorschau einer Aufgabe aus der Liste."}</p>}
+       </aside></div>:null}
       {!rows.length&&current&&<AsyncSurface locale={locale} state={{kind:"empty",message:text.empty}}/>}
       {rows.some(row=>row.state==="unavailable")&&current?<section className="admin-start-panel">
         <p role="status">{task.partial}</p><NativeButton onClick={retry} busyLabel={labels.loading}>{labels.retry}</NativeButton>
@@ -217,7 +236,7 @@ function AdminTaskList({locale,initialDay}:{locale:Locale;initialDay?:string}){
     :settled?current?{kind:"ready",content:renderSummary(settled)}
       :{kind:"refreshing",content:renderSummary(settled),lastConfirmed:result.value?.confirmedAt}
       :{kind:"initialLoading",shape:"list"};
-  return <div className="admin-start admin-task-workspace" data-task-state={denied?"denied":error?"error":current&&disclosureReady?"ready":"pending"}
+  return <div className={`admin-start admin-task-workspace ${taskStyles.workspace}`} data-task-state={denied?"denied":error?"error":current&&disclosureReady?"ready":"pending"}
     data-task-day={current?confirmedDay:undefined}>
     <SchoolLink id="admin-task-back" className="plain-button admin-task-back" href={`${base}/home`}><Icon name="back"/>{text.back}</SchoolLink>
     {!denied&&settled?.setupRequired!==true?<section className="admin-start-panel">
@@ -311,6 +330,12 @@ function AdminHomeWork({locale,initialDay,canPost}:{locale:Locale;initialDay?:st
         {unavailable&&total>0&&<p className="admin-start-muted">{t.partial}</p>}
         {unavailable&&ready?<NativeButton onClick={retry} busyLabel={d.loading}>{d.retry}</NativeButton>:null}
       </div>
+      {active.length>2&&<section data-ready-section className="admin-start-section" aria-label={locale==="ar"?"مهام مفتوحة أخرى":"Weitere offene Aufgaben"}>
+        <h2>{locale==="ar"?"مهام مفتوحة أخرى":"Weitere offene Aufgaben"}</h2>
+        <div className="admin-start-panel admin-start-list">{active.slice(2).map(row=><HomeAction key={row.key} allowed={ready} className="admin-start-row" href={taskRoute(locale,row)}>
+          <span dir="auto">{queueLabels[locale][row.key]}</span><bdi className="confirmed-number">{number(row.state==="ready"?row.count:0)}</bdi><Icon name="chevron"/>
+        </HomeAction>)}</div>
+      </section>}
       <NotificationOnboarding locale={locale}/>
       {metrics.length>0&&<section data-ready-section className="admin-start-section"><h2>{t.overview}</h2>
         <dl className="admin-start-metrics">{metrics.map(key=><div key={key} className="admin-start-panel">

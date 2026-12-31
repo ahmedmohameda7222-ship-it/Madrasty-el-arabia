@@ -126,6 +126,10 @@ class NativeScheduleReportOwnerTest {
             screenshot("w02-current")
             val first=hasText("00:00 – 12:00",substring=true) and hasText(classA,substring=true) and hasClickAction()
             val second=hasText("12:00 – 24:00",substring=true) and hasText(classB,substring=true) and hasClickAction()
+            shown(text("Geplante Unterrichtsstunden: 2"))
+            // Clock-derived phase is not a claim that learning/attendance records were completed.
+            if(current==a)shown(second and hasText("Später heute",substring=false))
+            else shown(first and hasText("Zeitfenster beendet",substring=false))
             // Actual current hero action uses the exact current class and authority.
             if(current==a){touch(text(action) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button));compose.waitUntil(25_000){nav.value.tab==SchoolTab.Attendance&&nav.value.attendanceClass==a&&nav.value.attendanceDate==day};touch(tab("Start"))}
             else {

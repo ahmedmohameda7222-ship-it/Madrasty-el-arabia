@@ -286,6 +286,7 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
         <h2>{text.today}</h2>
         {activeLessonChoice&&activeLessonChoice.lessons.length>1&&<p role="status">{text.chooseLesson}</p>}
         {teacher||child?<time className="home-lesson-date" dateTime={day}>{schoolDate}</time>:null}
+        {teacher&&current&&clock?.day===day&&clock.timezone===week.timezone&&<p data-teacher-lesson-count={lessons.length}>{locale==="ar"?"الحصص المجدولة":"Geplante Unterrichtsstunden"}: <bdi>{new Intl.NumberFormat(locale).format(lessons.length)}</bdi></p>}
         {lessons.length?<ul className="group-list">{lessons.map(row=>{
           if(child)return <li className="timetable-session" key={row.id}>
             <bdi dir="ltr">{minutes(row.start)} – {minutes(row.end)}</bdi>
@@ -294,10 +295,17 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
             {row.substitute&&<small>{text.substitute}</small>}
           </li>;
           const selected=activeLessonChoice?.lessons.some(lesson=>lesson.id===row.id);
+          const knownClock=current&&clock?.day===day&&clock.timezone===week.timezone?clock:undefined;
+          // Ending a time window is not evidence that the lesson was documented,
+          // attendance approved, or assignments completed.
+          const phase=selected&&knownClock?activeLessonChoice?.kind==="current"?text.currentLesson:text.next:
+            knownClock&&row.end<=knownClock.minutes?(locale==="ar"?"انتهى الوقت المحدد":"Zeitfenster beendet"):
+            knownClock&&row.start>knownClock.minutes?(locale==="ar"?"لاحقًا اليوم":"Später heute"):undefined;
+
           const content=<><bdi dir="ltr" className="confirmed-number">{minutes(row.start)} – {minutes(row.end)}</bdi>
             <span><bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
               <small><bdi>{[locale==="ar"?row.classNameAr:row.classNameDe,locale==="ar"?row.roomNameAr:row.roomNameDe,row.roomCode].filter(Boolean).join(" · ")}</bdi></small>
-              {selected&&<small>{activeLessonChoice?.kind==="current"?text.currentLesson:text.next}</small>}
+              {phase&&<small data-home-lesson-phase>{phase}</small>}
               {row.substitute?<small>{text.substitute}</small>:null}
             </span></>;
           return <li key={row.id}>
