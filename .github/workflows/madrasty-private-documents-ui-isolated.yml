@@ -1,0 +1,121 @@
+name: Madrasty isolated private documents browser
+on:
+  push:
+    branches: ['qa/madrasty-official-roster-final-20261231']
+permissions:
+  contents: read
+jobs:
+  signed-document-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      EXACT_CANDIDATE: '6efcac1da83478f5331df5b0c2915975eba3dcbd'
+      EXACT_TREE: '7dfbaacbfd8756e8c50c5e48d0c2644b0be6382d'
+      QA_DOCUMENT_UI_BROWSER: ${{ matrix.browser }}
+      QA_NATIVE_VOICE_BROWSER: ${{ matrix.browser }}
+      QA_FINAL_PARENT_MEDIA_ONLY: '1'
+    steps:
+      - name: Require disposable hosted runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test "$GITHUB_REF" = 'refs/heads/qa/madrasty-official-roster-final-20261231'
+          test -n "$RUNNER_TEMP"
+          echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: '6efcac1da83478f5331df5b0c2915975eba3dcbd'
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact candidate before fixture creation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXACT_CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXACT_TREE"
+          test -z "$(git status --porcelain)"
+          test ! -e qa/.env.local
+          test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
+          node qa/ci/protected-integrity.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - run: bash qa/readiness/install-browser.sh '${{ matrix.browser }}'
+      - run: sudo apt-get install -y --no-install-recommends libnss3-tools
+      - run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Actual private document browser flow against isolated Storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          workdir="$RUNNER_TEMP/MadrastyBuild/qa-supabase"
+          test "$(docker inspect --format '{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}' supabase_db_madrasty_final_qa)" = "madrasty_final_qa|$workdir"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const file='qa/native/run-authenticated.mjs';
+          let source=readFileSync(file,'utf8');
+          const anchor='  if(process.env.QA_NATIVE_VOICE_BROWSER){\n    const browser=process.env.QA_NATIVE_VOICE_BROWSER;';
+          assert.equal(source.split(anchor).length,2,'browser dispatcher anchor drift');
+          const injected=`  if(process.env.QA_DOCUMENT_UI_BROWSER){
+              const browser=process.env.QA_DOCUMENT_UI_BROWSER;
+              assert.ok(['chromium','webkit'].includes(browser)&&browser===process.env.QA_NATIVE_VOICE_BROWSER&&!direct);
+              const trustFile='/usr/local/share/ca-certificates/madrasty-document-qa.crt',nss=join(homedir(),'.pki/nssdb');
+              let trusted=false,nssTrusted=false;
+              try{
+                command('sudo',['install','-m','0644',certificates.ca,trustFile]);trusted=true;
+                command('sudo',['update-ca-certificates']);
+                mkdirSync(nss,{recursive:true});
+                if(!existsSync(join(nss,'cert9.db')))command('certutil',['-N','-d','sql:'+nss,'--empty-password']);
+                command('certutil',['-A','-d','sql:'+nss,'-n','Madrasty documents QA CA','-t','C,,','-i',certificates.ca]);nssTrusted=true;
+                const output=join(process.env.RUNNER_TEMP,'private-documents-ui');
+                await run('pnpm',['qa:web','--project='+browser,'--output',output,'ui-private-documents-actual.spec.ts','--trace=off','--reporter=line','--retries=0'],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});
+                const paths=readdirSync(output,{recursive:true}).map(String);
+                const manifests=paths.filter(path=>path.split(/[\\/]/).at(-1)==='private-documents-ui-evidence.json');
+                assert.equal(manifests.length,1);
+                const evidence=JSON.parse(readFileSync(join(output,manifests[0]),'utf8'));
+                assert.equal(evidence.candidate,process.env.EXACT_CANDIDATE);
+                assert.deepEqual([evidence.browserName,evidence.actualUi,evidence.interrupted,evidence.uploaded,evidence.creates],[browser,true,1,1,1]);
+                const required=['homework-interrupted.png','homework-confirmed.png','homework-family-document.png','excuse-family-document.png','publication-attachment-preview.png'];
+                assert.deepEqual(evidence.captures.map(x=>x.file),required);
+                for(const capture of evidence.captures){
+                  const path=join(output,manifests[0].split(/[\\/]/).slice(0,-1).join('/'),capture.file);
+                  const bytes=readFileSync(path);
+                  assert.ok(bytes.length>=33&&bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')));
+                  assert.equal(createHash('sha256').update(bytes).digest('hex'),capture.sha256);
+                }
+              }finally{
+                if(nssTrusted)command('certutil',['-D','-d','sql:'+nss,'-n','Madrasty documents QA CA']);
+                if(trusted){command('sudo',['rm','-f',trustFile]);command('sudo',['update-ca-certificates','--fresh']);}
+              }
+            }else if(process.env.QA_NATIVE_VOICE_BROWSER){
+              const browser=process.env.QA_NATIVE_VOICE_BROWSER;`;
+          source=source.replace(anchor,injected);
+          writeFileSync(file,source);
+          JS
+          test "$(git diff --name-only)" = qa/native/run-authenticated.mjs
+          node --check qa/native/run-authenticated.mjs
+          node qa/native/run-authenticated.mjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: isolated-private-documents-ui-${{ matrix.browser }}
+          path: |
+            ${{ runner.temp }}/private-documents-ui/**/private-documents-ui-evidence.json
+            ${{ runner.temp }}/private-documents-ui/**/homework-*.png
+            ${{ runner.temp }}/private-documents-ui/**/excuse-family-document.png
+            ${{ runner.temp }}/private-documents-ui/**/publication-attachment-preview.png
+          if-no-files-found: error
