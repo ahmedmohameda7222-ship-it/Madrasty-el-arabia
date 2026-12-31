@@ -99,7 +99,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["contracts","school","policy","academics","communication","finance","dispatch"]' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT') && '["school","academics","communication","finance","dispatch"]') || '["contracts","policy"]') }}
+        suite: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/native-ui-v3-implementation-2026-12-12' || github.ref == 'refs/heads/qa/native-ui-v3-acceptance-closure') && github.event.head_commit.message == 'V3_FULL_ACCEPTANCE')) && '["contracts","school","policy","academics","academics-monitor","academics-excuse","communication","finance","dispatch"]' || ((github.event_name == 'push' && github.event.head_commit.message == 'V3_DOMAIN_REHEARSAL_PILOT') && '["school","academics","academics-monitor","academics-excuse","communication","finance","dispatch"]') || '["contracts","policy"]') }}
     steps:
       - uses: actions/checkout@v4
         with:

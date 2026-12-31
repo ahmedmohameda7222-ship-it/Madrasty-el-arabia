@@ -20,7 +20,15 @@ test("the local contract declares the expected API operations with unique identi
   // then added the existing current-password bank verification operation.
   const retired = ["listMfaFactors", "enrollMfa", "createMfaChallenge", "verifyMfa",
     "createBankChangeChallenge", "verifyBankChangeChallenge"];
-  assert.equal(ids.length, 291 - retired.length + 1);
+  const remediation = [
+    "readHomeworkGradingSummary", "readHomeworkSubmissionCounts", "recordHomeworkSubmission",
+    "issueScopedPrivateDocument", "updateScopedPrivateDocument", "getScopedPrivateDocumentChunk",
+    "issueSchoolNewsDocument", "updateSchoolNewsDocument", "getSchoolNewsDocumentChunk",
+    "issueSchoolEventDocument", "updateSchoolEventDocument", "getSchoolEventDocumentChunk",
+    "recoverFinanceReceiptOutcome", "declareBankReconciliation",
+  ];
+  assert.equal(ids.length, 291 - retired.length + 1 + remediation.length);
+  for (const id of remediation) assert.ok(ids.includes(id), "missing reviewed operation: " + id);
   for (const id of retired) assert.ok(!ids.includes(id), `retired operation returned: ${id}`);
   assert.ok(ids.includes("verifyBankPassword"));
   assert.ok(ids.includes("changeStaffAccountLifecycle"));

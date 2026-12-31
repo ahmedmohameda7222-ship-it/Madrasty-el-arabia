@@ -30,7 +30,7 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   await page.goto("/de/school/more/oversight");
   await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
   await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toHaveCount(0);
-  await page.getByRole("button",{name:new RegExp(apple.code)}).click();
+  await page.getByRole("button",{name:new RegExp(apple.code)}).and(page.locator(`#monitor-class-${apple.id}`)).click();
   await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toBeVisible();
   await expect(page.getByText("Nur ansehen")).toBeVisible();
   await expect(page.getByRole("button",{name:"Prüfung hinzufügen"})).toHaveCount(0);
@@ -112,7 +112,7 @@ test("Admin sees only announced exams for selected class; another class and teac
   await createExam(other,berryOffering.offeringId,"PRIVATE BERRY DRAFT EXAM",false);
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/oversight");
-  await page.getByRole("button",{name:new RegExp(berry.code)}).click();
+  await page.getByRole("button",{name:new RegExp(berry.code)}).and(page.locator(`#monitor-class-${berry.id}`)).click();
   const exams=page.getByRole("tab",{name:"Prüfungen und Noten",exact:true});
   await exams.click();
   await expect(exams).toHaveAttribute("aria-selected","true");
@@ -146,7 +146,7 @@ test("Administrator attendance shortcut keeps its day through class selection, r
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/attendance?date="+day);
   await expect(page).toHaveURL("/de/school/more/oversight?date="+day);
-  await page.getByRole("button",{name:new RegExp(apple.code)}).click();
+  await page.getByRole("button",{name:new RegExp(apple.code)}).and(page.locator(`#monitor-class-${apple.id}`)).click();
   const dateLabel=(date:string)=>new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z"));
   const section=page.getByRole("tabpanel",{name:"Anwesenheit",exact:true});
   await expect(page.getByRole("tab",{name:"Anwesenheit",exact:true})).toHaveAttribute("aria-selected","true");
@@ -160,7 +160,7 @@ test("Administrator attendance shortcut keeps its day through class selection, r
   await expect(section.locator("article").filter({hasText:dateLabel(otherDay)})).toHaveCount(0);
   await page.getByRole("button",{name:"Zurück zu Klassen"}).click();
   expect(new URL(page.url()).searchParams.get("date")).toBe(day);
-  await page.getByRole("button",{name:new RegExp(apple.code)}).click();
+  await page.getByRole("button",{name:new RegExp(apple.code)}).and(page.locator(`#monitor-class-${apple.id}`)).click();
   await expect(section.locator("article").filter({hasText:dateLabel(day)})).toHaveCount(2);
   await section.getByRole("button",{name:"Alle Tage"}).click();
   await expect(page).toHaveURL(url=>!url.searchParams.has("date")&&url.searchParams.get("class")===apple.id&&url.searchParams.get("panel")==="attendance");
