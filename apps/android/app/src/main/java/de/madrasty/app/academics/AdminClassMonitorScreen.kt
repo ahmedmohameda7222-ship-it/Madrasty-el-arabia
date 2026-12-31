@@ -367,6 +367,22 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                         fun rank(room:JSONObject)=when(followUpByClass[room.optString("classId")]?.optString("attendanceFollowUp")){"awaiting_approval"->0;"not_started"->1;else->2}
                         val filtered=monitorVisibleClasses(rooms,language,browse.query)
                         val visible=if(browse.followUpFirst)filtered.sortedBy(::rank)else filtered
+                        if(currentClasses&&oversight.current&&oversightData!=null){
+                            val proof=rooms.mapNotNull{room->followUpByClass[room.optString("classId")]?.takeIf{it.optString("yearId")==room.optString("yearId")}}
+                            val known=proof.filter{it.optString("attendanceFollowUp") in setOf("approved","awaiting_approval","not_started","calendar_closed","future")}
+                            val pending=known.count{it.optString("attendanceFollowUp")=="awaiting_approval"}
+                            val missing=known.count{it.optString("attendanceFollowUp")=="not_started"}
+                            val unknown=(rooms.size-known.size).coerceAtLeast(0)
+                            val digits=NumberFormat.getIntegerInstance(locale)
+                            PolishGroup{
+                                Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                    Text(fm("Anwesenheitslisten dieses Schuljahres","متابعة كشوف هذه السنة")+" · "+isolate(formatSchoolDate(oversightData.getString("date"),locale)),style=MaterialTheme.typography.titleMedium)
+                                    Text(fm("Freigabe ausstehend","بانتظار الاعتماد")+": "+digits.format(pending)+" · "+fm("Nicht geöffnete Listen","كشوف لم تُفتح")+": "+digits.format(missing),style=MaterialTheme.typography.bodyMedium)
+                                    if(unknown>0)Text(fm("Klassen ohne bestätigten Status","فصول غير مؤكدة الحالة")+": "+digits.format(unknown),style=MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+
                         if(visible.isEmpty())AsyncSurface<Unit>(AsyncState.Empty(filtered=rooms.isNotEmpty()&&browse.query.isNotBlank())){}
                         val target=browse.returnClass
                         if(target!=null&&currentClasses&&visible.none{it.optString("classId")==target}){
@@ -410,6 +426,10 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                                             else->null
                                         }
                                         if(statusLabel!=null&&oversightData!=null)Text(isolate(formatSchoolDate(oversightData.getString("date"),locale))+" · "+statusLabel,style=MaterialTheme.typography.bodyMedium)
+                                        if(statusLabel!=null&&daily!=null&&oversight.current)Text(fm("Lehrkraft am Tag","المدرس في اليوم")+": "+(daily.text("teacherName")?.let(::isolate)?:stringResource(R.string.monitor_no_teacher)),style=MaterialTheme.typography.bodySmall)
+                                        if(status=="not_started")Text(fm("1 Liste fehlt","كشف واحد لم يُفتح"),style=MaterialTheme.typography.bodySmall)
+                                        monitorOfficialUnmarkedCount(daily)?.let{count->Text(fm("Nicht erfasst (bestätigte Liste)","غير مسجل في الكشف المعتمد")+": "+NumberFormat.getIntegerInstance(locale).format(count),style=MaterialTheme.typography.bodySmall)}
+
                                         if(daily!=null&&oversight.current&&oversightData!=null)Text((if(statusLabel==null)isolate(formatSchoolDate(oversightData.getString("date"),locale))+" · " else "")+lessonLabel,style=MaterialTheme.typography.bodySmall)
                                     }
                                     if((status=="awaiting_approval"||status=="not_started")&&oversightData!=null)TextButton(enabled=currentClasses&&oversight.current,onClick={
@@ -430,6 +450,14 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
         }
     }
     }
+}
+
+// Only an approved official sheet has public Admin unmarked-row counts.
+// Open teacher drafts and unknown/not-started rows deliberately remain null.
+private fun monitorOfficialUnmarkedCount(row:JSONObject?):Int?{
+    if(row==null||row.optString("attendanceFollowUp")!="approved"||row.optString("attendanceState")!="approved")return null
+    val value=row.opt("unmarkedCount") as? Number?:return null
+    return value.toDouble().takeIf{it>=0&&it<=Int.MAX_VALUE&&it==it.toInt().toDouble()}?.toInt()
 }
 
 @Composable
