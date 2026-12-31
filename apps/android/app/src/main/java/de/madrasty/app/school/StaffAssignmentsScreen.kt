@@ -110,17 +110,19 @@ private data class StaffProfileExit(val restore:FocusRequester?,val leave:()->Un
 
 private data class StaffBrowseScope(val assigning:Boolean,val query:String)
 
+private data class NativeStaffProvisionReceipt(val accountId:String,val staffId:String,val role:String,val displayName:String,val classId:String?,val yearId:String?)
+
 @Composable
 fun StaffAssignmentsScreen(model: IdentityViewModel, initial: SchoolWorkTarget.ClassAssignment? = null,
-    canCreateAdmin: Boolean = false, canEditStaff: Boolean = true, openSecurity: (() -> Unit)? = null, close: () -> Unit) {
+    canCreateAdmin: Boolean = false, canEditStaff: Boolean = true, openSecurity: (() -> Unit)? = null, openTimetable:(()->Unit)?=null, close: () -> Unit) {
     key(model.session?.actor,initial){
-        StaffAssignmentsContent(model,initial,canCreateAdmin,canEditStaff,openSecurity,close)
+        StaffAssignmentsContent(model,initial,canCreateAdmin,canEditStaff,openSecurity,openTimetable,close)
     }
 }
 
 @Composable
 private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTarget.ClassAssignment?,
-    canCreateAdmin:Boolean,canEditStaff:Boolean,openSecurity:(()->Unit)?,close:()->Unit){
+    canCreateAdmin:Boolean,canEditStaff:Boolean,openSecurity:(()->Unit)?,openTimetable:(()->Unit)?,close:()->Unit){
     if (!canEditStaff) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter) {
             Column(Modifier.widthIn(max=640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -161,6 +163,28 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
     var roleReturnFocus by remember{mutableStateOf<String?>(null)}
     var provisioningCreated by remember{mutableStateOf(false)}
     var provisionedTeacher by remember{mutableStateOf(false)}
+    var provisionReceipt by remember{mutableStateOf<NativeStaffProvisionReceipt?>(null)}
+    var confirmedNewStaff by remember{mutableStateOf<AsyncState<JSONObject>?>(null)}
+    var confirmAttempt by remember{mutableStateOf(0)}
+    var confirmedVersion by remember{mutableStateOf<Pair<Int,Int>?>(null)}
+    var assignmentContext by remember{mutableStateOf<NativeStaffProvisionReceipt?>(null)}
+    val exactCreated=(confirmedNewStaff as? AsyncState.Ready)?.content?.takeIf{row->
+        if(confirmedVersion!=(reload to confirmAttempt))return@takeIf false
+        val receipt=provisionReceipt
+        receipt!=null&&row.optString("id")==receipt.staffId&&row.optString("accountId")==receipt.accountId&&row.optString("role")=="teacher"&&!row.optBoolean("disabled")
+    }
+    LaunchedEffect(provisionReceipt,confirmAttempt,reload){
+        val receipt=provisionReceipt?.takeIf{it.role=="teacher"}?:return@LaunchedEffect
+        confirmedNewStaff=AsyncState.InitialLoading(SkeletonShape.Detail)
+        val read=assignmentLoad({confirmAttempt++}){
+            val row=decodeData(model.schoolRequest("/school/staff/"+receipt.staffId)){it as JSONObject}.data
+            if(row.optString("id")!=receipt.staffId||row.optString("accountId")!=receipt.accountId||row.optString("role")!="teacher"||row.optBoolean("disabled"))
+                throw IllegalStateException("Unconfirmed staff provisioning profile")
+            row
+        }
+        if(provisionReceipt==receipt){confirmedVersion=reload to confirmAttempt;confirmedNewStaff=read}
+    }
+
     var existingGranted by remember{mutableStateOf(false)}
     var profileDirty by remember{mutableStateOf(false)}
     var profilePending by remember{mutableStateOf(false)}
@@ -194,6 +218,9 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
         provisioningCreated=activeProvisionMode=="teacher"||activeProvisionMode=="admin"||existingGranted
         selected=null;newStaff=null;search="";query="";reload++
     }
+    val directSaved:(NativeStaffProvisionReceipt)->Unit={receipt->
+        provisionReceipt=receipt;assignmentContext=null;confirmedNewStaff=null;saved()
+    }
     LaunchedEffect(canCreateAdmin){
         if(!canCreateAdmin&&newStaff in setOf("choose","admin","existing"))newStaff=null
     }
@@ -213,7 +240,7 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
                 }else if(activeProvisionMode=="existing"){
                     ExistingAdminAccount(model,clearForm,saved)
                 }else key(activeProvisionMode){
-                    DirectStaffAccountForm(model,activeProvisionMode,true,cancel=clearForm,saved=saved)
+                    DirectStaffAccountForm(model,activeProvisionMode,true,cancel=clearForm,saved=directSaved)
                 }
             }
         }
@@ -302,9 +329,17 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
         if(provisioningCreated){
             Text(stringResource(if(existingGranted)R.string.admin_membership_granted else R.string.saved),Modifier.focusRequester(provisioningReceiptFocus).focusable().semantics { liveRegion=LiveRegionMode.Polite },
                 style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurface)
-            if(provisionedTeacher&&!assigning){
-                Text(if(LocalConfiguration.current.locales[0].language=="ar")"أكمل تكليف المدرس والفصول والصلاحيات اللازمة." else "Vervollständige Klassen, Fächer und erforderliche Zugriffsrechte der Lehrkraft.",style=MaterialTheme.typography.bodyMedium)
-                SchoolButton(stringResource(R.string.staff_assignments),onClick={profileNavExit(profileBackFocus){assigning=true;provisioningCreated=false;provisionedTeacher=false}},enabled=!profileBusy)
+            if(provisionedTeacher&&provisionReceipt!=null){
+                Text(fm("Die Anmeldedaten wurden direkt erstellt. Es wurde keine Einladung gesendet.","تم إنشاء بيانات الدخول مباشرة، ولم تُرسل دعوة."),style=MaterialTheme.typography.bodyMedium)
+                val confirmed=exactCreated
+                if(confirmed!=null){
+                    Text(isolate(confirmed.getString("displayName")),Modifier.testTag("staff-provision-confirmed-name"),style=MaterialTheme.typography.titleMedium)
+                    Text(fm("Vervollständige Klassen, Fächer und erforderliche Zugriffsrechte der Lehrkraft.","أكمل تكليف المدرس والفصول والصلاحيات اللازمة."),style=MaterialTheme.typography.bodyMedium)
+                    if(!assigning){
+                        SchoolButton(stringResource(R.string.staff_assignments),onClick={profileNavExit(profileBackFocus){assignmentContext=provisionReceipt;assigning=true}},enabled=!profileBusy)
+                        openTimetable?.let{open->SchoolButton(fm("Wochenplan öffnen","فتح الجدول الدراسي"),onClick={profileNavExit(profileBackFocus,open)},enabled=!profileBusy)}
+                    }
+                }else confirmedNewStaff?.let{AsyncSurface(it,SkeletonShape.Detail){}}
             }
         }
         if(receiptVersion>0&&!assigning){
@@ -312,7 +347,7 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
                 style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurface)
         }
         Choice(!assigning,R.string.staff_profiles,enabled=!profileBusy,modifier=Modifier.focusRequester(profileModeFocus)){
-            if(assigning)profileNavExit(profileModeFocus){resetProfileSelection();assigning=false}
+            if(assigning)profileNavExit(profileModeFocus){resetProfileSelection();assignmentContext=null;assigning=false}
         }
         Choice(assigning,R.string.class_assignments,enabled=!profileBusy,modifier=Modifier.focusRequester(assignmentModeFocus)){
             if(!assigning)profileNavExit(assignmentModeFocus){resetProfileSelection();assigning=true}
@@ -325,19 +360,23 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
         if(!assigning&&visiblePeople !is AsyncState.Forbidden){
             FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 SchoolButton(stringResource(R.string.staff_add),onClick={profileNavExit(teacherOpener){
-                    resetProfileSelection();provisioningCreated=false;roleReturnFocus=null;newStaff="teacher"
+                    resetProfileSelection();provisioningCreated=false;provisionReceipt=null;confirmedNewStaff=null;assignmentContext=null;roleReturnFocus=null;newStaff="teacher"
                 }},modifier=Modifier.focusRequester(teacherOpener),variant=SchoolButtonVariant.Primary,enabled=!profileBusy)
                 if(canCreateAdmin){
                     SchoolButton(stringResource(R.string.staff_add_admin),onClick={profileNavExit(adminOpener){
-                        resetProfileSelection();provisioningCreated=false;roleReturnFocus=null;newStaff="choose"
+                        resetProfileSelection();provisioningCreated=false;provisionReceipt=null;confirmedNewStaff=null;assignmentContext=null;roleReturnFocus=null;newStaff="choose"
                     }},modifier=Modifier.focusRequester(adminOpener).testTag("staff-create-admin-role"),enabled=!profileBusy)
                 }
             }
         }
         if(assigning){
-            val teachers=(visiblePeople as? AsyncState.Ready)?.content?.filterNot{it.isNull("accountId")||it.getBoolean("disabled")}.orEmpty()
-            ClassAssignments(model,commands,teachers,initial,teacherState=visiblePeople,requestScopeExit=::profileNavExit,
-                assignmentResetVersion=assignmentResetVersion,onAssignmentDirty={profileDirty=it},onAssignmentPending={profilePending=it})
+            val context=assignmentContext
+            val preferred=exactCreated?.takeIf{context!=null&&it.optString("id")==context.staffId}
+            val teachers=((visiblePeople as? AsyncState.Ready)?.content?.filterNot{it.isNull("accountId")||it.getBoolean("disabled")}.orEmpty()+listOfNotNull(preferred)).distinctBy{it.getString("id")}
+            val destination=context?.let{receipt->if(receipt.classId!=null&&receipt.yearId!=null)SchoolWorkTarget.ClassAssignment(receipt.classId,receipt.yearId)else null}?:initial
+            if(context==null||preferred!=null)ClassAssignments(model,commands,teachers,destination,teacherState=visiblePeople,requestScopeExit=::profileNavExit,
+                assignmentResetVersion=assignmentResetVersion,onAssignmentDirty={profileDirty=it},onAssignmentPending={profilePending=it},preferredStaffId=preferred?.getString("id"))
+            else confirmedNewStaff?.let{AsyncSurface(it,SkeletonShape.Detail){}}
         }
         if(!assigning)AsyncSurface(visiblePeople) { rows ->
                 PolishGroup {
@@ -566,7 +605,7 @@ private fun StaffProvisionDiscard(onDismiss:()->Unit,onConfirm:()->Unit){
  * stay in ephemeral form state, never in the idempotency-attempt map. */
 @Composable
 private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
-    canAssignClass: Boolean, cancel: (() -> Unit)? = null, standalone:Boolean=false, saved: () -> Unit) {
+    canAssignClass: Boolean, cancel: (() -> Unit)? = null, standalone:Boolean=false, saved: (NativeStaffProvisionReceipt) -> Unit) {
     ActiveTask()
     val language = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
     var saving by remember { mutableStateOf(false) }
@@ -588,6 +627,7 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
     var serverField by remember { mutableStateOf<String?>(null) }
     var errorAttempt by remember { mutableStateOf(0) }
     var receipt by remember { mutableStateOf(false) }
+    var createdReceipt by remember{mutableStateOf<NativeStaffProvisionReceipt?>(null)}
     var showDiscard by remember { mutableStateOf(false) }
     var restoreBack by remember { mutableStateOf(false) }
     val cancelFocus=remember{FocusRequester()}
@@ -626,7 +666,7 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
         }
     }
     fun markEdited(field:String){
-        receipt=false
+        receipt=false;createdReceipt=null
         if(serverField==field)serverField=null
     }
     LaunchedEffect(role,canAssignClass,assign,yearRetry) {
@@ -730,13 +770,16 @@ private fun DirectStaffAccountForm(model: IdentityViewModel, role: String,
             check(created.getString("role") == submittedRole)
             java.util.UUID.fromString(created.getString("accountId"))
             java.util.UUID.fromString(created.getString("staffId"))
+            val result=NativeStaffProvisionReceipt(created.getString("accountId"),created.getString("staffId"),submittedRole,name.trim(),classroom.takeIf{role=="teacher"&&canAssignClass&&assign&&checkedClass},year.takeIf{role=="teacher"&&canAssignClass&&assign&&checkedClass})
             password = ""; repeatedPassword = ""; name = ""; email = ""; phone = ""; assign = false; year = ""; classroom = ""
-            baselineLocale=locale;receipt=true
-            saved()
+            baselineLocale=locale;receipt=true;createdReceipt=result
+            saved(result)
     }
-    if(standalone&&receipt)Text(stringResource(R.string.staff_provision_created),
-        Modifier.focusRequester(receiptFocus).focusable().semantics { liveRegion=LiveRegionMode.Polite },
-        style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurface)
+    if(standalone&&receipt){
+        Text(stringResource(R.string.staff_provision_created),Modifier.focusRequester(receiptFocus).focusable().semantics { liveRegion=LiveRegionMode.Polite },style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurface)
+        createdReceipt?.let{Text(isolate(it.displayName),style=MaterialTheme.typography.titleMedium)}
+        Text(fm("Die Anmeldedaten wurden direkt erstellt. Es wurde keine Einladung gesendet. Diese Rolle darf Zuordnungen nicht verwalten.","تم إنشاء بيانات الدخول مباشرة، ولم تُرسل دعوة. لا يتضمن هذا الدور صلاحية إدارة التكليفات."))
+    }
     if(showDiscard){
         StaffProvisionDiscard(onDismiss={showDiscard=false;restoreBack=true},
             onConfirm={showDiscard=false;cancel?.invoke()})
@@ -922,7 +965,7 @@ private data class NativeAssignmentTask(
 private fun ClassAssignments(model:IdentityViewModel,commands:SchoolCommandAttempts,people:List<JSONObject>,
     initial:SchoolWorkTarget.ClassAssignment?,teacherState:AsyncState<List<JSONObject>>,
     requestScopeExit:(FocusRequester?,()->Unit)->Unit,assignmentResetVersion:Int,
-    onAssignmentDirty:(Boolean)->Unit,onAssignmentPending:(Boolean)->Unit){
+    onAssignmentDirty:(Boolean)->Unit,onAssignmentPending:(Boolean)->Unit,preferredStaffId:String?=null){
     val de=LocalConfiguration.current.locales[0].language=="de"
     var year by remember(initial){mutableStateOf(initial?.yearId.orEmpty())}
     var classId by remember(initial){mutableStateOf(initial?.classId.orEmpty())}
@@ -1042,7 +1085,7 @@ private fun ClassAssignments(model:IdentityViewModel,commands:SchoolCommandAttem
             if(activeEditor?.operation=="new"){
                 AsyncSurface(subjects){}
                 val catalog=(subjects as? AsyncState.Ready)?.content.orEmpty()
-                DatedAssignmentForm(people,catalog,de,actionLabels.keys,"new",task){body->
+                DatedAssignmentForm(people,catalog,de,actionLabels.keys,"new",task,preferredStaffId=preferredStaffId){body->
                     model.schoolCommand(commands,base,"POST",body)
                     task.confirmed()
                 }
@@ -1196,10 +1239,11 @@ private fun AssignmentRevokeDialog(task:NativeAssignmentTask,revoke:suspend ()->
 @Composable
 private fun DatedAssignmentForm(
     people:List<JSONObject>,subjects:List<JSONObject>,de:Boolean,actions:Set<String>,mode:String,
-    task:NativeAssignmentTask,save:suspend (JSONObject)->Unit,
+    task:NativeAssignmentTask,preferredStaffId:String?=null,save:suspend (JSONObject)->Unit,
 ){
     ActiveTask()
-    var staff by remember{mutableStateOf("")}
+    val initialStaff=preferredStaffId?.takeIf{id->mode=="new"&&people.any{it.optString("id")==id}}.orEmpty()
+    var staff by remember{mutableStateOf(initialStaff)}
     var kind by remember{mutableStateOf("primary")}
     var subject by remember{mutableStateOf("")}
     var from by remember{mutableStateOf("")}
@@ -1216,7 +1260,7 @@ private fun DatedAssignmentForm(
     }
     fun markDraft(field:String){
         if(error==field)error=null
-        task.dirty(staff.isNotEmpty()||kind!="primary"||subject.isNotEmpty()||from.isNotEmpty()||until.isNotEmpty()||capabilities.isNotEmpty())
+        task.dirty(staff!=initialStaff||kind!="primary"||subject.isNotEmpty()||from.isNotEmpty()||until.isNotEmpty()||capabilities.isNotEmpty())
     }
     fun valid()=people.any{it.optString("id")==staff}&&capabilities.isNotEmpty()&&capabilities.all{it in actions}&&schoolDate(from)&&
         (mode=="replace"||dateRange(from,until))&&

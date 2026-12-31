@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.os.Environment
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.view.WindowInsets
+import android.view.inspector.WindowInspector
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.key
@@ -88,6 +90,45 @@ class NativeAttendanceRosterThirtyTest {
         }
         fun shown(m:SemanticsMatcher)=exact(m).let{if(!it.isDisplayed())it.performScrollTo();it.assertIsDisplayed()}
         fun tap(m:SemanticsMatcher)=shown(m).assertIsEnabled().performTouchInput{click()}
+        fun settleIme(){
+            var hiddenSince:Long?=null
+            compose.waitUntil(12_000){
+                var stable=false
+                instrumentation.runOnMainSync{
+                    val focused=WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()&&it.rootWindowInsets!=null}
+                    val ime=WindowInsets.Type.ime()
+                    val visible=focused.filter{it.rootWindowInsets?.isVisible(ime)==true||it.rootWindowInsets?.getInsets(ime)?.bottom!=0}
+                    visible.forEach{it.windowInsetsController?.hide(ime)}
+                    val now=SystemClock.elapsedRealtime()
+                    if(focused.isEmpty()||visible.isNotEmpty())hiddenSince=null else if(hiddenSince==null)hiddenSince=now
+                    stable=hiddenSince?.let{now-it>=450}==true
+                }
+                stable
+            }
+        }
+        fun visibleReady(match:SemanticsMatcher):SemanticsNodeInteraction{
+            // A provider refresh temporarily replaces stale rows and can move a
+            // conflict outside the shorter filtered viewport. Retry only exact
+            // read-only scroll/geometry acquisition, never the mutation touch.
+            val actionable=match and isEnabled()
+            val until=SystemClock.elapsedRealtime()+12_000
+            var acquired:SemanticsNodeInteraction?=null
+            while(SystemClock.elapsedRealtime()<until&&acquired==null){
+                runCatching{
+                    if(compose.onAllNodes(actionable).fetchSemanticsNodes().size==1){
+                        val target=compose.onNode(actionable)
+                        if(!target.isDisplayed())target.performScrollTo()
+                        val current=compose.onNode(actionable)
+                        current.assertIsDisplayed().assertIsEnabled()
+                        val geometry=current.fetchSemanticsNode().boundsInRoot
+                        check(geometry.width>0f&&geometry.height>0f)
+                        acquired=current
+                    }
+                }
+                if(acquired==null)SystemClock.sleep(120)
+            }
+            return requireNotNull(acquired){"Exact enabled conflict action was not reachable after scoped refresh"}
+        }
         fun read()=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data")}
         fun chooseMark(mark:SemanticsMatcher,id:String,state:String,revision:Int){
             val slot="sheet/$classId/$day"
@@ -204,7 +245,7 @@ class NativeAttendanceRosterThirtyTest {
             try{chooseMark(lateTag,lateId,"late",late.getInt("revision"))}catch(problem:Throwable){runCatching{capture("first-mark-failure")};throw problem}
             shown(search).performTextReplacement(absent.getString("studentNumber"));shownCount(1)
             chooseMark(absentTag,absentId,"absent_unexcused",absent.getInt("revision"))
-            assertEquals(30,read().getJSONObject("counts").getInt("unmarked"))
+            settleIme();assertEquals(30,read().getJSONObject("counts").getInt("unmarked"))
             // A real authorized competing write changes the row revision. The
             // local explicitly dirty editor must never silently overwrite it.
             val competing=JSONObject().put("edits",JSONArray().put(JSONObject().put("rowId",lateId).put("revision",late.getInt("revision")).put("status","present")))
@@ -215,10 +256,19 @@ class NativeAttendanceRosterThirtyTest {
             // conflict sooner; either case still has authoritative readback.
             tap(save)
             val reapply=named("Eigene Auswahl mit der neuen Version übernehmen") and hasClickAction()
-            shown(reapply);shownCount(2)
-            assertEquals("present",status(lateId));assertEquals("absent_unexcused",status(absentId))
-            shown(reapply);capture("conflict");tap(reapply)
-            shownCount(1);tap(save)
+            compose.waitUntil(20_000){val current=read();row(current,lateId).optString("status")=="present"&&row(current,absentId).optString("status")=="absent_unexcused"}
+            val conflicted=read();assertEquals("present",row(conflicted,lateId).getString("status"));assertEquals("absent_unexcused",row(conflicted,absentId).getString("status"))
+            val newRevision=row(conflicted,lateId).getInt("revision");assertTrue(newRevision>late.getInt("revision"))
+            fun saved()=runBlocking{model.readAttendanceDraft("sheet/$classId/$day")}?.optJSONObject("drafts")?.optJSONObject(lateId)
+            try{
+                visibleReady(named("Angezeigte Schüler: 2 / 30"))
+                compose.waitUntil(10_000){saved()?.let{it.optString("status")=="late"&&it.optInt("revision")==late.getInt("revision")}==true}
+                settleIme();visibleReady(reapply);capture("conflict")
+                visibleReady(reapply).performTouchInput{click()}
+                compose.waitUntil(10_000){saved()?.let{it.optString("status")=="late"&&it.optInt("revision")==newRevision}==true}
+                visibleReady(named("Angezeigte Schüler: 1 / 30"))
+            }catch(problem:Throwable){runCatching{capture("conflict-reapply-failure")};throw problem}
+            tap(save)
             shown(named("Gespeichert"))
             val two=read();assertEquals("late",row(two,lateId).getString("status"));assertEquals("absent_unexcused",row(two,absentId).getString("status"))
             assertEquals(28,two.getJSONObject("counts").getInt("unmarked"))

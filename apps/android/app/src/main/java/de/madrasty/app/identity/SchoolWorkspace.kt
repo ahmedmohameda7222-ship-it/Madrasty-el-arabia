@@ -1139,7 +1139,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                 state.selectBrowseTab(SchoolTab.Attendance,Persona.Teacher,rights::allows);state.attendanceClass=classId;state.attendanceDate=date
             })else null)
         is WorkspacePage.Assignments -> StaffAssignmentsScreen(model,page.classTarget,rights.access,rights.school||rights.academic,
-            openSecurity={state.open(WorkspacePage.Security)},close=state::back)
+            openSecurity={state.open(WorkspacePage.Security)},openTimetable={state.open(WorkspacePage.Timetable())},close=state::back)
         is WorkspacePage.Invitations -> GuardianInvitationsScreen(model,page.batch,page.id,state.invitationBrowse(page),
             registerExit={guard->state.registerInvitationExit(page,guard)},close=state::back)
         is WorkspacePage.Import -> ImportScreen(model,{state.open(WorkspacePage.Invitations(it))},page.job,state::back,

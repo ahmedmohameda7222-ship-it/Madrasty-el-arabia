@@ -82,12 +82,27 @@ test("an invitation-only administrator can provision teachers without school adm
   try{
     await school.seed();
     const token=await school.bearer("office","admin");
-    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"}]);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"},
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"b".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"}]);
+    const privateReads:string[]=[];const provisionWrites:string[]=[];
+    page.on("request",r=>{const path=new URL(r.url()).pathname;if(r.method()==="GET"&&/^\/api\/v1\/school\/(?:staff(?:\/|$)|years(?:\/|$)|classes(?:\/|$)|timetable(?:\/|$))/.test(path))privateReads.push(path);if(r.method()==="POST"&&path==="/api/v1/staff/provision")provisionWrites.push(path);});
     await page.goto("/de/school/more/assignments");
     await expect(page.getByRole("heading",{name:"Lehrkraft hinzufügen"}).first()).toBeVisible();
     await expect(page.getByRole("textbox",{name:"E-Mail-Adresse"})).toBeVisible();
     await expect(page.getByRole("button",{name:"Admin hinzufügen"})).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Klasseneinsätze"})).toHaveCount(0);
+    const name="QA Invite-only "+school.run,email=school.run+".invite-only@madrasty.invalid";
+    await page.locator('input[name="displayName"]').fill(name);await page.locator('input[name="email"]').fill(email);
+    await page.locator('input[name="password"]').fill("QA-invite-only-permanent-2026");await page.locator('input[name="confirmPassword"]').fill("QA-invite-only-permanent-2026");
+    const response=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/staff/provision"&&r.request().method()==="POST");
+    await page.getByRole("button",{name:"Konto erstellen"}).click();expect((await response).status()).toBe(201);
+    const admin=await school.bearer("admin","admin");
+    const actual=(await fixtureApi(school,"/school/staff?query="+encodeURIComponent(name),{token:admin,persona:"admin"})).payload.data.filter((person:{displayName:string;role:string})=>person.displayName===name&&person.role==="teacher");
+    expect(actual).toHaveLength(1);expect(actual[0].id).toBeTruthy();expect(actual[0].accountId).toBeTruthy();
+    const receipt=page.locator(`[data-staff-provision-receipt="${actual[0].id}"]`);await expect(receipt).toContainText(name);
+    await expect(receipt).toContainText("Es wurde keine Einladung gesendet. Diese Rolle darf Zuordnungen nicht verwalten.");
+    await expect(receipt.getByRole("link")).toHaveCount(0);expect(privateReads).toEqual([]);expect(provisionWrites).toHaveLength(1);
+    await fixtureApi(school,`/school/staff/${actual[0].id}`,{token,persona:"admin",status:403});
   }finally{await school.close();}
 });
 
@@ -142,7 +157,24 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
       page.getByRole("button",{name:"Konto erstellen"}).click(),
     ]);
     expect(provisioned.status(),"actual authorized staff provisioning response").toBe(201);
-    await expect(page.getByText(teacherName)).toBeVisible({timeout:25_000});
+    const createdStaff=(await fixtureApi(school,"/school/staff?query="+encodeURIComponent(teacherName),{token,persona:"admin"})).payload.data;
+    const created=createdStaff.find((person:{displayName:string;role:string})=>person.displayName===teacherName&&person.role==="teacher");
+    expect(created?.id).toBeTruthy();expect(created?.accountId).toBeTruthy();
+    const receipt=page.locator(`[data-staff-provision-receipt="${created.id}"]`);
+    await expect(receipt.getByRole("heading",{name:teacherName,exact:true})).toBeVisible({timeout:25_000});
+    await expect(receipt).toContainText("Es wurde keine Einladung gesendet.");
+    const follow=receipt.getByRole("link",{name:"Klassen und Zuordnungen öffnen",exact:true});
+    await expect(follow).toHaveAttribute("href",`/de/school/more/assignments?advanced=1&staff=${created.id}&class=${classroom.id}&year=${year.id}`);
+    await expect(receipt.getByRole("link",{name:"Wochenplan öffnen",exact:true})).toHaveAttribute("href",`/de/school/more/timetable?class=${classroom.id}&year=${year.id}`);
+    // Opening the exact staff context must not create another account or assignment.
+    const beforeFollow=(await fixtureApi(school,`/school/classes/${classroom.id}/assignments`,{token,persona:"admin"})).payload.data;
+    await follow.click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("staff")===created.id&&url.searchParams.get("class")===classroom.id);
+    await expect(page.locator(`[data-staff-assignment-context="${created.id}"]`)).toContainText(teacherName);
+    await expect(page.locator('select[name="staffId"]')).toHaveValue(created.id);
+    expect((await fixtureApi(school,`/school/classes/${classroom.id}/assignments`,{token,persona:"admin"})).payload.data).toEqual(beforeFollow);
+    await page.goBack();
+    await expect(page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true})).toBeEnabled({timeout:25_000});
     // Wait for the account-creation refresh before leaving the workspace.
     await expect(page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true})).toBeEnabled();
     // Use a separate tab for the persisted-state check so the source page refresh cannot interrupt navigation.

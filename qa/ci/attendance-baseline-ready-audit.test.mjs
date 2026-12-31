@@ -37,3 +37,14 @@ test("W01 Native calendar accepts only exact signed civil date including Materia
  assert.match(source,/shown\(named\("Anwesenheitstag \(YYYY-MM-DD\)"\) and hasClickAction\(\)\)\.assertTextContains\(expectedDisplay,substring=false\)/);
  assert.match(source,/assertEquals\(day,dayCatalog\.getString\("date"\)\)/);
 });
+test("W01 conflict witness waits actual signed conflict, settles IME, and performs exactly one visible reapply before revised draft save",()=>{
+ const source=read("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeAttendanceRosterThirtyTest.kt");
+ assert.match(source,/fun settleIme\(\)/);
+ assert.match(source,/windowInsetsController\?\.hide\(ime\)/);
+ assert.match(source,/fun visibleReady\(match:SemanticsMatcher\)/);
+ assert.match(source,/row\(conflicted,lateId\)\.getString\("status"\)/);
+ assert.match(source,/val newRevision=row\(conflicted,lateId\)\.getInt\("revision"\)/);
+ assert.match(source,/visibleReady\(reapply\)\.performTouchInput\{click\(\)\}/);
+ assert.equal((source.match(/visibleReady\(reapply\)\.performTouchInput\{click\(\)\}/g)??[]).length,1);
+ assert.match(source,/saved\(\)\?\.let\{it\.optString\("status"\)=="late"&&it\.optInt\("revision"\)==newRevision\}/);
+});
