@@ -29,3 +29,11 @@ test("W01 exact selected and encrypted-row persistence precede competing write; 
  assert.match(source,/assertEquals\(revision,value\.getInt\("revision"\)\)/);
  assert.match(source,/chooseMark\(lateTag,lateId,"late",late\.getInt\("revision"\)\)/);
 });
+test("W01 Native calendar accepts only exact signed civil date including Material today's localized label, checks displayed selection",()=>{
+ const source=read("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeAttendanceRosterThirtyTest.kt");
+ assert.match(source,/val todayDate=material\("today_description"\)\+", "\+exactDate/);
+ for(const label of ["exactDate","todayDate"])assert.match(source,new RegExp("hasText\\("+label+",substring=false\\)"));
+ assert.match(source,/dayLabels and hasClickAction\(\) and dialog and SemanticsMatcher\.expectValue\(SemanticsProperties\.Role,Role\.Button\)/);
+ assert.match(source,/shown\(named\("Anwesenheitstag \(YYYY-MM-DD\)"\) and hasClickAction\(\)\)\.assertTextContains\(expectedDisplay,substring=false\)/);
+ assert.match(source,/assertEquals\(day,dayCatalog\.getString\("date"\)\)/);
+});
