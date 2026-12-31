@@ -5,4 +5,17 @@
     <string name="cashbook_current_not_filtered">تصفية الحساب تغيّر سجل الحركات فقط، وليس رصيد الخزنة أعلاه.</string>
     <string name="cashbook_open_matching">مدفوعات تحتاج مطابقة</string>
     <string name="cashbook_bank_balance_unavailable">لا يُعرض رصيد الحساب البنكي هنا؛ السجل يعرض الحركات البنكية المسجلة فقط.</string>
+    <string name="bank_statement_title">مطابقة كشف البنك</string>
+    <string name="bank_statement_hint">إقرار يدوي من كشف الحساب؛ ليس رصيدًا مباشرًا ولا يغير الحركات.</string>
+    <string name="bank_statement_reference">مرجع كشف الحساب</string>
+    <string name="bank_statement_opening">رصيد البداية من الكشف</string>
+    <string name="bank_statement_closing">رصيد النهاية من الكشف</string>
+    <string name="bank_statement_saved_net">صافي التسجيل وقت الإقرار</string>
+    <string name="bank_statement_variance">الفرق</string>
+    <string name="bank_statement_stale">إقرار سابق؛ لا يعد مطابقًا للسجل الحالي.</string>
+    <string name="bank_statement_matched">مطابق حسب الإقرار</string>
+    <string name="bank_statement_difference">يوجد فرق حسب الإقرار</string>
+    <string name="bank_statement_unattributed">لا يمكن تحديد حساب واحد للحركات المسجلة. لا يمكن تسجيل مطابقة.</string>
+    <string name="bank_statement_new">إقرار مطابقة جديد</string>
+    <string name="bank_statement_attest">أؤكد أن المبالغ لهذا الحساب والفترة من الكشف الأصلي.</string>
 </resources>

@@ -1,9 +1,14 @@
 import { z } from "zod";
 import { localeSchema, revisionSchema } from "../http";
+import { studentMetadataShape, type StudentMetadata } from "./families";
 
 export const maxFamilyUploadBytes = 2_500_000;
 export const importMime = z.enum(["text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]);
 const column = z.int().min(1).max(64);
+// CSV/XLSX child columns are explicitly separate from organizational familyName.
+export const importStudentMetadataMap={studentOfficialNumber:"officialNumber",studentGivenName:"givenName",studentFamilyName:"familyName",studentNationality:"nationality",studentGender:"gender",studentHomeLanguage:"homeLanguage",studentPickupNote:"authorizedPickupNote",studentRawContactEmails:"rawContactEmails",studentRawContactPhones:"rawContactPhones"} as const;
+const metadataColumns={studentOfficialNumber:column.optional(),studentGivenName:column.optional(),studentFamilyName:column.optional(),studentNationality:column.optional(),studentGender:column.optional(),studentHomeLanguage:column.optional(),studentPickupNote:column.optional(),studentRawContactEmails:column.optional(),studentRawContactPhones:column.optional()};
+
 export const importUploadInput = z.object({
   fileName: z.string().trim().min(1).max(180),
   mime: importMime,
@@ -14,7 +19,7 @@ export const importColumns = z.object({
   familyKey: column.optional(), familyName: column.optional(),
   childKey: column, studentNumber: column.optional(), childName: column,
   guardianKey: column, guardianName: column, email: column,
-  communicationLocale: column, payerCandidate: column.optional(),
+  communicationLocale: column, payerCandidate: column.optional(),...metadataColumns,
 }).refine((mapping) => {
   const indices = Object.values(mapping);
   return new Set(indices).size === indices.length;
@@ -45,6 +50,8 @@ export const normalizedImportSchema = z.object({
   childName: z.string().trim().min(1).max(200), guardianKey: mappedText,
   guardianName: z.string().trim().min(1).max(200), email: z.email().max(254).transform((value) => value.toLowerCase()),
   communicationLocale: localeSchema, payerCandidate: z.boolean().nullable(),
+  studentOfficialNumber:studentMetadataShape.officialNumber,studentGivenName:studentMetadataShape.givenName,studentFamilyName:studentMetadataShape.familyName,
+  studentNationality:studentMetadataShape.nationality,studentGender:studentMetadataShape.gender,studentHomeLanguage:studentMetadataShape.homeLanguage,studentPickupNote:studentMetadataShape.authorizedPickupNote,studentRawContactEmails:studentMetadataShape.rawContactEmails,studentRawContactPhones:studentMetadataShape.rawContactPhones,
 }).refine(row=>Boolean(row.familyKey)===Boolean(row.familyName),{path:["familyKey"],message:"Family key and name must be supplied together"});
 export const importDispositions = z.enum(["new", "existing", "duplicate", "conflict", "revoked", "skipped"]);
 export const importReasonSchema = z.enum([
@@ -81,4 +88,10 @@ export const importReceiptSchema = z.object({
   linksCreated: z.int().nonnegative(), eligibleGuardians: z.int().nonnegative(),
 });
 export type NormalizedFamilyImport = z.infer<typeof normalizedImportSchema>;
+export function importStudentMetadata(input:NormalizedFamilyImport):StudentMetadata {
+  // Blank/unmapped columns are not instructions to clear existing fields.
+  return Object.fromEntries(Object.entries(importStudentMetadataMap).flatMap(([column,key])=>{
+    const value=input[column as keyof typeof importStudentMetadataMap];return typeof value==="string"&&value!==""?[[key,value]]:[];
+  }));
+}
 export type ImportReason = z.infer<typeof importReasonSchema>;

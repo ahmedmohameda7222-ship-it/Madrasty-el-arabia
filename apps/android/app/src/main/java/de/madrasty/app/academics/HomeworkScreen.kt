@@ -1,5 +1,10 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.documents.SelectedScopedDocument
+import de.madrasty.app.documents.ScopedAttachmentPicker
+import de.madrasty.app.documents.ScopedAttachmentDownload
+import de.madrasty.app.documents.stageScopedDocument
+
 import android.net.Uri
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
@@ -345,16 +350,16 @@ private fun HomeworkList(
             val key=item.getString("id");origin=HomeworkOrigin(key,scroll.value);expectedOffering=offeringId;work=key;saved=null
         }
         // Preserve the approved subject disclosure; prioritize the actual
-        // unassessed work by due date without inventing submission statuses.
+        // unassessed work by due date; recorded submissions are distinct from grades.
         if(child!=null){
             if(page.data.isNotEmpty())Text(stringResource(R.string.homework_loaded_submission_unknown),style=MaterialTheme.typography.bodyMedium)
-            listOf(false,true).forEach{assessed->
-                val phase=page.data.filter{!it.isNull("score")==assessed}
-                if(phase.isNotEmpty())Text(stringResource(if(assessed)R.string.homework_assessed_history else R.string.homework_unassessed_section),
+            listOf("unassessed","received","assessed").forEach{kind->
+                val phase=page.data.filter{row->(if(!row.isNull("score"))"assessed" else if(row.optJSONObject("submission")?.optString("state")=="received")"received" else "unassessed")==kind}
+                if(phase.isNotEmpty())Text(stringResource(when(kind){"assessed"->R.string.homework_assessed_history;"received"->R.string.homework_received_pending;else->R.string.homework_unassessed_section}),
                     Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
                 guardianHomeworkGroups(phase).forEach{(subjectId,group)->
             val subject=group.first().getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
-            val groupKey=(if(assessed)"assessed:" else "unassessed:")+subjectId
+            val groupKey=kind+":"+subjectId
             val expanded=groupKey !in collapsed
             val disclosure=stringResource(if(expanded)R.string.school_section_expanded else R.string.school_section_collapsed)
             val arrow=if(expanded)"⌄" else if(LocalLayoutDirection.current==LayoutDirection.Rtl)"‹" else "›"
@@ -380,7 +385,7 @@ private fun HomeworkList(
                             item.getString("dueOn")==familySchoolDay->stringResource(R.string.homework_due_today)
                             else->stringResource(R.string.homework_due_upcoming)
                         }else null
-                        PolishRow(title=isolate(item.getString("title")),subtitle=listOfNotNull(isolate(date),isolate(score),dueContext).joinToString(" · "),enabled=homeworkCurrent,
+                        PolishRow(title=isolate(item.getString("title")),subtitle=listOfNotNull(isolate(date),isolate(score),dueContext,stringResource(homeworkSubmissionLabel(item.optJSONObject("submission")?.optString("state")))).joinToString(" · "),enabled=homeworkCurrent,
                             modifier=homeworkFocus(key,returning,homeworkCurrent,scroll){returning=null},onClick={open(item)})
                     }
                 }
@@ -461,6 +466,7 @@ private fun HomeworkDetails(
             Text(stringResource(R.string.homework_due)+" · "+isolate(reportDate(item.getString("dueOn"),language)))
             Text(stringResource(R.string.homework_instructions),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
             Text(isolate(item.getString("instructions")),style=MaterialTheme.typography.bodyLarge)
+            if(current)item.optJSONObject("document")?.let{ScopedAttachmentDownload(model,language,"homework",id,child,it)}
         }
     }
     if(!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
@@ -468,7 +474,7 @@ private fun HomeworkDetails(
         TextButton(onClick={openLesson(child,lesson)}){Text(stringResource(R.string.homework_open_lesson))}
     }
     if(child!=null){
-        Text(stringResource(R.string.homework_submission_unknown),style=MaterialTheme.typography.bodyMedium)
+        Text(stringResource(homeworkSubmissionLabel(item.optJSONObject("submission")?.optString("state"))),style=MaterialTheme.typography.bodyMedium)
         FamilyHomeworkResult(item,language)
         if(actions.conversation||contactPending&&current)HomeworkConversation(model,id,current=current,onPending={pending->
             contactPending=pending
@@ -508,7 +514,8 @@ private fun matchingNativeHomeworkReceipt(output:JSONObject,offering:String,body
     if(output.optString("id").isBlank()||output.optString("offeringId")!=offering)return false
     fun matches(row:JSONObject)=listOf("title","instructions","issuedOn","dueOn","lessonId").all{row.string(it)==body.string(it)}
     val base=original?.optInt("revision",-1)
-    val revision=if(original==null)1 else (base?:-1)+(if(matches(original))0 else 1)
+    if(body.has("documentId")&&output.optJSONObject("document")?.optString("id")!=body.string("documentId"))return false
+    val revision=if(original==null)1 else (base?:-1)+(if(matches(original)&&!body.has("documentId"))0 else 1)
     return matches(output)&&output.opt("revision") is Number&&output.optDouble("revision")==revision.toDouble()&&
         (original==null||output.optString("id")==original.optString("id"))
 }
@@ -525,6 +532,8 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
     var initialDue by remember{mutableStateOf(item?.string("dueOn").orEmpty())}
     var dateEdited by remember{mutableStateOf(false)}
     var lesson by remember{mutableStateOf(item?.string("lessonId"))}
+    var attachment by remember(actor){mutableStateOf<SelectedScopedDocument?>(null)}
+    var removedDocument by remember(actor){mutableStateOf(false)}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     var inFlight by remember{mutableStateOf(false)}
     var exit by remember{mutableStateOf<(() -> Unit)?>(null)}
@@ -539,7 +548,7 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
     }
     val latestPublish by rememberUpdatedState(publish)
     val dirty=title!=item?.string("title").orEmpty()||instructions!=item?.string("instructions").orEmpty()||
-        issue!=initialIssue||due!=initialDue||lesson!=item?.string("lessonId")
+        issue!=initialIssue||due!=initialDue||lesson!=item?.string("lessonId")||attachment!=null||removedDocument
     val latestDirty by rememberUpdatedState(dirty)
     fun requestExit(action:()->Unit){if(!inFlight&&exit==null){if(latestDirty)exit=action else action()}}
     DisposableEffect(dirty,inFlight){
@@ -587,6 +596,7 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
                 if(page.nextCursor!=null)Submit(available&&!inFlight,R.string.staff_more,success=null){plans.more()}
                 if(plans.moreError)Text(stringResource(R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
             }
+            ScopedAttachmentPicker(model,language,attachment,if(removedDocument)null else item?.optJSONObject("document"),current&&!inFlight,{attachment=it},{removedDocument=item?.optJSONObject("document")!=null})
             val linkAllowed=lesson==null||lesson==item?.string("lessonId")||available&&choices.any{it.getString("id")==lesson}
             val canSave=current&&actor?.persona==Persona.Teacher&&title.isNotBlank()&&instructions.isNotBlank()&&timetableDate(issue)&&timetableDate(due)&&issue<=due&&linkAllowed
             val ready by rememberUpdatedState(canSave)
@@ -600,6 +610,9 @@ private fun HomeworkForm(model:IdentityViewModel,offering:String,language:String
                     inFlight=true;notice=null
                     coroutine.launch{
                         try{
+                            val doc=attachment?.let{stageScopedDocument(model,"homework",offering,issue,it)}
+                            if(doc!=null)body.put("documentId",doc) else if(removedDocument)body.put("documentId",JSONObject.NULL)
+                            check(model.session?.actor==actor)
                             val verify:(JSONObject)->Unit={check(matchingNativeHomeworkReceipt(it,offering,body,item))}
                             val result=if(item==null)model.schoolCommand(attempts,"/academics/homework","POST",body.put("offeringId",offering),verify)
                             else model.schoolCommand(attempts,"/academics/homework/${Uri.encode(item.getString("id"))}","PATCH",body.put("revision",item.getInt("revision")),verify)

@@ -270,9 +270,10 @@ private fun GradingInbox(language:String,version:Int,classId:String?,catalog:Asy
                     val name=row.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
                     val progress=gradedCountText(language,row.getInt("graded"),row.getInt("total"))
                     val due=reportDate(row.getString("dueOn"),language)
+                    val counts=row.optJSONObject("submissionCounts")?.let{stringResource(R.string.gradebook_submission_to_grade)+" · "+it.getInt("toGrade")+" · "+stringResource(R.string.gradebook_submission_missing)+" · "+it.getInt("notReceived")+" · "+stringResource(R.string.homework_submission_unknown)+" · "+it.getInt("unknown")}
                     val access=if(!row.optBoolean("canEdit"))stringResource(R.string.read_only)else null
                     PolishRow(title=isolate(row.getString("title")),
-                        subtitle=listOfNotNull(isolate(row.getString("classCode"))+" · "+isolate(name),isolate(due),progress.takeIf{!wide},access).joinToString(" · "),
+                        subtitle=listOfNotNull(isolate(row.getString("classCode"))+" · "+isolate(name),isolate(due),progress.takeIf{!wide},counts,access).joinToString(" · "),
                         trailing=if(wide){ {GradedCount(language,row.getInt("graded"),row.getInt("total"))} }else null,
                         enabled=current,modifier=gradebookRowFocus(id,classId,returning,current,scroll,restored),onClick={
                             if(current)open(row,NativeGradebookOrigin(id,classId,scroll.value))
@@ -318,7 +319,7 @@ private fun verifiedNativeGradeRows(raw:List<JSONObject>):List<JSONObject>{
         val student=row.optString("studentId");val roster=row.optString("rosterId")
         val prior=pupils[student]
         if(!examUuid.matches(student)||!examUuid.matches(roster)||used[roster]?.let{it!=student}==true||
-            prior!=null&&listOf("rosterId","revision","score","feedback","visible","canEdit","joinedOn","corrected").any{prior.opt(it)!=row.opt(it)})
+            prior!=null&&listOf("rosterId","revision","score","feedback","visible","canEdit","joinedOn","corrected").any{prior.opt(it)!=row.opt(it)}||prior!=null&&prior.optJSONObject("submission")?.toString()!=row.optJSONObject("submission")?.toString())
             throw HttpFailure(404,"not_found")
         if(prior==null){pupils[student]=row;used[roster]=student}
     }
@@ -375,6 +376,8 @@ private fun GradeRoster(
     val rows=(history.state as? AsyncState.WithContent)?.content?.data.orEmpty()
     val nativeGradeRosterCurrent=current&&confirmed==requested&&history.current&&!history.morePending&&!history.moreError
     val canWrite by rememberUpdatedState(nativeGradeRosterCurrent&&homework.optBoolean("canGrade"))
+    val fullTotals=scheduleRead(if(current&&actor?.persona==Persona.Teacher)"/academics/homework/$id/submission/summary" else null,requested,
+        fetch={model.timetableObject(it)},retainConfirmed=false,retainedScope=actor)
     var drafts by remember{mutableStateOf(emptyMap<String,HomeworkScoreDraft>())}
     val hasBulkDrafts = drafts.isNotEmpty()
     DisposableEffect(exit, hasBulkDrafts) {
@@ -390,6 +393,9 @@ private fun GradeRoster(
     val bulkKeyboard=LocalSoftwareKeyboardController.current
     var bulkFailure by remember(actor,id){mutableStateOf<Int?>(null)}
 
+    val receivedCount=rows.count{it.isNull("score")&&it.optJSONObject("submission")?.optString("state")=="received"}
+    val notReceivedCount=rows.count{it.optJSONObject("submission")?.optString("state")=="not_received"}
+    val unknownCount=rows.count{it.optJSONObject("submission")?.optString("state") !in listOf("received","not_received")}
     val pendingCount=rows.count{it.has("score")&&it.isNull("score")}
     val gradedCount=rows.count{it.has("score")&&!it.isNull("score")}
 
@@ -398,7 +404,7 @@ private fun GradeRoster(
     LaunchedEffect(advanceStudent,nativeGradeRosterCurrent,history.state){
         val target=advanceStudent?:return@LaunchedEffect
         if(history.state is AsyncState.Forbidden||history.state is AsyncState.Error||history.state is AsyncState.Offline||
-            nativeGradeRosterCurrent&&rows.none{it.getString("studentId")==target&&it.optBoolean("canEdit")&&it.has("score")&&it.isNull("score")&&target !in drafts})advanceStudent=null
+            nativeGradeRosterCurrent&&rows.none{it.getString("studentId")==target&&it.optBoolean("canEdit")&&it.has("score")&&it.isNull("score")&&it.optJSONObject("submission")?.optString("state")!="not_received"&&target !in drafts})advanceStudent=null
     }
     fun choose(student:String,draft:HomeworkScoreDraft?){
         drafts=if(draft==null||(draft.raw.isBlank()||draft.score!=null)&&draft.score==draft.previous)drafts-student
@@ -414,7 +420,10 @@ private fun GradeRoster(
             count?.let{GradedCount(language,it.first,it.second)}
             if(nativeGradeRosterCurrent&&exit.activeEditor==null){
                 Text(stringResource(R.string.gradebook_loaded_score_context))
-                val counts=listOf(Triple("all",R.string.gradebook_filter_all,rows.size),Triple("pending",R.string.gradebook_filter_pending,pendingCount),Triple("graded",R.string.gradebook_filter_graded,gradedCount))
+                (fullTotals as? AsyncState.Ready)?.content?.let{totals->
+                    Text(stringResource(R.string.gradebook_full_roster)+" · "+stringResource(R.string.gradebook_submission_to_grade)+" · "+totals.getInt("toGrade")+" · "+stringResource(R.string.gradebook_submission_missing)+" · "+totals.getInt("notReceived")+" · "+stringResource(R.string.gradebook_filter_graded)+" · "+totals.getInt("graded")+" · "+stringResource(R.string.homework_submission_unknown)+" · "+totals.getInt("unknown"))
+                }
+                val counts=listOf(Triple("all",R.string.gradebook_filter_all,rows.size),Triple("pending",R.string.gradebook_filter_pending,pendingCount),Triple("graded",R.string.gradebook_filter_graded,gradedCount),Triple("received",R.string.gradebook_submission_to_grade,receivedCount),Triple("not_received",R.string.gradebook_submission_missing,notReceivedCount),Triple("unknown",R.string.homework_submission_unknown,unknownCount))
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     counts.forEach{(kind,label,count)->FilterChip(nativeGradeFilter==kind,enabled=exit.pending.isEmpty(),onClick={nativeGradeFilter=kind},label={Text(stringResource(label)+" · "+NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(count))})}
                 }
@@ -427,7 +436,10 @@ private fun GradeRoster(
                         val student=row.getString("studentId")
                         nativeGradeFilter=="all"||student in drafts||advanceStudent==student||exit.activeEditor=="$path/$student"||
                             (nativeGradeFilter=="pending"&&row.has("score")&&row.isNull("score"))||
-                            (nativeGradeFilter=="graded"&&row.has("score")&&!row.isNull("score"))
+                            (nativeGradeFilter=="graded"&&row.has("score")&&!row.isNull("score"))||
+                            (nativeGradeFilter=="received"&&row.isNull("score")&&row.optJSONObject("submission")?.optString("state")=="received")||
+                            (nativeGradeFilter=="not_received"&&row.optJSONObject("submission")?.optString("state")=="not_received")||
+                            (nativeGradeFilter=="unknown"&&row.optJSONObject("submission")?.optString("state") !in listOf("received","not_received"))
                     }
                     if(visibleRows.isEmpty()&&page.data.isNotEmpty())Text(stringResource(R.string.gradebook_filter_no_match),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                     visibleRows.forEach{row->
@@ -455,9 +467,34 @@ private fun GradeRoster(
                                     TextButton(enabled=exit.pending.isEmpty(),onClick={requestExit{choose(student,null)}}){Text(stringResource(R.string.cancel))}
                                 }
                             }
+                            val submission=row.optJSONObject("submission")
+                            val submissionState=submission?.optString("state")
+                            Text(stringResource(homeworkSubmissionLabel(submissionState)))
+                            if(submission!=null&&row.optBoolean("canEdit")){
+                                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                    listOf("received" to R.string.gradebook_submission_record_received,"not_received" to R.string.gradebook_submission_record_missing).forEach{(state,label)->
+                                        TextButton(enabled=ready&&!hasBulkDrafts&&submissionState!=state,onClick={
+                                            if(!canWrite||exit.pending.isNotEmpty()||hasBulkDrafts||exit.activeEditor!=null)return@TextButton
+                                            val revision=submission.getInt("revision")
+                                            exit.pending["submission"]=true;bulkFailure=null
+                                            bulkScope.launch{
+                                                try{
+                                                    model.schoolCommand(attempts,"/academics/homework/$id/submission/$student","PATCH",JSONObject().put("state",state).put("revision",revision)){
+                                                        check(it.getString("studentId")==student&&it.getString("rosterId")==row.getString("rosterId")&&it.getString("state")==state&&it.getInt("revision")==revision+1&&it.getBoolean("changed"))
+                                                    }
+                                                    if(model.session?.actor==actor)updated++
+                                                }catch(cancelled:CancellationException){throw cancelled}
+                                                catch(error:HttpFailure){if(model.session?.actor==actor){bulkFailure=if(error.status==409)R.string.conflict else R.string.generic_error;if(error.status in listOf(401,403,404,409))updated++}}
+                                                catch(_:Exception){if(model.session?.actor==actor)bulkFailure=R.string.generic_error}
+                                                finally{exit.pending.remove("submission")}
+                                            }
+                                        }){Text(stringResource(label))}
+                                    }
+                                }
+                            }
                             problems[student]?.let{Text(stringResource(it))}
                             val nextStudent=page.data.dropWhile{it.getString("studentId")!=student}.drop(1).firstOrNull{
-                                it.optBoolean("canEdit")&&it.has("score")&&it.isNull("score")&&it.getString("studentId") !in drafts
+                                it.optBoolean("canEdit")&&it.has("score")&&it.isNull("score")&&it.optJSONObject("submission")?.optString("state")!="not_received"&&it.getString("studentId") !in drafts
                             }?.getString("studentId")
                             GradeIndividually(model,"$path/$student",row,language,exit,canWrite,requestExit,{updated++},
                                 nextStudent=nextStudent,autoOpen=advanceStudent==student&&nativeGradeRosterCurrent,

@@ -1,5 +1,6 @@
 "use client";
 
+import {ScopedAttachmentDownload} from "@/features/documents/ScopedAttachment";
 import { ActiveTask } from "../../ui/ScreenMode";
 import { NativeButton, NativeChoiceRow, NativeSurface } from "../../ui/NativeControls";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -91,9 +92,9 @@ export function RowDetails({locale,id,sheetId,markable,changed,revision,authorit
     <NativeButton disabled={pending} onClick={close}>{common.close}</NativeButton>
     {message&&<p role={message.error?"alert":"status"}>{message.text}</p>}
     {!authority&&!pending&&<p role="status">{common.loading}</p>}
-    {authority&&<TimetableRead locale={locale} result={details} shape="detail" showRefresh>{({row,excuseReason,excuseNote})=><>
+    {authority&&<TimetableRead locale={locale} result={details} shape="detail" showRefresh>{({row,excuseReason,excuseNote,excuseDocument})=><>
       {(authority&&current&&(excuseReason||row.locked))&&<NativeSurface>
-        {excuseReason?<><h5>{text.reason}</h5><p><bdi>{excuseReason}</bdi></p>{excuseNote&&<><h5>{text.note}</h5><p><bdi>{excuseNote}</bdi></p></>}</>:<p>{text.protected}</p>}
+        {excuseReason?<><h5>{text.reason}</h5><p><bdi>{excuseReason}</bdi></p>{excuseNote&&<><h5>{text.note}</h5><p><bdi>{excuseNote}</bdi></p></>}{excuseDocument&&<ScopedAttachmentDownload locale={locale} namespace="attendance" entity={row.id} document={excuseDocument}/>}</>:<p>{text.protected}</p>}
       </NativeSurface>}
       {markable&&!row.confirmedArrivalAt&&<>
         {(picked||pending)&&<ActiveTask/>}

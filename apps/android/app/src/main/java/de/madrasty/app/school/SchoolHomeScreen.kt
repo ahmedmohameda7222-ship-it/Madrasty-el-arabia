@@ -165,6 +165,7 @@ fun SchoolHomeScreen(
     openSingleAttendance:((SchoolWorkTarget.AttendanceSheet)->Unit)?=null,
     singleAttendanceRoutingReady:Boolean=true,retrySingleAttendanceRouting:(()->Unit)?=null,
     openTeachingFollowUp:((NativeHomeTeachingContext)->Unit)?=null,
+    openTeacherGrading:(()->Unit)?=null,
 ) {
     val locales = LocalConfiguration.current.locales
     val language = locales[0].language
@@ -182,7 +183,7 @@ fun SchoolHomeScreen(
         when (persona) {
             Persona.Admin -> AdminHome(model,workDate,changeWorkDate,openQueue,openDirectory,openSetup,
                 openMore,addGuardian,openEvents,openUpdates,openIssue,openAnnouncement,language,refresh,openTasks,openFinance,openAttendanceReview,openOwnProfile,{openSchedule(null)},openNewsItem,openEventItem,createEvent,openPayment,restoreTasksFocus,onTasksFocusRestored,{dashboardSettled=true},openSingleAttendance,singleAttendanceRoutingReady,retrySingleAttendanceRouting,openStudents,openNotificationPreferences)
-            Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true},openTeachingFollowUp)
+            Persona.Teacher -> TeacherHome(model,openAttendance,openSchedule,openUpdates,language,refresh,{dashboardSettled=true},openTeachingFollowUp,openTeacherGrading)
             Persona.Guardian -> GuardianHome(model,child,pickChild,openProfile,openSchedule,openGuardianExcuse,openGuardianHomework,openGuardianExams,openGuardianFinance,language,refresh,openUpdates,{dashboardSettled=true})
         }
         HomeGuide(model)
@@ -674,9 +675,11 @@ internal fun validateNativeHomeToday(value:JSONObject){
     }
 }
 
+private data class NativeTeacherHomeTasks(val correctionsNeeded:Int,val missingTeachingGroups:Int)
+
 @Composable
 private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Unit,schedule:(String?)->Unit,
-    openUpdates:()->Unit,language:String,refresh:Int,onDashboardSettled:()->Unit,openTeachingFollowUp:((NativeHomeTeachingContext)->Unit)?){
+    openUpdates:()->Unit,language:String,refresh:Int,onDashboardSettled:()->Unit,openTeachingFollowUp:((NativeHomeTeachingContext)->Unit)?,openTeacherGrading:(()->Unit)?){
     val actor=model.session?.actor
     val teacher=actor?.persona==Persona.Teacher
     var clockRevision by remember(actor){mutableIntStateOf(0)}
@@ -697,7 +700,17 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
     }
     val feed=timetablePickerRead(model,"/comms/feed?limit=2&locale=${if(language=="de")"de" else "ar"}&filter=all".takeIf{teacher},
         revision,expectedPersona=Persona.Teacher,fetch=model::records)
-    val settled=!teacher||assignments.settled&&dayRead.settled&&feed.settled
+    // The provider returns a complete count; a loaded grading page is never a total.
+    val grading=timetablePickerRead(model,"/academics/grading/summary".takeIf{teacher&&openTeacherGrading!=null},revision,expectedPersona=Persona.Teacher){path->
+        val taskSummary=model.timetableObject(path)
+        fun count(field:String):Int{
+            val value=taskSummary.get(field)
+            check(value is Int&&value>=0||value is Long&&value in 0L..Int.MAX_VALUE.toLong())
+            return (value as Number).toInt()
+        }
+        NativeTeacherHomeTasks(count("correctionsNeeded"),count("missingTeachingGroups"))
+    }
+    val settled=!teacher||assignments.settled&&dayRead.settled&&feed.settled&&(openTeacherGrading==null||grading.settled)
     LaunchedEffect(revision,settled){if(settled)onDashboardSettled()}
     val effective=(dayRead.value as? AsyncState.WithContent)?.content
     val scopeDay=effective?.optString("date")?.takeIf(::timetableDate)
@@ -778,6 +791,26 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
                     }
                     FilledTonalButton(enabled=dayRead.current,onClick={if(currentLessons&&model.session?.actor==actor)schedule(null)}){
                         Text(stringResource(R.string.timetable_title))
+                    }
+                }
+            }
+        }
+    }
+    if(teacher&&openTeacherGrading!=null){
+        val currentGrading by rememberUpdatedState(grading.current)
+        AsyncSurface(grading.value,SkeletonShape.Card){tasks->
+            PolishGroup{
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text(fm("Unterrichtsaufgaben","مهام التدريس"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                    val number=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
+                    Text(fm("Erfasste Abgaben zur Korrektur","تسليمات مسجلة تنتظر التصحيح")+": "+number.format(tasks.correctionsNeeded),Modifier.testTag("home-teacher-corrections-needed"),style=MaterialTheme.typography.bodyMedium)
+                    FilledTonalButton(enabled=grading.current,onClick={if(currentGrading&&model.session?.actor==actor)openTeacherGrading()}){
+                        Text(fm("Korrekturen öffnen","فتح التصحيح"))
+                    }
+                    // Count assignment/day groups, not individual timetable slots or inferred finished records.
+                    Text(fm("Heutige Einsätze ohne Unterrichtsprotokoll","تكليفات تدريس اليوم بلا سجل شرح")+": "+number.format(tasks.missingTeachingGroups),Modifier.testTag("home-teacher-missing-groups"),style=MaterialTheme.typography.bodyMedium)
+                    if(tasks.missingTeachingGroups>0&&grading.current)FilledTonalButton(onClick={if(currentGrading&&model.session?.actor==actor)schedule(null)}){
+                        Text(fm("Unterrichtsplan ansehen","مراجعة جدول التدريس"))
                     }
                 }
             }
@@ -1282,6 +1315,14 @@ private fun HomeUpdates(model:IdentityViewModel,language:String,refresh:Int,open
         else DashboardPanel{
             rows.take(2).forEachIndexed{index,item->
                 if(index>0)HorizontalDivider()
+                // Broadcasts use the established institutional sender; news is
+                // an official feed channel, not an exposed individual's name.
+                val source=when(item.getString("kind")){
+                    "announcement"->if(language=="de")"Schulverwaltung" else "إدارة المدرسة"
+                    "news"->if(language=="de")"Schulnachrichten" else "أخبار المدرسة"
+                    else->null
+                }
+                if(source!=null)Text(source,Modifier.testTag("home-update-source-"+item.getString("id")),style=MaterialTheme.typography.bodySmall)
                 Text(isolate(item.getString("title")),style=MaterialTheme.typography.titleMedium)
                 Text(isolate(item.getString("body")),maxLines=if(provided==null)2 else Int.MAX_VALUE,
                     overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)

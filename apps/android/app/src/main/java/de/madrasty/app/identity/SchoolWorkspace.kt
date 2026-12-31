@@ -1290,6 +1290,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openAttendance={classId,date->state.attendanceClass=classId;state.attendanceDate=date;state.tab=SchoolTab.Attendance},
                 openSchedule={state.open(WorkspacePage.Timetable(it))},
                 openTeachingFollowUp=if(rights.persona==Persona.Teacher)({context->state.open(WorkspacePage.AcademicWork(context=context))})else null,
+                openTeacherGrading=if(rights.persona==Persona.Teacher&&rights.allows(WorkspacePage.Gradebook()))({state.open(WorkspacePage.Gradebook())})else null,
                  openUpdates={state.open(WorkspacePage.Updates)},
                  openNotificationPreferences={state.open(WorkspacePage.Account)},
                 restoreTasksFocus=state.adminTasksHomeReturn,onTasksFocusRestored=state::consumeAdminTasksHomeReturn,

@@ -3,7 +3,7 @@
 import { AsyncRegion } from "@/ui/AsyncSurface";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import {
-  childSummarySchema, schoolDateSchema, teachingViewSchema, timetableTodaySchema, type Locale, type ChildHomeSummary,
+  childSummarySchema, schoolDateSchema, teachingViewSchema, timetableTodaySchema, homeworkGradingSummary, type Locale, type ChildHomeSummary,
 } from "@madrasty/contracts";
 import { useAccountScope, useGuardianSelection } from "@/ui/AccountScope";
 import { SchoolRefreshRevision } from "@/ui/PullToRefresh";
@@ -100,10 +100,25 @@ function TeacherHome({locale}:{locale:Locale}){
     return data;
   },[]);
   const assignments=useTimetableRead(scope.persona==="teacher"?"/me/teaching":null,myTeaching,refresh,load,true);
+  // One authoritative aggregate, never a count inferred from a paginated grade list.
+  const grading=useTimetableRead(scope.persona==="teacher"?"/academics/grading/summary":null,homeworkGradingSummary,refresh,undefined,true);
+  const gradingCurrent=grading.value?.readRevision===refresh&&!grading.pending&&!grading.value?.error&&scope.persona==="teacher";
   const current=assignments.value?.readRevision===refresh&&!assignments.pending&&!assignments.value?.error&&scope.persona==="teacher";
   if(scope.persona!=="teacher")return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
   return <>
     <TodayLessons locale={locale} refresh={refresh} teacherAssignments={{rows:current?assignments.value?.data??[]:[],onSchoolDayChange}}/>
+    <section className="teacher-home-section" aria-labelledby="teacher-home-corrections-heading">
+      <h2 id="teacher-home-corrections-heading">{locale==="ar"?"مهام التدريس":"Unterrichtsaufgaben"}</h2>
+      <AsyncRegion shape="list"><TimetableRead locale={locale} result={grading} showRefresh>{summary=>{
+        const heading=locale==="ar"?"تسليمات مسجلة تنتظر التصحيح":"Erfasste Abgaben zur Korrektur";
+        return <div className="group-list" data-teacher-correction-summary>
+          <p>{heading}: <bdi data-teacher-corrections-needed>{new Intl.NumberFormat(locale).format(summary.correctionsNeeded)}</bdi></p>
+          {gradingCurrent?<SchoolLink className="group-row" href={`${base}/more/grading`}>{locale==="ar"?"فتح التصحيح":"Korrekturen öffnen"}<Icon name="chevron"/></SchoolLink>:<span className="group-row" aria-disabled="true">{locale==="ar"?"فتح التصحيح":"Korrekturen öffnen"}</span>}
+          <p>{locale==="ar"?"تكليفات تدريس اليوم بلا سجل شرح":"Heutige Einsätze ohne Unterrichtsprotokoll"}: <bdi data-teacher-missing-groups>{new Intl.NumberFormat(locale).format(summary.missingTeachingGroups)}</bdi></p>
+          {summary.missingTeachingGroups>0&&gradingCurrent&&<SchoolLink className="group-row" href={`${base}/more/timetable`}>{locale==="ar"?"مراجعة جدول التدريس":"Unterrichtsplan ansehen"}<Icon name="chevron"/></SchoolLink>}
+        </div>;
+      }}</TimetableRead></AsyncRegion>
+    </section>
     <AsyncRegion shape="directory"><TimetableRead locale={locale} result={assignments} showRefresh>{rows=><section className="teacher-home-section">
       <h2>{text.assignments}</h2>
       {rows.length===0&&current?<AsyncSurface locale={locale} state={{kind:"empty",message:text.noAssignment}}/>:null}

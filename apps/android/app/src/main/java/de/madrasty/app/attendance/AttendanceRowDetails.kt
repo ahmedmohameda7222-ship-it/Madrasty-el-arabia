@@ -1,5 +1,8 @@
 package de.madrasty.app.attendance
 
+import de.madrasty.app.documents.ScopedAttachmentDownload
+import androidx.compose.ui.platform.LocalConfiguration
+
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -115,6 +118,7 @@ internal fun AttendanceRowDetails(model:IdentityViewModel,id:String,sheetId:Stri
                 Text(stringResource(R.string.excuse_reason),style=MaterialTheme.typography.titleSmall)
                 Text(isolate(data.getString("excuseReason")))
                 if(!data.isNull("excuseNote")){Text(stringResource(R.string.excuse_note),style=MaterialTheme.typography.titleSmall);Text(isolate(data.getString("excuseNote")))}
+                data.optJSONObject("excuseDocument")?.let{ScopedAttachmentDownload(model,LocalConfiguration.current.locales[0].language,"attendance",id,null,it,!busy)}
             }
             if(markable&&confirmedRow.isNull("confirmedArrivalAt")){
                 val mayEdit=current&&confirmedRevision==revision&&!inheritedBusy&&!busy

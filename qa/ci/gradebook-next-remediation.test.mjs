@@ -7,7 +7,7 @@ test('W10 save and next is downstream of a verified authoritative receipt and re
   const native=source('apps/android/app/src/main/java/de/madrasty/app/academics/GradebookScreen.kt');
   assert.match(web,/setNextEditor\(advanceTarget\)/);
   assert.match(web,/currentWritable&&!busy&&!operationFlight\.current/);
-  assert.match(web,/next\.canEdit&&next\.score===null&&!drafts\[next\.studentId\]/);
+  assert.match(web,/next\.canEdit&&next\.score===null&&next\.submission\?\.state!=="not_received"&&!drafts\[next\.studentId\]/);
   assert.match(native,/if\(advance\)nextStudent else null/);
   assert.match(native,/advanceStudent==student&&nativeGradeRosterCurrent/);
   assert.match(native,/row\.isNull\("score"\)/);

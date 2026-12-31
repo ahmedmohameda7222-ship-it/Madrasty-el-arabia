@@ -12,6 +12,7 @@ import { appendAudit, appendEvent } from "@/server/db/outbox";
 import { withActor, type ActorContext, type Transaction } from "@/server/db/scoped";
 import { ApiError } from "@/server/http";
 import { classRecord, yearRecord, insertEnrollment } from "./enrollments";
+import { writeStudentMetadata } from "./student-metadata";
 
 type Query = z.infer<typeof familyQuerySchema>;
 const office = (ctx: ActorContext) => (tx: Transaction) => requireCapability(tx, ctx, "students.manage");
@@ -19,8 +20,8 @@ const accessError = () => new ApiError("not_found");
 
 async function student(tx: Transaction, id: string, lock = false) {
   const [row] = await tx`
-    select id, student_number as "studentNumber", display_name as "displayName", state, revision
-    from app.student where id = ${id} ${lock ? tx`for update` : tx``}
+    select s.id,s.student_number as "studentNumber",s.display_name as "displayName",s.state,s.revision,m.official_number as "officialNumber"
+    from app.student s left join app.student_metadata m on m.student_id=s.id where s.id = ${id} ${lock ? tx`for update of s` : tx``}
   `;
   if (!row) throw accessError();
   return studentSchema.parse(row);
@@ -56,13 +57,13 @@ export function listStudents(ctx: ActorContext, query: Query) {
     await office(ctx)(tx);
     const term = (query.query ?? "").toLowerCase();
     const rows=await tx`
-      select s.id,s.student_number as "studentNumber",s.display_name as "displayName",s.state,s.revision,c.value as "currentClass"
-      from app.student s
+      select s.id,s.student_number as "studentNumber",s.display_name as "displayName",s.state,s.revision,m.official_number as "officialNumber",c.value as "currentClass"
+      from app.student s left join app.student_metadata m on m.student_id=s.id
       left join lateral (select jsonb_build_object('id',cl.id,'code',cl.code,'nameAr',cl.name_ar,'nameDe',cl.name_de) as value
         from app.enrollment e join app.school_class cl on cl.id=e.class_id
         where e.student_id=s.id and e.voided_at is null and app.school_today()>=e.effective_from and app.school_today()<e.effective_until limit 1) c on true
       where (${query.cursor??null}::uuid is null or ${query.sort==="name"?tx`(lower(s.display_name),s.id) > (select lower(display_name),id from app.student where id=${query.cursor??null}::uuid)`:tx`s.id>${query.cursor??null}::uuid`})
-        and (${term}='' or strpos(lower(s.display_name),${term})>0 or strpos(lower(s.student_number),${term})>0
+        and (${term}='' or strpos(lower(s.display_name),${term})>0 or strpos(lower(s.student_number),${term})>0 or strpos(lower(m.official_number),${term})>0
           or exists(select 1 from app.child_link l join app.guardian_profile g on g.id=l.guardian_id
             where l.student_id=s.id and l.state in ('approved','pending') and strpos(lower(g.display_name),${term})>0))
         and (${query.state??null}::text is null or s.state=${query.state??null})
@@ -78,7 +79,8 @@ export function readStudent(ctx: ActorContext, id: string) {
     await office(ctx)(tx);
     const [row]=await tx`
       select s.id,s.student_number as "studentNumber",s.display_name as "displayName",s.state,s.revision,
-        s.birth_date::text as "birthDate",
+        s.birth_date::text as "birthDate",m.official_number as "officialNumber",m.given_name as "givenName",m.family_name as "familyName",
+        m.nationality,m.gender,m.home_language as "homeLanguage",m.authorized_pickup_note as "authorizedPickupNote",m.raw_contact_emails as "rawContactEmails",m.raw_contact_phones as "rawContactPhones",m.contact_emails as "contactEmails",m.contact_phones as "contactPhones",
         (select jsonb_build_object('id',cl.id,'code',cl.code,'nameAr',cl.name_ar,'nameDe',cl.name_de)
           from app.enrollment e join app.school_class cl on cl.id=e.class_id
           where e.student_id=s.id and e.voided_at is null and app.school_today()>=e.effective_from and app.school_today()<e.effective_until
@@ -89,7 +91,7 @@ export function readStudent(ctx: ActorContext, id: string) {
           from app.child_link l join app.guardian_profile g on g.id=l.guardian_id where l.student_id=s.id),'[]'::jsonb) as "guardianRelationships",
         coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'displayName',f.display_name) order by f.display_name,f.id)
           from app.family_group_student m join app.family_group f on f.id=m.family_id where m.student_id=s.id),'[]'::jsonb) as "familyGroups"
-      from app.student s where s.id=${id}
+      from app.student s left join app.student_metadata m on m.student_id=s.id where s.id=${id}
     `;
     if(!row)throw accessError();
     return studentDetailSchema.parse(row);
@@ -101,9 +103,10 @@ export function createStudent(ctx: ActorContext, key: string | null, input: z.in
     authorize: office(ctx),
     mutate: async (tx) => {
       const [row] = await tx<{ id: string }[]>`
-        insert into app.student (display_name, source_namespace, external_key)
-        values (${input.displayName}, ${input.source?.namespace ?? null}, ${input.source?.key ?? null}) returning id
+        insert into app.student (display_name, source_namespace, external_key,birth_date)
+        values (${input.displayName}, ${input.source?.namespace ?? null}, ${input.source?.key ?? null},${input.birthDate??null}::date) returning id
       `;
+      await writeStudentMetadata(tx,row.id,input);
       await appendAudit(tx, { action: "school.student_created", aggregateId: row.id });
       return student(tx, row.id);
     },
@@ -121,6 +124,7 @@ export function updateStudent(ctx: ActorContext, id: string, key: string | null,
           birth_date=case when ${input.birthDate!==undefined} then ${input.birthDate??null}::date else birth_date end,
           revision = revision + 1 where id = ${id}
       `;
+      await writeStudentMetadata(tx,id,input);
       await appendAudit(tx, { action: "school.student_updated", aggregateId: id, metadata: { revision: current.revision + 1 } });
       return student(tx, id);
     },
@@ -340,7 +344,7 @@ export function listChildren(ctx: ActorContext, query: Pick<Query, "cursor" | "l
   return withActor(ctx, async (tx) => {
     const limit=query.home==="1"?Math.min(query.limit,homePageLimit):query.limit;
     const rows = await tx`
-      select id, student_number as "studentNumber", display_name as "displayName", app.child_current_class(id) as "currentClass"
+      select id, student_number as "studentNumber", display_name as "displayName", app.child_official_number(id) as "officialNumber", app.child_current_class(id) as "currentClass"
       from app.student where app.has_child_link(id)
         and (${query.cursor ?? null}::uuid is null or id > ${query.cursor ?? null}::uuid)
       order by id limit ${limit + 1}
@@ -359,7 +363,7 @@ export function readChild(ctx: ActorContext, id: string) {
   if (ctx.persona !== "guardian") throw new ApiError("forbidden");
   return withActor(ctx, async (tx) => {
     const [row] = await tx`
-      select id, student_number as "studentNumber", display_name as "displayName", app.child_current_class(id) as "currentClass"
+      select id, student_number as "studentNumber", display_name as "displayName", app.child_official_number(id) as "officialNumber", app.child_current_class(id) as "currentClass"
       from app.student where id = ${id} and app.has_child_link(id)
     `;
     if (!row) throw accessError();
@@ -387,6 +391,7 @@ async function addFamilyStudent(tx: Transaction, actor: ActorContext, child: z.i
   const [created] = await tx<{ id: string }[]>`
     insert into app.student(display_name,birth_date) values (${child.displayName},${child.birthDate??null}::date) returning id
   `;
+  await writeStudentMetadata(tx,created.id,child);
   await assignFamilyLinks(tx,actor,created.id,guardianIds,links);
   const placement=await placeFamilyChild(tx, created.id, child.classId);
   if(placement)onPlacement?.(placement);
@@ -495,7 +500,7 @@ export function readFamilyGroup(ctx:ActorContext,id:string){
     const [family]=await tx`select id,display_name as "displayName",situation,revision from app.family_group where id=${id}`;
     if(!family)throw accessError();
     const guardians=guardianSchema.array().parse(await tx`select g.id,g.display_name as "displayName",g.contact_email as "contactEmail",g.contact_phone as "contactPhone",g.correspondence_locale as "correspondenceLocale",g.account_id is not null as "linkedAccount",g.revision from app.family_group_guardian m join app.guardian_profile g on g.id=m.guardian_id where m.family_id=${id} order by g.display_name,g.id`);
-    const children=studentSchema.array().parse(await tx`select s.id,s.student_number as "studentNumber",s.display_name as "displayName",s.state,s.revision from app.family_group_student m join app.student s on s.id=m.student_id where m.family_id=${id} order by s.display_name,s.id`);
+    const children=studentSchema.array().parse(await tx`select s.id,s.student_number as "studentNumber",s.display_name as "displayName",s.state,s.revision,meta.official_number as "officialNumber" from app.family_group_student m join app.student s on s.id=m.student_id left join app.student_metadata meta on meta.student_id=s.id where m.family_id=${id} order by s.display_name,s.id`);
     const links=childLinkSchema.array().parse(await tx`select l.id,l.guardian_id as "guardianId",l.student_id as "studentId",l.state,l.reason,l.revision,l.relationship,s.display_name as "studentName",s.student_number as "studentNumber"
     from app.child_link l join app.student s on s.id=l.student_id join app.family_group_student c on c.student_id=l.student_id and c.family_id=${id}
     join app.family_group_guardian g on g.guardian_id=l.guardian_id and g.family_id=${id} order by l.created_at desc,l.id`);

@@ -552,7 +552,7 @@ private fun NativeScopedDirectory(model:IdentityViewModel,mode:NativeDirectoryMo
                 val name=row.getString("displayName")
                 val subtitle=if(students){
                     val className=row.optJSONObject("currentClass")?.let{isolate(classLabel(it,language))}?:fm("Ohne Klasse","بدون فصل")
-                    "\u2066${row.getString("studentNumber")}\u2069 · $className"
+                    "\u2066${row.studentReference()}\u2069 · $className"
                 }else if(families)fm("Kinder: ","الأطفال: ")+row.getInt("childCount")+" · "+
                     fm("Sorgeberechtigte: ","أولياء الأمور: ")+row.getInt("guardianCount")
                 else if(row.optBoolean("linkedAccount"))fm("Konto verbunden","حساب مرتبط")else fm("Kein aktives Konto","بدون حساب مفعّل")
@@ -660,7 +660,7 @@ internal fun RecordPicker(model: IdentityViewModel, mode: String, ungrouped:Bool
         if(candidates.isEmpty()&&page.nextCursor==null)Text(stringResource(if(filter.isEmpty()&&status.isEmpty()&&classId.isEmpty()&&exclude.isEmpty())R.string.empty else R.string.filtered_empty))
         candidates.forEach { row ->
             ListItem(modifier=Modifier.fillMaxWidth().clickable(enabled=state is AsyncState.Ready&&!loadingQuery){if(model.session?.actor==actor&&confirmedScope==Triple(filter,status,classId)&&query.trim()==filter)select(row)},headlineContent={Text(isolate(row.getString("displayName")))},supportingContent={
-                if(row.has("studentNumber"))Text(row.getString("studentNumber")+" · "+(row.optJSONObject("currentClass")?.let{classLabel(it,LocalConfiguration.current.locales[0].language)}?:fm("Ohne Klasse","بدون فصل")))
+                if(row.has("studentNumber"))Text(row.studentReference()+" · "+(row.optJSONObject("currentClass")?.let{classLabel(it,LocalConfiguration.current.locales[0].language)}?:fm("Ohne Klasse","بدون فصل")))
                 else if(row.has("childCount"))Text(fm("Kinder: ","الأطفال: ")+row.optInt("childCount")+" · "+fm("Sorgeberechtigte: ","أولياء الأمور: ")+row.optInt("guardianCount"))
                 else Text(if(row.optBoolean("linkedAccount"))fm("Konto verbunden","حساب مرتبط")else fm("Kein Konto","بدون حساب"))
             })
@@ -812,7 +812,8 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(isolate(displayName),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                     if(isStudent){
-                        Text("${stringResource(R.string.student_number)} · \u2066${record.getString("studentNumber")}\u2069")
+                        Text("${stringResource(R.string.student_number)} · \u2066${record.studentReference()}\u2069")
+                        record.stringOrEmpty("nationality").takeIf{it.isNotBlank()}?.let{Text(stringResource(R.string.student_metadata_nationality)+" · "+isolate(it))}
                         record.optJSONObject("currentClass")?.let{Text(isolate(classLabel(it,LocalConfiguration.current.locales[0].language)))}
                             ?:Text(if(record.has("currentClass")&&record.isNull("currentClass"))fm("Ohne Klasse","بدون فصل")else fm("Klasse nicht bestätigt","الفصل غير مؤكد"))
                         when(record.optString("state")) {
@@ -916,12 +917,38 @@ private fun FamilyRecord(model: IdentityViewModel, mode: String, id: String,
     }
 }
 
-private data class NativeStudentProfileDraft(val name:String,val state:String,val birthDate:String,val revision:Int)
+internal val nativeStudentMetadataFields=listOf(
+    Triple("officialNumber",R.string.student_metadata_official,80),
+    Triple("givenName",R.string.student_metadata_given,200),
+    Triple("familyName",R.string.student_metadata_family,200),
+    Triple("nationality",R.string.student_metadata_nationality,100),
+    Triple("gender",R.string.student_metadata_gender,50),
+    Triple("homeLanguage",R.string.student_metadata_home_language,100),
+    Triple("authorizedPickupNote",R.string.student_metadata_pickup,500),
+    Triple("rawContactEmails",R.string.student_metadata_raw_emails,1000),
+    Triple("rawContactPhones",R.string.student_metadata_raw_phones,1000),
+    Triple("contactEmails",R.string.student_metadata_emails,2048),
+    Triple("contactPhones",R.string.student_metadata_phones,400),
+)
+private fun isStudentContactList(key:String)=key=="contactEmails"||key=="contactPhones"
+internal fun studentMetadataValue(key:String,value:String):Any {
+    val trimmed=value.trim();if(trimmed.isEmpty())return JSONObject.NULL
+    return if(isStudentContactList(key))JSONArray(trimmed.lines().map{it.trim()}.filter{it.isNotBlank()})else trimmed
+}
+private fun JSONObject.studentMetadataText(key:String)=if(isStudentContactList(key))optJSONArray(key)?.let{a->(0 until a.length()).joinToString("\n"){a.getString(it)}}.orEmpty()else stringOrEmpty(key)
+@Composable
+internal fun StudentMetadataInput(key:String,label:Int,value:String,enabled:Boolean,onChange:(String)->Unit){
+    if(isStudentContactList(key)||key in setOf("rawContactEmails","rawContactPhones","authorizedPickupNote"))
+        OutlinedTextField(value,onChange,Modifier.fillMaxWidth(),label={Text(stringResource(label))},shape=SchoolInputShape(),enabled=enabled,minLines=2,maxLines=5)
+    else Field(label,value,editable=enabled,edit=onChange)
+}
+internal fun JSONObject.studentReference()=stringOrEmpty("officialNumber").ifBlank{getString("studentNumber")}
+private data class NativeStudentProfileDraft(val name:String,val state:String,val birthDate:String,val revision:Int,val metadata:Map<String,String>)
 
 @Composable
 private fun NativeStudentProfileEditor(record:JSONObject,ready:Boolean,gate:NativeStudentEditGate,command:suspend(JSONObject)->Unit){
     val fromRecord=NativeStudentProfileDraft(record.getString("displayName"),record.getString("state"),
-        record.stringOrEmpty("birthDate"),record.getInt("revision"))
+        record.stringOrEmpty("birthDate"),record.getInt("revision"),nativeStudentMetadataFields.associate{(key,_,_)->key to record.studentMetadataText(key)})
     var baseline by remember{mutableStateOf(fromRecord)}
     var draft by remember{mutableStateOf(fromRecord)}
     var receipt by remember{mutableStateOf(false)}
@@ -943,18 +970,25 @@ private fun NativeStudentProfileEditor(record:JSONObject,ready:Boolean,gate:Nati
             PolishDateField(label=R.string.profile_birth,value=draft.birthDate,allowedDate={it in earliest..latest},
                 modifier=Modifier.focusRequester(dateFocus),enabled=enabled,adaptiveDialog=true,restoreFocus=dateFocus,
                 onChange={change(draft.copy(birthDate=it))})
+            var metadataExpanded by remember{mutableStateOf(false)}
+            TextButton(onClick={metadataExpanded=!metadataExpanded},enabled=enabled){Text(fm("Weitere Schülerdaten (optional)","بيانات الطالب الإضافية (اختياري)"))}
+            if(metadataExpanded)nativeStudentMetadataFields.forEach{(key,label,max)->
+                StudentMetadataInput(key,label,draft.metadata[key].orEmpty(),enabled){change(draft.copy(metadata=draft.metadata+(key to it.take(max))))}
+            }
             Column(Modifier.selectableGroup()){
                 PolishRow(title=stringResource(R.string.record_active),selected=draft.state=="active",enabled=enabled){change(draft.copy(state="active"))}
                 HorizontalDivider(Modifier.padding(start=16.dp))
                 PolishRow(title=stringResource(R.string.record_inactive),selected=draft.state=="inactive",enabled=enabled){change(draft.copy(state="inactive"))}
             }
-            val valid=draft.name.trim().length in 1..200&&validFamilyBirth(draft.birthDate)
+            val valid=draft.name.trim().length in 1..200&&validFamilyBirth(draft.birthDate)&&nativeStudentMetadataFields.all{(key,_,max)->draft.metadata[key].orEmpty().length<=max}
             val clean=draft==baseline
             if(!valid&&!clean)Text(stringResource(R.string.profile_invalid),color=MaterialTheme.colorScheme.error)
             Submit(valid&&ready&&!clean&&!receipt,success=null,modifier=Modifier.fillMaxWidth().testTag("native-student-save"),
                 onPendingChange={gate.pending=it;if(it)receipt=false},receiptResetKey=draft){
                 command(JSONObject().put("displayName",draft.name.trim()).put("revision",baseline.revision)
-                    .put("birthDate",draft.birthDate.trim().takeIf{it.isNotEmpty()}?:JSONObject.NULL).put("state",draft.state))
+                    .put("birthDate",draft.birthDate.trim().takeIf{it.isNotEmpty()}?:JSONObject.NULL).put("state",draft.state).apply{
+                        nativeStudentMetadataFields.forEach{(key,_,_)->put(key,studentMetadataValue(key,draft.metadata[key].orEmpty()))}
+                    })
                 gate.dirty=false;receipt=true
             }
             if(receipt)Text(stringResource(R.string.saved),
@@ -1044,7 +1078,7 @@ private fun ProfileForm(record: JSONObject, student: Boolean, new: Boolean, comm
     var address by remember { mutableStateOf(record.stringOrEmpty("emergencyAddress")) }
     if(!new)Field(R.string.profile_birth,birth){birth=it}
     if(!new&&!student)Field(R.string.profile_address,address){address=it}
-    if (student && !new) Text("${stringResource(R.string.student_number)} · \u2066${record.getString("studentNumber")}\u2069")
+    if (student && !new) Text("${stringResource(R.string.student_number)} · \u2066${record.studentReference()}\u2069")
     Field(R.string.family_name, name) { name = it }
     if (student && !new) {
         FilterChip(state == "active", { state = "active" }, label = { Text(stringResource(R.string.record_active)) })
@@ -1242,7 +1276,7 @@ private fun RelationshipEditor(model:IdentityViewModel,record:JSONObject,
                     SchoolAvatar(linkedName)
                     Column(Modifier.weight(1f)){
                         Text(isolate(linkedName),style=MaterialTheme.typography.titleMedium)
-                        Text("\u2066${row.getString("studentNumber")}\u2069")
+                        Text("\u2066${row.studentReference()}\u2069")
                         Text(familyLinkLabel(state))
                     }
                 }
@@ -1274,7 +1308,7 @@ private fun RelationshipEditor(model:IdentityViewModel,record:JSONObject,
         selected?.let{student->
             Text(isolate(student.getString("displayName")),Modifier.bringIntoViewRequester(chosenPlacement)
                 .focusRequester(chosenFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleMedium)
-            Text("\u2066${student.getString("studentNumber")}\u2069")
+            Text("\u2066${student.studentReference()}\u2069")
             FilterChip(immediate,onClick={immediate=!immediate;mark()},enabled=enabled,
                 label={Text(stringResource(R.string.immediate_link))})
             if(immediate)Field(R.string.link_reason,reason,editable=enabled){reason=it.take(400);mark()}
@@ -1451,7 +1485,7 @@ internal fun ChildrenScreen(model: IdentityViewModel,
                         if(exactReady)GuardianChildPicker(choices.orEmpty(),id,displayName,::choose)
                         else Text(isolate(displayName),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                         Text(
-                            "${stringResource(R.string.student_number)} · \u2066${child.getString("studentNumber")}\u2069",
+                            "${stringResource(R.string.student_number)} · \u2066${child.studentReference()}\u2069",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         child.optJSONObject("currentClass")?.let {

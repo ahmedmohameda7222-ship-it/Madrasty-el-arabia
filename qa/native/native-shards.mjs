@@ -103,6 +103,7 @@ export const optionalNativeJourneys=Object.freeze({
   adaptiveBrowse:"uiT0307NativeAdaptiveBrowseActualWidth",
   composerGeometry:"uiT1107NativeComposerGeometryAndRealIme",
   contactTextRetry:"nativeContactTextRetryAndReactionUsesOneClientId",
+  privateHomeworkDocument:"nativeW09ActualPrivateHomeworkAttachment",
   homeworkCreateRetry:"uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate",
   nativeClassNewsRetry:"uiT0504_nativeTeacherClassNewsPublishRejectsAndRetriesOnce",
   nativeSchoolwideNewsRetry:"uiT0504_nativeAdminSchoolwideNewsPublishRejectsAndRetriesOnce",
@@ -117,6 +118,7 @@ export const optionalNativeJourneys=Object.freeze({
   gradeNumeric:"uiT1213NativeGradebookDistinguishesConfirmedZeroFromUngraded",
   attendanceNumeric:"uiT1213NativeAttendanceShowsConfirmedCountsOnlyAfterAuthorizedRead",
   financeNumeric:"uiT1213NativeSettledSummaryAndSignedCashbook",
+  ownerBankDeclaration:"nativeW29BankDeclaration",
   releaseVersionOptional:"uiT1205NativeOptionalUpdateKeepsActualLocalizedSignIn",
   releaseVersionMandatory:"uiT1205NativeMandatoryUpdateGatesActualLocalizedSignIn",
   distinctGuardianSwitch:"uiT0407_nativeDistinctGuardianSwitchDoesNotRestorePreviousPrivateScope",
@@ -159,7 +161,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.ownerAdminFirstViewport]: 3,
   [optionalNativeJourneys.ownerTransferDateCapacity]: 3,
   [optionalNativeJourneys.directoryGuardianShortcuts]: 4,
-  [optionalNativeJourneys.ownerProfileRoleGroups]: 3,
+  [optionalNativeJourneys.ownerProfileRoleGroups]: 7,
   [optionalNativeJourneys.ownerChildHomeSummary]: 3,
   [optionalNativeJourneys.ownerInvitationRecovery]: 3,
   [optionalNativeJourneys.ownerBouncedInvitation]: 2,
@@ -206,6 +208,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.adaptiveThread]: 10,
   [optionalNativeJourneys.adaptiveBrowse]: 20,
   [optionalNativeJourneys.composerGeometry]: 20,
+  [optionalNativeJourneys.privateHomeworkDocument]: 2,
   [optionalNativeJourneys.homeworkCreateRetry]: 3,
   [optionalNativeJourneys.nativeClassNewsRetry]: 3,
   [optionalNativeJourneys.nativeSchoolwideNewsRetry]: 4,
@@ -224,6 +227,7 @@ export const screenshotMinimums={
   [optionalNativeJourneys.gradeNumeric]: 2,
   [optionalNativeJourneys.attendanceNumeric]: 2,
   [optionalNativeJourneys.financeNumeric]: 2,
+  [optionalNativeJourneys.ownerBankDeclaration]: 2,
   [optionalNativeJourneys.releaseVersionOptional]: 2,
   [optionalNativeJourneys.releaseVersionMandatory]: 2,
   [optionalNativeJourneys.distinctGuardianSwitch]: 4,
@@ -294,6 +298,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.inboxRootReselect)return "de.madrasty.app.qa.NativeInboxReselectionTest";
   if(name===optionalNativeJourneys.calendarDayActionLabel)return "de.madrasty.app.qa.NativeCalendarDayActionLabelTest";
   if(name===optionalNativeJourneys.calendarInlineFocus)return "de.madrasty.app.qa.NativeCalendarInlineFocusTest";
+  if(name===optionalNativeJourneys.privateHomeworkDocument)return "de.madrasty.app.qa.NativePrivateHomeworkDocumentTest";
   if(name===optionalNativeJourneys.homeworkCreateRetry)return "de.madrasty.app.qa.NativeHomeworkCreateRetryTest";
   if([optionalNativeJourneys.nativeClassNewsRetry,optionalNativeJourneys.nativeSchoolwideNewsRetry].includes(name))return "de.madrasty.app.qa.NativeNewsPublicationRetryTest";
   if(name===optionalNativeJourneys.receiptVoid)return "de.madrasty.app.qa.NativeReceiptVoidTest";
@@ -306,7 +311,7 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.gradeSaveRetry)return "de.madrasty.app.qa.NativeGradeSaveRetryTest";
   if(name===optionalNativeJourneys.gradeNumeric)return "de.madrasty.app.qa.NativeGradebookNumericPresentationTest";
   if(name===optionalNativeJourneys.attendanceNumeric)return "de.madrasty.app.qa.NativeAttendanceNumericPresentationTest";
-  if(name===optionalNativeJourneys.financeNumeric)return "de.madrasty.app.qa.NativeFinanceNumericPresentationTest";
+  if([optionalNativeJourneys.financeNumeric,optionalNativeJourneys.ownerBankDeclaration].includes(name))return "de.madrasty.app.qa.NativeFinanceNumericPresentationTest";
   if([optionalNativeJourneys.financeSummaryCold,optionalNativeJourneys.financeSummaryStale].includes(name))
     return "de.madrasty.app.qa.NativeFinanceSummaryRecoveryTest";
   if([optionalNativeJourneys.releaseVersionOptional,optionalNativeJourneys.releaseVersionMandatory].includes(name))

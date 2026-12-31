@@ -1,4 +1,5 @@
 "use client";
+import { studentDetailFields,studentMetadataFormValue,studentMetadataMultiline, type StudentMetadataKey } from "./StudentMetadataFields";
 import { NativeActionGroup, NativeButton, NativeChoiceRow, NativeScopeSelect, NativeStepCaption } from "../../ui/NativeControls";
 import { useEffect,useLayoutEffect,useRef,useState,type FormEvent,type RefObject } from "react";
 import { z } from "zod";
@@ -17,12 +18,12 @@ import {ActiveTask} from "@/ui/ScreenMode";
 type Classroom = z.infer<typeof schoolClassSchema>;
 type Relation = z.infer<typeof familyRelationship>;
 type LinkDraft = {state:"none"|"pending"|"approved";relationship:Relation};
-type ChildDraft = { key:number; name:string; classId:string; birthDate:string; existingId?:string; links:Record<number,LinkDraft>; payer?:number };
+type ChildDraft = { key:number; name:string; classId:string; birthDate:string; existingId?:string; links:Record<number,LinkDraft>; payer?:number; metadata:Partial<Record<StudentMetadataKey,string>> };
 type AdultDraft = {key:number;name:string;email:string;phone:string;address:string;birthDate:string;language:Locale;existingId?:string};
 const yearList = yearSchema.array();
 const classList = schoolClassSchema.array();
 let sequence = 0;
-const childDraft = (): ChildDraft => ({ key: ++sequence, name: "", classId: "", birthDate:"",links:{} });
+const childDraft = (): ChildDraft => ({ key: ++sequence, name: "", classId: "", birthDate:"",links:{},metadata:{} });
 const adultDraft=(language:Locale):AdultDraft=>({key:++sequence,name:"",email:"",phone:"",address:"",birthDate:"",language});
 
 const copy = {
@@ -120,7 +121,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
  const pickerOpener=useRef<HTMLElement|null>(null),pickerSurface=useRef<HTMLDivElement>(null),pickerRestoring=useRef(false);
  const adultValues=(person:AdultDraft)=>!!(person.existingId||person.name.trim()||person.email.trim()||person.phone.trim()||person.birthDate||person.address.trim()||person.language!==locale);
  const childValues=(person:ChildDraft)=>!!(person.existingId||person.name.trim()||person.birthDate||person.classId||person.payer!==undefined||
-   Object.values(person.links).some(link=>link.state!=="none"));
+   Object.values(person.links).some(link=>link.state!=="none")||Object.values(person.metadata).some(v=>v?.trim()));
  useLayoutEffect(()=>{
    onDirty(!created&&(!!familyName.trim()||situation!=="unknown"||adults.length!==1||children.length!==1||
      adults.some(adultValues)||children.some(childValues)||confirmed));
@@ -157,7 +158,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
      });
    }else if(source.kind==="student"&&child&&"studentNumber" in person){
      protectFields(origin,!child.existingId&&childValues(child),()=>{
-       updateChild(source.key,{existingId:person.id,name:person.displayName,classId:"",birthDate:"",payer:undefined,links:{}});
+       updateChild(source.key,{existingId:person.id,name:person.displayName,classId:"",birthDate:"",payer:undefined,links:{},metadata:{}});
        returnPickerFocus();
      });
    }
@@ -173,7 +174,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
  };
  const input=()=>createFamilyInput.safeParse({displayName:familyName,situation,
    guardians:adults.map(a=>({displayName:a.name,contactEmail:a.email.trim()||null,contactPhone:a.phone.trim()||null,correspondenceLocale:a.language,existingId:a.existingId,birthDate:a.existingId?undefined:a.birthDate||null,emergencyAddress:a.existingId?undefined:a.address.trim()||null})),
-   children:children.map(c=>({displayName:c.name,existingId:c.existingId,classId:c.existingId?undefined:c.classId||null,birthDate:c.existingId?undefined:c.birthDate||null,
+   children:children.map(c=>({displayName:c.name,existingId:c.existingId,classId:c.existingId?undefined:c.classId||null,birthDate:c.existingId?undefined:c.birthDate||null,...(c.existingId?{}:Object.fromEntries(Object.entries(c.metadata).map(([key,value])=>[key,studentMetadataFormValue(key as StudentMetadataKey,value??"")]))),
     guardianLinks:adults.flatMap((a,i)=>{const l=linkOf(c,a);return l.state==="none"?[]:[{guardianIndex:i,relationship:l.relationship,approved:l.state==="approved"}];}),
     payerGuardianIndex:financeIssue&&!c.existingId&&c.payer!==undefined?adults.findIndex(a=>a.key===c.payer):undefined}))});
  const classSelectionValid=children.every(child=>!child.classId||!!school.yearId&&!school.readingYears&&!school.readingClasses&&!school.yearError&&!school.classError&&school.classes.some(c=>c.id===child.classId));
@@ -208,7 +209,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
     <h2>{ar?"الأطفال المسجلون في الأسرة":"Erfasste Kinder der Familie"}</h2>
     <ul className="group-list family-list" aria-label={ar?"نتيجة التسجيل":"Registrierungsergebnis"}>
       {created.children.map(child=>{const outcome=created.registrationResults?.find(row=>row.studentId===child.id);return <li key={child.id} className="family-list-row"><span className="family-row-label">
-        <strong><bdi>{child.displayName}</bdi></strong><small><bdi dir="ltr">{child.studentNumber}</bdi></small>
+        <strong><bdi>{child.displayName}</bdi></strong><small><bdi dir="ltr">{child.officialNumber??child.studentNumber}</bdi></small>
         <small>{outcome?.placement?<><bdi>{outcome.placement.code} · {ar?outcome.placement.nameAr:outcome.placement.nameDe}</bdi> · <bdi dir="ltr">{outcome.placement.effectiveFrom}</bdi></>:child.currentClass?<bdi>{child.currentClass.code} · {ar?child.currentClass.nameAr:child.currentClass.nameDe}</bdi>:
           outcome?(ar?"لم يُنشأ قيد جديد في هذا التسجيل":"Keine neue Einschreibung bei dieser Registrierung"):(ar?"راجع القيد في ملف الأسرة":"Einschreibung im Familienprofil prüfen")}</small>
         {outcome&&<><small>{outcome.profile==="created"?(ar?"ملف جديد":"Profil angelegt"):(ar?"ملف موجود":"Vorhandenes Profil")} · {ar?"روابط معتمدة":"Bestätigte Verknüpfungen"}: {outcome.approvedLinks} · {ar?"قيد المراجعة":"Ausstehend"}: {outcome.pendingLinks}</small>
@@ -259,12 +260,13 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
       <div className="family-mode-row"><button type="button" className="plain-button" aria-expanded={picker?.kind==="student"&&picker.key===child.key}
        aria-controls={picker?.kind==="student"&&picker.key===child.key?`family-wizard-student-${child.key}`:undefined}
        onClick={event=>openPicker("student",child.key,event.currentTarget)}>{w.existing}</button>
-      {child.existingId&&<button type="button" className="plain-button" onClick={()=>updateChild(child.key,{name:"",existingId:undefined,classId:"",birthDate:"",links:{}})}>{w.newPerson}</button>}</div>
+      {child.existingId&&<button type="button" className="plain-button" onClick={()=>updateChild(child.key,{name:"",existingId:undefined,classId:"",birthDate:"",links:{},metadata:{}})}>{w.newPerson}</button>}</div>
       {pickerPanel("student",child.key,children.flatMap(c=>c.existingId?[c.existingId]:[]))}
       {child.existingId?<p className="family-hint"><bdi>{child.name}</bdi> · {w.existingHint}</p>:<>
         <label>{t.name}<input dir="auto" name={"child"+(i+1)+"Name"} value={child.name} required maxLength={200} onChange={e=>updateChild(child.key,{name:e.target.value})}/></label>
         <ClassPicker locale={locale} classes={school.classes} disabled={!school.yearId||school.readingClasses||!!school.classError} value={child.classId} onChange={v=>updateChild(child.key,{classId:v})}/>
         <label>{w.birth}<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} value={child.birthDate} onChange={e=>updateChild(child.key,{birthDate:e.target.value})}/></label>
+        <details><summary>{ar?"بيانات الطالب الإضافية (اختياري)":"Weitere Schülerdaten (optional)"}</summary><div className="auth-form">{studentDetailFields.map(({key,max,de,ar:labelAr})=><label key={key}>{ar?labelAr:de}{studentMetadataMultiline(key)?<textarea maxLength={max} value={child.metadata[key]??""} onChange={e=>updateChild(child.key,{metadata:{...child.metadata,[key]:e.target.value}})}/>:<input dir={key==="officialNumber"?"ltr":"auto"} maxLength={max} value={child.metadata[key]??""} onChange={e=>updateChild(child.key,{metadata:{...child.metadata,[key]:e.target.value}})}/>}</label>)}</div></details>
       </>}
       {children.length>1&&<button type="button" className="plain-button" onClick={event=>protectFields(event.currentTarget,childValues(child),()=>{
         setPicker(undefined);setChildren(rows=>rows.filter(c=>c.key!==child.key));stageHeading.current?.focus();
@@ -284,6 +286,7 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
 
     <h3><bdi>{familyName}</bdi></h3><p className="family-hint">{w.review}</p>
     {children.map(child=><div key={child.key} className="family-review-card"><strong><bdi>{child.name}</bdi></strong><small><bdi>{child.existingId?w.selected:(school.classes.find(c=>c.id===child.classId)?.[locale==="ar"?"nameAr":"nameDe"]??t.noClass)}</bdi></small>
+      {!child.existingId&&studentDetailFields.filter(({key})=>child.metadata[key]?.trim()).map(({key,de,ar:labelAr})=><small key={key}>{ar?labelAr:de} · <bdi>{child.metadata[key]}</bdi></small>)}
       {adults.map(adult=>{const l=linkOf(child,adult);return <div key={adult.key} className="family-review-line"><bdi>{adult.name}</bdi><span>{l.state==="none"?w.none:(relationNames[locale][l.relationship]+" · "+w[l.state])}{child.payer===adult.key?" · "+w.payer:""}</span></div>;})}</div>)}
     <p className="family-hint">{w.noInvite}</p><NativeChoiceRow checked={confirmed} disabled={!linksValid||!classSelectionValid} onChange={e=>setConfirmed(e.target.checked)}>{w.confirm}</NativeChoiceRow>
   </>}

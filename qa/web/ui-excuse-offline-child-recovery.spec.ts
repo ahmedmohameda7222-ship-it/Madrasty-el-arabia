@@ -24,11 +24,11 @@ const copy={
 
 // Real service worker, encrypted device draft vault, actual browser offline,
 // signed guardian APIs and teacher approval. These are isolated synthetic users.
-for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse survives offline switch and submits once before approved family readback`,async({browser,browserName})=>{
-  test.skip(browserName!=="chromium","Actual offline service-worker scenario is currently supported on Chromium; native role coverage is independent.");
+for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse survives child switch (Chromium offline / WebKit online) and submits once before approved family readback`,async({browser,browserName})=>{
+  test.skip(!["chromium","webkit"].includes(browserName),"This signed fixture runs Chromium offline and iOS WebKit online; the native role test is independent.");
   test.setTimeout(180_000);
   const school=schoolFixtures(), text=copy[locale];
-  const context=await browser.newContext({...browserOptionsFor("android"),locale:locale==="de"?"de-DE":"ar-EG",serviceWorkers:"allow",baseURL:localOrigin});
+  const context=await browser.newContext({...browserOptionsFor(browserName==="webkit"?"ios":"android"),locale:locale==="de"?"de-DE":"ar-EG",serviceWorkers:"allow",baseURL:localOrigin});
   try{
     await school.seed();
     const admin=await school.bearer("admin","admin");
@@ -86,51 +86,72 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
     }
     await stage(ids.omar,second.child.displayName,stageOmar,noteOmar);
     await stage(ids.ahmed,initial.child.displayName,stageAhmed,noteAhmed);
-    await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:25_000}).toBe(true);
-    await context.setOffline(true);
-    await expect.poll(()=>page.evaluate(()=>navigator.onLine)).toBe(false);
-    await submit.click();
-    await expect(page.getByRole("alert").filter({hasText:text.offline})).toBeVisible();
-    await expect(reason).toHaveValue(stageAhmed);
-    expect(posts).toHaveLength(0);
-    expect((await snapshot(ids.ahmed)).receipts).toHaveLength(0);
-    expect((await snapshot(ids.omar)).receipts).toHaveLength(0);
-    await mkdir("qa-artifacts/w12-offline-excuse",{recursive:true});
-    await page.screenshot({path:`qa-artifacts/w12-offline-excuse/${locale}-offline-send.png`,animations:"disabled"});
+    if(browserName==="chromium"){
+      await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:25_000}).toBe(true);
+      await context.setOffline(true);
+      await expect.poll(()=>page.evaluate(()=>navigator.onLine)).toBe(false);
+      await submit.click();
+      await expect(page.getByRole("alert").filter({hasText:text.offline})).toBeVisible();
+      await expect(reason).toHaveValue(stageAhmed);
+      expect(posts).toHaveLength(0);
+      expect((await snapshot(ids.ahmed)).receipts).toHaveLength(0);
+      expect((await snapshot(ids.omar)).receipts).toHaveLength(0);
+      await mkdir("qa-artifacts/w12-offline-excuse",{recursive:true});
+      await page.screenshot({path:`qa-artifacts/w12-offline-excuse/${locale}-offline-send.png`,animations:"disabled"});
 
-    const response=await page.goto(onlineRoute(ids.ahmed),{waitUntil:"load"});
-    expect(response?.fromServiceWorker(),"offline navigation really served installed worker").toBe(true);
-    await expect(page.locator("html")).toHaveAttribute("lang",locale);
-    const select=async(name:string)=>{
-      await page.locator(".offline-list-action").filter({hasText:name}).click();
-      await expect(page.getByRole("heading",{name,exact:true})).toBeVisible();
-      await expect(page.getByText(text.unsent,{exact:true})).toBeVisible();
-    };
-    await select(initial.child.displayName);
-    await expect(reason).toHaveValue(stageAhmed);
-    await expect(note).toHaveValue(noteAhmed);
-    await reason.fill(updatedAhmed);
-    await note.fill(updatedNote);
-    await expect(page.getByText(text.saved,{exact:true})).toBeVisible();
-    await page.getByRole("button",{name:text.back,exact:true}).click();
-    await select(second.child.displayName);
-    await expect(reason).toHaveValue(stageOmar);
-    await expect(note).toHaveValue(noteOmar);
-    await expect(submit).toHaveCount(0);
-    await page.getByRole("button",{name:text.back,exact:true}).click();
-    await select(initial.child.displayName);
-    await expect(reason).toHaveValue(updatedAhmed);
-    await expect(note).toHaveValue(updatedNote);
-    expect(posts).toHaveLength(0);
-    expect((await snapshot(ids.ahmed)).receipts).toHaveLength(0);
-    await page.screenshot({path:`qa-artifacts/w12-offline-excuse/${locale}-offline-child-return.png`,animations:"disabled"});
+      const response=await page.goto(onlineRoute(ids.ahmed),{waitUntil:"load"});
+      expect(response?.fromServiceWorker(),"offline navigation really served installed worker").toBe(true);
+      await expect(page.locator("html")).toHaveAttribute("lang",locale);
+      const select=async(name:string)=>{
+        await page.locator(".offline-list-action").filter({hasText:name}).click();
+        await expect(page.getByRole("heading",{name,exact:true})).toBeVisible();
+        await expect(page.getByText(text.unsent,{exact:true})).toBeVisible();
+      };
+      await select(initial.child.displayName);
+      await expect(reason).toHaveValue(stageAhmed);
+      await expect(note).toHaveValue(noteAhmed);
+      await reason.fill(updatedAhmed);
+      await note.fill(updatedNote);
+      await expect(page.getByText(text.saved,{exact:true})).toBeVisible();
+      await page.getByRole("button",{name:text.back,exact:true}).click();
+      await select(second.child.displayName);
+      await expect(reason).toHaveValue(stageOmar);
+      await expect(note).toHaveValue(noteOmar);
+      await expect(submit).toHaveCount(0);
+      await page.getByRole("button",{name:text.back,exact:true}).click();
+      await select(initial.child.displayName);
+      await expect(reason).toHaveValue(updatedAhmed);
+      await expect(note).toHaveValue(updatedNote);
+      expect(posts).toHaveLength(0);
+      expect((await snapshot(ids.ahmed)).receipts).toHaveLength(0);
+      await page.screenshot({path:`qa-artifacts/w12-offline-excuse/${locale}-offline-child-return.png`,animations:"disabled"});
 
-    // Online event returns to the selected authenticated child route.
-    await context.setOffline(false);
-    await expect(page.locator(".school-shell")).toBeVisible({timeout:30_000});
-    await expect(page).toHaveURL(url=>url.pathname.endsWith("/"+ids.ahmed+"/excuse"));
-    await expect(reason).toHaveValue(updatedAhmed);
-    await expect(note).toHaveValue(updatedNote);
+      // Online event returns to the selected authenticated child route.
+      await context.setOffline(false);
+      await expect(page.locator(".school-shell")).toBeVisible({timeout:30_000});
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/"+ids.ahmed+"/excuse"));
+      await expect(reason).toHaveValue(updatedAhmed);
+      await expect(note).toHaveValue(updatedNote);
+    }else{
+      // WebKit's old lane was deliberately skipped because the isolated offline
+      // service worker transport is Chromium-specific. This is a genuine iOS
+      // WebKit online child-isolation and signed-write test, not offline credit.
+      await mkdir("qa-artifacts/w12-offline-excuse",{recursive:true});
+      await page.goto(onlineRoute(ids.omar),{waitUntil:"domcontentloaded"});
+      await expect(page.getByRole("heading",{name:second.child.displayName,exact:true})).toBeVisible();
+      await expect(reason).toHaveValue(stageOmar);
+      await expect(note).toHaveValue(noteOmar);
+      await page.goto(onlineRoute(ids.ahmed),{waitUntil:"domcontentloaded"});
+      await expect(page.getByRole("heading",{name:initial.child.displayName,exact:true})).toBeVisible();
+      await expect(reason).toHaveValue(stageAhmed);
+      await expect(note).toHaveValue(noteAhmed);
+      await reason.fill(updatedAhmed);
+      await note.fill(updatedNote);
+      expect(posts).toHaveLength(0);
+      expect((await snapshot(ids.ahmed)).receipts).toHaveLength(0);
+      expect((await snapshot(ids.omar)).receipts).toHaveLength(0);
+      await page.screenshot({path:`qa-artifacts/w12-offline-excuse/${locale}-webkit-online-child-return.png`,animations:"disabled"});
+    }
     await expect(submit).toBeEnabled();
     expect(posts).toHaveLength(0);
     const sent=page.waitForResponse(response=>response.request().method()==="POST"&&new URL(response.url()).pathname==="/api/v1"+path(ids.ahmed));

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {guardianHomeworkGroups} from '../../apps/web/src/features/academics/homework-priority';
+import {guardianHomeworkGroups,guardianHomeworkSections} from '../../apps/web/src/features/academics/homework-priority';
 const work=(id:string,subjectId:string,dueOn:string,score:number|null)=>({id,subjectId,dueOn,score});
 
 test('W27 unassessed homework due earliest precedes assessed records, including numeric zero',()=>{
@@ -22,4 +22,12 @@ test('W27 assessed history is globally after all unassessed subject groups with 
     ['unassessed',['overdue','soon','later']],['assessed',['history','assessed']]]);
   assert.deepEqual(guardianHomeworkSections(guardianHomeworkGroups([])),[]);
   assert.deepEqual(guardianHomeworkSections(guardianHomeworkGroups([work('zero','math','2026-12-30',0)])).map(s=>s.kind),['assessed']);
+});
+
+test("W27 teacher-recorded received work is separately grouped before assessed history",()=>{
+ const base={subjectId:"subject",dueOn:"2026-12-01",score:null};
+ const rows=[{...base,id:"unknown"},{...base,id:"received",submission:{state:"received"}},{...base,id:"missing",submission:{state:"not_received"}},{...base,id:"graded",score:0}];
+ const groups=guardianHomeworkSections(guardianHomeworkGroups(rows));
+ assert.deepEqual(groups.map(g=>g.kind),["unassessed","received","assessed"]);
+ assert.deepEqual(groups[1].groups[0][1].map(r=>r.id),["received"]);
 });

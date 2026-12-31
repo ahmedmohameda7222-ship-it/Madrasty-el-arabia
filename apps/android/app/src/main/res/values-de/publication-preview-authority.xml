@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="publish_preview_channel">Kanal: Schulbeitrag in der App, ohne Gruppen-Antwort oder Anhänge in diesem Formular.</string>
+    <string name="publish_preview_channel">Kanal: Schulbeitrag in der App, ohne Gruppen-Antwort. Ein optionaler privater Anhang kann zum Entwurf hinzugefügt werden.</string>
     <string name="publish_preview_update_now">Speichern aktualisiert einen veröffentlichten Beitrag sofort.</string>
     <string name="publish_preview_publish_now">Speichern bleibt privat. Veröffentlichung unmittelbar nach Bestätigung; der Veranstaltungstermin ist kein Veröffentlichungszeitpunkt.</string>
     <string name="publish_preview_count_unavailable">Nicht verfügbar</string>

@@ -31,6 +31,7 @@ const copy = {
     csvLayout:"راجع فاصل CSV والاقتباسات.", headers:"تأكد من وجود صف عناوين.", columnLimit:"الملف يتجاوز حد الأعمدة.", rowLimit:"الملف يتجاوز حد الصفوف.",
     familyKey:"مفتاح الأسرة (اختياري)",familyName:"اسم الأسرة (اختياري)",childKey:"مفتاح الطالب الخارجي", studentNumber:"رقم الطالب الداخلي (اختياري)", childName:"اسم الطالب", guardianKey:"مفتاح ولي الأمر",
     guardianName:"اسم ولي الأمر", email:"البريد الإلكتروني", communicationLocale:"لغة المراسلات", payerCandidate:"مرشح للسداد",
+    studentOfficialNumber:"رقم الطالب الرسمي (اختياري)",studentGivenName:"الاسم الأول (اختياري)",studentFamilyName:"اسم العائلة (اختياري)",studentNationality:"الجنسية (اختياري)",studentGender:"النوع (اختياري)",studentHomeLanguage:"لغة المنزل (اختياري)",studentPickupNote:"ملاحظة الاستلام (لا تمنح صلاحية)",studentRawContactEmails:"بيانات البريد الأصلية (غير مؤكدة)",studentRawContactPhones:"بيانات الهاتف الأصلية (غير مؤكدة)",
     new:"جديد", existing:"موجود", duplicate:"مكرر", conflict:"تعارض", revoked:"رابط ملغى", skipped:"متخطّى",
     invalid_value:"قيمة غير صالحة", identifier_needs_text:"احفظ المفتاح كنص للحفاظ على الأصفار", formula:"استبدل المعادلة بقيمة نصية",
     student_number_unknown:"رقم الطالب غير موجود", source_key_mismatch:"مفتاح المصدر مختلف", identity_fields_differ:"بيانات السجل مختلفة",
@@ -53,6 +54,7 @@ const copy = {
     columnLimit:"Die Datei enthält zu viele Spalten.", rowLimit:"Die Datei enthält zu viele Zeilen.",
     familyKey:"Familienschlüssel (optional)",familyName:"Familienname (optional)",childKey:"Externer Schülerschlüssel", studentNumber:"Interne Schülernummer (optional)", childName:"Schülername", guardianKey:"Schlüssel der Sorgeberechtigten",
     guardianName:"Name der Sorgeberechtigten", email:"E-Mail-Adresse", communicationLocale:"Sprache für Mitteilungen", payerCandidate:"Vorgeschlagener Zahler",
+    studentOfficialNumber:"Offizielle Schülernummer (optional)",studentGivenName:"Vorname (optional)",studentFamilyName:"Nachname (optional)",studentNationality:"Staatsangehörigkeit (optional)",studentGender:"Geschlecht (optional)",studentHomeLanguage:"Familiensprache (optional)",studentPickupNote:"Abholhinweis (keine Berechtigung)",studentRawContactEmails:"Originale E-Mail-Angaben (unbestätigt)",studentRawContactPhones:"Originale Telefonangaben (unbestätigt)",
     new:"Neu", existing:"Vorhanden", duplicate:"Duplikat", conflict:"Konflikt", revoked:"Widerrufen", skipped:"Übersprungen",
     invalid_value:"Ungültiger Wert", identifier_needs_text:"Schlüssel als Text speichern, damit führende Nullen erhalten bleiben",
     formula:"Formel durch einen Textwert ersetzen", student_number_unknown:"Schülernummer ist unbekannt", source_key_mismatch:"Quellschlüssel weicht ab",
@@ -62,7 +64,7 @@ const copy = {
   },
 } as const;
 const fields = Object.keys(importColumns.shape) as (keyof typeof importColumns.shape)[];
-const optional = new Set(["studentNumber","payerCandidate","familyKey","familyName"]);
+const optional = new Set(["studentNumber","payerCandidate","familyKey","familyName","studentOfficialNumber","studentGivenName","studentFamilyName","studentNationality","studentGender","studentHomeLanguage","studentPickupNote","studentRawContactEmails","studentRawContactPhones"]);
 const lookup = z.union([studentSchema.array(), guardianSchema.array()]);
 type Inspection = z.infer<typeof importInspectionSchema>;
 type Preview = z.infer<typeof importPreviewSchema>;
@@ -580,7 +582,7 @@ function ImportRow({locale,jobId,row,busy,rowPending,commandError,onDirty,save}:
 
   return <li className="import-row">
     <p>{text.row} {row.rowNo} · {text[row.disposition]}</p>
-    {row.display&&<p>{row.display.familyName&&<><bdi>{row.display.familyName}</bdi> · </>}<bdi>{row.display.childName}</bdi> · <bdi>{row.display.guardianName}</bdi></p>}
+    {row.display&&<p>{row.display.studentOfficialNumber&&<><bdi>{row.display.studentOfficialNumber}</bdi> · </>}{row.display.familyName&&<><bdi>{row.display.familyName}</bdi> · </>}<bdi>{row.display.childName}</bdi> · <bdi>{row.display.guardianName}</bdi></p>}
     {row.diagnostics?.length?<ul>{row.diagnostics.map((issue,index)=><li key={index}>{text[issue.reason]}{issue.column&&<> · {text.column} <bdi>{text[issue.column as keyof typeof importColumns.shape]??issue.column}</bdi></>}</li>)}</ul>:row.reason&&<p>{text[row.reason]}{row.column&&<> · {text.column} <bdi>{text[row.column as keyof typeof importColumns.shape]??row.column}</bdi></>}</p>}
     <details>
       <summary>{text.decision}{row.decision&&<> · {text[row.decision]}</>}{changed&&<> · {locale==="ar"?"تعديل غير محفوظ":"Ungespeicherte Änderung"}</>}</summary>

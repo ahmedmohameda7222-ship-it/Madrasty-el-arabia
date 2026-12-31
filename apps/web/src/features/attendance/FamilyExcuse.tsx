@@ -1,5 +1,6 @@
 "use client";
 
+import {SelectScopedAttachment,ScopedAttachmentDownload,stageSelectedDocument,type SelectedDocument} from "@/features/documents/ScopedAttachment";
 import { ActiveTask } from "../../ui/ScreenMode";
 import { NativeOverlay } from "../../ui/NativeOverlays";
 import confirmationStyles from "../identity/ProfileEditor.module.css";
@@ -23,7 +24,7 @@ const words={
     pending:"Entschuldigung eingegangen",withdrawn:"Entschuldigung zurückgezogen",superseded:"Ankunft bestätigt",notices:"Entschuldigungen für diesen Tag",confirmed:"Die Schule hat die Entschuldigung erhalten.",offline:"Entschuldigungsentwürfe auf dem Gerät",offlineSend:"Sie sind offline. Die Entschuldigung wurde nicht an die Schule gesendet. Versuchen Sie es erneut, sobald die Verbindung besteht.",storage:"Der Entwurf konnte auf diesem Gerät nicht gespeichert werden."},
 } as const;
 
-type ExcuseDraft = CachedExcuse & {note?:string;inFlight?:{key:string;reason:string;note?:string}};
+type ExcuseDraft = CachedExcuse & {note?:string;inFlight?:{key:string;reason:string;note?:string;documentId?:string}};
 
 export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:string;initialDate?:string}){
   const text=words[locale],common=dictionary(locale),command=useSchoolCommand("guardian"),actor=useAccountScope();
@@ -31,6 +32,9 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
   const [day,setDay]=useState(initialDate??"");
   const [dateInput,setDateInput]=useState(initialDate??"");
   const [drafts,setDrafts]=useState<Record<string,{reason:string;note:string}>>({});
+  const [attachment,setAttachment]=useState<{day:string;selected:SelectedDocument}>();
+  const latestActor=useRef(actor);latestActor.current=actor;
+  const sameActor=()=>latestActor.current.accountId===actor.accountId&&latestActor.current.sessionId===actor.sessionId&&latestActor.current.persona===actor.persona;
   const [storageUnavailable,setStorageUnavailable]=useState(false);
   const records=useRef(new Map<string,ExcuseDraft>());
   const presentationLocale=useRef(locale);presentationLocale.current=locale;
@@ -79,7 +83,7 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
     void activateAttendanceDrafts(actor,presentationLocale.current).then(async()=>{
       const old=records.current.get(date)??await readPrivateDraft<ExcuseDraft>(actor,excuseSlot(child,date));
       if(!active)return;
-      const already=old?.inFlight&&confirmed.receipts.some((receipt)=>receipt.reason===old.inFlight?.reason&&(receipt.note??"")===(old.inFlight?.note??"")&&receipt.state==="pending");
+      const already=old?.inFlight&&confirmed.receipts.some((receipt)=>receipt.reason===old.inFlight?.reason&&(receipt.note??"")===(old.inFlight?.note??"")&&(receipt.document?.id??undefined)===old.inFlight?.documentId&&receipt.state==="pending");
       await save({kind:"excuse",schoolDate:date,child:confirmed.child,confirmedAt:new Date().toISOString(),
         teachingDay:confirmed.teachingDay,validUntil:Date.parse(actor.expiresAt??""),reason:already?"":old?.reason??"",note:already?"":old?.note??"",inFlight:already?undefined:old?.inFlight});
     });
@@ -122,13 +126,15 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
             if(!original)return;
             if(!navigator.onLine){setFeedback({text:text.offlineSend,problem:true});return;}
             const trimmedNote=note.trim();
-            const body={schoolDate:date,reason:reason.trim(),...(trimmedNote?{note:trimmedNote}:{})};
-            const attempt=original.inFlight?.reason===body.reason&&(original.inFlight?.note??"")===trimmedNote?original.inFlight:{key:crypto.randomUUID(),reason:body.reason,...(trimmedNote?{note:trimmedNote}:{})};
+            const upload=attachment?.day===date?await stageSelectedDocument("attendance",child,date,attachment.selected,command):original.inFlight?.documentId;
+            if(!sameActor())return;
+            const body={schoolDate:date,reason:reason.trim(),...(trimmedNote?{note:trimmedNote}:{}),...(upload?{documentId:upload}:{})};
+            const attempt=original.inFlight?.reason===body.reason&&(original.inFlight?.note??"")===trimmedNote&&original.inFlight?.documentId===upload?original.inFlight:{key:crypto.randomUUID(),reason:body.reason,...(trimmedNote?{note:trimmedNote}:{}),...(upload?{documentId:upload}:{})};
             if(!await save({...original,inFlight:attempt})){setFeedback({text:text.storage,problem:true});return;}
             await requestApi(base,familyExcuseCommandReceipt,{method:"POST",
               headers:{...webHeaders("guardian"),"Idempotency-Key":attempt.key},body:JSON.stringify(body)});
             await save({...original,reason:"",note:"",inFlight:undefined});
-            setFeedback({text:text.confirmed,problem:false});
+            setAttachment(undefined);setFeedback({text:text.confirmed,problem:false});
           });
         }}>
           <ActiveTask/>
@@ -140,6 +146,8 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
             aria-invalid={feedback?.field==="note"} aria-describedby={feedback?.field==="note"?"excuse-note-error":undefined}
             onChange={(event)=>{const before=records.current.get(date);if(before)void save({...before,note:event.target.value});}}/></label>
           {feedback?.field==="note"&&<p id="excuse-note-error" role="alert">{feedback.text}</p>}
+          {records.current.get(date)?.inFlight?.documentId&&!attachment&&<><p>{locale==="ar"?"مرفق مؤكد من المحاولة السابقة.":"Bestätigter Anhang des vorherigen Versuchs."}</p><NativeButton type="button" disabled={busy} onClick={()=>{const before=records.current.get(date);if(before)void save({...before,inFlight:undefined});}}>{locale==="ar"?"المتابعة دون المرفق السابق":"Ohne vorherigen Anhang fortfahren"}</NativeButton></>}
+          <SelectScopedAttachment locale={locale} selected={attachment?.day===date?attachment.selected:undefined} disabled={busy} onSelect={selected=>setAttachment(selected?{day:date,selected}:undefined)}/>
           {(reason||note)&&<p role="status">{text.draft}</p>}
           <NativeActionGroup>
             <NativeButton type="submit" variant="primary" busy={pendingKind==="send"} busyLabel={common.pending} disabled={busy||!reason.trim()}>{text.submit}</NativeButton>
@@ -153,6 +161,7 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
             <strong>{text[item.state]}</strong>
             <p><bdi>{item.reason}</bdi></p>
             {item.note&&<><strong>{text.noteLabel}</strong><p><bdi>{item.note}</bdi></p></>}
+            {item.document&&<ScopedAttachmentDownload locale={locale} namespace="attendance" entity={item.id} child={child} document={item.document} disabled={busy}/>}
             <bdi>{new Date(item.submittedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi>
             {item.withdrawable&&<NativeActionGroup>
               <NativeButton disabled={busy} onClick={event=>{withdrawOpener.current=event.currentTarget;setWithdraw(item)}}>{text.withdraw}</NativeButton>

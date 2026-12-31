@@ -1750,7 +1750,8 @@ try{
     command("adb",["reverse","tcp:"+port,"tcp:"+port]);forwarded.push(port);
   }
   const width=Number(process.env.QA_NATIVE_WIDTH_DP??390);
-  assert.ok(voiceVariant==="wide-voice"||adaptiveThread||adaptiveBrowse?width===840:voiceDiscard?width===390:[320,390].includes(width),"Expected supported native QA viewport");
+  const attendanceThirtyTablet=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.ownerAttendanceThirty&&width===768;
+  assert.ok(voiceVariant==="wide-voice"||adaptiveThread||adaptiveBrowse?width===840:voiceDiscard?width===390:attendanceThirtyTablet||[320,390].includes(width),"Expected supported native QA viewport");
   assert.match(command("adb",["shell","wm","size"]),new RegExp("Override size: "+width*2+"x1688(?:\\s|$)"),"Native QA viewport width not applied");
   assert.match(command("adb",["shell","wm","density"]),/Override density: 320(?:\s|$)/,"Native QA density not applied");
   console.log("Verified native HTTPS configuration and "+width+"dp viewport; running real Android Auth and Compose tests");
@@ -2681,6 +2682,7 @@ try{
         [optionalNativeJourneys.ownerAttendanceThirty]: ["teacher-de-w01-attendance-",["conflict","bulk-review","approved"]],
         [optionalNativeJourneys.nativeAttendanceSaveRetry]: ["teacher-de-attendance-save-retry-",["held","queued","committed-held","confirmed"]],
         [optionalNativeJourneys.financeNumeric]: ["finance-de-numeric-",["confirmed-zero","signed-cashbook"]],
+        [optionalNativeJourneys.ownerBankDeclaration]: ["finance-de-numeric-",["statement-matched","statement-variance"]],
       }[selected[0]]);
       if(exactStages){
         const [prefix,stages]=exactStages;

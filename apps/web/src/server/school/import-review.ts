@@ -1,6 +1,6 @@
 import "server-only";
 import type { z } from "zod";
-import { normalizedImportSchema, importPreviewRowSchema, type importColumns, type NormalizedFamilyImport,
+import { normalizedImportSchema, importPreviewRowSchema, importStudentMetadata, importStudentMetadataMap, type importColumns, type NormalizedFamilyImport,
   type ImportReason, type importDecision } from "@madrasty/contracts";
 import { hashCommand } from "@/server/db/commands";
 import type { Transaction } from "@/server/db/scoped";
@@ -33,6 +33,7 @@ export type Reviewed = {
 };
 
 const identifiers = new Set(["childKey", "guardianKey", "studentNumber", "familyKey"]);
+const optionalMetadata=new Set(Object.keys(importStudentMetadataMap));
 
 function payer(value: string) {
   if (!value) return null;
@@ -50,12 +51,12 @@ export function normalizeRows(parsed: ParsedImport, columns: z.infer<typeof impo
     for (const [key, index] of Object.entries(columns)) {
       const cell = cells.get(index);
       const value = cell?.value.trim() ?? "";
-      if (cell?.kind === "formula" || (identifiers.has(key) && /^[=+@]/.test(value))) {
+      if (cell?.kind === "formula" || ((identifiers.has(key)||key==="studentOfficialNumber") && /^[=+@]/.test(value))) {
         diagnostics.push({reason:"formula",column:key});
-      } else if (identifiers.has(key) && cell?.kind === "number") {
+      } else if ((identifiers.has(key)||(key==="studentOfficialNumber"&&!/^\d+$/.test(value))) && cell?.kind === "number") {
         diagnostics.push({reason:"identifier_needs_text",column:key});
       }
-      fields[key] = value;
+      fields[key] = optionalMetadata.has(key)?value||null:value;
     }
     const candidate = payer(typeof fields.payerCandidate === "string" ? fields.payerCandidate : "");
     const parsedRow = normalizedImportSchema.safeParse({
@@ -105,11 +106,14 @@ export async function reviewRows(tx: Transaction, rows: ReviewRow[]) {
   const emailKeys = new Map<string, Set<string>>();
   const inconsistent = new Set<string>();
   const families=new Map<string,string>();
+  const officialOwners=new Map<string,string>();
   for (const item of rows) {
     if (!item.fields || item.decision === "skip") continue;
     const fields = item.fields;
     if(fields.familyKey&&fields.familyName){if(families.has(fields.familyKey)&&families.get(fields.familyKey)!==fields.familyName)inconsistent.add("family:"+fields.familyKey);families.set(fields.familyKey,fields.familyName);}
-    const child = hashCommand([fields.childName, fields.studentNumber]);
+    const metadata=importStudentMetadata(fields);
+    if(metadata.officialNumber){const previous=officialOwners.get(metadata.officialNumber);if(previous&&previous!==fields.childKey){inconsistent.add("child:"+previous);inconsistent.add("child:"+fields.childKey);}officialOwners.set(metadata.officialNumber,fields.childKey);}
+    const child = hashCommand([fields.childName, fields.studentNumber,metadata]);
     const guardian = hashCommand([fields.guardianName, fields.email, fields.communicationLocale]);
     if (children.has(fields.childKey) && children.get(fields.childKey) !== child) inconsistent.add("child:" + fields.childKey);
     if (adults.has(fields.guardianKey) && adults.get(fields.guardianKey) !== guardian) inconsistent.add("guardian:" + fields.guardianKey);
@@ -152,6 +156,16 @@ export async function reviewRows(tx: Transaction, rows: ReviewRow[]) {
     }
     if (!childOverride && student?.external && student.external !== fields.childKey) {
       preview.disposition = "conflict"; preview.reason = "source_key_mismatch"; preview.column = "childKey"; continue;
+    }
+    const metadata=importStudentMetadata(fields);
+    if(metadata.officialNumber){
+      const [collision]=await tx<{studentId:string}[]>`select student_id as "studentId" from app.student_metadata where official_number=${metadata.officialNumber}`;
+      if(collision&&collision.studentId!==student?.id){preview.disposition="conflict";preview.reason="identity_fields_differ";preview.column="studentOfficialNumber";continue;}
+    }
+    if(student&&Object.keys(metadata).length){
+      const [saved]=await tx`select official_number as "officialNumber",given_name as "givenName",family_name as "familyName",nationality,gender,home_language as "homeLanguage",authorized_pickup_note as "authorizedPickupNote",raw_contact_emails as "rawContactEmails",raw_contact_phones as "rawContactPhones" from app.student_metadata where student_id=${student.id}`;
+      const mismatch=Object.entries(metadata).find(([key,value])=>saved?.[key]!==value);
+      if(mismatch){preview.disposition="conflict";preview.reason="identity_fields_differ";preview.column=Object.entries(importStudentMetadataMap).find(([,key])=>key===mismatch[0])?.[0]??null;continue;}
     }
     if (!guardian) {
       const [collision] = await tx`select id from app.guardian_profile where contact_email = ${fields.email} limit 1`;

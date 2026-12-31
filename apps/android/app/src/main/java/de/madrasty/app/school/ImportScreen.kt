@@ -92,8 +92,13 @@ private val fields = mapOf(
     "childName" to R.string.import_child_name, "guardianKey" to R.string.import_guardian_key,
     "guardianName" to R.string.import_guardian_name, "email" to R.string.guardian_email,
     "communicationLocale" to R.string.guardian_locale, "payerCandidate" to R.string.import_candidate,
+    "studentOfficialNumber" to R.string.student_metadata_official, "studentGivenName" to R.string.student_metadata_given,
+    "studentFamilyName" to R.string.student_metadata_family, "studentNationality" to R.string.student_metadata_nationality,
+    "studentGender" to R.string.student_metadata_gender, "studentHomeLanguage" to R.string.student_metadata_home_language,
+    "studentPickupNote" to R.string.student_metadata_pickup,
+    "studentRawContactEmails" to R.string.student_metadata_raw_emails,"studentRawContactPhones" to R.string.student_metadata_raw_phones,
 )
-private val optional = setOf("studentNumber", "payerCandidate","familyKey","familyName")
+private val optional = setOf("studentNumber", "payerCandidate","familyKey","familyName","studentOfficialNumber","studentGivenName","studentFamilyName","studentNationality","studentGender","studentHomeLanguage","studentPickupNote","studentRawContactEmails","studentRawContactPhones")
 private val dispositions = mapOf("new" to R.string.import_new, "existing" to R.string.import_existing,
     "duplicate" to R.string.import_duplicate, "conflict" to R.string.import_conflict, "revoked" to R.string.import_revoked,
     "skipped" to R.string.import_skipped)

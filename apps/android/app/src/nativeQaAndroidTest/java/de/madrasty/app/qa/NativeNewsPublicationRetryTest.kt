@@ -124,7 +124,9 @@ class NativeNewsPublicationRetryTest {
             // Admin Home uses its ordinary Communications Updates caller too.
             // Keep the genuine shared New action, but assert and use only the
             // independently authorized schoolwide audience in the Admin case.
-            tap(control("Alle ansehen"))
+            // Home feeds are read-only until their independently authorized read settles.
+            // Wait for the real enabled control instead of touching a retained loading row.
+            tap(control("Alle ansehen") and isEnabled())
             compose.waitUntil(20_000){nav.page==WorkspacePage.Updates}
             val manage=hasClickAction() and hasContentDescription("Veröffentlichen und verwalten",substring=false)
             val popupAction=hasAnyAncestor(isPopup()) and hasClickAction()

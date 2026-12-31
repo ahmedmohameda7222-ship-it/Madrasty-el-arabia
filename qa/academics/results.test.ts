@@ -56,6 +56,61 @@ test("homework distinguishes a recorded zero, a half-point score and an unmarked
     assert.equal(half.score, 5.5);
   }));
 
+test("teacher records independent submission, exact linked child reads and stale/unauthorized writes fail",()=>
+ withResultsFixture(async({school,offering,ids,teacher,parent,stranger,write})=>{
+  const created=await fixtureApi(school,"/academics/homework",write("POST",{offeringId:offering.offeringId,title:"QA submission",instructions:"Synthetic",lessonId:null,issuedOn:clock.day,dueOn:clock.homeworkDue},201));
+  const path=`/academics/homework/${created.payload.data.id}`;
+  const roster=async()=>homeworkGradeRow.array().parse((await fixtureApi(school,`${path}/grades`,{token:teacher})).payload.data);
+  const initial=await roster(),a=initial.find(r=>r.studentId===ids.ahmed)!,b=initial.find(r=>r.studentId===ids.omar)!;
+  assert.ok(a&&b);assert.deepEqual(a.submission,{state:"unknown",revision:0});
+  const first=write("PATCH",{state:"received",revision:0});
+  const fromTeacher=await fixtureApi(school,`${path}/submission/${ids.ahmed}`,first);
+  const replay=await fixtureApi(school,`${path}/submission/${ids.ahmed}`,first);
+  assert.deepEqual(replay.payload.data,fromTeacher.payload.data);
+  await fixtureApi(school,`${path}/submission/${ids.omar}`,write("PATCH",{state:"not_received",revision:0}));
+  await fixtureApi(school,`${path}/submission/${ids.ahmed}`,write("PATCH",{state:"not_received",revision:0},409));
+  await fixtureApi(school,`${path}/submission/${ids.ahmed}`,{token:parent,persona:"guardian",method:"PATCH",key:randomUUID(),body:{state:"not_received",revision:1},status:403});
+  await fixtureApi(school,`${path}/submission/${ids.other}`,write("PATCH",{state:"received",revision:0},404));
+  const family=async(child:string)=>homeworkEntry.parse((await fixtureApi(school,`${path}?childId=${child}`,{token:parent})).payload.data);
+  assert.deepEqual((await family(ids.ahmed)).submission,{state:"received",revision:1});
+  assert.deepEqual((await family(ids.omar)).submission,{state:"not_received",revision:1});
+  await fixtureApi(school,`${path}?childId=${ids.ahmed}`,{token:stranger,status:404});
+  assert.equal((await family(ids.ahmed)).score,null);
+  assert.equal((await fixtureApi(school,"/academics/grading/summary",{token:teacher})).payload.data.correctionsNeeded,1);
+  await fixtureApi(school,"/academics/grading/summary",{token:parent,status:403});
+  const totals=(await fixtureApi(school,`${path}/submission/summary`,{token:teacher})).payload.data;
+  assert.equal(totals?.toGrade,1);assert.equal(totals?.notReceived,1);assert.equal(totals?.graded,0);
+  await fixtureApi(school,`${path}/grades/${ids.ahmed}`,write("PATCH",{revision:a.revision,score:0}));
+  const updated=await family(ids.ahmed);
+  assert.equal(updated.score,0);assert.deepEqual(updated.submission,{state:"received",revision:1});
+  assert.equal((await roster()).find(r=>r.studentId===ids.omar)?.score,null);
+  assert.equal((await fixtureApi(school,"/academics/grading/summary",{token:teacher})).payload.data.correctionsNeeded,0);
+ }));
+
+test("teacher summary counts ended assignment-day once, excludes later slot and any existing log, and denies guardian", ()=>
+ withResultsFixture(async({school,offering,ids,room,command,teacher,parent,write})=>{
+  const auth={token:teacher,persona:"teacher" as const};
+  const admin={token:await school.bearer("admin","admin"),persona:"admin" as const};
+  const date=new Intl.DateTimeFormat("en-GB",{timeZone:clock.timeZone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date()).split(":").map(Number);
+  assert.ok(date[0]*60+date[1]>=2,"fixture needs a genuine school time after its first two minute-long slots");
+  const years=(await fixtureApi(school,"/school/years",admin)).payload.data;
+  const year=years.find((r:{state:string})=>r.state==="active");
+  assert.ok(year);
+  const scope={assignmentId:offering.id,roomId:room.id,weekday:clock.weekday,from:clock.day,untilExclusive:clock.holiday};
+  const slots=[{...scope,start:0,end:1},{...scope,start:1,end:2},{...scope,start:1439,end:1440}];
+  const preview=(await fixtureApi(school,"/school/timetable/preview",{...admin,method:"POST",body:{yearId:year.id,slots}})).payload.data;
+  assert.equal(preview.canSave,true,JSON.stringify(preview.entries));
+  const saved=await command("/school/timetable","missing-log-three-slots",{yearId:year.id,yearRevision:preview.yearRevision,slots:preview.entries.map((entry:{slot:unknown})=>entry.slot)});
+  const summary=async(token=teacher)=>(await fixtureApi(school,"/academics/grading/summary",{...auth,token})).payload.data;
+  assert.equal((await summary()).missingTeachingGroups,0,"later slot prevents ended assignment-day classification");
+  await command(`/school/timetable/${saved.ids[2]}`,"missing-log-cancel-later",{revision:1,date:clock.day,scope:"single",yearRevision:preview.yearRevision,cancel:true},"PATCH");
+  assert.equal((await summary()).missingTeachingGroups,1,"two ended slots are exactly one assignment-day group");
+  assert.equal((await summary(await school.bearer("teacher-other","teacher"))).missingTeachingGroups,0);
+  await fixtureApi(school,"/academics/grading/summary",{token:parent,status:403});
+  await fixtureApi(school,"/academics/teaching-log",write("POST",{offeringId:offering.offeringId,assignmentId:offering.id,lessonId:null,lessonVersionId:null,actualDate:clock.day,deliveredNotes:"Synthetic dated log"},201));
+  assert.equal((await summary()).missingTeachingGroups,0,"one dated log removes the no-log group, without asserting per-slot completion");
+ }));
+
 test("exam announcements and published scores are separate, and a family cannot read another class", () =>
   withResultsFixture(async ({ school, offering, ids, room, command, teacher, parent, stranger, write }) => {
     const choices=`/academics/exams/rooms?offeringId=${offering.offeringId}&date=${clock.day}`;

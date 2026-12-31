@@ -24,6 +24,13 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
   const admin=await school.bearer("admin","admin"),finance=await school.bearer("finance","admin");
   const {ids}=await setUpCalendar(school,admin);
   const auth={token:admin,persona:"admin" as const};
+  const bankPath="/finance/bank";
+  const existingBank=(await fixtureApi(school,bankPath,auth)).payload.data;
+  if(existingBank.active===null){
+    const proposal={beneficiary:"QA Statement Fixture",iban:"DE89370400440532013000",revision:existingBank.revision};
+    const proof=(await fixtureApi(school,bankPath+"/step-up",{...auth,method:"POST",status:201,body:{...proposal,currentPassword:school.password}})).payload.data;
+    await fixtureApi(school,bankPath,{...auth,method:"PUT",key:randomUUID(),body:{...proposal,stepUpProof:proof.stepUpProof}});
+  }
   const book=async()=>cashbookMonth.parse((await fixtureApi(school,"/finance/cashbook",auth)).payload.data);
   const before=await book();
   expect(before).toMatchObject({currency:"EUR",openingMinor:0,balanceMinor:0,entryCount:0,canPost:true});
@@ -165,7 +172,58 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
   }
   expect(await book()).toEqual(expected);
   expect(await independentLedger()).toEqual(ledger);
+  // Separate authorized mutation witness: all preceding presentation contexts
+  // remained read-only; only these two exact statement declarations may write.
+  const statementEvidence:{locale:string;path:string;sha256:string;varianceMinor:number}[]=[];
+  const scope=expected.bankReconciliation?.current;
+  expect(scope).toBeTruthy();expect(scope?.recordedNetMinor).toBe(2000);expect(scope?.canDeclare).toBe(true);
+  expect(expected.bankReconciliation?.latest).toBeNull();
+  const prefix=performanceProduction?"__Host-":"";
+  for(const [index,locale] of (["de","ar"] as const).entries()){
+    const ar=locale==="ar";
+    const ctx=await browser.newContext({...browserOptionsFor("android"),viewport:{width:390,height:852},baseURL:localOrigin,
+      locale:ar?"ar-EG":"de-DE",serviceWorkers:"block",ignoreHTTPSErrors:performanceProduction});
+    try{
+      await ctx.addCookies([{name:prefix+"madrasty-session",value:finance,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
+        {name:prefix+"madrasty-csrf",value:randomUUID().replaceAll("-","").repeat(2),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
+        {name:"madrasty-ui-locale",value:locale,url:localOrigin}]);
+      const writes:string[]=[];
+      await ctx.route(u=>u.origin===localOrigin&&u.pathname.startsWith("/api/v1/finance/"),async route=>{
+        const method=route.request().method(),path=new URL(route.request().url()).pathname;
+        if(!["GET","HEAD","OPTIONS"].includes(method)){
+          writes.push(method+" "+path);
+          if(method!=="POST"||path!==endpoint+"/bank-reconciliation"){await route.abort();return;}
+        }
+        await route.continue();
+      });
+      const page=await ctx.newPage();
+      expect((await page.goto("/"+locale+"/school/more/receipts?view=cashbook"))?.status()).toBe(200);
+      const statement=page.getByRole("region",{name:ar?"مطابقة كشف البنك":"Bankauszug abstimmen",exact:true});
+      await statement.getByRole("button",{name:ar?"إقرار مطابقة جديد":"Neue Erklärung",exact:true}).click();
+      await statement.getByLabel(ar?"رصيد البداية من الكشف":"Anfangsbestand laut Auszug",{exact:true}).fill("100.00");
+      await statement.getByLabel(ar?"رصيد النهاية حتى التاريخ أعلاه":"Endbestand bis zum Datum oben",{exact:true}).fill(index===0?"120.00":"121.00");
+      const reference="QA Web statement "+locale;
+      await statement.getByLabel(ar?"مرجع كشف الحساب":"Auszugsreferenz",{exact:true}).fill(reference);
+      const submit=statement.getByRole("button",{name:ar?"حفظ الإقرار":"Erklärung speichern",exact:true});
+      await expect(submit).toBeDisabled();
+      await statement.getByRole("checkbox").check();await expect(submit).toBeEnabled();
+      const saved=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint+"/bank-reconciliation"&&r.request().method()==="POST");
+      await submit.click();expect((await saved).status()).toBe(201);
+      await expect(statement.getByText(index===0?(ar?"مطابق حسب الإقرار":"Laut Erklärung abgestimmt"):(ar?"يوجد فرق حسب الإقرار":"Abweichung laut Erklärung"),{exact:true})).toBeVisible();
+      const confirmed=await book();
+      expect(confirmed.bankReconciliation?.latest).toMatchObject({bankVersionId:scope?.bankVersionId,openingMinor:10000,closingMinor:index===0?12000:12100,
+        varianceMinor:index===0?0:100,recordedNetMinor:2000,statementReference:reference,revision:scope!.revision+index+1});
+      expect(confirmed.balanceMinor).toBe(expected.balanceMinor);
+      expect(confirmed.entries).toEqual(expected.entries);
+      expect(confirmed.recordedBank).toEqual(expected.recordedBank);
+      expect(await independentLedger()).toEqual(ledger);
+      expect(writes).toEqual(["POST "+endpoint+"/bank-reconciliation"]);
+      const path=img+"/bank-statement-wa-"+locale+".png",bytes=await statement.screenshot({path,animations:"disabled"});
+      statementEvidence.push({locale,path,sha256:createHash("sha256").update(bytes).digest("hex"),varianceMinor:index===0?0:100});
+    }finally{await ctx.close();}
+  }
   await mkdir(manifest,{recursive:true});
+  await writeFile(manifest+"/bank-statement-wa.json",JSON.stringify({caseId:"W29",scope:"signed statement declaration; no money movement",candidate:process.env.GITHUB_SHA??null,statementEvidence}));
   await writeFile(manifest+"/cashbook-numeric-wa.json",JSON.stringify({
     caseId:"UI-T12-13",owner:"cashbook-web",candidate:process.env.GITHUB_SHA??null,adapter:"android",
     fixture:"isolated-admin-cashbook-32-12-50-minus10",zeroWrites:true,scope:"signed-rendered-compact-cashbook",

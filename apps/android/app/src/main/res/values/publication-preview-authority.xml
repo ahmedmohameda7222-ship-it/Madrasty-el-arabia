@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="publish_preview_channel">القناة: منشور مدرسي في التطبيق، بدون رد جماعي أو مرفقات هنا.</string>
+    <string name="publish_preview_channel">القناة: منشور مدرسي في التطبيق، بدون رد جماعي. يمكن إضافة مرفق خاص اختياري إلى المسودة.</string>
     <string name="publish_preview_update_now">حفظ تعديل منشور قائم يحدّثه فورًا.</string>
     <string name="publish_preview_publish_now">حفظ المسودة لا ينشرها. النشر بعد التأكيد مباشرة؛ موعد الحدث ليس موعد النشر.</string>
     <string name="publish_preview_count_unavailable">غير متاح</string>

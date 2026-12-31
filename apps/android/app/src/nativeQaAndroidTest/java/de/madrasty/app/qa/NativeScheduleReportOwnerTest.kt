@@ -173,11 +173,28 @@ class NativeScheduleReportOwnerTest {
             androidx.test.espresso.Espresso.pressBack()
             compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Home}
             assertEquals(academicBefore.map{it.toString()},list("/academics/teaching-log/assignments?offeringId=$offeringId&date=$day").map{it.toString()})
+            val correction=fixture.getJSONObject("correctionAcceptance")
+            val taskSummary=obj("/academics/grading/summary")
+            assertEquals(correction.getInt("correctionsNeeded"),taskSummary.getInt("correctionsNeeded"))
+            val correctionCount=hasTestTag("home-teacher-corrections-needed") and text("Erfasste Abgaben zur Korrektur: 1")
+            shown(correctionCount)
+            val missingCount=java.text.NumberFormat.getIntegerInstance(german).format(taskSummary.getInt("missingTeachingGroups"))
+            shown(hasTestTag("home-teacher-missing-groups") and text("Heutige Einsätze ohne Unterrichtsprotokoll: $missingCount"))
+            screenshot("u11-correction-count")
+            touch(text("Korrekturen öffnen"))
+            compose.waitUntil(25_000){nav.value.page is WorkspacePage.Gradebook}
+            shown(hasText("QA U11 received and not received",substring=true))
+            androidx.test.espresso.Espresso.pressBack()
+            compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Home}
             touch(first);compose.waitUntil(25_000){nav.value.tab==SchoolTab.Attendance&&nav.value.attendanceClass==a&&nav.value.attendanceDate==day}
             val after=obj("/attendance/classes/$a/days/$day");assertEquals(before.getString("state"),after.getString("state"));assertEquals(before.getJSONArray("rows").toString(),after.getJSONArray("rows").toString())
             touch(tab("Start"));touch(second);compose.waitUntil(25_000){nav.value.page is WorkspacePage.Timetable};assertEquals(actor,model.session?.actor);screenshot("w02-subject-only")
             signOut();signIn("teacher-other",Persona.Teacher);assertEquals(0,obj("/school/timetable?view=today").getJSONArray("slots").length())
             shown(text("Für heute sind keine Stunden geplant."));compose.onAllNodes(heading).assertCountEquals(0);screenshot("w02-empty")
+            val none=obj("/academics/grading/summary")
+            assertEquals(0,none.getInt("correctionsNeeded"));assertEquals(0,none.getInt("missingTeachingGroups"))
+            shown(hasTestTag("home-teacher-corrections-needed") and text("Erfasste Abgaben zur Korrektur: 0"))
+            shown(hasTestTag("home-teacher-missing-groups") and text("Heutige Einsätze ohne Unterrichtsprotokoll: 0"))
             signOut();signIn("substitute",Persona.Teacher)
             assertTrue(list("/me/teaching").any{it.getString("classId")==a&&it.getBoolean("substitute")&&it.getString("untilExclusive")==tomorrow})
             obj("/attendance/classes/$a/days/$day");denied("/attendance/classes/$a/days/$tomorrow")

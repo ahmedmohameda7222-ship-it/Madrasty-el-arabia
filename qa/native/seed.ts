@@ -15,6 +15,7 @@ import {headerNoticeCountFixture} from "../fixtures/header-notice-count";
 import {schoolFixtures} from "../fixtures/school";
 import {setUpCalendar} from "../fixtures/calendar";
 import {w02TeacherHome} from "../fixtures/w02-teacher-home";
+import {u11TeacherCorrectionCount} from "../fixtures/u11-teacher-correction-count";
 import {w11LessonSummary} from "../fixtures/w11-lesson-summary";
 import {w28HistoricalStops} from "../fixtures/w28-historical-stops";
 import {w27HomeworkOrder} from "../fixtures/w27-homework-order";
@@ -24,6 +25,7 @@ import {monthlyBatchFourStatuses} from "../fixtures/monthly-batch-four-statuses"
 import {prepareW14TransferCapacity} from "../fixtures/w14-transfer-capacity";
 import {prepareW19Profiles} from "../fixtures/w19-profiles";
 import {prepareW06ChildHome} from "../fixtures/w06-child-home-summary";
+import {u12HomeUpdateSources} from "../fixtures/u12-home-update-sources";
 import {createW01AttendanceRoster} from "../fixtures/w01-attendance-roster";
 import {createDenseRoster,denseRosterRecords} from "../fixtures/dense-roster";
 import {schoolClock,curriculumFixtureDay} from "../fixtures/clock";
@@ -194,8 +196,10 @@ try{
     return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="w02ActualTeacherHomeCurrentLessonAndScopedActions"){
-    const {acceptance:teacherHomeAcceptance}=await w02TeacherHome(school,admin,await setUpCalendar(school,admin),true);
-    await writeFile(output,JSON.stringify({emails:{...emails,substitute:fixtureEmail(school.run,"substitute")},password:school.password,ids,teacherHomeAcceptance}),{flag:"wx",mode:0o600});
+    const calendar=await setUpCalendar(school,admin);
+    const {acceptance:teacherHomeAcceptance}=await w02TeacherHome(school,admin,calendar,true);
+    const {correctionsNeeded,firstId}=await u11TeacherCorrectionCount(school,calendar);
+    await writeFile(output,JSON.stringify({emails:{...emails,substitute:fixtureEmail(school.run,"substitute")},password:school.password,ids,teacherHomeAcceptance,correctionAcceptance:{correctionsNeeded,firstId}}),{flag:"wx",mode:0o600});
     console.log("W02 signed contiguous all-day schedule, explicit overlap refusal, current authority and exact delegated expiry verified.");return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="w03NativeFamilyCreateConfirmedReceipt"){
@@ -261,8 +265,10 @@ try{
     console.log("W25 isolated signed teacher course/roster, empty exam or unpublished evaluation authority verified.");return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW06ChildHomeRapidSwitch"){
-    const {first,second,work,exam,visible,day,a,b,link}=await prepareW06ChildHome(school,admin,await setUpCalendar(school,admin));
-    await writeFile(output,JSON.stringify({emails,password:school.password,w06:{first,second,work,exam,visible,day,a,b,link}}),{flag:"wx",mode:0o600});
+    const calendar=await setUpCalendar(school,admin);
+    const {first,second,work,exam,visible,day,a,b,link}=await prepareW06ChildHome(school,admin,calendar);
+    const {announcement,news}=await u12HomeUpdateSources(school,admin,calendar.apple.id);
+    await writeFile(output,JSON.stringify({emails,password:school.password,w06:{first,second,work,exam,visible,day,a,b,link,announcement,news}}),{flag:"wx",mode:0o600});
     console.log("W06 signed linked child Home summaries, private payer isolation and exact revocable synthetic link verified.");return;
   }
   const {year,apple,berry,offering,room,primary,substitute,command:calendarCommand}=await setUpCalendar(school,admin);
@@ -308,8 +314,8 @@ try{
     console.log("W04 actual two-child registration, distinct link authority, missing-email invitation 404 and corrected recipient verified.");return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW19ProfileRoleGroups"){
-    const {first,second,query,day,report,child,other,classId,classCode,reportPath}=await prepareW19Profiles(school,admin,{apple,ids,command:calendarCommand});
-    await writeFile(output,JSON.stringify({emails,password:school.password,w19:{first,second,query,day,child,other,classId,classCode,reportPath,reportStudent:report.student}}),{flag:"wx",mode:0o600});
+    const {first,second,metadata,childOfficial,query,day,report,child,other,classId,classCode,reportPath}=await prepareW19Profiles(school,admin,{apple,ids,command:calendarCommand});
+    await writeFile(output,JSON.stringify({emails,password:school.password,w19:{first,second,metadata,childOfficial,query,day,child,other,classId,classCode,reportPath,reportStudent:report.student}}),{flag:"wx",mode:0o600});
     console.log("W19 signed similar pupil identities, guardian child link and teacher report entitlement verified.");return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW14TransferDateCapacity"){
@@ -620,7 +626,7 @@ try{
     }}),{flag:"wx",mode:0o600});
     return;
   }
-  if(process.env.QA_NATIVE_JOURNEY==="uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate"){
+  if(["uiT0504NativeHomeworkSaveKeepsDraftAndRetriesOneConfirmedCreate","nativeW09ActualPrivateHomeworkAttachment"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const teacher=await school.bearer("teacher","teacher");
     const allowed=(await fixtureApi(school,"/academics/offerings",{token:teacher,persona:"teacher"})).payload.data;
     const target=allowed.find((row:{id:string})=>row.id===offering.offeringId);
@@ -1208,9 +1214,18 @@ try{
     console.log("Seeded one scoped synthetic cash receipt before Android instrumentation.");
     return;
   }
-  if(process.env.QA_NATIVE_JOURNEY==="uiT1213NativeSettledSummaryAndSignedCashbook"){
+  if(["uiT1213NativeSettledSummaryAndSignedCashbook","nativeW29BankDeclaration"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     // Scope the actual ReportTotals to this one settled current-month
     // invoice. A bank receipt settles it without increasing actual cash.
+    if(process.env.QA_NATIVE_JOURNEY==="nativeW29BankDeclaration"){
+    const bankPath="/finance/bank",bankAuth={token:admin,persona:"admin" as const};
+    const existingBank=(await fixtureApi(school,bankPath,bankAuth)).payload.data;
+    if(existingBank.active===null){
+      const proposal={beneficiary:"QA Statement Fixture",iban:"DE89370400440532013000",revision:existingBank.revision};
+      const proof=(await fixtureApi(school,bankPath+"/step-up",{...bankAuth,method:"POST",status:201,body:{...proposal,currentPassword:school.password}})).payload.data;
+      await fixtureApi(school,bankPath,{...bankAuth,method:"PUT",key:randomUUID(),body:{...proposal,stepUpProof:proof.stepUpProof}});
+    }
+    }
     const receipt=await financeCommand("/finance/receipts","numeric-bank-settlement",{
       externalReceiptRef:school.run+"-V3-NUMERIC-BANK",method:"bank",receivedDate:schoolClock.day,currency:"EUR",
       amountMinor:4500,verified:true,allocations:[{invoiceId,invoiceRevision:invoice.revision,amountMinor:4500}],
@@ -1227,6 +1242,12 @@ try{
     const balance=(await fixtureApi(school,"/finance/cashbook",{token:admin,persona:"admin"})).payload.data;
     assert.equal(balance.currency,"EUR");
     assert.equal(balance.balanceMinor,3766);
+    if(process.env.QA_NATIVE_JOURNEY==="nativeW29BankDeclaration"){
+    const statement=balance.bankReconciliation;
+    assert.ok(statement?.current,"Native declaration needs exactly one configured bank version");
+    assert.equal(statement.current.recordedNetMinor,4500);assert.equal(statement.current.canDeclare,true);
+    assert.equal(statement.latest,null);
+    }
     await writeFile(output,JSON.stringify({emails,password:school.password,numericFinance:{
       invoiceId,studentId:ids.ahmed,period:schoolClock.month,
     }}),{flag:"wx",mode:0o600});

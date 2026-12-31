@@ -2,7 +2,7 @@
  * non-submission, so retain the existing unassessed label. Zero is a mark.
  * Groups with an unassessed row come first by earliest real due date;
  * assessed history stays visible after unassessed work, newest first. */
-export function guardianHomeworkGroups<T extends {id:string;subjectId:string;dueOn:string;score:number|null}>(items:readonly T[]):[string,T[]][]{
+export function guardianHomeworkGroups<T extends {id:string;subjectId:string;dueOn:string;score:number|null;submission?:{state:string}|null}>(items:readonly T[]):[string,T[]][]{
   const groups=new Map<string,T[]>();
   const compare=(a:T,b:T)=>{
     const aPending=a.score===null,bPending=b.score===null;
@@ -20,9 +20,9 @@ export function guardianHomeworkGroups<T extends {id:string;subjectId:string;due
 
 /** History is the assessed subset of actual loaded authorized rows, not a
  * submission archive or an assertion that the pupil completed every task. */
-export function guardianHomeworkSections<T extends {id:string;subjectId:string;dueOn:string;score:number|null}>(groups:readonly [string,T[]][]){
+export function guardianHomeworkSections<T extends {id:string;subjectId:string;dueOn:string;score:number|null;submission?:{state:string}|null}>(groups:readonly [string,T[]][]){
   const rows=groups.flatMap(([,items])=>items);
-  return (["unassessed","assessed"] as const).map(kind=>({
-    kind,groups:guardianHomeworkGroups(rows.filter(row=>(row.score===null)===(kind==="unassessed"))),
+  return (["unassessed","received","assessed"] as const).map(kind=>({
+    kind,groups:guardianHomeworkGroups(rows.filter(row=>(row.score!==null?"assessed":row.submission?.state==="received"?"received":"unassessed")===kind)),
   })).filter(section=>section.groups.length>0);
 }

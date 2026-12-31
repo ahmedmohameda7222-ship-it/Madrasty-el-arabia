@@ -8,7 +8,7 @@ import {z} from "zod";
 import { useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type FormEvent,type RefObject } from "react";
 import {
   curriculumOffering,homeworkEntry,homeworkGradeBulkInput,homeworkGradeBulkReceipt,homeworkGradeCorrection,homeworkGradeInput,
-  homeworkGradeReceipt,homeworkGradeRow,homeworkGradingItem,
+  homeworkGradeReceipt,homeworkGradeRow,homeworkGradingItem,homeworkSubmissionReceipt,homeworkSubmissionCounts,
   type CurriculumOffering,type HomeworkEntry,type HomeworkGradeRow,type Locale,
 } from "@madrasty/contracts";
 import { ApiResponseError,requestApi } from "@/api/client";
@@ -184,6 +184,7 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
               <bdi>{row.title}</bdi><bdi>{row.classCode} · {locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
               <time dateTime={row.dueOn}><bdi>{guardianAcademicDate(locale,row.dueOn)}</bdi></time>
               <span>{text.graded} · <bdi>{fmt.format(row.graded)} / {fmt.format(row.total)}</bdi></span>
+              {row.submissionCounts&&<small>{locale==="ar"?"للتصحيح":"Zu korrigieren"} · {fmt.format(row.submissionCounts.toGrade)} · {locale==="ar"?"لم يُسلّم":"Nicht abgegeben"} · {fmt.format(row.submissionCounts.notReceived)} · {locale==="ar"?"غير مسجل":"Nicht erfasst"} · {fmt.format(row.submissionCounts.unknown)}</small>}
               {!row.canEdit&&<small>{labels.readOnly}</small>}
             </button></li>)}</ul>}</AcademicPageItems>}
       </AsyncRegion></section>}
@@ -228,7 +229,7 @@ function verifiedGradeRows(input:HomeworkGradeRow[]){
   for(const row of input){
     const prior=pupils.get(row.studentId),target=targets.get(row.rosterId);
     if(target&&target!==row.studentId||prior&&(prior.rosterId!==row.rosterId||prior.revision!==row.revision||prior.score!==row.score||
-      prior.feedback!==row.feedback||prior.visible!==row.visible||prior.canEdit!==row.canEdit||prior.joinedOn!==row.joinedOn||prior.corrected!==row.corrected))
+      prior.feedback!==row.feedback||prior.visible!==row.visible||prior.canEdit!==row.canEdit||prior.joinedOn!==row.joinedOn||prior.corrected!==row.corrected||prior.submission?.state!==row.submission?.state||prior.submission?.revision!==row.submission?.revision))
       return undefined;
     if(!prior){pupils.set(row.studentId,row);targets.set(row.rosterId,row.studentId);}
   }
@@ -285,6 +286,8 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
   const raw=page.visible?.items,rows=raw&&verifiedGradeRows(raw);
   const gradebookRosterCurrent=current&&teacher&&!!rows&&page.visible?.refresh===versionKey&&!page.visible.error&&!page.busy&&page.notice===undefined;
   const currentWritable=gradebookRosterCurrent&&item.canGrade;
+  const fullTotalsRead=useTimetableRead(current&&teacher?`/academics/homework/${item.id}/submission/summary`:null,homeworkSubmissionCounts,versionKey);
+  const fullTotals=fullTotalsRead.value?.readRevision===versionKey&&!fullTotalsRead.pending&&!fullTotalsRead.value.error?fullTotalsRead.value.data:undefined;
   const actor=`${accountId}:${sessionId}:${persona}`,live=useRef({actor,currentWritable});live.current={actor,currentWritable};
   const dirtyBulk=Object.keys(drafts).length>0,dirtyIndividual=!!editor&&(scoreInput(editor.grade.raw)!==editor.row.score||
     (editor.feedback.trim()||null)!==editor.row.feedback||editor.grade.reason.length>0);
@@ -298,7 +301,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
   const loadedCounts=gradebookLoadedCounts(rows??[]);
   const retainedStudents=new Set([...Object.keys(drafts),...(nextEditor?[nextEditor.studentId]:[]),...(editor?[editor.row.studentId]:[])]);
   const visibleRows=gradebookFilterRows(rows??[],rosterFilter,retainedStudents);
-  const filterLabels:Record<GradebookFilter,string>=locale==="ar"?{all:"الكل",pending:"بدون درجة",graded:"لهم درجة"}:{all:"Alle",pending:"Ohne Punkte",graded:"Bewertet"};
+  const filterLabels:Record<GradebookFilter,string>=locale==="ar"?{all:"الكل",pending:"بدون درجة",graded:"تم التصحيح",received:"للتصحيح",not_received:"لم يُسلّم",unknown:"حالة غير مسجلة"}:{all:"Alle",pending:"Ohne Punkte",graded:"Bewertet",received:"Zu korrigieren",not_received:"Nicht abgegeben",unknown:"Nicht erfasst"};
 
   useLayoutEffect(()=>{
     // Receipt success only queues a candidate; require the refreshed roster
@@ -308,7 +311,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
     if(!(currentWritable&&!busy&&!operationFlight.current))return;
     const next=rows?.find(row=>row.studentId===nextEditor.studentId);
     setNextEditor(undefined);
-    if(next&&next.canEdit&&next.score===null&&!drafts[next.studentId]){
+    if(next&&next.canEdit&&next.score===null&&next.submission?.state!=="not_received"&&!drafts[next.studentId]){
       returningEditor.current=null;editorOpener.current=`grade-individual-${next.studentId}`;if(rosterFilter==="graded")setRosterFilter("all");
       setEditor({row:next,grade:draftOf(next),feedback:next.feedback??""});setIssue(undefined);
     }
@@ -349,6 +352,20 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
   function showMessage(message:string,error:boolean){
     setBanner({message,error});
     if(error)requestAnimationFrame(()=>status.current?.focus());
+  }
+  async function recordSubmission(row:HomeworkGradeRow,state:"received"|"not_received"){
+    if(!row.submission||!row.canEdit||dirtyBulk||editor||asking||operationFlight.current||!live.current.currentWritable)return;
+    const revision=row.submission.revision,changed=row.submission.state!==state;
+    operationFlight.current=true;if(gate.current)gate.current.pending=true;
+    setBusy(true);setBanner(undefined);
+    try{
+      await command(`/academics/homework/${item.id}/submission/${row.studentId}`,"PATCH",{state,revision},
+        homeworkSubmissionReceipt.refine(saved=>saved.studentId===row.studentId&&saved.rosterId===row.rosterId&&saved.state===state&&saved.changed===changed&&saved.revision===revision+(changed?1:0)));
+      if(live.current.actor===actor){showMessage(text.saved,false);reload();}
+    }catch(problem){
+      showMessage(timetableError(locale,problem),true);
+      if(gradebookDenied(problem)||problem instanceof ApiResponseError&&problem.status===409)reload();
+    }finally{operationFlight.current=false;setBusy(false);}
   }
   async function commitBatch(){
     if(!dirtyBulk||editor||batchFlight.current||operationFlight.current||asking||!live.current.currentWritable)return;
@@ -416,8 +433,9 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
     {report&&<p role="status">{text.graded} · <bdi>{fmt.format(report.graded)} / {fmt.format(report.total)}</bdi></p>}
     {page.notice!==undefined&&page.visible?.confirmedAt&&<ConfirmedAt locale={locale} value={page.visible.confirmedAt}/>}
     {!editor&&page.notice!==undefined&&!!rows?.length&&<NativeButton onClick={page.retry}>{labels.retry}</NativeButton>}
-    {!editor&&gradebookRosterCurrent&&<div className="auth-form"><p>{locale==="ar"?"الدرجات في الكشف المحمّل (حالة التسليم غير مسجلة)":"Punktestand der geladenen Liste (Abgabestatus nicht erfasst)"}</p>
-      <div className="header-actions" role="group" aria-label={locale==="ar"?"تصفية الطلاب حسب الدرجة":"Nach Punktestand filtern"}>{(["all","pending","graded"] as const).map(filter=><NativeButton key={filter} aria-pressed={rosterFilter===filter} disabled={busy} onClick={()=>setRosterFilter(filter)}>{filterLabels[filter]} · {fmt.format(loadedCounts[filter])}</NativeButton>)}</div>
+    {!editor&&gradebookRosterCurrent&&<div className="auth-form"><p>{locale==="ar"?"حالات التسليم والدرجات في الكشف المحمّل":"Abgabe und Punktestand der geladenen Liste"}</p>
+      {fullTotals&&<p>{locale==="ar"?"الكشف الكامل: ":"Gesamte Liste: "}{filterLabels.received} · {fmt.format(fullTotals.toGrade)} · {filterLabels.not_received} · {fmt.format(fullTotals.notReceived)} · {filterLabels.graded} · {fmt.format(fullTotals.graded)} · {filterLabels.unknown} · {fmt.format(fullTotals.unknown)}</p>}
+      <div className="header-actions" role="group" aria-label={locale==="ar"?"تصفية الطلاب حسب الدرجة":"Nach Punktestand filtern"}>{(["all","received","not_received","graded","unknown","pending"] as const).map(filter=><NativeButton key={filter} aria-pressed={rosterFilter===filter} disabled={busy} onClick={()=>setRosterFilter(filter)}>{filterLabels[filter]} · {fmt.format(loadedCounts[filter])}</NativeButton>)}</div>
       {rosterFilter!=="all"&&dirtyBulk&&<small>{locale==="ar"?"التعديلات غير المحفوظة تبقى ظاهرة.":"Ungespeicherte Änderungen bleiben sichtbar."}</small>}
     </div>}
     <div hidden={!!editor}><AsyncRegion shape="roster">
@@ -439,6 +457,11 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
                 value={draft?.raw??draftOf(row).raw} disabled={busy||!currentWritable||!isCurrent}
                 onChange={event=>setDraft(row,{...(draft??draftOf(row)),raw:event.target.value})}/></label>}
             </div>
+            <p>{locale==="ar"?"حالة التسليم: ":"Abgabestatus: "}{row.submission?.state==="received"?(locale==="ar"?"تم التسليم":"Abgegeben"):filterLabels[row.submission?.state==="not_received"?"not_received":"unknown"]}</p>
+            {row.submission&&row.canEdit&&<NativeActionGroup className="header-actions">
+              <NativeButton disabled={busy||!currentWritable||dirtyBulk||row.submission.state==="received"} onClick={()=>void recordSubmission(row,"received")}>{locale==="ar"?"تسجيل التسليم":"Abgabe erfassen"}</NativeButton>
+              <NativeButton disabled={busy||!currentWritable||dirtyBulk||row.submission.state==="not_received"} onClick={()=>void recordSubmission(row,"not_received")}>{locale==="ar"?"تسجيل عدم التسليم":"Nichtabgabe erfassen"}</NativeButton>
+            </NativeActionGroup>}
             {row.feedback&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{row.feedback}</p>}
             {draft?.visible&&<label>{text.reason}<textarea maxLength={500} value={draft.reason} disabled={busy||!currentWritable||!isCurrent}
               onChange={event=>setDraft(row,{...draft,reason:event.target.value})}/></label>}

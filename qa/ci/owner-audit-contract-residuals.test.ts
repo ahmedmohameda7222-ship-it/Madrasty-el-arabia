@@ -15,7 +15,7 @@ test('current W09/10/27 contracts distinguish nullable score from missing submis
  for(const field of ['attachmentIds','publishAt','submissionStatus'])assert.ok(!keys(homeworkCreate).includes(field));
  assert.ok(keys(homeworkEntry).includes('score'));
  assert.ok(keys(homeworkGradeRow).includes('score'));assert.ok(keys(homeworkGradeRow).includes('visible'));
- assert.ok(!keys(homeworkGradeRow).includes('submissionStatus'));assert.ok(!keys(homeworkGradeRow).includes('attachmentIds'));
+ assert.ok(keys(homeworkGradeRow).includes('submission'));assert.ok(!keys(homeworkGradeRow).includes('attachmentIds'));
  assert.ok(keys(homeworkGradingItem).includes('graded'));assert.ok(keys(homeworkGradingItem).includes('total'));
 });
 test('current W13 import and W20 queue expose single issue and typed target only, not fabricated multiple-error/count projections',()=>{

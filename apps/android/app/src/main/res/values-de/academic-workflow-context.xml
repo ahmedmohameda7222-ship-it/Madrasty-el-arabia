@@ -6,8 +6,8 @@
     <string name="homework_due_today">Heute fällig</string>
     <string name="homework_due_upcoming">Bevorstehender Abgabetermin</string>
     <string name="homework_family_visibility">Sichtbarkeit für die Familie</string>
-    <string name="homework_family_visibility_explanation">Nach erfolgreichem Speichern sehen berechtigte Familien die Aufgabe ab dem Ausgabedatum nach Schulzeit, bei späterem Eintritt ab dem Eintrittsdatum. Es ist keine genaue Veröffentlichungsuhrzeit festgelegt; ein Benachrichtigungszeitpunkt wird damit nicht zugesichert.</string>
-    <string name="gradebook_loaded_score_context">Punktestand der geladenen Liste (Abgabestatus nicht erfasst)</string>
+    <string name="homework_family_visibility_explanation">Nach erfolgreichem Speichern sehen berechtigte Familien die Aufgabe sofort, wenn das Ausgabedatum erreicht ist, sonst ab 00:00 Uhr Schulzeit am Ausgabedatum, bei späterem Eintritt ab Eintritt. Ein Benachrichtigungszeitpunkt wird damit nicht zugesichert.</string>
+    <string name="gradebook_loaded_score_context">Abgabe und Punktestand der geladenen Liste</string>
     <string name="gradebook_filter_all">Alle</string>
     <string name="gradebook_filter_pending">Ohne Punkte</string>
     <string name="gradebook_filter_graded">Bewertet</string>
@@ -17,7 +17,7 @@
     <string name="academic_lesson_independent_parts">Dokumentiere den Unterricht unten. Bei Bedarf kannst du für dieselbe Klasse und dasselbe Fach eine Aktivität oder Hausaufgabe anlegen. Jeder Teil wird separat gespeichert und geprüft; Anwesenheit und Noten werden dadurch nicht automatisch abgeschlossen oder veröffentlicht.</string>
     <string name="academic_lesson_same_activity">Aktivitäten für diese Klasse und dieses Fach</string>
     <string name="broadcast_channel_context">Kanal: Schulmitteilung und private Unterhaltungen mit der Schulverwaltung. Antworten hängen von den Rechten der jeweiligen Unterhaltung ab; es gibt keine Gruppen-Antwort. Benachrichtigungs- und E-Mail-Status sind getrennt.</string>
-    <string name="homework_loaded_submission_unknown">Abgabestatus nicht erfasst. Angezeigt werden die geladenen Hausaufgaben.</string>
+    <string name="homework_loaded_submission_unknown">Angezeigt werden die geladenen Hausaufgaben.</string>
     <string name="homework_submission_unknown">Abgabestatus nicht erfasst.</string>
     <string name="homework_unassessed_section">Hausaufgaben ohne Punktzahl</string>
     <string name="homework_assessed_history">Bewertete Hausaufgaben · Verlauf</string>

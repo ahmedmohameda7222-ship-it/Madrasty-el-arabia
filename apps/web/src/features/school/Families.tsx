@@ -1,4 +1,5 @@
 "use client";
+import { studentDetailFields,studentMetadataFormText,studentMetadataFormValue,studentMetadataMultiline } from "./StudentMetadataFields";
 
 import {ActiveTask} from "@/ui/ScreenMode";
 import {NativeActionGroup,NativeAvatar,NativeButton,NativeChoiceRow,NativeSearchField} from "@/ui/NativeControls";
@@ -419,11 +420,11 @@ function RecordPicker({locale,mode,select,persistSearch=false,ungrouped=false,br
  const content=<div className={mode==="students"?"family-directory-desktop":"family-directory-single"}><ul className="group-list family-list">{visible?.rows?.map(row=><li key={row.id} className={mode==="students"?"family-directory-entry":undefined}><button type="button" className="family-list-row"
    id={rowKey(row.id)} data-lines={"studentNumber" in row?3:2} disabled={reading||waitingQuery||!!visible.error} onClick={()=>selectRow(row.id)}>
    <NativeAvatar name={row.displayName} locale={locale}/><span className="family-row-label"><strong><bdi>{row.displayName}</bdi></strong>
-   {"studentNumber" in row?<><small><bdi>{row.studentNumber}</bdi> · {row.currentClass?(ar?row.currentClass.nameAr:row.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</small><small>{text[row.state]}</small></>:<small>{row.linkedAccount?text.attached:(ar?"لا يوجد حساب مفعّل":"Kein aktives Konto")}</small>}</span><Icon name="chevron"/></button>
-   {mode==="students"&&"studentNumber" in row&&<button type="button" className="plain-button family-directory-preview-button" aria-label={`${ar?"معاينة":"Vorschau"} ${row.displayName} · ${row.studentNumber}`} aria-pressed={previewRow?.id===row.id} disabled={reading||waitingQuery||!!visible.error} onClick={()=>setPreview({scope,id:row.id})}>{ar?"معاينة":"Vorschau"}</button>}</li>)}</ul>
+   {"studentNumber" in row?<><small><bdi>{row.officialNumber??row.studentNumber}</bdi> · {row.currentClass?(ar?row.currentClass.nameAr:row.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</small><small>{text[row.state]}</small></>:<small>{row.linkedAccount?text.attached:(ar?"لا يوجد حساب مفعّل":"Kein aktives Konto")}</small>}</span><Icon name="chevron"/></button>
+   {mode==="students"&&"studentNumber" in row&&<button type="button" className="plain-button family-directory-preview-button" aria-label={`${ar?"معاينة":"Vorschau"} ${row.displayName} · ${row.officialNumber??row.studentNumber}`} aria-pressed={previewRow?.id===row.id} disabled={reading||waitingQuery||!!visible.error} onClick={()=>setPreview({scope,id:row.id})}>{ar?"معاينة":"Vorschau"}</button>}</li>)}</ul>
    {mode==="students"&&<aside className="family-directory-preview" aria-label={ar?"ملخص الطالب":"Schülervorschau"}>
      <h2>{ar?"ملخص الطالب":"Schülervorschau"}</h2>
-     {previewRow?<div key={previewRow.id} aria-live="polite" className="family-directory-preview-content"><div className="family-profile-header"><NativeAvatar name={previewRow.displayName} locale={locale} size={48}/><div><h3><bdi>{previewRow.displayName}</bdi></h3><small><bdi>{previewRow.studentNumber}</bdi></small></div></div><dl><div><dt>{ar?"الفصل":"Klasse"}</dt><dd>{previewRow.currentClass?(ar?previewRow.currentClass.nameAr:previewRow.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</dd></div><div><dt>{text.state}</dt><dd>{text[previewRow.state]}</dd></div></dl><NativeButton onClick={()=>selectRow(previewRow.id)}>{ar?"فتح ملف الطالب":"Schülerprofil öffnen"}</NativeButton></div>
+     {previewRow?<div key={previewRow.id} aria-live="polite" className="family-directory-preview-content"><div className="family-profile-header"><NativeAvatar name={previewRow.displayName} locale={locale} size={48}/><div><h3><bdi>{previewRow.displayName}</bdi></h3><small><bdi>{previewRow.officialNumber??previewRow.studentNumber}</bdi></small></div></div><dl><div><dt>{ar?"الفصل":"Klasse"}</dt><dd>{previewRow.currentClass?(ar?previewRow.currentClass.nameAr:previewRow.currentClass.nameDe):(ar?"بدون فصل":"Ohne Klasse")}</dd></div><div><dt>{text.state}</dt><dd>{text[previewRow.state]}</dd></div></dl><NativeButton onClick={()=>selectRow(previewRow.id)}>{ar?"فتح ملف الطالب":"Schülerprofil öffnen"}</NativeButton></div>
        :<p>{ar?"اختر معاينة من قائمة الطلاب.":"Wählen Sie eine Vorschau in der Schülerliste."}</p>}
    </aside>}</div>;
  const lastRead=confirmed.current?.scope===scope?confirmed.current.at:undefined;
@@ -520,7 +521,8 @@ function RecordEditor({locale,mode,target,initialLink,forStudent,saved,access,re
       <header className="family-profile-header">{data?<NativeAvatar size={isStudent?48:80} name={data.displayName} locale={locale}/>:<span className="family-avatar"><Icon name="students"/></span>}<div>
         <h1 ref={recordHeading} tabIndex={-1}><bdi>{data?.displayName??(mode==="students"?text.pupil:text.adult)}</bdi></h1>
         {data&&"studentNumber" in data?<div>
-          <p>{text.number} · <bdi dir="ltr">{data.studentNumber}</bdi></p>
+          <p>{text.number} · <bdi dir="ltr">{data.officialNumber??data.studentNumber}</bdi></p>
+          {data.nationality&&<p>{ar?"الجنسية":"Staatsangehörigkeit"} · <bdi>{data.nationality}</bdi></p>}
           <p>{ar?"الفصل":"Klasse"} · <bdi>{data.currentClass?(ar?data.currentClass.nameAr:data.currentClass.nameDe):data.currentClass===null?(ar?"بدون فصل":"Ohne Klasse"):(ar?"الفصل غير مؤكد":"Klasse nicht bestätigt")}</bdi></p>
           <p>{text.state} · {text[data.state]}</p>
         </div>:<p>{mode==="students"?text.pupil:text.adult}</p>}
@@ -613,7 +615,8 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
     const fields = { displayName: form.get("name"), revision:record?.revision,birthDate:form.get("birthDate")||null };
     try {
       if (isStudent) {
-        const validated = (record ? updateStudentInput : createStudentInput).safeParse({ ...fields, state: form.get("state") });
+        const metadata=Object.fromEntries(studentDetailFields.map(({key})=>[key,studentMetadataFormValue(key,String(form.get(key)??""))]));
+        const validated = (record ? updateStudentInput : createStudentInput).safeParse({ ...fields,...metadata, state: form.get("state") });
         if (!validated.success) {setInvalid(true);throw validation();}
         const row = await command(record ? `/school/students/${record.id}` : "/school/students",
           record ? "PATCH" : "POST", validated.data, studentSchema);
@@ -637,7 +640,7 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
     <form className="auth-form" onSubmit={submit} aria-busy={pending} onChangeCapture={event=>{
       const values=new FormData(event.currentTarget);
       const identity=values.get("name")!==(record?.displayName??"")||values.get("birthDate")!==(record?.birthDate??"");
-      const details=isStudent?values.get("state")!==(child?.state??null)
+      const details=isStudent?values.get("state")!==(child?.state??null)||studentDetailFields.some(({key})=>values.get(key)!==studentMetadataFormText(child?.[key]))
         :values.get("email")!==(adult?.contactEmail??"")||values.get("phone")!==(adult?.contactPhone??"")||
           values.get("language")!==(adult?.correspondenceLocale??locale)||values.get("emergencyAddress")!==(adult?.emergencyAddress??"");
       setChanged(identity||details);onDirty?.(identity||details,record);
@@ -650,6 +653,7 @@ function ProfileForm({locale,mode,record,saved,studentFlight,onDirty,onCancel,on
         <option value="active">{text.active}</option><option value="inactive">{text.inactive}</option>
       </select></label>}
       <label>{locale==="ar"?"تاريخ الميلاد":"Geburtsdatum"}<input name="birthDate" type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} defaultValue={record?.birthDate??""}/></label>
+      {isStudent&&<details><summary>{locale==="ar"?"بيانات الطالب الإضافية (اختياري)":"Weitere Schülerdaten (optional)"}</summary><div className="auth-form">{studentDetailFields.map(({key,max,de,ar})=><label key={key}>{locale==="ar"?ar:de}{studentMetadataMultiline(key)?<textarea name={key} maxLength={max} defaultValue={studentMetadataFormText(child?.[key])}/>:<input name={key} dir={key==="officialNumber"?"ltr":"auto"} maxLength={max} defaultValue={studentMetadataFormText(child?.[key])}/>}</label>)}</div></details>}
       {adult&&<label>{locale==="ar"?"عنوان الطوارئ":"Notfalladresse"}<textarea name="emergencyAddress" maxLength={500} defaultValue={adult.emergencyAddress??""}/></label>}
       {!isStudent && <>
         <label>{text.email}<input name="email" type="email" dir="ltr" defaultValue={adult?.contactEmail ?? ""} readOnly={adult?.linkedAccount} /></label>
@@ -876,7 +880,7 @@ function ChildDetail({locale,child,choices,onSelect,canAct}:{locale:Locale;child
         <div className="guardian-child-identity-copy"><h2 id="children-identity-heading" tabIndex={-1}>
           {canAct?<GuardianChildMenu locale={locale} choices={choices} selected={child} onSelect={onSelect}/>:<bdi>{child.displayName}</bdi>}
         </h2>
-        <p>{copy[locale].number} <bdi dir="ltr">{child.studentNumber}</bdi></p>
+        <p>{copy[locale].number} <bdi dir="ltr">{child.officialNumber??child.studentNumber}</bdi></p>
         {child.currentClass&&<p><bdi>{(ar?child.currentClass.nameAr:child.currentClass.nameDe)||child.currentClass.code}</bdi></p>}
         </div>
       </header>

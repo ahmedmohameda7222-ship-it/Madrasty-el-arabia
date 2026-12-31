@@ -63,7 +63,7 @@ internal fun FamilyChoice(label:String,value:String,options:List<Pair<String,Str
 }
 
 private data class Adult(val name:String="",val email:String="",val phone:String="",val language:String="de",val birth:String="",val address:String="",val existing:String?=null)
-private data class Child(val name:String="",val birth:String="",val classroom:String="",val existing:String?=null,val links:Map<Int,Pair<String,String>> = emptyMap(),val payer:Int?=null)
+private data class Child(val name:String="",val birth:String="",val classroom:String="",val existing:String?=null,val links:Map<Int,Pair<String,String>> = emptyMap(),val payer:Int?=null,val metadata:Map<String,String> = emptyMap())
 internal fun validFamilyBirth(value:String)=value.isBlank()||runCatching{val d=java.time.LocalDate.parse(value);d>=java.time.LocalDate.of(1900,1,1)&&d<=java.time.LocalDate.now()}.getOrDefault(false)
 private fun nullable(s:String):Any=s.trim().takeIf{it.isNotEmpty()}?:JSONObject.NULL
 @Composable
@@ -103,7 +103,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
     fun adult(i:Int,value:Adult){confirmed=false;adults=adults.mapIndexed{j,v->if(i==j)value else v}}
     fun child(i:Int,value:Child){confirmed=false;children=children.mapIndexed{j,v->if(i==j)value else v}}
     fun adultDirty(a:Adult)=a.existing!=null||a.name.isNotBlank()||a.email.isNotBlank()||a.phone.isNotBlank()||a.birth.isNotBlank()||a.address.isNotBlank()||a.language!=locale
-    fun childDirty(c:Child)=c.existing!=null||c.name.isNotBlank()||c.birth.isNotBlank()||c.classroom.isNotBlank()||c.payer!=null||c.links.values.any{it.first!="none"}
+    fun childDirty(c:Child)=c.existing!=null||c.name.isNotBlank()||c.birth.isNotBlank()||c.classroom.isNotBlank()||c.payer!=null||c.links.values.any{it.first!="none"}||c.metadata.values.any{it.isNotBlank()}
     SideEffect{
         gate.dirty=createdFamilyReceipt==null&&(name.isNotBlank()||situation!="unknown"||adults.size!=1||children.size!=1||adults.any(::adultDirty)||children.any(::childDirty)||confirmed)
     }
@@ -161,7 +161,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                 if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text(isolate(child.getString("displayName")),style=MaterialTheme.typography.titleMedium)
-                    Text(isolate(child.getString("studentNumber")))
+                    Text(isolate(child.studentReference()))
                     val outcome=receipt.optJSONArray("registrationResults")?.tableRows()?.firstOrNull{it.optString("studentId")==child.optString("id")}
                     val placement=outcome?.optJSONObject("placement")
                     Text(placement?.let{isolate(classLabel(it,locale))+" · "+isolate(it.getString("effectiveFrom"))}
@@ -271,6 +271,11 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                         PolishDateField(R.string.family_optional_birth,c.birth,allowedDate={it in earliest..latest},
                             modifier=Modifier.focusRequester(dateFocus),enabled=interactive,adaptiveDialog=true,restoreFocus=dateFocus,
                             onChange={child(i,c.copy(birth=it))})
+                        var metadataExpanded by remember(i){mutableStateOf(false)}
+                        TextButton(onClick={metadataExpanded=!metadataExpanded},enabled=interactive){Text(fm("Weitere Schülerdaten (optional)","بيانات الطالب الإضافية (اختياري)"))}
+                        if(metadataExpanded)nativeStudentMetadataFields.forEach{(key,label,max)->
+                            StudentMetadataInput(key,label,c.metadata[key].orEmpty(),interactive){child(i,c.copy(metadata=c.metadata+(key to it.take(max))))}
+                        }
                     }else SchoolButton(fm("Neues Kind eingeben","إدخال طفل جديد"),enabled=interactive,onClick={
                         gate.requestLocal(opener,true){child(i,Child())}
                     })
@@ -286,6 +291,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
             children.forEachIndexed{i,c->PolishGroup{
                 Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text(isolate(c.name),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                    if(c.existing==null)nativeStudentMetadataFields.forEach{(key,label,_)->c.metadata[key]?.takeIf{it.isNotBlank()}?.let{Text(stringResource(label)+" · "+isolate(it))}}
                     adults.forEachIndexed{j,a->
                         val link=c.links[j]?:("none" to "unspecified")
                         Text(isolate(a.name))
@@ -349,6 +355,7 @@ internal fun FamilyWizard(model:IdentityViewModel,canBill:Boolean,requests:Mutab
                     .put("children",JSONArray(children.map{c->JSONObject().put("displayName",c.name.trim()).apply{
                         if(c.existing!=null)put("existingId",c.existing)else{
                             put("birthDate",nullable(c.birth));put("classId",nullable(c.classroom))
+                            c.metadata.forEach{(key,value)->put(key,studentMetadataValue(key,value))}
                             if(canBill)c.payer?.let{put("payerGuardianIndex",it)}
                         }
                         put("guardianLinks",JSONArray(c.links.filterValues{it.first!="none"}.map{(i,l)->

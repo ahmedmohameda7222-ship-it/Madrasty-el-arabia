@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import {
   importInspectionSchema, importPreviewSchema, importReceiptSchema, importVersionSchema, maxFamilyUploadBytes,
-  normalizedImportSchema, importMappingInput, type importDecisionInput, type importSheetOptions,
+  normalizedImportSchema, importMappingInput, importStudentMetadata, type importDecisionInput, type importSheetOptions,
   type importUploadInput,
 } from "@madrasty/contracts";
 import type { z } from "zod";
@@ -12,6 +12,7 @@ import { appendAudit, appendEvent } from "@/server/db/outbox";
 import { withActor, type ActorContext, type Transaction } from "@/server/db/scoped";
 import { ApiError } from "@/server/http";
 import { parseFamilyFile } from "./import-reader";
+import { writeStudentMetadata } from "./student-metadata";
 import { familyImportNamespace, normalizeRows, reviewRows, type ReviewRow, type Reviewed } from "./import-review";
 
 type Job = {
@@ -261,6 +262,7 @@ export function commitImport(ctx: ActorContext, id: string, key: string | null, 
             values (${item.childName}, ${familyImportNamespace}, ${item.childKey}) returning id
           `;
           student = inserted.id;
+          await writeStudentMetadata(tx,student,importStudentMetadata(item));
           pupils.set(item.childKey, student);
         }
         let adult = row.guardian ? { id: row.guardian.id, linked: row.guardian.accountId != null } : guardians.get(item.guardianKey);

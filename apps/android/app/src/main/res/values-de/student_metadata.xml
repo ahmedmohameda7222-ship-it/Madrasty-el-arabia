@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="student_metadata_official">Offizielle Schülernummer</string>
+    <string name="student_metadata_given">Vorname</string>
+    <string name="student_metadata_family">Nachname</string>
+    <string name="student_metadata_nationality">Staatsangehörigkeit</string>
+    <string name="student_metadata_gender">Geschlecht</string>
+    <string name="student_metadata_home_language">Familiensprache</string>
+    <string name="student_metadata_pickup">Abholhinweis (keine Berechtigung)</string>
+    <string name="student_metadata_raw_emails">Originale E-Mail-Angaben (unbestätigt)</string>
+    <string name="student_metadata_raw_phones">Originale Telefonangaben (unbestätigt)</string>
+    <string name="student_metadata_emails">Bestätigte Kontakt-E-Mails (eine pro Zeile, kein Login)</string>
+    <string name="student_metadata_phones">Bestätigte Kontakttelefone (eines pro Zeile)</string>
+</resources>

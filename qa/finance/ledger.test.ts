@@ -464,8 +464,36 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     } while(cursor);
     assert.ok(bankMovements.some(n=>n>0));
     const bankIn=bankMovements.filter(n=>n>0).reduce((a,b)=>a+b,0);
-    const bankOut=-bankMovements.filter(n=>n<0).reduce((a,b)=>a+b,0);
+    const bankOut=bankMovements.filter(n=>n<0).reduce((sum,n)=>sum+Math.abs(n),0);
     assert.deepEqual(cashAfterRefund.recordedBank,{inflowMinor:bankIn,outflowMinor:bankOut,netMinor:bankIn-bankOut});
+    // Explicit, signed statement declaration binds only the single known bank version,
+    // current month/end date and exact recorded bank ledger. This never posts money.
+    const statement=cashAfterRefund.bankReconciliation;
+    assert.ok(statement?.current,"isolated first bank version is attributable");
+    const statementScope=statement.current;
+    assert.equal(statementScope.recordedNetMinor,bankIn-bankOut);
+    const declare={month:clock.month,bankVersionId:statementScope.bankVersionId,expectedRevision:statementScope.revision,
+      ledgerFingerprint:statementScope.ledgerFingerprint,periodEnd:statementScope.periodEnd,openingMinor:10000,
+      closingMinor:10000+statementScope.recordedNetMinor,statementReference:"Synthetic statement 01",attested:true};
+    const declarationPath="/finance/cashbook/bank-reconciliation";
+    await fixtureApi(school,declarationPath,{method:"POST",token:payer,persona:"guardian",key:`${school.run}.statement-guardian`,body:declare,status:403});
+    await fixtureApi(school,declarationPath,{method:"POST",token:finance,persona:"admin",key:`${school.run}.statement-unattested`,body:{...declare,attested:false},status:422});
+    await fixtureApi(school,declarationPath,{method:"POST",token:finance,persona:"admin",key:`${school.run}.statement-stale`,body:{...declare,ledgerFingerprint:"0".repeat(64)},status:409});
+    const declared=await send(declarationPath,"statement-declare",declare);
+    assert.equal((await send(declarationPath,"statement-declare",declare)).id,declared.id,"exact replay returns the immutable declaration");
+    await fixtureApi(school,declarationPath,{method:"POST",token:finance,persona:"admin",key:`${school.run}.statement-stale-revision`,body:declare,status:409});
+    const declaredBook=(await fixtureApi(school,`/finance/cashbook?month=${clock.month}`,{token:finance})).payload.data;
+    assert.deepEqual(declaredBook.recordedBank,cashAfterRefund.recordedBank);
+    assert.equal(declaredBook.balanceMinor,cashAfterRefund.balanceMinor);
+    assert.equal(declaredBook.bankReconciliation.latest.id,declared.id);
+    assert.equal(declaredBook.bankReconciliation.latest.varianceMinor,0);
+    const changedDeclaration=await send(declarationPath,"statement-correction",{...declare,expectedRevision:statementScope.revision+1,closingMinor:declare.closingMinor+100,statementReference:"Synthetic statement corrected"});
+    const correctedBook=(await fixtureApi(school,`/finance/cashbook?month=${clock.month}`,{token:finance})).payload.data;
+    assert.equal(correctedBook.bankReconciliation.latest.id,changedDeclaration.id);
+    assert.notEqual(changedDeclaration.id,declared.id);assert.equal(correctedBook.bankReconciliation.latest.varianceMinor,100);
+    assert.equal(correctedBook.bankReconciliation.current.revision,statementScope.revision+2);
+    assert.deepEqual(correctedBook.recordedBank,cashAfterRefund.recordedBank);
+    await fixtureApi(school,`/finance/cashbook?month=${clock.month}`,{token:payer,persona:"guardian",status:403});
     const searched=(await fixtureApi(school,`/finance/ledger?month=${clock.month}&q=Synthetic%20donation&channel=cash`,{token:finance})).payload.data;
     assert.ok(searched.some((entry:{id:string})=>entry.id===movement.id));
     await fixtureApi(school,`/finance/ledger?month=${clock.month}`,{token:payer,persona:"guardian",status:403});

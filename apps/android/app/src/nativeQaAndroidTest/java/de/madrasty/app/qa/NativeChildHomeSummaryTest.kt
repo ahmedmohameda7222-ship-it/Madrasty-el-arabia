@@ -169,6 +169,14 @@ class NativeChildHomeSummaryTest {
     compose.onAllNodesWithText(exam.getString("title"),substring=true,useUnmergedTree=true).assertCountEquals(0)
    }
    secondVisible();scrollSummary();capture("second-after-release")
+   // The server-authorized account feed is separate from the selected-child summary.
+   // Its broadcast sender uses the institutional identity; news shows the channel.
+   val announcement=item.getJSONObject("announcement");val news=item.getJSONObject("news")
+   for((entry,label) in listOf(announcement to "Schulverwaltung",news to "Schulnachrichten")){
+    val source=hasTestTag("home-update-source-"+entry.getString("id")) and hasText(label,substring=false)
+    shown(source)
+   }
+   capture("official-update-sources")
    pick(firstId,linked);firstVisible();scrollSummary();capture("first-before-revocation")
    // Separate real signed Admin action on the newly created fixture link only.
    // No bearer credentials are embedded in the fixture; the original guardian

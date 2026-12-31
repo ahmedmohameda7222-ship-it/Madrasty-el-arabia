@@ -1,6 +1,7 @@
 import {z} from "zod";
 import {localeSchema,pageQuerySchema,revisionSchema,schoolDateSchema} from "../http";
 import {broadcastText} from "./broadcasts";
+import {privateDocumentMetadata} from "../privateDocuments";
 
 const id=z.uuid();
 export const schoolMonth=z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).refine((value)=>!value.startsWith("0000"));
@@ -34,6 +35,7 @@ export const eventChange=z.discriminatedUnion("action",[eventContent.extend(revi
 const metadata=content.extend({
   id,classAr:z.string().nullable(),classDe:z.string().nullable(),
   state:publishingState,publishedAt:z.iso.datetime().nullable(),updatedAt:z.iso.datetime(),revision:revisionSchema,canEdit:z.boolean(),
+  document:privateDocumentMetadata.nullable().optional(),
 });
 export const schoolNewsEntry=metadata.extend({kind:z.literal("news")});
 export const schoolEventEntry=metadata.extend({kind:z.literal("event"),timing:eventTiming,timezone:z.string().min(1)});

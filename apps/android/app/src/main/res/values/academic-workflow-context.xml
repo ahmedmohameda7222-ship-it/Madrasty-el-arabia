@@ -6,8 +6,8 @@
     <string name="homework_due_today">موعد التسليم اليوم</string>
     <string name="homework_due_upcoming">موعد تسليم قادم</string>
     <string name="homework_family_visibility">الظهور للأسرة</string>
-    <string name="homework_family_visibility_explanation">بعد الحفظ الناجح يظهر الواجب للأسر المخوّلة ابتداءً من تاريخ التكليف حسب يوم المدرسة، أو من تاريخ انضمام الطالب إذا انضم لاحقًا. لا توجد ساعة نشر محددة، ولا يضمن هذا إرسال إشعار في وقت محدد.</string>
-    <string name="gradebook_loaded_score_context">الدرجات في الكشف المحمّل (حالة التسليم غير مسجلة)</string>
+    <string name="homework_family_visibility_explanation">بعد الحفظ الناجح يظهر الواجب للأسر المخوّلة على الفور إذا حان تاريخ التكليف، وإلا من منتصف الليل (٠٠:٠٠) بتوقيت المدرسة في تاريخ التكليف، أو عند انضمام الطالب لاحقًا. لا يضمن هذا إرسال إشعار في وقت محدد.</string>
+    <string name="gradebook_loaded_score_context">حالات التسليم والدرجات في الكشف المحمّل</string>
     <string name="gradebook_filter_all">الكل</string>
     <string name="gradebook_filter_pending">بدون درجة</string>
     <string name="gradebook_filter_graded">لهم درجة</string>
@@ -17,7 +17,7 @@
     <string name="academic_lesson_independent_parts">سجّل الشرح أدناه. يمكنك تسجيل نشاط أو إضافة واجب لهذا الفصل والمادة عند الحاجة. كل جزء يُحفظ ويُراجع بشكل مستقل، ولا يُغلق هذا الحضور أو ينشر درجات تلقائيًا.</string>
     <string name="academic_lesson_same_activity">أنشطة نفس الفصل والمادة</string>
     <string name="broadcast_channel_context">القناة: إعلان المدرسة والمحادثات الخاصة بشؤون المدرسة. الردّ متاح فقط حسب صلاحية المحادثة الفردية، وليس ردًا جماعيًا. حالة الإشعارات والبريد منفصلة.</string>
-    <string name="homework_loaded_submission_unknown">حالة التسليم غير مسجلة. القائمة تعرض الواجبات المحمّلة فقط.</string>
+    <string name="homework_loaded_submission_unknown">القائمة تعرض الواجبات المحمّلة فقط.</string>
     <string name="homework_submission_unknown">حالة التسليم غير مسجلة.</string>
     <string name="homework_unassessed_section">واجبات بدون درجة</string>
     <string name="homework_assessed_history">سجل الواجبات المقيّمة</string>

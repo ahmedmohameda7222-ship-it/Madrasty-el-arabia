@@ -53,7 +53,7 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     await context.addCookies([
       {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:writer.token,url:localOrigin,
         httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
-      {name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,
+      {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,
         secure:performanceProduction,sameSite:"Lax"},
     ]);
     const shell=page.locator(".school-shell");

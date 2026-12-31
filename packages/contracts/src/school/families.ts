@@ -7,13 +7,27 @@ const source = z.object({ namespace: z.string().trim().min(1).max(80), key: z.st
 const studentState = z.enum(["active", "inactive"]);
 const birthday = z.iso.date().refine(value=>value>="1900-01-01"&&value<=new Date().toISOString().slice(0,10)).nullable().optional();
 const familyReference=z.object({id:z.uuid(),displayName:name});
+const optionalText=(max:number)=>z.string().trim().min(1).max(max).nullable().optional();
+const officialNumber=optionalText(80);
+const unambiguousEmails=z.array(z.string().trim().pipe(z.email().max(254)).transform(value=>value.toLowerCase())).min(1).max(8)
+  .refine(values=>new Set(values).size===values.length).nullable().optional();
+const unambiguousPhones=z.array(z.string().trim().min(3).max(48).regex(/^[+]?[0-9(). -]+$/).refine(value=>{const digits=value.replace(/[^0-9]/g,"");return digits.length>=3&&digits.length<=20;})).min(1).max(8)
+  .refine(values=>new Set(values).size===values.length).nullable().optional();
+export const studentMetadataShape={
+  officialNumber, givenName:optionalText(200), familyName:optionalText(200), nationality:optionalText(100),
+  gender:optionalText(50), homeLanguage:optionalText(100), authorizedPickupNote:optionalText(500),rawContactEmails:optionalText(1000),rawContactPhones:optionalText(1000),
+  contactEmails:unambiguousEmails,contactPhones:unambiguousPhones,
+};
+export const studentMetadataSchema=z.object(studentMetadataShape);
+export type StudentMetadata=z.infer<typeof studentMetadataSchema>;
+
 export const studentSchema = z.object({
   id: z.uuid(), studentNumber: z.string().regex(/^MA-\d{6,}$/), displayName: name,
-  state: studentState, revision: revisionSchema, birthDate: z.iso.date().nullable().optional(),
+  state: studentState, revision: revisionSchema, officialNumber, birthDate: z.iso.date().nullable().optional(),
   currentClass:z.object({id:z.uuid(),code:z.string(),nameAr:z.string(),nameDe:z.string()}).nullable().optional(),
 });
-export const createStudentInput = z.object({ displayName: name, source: source.optional() });
-export const updateStudentInput = z.object({ displayName: name, state: studentState, revision: revisionSchema,birthDate:birthday });
+export const createStudentInput = z.object({ displayName: name, source: source.optional(), birthDate:birthday,...studentMetadataShape });
+export const updateStudentInput = z.object({ displayName: name, state: studentState, revision: revisionSchema,birthDate:birthday,...studentMetadataShape });
 
 const contact = z.object({
   displayName: name,
@@ -34,6 +48,7 @@ export const createFamilyChildInput = z.object({
   displayName: name,
   classId: z.uuid().nullable().optional(),
   birthDate: birthday,
+  ...studentMetadataShape,
 });
 const familyGuardianInput = createGuardianInput.extend({
   existingId:z.uuid().optional(), birthDate: birthday, emergencyAddress: z.string().trim().min(1).max(500).nullable().optional(),
@@ -52,7 +67,7 @@ export const createFamilyInput = z.object({
       return new Set(emails).size === emails.length;
     }, { message: "guardian e-mails must be distinct" }),
   children: z.array(familyChildInput).min(1).max(25),
-}).refine(input => input.children.every(child => (!child.existingId||(!child.classId&&!child.birthDate)) && (child.guardianLinks ? new Set(child.guardianLinks.map(link=>link.guardianIndex)).size===child.guardianLinks.length && child.guardianLinks.every(link=>link.guardianIndex<input.guardians.length) && child.guardianLinks.some(link=>link.approved) : !input.situation && !input.guardians.some(g=>g.existingId) && !child.existingId)),{message:"Each child needs an explicit, valid approved guardian"}).refine(input=>new Set(input.guardians.flatMap(g=>g.existingId?[g.existingId]:[])).size===input.guardians.filter(g=>g.existingId).length&&new Set(input.children.flatMap(c=>c.existingId?[c.existingId]:[])).size===input.children.filter(c=>c.existingId).length,{message:"Do not select a person twice"}).refine(input=>input.children.every(c=>c.payerGuardianIndex===undefined||(!c.existingId&&c.guardianLinks?.some(l=>l.guardianIndex===c.payerGuardianIndex&&l.approved))),{message:"Select an approved payer for a new child"});
+}).refine(input => input.children.every(child => (!child.existingId||(!child.classId&&!child.birthDate&&Object.keys(studentMetadataShape).every(key=>child[key as keyof StudentMetadata]===undefined))) && (child.guardianLinks ? new Set(child.guardianLinks.map(link=>link.guardianIndex)).size===child.guardianLinks.length && child.guardianLinks.every(link=>link.guardianIndex<input.guardians.length) && child.guardianLinks.some(link=>link.approved) : !input.situation && !input.guardians.some(g=>g.existingId) && !child.existingId)),{message:"Each child needs an explicit, valid approved guardian"}).refine(input=>new Set(input.guardians.flatMap(g=>g.existingId?[g.existingId]:[])).size===input.guardians.filter(g=>g.existingId).length&&new Set(input.children.flatMap(c=>c.existingId?[c.existingId]:[])).size===input.children.filter(c=>c.existingId).length,{message:"Do not select a person twice"}).refine(input=>input.children.every(c=>c.payerGuardianIndex===undefined||(!c.existingId&&c.guardianLinks?.some(l=>l.guardianIndex===c.payerGuardianIndex&&l.approved))),{message:"Select an approved payer for a new child"});
 export const createdFamilySchema = z.object({
   familyId: z.uuid().optional(),
   guardianIds: z.array(z.uuid()).min(1),
@@ -68,7 +83,7 @@ export const childLinkSchema = z.object({
   relationship: familyRelationship.optional(),
 });
 export const guardianDetailSchema = guardianSchema.extend({ links: childLinkSchema.array(),familyGroups:familyReference.array().optional() });
-export const studentDetailSchema=studentSchema.extend({guardianRelationships:childLinkSchema.extend({guardianName:name}).array().optional(),familyGroups:familyReference.array().optional()});
+export const studentDetailSchema=studentSchema.extend({...studentMetadataShape,guardianRelationships:childLinkSchema.extend({guardianName:name}).array().optional(),familyGroups:familyReference.array().optional()});
 export const createLinkInput = z.object({ guardianId: z.uuid(), studentId: z.uuid(), approvalReason: reason.optional() });
 export const changeLinkInput = z.object({ revision: revisionSchema, reason });
 
@@ -97,7 +112,7 @@ export const childHomeSummarySchema=z.discriminatedUnion("state",[
 ]);
 export type ChildHomeSummary=z.infer<typeof childHomeSummarySchema>;
 
-export const childSummarySchema = studentSchema.pick({ id: true, studentNumber: true, displayName: true }).extend({
+export const childSummarySchema = studentSchema.pick({ id: true, studentNumber: true, officialNumber:true, displayName: true }).extend({
   currentClass: z.object({ id: z.uuid(), code: z.string(), nameAr: z.string(), nameDe: z.string() }).nullable().optional(),
   homeSummary:childHomeSummarySchema.optional(),
 });
