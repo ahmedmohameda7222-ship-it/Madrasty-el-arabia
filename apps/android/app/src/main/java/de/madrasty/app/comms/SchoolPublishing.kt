@@ -360,6 +360,7 @@ private fun NativePublicationDetail(model:IdentityViewModel,section:PublicationS
         }else{
             val editAllowed=confirmed&&entry.getBoolean("canEdit")
             NativePublicationDetailCard(section,entry,language,Modifier.focusRequester(detailTitleFocus).focusable())
+            if(confirmed&&entry.optJSONObject("document")!=null)PublicationDocumentControl(model,section.endpoint,entry,language)
             if(editAllowed)TextButton(onClick={restoreEditFocus=true;onEdit()},modifier=Modifier.focusRequester(editFocus).heightIn(min=48.dp)){
                 Text(stringResource(R.string.publish_edit))
             }
@@ -909,6 +910,7 @@ private fun PublicationEditor(
     var preview by remember{mutableStateOf<JSONObject?>(null)}
     var saved by remember{mutableStateOf(record)}
     var reviewedSaved by remember{mutableStateOf(false)}
+    var attachmentPending by remember{mutableStateOf(false)}
     var request by remember{mutableStateOf<SavedCommand?>(null)}
     var status by remember{mutableStateOf<Int?>(null)}
     var alert by remember{mutableStateOf<Int?>(null)}
@@ -1061,7 +1063,7 @@ private fun PublicationEditor(
         if(busy||!taskAuthority)return
         if((newEvent||newNews)&&(!createOptionsCurrent||!newAudienceAllowed))return
         if(publicationEdit&&!publicationEditWritable)return
-        if((publicationEdit||newNews)&&action=="publish"&&!reviewedSaved)return
+        if(action=="publish"&&(!reviewedSaved||attachmentPending))return
         if((action=="save"||action=="publish")&&(!newAudienceAllowed||draftReviewSnapshot!=snapshot()))return
         val current=saved
         if(action=="withdraw"&&(current?.optString("state")!="published"||!newAudienceAllowed))return
@@ -1150,11 +1152,15 @@ private fun PublicationEditor(
             Text(isolate(copy.getString("title")),style=MaterialTheme.typography.titleMedium.copy(textDirection=dir))
             Text(isolate(copy.getString("body")),style=MaterialTheme.typography.bodyLarge.copy(textDirection=dir))
         }
+        saved?.let{entry->
+            PublicationDocumentControl(model,section.endpoint,entry,language,editable=reviewedSaved&&taskAuthority&&newAudienceAllowed&&entry.optString("state")=="draft",disabled=busy,
+                onBusy={busy=it},onPending={attachmentPending=it},onUpdated={updated->saved=updated;reviewedSaved=true;status=R.string.saved})
+        }?:Text(if(language=="de")"Ein optionaler Anhang kann nach dem Speichern des Entwurfs hinzugefügt werden." else "يمكن إضافة مرفق اختياري بعد حفظ المسودة.")
         if(!reviewedSaved)SchoolButton(stringResource(R.string.school_save),{commit("save")},modifier=Modifier.fillMaxWidth(),
             variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed,busy=busy,reserveBusy=true)
         if(reviewedSaved&&saved?.optString("state")!="published")SchoolButton(stringResource(R.string.publish_commit),{commit("publish")},modifier=Modifier.fillMaxWidth(),
-            variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed,busy=busy,reserveBusy=true)
-        TextButton(enabled=!busy,onClick={focusFormReturn=true;preview=null}){Text(stringResource(R.string.publish_edit))}
+            variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed&&!attachmentPending,busy=busy,reserveBusy=true)
+        TextButton(enabled=!busy&&!attachmentPending,onClick={focusFormReturn=true;preview=null}){Text(stringResource(R.string.publish_edit))}
     }else{
         Text(stringResource(R.string.broadcast_audience),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
         if(eventCreateError=="audience"&&!newAudienceAllowed)

@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  eventTiming,publishingOptions,schoolPublishingEntry,schoolPublishingReceipt,communicationCalendarDay,type communicationCalendarQuery,
+  eventTiming,publishingOptions,schoolPublishingEntry,schoolPublishingReceipt,communicationCalendarDay,type communicationCalendarQuery,privateDocumentMetadata,
   calendarWorkspaceSchema,type calendarWorkspaceQuery,
   type PublishingContent,type eventsQuery,type newsQuery,
 } from "@madrasty/contracts";
@@ -87,7 +87,11 @@ export function listSchoolPublishing(actor:ActorContext,kind:Kind,input:Publishi
 }
 
 export function readSchoolPublishing(actor:ActorContext,kind:Kind,id:string){
-  return withActor(actor,(tx)=>read(tx,kind,id));
+  return withActor(actor,async tx=>{
+    const entry=await read(tx,kind,id);
+    const [document]=await tx`select id,mime,bytes from app.publication_document_visible(${kind},${id}::uuid,null::uuid)`;
+    return schoolPublishingEntry.parse({...entry,document:document?privateDocumentMetadata.parse(document):null});
+  });
 }
 const stamp=(value:{date:string;time:string|null})=>value.date+"T"+(value.time??"00:00");
 
