@@ -155,6 +155,13 @@ class NativeChildHomeSummaryTest {
    signIn("guardian-ar",Persona.Guardian)
    compose.runOnIdle{nav.switchRoot(SchoolTab.Home)}
    val linked=children();assertTrue(firstId in linked&&secondId in linked)
+   // The native runner has already drained real pending communication events.
+   // Assert the exact server-authorized most recent notice before testing its
+   // rendered label, differentiating fixture ordering from UI failure.
+   val home=read("/me/children?limit=100&home=1").getJSONArray("data")
+   val confirmed=(0 until home.length()).map(home::getJSONObject).associate{it.getString("id") to it.getJSONObject("homeSummary")}
+   assertEquals("exam_scheduled",confirmed.getValue(firstId).getJSONObject("recentChildNotice").getString("template"))
+   assertTrue(confirmed.getValue(secondId).isNull("recentChildNotice"))
    pick(secondId,linked);secondVisible()
    // Only the exact A timetable 200 fetched by this real signed UI is held.
    marker("armed").writeText(firstId)

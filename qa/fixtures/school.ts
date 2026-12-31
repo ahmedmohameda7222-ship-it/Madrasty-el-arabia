@@ -191,6 +191,10 @@ export function schoolFixtures() {
   }
   // Two real restricted worker connections, overlapping transactions and
   // rollback-only claims. No transport is called and no claim persists.
+  async function projectW06HomeworkNotice(resourceId:string){
+    const [fixture]=await sql<{projected:boolean}[]>`select qa.project_w06_homework_notice(${run},${resourceId}::uuid) as projected`;
+    assert.equal(fixture.projected,true);
+  }
   async function projectW06ExamNotice(resourceId:string){
     const [fixture]=await sql<{projected:boolean}[]>`select qa.project_w06_exam_notice(${run},${resourceId}::uuid) as projected`;
     assert.equal(fixture.projected,true);
@@ -283,7 +287,7 @@ export function schoolFixtures() {
     const [row]=await sql<{id:string}[]>`select qa.project_historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
     return row.id;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, readInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, seedHistoricalStopPair, markW04InvitationBounced, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, projectW06ExamNotice, probeConcurrentClaims, probeDeviceLifecycle,
+  return { origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, readInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, seedHistoricalStopPair, markW04InvitationBounced, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, projectW06HomeworkNotice, projectW06ExamNotice, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

@@ -37,6 +37,13 @@ export async function prepareW06ChildHome(school:FixtureSchool,admin:string,cale
  assert.equal(family.registrationResults[0].payer,"designated");assert.equal(family.registrationResults[1].payer,"designated");
  const send=async(path:string,body:unknown,auth:typeof adminAuth|typeof teacher=finance)=>(await fixtureApi(school,path,{...auth,method:"POST",key:randomUUID(),body,status:[200,201]})).payload.data;
  const work=homeworkEntry.parse(await send("/academics/homework",{offeringId:offering.offeringId,title:"QA W06 upcoming homework",instructions:"Synthetic",lessonId:null,issuedOn:clock.day,dueOn:clock.homeworkDue},teacher));
+ // The latest notice must not depend on which queued worker happens to run
+ // after this seed. Use real event projection now, before creating the exam.
+ await school.projectW06HomeworkNotice(work.id);
+ const homeworkSummary=childSummarySchema.array().parse(await read("/me/children?limit=100&home=1",familyAuth)).find(row=>row.id===first.id)?.homeSummary;
+ assert.equal(homeworkSummary?.state,"ready");
+ if(homeworkSummary?.state!=="ready")throw Error("Homework notice summary unavailable");
+ assert.equal(homeworkSummary.recentChildNotice?.template,"homework_assigned");
  const draftReceipt=lessonReceipt.parse(await send("/academics/exams",{offeringId:offering.offeringId,date:clock.holiday,time:null,kind:"oral",title:"QA W06 private exam draft",maxScore:10},teacher));
  const draft=examEntry.parse(await read(`/academics/exams/${draftReceipt.id}`,teacher));
  assert.equal(draft.id,draftReceipt.id);assert.equal(draft.revision,draftReceipt.revision);assert.equal(draft.announcementId,null);

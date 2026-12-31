@@ -153,35 +153,34 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
       expect(measured.animations).toBe(0);
       return measured;
     };
-    const capture=async(tag:string,element:Locator,requiredSelectors:string[])=>{
+    const capture=async(tag:string,target:Locator)=>{
       const filename=img+"/cashbook-numeric-wa-"+locale+"-"+tag+".png";
-      // Capture the settled actual viewport, not a locator crop that can
-      // auto-scroll/reframe an already measured nested-scroll row at 200%.
-      await element.evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
-      const geometry=()=>element.evaluate(async(el,selectors)=>{
+      // At 200% a complete card may exceed the available scrollport. Capture
+      // the actual amount or action in its own settled viewport; never demand
+      // simultaneous visibility of the entire tall card. Its layout/overflow
+      // and the amount glyphs are independently measured above/below.
+      await target.evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
+      const geometry=()=>target.evaluate(async el=>{
         await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
-        const rect=el.getBoundingClientRect();
-        const pointWithin=(node:Element)=>{
-          const r=node.getBoundingClientRect();
-          if(r.width<=0||r.height<=0||r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight)return false;
-          const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
-          return !!hit&&(hit===node||node.contains(hit));
-        };
-        const targetRects=selectors.map(selector=>{
-          const node=el.querySelector(selector);
-          return node?{selector,visible:pointWithin(node),box:[...["left","top","right","bottom"].map(key=>node.getBoundingClientRect()[key as "left"|"top"|"right"|"bottom"])]}:{selector,visible:false,box:[]};
-        });
-        const fullyVisible=rect.width>0&&rect.height>0&&rect.left>=-1&&rect.top>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight;
-        return {fullyVisible:fullyVisible&&targetRects.every(target=>target.visible),row:[rect.left,rect.top,rect.right,rect.bottom],targets:targetRects};
-      },requiredSelectors);
-      await expect.poll(async()=> (await geometry()).fullyVisible,{message:"Exact cashbook card and required amount/action must be visible and unobscured before screenshot"}).toBe(true);
+        const r=el.getBoundingClientRect(),area={left:0,top:0,right:innerWidth,bottom:innerHeight};
+        const clipped=(overflow:string)=>["hidden","clip","scroll","auto"].includes(overflow);
+        for(let ancestor=el.parentElement;ancestor;ancestor=ancestor.parentElement){
+          const css=getComputedStyle(ancestor),box=ancestor.getBoundingClientRect();
+          const left=box.left+ancestor.clientLeft,top=box.top+ancestor.clientTop;
+          if(clipped(css.overflowX)){area.left=Math.max(area.left,left);area.right=Math.min(area.right,left+ancestor.clientWidth);}
+          if(clipped(css.overflowY)){area.top=Math.max(area.top,top);area.bottom=Math.min(area.bottom,top+ancestor.clientHeight);}
+        }
+        const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        const fullyVisible=r.width>0&&r.height>0&&r.left>=area.left-1&&r.top>=area.top-1&&r.right<=area.right+1&&r.bottom<=area.bottom+1
+          &&!!hit&&(hit===el||el.contains(hit));
+        return {fullyVisible,target:[r.left,r.top,r.right,r.bottom],area};
+      });
+      await expect.poll(async()=> (await geometry()).fullyVisible,{message:"Exact cashbook amount or correction action must be visible and unobscured before screenshot"}).toBe(true);
       const framed=await geometry();
       expect(framed.fullyVisible,JSON.stringify(framed)).toBe(true);
-      // No automatic locator repositioning: this screenshot is the same
-      // viewport whose visible amount and correction target were just proven.
+      // The exact same viewport is captured without locator auto-reposition.
       const bytes=await page.screenshot({path:filename,fullPage:false,animations:"disabled"});
-      const after=await geometry();
-      expect(after).toEqual(framed);
+      expect(await geometry()).toEqual(framed);
       screenshots.push({path:filename,sha256:createHash("sha256").update(bytes).digest("hex")});
       return framed;
     };
@@ -190,7 +189,7 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
       if(scale===200)await page.addStyleTag({content:"html {font-size: "+(baselineFont*2)+"px !important;}"});
       expect(await page.locator("html").evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBe(baselineFont*scale/100);
       const actualBalance=await measure(total,format(8400));
-      const balanceFrame=await capture(scale+"-positive",balance,["strong bdi"]);
+      const balanceFrame=await capture(scale+"-positive",total);
       const actualExpense=await measure(negative,"−"+format(1000));
       expect(actualExpense.sameLine,JSON.stringify(actualExpense)).toBe(true);
       const correction=expenseRow.getByRole("button",{name:ar?"تصحيح الحركة":"Buchung korrigieren",exact:true});
@@ -201,8 +200,9 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
         return amount.bottom<=details.top+1&&b.left>=box.left-1&&b.right<=box.right+1&&button.scrollWidth<=button.clientWidth+1&&document.documentElement.scrollWidth<=window.innerWidth+1;
       });
       expect(rowFit).toBe(true);
-      const expenseFrame=await capture(scale+"-negative",expenseRow,[":scope > strong bdi",":scope > div button"]);
-      observations.push({locale,scale,balanceMinor:8400,signedExpenseMinor:-1000,currency:"EUR",actualBalance,actualExpense,balanceFrame,expenseFrame});
+      const expenseFrame=await capture(scale+"-negative",negative);
+      const correctionFrame=await capture(scale+"-correction",correction);
+      observations.push({locale,scale,balanceMinor:8400,signedExpenseMinor:-1000,currency:"EUR",actualBalance,actualExpense,balanceFrame,expenseFrame,correctionFrame});
     }
     expect(writes).toEqual([]);
    }finally{await ctx.close();}

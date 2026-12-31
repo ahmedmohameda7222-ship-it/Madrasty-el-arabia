@@ -715,6 +715,30 @@ grant execute on function qa.mark_w04_invitation_bounced(text,uuid,uuid,integer)
 
 -- W06: project only a genuine signed fixture-teacher exam event. No provider
 -- transport, no direct notice creation, and no production runtime grant.
+-- Project the exact already-published homework before the exam is even
+-- created. The native runner drains pending communication events before
+-- opening Home; leaving an older homework event queued makes its newly
+-- created notice newer than the explicitly projected exam.
+create or replace function qa.project_w06_homework_notice(run text,target uuid)
+returns boolean language plpgsql security definer set search_path=pg_catalog
+as $$
+declare source uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' then raise exception 'Expected local synthetic namespace'; end if;
+  select e.id into strict source
+    from app.outbox_event e join qa.actor a on a.account_id=e.actor_id and a.run_id=run and a.principal='teacher'
+    where e.aggregate_id=target and e.type='homework.changed' and e.payload->>'change'='initial';
+  if not exists(select 1 from app.notification_projection p where p.event_id=source and p.state='projected') then
+    if app.consume_notification_event(source,true)<>'projected' then raise exception 'Expected real homework projection'; end if;
+  end if;
+  return exists(select 1 from app.notification n join qa.actor a on a.account_id=n.recipient_id and a.run_id=run
+    where n.event_id=source and a.principal='guardian-ar' and n.recipient_persona='guardian'
+      and n.template_key='homework_assigned' and n.superseded_at is null);
+end
+$$;
+revoke all on function qa.project_w06_homework_notice(text,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
+grant execute on function qa.project_w06_homework_notice(text,uuid) to madrasty_qa_fixture;
+
 create or replace function qa.project_w06_exam_notice(run text,target uuid)
 returns boolean language plpgsql security definer set search_path=pg_catalog
 as $$
