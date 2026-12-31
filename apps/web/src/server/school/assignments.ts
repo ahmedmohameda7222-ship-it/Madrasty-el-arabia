@@ -40,8 +40,10 @@ export function listStaff(ctx: ActorContext, input: z.infer<typeof staffListInpu
     // Same editor and table RLS as listAssignments. The direct/cover predicates mirror
     // app.teacher_applies and profile_active_at; those internal functions are not granted
     // to app_runtime, so no grants or authority are added. Half-open school-local day.
+    // Before school settings exist there is no authoritative civil date; omit this
+    // optional projection instead of inventing a missing assignment or invalid date.
     const records = await tx`
-      select ${profileFields(tx)}, case when p.role <> 'teacher' then null else jsonb_build_object(
+      select ${profileFields(tx)}, case when p.role <> 'teacher' or app.school_today() is null then null else jsonb_build_object(
         'asOf', app.school_today()::text, 'state', case
           when p.disabled_at is not null or app.school_today()<p.active_from or (p.active_until is not null and app.school_today()>=p.active_until) then 'inactive'
           when exists (select 1 from app.teaching_assignment t where t.staff_id=p.id and t.revoked_at is null and t.effective_from<=app.school_today() and app.school_today()<t.effective_until)
