@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../../"+p,import.meta.url),"utf8");
 test("historical state fixture only seeds fixed exact synthetic namespace siblings and leaves business commands unchanged",()=>{
- const sql=read("qa/fixtures/local.sql").split("create or replace function qa.seed_historical_stop_pair(run text)")[1];
+ const owner=read("qa/fixtures/local.sql").split("create or replace function qa.seed_historical_stop_pair(run text)")[1];
+ assert.ok(owner);const boundary=owner.indexOf("grant execute on function qa.seed_historical_stop_pair(text) to madrasty_qa_fixture;");assert.ok(boundary>=0);const sql=owner.slice(0,boundary+"grant execute on function qa.seed_historical_stop_pair(text) to madrasty_qa_fixture;".length);
  assert.ok(sql);assert.match(sql,/guardian-ar@madrasty\.invalid/);assert.match(sql,/admin@madrasty\.invalid/);
  assert.match(sql,/source_namespace=run and external_key='ahmed'/);assert.match(sql,/source_namespace=run and external_key='omar'/);
  assert.equal((sql.match(/l\.state='approved'/g)??[]).length,2);

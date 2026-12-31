@@ -595,6 +595,7 @@
     <string name="stop_staff_queue">طلبات وقف القيد</string>
     <string name="stop_new_request">تسجيل توقف مؤقت</string>
     <string name="stop_open_request">فتح الطلب</string>
+    <string name="stop_view_requests">عرض طلبات التوقف</string>
     <string name="stop_child">الطالب</string>
     <string name="stop_last">آخر شهر حضور (YYYY-MM)</string>
     <string name="stop_start">يبدأ الوقف من</string>

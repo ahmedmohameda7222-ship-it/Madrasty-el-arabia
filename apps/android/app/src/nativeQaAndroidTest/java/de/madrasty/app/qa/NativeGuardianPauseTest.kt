@@ -119,18 +119,61 @@ class NativeGuardianPauseTest {
                 stage="w28-historical-list";signIn(principal,persona)
                 val staff=persona==Persona.Admin
                 originals.forEach{checkSigned(it,staff)}
-                tap(action("Mehr") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
-                compose.waitUntil(25_000){nav.value.tab==SchoolTab.More}
-                tap(action("Teilnahmepause"));compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops()}
                 val labels=listOf("Entscheidung ausstehend","Abgelehnt")
+                val selectedKey=SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+                fun filter(text:String)=action(text) and selectedKey
+                val childNames=if(staff)emptyMap()else rows("/me/children?limit=100").associate{it.getString("id") to it.getString("displayName")}
+                if(staff){
+                    tap(action("Admin") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
+                    compose.waitUntil(25_000){nav.value.tab==SchoolTab.More}
+                    tap(action("Teilnahmepause"));compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops()}
+                }else{
+                    assertEquals(originals.map{it.getString("studentId")}.toSet(),childNames.keys)
+                    tap(action("Kinder") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
+                    compose.waitUntil(25_000){nav.value.tab==SchoolTab.Children&&nav.value.child in childNames.keys}
+                }
                 for((index,record) in originals.withIndex()){
-                    val id=record.getString("id");val name=record.getString("studentName");val label=labels[index]
+                    val id=record.getString("id");val child=record.getString("studentId");val name=record.getString("studentName");val label=labels[index]
+                    val listOwner=WorkspacePage.Stops(student=if(staff)null else child)
                     val row=hasClickAction() and logical(name,false) and logical(label,false)
                     stage="w28-historical-detail"
                     val other=originals[1-index]
+                    val otherChild=other.getString("studentId")
                     val otherRow=hasClickAction() and logical(other.getString("studentName"),false) and logical(labels[1-index],false)
-                    shown(row);shown(otherRow)
-                    tap(action(label));shown(action(label) and isSelected())
+                    if(!staff){
+                        val active=requireNotNull(nav.value.child)
+                        if(active!=child){
+                            tap(hasClickAction() and hasText(childNames.getValue(active),substring=true))
+                            tap(SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton) and hasText(childNames.getValue(child),substring=true))
+                            compose.waitUntil(25_000){nav.value.child==child}
+                        }
+                        tap(action("Teilnahmepause"));compose.waitUntil(25_000){nav.value.page==listOwner}
+                        val historyAction=action("Pausenanträge ansehen")
+                        val exactChild=hasText(childNames.getValue(child),substring=true) and selectedKey
+                        val exactSibling=hasText(childNames.getValue(otherChild),substring=true) and selectedKey
+                        shown(exactChild).assertIsSelected()
+                        shown(action("Pausenantrag senden")).assertIsEnabled()
+                        if(index==0){
+                            // A dirty sibling edit may not silently change the original route,
+                            // and staying on the form must preserve it until explicit discard.
+                            tap(exactSibling and hasClickAction());shown(exactSibling).assertIsSelected()
+                            tap(historyAction)
+                            tap(action("Weiter bearbeiten") and hasAnyAncestor(isDialog()))
+                            shown(exactSibling).assertIsSelected();shown(action("Pausenantrag senden")).assertIsEnabled()
+                            tap(historyAction)
+                            tap(action("Änderungen verwerfen") and hasAnyAncestor(isDialog()))
+                        }else tap(historyAction)
+                        compose.waitUntil(25_000){compose.onAllNodes(action("Pausenantrag senden")).fetchSemanticsNodes().isEmpty()}
+                        shown(filter("Alle Status")).assertIsSelected()
+                        shown(row).assertIsEnabled()
+                        compose.onAllNodes(otherRow).assertCountEquals(0)
+                        tap(filter(labels[1-index]))
+                        shown(logical("Keine Treffer für diese Suche"))
+                        compose.onAllNodes(row).assertCountEquals(0)
+                        compose.onAllNodes(otherRow).assertCountEquals(0)
+                        tap(filter("Alle Status"));shown(row).assertIsEnabled()
+                    }else{shown(row);shown(otherRow)}
+                    tap(filter(label));shown(filter(label)).assertIsSelected()
                     shown(row).assertIsEnabled();compose.waitUntil(25_000){compose.onAllNodes(otherRow).fetchSemanticsNodes().isEmpty()}
                     tap(row);compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops(id=id)}
                     shown(logical(label));shown(logical(name,false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -141,8 +184,14 @@ class NativeGuardianPauseTest {
                         for(button in listOf("Antrag genehmigen","Antrag ablehnen","Antrag zurückziehen"))compose.onAllNodes(action(button)).assertCountEquals(0)
                     }
                     capture("historical-$principal-${record.getString("state")}")
-                    tap(action("Zurück"));compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops()}
-                    shown(row).assertIsEnabled();tap(action("Alle Status"));shown(otherRow).assertIsEnabled()
+                    tap(action("Zurück"));compose.waitUntil(25_000){nav.value.page==listOwner}
+                    shown(filter(label)).assertIsSelected();shown(row).assertIsEnabled()
+                    tap(filter("Alle Status"));shown(row).assertIsEnabled()
+                    if(staff)shown(otherRow).assertIsEnabled()
+                    else{
+                        compose.onAllNodes(otherRow).assertCountEquals(0)
+                        tap(action("Zurück"));compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Children&&nav.value.child==child}
+                    }
                 }
                 originals.forEach{checkSigned(it,staff)}
                 if(staff){

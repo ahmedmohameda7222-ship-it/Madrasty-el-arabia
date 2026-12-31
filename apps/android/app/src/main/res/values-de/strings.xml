@@ -595,6 +595,7 @@
     <string name="stop_staff_queue">Anträge auf Teilnahmepause</string>
     <string name="stop_new_request">Teilnahme pausieren</string>
     <string name="stop_open_request">Antrag öffnen</string>
+    <string name="stop_view_requests">Pausenanträge ansehen</string>
     <string name="stop_child">Schüler</string>
     <string name="stop_last">Letzter Teilnahmemonat (YYYY-MM)</string>
     <string name="stop_start">Beginn der Pause</string>
