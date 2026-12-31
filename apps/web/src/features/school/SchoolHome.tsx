@@ -21,6 +21,7 @@ import { minutes, TimetableRead, timetableError, useTimetableRead } from "./time
 import {prioritizeHomeLessons,homeTeachingContext} from "./home-lesson-priority";
 import {HomeGuide} from "./HomeGuide";
 import {ConfirmedAt,formatMoney,formatSchoolDate} from "@/ui/RecordValues";
+import {guardianDueOrder} from "./guardian-home-due-order";
 
 const copy={
   ar:{today:"دروس اليوم",schedule:"افتح الجدول",attendance:"افتح الحضور",assignments:"تكليفاتي الحالية",
@@ -187,6 +188,7 @@ function GuardianHome({locale}:{locale:Locale}){
     const classroom=child.currentClass&&(locale==="ar"?child.currentClass.nameAr:child.currentClass.nameDe);
     const summary=readOnly?undefined:child.homeSummary;
     const hints=guardianHomeHints(summary,locale),t=guardianSummaryCopy[locale];
+    const dueOrder=guardianDueOrder(summary);
     return <>
       <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
         titleContent={<GuardianChildMenu locale={locale} choices={rows??[]} selected={child} onSelect={choose} enabled={!readOnly}/>}
@@ -196,12 +198,12 @@ function GuardianHome({locale}:{locale:Locale}){
         <div aria-live="polite">
           {summary?.state==="ready"&&hints?<><p data-home-summary-part="attendance">{t.attendance} · <bdi>{formatSchoolDate(summary.schoolDate,locale)}</bdi>: <strong>{hints.attendance}</strong></p><ConfirmedAt locale={locale} value={summary.checkedAt}/></>:<p role="status">{t.summaryUnavailable}</p>}
         </div>
-        <ul className="group-list">{([
+        <ul className="group-list">{[...([
           [locale==="ar"?"تبرير الغياب":"Abwesenheit entschuldigen",`${base}/children/${child.id}/excuse?returnChild=${child.id}&from=home`,"file",undefined],
           [locale==="ar"?"الواجبات":"Hausaufgaben",`${base}/more/homework?returnChild=${child.id}&child=${child.id}&from=home`,"file","homework"],
           [locale==="ar"?"الاختبارات":"Prüfungen",`${base}/more/exams?returnChild=${child.id}&child=${child.id}&from=home`,"calendar","exam"],
           [locale==="ar"?"الرسوم والمدفوعات":"Finanzen",`${base}/more/finance-reports?returnChild=${child.id}&student=${child.id}&from=home`,"receipt","fee"],
-        ] as const).map(([label,href,icon,part])=>{
+        ] as const)].sort((a,b)=>(a[3]===undefined?-1:dueOrder.indexOf(a[3]))-(b[3]===undefined?-1:dueOrder.indexOf(b[3]))).map(([label,href,icon,part])=>{
           const hint=part?hints?.[part]:undefined,hintId=`${hintRoot}-${part}`;
           const content=<><Icon name={icon as "file"|"calendar"|"receipt"}/><span className="family-row-label"><span>{label}</span>{hint&&<small data-home-summary-part={part} id={hintId}>{hint}</small>}</span>{!readOnly&&<Icon name="chevron"/>}</>;
           return <li key={href}>{readOnly?<span className="group-row" aria-disabled="true">{content}</span>:<SchoolLink href={href} className="group-row" aria-label={label} aria-describedby={hint?hintId:undefined}>{content}</SchoolLink>}</li>;

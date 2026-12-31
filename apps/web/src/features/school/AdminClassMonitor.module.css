@@ -53,3 +53,8 @@
 :global(.school-shell[data-platform="android"]) :is(.back,.action,.section,.selected,.field input,.field select){min-block-size:48px}
 /* The shared pupil search is taller than the monitor's other Android controls. */
 :global(.school-shell[data-platform="android"]) .sectionBody .field :global(.native-search-field)>input[type=search]{min-block-size:56px}
+
+/* Desktop-only authorized summary preview; mobile keeps its original direct row action. */
+.classOverviewGrid,.classRowActions{min-inline-size:0}.classRowActions{display:flex;flex-wrap:wrap;gap:8px;margin-block-start:5px}.classRowActions:empty{display:none}
+.classOverviewGrid .classPreview,.classRowActions .classPreviewAction{display:none}.followUpCounts{display:flex;gap:12px;flex-wrap:wrap;font-size:.86rem;color:var(--ink)}
+@media(min-width:1200px){.browseRoot{max-inline-size:1180px}.classOverviewGrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(270px,.8fr);gap:16px;align-items:start}.classRowActions .classPreviewAction{display:inline-flex}.classOverviewGrid .classPreview{display:grid;gap:12px;align-content:start;position:sticky;inset-block-start:12px;min-inline-size:0;overflow-wrap:anywhere;border:1px solid var(--rule);border-radius:16px;padding:17px;background:var(--card);color:var(--ink)}.classPreview h2{font-size:1.04rem;margin:0}.classPreview p{font-size:.87rem;margin:0;color:var(--muted)}}

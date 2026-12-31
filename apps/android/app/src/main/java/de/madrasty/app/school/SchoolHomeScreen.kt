@@ -830,7 +830,11 @@ private suspend fun collectGuardianHomeChildren(model:IdentityViewModel,path:Str
     return actual.values.toList()
 }
 
-private data class GuardianHomeHints(val schoolDate:String,val checkedAt:String,val attendance:String,val homework:String,val exam:String,val fee:String)
+private data class GuardianHomeHints(val schoolDate:String,val checkedAt:String,val attendance:String,val homework:String,val exam:String,val fee:String,val dueDates:Map<Int,String>)
+
+// The absence entry remains first. Only confirmed visible dates order the other links.
+private fun guardianHomeDueOrder(summary:GuardianHomeHints?):List<Int> = listOf(R.string.homework_title,R.string.exam_title,R.string.parent_finance)
+    .sortedBy{summary?.dueDates?.get(it)?:"9999-12-31"}
 
 // Only the confirmed selected-child response can create hints. A malformed
 // or unavailable section never turns into a false absence or zero balance.
@@ -875,7 +879,12 @@ private fun parseGuardianHomeHints(row:JSONObject?,current:Boolean,locale:Locale
             "no_visible_open_invoice"->word("Keine sichtbare offene Rechnung","لا توجد فاتورة مفتوحة ضمن صلاحياتك")
             else->error("Unknown fee state")
         }
-        GuardianHomeHints(schoolDate,checkedAt,status,homework,exam,fee)
+        val dueDates=buildMap{
+            if(work.getString("state")=="upcoming")put(R.string.homework_title,work.getString("dueDate"))
+            if(examRow.getString("state")=="upcoming")put(R.string.exam_title,examRow.getString("date"))
+            if(invoice.getString("state")=="open")put(R.string.parent_finance,invoice.getString("dueDate"))
+        }
+        GuardianHomeHints(schoolDate,checkedAt,status,homework,exam,fee,dueDates)
     }.getOrNull()
 }
 
@@ -966,7 +975,9 @@ private fun GuardianHome(
                                 ConfirmedAt(summary.checkedAt)
                             }else Text(if(language=="ar")"تعذر التحقق من ملخص الطفل" else "Kinderübersicht derzeit nicht verfügbar",Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
                         }
+                        val dueOrder=guardianHomeDueOrder(summary)
                         listOf(R.string.excuse_title to excuse,R.string.homework_title to homework,R.string.exam_title to exams,R.string.parent_finance to finance)
+                            .sortedBy{if(it.first==R.string.excuse_title)-1 else dueOrder.indexOf(it.first)}
                             .forEachIndexed{index,(label,action)->
                                 if(index>0)HorizontalDivider(Modifier.padding(start=16.dp,end=16.dp))
                                 val (part,hint)=when(label){R.string.homework_title->"homework" to summary?.homework;R.string.exam_title->"exam" to summary?.exam;R.string.parent_finance->"fee" to summary?.fee;else->null to null}

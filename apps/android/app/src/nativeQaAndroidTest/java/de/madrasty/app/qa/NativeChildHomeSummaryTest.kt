@@ -112,6 +112,10 @@ class NativeChildHomeSummaryTest {
    val text=hasText(value,substring=true) and (key or hasAnyAncestor(key))
    compose.waitUntil(25_000){compose.onAllNodes(text,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
   }
+  fun assertDueOrder(order:List<String>){
+   val positions=order.map{part->compose.onNodeWithTag("home-summary-"+part,useUnmergedTree=true).fetchSemanticsNode().positionInRoot.y}
+   assertTrue(positions.zipWithNext().all{(first,next)->first<next})
+  }
   fun firstVisible(){
    assertEquals(firstId,nav.child)
    summaryPart("attendance","Anwesend")
@@ -120,6 +124,7 @@ class NativeChildHomeSummaryTest {
    summaryPart("exam",exam.getString("title"))
    summaryPart("exam",formatSchoolDate(exam.getString("date"),Locale.GERMAN))
    summaryPart("fee","Keine sichtbare offene Rechnung")
+   assertDueOrder(if(work.getString("dueOn")<=exam.getString("date"))listOf("homework","exam","fee") else listOf("exam","homework","fee"))
   }
   fun secondVisible(){
    assertEquals(secondId,nav.child)
@@ -128,6 +133,7 @@ class NativeChildHomeSummaryTest {
    summaryPart("exam","Keine kommende Prüfung")
    summaryPart("fee",amount)
    summaryPart("fee",formatSchoolDate(visible.getString("dueDate"),Locale.GERMAN))
+   assertDueOrder(listOf("fee","homework","exam"))
    compose.onAllNodesWithText(work.getString("title"),substring=true,useUnmergedTree=true).assertCountEquals(0)
    compose.onAllNodesWithText(exam.getString("title"),substring=true,useUnmergedTree=true).assertCountEquals(0)
   }

@@ -111,11 +111,20 @@ class NativeMonitorClassSearchTest {
         }
         fun click(match:SemanticsMatcher)=shown(match).assertIsEnabled().performTouchInput{click()}
         fun action(label:String)=hasText(label,substring=false) and hasClickAction()
+        var currentDatedTeachers=emptyMap<String,String>()
         fun authority(day:String):Map<String,List<Any?>>{
             val data=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/school/oversight?date="+day)).getJSONObject("data")}
             assertEquals(day,data.getString("date"))
             val classes=data.getJSONArray("classes")
             assertEquals(2,classes.length())
+            if(day==binding.getString("day")){
+                val rows=(0 until classes.length()).map(classes::getJSONObject)
+                val first=rows.single{it.getString("classCode")=="QA_A"};val second=rows.single{it.getString("classCode")=="QA_B"}
+                assertTrue(first.isNull("unmarkedCount"))
+                assertEquals(0,second.getInt("unmarkedCount"))
+                currentDatedTeachers=rows.associate{it.getString("classCode") to it.getString("teacherName")}
+                assertTrue(currentDatedTeachers.values.all{it.isNotBlank()})
+            }
             return (0 until classes.length()).map(classes::getJSONObject).associate{record->
                 record.getString("classId") to listOf(record.getString("yearId"),record.getString("attendanceFollowUp"),
                     record.getString("lessonSchedule"),record.optInt("lessonCount",-1))
@@ -139,6 +148,10 @@ class NativeMonitorClassSearchTest {
             shown(completeRow("QA_B",day,approved,none)).assertIsEnabled()
             compose.onNode(completeRow("QA_A",day,pending,none)).assertDoesNotExist()
             compose.onNode(completeRow("QA_B",day,approved,scheduled)).assertDoesNotExist()
+            shown(row("QA_A") and exactLabel("Lehrkraft am Tag: "+currentDatedTeachers.getValue("QA_A")))
+            shown(row("QA_B") and exactLabel("Lehrkraft am Tag: "+currentDatedTeachers.getValue("QA_B")) and exactLabel("Nicht erfasst (bestätigte Liste): 0"))
+            compose.onNode(row("QA_A") and hasText("Nicht erfasst (bestätigte Liste)",substring=true)).assertDoesNotExist()
+            shown(exactLabel("Freigabe ausstehend: 1 · Nicht geöffnete Listen: 0"))
         }
         fun futureRows(){
             shown(completeRow("QA_A",future,futureStatus,none)).assertIsEnabled()
@@ -146,6 +159,8 @@ class NativeMonitorClassSearchTest {
             // A stale previous date cannot masquerade as an available schedule.
             compose.onNode(completeRow("QA_A",day,pending,scheduled)).assertDoesNotExist()
             compose.onNode(completeRow("QA_B",day,approved,none)).assertDoesNotExist()
+            compose.onNode(row("QA_B") and hasText("Nicht erfasst (bestätigte Liste)",substring=true)).assertDoesNotExist()
+            shown(exactLabel("Freigabe ausstehend: 0 · Nicht geöffnete Listen: 0"))
         }
         try{
             compose.setContent {

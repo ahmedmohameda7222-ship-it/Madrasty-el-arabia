@@ -10,7 +10,7 @@ import {localOrigin,performanceProduction} from "../support/target";
 // WebKit otherwise permits service worker fetches to bypass page.route.
 test.use({serviceWorkers:"block"});
 
-test("Admin actual class monitor separates timetable and attendance; stale date never labels an unknown day as no lesson",async({page,context})=>{
+test("Admin actual class monitor separates timetable and attendance; stale date never labels an unknown day as no lesson",async({page,context},info)=>{
  test.setTimeout(120_000);
  const school=schoolFixtures();
  let release=()=>{};
@@ -27,12 +27,38 @@ test("Admin actual class monitor separates timetable and attendance; stale date 
   const opened=await fixtureApi(school,`/attendance/classes/${apple.id}/days/${reviewDay}/open`,{token:teacher,persona:"teacher",method:"POST",key:randomUUID(),body:{},status:[200,201]});
   expect(opened.payload.data.state).toBe("open");
   await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:admin,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+  const official=(await fixtureApi(school,`/school/oversight?date=${reviewDay}`,{token:admin,persona:"admin"})).payload.data;
+  const signedA=official.classes.find((row:{classId:string})=>row.classId===apple.id);
+  expect(signedA.attendanceFollowUp).toBe("awaiting_approval");expect(signedA.unmarkedCount).toBeNull();expect(typeof signedA.teacherName).toBe("string");
+  const privateDetailReads:string[]=[];
+  page.on("request",r=>{if(/^\/api\/v1\/school\/monitor\/classes\/[0-9a-f-]+$/.test(new URL(r.url()).pathname))privateDetailReads.push(r.url());});
+  await page.setViewportSize({width:1440,height:900});
   await page.goto(`/de/school/more/oversight?date=${reviewDay}`);
   const first=page.locator(`#monitor-class-${apple.id}`),second=page.locator(`#monitor-class-${berry.id}`);
   await expect(first.locator('[data-lesson-schedule="scheduled"]')).toContainText("Unterrichtsstunden laut Stundenplan: 1",{timeout:25_000});
   await expect(first).toContainText("Freigabe ausstehend");
   await expect(second.locator('[data-lesson-schedule="none_scheduled"]')).toContainText("Keine Stunde im Stundenplan für diesen Tag; Anwesenheit separat prüfen.");
   await expect(second).toContainText("Zukünftiger Termin");
+  const signedCounts=(data:{classes:Array<{yearId:string;attendanceFollowUp?:string}>})=>data.classes.filter(row=>row.yearId===year.id);
+  await expect(page.locator("[data-monitor-pending-count]")).toHaveText(String(signedCounts(official).filter(row=>row.attendanceFollowUp==="awaiting_approval").length));
+  await expect(page.locator("[data-monitor-missing-count]")).toHaveText(String(signedCounts(official).filter(row=>row.attendanceFollowUp==="not_started").length));
+  await expect(first.locator("[data-monitor-unmarked-count]")).toHaveCount(0);
+  const previewButton=page.getByRole("button",{name:`Vorschau ${apple.code} · ${apple.nameDe}`,exact:true});
+  await previewButton.focus();await previewButton.press("Enter");
+  await expect(previewButton).toHaveAttribute("aria-pressed","true");
+  const aside=page.getByRole("complementary",{name:"Klassenvorschau"});
+  await expect(aside.getByRole("heading",{name:`${apple.code} · ${apple.nameDe}`,exact:true})).toBeVisible();
+  await expect(aside).toContainText("Freigabe ausstehend (1 Liste)");
+  await expect(aside).toContainText(signedA.teacherName);
+  await expect(aside).toContainText("Unterrichtsstunden laut Stundenplan: 1");
+  expect(privateDetailReads).toEqual([]);
+  const adjacent=await aside.evaluate(el=>{const panel=el.getBoundingClientRect();const list=el.parentElement!.querySelector("ul")!.getBoundingClientRect();return panel.left>=list.right&&Math.abs(panel.top-list.top)<2;});
+  expect(adjacent).toBe(true);
+  await page.screenshot({path:info.outputPath("w20-desktop-authorized-preview.png"),animations:"disabled",fullPage:true});
+  await page.setViewportSize({width:390,height:844});await expect(aside).not.toBeVisible();await expect(previewButton).not.toBeVisible();
+  await expect(first).toBeVisible();await page.screenshot({path:info.outputPath("w20-mobile-dated-status.png"),animations:"disabled",fullPage:true});
+  await page.setViewportSize({width:1440,height:900});
+
   // Move to an actual other date; hold only its synthetic fixture API read.
   const day=curriculumFixtureDay;
   let entered=false,fail=true;
@@ -58,6 +84,8 @@ test("Admin actual class monitor separates timetable and attendance; stale date 
   await expect(page).toHaveURL(url=>url.searchParams.get("date")===day);
   await expect.poll(()=>entered,{timeout:20_000}).toBe(true);
   await expect(page.locator("[data-lesson-schedule]")).toHaveCount(0);
+  await expect(page.locator("[data-monitor-follow-up-counts]")).toHaveCount(0);
+  await expect(aside).not.toContainText(signedA.teacherName);
   release();
   await expect(page.getByText("Anwesenheitsstatus der Klassen konnte nicht geladen werden.")).toBeVisible({timeout:25_000});
   await expect(page.locator("[data-lesson-schedule]")).toHaveCount(0);
@@ -65,5 +93,8 @@ test("Admin actual class monitor separates timetable and attendance; stale date 
   await page.getByRole("button",{name:"Erneut versuchen",exact:true}).click();
   await expect(first.locator('[data-lesson-schedule="none_scheduled"]')).toContainText("Keine Stunde im Stundenplan");
   await expect(first).toContainText("Zukünftiger Termin");
+  const after=(await fixtureApi(school,`/school/oversight?date=${day}`,{token:admin,persona:"admin"})).payload.data;
+  await expect(page.locator("[data-monitor-pending-count]")).toHaveText(String(signedCounts(after).filter(row=>row.attendanceFollowUp==="awaiting_approval").length));
+  await expect(page.locator("[data-monitor-missing-count]")).toHaveText(String(signedCounts(after).filter(row=>row.attendanceFollowUp==="not_started").length));
  }finally{release();await school.close();}
 });

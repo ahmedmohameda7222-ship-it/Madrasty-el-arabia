@@ -88,7 +88,7 @@ class NativeCommsOwnerTest {
             stage="direct-first-contact"
             val row=hasClickAction() and hasText(targetName,substring=true) and hasText(binding.getString("appleName"),substring=true)
             shown(row).assertIsEnabled();compose.onAllNodes(hasText(excluded.getString("displayName"),substring=true)).assertCountEquals(0)
-            touch(row);shown(hasText(targetName,substring=true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading));assertEquals(0,list(inbox).size)
+            touch(row);shown(hasText(targetName,substring=true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading));shown(hasText("1 Empfänger · Private Unterhaltung",substring=true));shown(hasText("Antworten nach bestätigter Berechtigung",substring=true));assertEquals(0,list(inbox).size)
             fill(hasTestTag("chat-input"),message);touch(hasTestTag("chat-send-action"));compose.waitUntil(25_000){nav.value.page is WorkspacePage.Thread}
             val thread=(nav.value.page as WorkspacePage.Thread).id;val path="/threads/$thread/messages?limit=30"
             val read=list(path);assertEquals(1,read.size);val sent=read.single();assertEquals(message,sent.getString("body"));val messageId=sent.getString("id")
@@ -118,7 +118,7 @@ class NativeCommsOwnerTest {
             touch(button("Sorgeberechtigte der Klasse"));touch(button(isolate(binding.getString("appleCode"))+" · "+isolate(binding.getString("appleName"))))
             fill(text("Titel"),title);fill(text("Text der Mitteilung"),body)
             touch(button("Vorschau erstellen"));shown(button("Veröffentlichung bestätigen"));val countText="Anzahl der Empfänger · "+isolate(count.toString())
-            shown(text(countText));shown(hasText("private Unterhaltungen",substring=true));shown(hasText("keine Gruppen-Antwort",substring=true));assertEquals(0,sent().size)
+            shown(text(countText));shown(hasText("private Unterhaltungen",substring=true));shown(hasText("keine Gruppen-Antwort",substring=true));shown(hasText("Anzahl der berechtigten Empfänger in der Vorschau ist keine Zustellbestätigung",substring=true));assertEquals(0,sent().size)
             screenshot("w22-class-preview");stage="publish-one-receipt";touch(button("Veröffentlichung bestätigen"));shown(button("Mitteilung ansehen"))
             val record=sent().single();val publicationId=record.getString("id");assertEquals(count,record.getInt("recipientCount"));assertEquals("class_guardians",record.getJSONObject("audience").getString("kind"));assertEquals(classId,record.getJSONObject("audience").getString("classId"));assertEquals(title,record.getJSONObject("copy").getJSONObject("ar").getString("title"));assertEquals(body,record.getJSONObject("copy").getJSONObject("de").getString("body"))
             touch(button("Mitteilung ansehen"));shown(text(countText));shown(hasText("Sorgeberechtigte der Klasse",substring=true) and hasText(binding.getString("appleName"),substring=true));shown(hasText("Vom Anbieter angenommen",substring=true));shown(hasText("Zugestellt",substring=true));assertEquals(actor,model.session?.actor);screenshot("w22-exact-sent")
