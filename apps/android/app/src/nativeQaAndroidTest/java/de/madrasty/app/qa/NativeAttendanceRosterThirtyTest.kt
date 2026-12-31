@@ -174,9 +174,18 @@ class NativeAttendanceRosterThirtyTest {
                 compose.waitUntil(20_000){compose.onAllNodes(displayed(shownMonth)).fetchSemanticsNodes().isNotEmpty()}
             }
             val exactDate=formatter("yMMMMEEEEd").format(utc(targetDate))
-            tap(hasText(exactDate,substring=false) and hasClickAction() and dialog and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button))
+            // Material3 prepends the localized Today description to the same
+            // full civil date when the hosted run reaches that day. Both are
+            // exact accessible labels, not a partial day-number match.
+            val todayDate=material("today_description")+", "+exactDate
+            val dayLabels=hasText(exactDate,substring=false) or hasText(todayDate,substring=false) or
+                hasContentDescription(exactDate,substring=false) or hasContentDescription(todayDate,substring=false)
+            val dayCell=dayLabels and hasClickAction() and dialog and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+            try{tap(dayCell)}catch(problem:Throwable){runCatching{capture("date-picker-mismatch")};throw problem}
             tap(named("Auswählen") and hasClickAction() and dialog)
             compose.waitUntil(20_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
+            val expectedDisplay=targetDate.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))
+            shown(named("Anwesenheitstag (YYYY-MM-DD)") and hasClickAction()).assertTextContains(expectedDisplay,substring=false)
             tap(named("Tag anzeigen") and hasClickAction())
             val dayCatalog=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/attendance/classes?date=$day")).getJSONObject("data")}
             assertEquals(day,dayCatalog.getString("date"))
