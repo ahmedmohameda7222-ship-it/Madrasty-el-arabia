@@ -11,6 +11,7 @@ import { fixtureApi } from "../support/api";
 test("W12 private optional note is bound to the exact child's receipt and withdrawn through existing authority", async()=>{
   const school=schoolFixtures();
   try{
+    await school.seed();
     const admin=await school.bearer("admin","admin"),{apple,ids}=await setUpCalendar(school,admin);
     const guardian={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
     const outsider={token:await school.bearer("guardian-other","guardian"),persona:"guardian" as const};
