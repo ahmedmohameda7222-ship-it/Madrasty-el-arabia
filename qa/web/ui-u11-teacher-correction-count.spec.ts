@@ -17,7 +17,7 @@ test("U11 teacher Home shows signed complete received/ungraded correction count 
     const page=await context.newPage();await bind(scope.teacher);
     const read=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/academics/grading/summary"&&r.ok());
     await page.goto(`/${locale}/school/home`);const summary=(await (await read).json()).data;expect(summary.correctionsNeeded).toBe(1);expect(summary.missingTeachingGroups).toBe(0);
-    const count=page.locator("[data-teacher-corrections-needed]");await expect(count).toHaveText(new Intl.NumberFormat(locale).format(1));
+    const count=page.locator("[data-teacher-corrections-needed]");await expect(count).toHaveText(await page.evaluate(({locale,count})=>new Intl.NumberFormat(locale).format(count),{locale,count:1}));
     const missing=page.locator("[data-teacher-missing-groups]");await expect(missing).toHaveCount(0);
     const action=page.getByRole("link",{name:locale==="ar"?"صحّح الآن":"Jetzt korrigieren",exact:true});await expect(action).toBeVisible();
     const today=page.getByRole("heading",{name:locale==="ar"?"دروس اليوم":"Unterricht heute",exact:true});await expect(today).toBeVisible();
@@ -28,7 +28,7 @@ test("U11 teacher Home shows signed complete received/ungraded correction count 
     await bind(scope.outsider);
     const outsideRead=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/academics/grading/summary"&&r.ok());
     await page.goto(`/${locale}/school/home`);expect((await (await outsideRead).json()).data).toEqual({correctionsNeeded:0,missingTeachingGroups:0});
-    await expect(count).toHaveText(new Intl.NumberFormat(locale).format(0));await expect(missing).toHaveCount(0);await expect(action).toHaveCount(0);
+    await expect(count).toHaveText(await page.evaluate(({locale,count})=>new Intl.NumberFormat(locale).format(count),{locale,count:0}));await expect(missing).toHaveCount(0);await expect(action).toHaveCount(0);
    }finally{await context.close();}
   }
   // Increase the same teacher's explicit received work through the signed API.
@@ -37,7 +37,7 @@ test("U11 teacher Home shows signed complete received/ungraded correction count 
   try{
     await multi.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:scope.teacher,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     const page=await multi.newPage();await page.goto("/de/school/home");
-    await expect(page.locator("[data-teacher-corrections-needed]")).toHaveText("2");
+    await expect(page.locator("[data-teacher-corrections-needed]")).toHaveText(await page.evaluate(({locale,count})=>new Intl.NumberFormat(locale).format(count),{locale:"de",count:2}));
     const action=page.getByRole("link",{name:"Jetzt korrigieren",exact:true});await expect(action).toBeVisible();
     await expect.poll(async()=>{const a=await action.boundingBox(),b=await page.getByRole("heading",{name:"Unterricht heute",exact:true}).boundingBox();return !!a&&!!b&&a.y<b.y;}).toBe(true);
     await page.screenshot({path:info.outputPath("u11-de-multiple-corrections.png"),animations:"disabled"});
