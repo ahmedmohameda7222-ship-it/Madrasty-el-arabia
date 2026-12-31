@@ -51,6 +51,21 @@ test("Teacher iPhone roster keeps Save within the task viewport and persists the
     });
     await row.selectOption(nextMark);
     await row.blur();
+    const originalViewport=page.viewportSize();
+    await page.setViewportSize({width:768,height:900});
+    await expect(row).toHaveValue(nextMark);
+    const rosterRow=row.locator("xpath=ancestor::li[1]");
+    const identity=rosterRow.locator("[data-attendance-row-identity]");
+    const mark=rosterRow.locator("[data-attendance-row-mark]");
+    await expect(identity).toBeVisible();await expect(mark).toBeVisible();
+    const boxes=await Promise.all([identity.boundingBox(),mark.boundingBox()]);
+    expect(boxes[0]).not.toBeNull();expect(boxes[1]).not.toBeNull();
+    expect(boxes[1]!.x).toBeGreaterThanOrEqual(boxes[0]!.x+boxes[0]!.width-1);
+    expect(Math.abs(boxes[0]!.y-boxes[1]!.y)).toBeLessThanOrEqual(2);
+    const afterResize=await fixtureApi(school,path,actor);
+    expect(afterResize.payload.data.rows.find((entry:{id:string})=>entry.id===pupil.id)?.status??"").toBe(previousMark);
+    if(originalViewport)await page.setViewportSize(originalViewport);
+    await expect(row).toHaveValue(nextMark);
     if(actualHistory){
       await expect(page.locator(".school-shell")).toHaveAttribute("data-screen-mode","task");
       await expect(page.locator(".school-nav")).toBeHidden();

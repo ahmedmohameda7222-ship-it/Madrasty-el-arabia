@@ -1,6 +1,7 @@
 package de.madrasty.app.attendance
 
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -508,21 +510,37 @@ private fun ActiveSheet(
                         val locked=row.getBoolean("locked")
                         val arrived=!row.isNull("confirmedArrivalAt")
                         HorizontalDivider()
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-                            Text(isolate(row.getString("displayName")),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                            Text(isolate(row.getString("studentNumber")),style=MaterialTheme.typography.bodySmall)
-                        }
-                        if(editable&&!locked&&!arrived){
-                            val selected=if(draft==null)row.status() else draft.status
-                            val choices: @Composable () -> Unit = { marks.forEach { (status,label) ->
-                                val requested=status.takeIf(String::isNotEmpty)
-                                FilterChip(selected==requested,enabled=draftScopeReady&&!busy,onClick={select(row,requested)},
-                                    modifier=Modifier.heightIn(min=48.dp).testTag("attendance-mark-$rowId-$status"),label={Text(stringResource(label))})
-                            } }
-                            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                choices()
+                        BoxWithConstraints(Modifier.fillMaxWidth().testTag("attendance-row-layout-$rowId")) {
+                            val wide=maxWidth>=560.dp&&LocalDensity.current.fontScale<1.4f
+                            val identity: @Composable () -> Unit = {
+                                if(wide) Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                    Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
+                                    Text(isolate(row.getString("studentNumber")),style=MaterialTheme.typography.bodySmall)
+                                } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    Text(isolate(row.getString("displayName")),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                                    Text(isolate(row.getString("studentNumber")),style=MaterialTheme.typography.bodySmall)
+                                }
                             }
-                        }else Text(stringResource(marks.getValue(row.status().orEmpty())))
+                            val markContent: @Composable () -> Unit = {
+                                if(editable&&!locked&&!arrived){
+                                    val selected=if(draft==null)row.status() else draft.status
+                                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        marks.forEach { (status,label) ->
+                                            val requested=status.takeIf(String::isNotEmpty)
+                                            FilterChip(selected==requested,enabled=draftScopeReady&&!busy,onClick={select(row,requested)},
+                                                modifier=Modifier.heightIn(min=48.dp).testTag("attendance-mark-$rowId-$status"),label={Text(stringResource(label))})
+                                        }
+                                    }
+                                }else Text(stringResource(marks.getValue(row.status().orEmpty())))
+                            }
+                            if(wide) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.Top) {
+                                Column(Modifier.weight(0.9f).testTag("attendance-row-identity-$rowId")) { identity() }
+                                Column(Modifier.weight(1.1f).testTag("attendance-row-mark-$rowId")) { markContent() }
+                            } else Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Column(Modifier.fillMaxWidth().testTag("attendance-row-identity-$rowId")) { identity() }
+                                Column(Modifier.fillMaxWidth().testTag("attendance-row-mark-$rowId")) { markContent() }
+                            }
+                        }
                         if(state=="approved")TextButton(enabled=authoritative&&!busy,onClick={openHistory(rowId)}){Text(stringResource(R.string.history_detail))}
                         if(locked)Text(stringResource(R.string.attendance_locked))
                         if(arrived)Text(stringResource(R.string.attendance_arrival))
