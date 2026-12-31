@@ -996,6 +996,11 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-broadcast-screen .comms-segments{flex-wrap:wrap;gap:4px}
 .comms-broadcast-screen .comms-segments button{display:flex;align-items:center;justify-content:center;flex:1 1 8rem;gap:8px;min-block-size:44px;min-inline-size:44px;padding:8px;white-space:normal;overflow-wrap:anywhere;word-break:normal;box-shadow:none}
 .school-shell[data-platform="android"] .comms-broadcast-screen .comms-segments button{min-block-size:48px;min-inline-size:48px}
+/* Allocate each tab its real text and indicator width. At large text scale
+   wrap whole tabs (and, if needed, their indicator) rather than the label's
+   last letter. The label keeps normal word breaking and full readable text. */
+.comms-broadcast-screen .comms-broadcast-navigation > button{flex:1 1 max-content;flex-wrap:wrap;max-inline-size:100%;overflow-wrap:normal}
+.comms-broadcast-navigation .broadcast-navigation-label{max-inline-size:100%;overflow-wrap:normal;word-break:normal;hyphens:auto}
 .comms-broadcast-screen .comms-segments button:disabled{background:var(--disabled-container);color:var(--on-disabled);opacity:1}
 .broadcast-segment-check{display:grid;place-items:center;flex:0 0 20px;inline-size:20px;block-size:20px;visibility:hidden}
 .comms-broadcast-screen button[aria-pressed=true] .broadcast-segment-check{visibility:visible}

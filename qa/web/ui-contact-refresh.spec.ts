@@ -87,7 +87,7 @@ test("Kontakt keeps its outer header fixed and a top pull refreshes the inbox on
     await failed;
     const failure=inbox.getByRole("alert").filter({hasText:"Der Dienst ist vorübergehend nicht verfügbar."});
     await expect(failure).toBeVisible();
-    await expect(retained).toHaveText(beforeRefresh);
+    await expect(retained).toHaveText(beforeRefresh,{useInnerText:true});
     await expect(indicator).toHaveCount(0);
     const retry=page.waitForResponse(r=>inboxRead(r)&&r.ok(),{timeout:15_000});
     await touch("touchstart",240);await touch("touchmove",384);await touch("touchend",384);

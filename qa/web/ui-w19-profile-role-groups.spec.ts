@@ -54,6 +54,9 @@ test("W19 exact pupil profile actions, similar-name return and role-scoped guard
   await metadata.locator("summary").click();
   await expect(metadata.getByLabel("Schülernummer (offiziell)",{exact:true})).toHaveValue(scope.metadata.officialNumber);
   await expect(metadata.getByLabel("Staatsangehörigkeit",{exact:true})).toHaveValue(scope.metadata.nationality);
+  await expect(metadata.getByLabel("Name des Vaters (unbestätigt)",{exact:true})).toHaveValue(scope.metadata.rawFatherName);
+  await expect(metadata.getByLabel("Name der Mutter (unbestätigt)",{exact:true})).toHaveValue(scope.metadata.rawMotherName);
+  await expect(metadata.getByLabel("Adresse (unbestätigt)",{exact:true})).toHaveValue(scope.metadata.rawAddress);
   await expect(metadata.getByLabel("Originale E-Mail-Angaben (unbestätigt)",{exact:true})).toHaveValue(scope.metadata.rawContactEmails);
   await expect(metadata.getByLabel("Originale Telefonangaben (unbestätigt)",{exact:true})).toHaveValue(scope.metadata.rawContactPhones);
   await expect(metadata.getByLabel("Bestätigte Kontakt-E-Mails (eine pro Zeile, kein Login)",{exact:true})).toHaveValue(scope.metadata.contactEmails.join("\n"));
@@ -88,7 +91,7 @@ test("W19 exact pupil profile actions, similar-name return and role-scoped guard
   const panel=page.locator(".guardian-child-panel");
   await expect(panel).toHaveAttribute("data-children-scope",scope.child);
   await expect(panel.locator(".guardian-child-identity-copy")).toContainText(scope.childOfficial);
-  for(const secret of [scope.metadata.nationality,scope.metadata.rawContactEmails,scope.metadata.rawContactPhones,...scope.metadata.contactEmails,...scope.metadata.contactPhones])await expect(panel).not.toContainText(secret);
+  for(const secret of [scope.metadata.nationality,scope.metadata.rawFatherName,scope.metadata.rawMotherName,scope.metadata.rawAddress,scope.metadata.rawContactEmails,scope.metadata.rawContactPhones,...scope.metadata.contactEmails,...scope.metadata.contactPhones])await expect(panel).not.toContainText(secret);
   await panel.locator(".guardian-child-identity-copy").screenshot({path:"qa-artifacts/ui-after/w19-guardian-official-only.png"});
   const quick=panel.locator(".guardian-child-group").first();
   await expect(quick.getByRole("heading",{name:"Schnellzugriff",exact:true})).toBeVisible();

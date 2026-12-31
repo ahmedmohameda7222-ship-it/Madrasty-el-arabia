@@ -163,7 +163,7 @@ export async function reviewRows(tx: Transaction, rows: ReviewRow[]) {
       if(collision&&collision.studentId!==student?.id){preview.disposition="conflict";preview.reason="identity_fields_differ";preview.column="studentOfficialNumber";continue;}
     }
     if(student&&Object.keys(metadata).length){
-      const [saved]=await tx`select official_number as "officialNumber",given_name as "givenName",family_name as "familyName",nationality,gender,home_language as "homeLanguage",authorized_pickup_note as "authorizedPickupNote",raw_contact_emails as "rawContactEmails",raw_contact_phones as "rawContactPhones" from app.student_metadata where student_id=${student.id}`;
+      const [saved]=await tx`select official_number as "officialNumber",given_name as "givenName",family_name as "familyName",nationality,gender,home_language as "homeLanguage",authorized_pickup_note as "authorizedPickupNote",raw_father_name as "rawFatherName",raw_mother_name as "rawMotherName",raw_address as "rawAddress",raw_contact_emails as "rawContactEmails",raw_contact_phones as "rawContactPhones" from app.student_metadata where student_id=${student.id}`;
       const mismatch=Object.entries(metadata).find(([key,value])=>saved?.[key]!==value);
       if(mismatch){preview.disposition="conflict";preview.reason="identity_fields_differ";preview.column=Object.entries(importStudentMetadataMap).find(([,key])=>key===mismatch[0])?.[0]??null;continue;}
     }

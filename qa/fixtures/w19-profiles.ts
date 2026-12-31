@@ -10,7 +10,7 @@ import {schoolClock} from "./clock";
 export async function prepareW19Profiles(school:FixtureSchool,admin:string,calendar:Pick<Awaited<ReturnType<typeof setUpCalendar>>,"apple"|"ids"|"command">){
  const {apple,ids,command}=calendar;
  const suffix=BigInt("0x"+randomUUID().replaceAll("-","").slice(0,14)).toString();
- const metadata={officialNumber:"000"+suffix,nationality:"QA Nationality",rawContactEmails:"qa-one@example.invalid / qa-two@example.invalid",rawContactPhones:"+49 123 / +49 456",contactEmails:["qa-one@example.invalid","qa-two@example.invalid"],contactPhones:["+49 123","+49 456"]};
+ const metadata={rawFatherName:"QA Source Father",rawMotherName:"QA Source Mother",rawAddress:"QA Source Address",officialNumber:"000"+suffix,nationality:"QA Nationality",rawContactEmails:"qa-one@example.invalid / qa-two@example.invalid",rawContactPhones:"+49 123 / +49 456",contactEmails:["qa-one@example.invalid","qa-two@example.invalid"],contactPhones:["+49 123","+49 456"]};
  const childOfficial="001"+suffix;
 
  const family=await command("/school/families","w19-similar-pupils",{
@@ -37,7 +37,7 @@ export async function prepareW19Profiles(school:FixtureSchool,admin:string,calen
  const linked=(await fixtureApi(school,"/me/children?limit=100",{token:guardian,persona:"guardian"})).payload.data;
  const own=linked.find((row:{id:string})=>row.id===ids.ahmed);assert.ok(own);
  assert.equal(own.officialNumber,childOfficial);
- for(const key of ["nationality","rawContactEmails","rawContactPhones","contactEmails","contactPhones"])assert.ok(!(key in own));
+ for(const key of ["nationality","rawFatherName","rawMotherName","rawAddress","rawContactEmails","rawContactPhones","contactEmails","contactPhones"])assert.ok(!(key in own));
  assert.ok(!linked.some((row:{id:string})=>row.id===ids.other));
  for(const [token,persona] of [[teacher,"teacher"],[guardian,"guardian"]] as const){
   await fixtureApi(school,`/school/students/${ids.ahmed}`,{token,persona,status:403});

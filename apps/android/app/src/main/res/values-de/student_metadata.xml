@@ -11,4 +11,7 @@
     <string name="student_metadata_raw_phones">Originale Telefonangaben (unbestätigt)</string>
     <string name="student_metadata_emails">Bestätigte Kontakt-E-Mails (eine pro Zeile, kein Login)</string>
     <string name="student_metadata_phones">Bestätigte Kontakttelefone (eines pro Zeile)</string>
+    <string name="student_metadata_raw_father">Name des Vaters (unbestätigt)</string>
+    <string name="student_metadata_raw_mother">Name der Mutter (unbestätigt)</string>
+    <string name="student_metadata_raw_address">Adresse (unbestätigt)</string>
 </resources>

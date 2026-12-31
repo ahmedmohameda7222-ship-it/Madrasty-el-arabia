@@ -15,7 +15,7 @@ const unambiguousPhones=z.array(z.string().trim().min(3).max(48).regex(/^[+]?[0-
   .refine(values=>new Set(values).size===values.length).nullable().optional();
 export const studentMetadataShape={
   officialNumber, givenName:optionalText(200), familyName:optionalText(200), nationality:optionalText(100),
-  gender:optionalText(50), homeLanguage:optionalText(100), authorizedPickupNote:optionalText(500),rawContactEmails:optionalText(1000),rawContactPhones:optionalText(1000),
+  gender:optionalText(50), homeLanguage:optionalText(100), authorizedPickupNote:optionalText(500),rawFatherName:optionalText(200),rawMotherName:optionalText(200),rawAddress:optionalText(1000),rawContactEmails:optionalText(1000),rawContactPhones:optionalText(1000),
   contactEmails:unambiguousEmails,contactPhones:unambiguousPhones,
 };
 export const studentMetadataSchema=z.object(studentMetadataShape);

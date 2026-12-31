@@ -23,6 +23,10 @@ create table app.student_metadata (
   authorized_pickup_note text check (authorized_pickup_note = btrim(authorized_pickup_note) and char_length(authorized_pickup_note) between 1 and 500),
   -- Office-only contact literals and explicitly confirmed contact values.
   -- These are not account identifiers, guardianship, or invitation destinations.
+  -- Unverified source descriptions, never identity or approved guardianship.
+  raw_father_name text check (raw_father_name = btrim(raw_father_name) and char_length(raw_father_name) between 1 and 200),
+  raw_mother_name text check (raw_mother_name = btrim(raw_mother_name) and char_length(raw_mother_name) between 1 and 200),
+  raw_address text check (raw_address = btrim(raw_address) and char_length(raw_address) between 1 and 1000),
   raw_contact_emails text check (char_length(raw_contact_emails) between 1 and 1000),
   raw_contact_phones text check (char_length(raw_contact_phones) between 1 and 1000),
   contact_emails text[] check (app.valid_student_contact_values(contact_emails,true)),
@@ -38,9 +42,11 @@ create table app.student_metadata (
 alter table app.student_metadata enable row level security;
 revoke all on app.student_metadata from public, anon, authenticated, service_role;
 grant select, insert, update on app.student_metadata to app_runtime;
+-- Capability alone is insufficient: raw metadata also requires the exact
+-- current provider session binding, active persona and current account.
 create policy student_metadata_office on app.student_metadata for all to app_runtime
-  using ((select app.has_capability('students.manage')))
-  with check ((select app.has_capability('students.manage')));
+  using ((select app.guard_actor()) and (select app.has_capability('students.manage')))
+  with check ((select app.guard_actor()) and (select app.has_capability('students.manage')));
 -- Guardian-facing student reference only, explicitly bound to a current approved link.
 -- Private demographic and pickup notes remain office-only.
 create function app.child_official_number(target uuid) returns text

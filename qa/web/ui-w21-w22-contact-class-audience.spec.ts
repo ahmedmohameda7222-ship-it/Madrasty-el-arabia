@@ -1,4 +1,5 @@
 import {randomUUID} from "node:crypto";
+import {writeFile} from "node:fs/promises";
 import {expect,test,type Browser} from "@playwright/test";
 import {threadReceipt,threadDetail} from "../../packages/contracts/src/comms/threads";
 import {chatMessage} from "../../packages/contracts/src/comms/messages";
@@ -56,6 +57,49 @@ test("W22 exact class audience preview publishes once and receipt opens real sen
   const context=await session(browser,admin.token);
   try{
    const page=await context.newPage();await page.goto("/de/school/messages");await page.getByRole("button",{name:"Erstellen",exact:true}).click();await page.getByRole("link",{name:"Broadcast",exact:true}).click();
+   // Whole-tab reflow at the actual rendered 320/390px widths and 100/200%
+   // root text scale; measure real glyph boxes, not only the outer button.
+   const geometry:unknown[]=[];
+   async function tabGeometry(mode:"compose"|"history"){
+   const nav=page.locator(".comms-broadcast-navigation");
+   for(const width of [320,390])for(const scale of [100,200]){
+     await page.setViewportSize({width,height:844});
+     const style=await page.addStyleTag({content:`html{font-size:${scale}%!important}`});
+     try{
+       await expect.poll(()=>page.locator("html").evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBe(scale===200?32:16);
+       const result=await nav.evaluate(el=>{
+         const group=el.getBoundingClientRect();
+         const tabs=Array.from(el.querySelectorAll("button")).map(button=>{
+           const outer=button.getBoundingClientRect(),label=button.querySelector(".broadcast-navigation-label");
+           if(!label||label.childNodes.length!==1||label.firstChild?.nodeType!==Node.TEXT_NODE)throw Error("Expected actual tab label text node");
+           const node=label.firstChild,text=node.textContent??"",range=document.createRange(),lines=new Map<number,number>();let index=0,inside=true;
+           for(const character of text){
+             range.setStart(node,index);index+=character.length;range.setEnd(node,index);
+             for(const rect of Array.from(range.getClientRects())){
+               const top=Math.round(rect.top);lines.set(top,(lines.get(top)??0)+1);
+               inside&&=rect.left>=outer.left-1&&rect.right<=outer.right+1&&rect.top>=outer.top-1&&rect.bottom<=outer.bottom+1;
+             }
+           }
+           return {text,lines:[...lines.values()],inside,outerInside:outer.left>=group.left-1&&outer.right<=group.right+1,height:outer.height,pressed:button.getAttribute("aria-pressed")};
+         });
+         return {width:group.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,tabs};
+       });
+       expect(result.scrollWidth-result.clientWidth).toBeLessThanOrEqual(1);
+       expect(result.tabs.map(tab=>tab.text)).toEqual(["Neu","Veröffentlicht"]);
+       expect(result.tabs.map(tab=>tab.pressed)).toEqual(mode==="compose"?["true","false"]:["false","true"]);
+       for(const tab of result.tabs){
+         expect(tab.inside&&tab.outerInside).toBe(true);expect(tab.height).toBeGreaterThanOrEqual(44);
+         expect(tab.lines.reduce((a,b)=>a+b,0)).toBe(tab.text.length);
+         expect(tab.lines.every(chars=>chars>=3),"No stranded final letters").toBe(true);
+       }
+       if(scale===100)expect(result.tabs.every(tab=>tab.lines.length===1)).toBe(true);
+       geometry.push({mode,viewportWidth:width,scale,...result});await nav.screenshot({path:info.outputPath(`w22-tabs-${mode}-${width}-${scale}.png`),animations:"disabled"});
+     }finally{await style.evaluate(el=>el.remove());}
+   }
+   await page.setViewportSize({width:390,height:844});
+   }
+
+
    await page.getByRole("combobox",{name:"Zielgruppe",exact:true}).selectOption("class_guardians");await page.getByRole("combobox",{name:"Klasse",exact:true}).selectOption(a.appleId);
    await page.getByLabel("Titel",{exact:true}).fill(a.title);await page.getByLabel("Text der Mitteilung",{exact:true}).fill(a.body);
    const previewResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/broadcasts/preview"&&r.request().method()==="POST");await page.getByRole("button",{name:"Vorschau erstellen",exact:true}).click();
@@ -66,6 +110,7 @@ test("W22 exact class audience preview publishes once and receipt opens real sen
    expect(await ui.evaluate(el=>!!(el.querySelector("article")!.compareDocumentPosition(el.querySelector("[data-preview-channel-summary]")!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
    const help=ui.locator("[data-preview-delivery-help] summary");await help.click();await expect(ui.getByText(/Anzahl der berechtigten Empfänger in der Vorschau ist keine Zustellbestätigung/)).toBeVisible();await expect(ui.getByText(/Antworten hängen von den Rechten/)).toBeVisible();await help.click();
    expect((await sent()).filter(r=>r.copy.de.title===a.title)).toEqual([]);await page.screenshot({path:info.outputPath("w22-class-preview.png"),fullPage:true});
+   await tabGeometry("compose");
    const confirm=ui.getByRole("button",{name:"Veröffentlichung bestätigen",exact:true});await confirm.scrollIntoViewIfNeeded();await expect(confirm).toBeInViewport({ratio:1});await page.screenshot({path:info.outputPath("w22-confirm-visible.png")});
    const publishResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/broadcasts"&&r.request().method()==="POST");await page.getByRole("button",{name:"Veröffentlichung bestätigen",exact:true}).click();
    const publish=await publishResponse;expect(publish.status()).toBe(201);const receipt=broadcastReceipt.parse((await publish.json()).data);expect(receipt.recipientCount).toBe(a.count);
@@ -75,6 +120,8 @@ test("W22 exact class audience preview publishes once and receipt opens real sen
    const records=(await sent()).filter(r=>r.copy.de.title===a.title);expect(records).toHaveLength(1);expect(records[0].id).toBe(receipt.publicationId);expect(records[0].audience).toEqual(review.audience);expect(records[0].recipientCount).toBe(a.count);
    await expect(expanded).toContainText(`Anzahl der Empfänger · ${a.count}`);await expect(expanded).toContainText("Vom Anbieter angenommen");await expect(expanded).toContainText("Zugestellt");
    await page.screenshot({path:info.outputPath("w22-exact-sent.png"),fullPage:true});
+   await tabGeometry("history");
+   await writeFile(info.outputPath("w22-tab-geometry.json"),JSON.stringify(geometry,null,2));
    const path=`/broadcasts/inbox/${receipt.publicationId}?locale=de`;
    for(const scope of [family,otherFamily]){const received=broadcastEntry.parse((await fixtureApi(school,path,scope)).payload.data);expect(received.title).toBe(a.title);expect(received.body).toBe(a.body);expect(received.id).toBe(receipt.publicationId);}
    for(const scope of [stranger,teacher])await fixtureApi(school,path,{...scope,status:404});

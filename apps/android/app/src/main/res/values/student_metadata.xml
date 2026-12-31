@@ -11,4 +11,7 @@
     <string name="student_metadata_raw_phones">بيانات الهاتف الأصلية (غير مؤكدة)</string>
     <string name="student_metadata_emails">بريد التواصل المؤكد (عنوان في كل سطر، ليس حساب دخول)</string>
     <string name="student_metadata_phones">هواتف التواصل المؤكدة (رقم في كل سطر)</string>
+    <string name="student_metadata_raw_father">اسم الأب (غير مؤكد)</string>
+    <string name="student_metadata_raw_mother">اسم الأم (غير مؤكد)</string>
+    <string name="student_metadata_raw_address">العنوان (غير مؤكد)</string>
 </resources>

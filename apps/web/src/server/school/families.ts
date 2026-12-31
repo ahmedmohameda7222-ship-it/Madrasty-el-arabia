@@ -80,7 +80,7 @@ export function readStudent(ctx: ActorContext, id: string) {
     const [row]=await tx`
       select s.id,s.student_number as "studentNumber",s.display_name as "displayName",s.state,s.revision,
         s.birth_date::text as "birthDate",m.official_number as "officialNumber",m.given_name as "givenName",m.family_name as "familyName",
-        m.nationality,m.gender,m.home_language as "homeLanguage",m.authorized_pickup_note as "authorizedPickupNote",m.raw_contact_emails as "rawContactEmails",m.raw_contact_phones as "rawContactPhones",m.contact_emails as "contactEmails",m.contact_phones as "contactPhones",
+        m.nationality,m.gender,m.home_language as "homeLanguage",m.authorized_pickup_note as "authorizedPickupNote",m.raw_father_name as "rawFatherName",m.raw_mother_name as "rawMotherName",m.raw_address as "rawAddress",m.raw_contact_emails as "rawContactEmails",m.raw_contact_phones as "rawContactPhones",m.contact_emails as "contactEmails",m.contact_phones as "contactPhones",
         (select jsonb_build_object('id',cl.id,'code',cl.code,'nameAr',cl.name_ar,'nameDe',cl.name_de)
           from app.enrollment e join app.school_class cl on cl.id=e.class_id
           where e.student_id=s.id and e.voided_at is null and app.school_today()>=e.effective_from and app.school_today()<e.effective_until

@@ -925,6 +925,9 @@ internal val nativeStudentMetadataFields=listOf(
     Triple("gender",R.string.student_metadata_gender,50),
     Triple("homeLanguage",R.string.student_metadata_home_language,100),
     Triple("authorizedPickupNote",R.string.student_metadata_pickup,500),
+    Triple("rawFatherName",R.string.student_metadata_raw_father,200),
+    Triple("rawMotherName",R.string.student_metadata_raw_mother,200),
+    Triple("rawAddress",R.string.student_metadata_raw_address,1000),
     Triple("rawContactEmails",R.string.student_metadata_raw_emails,1000),
     Triple("rawContactPhones",R.string.student_metadata_raw_phones,1000),
     Triple("contactEmails",R.string.student_metadata_emails,2048),
@@ -938,7 +941,7 @@ internal fun studentMetadataValue(key:String,value:String):Any {
 private fun JSONObject.studentMetadataText(key:String)=if(isStudentContactList(key))optJSONArray(key)?.let{a->(0 until a.length()).joinToString("\n"){a.getString(it)}}.orEmpty()else stringOrEmpty(key)
 @Composable
 internal fun StudentMetadataInput(key:String,label:Int,value:String,enabled:Boolean,onChange:(String)->Unit){
-    if(isStudentContactList(key)||key in setOf("rawContactEmails","rawContactPhones","authorizedPickupNote"))
+    if(isStudentContactList(key)||key in setOf("rawContactEmails","rawContactPhones","rawAddress","authorizedPickupNote"))
         OutlinedTextField(value,onChange,Modifier.fillMaxWidth(),label={Text(stringResource(label))},shape=SchoolInputShape(),enabled=enabled,minLines=2,maxLines=5)
     else Field(label,value,editable=enabled,edit=onChange)
 }
