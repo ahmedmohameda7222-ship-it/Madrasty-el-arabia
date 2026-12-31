@@ -190,7 +190,9 @@ class NativeAttendanceRosterThirtyTest {
             compose.runOnIdle{model.signIn(email,fixture.getString("password"))}
             compose.waitUntil(45_000){!model.pending&&model.session!=null}
             assertEquals(Persona.Teacher,requireNotNull(model.session).actor.persona)
-            tap(hasClickAction() and hasContentDescription("Anwesenheit",substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
+            // Wide sessions use Material NavigationRail with its full visible label;
+            // the compact bar instead exposes the full accessible description.
+            tap(hasClickAction() and (hasContentDescription("Anwesenheit",substring=false) or hasText("Anwesenheit",substring=false)) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
             compose.waitUntil(20_000){nav.tab==SchoolTab.Attendance&&nav.page==WorkspacePage.Tabs}
             // Bind the actual civil date to the signed fixture, not the current
             // date at instrumentation time (a hosted emulator can cross midnight).

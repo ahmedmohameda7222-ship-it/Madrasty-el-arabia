@@ -91,7 +91,12 @@ class NativeChildHomeSummaryTest {
    val node=exact(match);if(!node.isDisplayed())node.performScrollTo()
    return node.assertIsDisplayed()
   }
-  fun tap(node:SemanticsNodeInteraction){if(!node.isDisplayed())node.performScrollTo();node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}}
+  fun tap(node:SemanticsNodeInteraction){
+   // The Material modal may expose semantics before its opening animation
+   // finishes. Await exact actionable geometry, then issue one real touch.
+   compose.waitUntil(25_000){runCatching{if(!node.isDisplayed())node.performScrollTo();node.assertIsDisplayed().assertIsEnabled();true}.getOrDefault(false)}
+   node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+  }
   fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path))}
   fun children():Map<String,String>{
    val rows=read("/me/children?limit=100").getJSONArray("data")

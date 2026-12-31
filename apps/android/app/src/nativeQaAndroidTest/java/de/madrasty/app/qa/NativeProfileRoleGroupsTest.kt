@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.os.Environment
+import android.os.SystemClock
+import android.view.WindowInsets
+import android.view.inspector.WindowInspector
 import android.provider.MediaStore
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -83,7 +86,28 @@ class NativeProfileRoleGroupsTest {
    val node=exact(match);if(!node.isDisplayed())node.performScrollTo()
    return node.assertIsDisplayed()
   }
-  fun tap(node:SemanticsNodeInteraction){if(!node.isDisplayed())node.performScrollTo();node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}}
+  fun tap(node:SemanticsNodeInteraction){
+   // Acquire the exact visible enabled node after IME/scope transitions. Never
+   // repeat the actual touch; all failing geometry/authority assertions remain.
+   compose.waitUntil(25_000){runCatching{if(!node.isDisplayed())node.performScrollTo();node.assertIsDisplayed().assertIsEnabled();true}.getOrDefault(false)}
+   node.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+  }
+  fun settleIme(){
+   var hiddenSince:Long?=null
+   compose.waitUntil(12_000){
+    var stable=false
+    instrumentation.runOnMainSync{
+     val focused=WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()&&it.rootWindowInsets!=null}
+     val ime=WindowInsets.Type.ime()
+     val visible=focused.filter{it.rootWindowInsets?.isVisible(ime)==true||it.rootWindowInsets?.getInsets(ime)?.bottom!=0}
+     visible.forEach{it.windowInsetsController?.hide(ime)}
+     val now=SystemClock.elapsedRealtime()
+     if(focused.isEmpty()||visible.isNotEmpty())hiddenSince=null else if(hiddenSince==null)hiddenSince=now
+     stable=hiddenSince?.let{now-it>=450}==true
+    }
+    stable
+   }
+  }
   fun heading(label:String)=hasText(label,substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
   fun read(path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path))}
   fun denied(path:String,status:Int){
@@ -97,9 +121,14 @@ class NativeProfileRoleGroupsTest {
    compose.runOnIdle{nav.switchRoot(SchoolTab.Students)}
    val search=hasSetTextAction() and hasText("Nach Name, Schülernummer oder Erziehungsberechtigten suchen",substring=false)
    shown(search).performTextReplacement(item.getString("query"))
-   androidx.test.espresso.Espresso.closeSoftKeyboard();compose.waitForIdle()
-   tap(action("Suchen"))
+   androidx.test.espresso.Espresso.closeSoftKeyboard();settleIme()
    val rows=hasTestTag("native-student-directory-row")
+   // The independently signed automatic query must settle before explicitly
+   // refreshing it. Waiting only for the search button races the debounce.
+   compose.waitUntil(25_000){compose.onAllNodes(rows and isEnabled()).fetchSemanticsNodes().size==2}
+   exact(rows and hasText(isolate(first.getString("displayName")),substring=false)).assertExists()
+   exact(rows and hasText(isolate(second.getString("displayName")),substring=false)).assertExists()
+   tap(action("Suchen"))
    compose.waitUntil(25_000){compose.onAllNodes(rows and isEnabled()).fetchSemanticsNodes().size==2}
    exact(rows and hasText(isolate(first.getString("displayName")),substring=false)).assertExists()
    tap(exact(rows and hasText(isolate(second.getString("displayName")),substring=false)))
@@ -149,7 +178,9 @@ class NativeProfileRoleGroupsTest {
    exact(rows and hasText(isolate(second.getString("displayName")),substring=false)).assertExists()
    capture("admin-directory-restored")
    shown(search).performTextReplacement(metadata.getString("officialNumber"))
-   androidx.test.espresso.Espresso.closeSoftKeyboard();compose.waitForIdle()
+   androidx.test.espresso.Espresso.closeSoftKeyboard();settleIme()
+   compose.waitUntil(25_000){compose.onAllNodes(rows and isEnabled()).fetchSemanticsNodes().size==1}
+   exact(rows and hasText(isolate(second.getString("displayName")),substring=false)).assertExists()
    tap(action("Suchen"))
    compose.waitUntil(25_000){compose.onAllNodes(rows and isEnabled()).fetchSemanticsNodes().size==1}
    exact(rows and hasText(isolate(second.getString("displayName")),substring=false)).assertExists()
