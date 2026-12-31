@@ -1,0 +1,101 @@
+name: Madrasty isolated private documents
+on:
+  push:
+    branches: ['qa/madrasty-owner-supplemental-final-20261231']
+permissions:
+  contents: read
+jobs:
+  signed-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [media, scoped, publication]
+    env:
+      EXACT_CANDIDATE: '68a0b8d28801fc586e1a434389b3bd74f0b4b8f6'
+      EXACT_TREE: '9e1f3903f6829959fd3fc73ce11c493d3eaa7bcd'
+      QA_DOCUMENT_SUITE: ${{ matrix.suite }}
+      QA_FINAL_PARENT_MEDIA_ONLY: '1'
+    steps:
+      - name: Require disposable hosted runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test "$GITHUB_REF" = 'refs/heads/qa/madrasty-owner-supplemental-final-20261231'
+          test -n "$RUNNER_TEMP"
+          echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: '68a0b8d28801fc586e1a434389b3bd74f0b4b8f6'
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact candidate before fixture creation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXACT_CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXACT_TREE"
+          test -z "$(git status --porcelain)"
+          test ! -e qa/.env.local
+          test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
+          node qa/ci/protected-integrity.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/readiness/runner-ports.mjs reserve
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.121.0'
+      - name: Install exact locked dependencies
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - name: Start fresh local database with trusted HTTPS Auth issuer
+        run: pwsh -NoProfile -File qa/start-stack.ps1 -NativeAuthHttps
+      - name: Verify isolated container and run selected actual signed test
+        shell: bash
+        run: |
+          set -euo pipefail
+          workdir="$RUNNER_TEMP/MadrastyBuild/qa-supabase"
+          test "$(docker inspect --format '{{ index .Config.Labels "com.supabase.cli.project" }}|{{ index .Config.Labels "com.supabase.cli.workdir" }}' supabase_db_madrasty_final_qa)" = "madrasty_final_qa|$workdir"
+          # Keep the existing media acceptance in its own untouched lane. The
+          # new document fixtures create their own principals and calendar; do
+          # not run the legacy seed and then create a competing school year.
+          if [ "$QA_DOCUMENT_SUITE" != media ]; then
+            node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const targets={scoped:'qa/native/scoped-private-document.test.ts',publication:'qa/native/publication-private-document.test.ts'};
+          const test=targets[process.env.QA_DOCUMENT_SUITE];
+          assert.ok(test,'unknown document suite');
+          const file='qa/native/run-authenticated.mjs';
+          let source=readFileSync(file,'utf8');
+          const oldSeed='  }else{\n    await run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);\n  }\n  if(process.env.QA_FINAL_PARENT_MEDIA_ONLY==="1")';
+          const oldTest='await run("pnpm",["exec","tsx","--test","qa/native/private-media.test.ts"],{...seedEnv,NODE_EXTRA_CA_CERTS:certificates.ca});';
+          assert.equal(source.split(oldSeed).length,2,'legacy seed anchor drift');
+          assert.equal(source.split(oldTest).length,3,'media test dispatch anchor drift');
+          source=source.replace(oldSeed,'  }else if(process.env.QA_DOCUMENT_SUITE==="media"){\n    await run("pnpm",["exec","tsx","qa/native/seed.ts",fixturePath],seedEnv);\n  }\n  if(process.env.QA_FINAL_PARENT_MEDIA_ONLY==="1")');
+          // Replace the first occurrence only; ordinary native end-of-run
+          // chat-media acceptance remains unchanged and is not disabled.
+          source=source.replace(oldTest,oldTest.replace('qa/native/private-media.test.ts',test));
+          writeFileSync(file,source);
+          JS
+            git diff --name-only | grep -Fx qa/native/run-authenticated.mjs
+            test "$(git diff --name-only | wc -l)" = 1
+            node --check qa/native/run-authenticated.mjs
+          fi
+          node qa/native/run-authenticated.mjs
+          mkdir -p qa-artifacts/private-documents
+          printf '{"candidate":"%s","tree":"%s","suite":"%s","actualSignedAcceptance":"passed"}\n' "$EXACT_CANDIDATE" "$EXACT_TREE" "$QA_DOCUMENT_SUITE" > qa-artifacts/private-documents/acceptance.json
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: isolated-signed-${{ matrix.suite }}
+          path: |
+            qa-artifacts/private-documents/acceptance.json
+            qa-artifacts/native-media/acceptance.json
+          if-no-files-found: error
