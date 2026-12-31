@@ -7624,6 +7624,9 @@ class AuthenticatedJourneyTest {
             assertFalse(created.isNull("accountId"))
             compose.waitUntil(30_000){compose.onAllNodesWithTag("staff-provision-confirmed-name").fetchSemanticsNodes().size==1}
             compose.onNodeWithTag("staff-provision-confirmed-name").performScrollTo().assertTextContains(staffName,substring=true)
+            val noInvite=hasText("Es wurde keine Einladung gesendet.",substring=true)
+            compose.waitUntil(30_000){compose.onAllNodes(noInvite).fetchSemanticsNodes().size==1}
+            compose.onNode(noInvite).performScrollTo().assertIsDisplayed()
             fun followButton(label:String){
                 val target=hasText(label,substring=true) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button) and isEnabled()
                 compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
@@ -7652,7 +7655,13 @@ class AuthenticatedJourneyTest {
             // not a same-name or first-list-row fallback. Opening does not write.
             val preferred=hasText(staffName,substring=true) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
             compose.waitUntil(30_000){compose.onAllNodes(preferred).fetchSemanticsNodes().size==1}
-            compose.onNode(preferred).performScrollTo().assertIsEnabled()
+            compose.onNode(preferred).performScrollTo().assertIsEnabled().performClick()
+            val selectedStaff=hasText(staffName,substring=true) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton) and isSelected()
+            compose.waitUntil(30_000){compose.onAllNodes(selectedStaff).fetchSemanticsNodes().size==1}
+            compose.onNode(selectedStaff).assertIsSelected()
+            // The unique signed account matched by ID/role/email is the selected radio, not just displayed text.
+            androidx.test.espresso.Espresso.pressBack()
+            compose.waitUntil(30_000){compose.onAllNodes(preferred).fetchSemanticsNodes().size==1}
             assertEquals(beforeFollow,array(request(assignmentPath)).toString())
             assertEquals(1,array(request("/school/staff?limit=20&query="+android.net.Uri.encode(staffName))).length())
             click("Zurück")
