@@ -36,7 +36,7 @@ class NativeGuardianInvitationRecoveryTest {
  private val context get()=instrumentation.targetContext
  private fun capture(stage:String){
   compose.waitForIdle();instrumentation.waitForIdleSync()
-  val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+  val bitmap=captureStableAppOwnedRaster(instrumentation,context.packageName,stage)
   val resolver=context.contentResolver
   val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,ContentValues().apply{
    put(MediaStore.MediaColumns.DISPLAY_NAME,"native-w04-invite-$stage.png")
@@ -47,7 +47,9 @@ class NativeGuardianInvitationRecoveryTest {
   try{requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))};resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)}
   finally{bitmap.recycle()}
  }
- @Test fun nativeW04InvitationRecovery(){
+ @Test fun nativeW04InvitationRecovery()=runRecovery(false)
+ @Test fun nativeW04BouncedInvitationRecovery()=runRecovery(true)
+ private fun runRecovery(expectBounce:Boolean){
   assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
   assertEquals("de.madrasty.app.nativeqa",context.packageName)
   assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
@@ -98,6 +100,9 @@ class NativeGuardianInvitationRecoveryTest {
     assertEquals(before.getString("studentNumber"),current.getString("studentNumber"))
     assertEquals(before.getInt("revision"),current.getInt("revision"))
     assertEquals(before.getJSONObject("currentClass").getString("id"),current.getJSONObject("currentClass").getString("id"))
+    val placements=item.getJSONObject("placements").getJSONArray(before.getString("id"))
+    val afterPlacements=read("/school/students/"+before.getString("id")+"/enrollments").getJSONArray("data")
+    assertEquals(placements.toString(),afterPlacements.toString())
     val beforeLinks=before.getJSONArray("guardianRelationships")
     val links=current.getJSONArray("guardianRelationships")
     assertEquals(beforeLinks.length(),links.length())
@@ -108,10 +113,18 @@ class NativeGuardianInvitationRecoveryTest {
    compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{ model.session?.let{SchoolWorkspace(model,it,nav)} }}}}
    signIn("admin",Persona.Admin)
    compose.runOnIdle{nav.open(WorkspacePage.Family(guardian=guardian))}
-   assertEquals(0,rows().length())
-   shown(hasText("Noch keine Einladung",substring=false))
-   capture("none")
-   tap(action("Einladung zum Versand vormerken"))
+   if(expectBounce){
+    assertEquals(1,rows().length())
+    val expected=item.getJSONObject("bounced");val actual=rows().getJSONObject(0)
+    assertEquals(expected.toString(),actual.toString());assertEquals("bounced",actual.getString("delivery"))
+    assertEquals("pending",actual.getString("validity"));assertEquals(1,actual.getInt("generation"))
+    shown(hasText("Einladung konnte nicht zugestellt werden",substring=false));unchangedChildren()
+   }else{
+    assertEquals(0,rows().length())
+    shown(hasText("Noch keine Einladung",substring=false))
+    capture("none")
+    tap(action("Einladung zum Versand vormerken"))
+   }
    shown(hasText("Einladung ausstehend",substring=false))
    val first=rows().getJSONObject(0)
    assertEquals(guardian,first.getString("recipientId"));assertEquals(email,first.getString("email"))
@@ -119,7 +132,7 @@ class NativeGuardianInvitationRecoveryTest {
    // Reissue is enabled only after the actual authoritative post-command list GET.
    action("Neu ausstellen").assertIsEnabled()
    compose.onNodeWithText("Einladung zum Versand vormerken",substring=false).assertDoesNotExist()
-   capture("queued")
+   capture(if(expectBounce)"bounced" else "queued")
    tap(action("Neu ausstellen"))
    val deadline=android.os.SystemClock.elapsedRealtime()+25_000
    var after=rows()
@@ -129,6 +142,7 @@ class NativeGuardianInvitationRecoveryTest {
    val latest=after.getJSONObject(0);val replaced=after.getJSONObject(1)
    assertEquals(first.getString("id"),replaced.getString("id"))
    assertEquals("replaced",replaced.getString("validity"))
+   if(expectBounce)assertEquals("bounced",replaced.getString("delivery"))
    assertEquals(first.getInt("generation")+1,latest.getInt("generation"))
    assertEquals(guardian,latest.getString("recipientId"));assertEquals(email,latest.getString("email"))
    shown(hasText(transport(latest),substring=false));action("Neu ausstellen").assertIsEnabled();unchangedChildren()

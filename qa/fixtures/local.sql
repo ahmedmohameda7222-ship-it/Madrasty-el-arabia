@@ -680,3 +680,35 @@ end
 $$;
 revoke all on function qa.seed_historical_stop_pair(text) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
 grant execute on function qa.seed_historical_stop_pair(text) to madrasty_qa_fixture;
+
+-- W04: invoke only the existing worker transition on a genuine invitation
+-- created by this disposable synthetic admin. No dispatch or external email.
+create or replace function qa.mark_w04_invitation_bounced(run text, target_invite uuid, target_guardian uuid, target_generation integer)
+returns boolean language plpgsql security definer set search_path=pg_catalog
+as $$
+declare creator uuid;
+begin
+  if run !~ '^qa-[0-9a-f]{32}$' or target_generation is distinct from 1 then
+    raise exception 'Expected initial synthetic W04 invitation';
+  end if;
+  select f.account_id into strict creator from qa.actor f join app.account a on a.id=f.account_id
+    join auth.users u on u.id=a.provider_subject where f.run_id=run and f.principal='admin'
+    and u.email=run||'.admin@madrasty.invalid' and u.email_confirmed_at is not null;
+  if not exists(
+    select 1 from app.invitation i join app.guardian_profile g on g.id=i.recipient_id
+      join app.family_group_guardian member on member.guardian_id=g.id
+      join app.family_group family on family.id=member.family_id
+    where i.id=target_invite and i.recipient_id=target_guardian and i.created_by=creator
+      and i.kind='guardian' and i.generation=target_generation and i.validity='pending'
+      and i.email=g.contact_email and g.account_id is null
+      and ((i.email='qa-w04-'||run||'@example.invalid' and g.display_name='QA W04 Parent A' and family.display_name='QA W04 Family')
+        or (i.email='qa-w04-native-'||run||'@example.invalid' and g.display_name='QA W04 Native Parent A' and family.display_name='QA W04 Native Family'))
+      and (select count(*) from app.family_group_student s join app.child_link l on l.student_id=s.student_id
+        where s.family_id=family.id and l.guardian_id=g.id and l.state='approved' and l.effective_until is null)=2
+      and (select count(*) from app.family_group_student s where s.family_id=family.id)=2
+  ) then raise exception 'Expected exact authorized synthetic W04 guardian and family'; end if;
+  return app.mark_invitation_delivery(target_invite,target_generation,'bounced');
+end
+$$;
+revoke all on function qa.mark_w04_invitation_bounced(text,uuid,uuid,integer) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker,app_invite_worker;
+grant execute on function qa.mark_w04_invitation_bounced(text,uuid,uuid,integer) to madrasty_qa_fixture;

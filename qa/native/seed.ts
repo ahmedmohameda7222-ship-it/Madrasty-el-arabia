@@ -276,7 +276,7 @@ try{
     await writeFile(output,JSON.stringify({emails:{...emails,substitute:fixtureEmail(school.run,"substitute")},password:school.password,w15:{target,primary,classId:apple.id,day:schoolClock.day,tomorrow:schoolClock.holiday}}),{flag:"wx",mode:0o600});
     console.log("W15 signed future substitute exists but today has no assignment.");return;
   }
-  if(process.env.QA_NATIVE_JOURNEY==="nativeW04InvitationRecovery"){
+  if(["nativeW04InvitationRecovery","nativeW04BouncedInvitationRecovery"].includes(process.env.QA_NATIVE_JOURNEY??"")){
     const auth={token:admin,persona:"admin" as const};
     const read=async(path:string)=>(await fixtureApi(school,path,auth)).payload.data;
     const family=await calendarCommand("/school/families","w04-native-family",{displayName:"QA W04 Native Family",situation:"unknown",guardians:[
@@ -293,7 +293,18 @@ try{
     const email="qa-w04-native-"+school.run+"@example.invalid";
     await calendarCommand(recipient,"w04-native-correct-email",{revision:adult.revision,displayName:adult.displayName,contactEmail:email,contactPhone:adult.contactPhone,correspondenceLocale:adult.correspondenceLocale,birthDate:adult.birthDate??null,emergencyAddress:adult.emergencyAddress??null},"PATCH");
     const children=await Promise.all(family.children.map((row:{id:string})=>read("/school/students/"+row.id)));
-    await writeFile(output,JSON.stringify({emails,password:school.password,w04:{guardian,email,children}}),{flag:"wx",mode:0o600});
+    const placements=Object.fromEntries(await Promise.all(family.children.map(async(row:{id:string})=>[row.id,await read("/school/students/"+row.id+"/enrollments")])));
+    let bounced:unknown;
+    if(process.env.QA_NATIVE_JOURNEY==="nativeW04BouncedInvitationRecovery"){
+      await calendarCommand("/invitations","w04-native-initial-invitation",{recipientId:guardian,kind:"guardian",locale:"de"});
+      const [first]=await read(path);assert.equal(first.recipientId,guardian);assert.equal(first.generation,1);assert.equal(first.email,email);assert.notEqual(first.delivery,"bounced");
+      assert.equal(await school.markW04InvitationBounced(first.id,guardian,first.generation),true);
+      [bounced]=await read(path);assert.deepEqual(bounced,{...first,delivery:"bounced",revision:first.revision+1});
+      assert.equal(await school.markW04InvitationBounced(first.id,guardian,first.generation),false);
+      assert.deepEqual(await read(path),[bounced]);
+      assert.deepEqual(await Promise.all(family.children.map((row:{id:string})=>read("/school/students/"+row.id))),children);
+    }
+    await writeFile(output,JSON.stringify({emails,password:school.password,w04:{guardian,email,children,placements,bounced}}),{flag:"wx",mode:0o600});
     console.log("W04 actual two-child registration, distinct link authority, missing-email invitation 404 and corrected recipient verified.");return;
   }
   if(process.env.QA_NATIVE_JOURNEY==="nativeW19ProfileRoleGroups"){
