@@ -1,0 +1,59 @@
+name: Madrasty exact merged Android candidate (UNSIGNED - no publication)
+on:
+  push:
+    branches: [qa/madrasty-merged-android-unsigned-20261231]
+    paths: ['.github/workflows/temporary-merged-android-unsigned-20261231.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Exact source SDK37 unsigned school release candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 41bca082c8b6a91f07298405053dbee8bfed7285
+          persist-credentials: false
+      - name: Attest immutable merged source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "41bca082c8b6a91f07298405053dbee8bfed7285"
+          test "$(git rev-parse HEAD^{tree})" = "2c6f6262d22aca29c6e907deb7e8a6b3008a328f"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          mkdir -p "$RUNNER_TEMP/candidate"
+          printf '{"source":"41bca082c8b6a91f07298405053dbee8bfed7285","tree":"2c6f6262d22aca29c6e907deb7e8a6b3008a328f","releaseSigning":"ABSENT","productionUpdateTrust":"ABSENT","applicationId":"de.madrasty.app","origin":"https://madrastyelarabia.vercel.app","versionCode":3,"versionName":"0.1.2"}\n' > "$RUNNER_TEMP/candidate/source.json"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Build unsigned exact school release; no signing inputs or release publisher
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' || sdkmanager --install 'platforms;android-37.0' 'build-tools;37.0.0'
+          for var in MADRASTY_ANDROID_KEYSTORE MADRASTY_ANDROID_STORE_PASSWORD MADRASTY_ANDROID_KEY_ALIAS MADRASTY_ANDROID_KEY_PASSWORD MADRASTY_UPDATE_MANIFEST_KEY_FILE; do
+            if [[ -v "$var" ]]; then echo "Unexpected signing configuration; refusing unsigned workflow"; exit 1; fi
+          done
+          bash qa/ci/android-gradle-retry.sh bash apps/android/gradlew -p apps/android :app:assembleRelease -Pmadrasty.apiOrigin=https://madrastyelarabia.vercel.app -Pmadrasty.applicationId=de.madrasty.app -Pmadrasty.versionCode=3 -Pmadrasty.versionName=0.1.2 --no-daemon --stacktrace --build-cache
+          APK=apps/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          [ -s "$APK" ]
+          OUT="$RUNNER_TEMP/candidate/Madrasty-0.1.2-code3-UNSIGNED-NOT-INSTALLABLE.apk"
+          cp "$APK" "$OUT"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$OUT" > "$RUNNER_TEMP/candidate/manifest.txt"
+          grep -q "package: name='de.madrasty.app' versionCode='3' versionName='0.1.2'" "$RUNNER_TEMP/candidate/manifest.txt"
+          grep -q "targetSdkVersion:'37'" "$RUNNER_TEMP/candidate/manifest.txt"
+          grep -q "sdkVersion:'26'" "$RUNNER_TEMP/candidate/manifest.txt"
+          ! grep -q '^application-debuggable' "$RUNNER_TEMP/candidate/manifest.txt"
+          if "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$OUT" > "$RUNNER_TEMP/candidate/signature-check.txt" 2>&1; then echo "Unexpected signed artifact; refusing"; exit 1; fi
+          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 4 "$OUT" > "$RUNNER_TEMP/candidate/alignment-check.txt"
+          (cd "$RUNNER_TEMP/candidate" && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-merged-madrasty-android-0.1.2-code3-unsigned-not-installable
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
+          retention-days: 7
