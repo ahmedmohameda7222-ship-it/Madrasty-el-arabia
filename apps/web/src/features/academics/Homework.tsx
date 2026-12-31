@@ -24,7 +24,7 @@ import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
 import { AcademicPageItems,AcademicReadError,AcademicScopeValue,guardianAcademicDate,offeringText,useAcademicPage,
   loadAcademicGuardianChildren,useAcademicDraftExit,type AcademicDraftExitGate } from "./shared";
-import {guardianHomeworkGroups} from "./homework-priority";
+import {guardianHomeworkGroups,guardianHomeworkSections} from "./homework-priority";
 import {homeworkDateSuggestion} from "./homework-date-suggestion";
 import {homeworkDueStatus} from "./homework-date-status";
 
@@ -276,11 +276,15 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
           <AcademicPageItems locale={locale} page={page} moreDisabled={!workCurrent} emptyMessage={child
             ?(locale==="ar"?"لا توجد واجبات مسجلة لهذا الطفل حاليًا.":"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen.")
             :(locale==="ar"?"لم يتم تسجيل واجبات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Hausaufgaben eingetragen.")}>{()=>child?
-            <div className="auth-form">{guardianHomeworkGroups(scoped??[]).map(([subjectId,rows])=>{
-              const subject=rows[0]!;
-              return <details className="homework-subject-group" key={subjectId} open={!collapsed.includes(subjectId)} onToggle={event=>{
+            <div className="auth-form">
+              {!!scoped?.length&&<p>{locale==="ar"?"حالة التسليم غير مسجلة. القائمة تعرض الواجبات المحمّلة فقط.":"Abgabestatus nicht erfasst. Angezeigt werden die geladenen Hausaufgaben."}</p>}
+              {guardianHomeworkSections(guardianHomeworkGroups(scoped??[])).map(section=><section className="auth-form" data-homework-phase={section.kind} key={section.kind}>
+              <h3>{section.kind==="unassessed"?(locale==="ar"?"واجبات بدون درجة":"Hausaufgaben ohne Punktzahl"):(locale==="ar"?"سجل الواجبات المقيّمة":"Bewertete Hausaufgaben · Verlauf")}</h3>
+              {section.groups.map(([subjectId,rows])=>{
+              const subject=rows[0]!,groupKey=section.kind+":"+subjectId;
+              return <details className="homework-subject-group" key={groupKey} open={!collapsed.includes(groupKey)} onToggle={event=>{
                 const open=event.currentTarget.open;
-                setCollapsed(old=>open?old.filter(key=>key!==subjectId):old.includes(subjectId)?old:[...old,subjectId]);
+                setCollapsed(old=>open?old.filter(key=>key!==groupKey):old.includes(groupKey)?old:[...old,groupKey]);
               }}>
                 <summary><bdi>{locale==="ar"?subject.subjectNameAr:subject.subjectNameDe}</bdi> · <bdi>{new Intl.NumberFormat(locale).format(rows.length)}</bdi></summary>
                 <ul className="group-list">{rows.map(item=><li key={item.id}>
@@ -292,7 +296,7 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
                   </button>
                 </li>)}</ul>
               </details>;
-            })}</div>:<ul className="group-list">{scoped?.map(item=><li key={item.id}>
+            })}</section>)}</div>:<ul className="group-list">{scoped?.map(item=><li key={item.id}>
               <button className="group-row" id={`homework-row-${item.id}`} type="button" aria-disabled={!workCurrent||undefined}
                 onClick={event=>openWork(item,event.currentTarget,event.detail===0)}>
                 <bdi>{item.title}</bdi><bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi>
@@ -367,6 +371,7 @@ function HomeworkDetails({locale,value,child,saved,refresh,current,gate}:{
     {child?<NativeSurface variant="content">
       {value.joinedOn&&<p>{text.enrolled} · <time dateTime={value.joinedOn}><bdi>{date(value.joinedOn)}</bdi></time></p>}
       {value.addedLater&&<p>{text.addedLater}</p>}
+      <p>{locale==="ar"?"حالة التسليم غير مسجلة.":"Abgabestatus nicht erfasst."}</p>
       <p>{value.score===null?text.pending:<>{text.score} · <bdi>{number.format(value.score)}</bdi></>}</p>
       {value.feedback&&<><h3>{text.feedback}</h3><p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.feedback}</p></>}
       {(actionable.conversation||current&&contactPending)&&<HomeworkConversation key={`${child}:${value.id}`} locale={locale} homework={value.id} onPending={conversationPending}/>}
@@ -467,7 +472,7 @@ function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload,off
     <label>{text.issue}<input {...attrs("issuedOn")} type="date" required value={draft.issuedOn} onChange={event=>{dateEdited.current=true;setDraft({...draft,issuedOn:event.target.value});}}/></label>
     <label>{text.due}<input {...attrs("dueOn")} type="date" required min={draft.issuedOn||undefined} value={draft.dueOn}
       onChange={event=>{dateEdited.current=true;setDraft({...draft,dueOn:event.target.value});}}/></label>
-    {z.iso.date().safeParse(draft.issuedOn).success&&<p data-homework-family-preview><strong>{locale==="ar"?"الظهور للأسرة":"Sichtbarkeit für die Familie"}</strong> · <bdi>{guardianAcademicDate(locale,draft.issuedOn)}</bdi><br/>{locale==="ar"?"بعد الحفظ الناجح يظهر الواجب للأسر المخوّلة ابتداءً من تاريخ التكليف حسب يوم المدرسة، أو من تاريخ انضمام الطالب إذا انضم لاحقًا. لا يضمن هذا إرسال إشعار في وقت محدد.":"Nach erfolgreichem Speichern sehen berechtigte Familien die Aufgabe ab dem Ausgabedatum nach Schulzeit, bei späterem Eintritt ab dem Eintrittsdatum. Ein Benachrichtigungszeitpunkt wird damit nicht zugesichert."}</p>}
+    {z.iso.date().safeParse(draft.issuedOn).success&&<p data-homework-family-preview><strong>{locale==="ar"?"الظهور للأسرة":"Sichtbarkeit für die Familie"}</strong> · <bdi>{guardianAcademicDate(locale,draft.issuedOn)}</bdi><br/>{locale==="ar"?"بعد الحفظ الناجح يظهر الواجب للأسر المخوّلة ابتداءً من تاريخ التكليف حسب يوم المدرسة، أو من تاريخ انضمام الطالب إذا انضم لاحقًا. لا توجد ساعة نشر محددة، ولا يضمن هذا إرسال إشعار في وقت محدد.":"Nach erfolgreichem Speichern sehen berechtigte Familien die Aufgabe ab dem Ausgabedatum nach Schulzeit, bei späterem Eintritt ab dem Eintrittsdatum. Es ist keine genaue Veröffentlichungsuhrzeit festgelegt; ein Benachrichtigungszeitpunkt wird damit nicht zugesichert."}</p>}
     {!baseline&&suggested.issuedOn&&<small>{locale==="ar"?"يمكن تعديل التاريخين المقترحين.":"Die vorgeschlagenen Daten können geändert werden."}</small>}
     <label>{text.reference}<NativeScopeSelect {...attrs("lessonId")} value={draft.lessonId} onChange={event=>{
       const id=event.target.value;if(!id||linksCurrent&&options.some(option=>option.id===id))setDraft({...draft,lessonId:id});

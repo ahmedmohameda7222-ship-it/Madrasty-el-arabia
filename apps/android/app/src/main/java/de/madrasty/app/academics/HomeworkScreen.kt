@@ -346,12 +346,19 @@ private fun HomeworkList(
         }
         // Preserve the approved subject disclosure; prioritize the actual
         // unassessed work by due date without inventing submission statuses.
-        if(child!=null)guardianHomeworkGroups(page.data).forEach{(subjectId,group)->
+        if(child!=null){
+            if(page.data.isNotEmpty())Text(stringResource(R.string.homework_loaded_submission_unknown),style=MaterialTheme.typography.bodyMedium)
+            listOf(false,true).forEach{assessed->
+                val phase=page.data.filter{!it.isNull("score")==assessed}
+                if(phase.isNotEmpty())Text(stringResource(if(assessed)R.string.homework_assessed_history else R.string.homework_unassessed_section),
+                    Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                guardianHomeworkGroups(phase).forEach{(subjectId,group)->
             val subject=group.first().getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
-            val expanded=subjectId !in collapsed
+            val groupKey=(if(assessed)"assessed:" else "unassessed:")+subjectId
+            val expanded=groupKey !in collapsed
             val disclosure=stringResource(if(expanded)R.string.school_section_expanded else R.string.school_section_collapsed)
             val arrow=if(expanded)"⌄" else if(LocalLayoutDirection.current==LayoutDirection.Rtl)"‹" else "›"
-            TextButton(onClick={collapsed=if(expanded)collapsed+subjectId else collapsed-subjectId},
+            TextButton(onClick={collapsed=if(expanded)collapsed+groupKey else collapsed-groupKey},
                 modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).semantics{stateDescription=disclosure;heading()}){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                     Box(Modifier.weight(1f)){Text(isolate(subject)+" · "+NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(group.size))}
@@ -376,6 +383,8 @@ private fun HomeworkList(
                         PolishRow(title=isolate(item.getString("title")),subtitle=listOfNotNull(isolate(date),isolate(score),dueContext).joinToString(" · "),enabled=homeworkCurrent,
                             modifier=homeworkFocus(key,returning,homeworkCurrent,scroll){returning=null},onClick={open(item)})
                     }
+                }
+            }
                 }
             }
         }else if(page.data.isNotEmpty())PolishGroup {
@@ -459,6 +468,7 @@ private fun HomeworkDetails(
         TextButton(onClick={openLesson(child,lesson)}){Text(stringResource(R.string.homework_open_lesson))}
     }
     if(child!=null){
+        Text(stringResource(R.string.homework_submission_unknown),style=MaterialTheme.typography.bodyMedium)
         FamilyHomeworkResult(item,language)
         if(actions.conversation||contactPending&&current)HomeworkConversation(model,id,current=current,onPending={pending->
             contactPending=pending
