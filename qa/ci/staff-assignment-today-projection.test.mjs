@@ -10,3 +10,10 @@ test("staff assignment day projection stays in editor-scoped list and preserves 
  assert.match(read("apps/web/src/features/school/StaffWorkspace.tsx"),/viewStatus==="ready"&&person\.assignmentToday\?\.state==="missing"/);
  assert.match(read("apps/android/app/src/main/java/de/madrasty/app/school/StaffAssignmentsScreen.kt"),/visiblePeople is AsyncState\.Ready&&assignmentToday\?\.optString\("state"\)=="missing"/);
 });
+
+test("unconfigured school keeps assignment day unavailable rather than leaking invalid date or false missing",()=>{
+ const s=read("apps/web/src/server/school/assignments.ts");
+ const list=s.slice(s.indexOf("export function listStaff"),s.indexOf("export function readStaff"));
+ assert.match(list,/case when p\.role <> 'teacher' or app\.school_today\(\) is null then null else jsonb_build_object\(/);
+ assert.doesNotMatch(list,/coalesce\(app\.school_today\(\),\s*current_date\)/);
+});

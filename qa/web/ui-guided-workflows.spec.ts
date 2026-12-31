@@ -1,4 +1,6 @@
 import {fixtureApi} from "../support/api";
+import {adminOperationalCapabilities} from "../../packages/contracts/src/capabilities";
+import {staffSchema} from "../../packages/contracts/src/school/assignments";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 import { expect, test } from "@playwright/test";
@@ -77,32 +79,55 @@ test("a finance-only administrator has no pupil navigation or school-wide pupil 
   }
 });
 
-test("an invitation-only administrator can provision teachers without school administration access",async({page,context})=>{
+test("an operational non-Hauptadmin can provision teachers before school setup without root access",async({page,context})=>{
   const school=schoolFixtures();
   try{
     await school.seed();
     const token=await school.bearer("office","admin");
+    // Active Admin membership has fixed operational parity; a legacy
+    // invitation-only Admin cannot be synthesized under the current ACL.
+    const capabilities=(await fixtureApi(school,"/auth/capabilities",{token,persona:"admin"})).payload.data;
+    expect([...capabilities].sort()).toEqual([...adminOperationalCapabilities].sort());
+    await fixtureApi(school,"/staff/admin-candidates",{token,persona:"admin",status:403});
+    const settings=(await fixtureApi(school,"/school/settings",{token,persona:"admin"})).payload.data;
+    const directory=staffSchema.array().parse((await fixtureApi(school,"/school/staff?limit=100",{token,persona:"admin"})).payload.data);
+    const teachers=directory.filter(person=>person.role==="teacher");
+    expect(teachers.length).toBeGreaterThan(0);
+    // In the dedicated fresh lane school_today() is null. The optional
+    // status must be unknown, never a fabricated missing assignment.
+    if(settings===null){expect(teachers.every(person=>person.assignmentToday===null)).toBe(true);console.log("W15 actual unconfigured school: signed staff projection unavailable, never missing");}
+    else expect(teachers.every(person=>!!person.assignmentToday?.asOf)).toBe(true);
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"},
       {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"b".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"}]);
-    const privateReads:string[]=[];const provisionWrites:string[]=[];
-    page.on("request",r=>{const path=new URL(r.url()).pathname;if(r.method()==="GET"&&/^\/api\/v1\/school\/(?:staff(?:\/|$)|years(?:\/|$)|classes(?:\/|$)|timetable(?:\/|$))/.test(path))privateReads.push(path);if(r.method()==="POST"&&path==="/api/v1/staff/provision")provisionWrites.push(path);});
+    const provisionWrites:string[]=[];
+    page.on("request",r=>{if(r.method()==="POST"&&new URL(r.url()).pathname==="/api/v1/staff/provision")provisionWrites.push(r.url());});
     await page.goto("/de/school/more/assignments");
-    await expect(page.getByRole("heading",{name:"Lehrkraft hinzufügen"}).first()).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Lehrkräfte und Verwaltung",exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Admin hinzufügen",exact:true})).toHaveCount(0);
+    await page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true}).click();
+    await expect(page.getByRole("heading",{name:"Lehrkraft hinzufügen",exact:true})).toBeVisible();
     await expect(page.getByRole("textbox",{name:"E-Mail-Adresse"})).toBeVisible();
-    await expect(page.getByRole("button",{name:"Admin hinzufügen"})).toHaveCount(0);
-    await expect(page.getByRole("button",{name:"Klasseneinsätze"})).toHaveCount(0);
-    const name="QA Invite-only "+school.run,email=school.run+".invite-only@madrasty.invalid";
+    const name="QA Operational "+school.run,email=school.run+".operational@madrasty.invalid";
     await page.locator('input[name="displayName"]').fill(name);await page.locator('input[name="email"]').fill(email);
-    await page.locator('input[name="password"]').fill("QA-invite-only-permanent-2026");await page.locator('input[name="confirmPassword"]').fill("QA-invite-only-permanent-2026");
+    await page.locator('input[name="password"]').fill("QA-operational-permanent-2026");await page.locator('input[name="confirmPassword"]').fill("QA-operational-permanent-2026");
     const response=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/staff/provision"&&r.request().method()==="POST");
     await page.getByRole("button",{name:"Konto erstellen"}).click();expect((await response).status()).toBe(201);
-    const admin=await school.bearer("admin","admin");
-    const actual=(await fixtureApi(school,"/school/staff?query="+encodeURIComponent(name),{token:admin,persona:"admin"})).payload.data.filter((person:{displayName:string;role:string})=>person.displayName===name&&person.role==="teacher");
-    expect(actual).toHaveLength(1);expect(actual[0].id).toBeTruthy();expect(actual[0].accountId).toBeTruthy();
-    const receipt=page.locator(`[data-staff-provision-receipt="${actual[0].id}"]`);await expect(receipt).toContainText(name);
-    await expect(receipt).toContainText("Es wurde keine Einladung gesendet. Diese Rolle darf Zuordnungen nicht verwalten.");
-    await expect(receipt.getByRole("link")).toHaveCount(0);expect(privateReads).toEqual([]);expect(provisionWrites).toHaveLength(1);
-    await fixtureApi(school,`/school/staff/${actual[0].id}`,{token,persona:"admin",status:403});
+    const actual=staffSchema.array().parse((await fixtureApi(school,"/school/staff?query="+encodeURIComponent(name),{token,persona:"admin"})).payload.data).filter(person=>person.displayName===name&&person.role==="teacher");
+    expect(actual).toHaveLength(1);expect(actual[0].accountId).toBeTruthy();
+    if(settings===null)expect(actual[0].assignmentToday).toBeNull();
+    const receipt=page.locator(`[data-staff-provision-receipt="${actual[0].id}"]`);
+    await expect(receipt.getByRole("heading",{name,exact:true})).toBeVisible();
+    await expect(receipt).toContainText("Es wurde keine Einladung gesendet.");
+    const follow=receipt.getByRole("link",{name:"Klassen und Zuordnungen öffnen",exact:true});
+    await expect(follow).toHaveAttribute("href",`/de/school/more/assignments?advanced=1&staff=${actual[0].id}`);
+    await expect(receipt.getByRole("link",{name:"Wochenplan öffnen",exact:true})).toHaveAttribute("href","/de/school/more/timetable");
+    expect(provisionWrites).toHaveLength(1);
+    const read=staffSchema.parse((await fixtureApi(school,`/school/staff/${actual[0].id}`,{token,persona:"admin"})).payload.data);
+    expect(read.accountId).toBe(actual[0].accountId);
+    await fixtureApi(school,"/staff/admin-candidates",{token,persona:"admin",status:403});
+    await follow.click();
+    await expect(page.locator(`[data-staff-assignment-context="${actual[0].id}"]`)).toContainText(name);
+    expect(provisionWrites).toHaveLength(1);
   }finally{await school.close();}
 });
 
