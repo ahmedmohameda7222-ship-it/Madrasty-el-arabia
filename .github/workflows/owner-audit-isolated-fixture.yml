@@ -21,14 +21,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'd63daba492ac40d30a63251b576efdbdbbaa8038'
+          ref: '66141c4b32bf2fcd87f123c4019ef86a55b807dc'
           persist-credentials: false
       - name: Require immutable candidate and fresh hosted loopback target
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "d63daba492ac40d30a63251b576efdbdbbaa8038"
-          test "$(git rev-parse HEAD^{tree})" = "72127418bb0928947a996c9d2c08f01a12e8c584"
+          test "$(git rev-parse HEAD)" = "66141c4b32bf2fcd87f123c4019ef86a55b807dc"
+          test "$(git rev-parse HEAD^{tree})" = "298f19cd59d204b44bdaf1b05834ef5a9548ec2e"
           test "$RUNNER_ENVIRONMENT" = "github-hosted"
           test ! -f qa/.env.local
           test ! -e "$RUNNER_TEMP/MadrastyBuild/qa-supabase"
@@ -66,7 +66,7 @@ jobs:
             if(process.env.QA_OWNER_BROWSER&&process.env.QA_OWNER_GROUP){
               const browser=process.env.QA_OWNER_BROWSER,group=process.env.QA_OWNER_GROUP;
               assert.ok(["chromium","webkit"].includes(browser));
-              const groups={"teacher-provision":["ui-guided-workflows.spec.ts","--grep","an invitation-only administrator can provision|the team workspace uses a dark compact directory"]};
+              const groups={"teacher-provision":["ui-guided-workflows.spec.ts","--grep","an operational non-Hauptadmin can provision|the team workspace uses a dark compact directory"]};
               assert.ok(Object.prototype.hasOwnProperty.call(groups,group));
               const adapter=browser==="webkit"?"ios":"android";
               const child={...env,QA_V3_MIC_PERMISSION_ADAPTER:adapter,QA_V3_EDITOR_WEB_PROFILE:adapter,PLAYWRIGHT_JSON_OUTPUT_NAME:join(process.env.RUNNER_TEMP,"owner-audit","result.json")};
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: owner-audit-cp54-${{ matrix.browser }}-${{ matrix.group }}
+          name: owner-audit-cp55-${{ matrix.browser }}-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/owner-audit
             qa-artifacts/ui-after
