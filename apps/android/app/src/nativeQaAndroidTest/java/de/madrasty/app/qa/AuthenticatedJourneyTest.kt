@@ -7622,6 +7622,39 @@ class AuthenticatedJourneyTest {
             assertEquals("teacher",created.getString("role"))
             assertEquals(staffEmail,created.getString("workEmail"))
             assertFalse(created.isNull("accountId"))
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("staff-provision-confirmed-name").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("staff-provision-confirmed-name").performScrollTo().assertTextContains(staffName,substring=true)
+            fun followButton(label:String){
+                val target=hasText(label,substring=true) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button) and isEnabled()
+                compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+                compose.onNode(target).performScrollTo().assertIsEnabled().performClick()
+            }
+            fun chooseRow(label:String){
+                val target=hasText(label,substring=true) and hasClickAction() and isEnabled() and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton)
+                compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+                compose.onNode(target).assertIsEnabled().performClick()
+            }
+            val yearRows=array(request("/school/years"))
+            val activeYear=(0 until yearRows.length()).map(yearRows::getJSONObject).single{it.getString("state")=="active"}
+            val yearId=activeYear.getString("id")
+            val candidates=array(request("/school/classes?yearId="+yearId+"&limit=100"))
+            val authorizedPrior=(0 until teaching.length()).map{teaching.getJSONObject(it).getString("classId")}.toSet()
+            val target=(0 until candidates.length()).map(candidates::getJSONObject).first{it.getString("id") in authorizedPrior}
+            val assignmentPath="/school/classes/"+target.getString("id")+"/assignments"
+            val beforeFollow=array(request(assignmentPath)).toString()
+            followButton("Lehrkräfte und Verwaltung")
+            followButton("Schuljahr auswählen")
+            chooseRow(activeYear.getString("startsOn")+" – "+activeYear.getString("endsExclusive"))
+            followButton("Klasse auswählen")
+            chooseRow(target.getString("code"))
+            followButton("Einsatz hinzufügen")
+            // The exact newly created teacher is the preselected action label,
+            // not a same-name or first-list-row fallback. Opening does not write.
+            val preferred=hasText(staffName,substring=true) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+            compose.waitUntil(30_000){compose.onAllNodes(preferred).fetchSemanticsNodes().size==1}
+            compose.onNode(preferred).performScrollTo().assertIsEnabled()
+            assertEquals(beforeFollow,array(request(assignmentPath)).toString())
+            assertEquals(1,array(request("/school/staff?limit=20&query="+android.net.Uri.encode(staffName))).length())
             click("Zurück")
             waitForText("Rechnungen")
             openAccountMenu()
