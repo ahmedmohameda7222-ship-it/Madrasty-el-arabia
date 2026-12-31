@@ -14,11 +14,11 @@ import {browserOptionsFor} from "../support/editor-platform";
 const copy={
   de:{reason:"Grund der Abwesenheit",note:"Zusätzliche Anmerkungen (optional)",draft:"Entschuldigung nicht gesendet",submit:"Entschuldigung an die Schule senden",
     offline:"Sie sind offline. Die Entschuldigung wurde nicht an die Schule gesendet. Versuchen Sie es erneut, sobald die Verbindung besteht.",
-    saved:"Der Entwurf wurde auf dem Gerät gespeichert.",unsent:"Ungesendete Änderungen",back:"Zurück",
+    saved:"Der Entwurf ist auf diesem Gerät gespeichert.",unsent:"Auf diesem Gerät gespeichert und nicht an die Schule gesendet.",back:"Zurück",offlineHeading:"Entschuldigungsentwürfe",draftHeading:"Entwurf der Entschuldigung",connectionRetry:"Verbindung erneut versuchen",teacherHeading:"Anwesenheitsentwürfe auf dem Gerät",
     receipt:"Entschuldigung eingegangen",history:"Entschuldigt abwesend"},
   ar:{reason:"سبب الغياب",note:"ملاحظات إضافية (اختياري)",draft:"عذر غير مُرسل",submit:"إرسال العذر للمدرسة",
     offline:"أنت غير متصل بالإنترنت. لم يُرسل العذر إلى المدرسة؛ يمكنك إعادة المحاولة عند عودة الاتصال.",
-    saved:"المسودة محفوظة على الجهاز.",unsent:"تعديلات غير مُرسلة",back:"رجوع",
+    saved:"المسودة محفوظة على هذا الجهاز.",unsent:"محفوظ على هذا الجهاز ولم يُرسل إلى المدرسة.",back:"رجوع",offlineHeading:"مسودات أعذار الغياب",draftHeading:"مسودة عذر غياب",connectionRetry:"إعادة محاولة الاتصال",teacherHeading:"مسودات الحضور على الجهاز",
     receipt:"تم استلام العذر",history:"غائب بعذر"}
 } as const;
 
@@ -102,9 +102,13 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
       const response=await page.goto(onlineRoute(ids.ahmed),{waitUntil:"load"});
       expect(response?.fromServiceWorker(),"offline navigation really served installed worker").toBe(true);
       await expect(page.locator("html")).toHaveAttribute("lang",locale);
+      await expect(page.getByRole("heading",{name:text.offlineHeading,exact:true})).toBeVisible();
+      await expect(page.getByRole("heading",{name:text.teacherHeading,exact:true})).toHaveCount(0);
+      await expect(page.getByRole("button",{name:text.connectionRetry,exact:true})).toBeVisible();
       const select=async(name:string)=>{
         await page.locator(".offline-list-action").filter({hasText:name}).click();
         await expect(page.getByRole("heading",{name,exact:true})).toBeVisible();
+        await expect(page.getByRole("heading",{name:text.draftHeading,exact:true})).toBeVisible();
         await expect(page.getByText(text.unsent,{exact:true})).toBeVisible();
       };
       await select(initial.child.displayName);

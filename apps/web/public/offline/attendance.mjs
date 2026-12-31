@@ -15,6 +15,13 @@ const copy={
     reconnect:"Verbundene Ansicht öffnen",closed:"Für diesen Tag kann keine Entschuldigung gesendet werden.",locked:"Status gesperrt",readonly:"Die Liste kann nur gelesen werden.",arrival:"Ankunft bestätigt.",
     marks:{"":"Ohne Eintrag",present:"Anwesend",late:"Verspätet",absent_unexcused:"Unentschuldigt abwesend",absent_excused:"Entschuldigt abwesend"}},
 };
+// The shared offline document has no verified persona until the encrypted
+// scope resolves. Only a verified guardian scope gets excuse-specific copy.
+const neutral={ar:{title:"مسودات محفوظة على الجهاز",offline:"بيانات محلية للاستخدام بدون اتصال."},de:{title:"Entwürfe auf dem Gerät",offline:"Lokale Daten für die Nutzung ohne Verbindung."}};
+const excuseCopy={
+  ar:{title:"مسودات أعذار الغياب",detail:"مسودة عذر غياب",offline:"مسودات محفوظة على هذا الجهاز. لم يُؤكَّد استلام المدرسة لها هنا.",empty:"لا توجد مسودات أعذار محفوظة متاحة على هذا الجهاز.",retry:"إعادة محاولة الاتصال",kept:"المسودة محفوظة على هذا الجهاز.",unsent:"محفوظ على هذا الجهاز ولم يُرسل إلى المدرسة.",unconfirmed:"محفوظ على هذا الجهاز. لم يُؤكَّد استلام المدرسة للعذر.",warning:"إزالة مسودات الأعذار المحفوظة من هذا الجهاز؟"},
+  de:{title:"Entschuldigungsentwürfe",detail:"Entwurf der Entschuldigung",offline:"Auf diesem Gerät gespeicherte Entwürfe. Der Empfang durch die Schule ist hier nicht bestätigt.",empty:"Keine gespeicherten Entschuldigungsentwürfe auf diesem Gerät verfügbar.",retry:"Verbindung erneut versuchen",kept:"Der Entwurf ist auf diesem Gerät gespeichert.",unsent:"Auf diesem Gerät gespeichert und nicht an die Schule gesendet.",unconfirmed:"Auf diesem Gerät gespeichert. Der Empfang durch die Schule ist nicht bestätigt.",warning:"Gespeicherte Entschuldigungsentwürfe von diesem Gerät entfernen?"},
+};
 const ua=navigator.userAgent;
 document.documentElement.dataset.platform=/Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)?"ios":"web";
 const container=document.getElementById("attendance-offline");
@@ -61,7 +68,7 @@ function actionBusy(control,busy,announce=true){
 // Keep navigation controls attached while authorization/drafts refresh asynchronously.
 // Replacing a pressed button during pageshow/visibilitychange can consume the click.
 let renderedLocale=offlineLocale(document.cookie,location.pathname);
-const initialCopy=copy[renderedLocale];
+const initialCopy={...copy[renderedLocale],...neutral[renderedLocale]};
 const title=node("h1",initialCopy.title),description=node("p",initialCopy.offline),retryControl=button(initialCopy.retry,reconnect,true);
 const homeControl=button(initialCopy.home,()=>leave(()=>location.replace(offlineHome(renderedLocale)),homeControl),true);
 title.tabIndex=-1;
@@ -219,7 +226,7 @@ async function render(){
   const scope=found;
   if(recordFocus&&(!scope||recordFocus.partition!==scope.partition||recordFocus.epoch!==scope.epoch))recordFocus=null;
   const locale=offlineLocale(document.cookie,location.pathname,scope?.locale);
-  const text=copy[locale];
+  const text={...copy[locale],...(!scope?neutral[locale]:scope.persona==="guardian"?excuseCopy[locale]:{})};
   document.documentElement.lang=locale;
   document.documentElement.dir=locale==="ar"?"rtl":"ltr";
   const header=document.querySelector("header strong");
@@ -244,6 +251,7 @@ async function render(){
     if(version!==generation||leaving)return;
     if(!record){if(recordFocus?.slot===slot)recordFocus.detail=false;selected=null;void render();return;}
     armExpiration(scope,record);
+    if(scope.persona==="guardian"&&record.kind==="excuse")title.textContent=excuseCopy[locale].detail;
     const panel=node("section");panel.className="offline-record-panel";
     const recordHeading=node("h2");recordHeading.tabIndex=-1;recordHeading.append(isolated(recordTitle(record,locale)));
     panel.append(button(text.back,()=>selectRecord(slot,scope,false)),recordHeading,isolated(record.schoolDate,"ltr"));
@@ -306,7 +314,7 @@ async function render(){
       const noteGroup=node("label",text.note),noteInput=node("textarea");
       noteInput.maxLength=500;noteInput.value=record.note??"";
       noteInput.addEventListener("input",()=>{record.note=noteInput.value;save(scope,slot,record,status,text);});
-      noteGroup.append(noteInput);panel.append(group,noteGroup,node("p",text.unsent));
+      noteGroup.append(noteInput);panel.append(group,noteGroup,node("p",scope.persona==="guardian"&&record.inFlight?excuseCopy[locale].unconfirmed:text.unsent));
     }else panel.append(node("p",text.closed));
     const reconnect=node("a",text.reconnect);
     reconnect.href=pathFor(scope,slot);
