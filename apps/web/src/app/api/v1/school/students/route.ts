@@ -1,5 +1,5 @@
 import { familyQuerySchema } from "@madrasty/contracts";
-import { ApiError, api, data, readJson } from "@/server/http";
+import { ApiError, api, data } from "@/server/http";
 import { requireActor } from "@/server/identity/actor";
 import { listStudents } from "@/server/school/families";
 

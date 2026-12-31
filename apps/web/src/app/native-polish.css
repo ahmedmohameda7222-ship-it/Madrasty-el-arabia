@@ -1,16 +1,6 @@
-.mobile-role-greeting h1 {
-  font-size: 2rem;
-  line-height: 1.24;
-}
-
-.mobile-role-greeting p,
 .guardian-child-identity p {
   color: var(--muted);
   overflow-wrap: anywhere;
-}
-
-.mobile-role-greeting p {
-  margin-block-start: 4px;
 }
 
 .guardian-child-identity {
@@ -180,41 +170,11 @@
     outline-offset: 2px;
   }
 
-  .school-shell[data-persona="guardian"] .guardian-learning-form :is(select, input[type="date"], textarea) {
-    min-block-size: 48px;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    padding: 8px 12px;
-    border: 1px solid var(--control-outline);
-    border-radius: 14px;
-    background: var(--inset);
-    color: var(--ink);
-    font-size: max(16px, 1rem);
-  }
-
-  .school-shell[data-persona="guardian"] .guardian-learning-form textarea {
-    inline-size: 100%;
-    min-block-size: 98px;
-    resize: vertical;
-  }
-
-  .school-shell[data-persona="guardian"] .guardian-learning-form .primary-button {
-    border-radius: 24px;
-  }
-
   .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .auth-form:has(> .academic-course-scope) {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .school-shell:is([data-persona="guardian"], [data-persona="teacher"]) .auth-form > .academic-course-scope {
-    padding: 0;
-  }
-
-  .school-shell[data-persona="guardian"] .guardian-learning-form:has(> .assessment-child-scope) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .school-shell[data-persona="guardian"] .guardian-learning-form > .assessment-child-scope {
     padding: 0;
   }
 
@@ -624,8 +584,6 @@
 }
 
 /* Direct child entry rows, without a modal picker. */
-.guardian-child-directory { margin: 0 0 16px; }
-.guardian-child-directory .guardian-child-choice { width: 100%; text-align: start; min-block-size: 56px; }
 .guardian-child-choice > span { display: grid; min-inline-size: 0; gap: 4px; overflow-wrap: anywhere; }
 .guardian-child-choice[aria-pressed="true"] { background: var(--inset); font-weight: 600; }
 .guardian-home-scope > button[aria-pressed="true"] { font-weight: 700; }
@@ -745,21 +703,15 @@
 /* Direct reference report/homework grouping, retaining actual API fields. */
 .reference-report-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;min-width:0;overflow-wrap:anywhere}
 .reference-report-panel>*{min-inline-size:0;max-inline-size:100%}
-.reference-report-filters,.reference-report-group{background:var(--card);border-radius:13px;margin:0 0 13px;overflow:hidden}
+.reference-report-group{background:var(--card);border-radius:13px;margin:0 0 13px;overflow:hidden}
 .reference-report-group dl{margin:0}
 .reference-report-row{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:11px 14px;position:relative;text-align:start;border:0;background:transparent;color:var(--ink);font:inherit;box-sizing:border-box}
-.reference-report-row+.reference-report-row:before,.reference-report-subject-group+.reference-report-subject-group:before{content:'';position:absolute;top:0;inset-inline-start:14px;inset-inline-end:0;height:.5px;background:var(--rule)}
-.reference-report-subject-group{position:relative}
+.reference-report-row+.reference-report-row:before{content:'';position:absolute;top:0;inset-inline-start:14px;inset-inline-end:0;height:.5px;background:var(--rule)}
 .reference-report-row>:is(dt,span,strong){flex:1;min-width:0;overflow-wrap:anywhere;font-size:16px;line-height:1.3}
 .reference-report-row>:is(dd,bdi,select){margin:0;color:var(--muted);font-size:15px;text-align:end;max-width:48%;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .reference-report-row>svg{width:21px;height:21px;flex:none;color:var(--primary)}
 .reference-report-row>svg:last-child{width:14px;color:var(--muted)}
 .reference-report-heading{font-size:1.375rem;font-weight:600;line-height:calc(28 / 22);letter-spacing:0;margin:10px 4px 0}
-.reference-report-context{font-size:14px;color:var(--muted)}
-.reference-report-subject{border-radius:13px;background:var(--card);justify-content:space-between}
-.reference-report-sheet{position:fixed;inset:auto 0 0;inline-size:100%;max-inline-size:100%;max-block-size:78dvh;margin:0;border:0;border-radius:23px 23px 0 0;padding:16px 16px calc(28px + env(safe-area-inset-bottom));background:var(--canvas);color:var(--ink);overflow:auto;overscroll-behavior:contain}
-.reference-report-sheet::backdrop{background:#0004}
-.reference-report-sheet input{width:100%;min-height:44px;border:0;background:var(--card);padding:10px 12px;border-radius:10px;color:var(--ink)}
 .guardian-academic-list .homework-overview-focus{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .guardian-academic-list .homework-subject-filter{display:flex;align-items:center;gap:8px;min-inline-size:0}
 .guardian-academic-list .homework-subject-filter select{min-inline-size:0;flex:1}
@@ -913,8 +865,6 @@
 .chat-voice-time{font-size:12px;white-space:nowrap}
 
 /* Narrow populated reference screens: label must not break into letters. */
-.reference-report-filters .reference-report-row>span{flex:0 0 auto;white-space:nowrap;overflow-wrap:normal}
-.reference-report-filters .reference-report-row>bdi{flex:1 1 0;max-width:none;overflow-wrap:normal;line-height:1.35}
 .reference-curriculum{display:grid;gap:14px;min-width:0}
 .reference-curriculum h2{margin:0 4px 8px;font-size:1.375rem;font-weight:600;line-height:calc(28 / 22);letter-spacing:0}
 .reference-curriculum-group{background:var(--card);border-radius:13px;overflow:hidden}

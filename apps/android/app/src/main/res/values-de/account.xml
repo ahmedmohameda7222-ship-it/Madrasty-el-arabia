@@ -15,7 +15,4 @@
     <string name="directory_query">Name oder Funktion</string>
     <string name="directory_all">Alle</string>
     <string name="directory_empty">Keine passenden Kontakte.</string>
-    <string name="directory_mail">Dienstliche E-Mail senden</string>
-    <string name="directory_call">Diensttelefon anrufen</string>
-    <string name="directory_external_unavailable">Auf diesem Gerät ist keine passende App verfügbar.</string>
 </resources>

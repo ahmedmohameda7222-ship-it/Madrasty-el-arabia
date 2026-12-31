@@ -1352,7 +1352,7 @@ def native_assignment_scope_checks():
 
 def native_assignment_task_checks():
     a=(ROOT/'apps/android/app/src/main/java/de/madrasty/app/school/StaffAssignmentsScreen.kt').read_text()
-    p=a.split('private fun ClassAssignments',1)[1].split('fun TeachingSummary',1)[0]
+    p=a.split('private fun ClassAssignments',1)[1].split('private fun AssignmentDetails',1)[0]
     return {
       'actual native dated and lifecycle tasks hold one scope-bound editor, route dirty exit through the existing root and block navigation while a write is pending': all(x in a for x in ['assignmentResetVersion','onAssignmentDirty={profileDirty=it}','onAssignmentPending={profilePending=it}']) and all(x in p for x in ['activeEditor','requestScopeExit(opener)','assignmentPending','onPendingChange=task.pending','requestEditorExit']),
       'all original native assignment mutations retain exact protected revision contracts and fresh candidate validation without retried writes': all(x in p for x in ['JSONObject().put("revision",revision).put("untilExclusive",until)','JSONObject().put("revision",revision).put("revoke",true)','JSONObject().put("revision",revision).put("replacement",body)','body.put("revision",revision)','people.any{it.optString("id")==staff}','subjects.any{it.optString("id")==subject}','error.code=="stale_revision"','task.refresh']),

@@ -4,7 +4,7 @@ import {z} from "zod";
 import {withDeliveryWorker,withInviteWorker} from "@/server/db/scoped";
 import {allowAuthMail} from "@/server/identity/authMail";
 import {prepareInvitationMail,type InvitationDispatchStore} from "@/server/identity/inviteDispatch";
-import {emailProviderConfigured,sendEmail,verifyEmailEvent,type MailEnvelope} from "./providers/email";
+import {emailProviderConfigured,sendEmail,verifyEmailEvent} from "./providers/email";
 import {fcmConfigured,sendAndroidPush} from "./providers/fcm";
 import {sendWebPush,webPushConfigured} from "./providers/webPush";
 import type {TransportResult} from "./providers/result";

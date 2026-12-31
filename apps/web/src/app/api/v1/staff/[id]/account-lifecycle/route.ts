@@ -2,7 +2,6 @@ import { staffLifecycleInput } from "@madrasty/contracts";
 import { z } from "zod";
 import { ApiError, api, data, readJson } from "@/server/http";
 import { requireActor } from "@/server/identity/actor";
-import { requestCredential } from "@/server/identity/session";
 import { changeStaffAccount } from "@/server/identity/staffLifecycle";
 
 export const POST = api(async (request, ctx, route: { params: Promise<{ id: string }> }) => {

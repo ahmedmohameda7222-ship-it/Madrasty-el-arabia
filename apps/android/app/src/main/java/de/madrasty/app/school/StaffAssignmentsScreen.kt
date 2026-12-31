@@ -1397,24 +1397,6 @@ private fun DatedAssignmentForm(
 }
 
 @Composable
-fun TeachingSummary(model: IdentityViewModel, classId: String? = null) {
-    val de = LocalConfiguration.current.locales[0].language == "de"
-    var attempt by remember { mutableStateOf(0) }
-    var state by remember { mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading()) }
-    LaunchedEffect(attempt,classId) {
-        state = AsyncState.InitialLoading()
-        state = assignmentLoad({ attempt++ }) {
-            model.records("/me/teaching").filter { classId == null || it.getString("classId") == classId }
-        }
-    }
-    Text(stringResource(R.string.teaching_overview), style = MaterialTheme.typography.titleLarge)
-    AsyncSurface(state) { rows ->
-        if (rows.isEmpty()) Text(stringResource(R.string.no_teaching_assignments))
-        rows.forEach { AssignmentDetails(it,de) }
-    }
-}
-
-@Composable
 private fun AssignmentDetails(row: JSONObject, de: Boolean) {
     val subject = row.present(if (de) "subjectNameDe" else "subjectNameAr")
     val className = row.getString(if (de) "classNameDe" else "classNameAr")
