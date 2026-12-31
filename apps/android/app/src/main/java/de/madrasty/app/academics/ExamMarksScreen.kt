@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.school.studentReference
 import android.net.Uri
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
@@ -216,7 +217,7 @@ internal fun ExamMarksScreen(model:IdentityViewModel,exam:JSONObject,language:St
                 }
                 PolishGroup{
                     Column(Modifier.testTag("exam-mark-row-$student").padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        Text(isolate(row.getString("studentName"))+" · "+isolate(row.getString("studentNumber")),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                        Text(isolate(row.getString("studentName"))+" · "+isolate(row.studentReference()),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
                         Text(stringResource(if(published)R.string.exam_result else R.string.exam_result_pending))
                         Text(examPoints(language,if(published)examValue(row,"publishedScore") else score,examValue(row,"publishedMaxScore")?:maximum))
                         row.string("feedback")?.let{Text(isolate(it))}

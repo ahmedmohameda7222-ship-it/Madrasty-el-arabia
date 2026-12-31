@@ -443,7 +443,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
       const status=local?local.status:row.status;
       // Conflicting records must stay visible even when filtering.
       if(openRosterDetails.has(row.id)||(local&&local.revision!==row.revision)||issues.some(issue=>issue.rowId===row.id))return true;
-      const matches=!search||[row.displayName,row.studentNumber].some(part=>part.toLocaleLowerCase(locale).includes(search));
+      const matches=!search||[row.displayName,row.studentNumber,row.officialNumber??""].some(part=>part.toLocaleLowerCase(locale).includes(search));
       return matches&&(rosterFilter==="all"||(rosterFilter==="unmarked"?status===null:status==="absent_excused"||status==="absent_unexcused"));
     });
     const bulk=value.rows.filter((row)=>row.status===null&&!drafts[row.id]&&!row.confirmedArrivalAt);
@@ -493,7 +493,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
             const race=issues.find((entry)=>entry.rowId===row.id);
             const conflict=(local&&local.revision!==row.revision)||Boolean(race);
             return <li key={row.id} className={`timetable-day ${styles.responsiveRow}`}>
-              <div className={styles.rowIdentity} data-attendance-row-identity><strong><bdi>{row.displayName}</bdi></strong> <small><bdi dir="ltr">{row.studentNumber}</bdi></small></div>
+              <div className={styles.rowIdentity} data-attendance-row-identity><strong><bdi>{row.displayName}</bdi></strong> <small><bdi dir="ltr">{row.officialNumber??row.studentNumber}</bdi></small></div>
               <div className={styles.rowMark} data-attendance-row-mark>{editable&&!row.locked&&!row.confirmedArrivalAt?<label>
                 <span className="screen-reader-only">{row.displayName}</span>
                 <NativeScopeSelect disabled={pending||!privateDraft.ready} value={(local?local.status:row.status)??""} onChange={(event)=>{

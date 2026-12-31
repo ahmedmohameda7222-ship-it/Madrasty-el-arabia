@@ -19,7 +19,7 @@ export const placeStudentsInput = z.object({
   studentIds: z.array(z.uuid()).min(1).max(100).refine((ids) => ids.length === new Set(ids).size),
   from: schoolDateSchema, revision: revisionSchema,
 });
-export const rosterRowSchema = studentSchema.pick({ displayName: true, studentNumber: true }).extend({
+export const rosterRowSchema = studentSchema.pick({ displayName: true, studentNumber: true, officialNumber:true }).extend({
   enrollment: enrollmentSchema,
 });
 export const enrollmentMoveInput = z.object({

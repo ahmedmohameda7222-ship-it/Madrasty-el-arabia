@@ -113,9 +113,10 @@ export function readRoster(ctx: ActorContext, id: string, date: string, limit: n
     const schoolClass = await classRecord(tx, id);
     const [status] = await tx<{ teaching: boolean }[]>`select app.is_teaching_day(${id}, ${date}::date) as teaching`;
     const records = await tx`
-      select s.display_name as "displayName", s.student_number as "studentNumber", p.enrollment
+      select s.display_name as "displayName", s.student_number as "studentNumber", m.official_number as "officialNumber", p.enrollment
       from app.roster_on(${id}, ${date}::date) r
       join app.student s on s.id = r.student_id
+      left join app.student_metadata m on m.student_id=s.id
       join lateral (
         select row_to_json(d) as enrollment from (
           select ${enrollmentFields(tx)} from app.enrollment e where e.id = r.enrollment_id

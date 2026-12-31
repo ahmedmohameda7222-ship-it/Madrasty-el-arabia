@@ -18,8 +18,8 @@ async function reportAccess(tx:Transaction,actor:ActorContext,child?:string){
 export function searchReportStudents(actor:ActorContext,input:z.infer<typeof reportStudentSearch>){
   return withActor(actor,async(tx)=>{
     await reportAccess(tx,actor);
-    const rows=reportPupil.array().parse(await tx`select student_id as id,student_name as "displayName",student_number as "studentNumber"
-      from app.report_pupils(null,${input.classId??null}::uuid,${input.from}::date,${input.to}::date,${input.query||null}::text)
+    const rows=reportPupil.array().parse(await tx`select student_id as id,student_name as "displayName",student_number as "studentNumber",official_number as "officialNumber"
+      from app.report_pupils_with_reference(null,${input.classId??null}::uuid,${input.from}::date,${input.to}::date,${input.query||null}::text)
       where (${input.cursor??null}::uuid is null or student_id>${input.cursor??null}::uuid)
       order by student_id limit ${input.limit+1}`);
     return {items:rows.slice(0,input.limit),nextCursor:rows.length>input.limit?rows[input.limit-1].id:undefined};
@@ -73,7 +73,7 @@ export function readAcademicReport(actor:ActorContext,pupil:string,requested:z.i
       input=year;
     }else input=requested;
     const [report]=await tx`
-      select jsonb_build_object('id',child.student_id,'displayName',child.student_name,'studentNumber',child.student_number) as student,
+      select jsonb_build_object('id',child.student_id,'displayName',child.student_name,'studentNumber',child.student_number,'officialNumber',child.official_number) as student,
         coalesce((select jsonb_agg(jsonb_build_object(
           'enrollmentId',e.enrollment_id,'classId',e.class_id,'classCode',e.class_code,'classNameAr',e.class_name_ar,'classNameDe',e.class_name_de,
           'yearId',e.year_id,'yearStart',e.year_start,'yearEnd',e.year_end,'enrolledFrom',e.enrolled_from,'enrolledUntil',e.enrolled_until
@@ -89,7 +89,7 @@ export function readAcademicReport(actor:ActorContext,pupil:string,requested:z.i
           'included',r.included,'inclusionReason',r.inclusion_reason,'visibility',r.visibility
         ) order by r.school_date desc,r.source_kind,r.source_id)
           from app.academic_report_sources(child.student_id,${input.from}::date,${input.to}::date,${input.subjectId??null}::uuid) r where (${yearId}::uuid is null or r.year_id=${yearId}::uuid)),'[]'::jsonb) as sources
-      from app.report_pupils(${pupil},null,${input.from}::date,${input.to}::date,null) child`;
+      from app.report_pupils_with_reference(${pupil},null,${input.from}::date,${input.to}::date,null) child`;
     if(!report)throw new ApiError("not_found");
     const subjects=reportSubject.array().parse(report.subjects);
     if(input.subjectId&&!subjects.some((subject)=>subject.id===input.subjectId))throw new ApiError("not_found");

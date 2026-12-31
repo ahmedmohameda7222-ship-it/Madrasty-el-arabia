@@ -78,9 +78,9 @@ export function gradingRoster(actor:ActorContext,id:string,input:z.infer<typeof 
   return withActor(actor,async(tx)=>{
     await canAccessGradebook(tx,actor,id);
     const rows=homeworkGradeRow.array().parse(await tx`select roster_id as "rosterId",student_id as "studentId",
-      student_name as "studentName",student_number as "studentNumber",joined_on::text as "joinedOn",added_later as "addedLater",
+      student_name as "studentName",student_number as "studentNumber",official_number as "officialNumber",joined_on::text as "joinedOn",added_later as "addedLater",
       score::float8 as score,feedback,revision,visible,can_edit as "canEdit",corrected,app.homework_submission_state(${id},student_id) as submission
-      from app.homework_grade_rows(${id}) where (${input.cursor??null}::uuid is null or student_id>${input.cursor??null}::uuid)
+      from app.homework_grade_rows_with_reference(${id}) where (${input.cursor??null}::uuid is null or student_id>${input.cursor??null}::uuid)
       order by student_id limit ${input.limit+1}`);
     return {items:rows.slice(0,input.limit),nextCursor:rows.length>input.limit?rows[input.limit-1].studentId:undefined};
   });

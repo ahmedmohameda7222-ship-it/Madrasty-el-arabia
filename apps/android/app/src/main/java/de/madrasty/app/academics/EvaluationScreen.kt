@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.school.studentReference
 import android.net.Uri
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
@@ -345,7 +346,7 @@ private fun EvaluationDraftForm(model:IdentityViewModel,offering:String,item:JSO
             Text(stringResource(R.string.evaluation_pupil),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
             if(page.data.isEmpty()&&optionsCurrent)AsyncSurface<Nothing>(AsyncState.Empty()){}
             if(optionsCurrent&&!inFlight&&rows.isNotEmpty())PolishScopeSelector(rows.map{
-                ScopeOption(it.getString("studentId"),isolate(it.getString("studentName"))+" · "+isolate(it.getString("studentNumber")))
+                ScopeOption(it.getString("studentId"),isolate(it.getString("studentName"))+" · "+isolate(it.studentReference()))
             },pupil){id->
                 val choice=rows.find{it.getString("studentId")==id}
                 if(optionsCurrent&&choice!=null){pupil=id;enrollment=choice.getString("enrollmentId")}

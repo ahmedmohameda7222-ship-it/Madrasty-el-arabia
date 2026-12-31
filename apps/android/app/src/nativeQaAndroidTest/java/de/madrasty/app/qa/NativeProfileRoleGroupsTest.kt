@@ -184,6 +184,7 @@ class NativeProfileRoleGroupsTest {
    compose.runOnIdle{nav.open(WorkspacePage.Report(child))}
    val report=item.getJSONObject("reportStudent")
    val identity=shown(heading(isolate(report.getString("displayName"))))
+   shown(hasText(item.getString("childOfficial"),substring=true))
    val classContext=shown(hasText("Klassen im Bericht:",substring=true))
    classContext.assertTextContains(item.getString("classCode"),substring=true)
    denied("/school/students/$child",403)

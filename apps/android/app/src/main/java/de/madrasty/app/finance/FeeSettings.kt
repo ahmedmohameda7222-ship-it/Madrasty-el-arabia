@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.school.studentReference
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -187,7 +188,7 @@ private fun FeeSettingsFrame(model:IdentityViewModel,initialStudent:String?,clos
                                 rows.forEach{pupil->
                                     val id=pupil.getString("id")
                                     key(id){
-                                        PolishRow(title=isolate(pupil.getString("studentName")),subtitle=isolate(pupil.getString("studentNumber")),
+                                        PolishRow(title=isolate(pupil.getString("studentName")),subtitle=isolate(pupil.studentReference()),
                                             enabled=currentOptions,modifier=if(id==originalPayerFocus)Modifier.focusRequester(payerReturnFocus) else Modifier,
                                             onClick={originalPayerFocus=id;payerOpenedInBrowse=true;student=id;dirty=false})
                                     }
@@ -336,7 +337,7 @@ private fun PayerEditor(model:IdentityViewModel,profile:JSONObject,firstMonth:St
         confirmButton={TextButton(onClick={reset()}){Text(stringResource(R.string.publish_discard_changes))}},
         dismissButton={TextButton(onClick={reloadConfirm=false}){Text(stringResource(R.string.cancel))}})
     FinanceDocumentGroup{
-        Text(pupilFinanceLabel(effectiveProfile),style=MaterialTheme.typography.titleLarge)
+        Text(currentPupilFinanceLabel(effectiveProfile),style=MaterialTheme.typography.titleLarge)
         if(saved)Text(stringResource(R.string.saved),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
         issue?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}
         if(conflict){

@@ -508,8 +508,8 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
       <p><bdi>{roster.date}</bdi>{!roster.teachingDay && <> · {text.closed}</>}</p>
       {roster.rows.length === 0 && <p>{dictionary(locale).empty}</p>}
       <ul className="group-list">
-        {roster.rows.map(({ displayName, studentNumber, enrollment }) => <li className="class-roster-row" key={enrollment.id}>
-          <div className="class-roster-identity"><strong><bdi>{displayName}</bdi></strong><bdi dir="ltr">{studentNumber}</bdi></div>
+        {roster.rows.map(({ displayName, studentNumber, officialNumber, enrollment }) => <li className="class-roster-row" key={enrollment.id}>
+          <div className="class-roster-identity"><strong><bdi>{displayName}</bdi></strong><bdi dir="ltr">{officialNumber??studentNumber}</bdi></div>
           <div className="class-roster-actions"><NativeButton id={`classes-history-${enrollment.id}`} disabled={action.pending} busy={action.operation==="history:"+enrollment.id} busyLabel={dictionary(locale).pending} onClick={() => void action.run(async () => {
             setHistory((await requestApi(`/school/students/${enrollment.studentId}/enrollments`, historySchema)).data);setHistoryStudent(enrollment.studentId);
             requestAnimationFrame(()=>historyHeading.current?.focus({preventScroll:true}));
@@ -579,7 +579,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
       {action.operation==="search"&&committedSearch===undefined&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>}
       {committedSearch!==undefined&&students.every(row=>row.state!=="active")&&<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!committedSearch}}/>}
       {students.filter((row) => row.state === "active").map((row) => <NativeChoiceRow className="access-check" key={row.id} disabled={action.pending} checked={picked.includes(row.id)} onChange={(event) => setPicked(event.target.checked ? [...picked, row.id] : picked.filter((id) => id !== row.id))}>
-        <bdi>{row.displayName}</bdi> · <bdi dir="ltr">{row.studentNumber}</bdi>
+        <bdi>{row.displayName}</bdi> · <bdi dir="ltr">{row.officialNumber??row.studentNumber}</bdi>
       </NativeChoiceRow>)}
       <form ref={placementForm} className="auth-form" onInvalid={()=>setPlacementInvalid(true)} onSubmit={(event) => runSubmit(event, {operation:"placement"}, async (form) => {
         await command(`/school/classes/${schoolClass.id}/enrollments`, "POST", {

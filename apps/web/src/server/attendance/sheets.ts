@@ -45,10 +45,10 @@ async function storedSheet(tx:Transaction,id:string){
 
 async function roster(tx:Transaction,sheet:string) {
   return attendanceRowSchema.array().parse(await tx`
-    select row_id as id,student_id as "studentId",student_number as "studentNumber",display_name as "displayName",
+    select row_id as id,student_id as "studentId",student_number as "studentNumber",official_number as "officialNumber",display_name as "displayName",
       enrollment_id as "enrollmentId",status,revision,locked,
       to_char(arrival_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "confirmedArrivalAt"
-    from app.attendance_staff_roster(${sheet})`);
+    from app.attendance_staff_roster_with_reference(${sheet})`);
 }
 
 function sheetCounts(rows:AttendanceRow[]){

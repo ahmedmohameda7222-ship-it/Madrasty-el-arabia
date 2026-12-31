@@ -261,7 +261,7 @@ function PupilSearch({locale,period,revision,selected,choose}:{
       <AcademicPageItems locale={locale} page={page} moreDisabled={!reportPupilSearchCurrent} filteredEmpty={!!active||!!classId}>{()=> <ul className="group-list">
         {(rows??[]).map(item=><li key={item.id}><button type="button" className="group-row" aria-pressed={item.id===selected}
           aria-disabled={!reportPupilSearchCurrent||undefined} onClick={()=>{if(reportPupilSearchCurrent)choose(item.id);}}>
-          <bdi>{item.displayName}</bdi><bdi dir="ltr">{item.studentNumber}</bdi></button></li>)}
+          <bdi>{item.displayName}</bdi><bdi dir="ltr">{item.officialNumber??item.studentNumber}</bdi></button></li>)}
       </ul>}</AcademicPageItems>)}
   </section>;
 }
@@ -281,7 +281,7 @@ function ReportPanel({locale,pupil,period,revision,refresh}:{
       <header className="guardian-child-identity" data-teacher-pupil-summary>
         <NativeAvatar size={48} name={value.student.displayName} locale={locale}/>
         <div className="guardian-child-identity-copy"><h2><bdi>{value.student.displayName}</bdi></h2>
-        <p><bdi dir="ltr">{value.student.studentNumber}</bdi> · <bdi>{reportDate(value.from,locale)} – {reportDate(value.to,locale)}</bdi></p>
+        <p><bdi dir="ltr">{value.student.officialNumber??value.student.studentNumber}</bdi> · <bdi>{reportDate(value.from,locale)} – {reportDate(value.to,locale)}</bdi></p>
         {!!value.enrollments.length&&<p>{locale==="ar"?"الفصول في التقرير: ":"Klassen im Bericht: "}{[...new Map(value.enrollments.map(item=>[item.classId,item])).values()].map((item,index)=><span key={item.classId}>{index>0?" · ":""}<bdi>{item.classCode} · {locale==="ar"?item.classNameAr:item.classNameDe}</bdi></span>)}</p>}
         </div>
       </header>

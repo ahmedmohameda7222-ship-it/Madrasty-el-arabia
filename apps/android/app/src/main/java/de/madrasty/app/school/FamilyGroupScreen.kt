@@ -176,7 +176,7 @@ internal fun FamilyGroupScreen(model:IdentityViewModel,id:String,requests:Mutabl
                 val childName=c.getString("displayName")
                 val opener=remember(childId){FocusRequester()}
                 if(index>0)HorizontalDivider(Modifier.padding(start=56.dp))
-                PolishRow(title=isolate(childName),subtitle="\u2066${c.getString("studentNumber")}\u2069",leading={SchoolAvatar(childName)},
+                PolishRow(title=isolate(childName),subtitle="\u2066${c.studentReference()}\u2069",leading={SchoolAvatar(childName)},
                     trailing={Icon(painterResource(R.drawable.ic_comms_back),null,Modifier.size(16.dp).rotate(180f))},
                     modifier=Modifier.focusRequester(if(focusMember==("students" to childId))groupMemberFocus else opener),
                     enabled=canAct){gate.request(opener){openPerson("students",childId)}}

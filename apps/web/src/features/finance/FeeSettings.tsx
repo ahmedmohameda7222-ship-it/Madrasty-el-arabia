@@ -172,7 +172,7 @@ function SettingsForm({locale,options,student,current}:{locale:Locale;options:Bi
       <AcademicPageItems locale={locale} page={candidates} filteredEmpty={!!query}>{items=><ul className={css.recordList}>{items.map(item=><li key={item.id}>
         <button type="button" className={css.recordRow} id={ids+"-payer-"+item.id} disabled={!payerBrowseCurrent} onClick={event=>{
           payerPickerOrigin.current=event.currentTarget.id;setPayerReceipt(undefined);setSelected(item.id);
-        }}><span><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{item.studentNumber}</bdi></small></span><span className={css.chevron} aria-hidden="true"/></button>
+        }}><span><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{item.officialNumber??item.studentNumber}</bdi></small></span><span className={css.chevron} aria-hidden="true"/></button>
       </li>)}</ul>}</AcademicPageItems>
     </>}
 
@@ -241,7 +241,7 @@ function PayerForm({locale,profile,month,current,payerGate,onConfirmed,onPending
     finally{lock.current=false;setPending(false);onPendingChange(false);setExitBlocked(false);}
   }
   return <div className="auth-form">
-    <h1 ref={heading} tabIndex={-1}>{text.payer} · <bdi>{profile.studentName}</bdi> · <bdi>{profile.studentNumber}</bdi></h1>
+    <h1 ref={heading} tabIndex={-1}>{text.payer} · <bdi>{profile.studentName}</bdi> · <bdi>{profile.officialNumber??profile.studentNumber}</bdi></h1>
     {guarded.dialog}
     {saved&&<p ref={confirmedFocus} tabIndex={-1} role="status">{text.saved}</p>}
     {exitBlocked&&<p role="status">{text.busy}</p>}

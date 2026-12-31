@@ -11,9 +11,9 @@ export const feeTariffInput=z.object({effectiveFromMonth:billingMonth,lines:invo
 export const feeTariff=feeTariffInput.extend({id,currency,createdAt:z.iso.datetime()});
 export const tariffQuery=pageQuerySchema.extend({cursor:billingMonth.optional()});
 export const payerEdit=z.object({guardianId:id,effectiveFromMonth:billingMonth,revision:count});
-const pupil=z.object({id,studentNumber:z.string(),studentName:z.string()});
+const pupil=z.object({id,studentNumber:z.string(),officialNumber:z.string().max(80).nullable().optional(),studentName:z.string()});
 export const payerProfile=z.object({
-  studentId:id,studentNumber:z.string(),studentName:z.string(),revision:count,
+  studentId:id,studentNumber:z.string(),officialNumber:z.string().max(80).nullable().optional(),studentName:z.string(),revision:count,
   choices:z.object({id,displayName:z.string(),activeAccount:z.boolean()}).array(),
   designations:payerEdit.extend({guardianName:z.string()}).array(),
 });

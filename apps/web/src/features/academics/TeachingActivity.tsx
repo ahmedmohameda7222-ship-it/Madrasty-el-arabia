@@ -672,7 +672,7 @@ function ActivityRoster({locale,activity,refresh,detailCurrent,logGuard,reverify
     rows&&!validRows?<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>:
     <AcademicPageItems locale={locale} page={list} moreDisabled={!rosterCurrent||!!activeMark}>{(items)=><ul className="group-list">
       {items.map(row=><li key={row.studentId} className="timetable-day">
-        <strong><bdi>{row.studentName}</bdi></strong> · <bdi dir="ltr">{row.studentNumber}</bdi>
+        <strong><bdi>{row.studentName}</bdi></strong> · <bdi dir="ltr">{row.officialNumber??row.studentNumber}</bdi>
         <p><bdi>{scoreLabel(locale,row.score,activity.maxScore)}</bdi></p>
         {activity.canEdit&&!activeMark&&<NativeButton id={`mark-opener-${row.studentId}`} disabled={!rosterCurrent}
           onClick={()=>{if(rosterCurrent){setNotice("");setActiveMark(row);}}}>{text.edit}</NativeButton>}

@@ -604,7 +604,7 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
                     Column(Modifier.fillMaxWidth().heightIn(min=72.dp).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
-                            Text("\u2066${row.getString("studentNumber")}\u2069",style=MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings="tnum"))
+                            Text("\u2066${row.studentReference()}\u2069",style=MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings="tnum"))
                         }
                         EnrollmentSubmit(true, R.string.enrollment_history,success=null,variant=SchoolButtonVariant.Secondary,modifier=EnrollmentFocus("history:$enrollmentId")) {
                             history = model.records("/school/students/${enrollment.getString("studentId")}/enrollments")

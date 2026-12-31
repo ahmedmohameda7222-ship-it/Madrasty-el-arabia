@@ -1,5 +1,6 @@
 package de.madrasty.app.finance
 
+import de.madrasty.app.school.studentReference
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
@@ -162,3 +163,6 @@ internal fun PupilFinancePicker(
 
 internal fun pupilFinanceLabel(pupil: JSONObject): String =
     isolate(pupil.getString("studentName")) + " · " + isolate(pupil.getString("studentNumber"))
+
+internal fun currentPupilFinanceLabel(pupil: JSONObject): String =
+    isolate(pupil.getString("studentName")) + " · " + isolate(pupil.studentReference())

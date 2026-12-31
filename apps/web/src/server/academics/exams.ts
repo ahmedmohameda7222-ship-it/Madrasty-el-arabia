@@ -141,11 +141,11 @@ async function requirePupil(tx:Transaction,exam:string,pupil:string){
 export function listExamMarks(actor:ActorContext,id:string,query:z.infer<typeof examRosterQuery>){
   return withActor(actor,async(tx)=>{
     await rosterScope(tx,actor,id);
-    const rows=examRosterRow.array().parse(await tx`select student_id as "studentId",student_name as "studentName",student_number as "studentNumber",
+    const rows=examRosterRow.array().parse(await tx`select student_id as "studentId",student_name as "studentName",student_number as "studentNumber",official_number as "officialNumber",
       enrollment_id as "enrollmentId",result_id as "resultId",revision,score::float8 as score,feedback,published_id as "publishedId",
       published_revision as "publishedRevision",published_score::float8 as "publishedScore",published_max_score::float8 as "publishedMaxScore",
       can_mark as "canMark",can_correct as "canCorrect",eligible,ready_to_publish as "readyToPublish"
-      from app.exam_mark_roster(${id})
+      from app.exam_mark_roster_with_reference(${id})
       where (${query.cursor??null}::uuid is null or student_id>${query.cursor??null}::uuid)
       order by student_id limit ${query.limit+1}`);
     return {items:rows.slice(0,query.limit),nextCursor:rows.length>query.limit?rows[query.limit-1].studentId:undefined};

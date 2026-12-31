@@ -289,7 +289,7 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                     Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                         Text(isolate(pupil.getString("name")),Modifier.focusRequester(pupilTitleFocus).focusable().semantics{heading()},
                             style=MaterialTheme.typography.titleLarge)
-                        Text(isolate(pupil.getString("number")),style=MaterialTheme.typography.bodyMedium)
+                        Text(isolate(pupil.optString("officialNumber").takeUnless{pupil.isNull("officialNumber")||it.isBlank()}?:pupil.getString("number")),style=MaterialTheme.typography.bodyMedium)
                         Text(isolate(pupil.getString("classCode"))+" · "+isolate(pupil.getString(if(language=="de")"classNameDe" else "classNameAr")),
                             style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -513,7 +513,7 @@ private fun MonitorRows(report:JSONObject,section:MonitorSection,language:String
                 TextButton(onClick={open(anchor)},enabled=active,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).focusRequester(restorePupilFocus)){
                 Column(Modifier.fillMaxWidth()){
                     Text(isolate(row.getString("name")),style=MaterialTheme.typography.titleMedium)
-                    Text(isolate(row.getString("number")))
+                    Text(isolate(row.optString("officialNumber").takeUnless{row.isNull("officialNumber")||it.isBlank()}?:row.getString("number")))
                 }
                 }
             }

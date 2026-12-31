@@ -248,7 +248,7 @@ private fun InvoiceIssueForm(
             if(selected.isNotEmpty())TextButton(enabled=!issueBusy,onClick={selected=emptyList();touch()}){Text(stringResource(R.string.clear_filter))}
             PupilFinancePicker(model,month,classId,!customAmount&&missing,refresh){pupil->
                 val id=pupil.getString("id")
-                FilterChip(id in selected,{selected=if(id in selected)selected-id else listOf(id);touch()},enabled=!issueBusy,label={Text(pupilFinanceLabel(pupil))})
+                FilterChip(id in selected,{selected=if(id in selected)selected-id else listOf(id);touch()},enabled=!issueBusy,label={Text(currentPupilFinanceLabel(pupil))})
             }
         }
         val currency=data.string("currency")

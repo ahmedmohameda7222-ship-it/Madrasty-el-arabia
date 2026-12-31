@@ -112,7 +112,7 @@ test("W19 exact pupil profile actions, similar-name return and role-scoped guard
   await page.goto(`/de/school/more/reports?student=${scope.child}&from=${scope.day}&to=${scope.day}`);
   const teacherSummary=page.locator("[data-teacher-pupil-summary]");
   await expect(teacherSummary).toContainText(scope.report.student.displayName,{timeout:30000});
-  await expect(teacherSummary).toContainText(scope.report.student.studentNumber);
+  await expect(teacherSummary).toContainText(scope.childOfficial);
   await expect(teacherSummary).toContainText(scope.classCode);
   expect(paths.some(path=>path.startsWith("/api/v1/finance/")||path.startsWith("/api/v1/school/students/"))).toBe(false);
   const denied=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/academics/reports/students/${scope.other}`&&r.request().method()==="GET");

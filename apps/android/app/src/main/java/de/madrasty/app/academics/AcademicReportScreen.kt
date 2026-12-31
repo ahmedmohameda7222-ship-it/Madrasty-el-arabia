@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.school.studentReference
 import de.madrasty.app.ui.SkeletonShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -288,7 +289,7 @@ private fun ReportPupilSearch(model:IdentityViewModel,language:String,period:Dat
         if(reportPupilCurrent&&page.data.isEmpty())AsyncSurface<Nothing>(AsyncState.Empty()){}
         for(item in page.data)key(item.getString("id")){
             val id=item.getString("id")
-            PolishGroup{PolishRow(title=isolate(item.getString("displayName")),subtitle=isolate(item.getString("studentNumber")),
+            PolishGroup{PolishRow(title=isolate(item.getString("displayName")),subtitle=isolate(item.studentReference()),
                 selected=pupil==id,enabled=reportPupilCurrent,onClick={if(reportPupilCurrent)choose(id)})}
         }
         if(page.nextCursor!=null)Submit(scopeCurrent&&begun==version&&history.current&&!history.morePending,R.string.staff_more,success=null){history.more()}
@@ -310,7 +311,7 @@ private fun FilteredReport(model:IdentityViewModel,language:String,pupil:String,
             SchoolAvatar(child.getString("displayName"),48.dp)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Text(isolate(child.getString("displayName")),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
-                Text(isolate(child.getString("studentNumber"))+" · "+isolate(reportDate(period.from,language)+" – "+reportDate(period.to,language)),style=MaterialTheme.typography.bodySmall)
+                Text(isolate(child.studentReference())+" · "+isolate(reportDate(period.from,language)+" – "+reportDate(period.to,language)),style=MaterialTheme.typography.bodySmall)
                 val contexts=value.getJSONArray("enrollments").reportObjects().distinctBy{it.getString("classId")}
                 if(contexts.isNotEmpty())Text((if(language=="ar")"الفصول في التقرير: " else "Klassen im Bericht: ")+contexts.joinToString(" · "){
                     isolate(it.getString("classCode")+" · "+it.getString(if(language=="ar")"classNameAr" else "classNameDe"))

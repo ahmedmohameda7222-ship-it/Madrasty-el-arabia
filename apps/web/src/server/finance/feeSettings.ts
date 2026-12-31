@@ -45,8 +45,8 @@ export async function saveTariff(actor:ActorContext,key:string|null,input:z.infe
 }
 
 async function payer(tx:Transaction,studentId:string){
-  const [row]=await tx`select student_id as "studentId",student_number as "studentNumber",student_name as "studentName",
-    revision,designations from app.billing_payer_profile(${studentId})`;
+  const [row]=await tx`select student_id as "studentId",student_number as "studentNumber",student_name as "studentName",official_number as "officialNumber",
+    revision,designations from app.billing_payer_profile_with_reference(${studentId})`;
   if(!row)throw new ApiError("not_found");
   const choices=await tx`select id,display_name as "displayName",active_account as "activeAccount"
     from app.billing_guardian_choices(${studentId}) order by display_name,id`;
@@ -90,8 +90,8 @@ export function financePupilOptions(actor:ActorContext,input:z.infer<typeof bill
   return withActor(actor,async(tx)=>{
     await financeIssue(tx,actor);
     const after=input.cursor??null;
-    const rows=billingPupil.array().parse(await tx`select id,student_number as "studentNumber",student_name as "studentName"
-      from app.billing_pupil_choices(${month(input.period)}::date,${input.classId??null}::uuid,${input.q||null}::text,${input.missing==="true"})
+    const rows=billingPupil.array().parse(await tx`select id,student_number as "studentNumber",student_name as "studentName",official_number as "officialNumber"
+      from app.billing_pupil_choices_with_reference(${month(input.period)}::date,${input.classId??null}::uuid,${input.q||null}::text,${input.missing==="true"})
       where (${after}::uuid is null or id>${after}::uuid) order by id limit ${input.limit+1}`);
     const items=rows.slice(0,input.limit);
     return {items,nextCursor:rows.length>input.limit?items.at(-1)?.id:undefined};

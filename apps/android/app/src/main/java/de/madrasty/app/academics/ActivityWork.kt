@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.school.studentReference
 import android.net.Uri
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
@@ -314,7 +315,7 @@ private data class NativeActivityMark(val student:String,val name:String,val num
     val score:Double?,val markId:String?,val visible:Boolean)
 
 private fun nativeActivityMark(row:JSONObject):NativeActivityMark =
-    NativeActivityMark(row.getString("studentId"),row.getString("studentName"),row.getString("studentNumber"),
+    NativeActivityMark(row.getString("studentId"),row.getString("studentName"),row.studentReference(),
         row.getInt("revision"),readScore(row,"score"),row.string("markId"),row.getBoolean("visible"))
 
 private fun nativeActivityRoster(rows:List<JSONObject>):List<JSONObject>{

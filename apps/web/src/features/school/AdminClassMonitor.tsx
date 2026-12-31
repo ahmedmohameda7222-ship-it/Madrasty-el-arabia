@@ -161,7 +161,7 @@ function ClassDetails({locale,report,section,setSection,openStudent,attendanceDa
  pupilQuery:string;setPupilQuery:(value:string)=>void;focusClassTitle:(heading:HTMLHeadingElement|null)=>void;datedAttendance:DatedAttendanceState;refreshDatedAttendance:()=>void;
 }){
  const t=copy[locale],pupilNames=new Map(report.students.map(row=>[row.studentId,row.name]));
- const shownStudents=report.students.filter(row=>[row.name,row.number].join(" ").toLocaleLowerCase(locale).includes(pupilQuery.trim().toLocaleLowerCase(locale)));
+ const shownStudents=report.students.filter(row=>[row.name,row.number,row.officialNumber??""].join(" ").toLocaleLowerCase(locale).includes(pupilQuery.trim().toLocaleLowerCase(locale)));
  const tabList=useRef<HTMLDivElement>(null);
  function onTabKey(event:KeyboardEvent<HTMLButtonElement>,active:Section){
   const key=event.key;
@@ -218,7 +218,7 @@ function ClassDetails({locale,report,section,setSection,openStudent,attendanceDa
       value={pupilQuery} onValueChange={setPupilQuery} clear={()=>setPupilQuery("")} placeholder={t.name} maxLength={120}/></div>
     {!shownStudents.length?<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!pupilQuery.trim()&&report.students.length>0,message:report.students.length?t.noPupilSearch:t.noData}}/>:<div className={styles.list}>
      {shownStudents.map(p=><div key={p.studentId} className={styles.pupilRow}>
-      <div className={styles.pupilName}><strong><bdi>{p.name}</bdi></strong><small>{t.studentNumber}: <bdi dir="ltr">{p.number}</bdi></small></div>
+      <div className={styles.pupilName}><strong><bdi>{p.name}</bdi></strong><small>{t.studentNumber}: <bdi dir="ltr">{p.officialNumber??p.number}</bdi></small></div>
       <NativeButton id={`monitor-pupil-roster-${p.studentId}`} className={styles.action} disabled={!current}
        onClick={()=>openStudent(p.studentId,`monitor-pupil-roster-${p.studentId}`)}>{t.viewProfile}</NativeButton>
      </div>)}
@@ -291,7 +291,7 @@ function StudentDetails({locale,report,focusTitle}:{locale:Locale;report:AdminMo
   <header className={styles.header}>
    <span className={styles.eyebrow}><bdi dir="ltr">{student.classCode}</bdi> · <bdi>{locale==="ar"?student.classNameAr:student.classNameDe}</bdi></span>
    <h1 id="monitor-pupil-dashboard" ref={focusTitle} tabIndex={-1}>{t.profile}</h1>
-   <p className={styles.classIdentity}><strong><bdi>{student.name}</bdi></strong> · {t.studentNumber}: <bdi dir="ltr">{student.number}</bdi></p>
+   <p className={styles.classIdentity}><strong><bdi>{student.name}</bdi></strong> · {t.studentNumber}: <bdi dir="ltr">{student.officialNumber??student.number}</bdi></p>
   </header>
   <section className={styles.panel} aria-labelledby="monitor-pupil-attendance">
    <h2 id="monitor-pupil-attendance">{t.attendance}</h2>

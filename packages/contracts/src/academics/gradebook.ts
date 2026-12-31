@@ -8,7 +8,7 @@ export const homeworkGradeRosterQuery=pageQuerySchema.extend({cursor:id.optional
 export const homeworkSubmissionCounts=z.object({toGrade:z.int().nonnegative(),notReceived:z.int().nonnegative(),unknown:z.int().nonnegative(),graded:z.int().nonnegative()});
 export const homeworkGradingSummary=z.object({correctionsNeeded:z.int().nonnegative(),missingTeachingGroups:z.int().nonnegative()});
 export const homeworkGradeRow=z.object({
-  rosterId:id,studentId:id,studentName:z.string(),studentNumber:z.string(),joinedOn:schoolDateSchema,
+  rosterId:id,studentId:id,studentName:z.string(),studentNumber:z.string(),officialNumber:z.string().max(80).nullable().optional(),joinedOn:schoolDateSchema,
   addedLater:z.boolean(),score:homeworkScore.nullable(),feedback:z.string().nullable(),revision:revisionSchema,
   visible:z.boolean(),canEdit:z.boolean(),corrected:z.boolean(),submission:homeworkSubmission.nullable().optional(),
 });

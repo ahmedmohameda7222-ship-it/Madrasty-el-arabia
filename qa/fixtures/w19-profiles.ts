@@ -32,6 +32,7 @@ export async function prepareW19Profiles(school:FixtureSchool,admin:string,calen
  const reportPath=`/academics/reports/students/${ids.ahmed}?from=${day}&to=${day}`;
  const report=(await fixtureApi(school,reportPath,{token:teacher,persona:"teacher"})).payload.data;
  assert.equal(report.student.id,ids.ahmed);
+ assert.equal(report.student.officialNumber,childOfficial);assert.equal(report.student.studentNumber,prior.studentNumber);
  assert.ok(report.enrollments.some((row:{classId:string})=>row.classId===apple.id));
  const linked=(await fixtureApi(school,"/me/children?limit=100",{token:guardian,persona:"guardian"})).payload.data;
  const own=linked.find((row:{id:string})=>row.id===ids.ahmed);assert.ok(own);

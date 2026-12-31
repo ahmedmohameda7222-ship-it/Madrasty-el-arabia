@@ -172,7 +172,7 @@ function InvoiceIssuer({locale,initial,preferred,mayConfigureBank,family,initial
         {scope==="student"&&<div className={css.panel}>
           {studentId&&!choosing?<><strong><bdi>{picked?.studentName??preview?.rows[0]?.studentName??t.student}</bdi></strong><button className="plain-button" type="button" onClick={()=>setChoosing(true)}>{ar?"تغيير الطالب":"Schüler ändern"}</button></>:<>
             <label>{t.search}<input type="search" value={query} maxLength={100} onChange={e=>setQuery(e.target.value)}/></label>
-            <AcademicPageItems locale={locale} page={students}>{choices=><ul className={css.recordList}>{choices.map(item=><li key={item.id}><button className="plain-button" type="button" onClick={()=>{invalidate();setPicked(item);setStudentId(item.id);setChoosing(false);}}><bdi>{item.studentName}</bdi> · <bdi>{item.studentNumber}</bdi></button></li>)}</ul>}</AcademicPageItems>
+            <AcademicPageItems locale={locale} page={students}>{choices=><ul className={css.recordList}>{choices.map(item=><li key={item.id}><button className="plain-button" type="button" onClick={()=>{invalidate();setPicked(item);setStudentId(item.id);setChoosing(false);}}><bdi>{item.studentName}</bdi> · <bdi>{item.officialNumber??item.studentNumber}</bdi></button></li>)}</ul>}</AcademicPageItems>
           </>}
         </div>}
         <FinanceDateField locale={locale} label={t.period} type="month" value={period} required onChange={e=>{invalidate();setPeriod(e.target.value);setDueDate("");}} aria-invalid={attempted&&!month.success}/>

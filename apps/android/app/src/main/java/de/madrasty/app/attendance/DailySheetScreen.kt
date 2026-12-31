@@ -1,5 +1,6 @@
 package de.madrasty.app.attendance
 
+import de.madrasty.app.school.studentReference
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -491,7 +492,7 @@ private fun ActiveSheet(
                     val localDraft=drafts[rowId]
                     val status=if(localDraft==null)row.status() else localDraft.status
                     if(rowId in openRosterDetails||rowId in conflicts||localDraft!=null&&localDraft.revision!=row.getInt("revision"))true
-                    else (search.isEmpty()||row.getString("displayName").contains(search,ignoreCase=true)||row.getString("studentNumber").contains(search,ignoreCase=true))&&
+                    else (search.isEmpty()||row.getString("displayName").contains(search,ignoreCase=true)||row.studentReference().contains(search,ignoreCase=true)||row.getString("studentNumber").contains(search,ignoreCase=true))&&
                         (rosterFilter=="all"||(rosterFilter=="unmarked"&&status==null)||(rosterFilter=="absent"&&status in setOf("absent_excused","absent_unexcused")))
                 }
                 SchoolSearchField(R.string.attendance_roster_search,rosterSearch,{rosterSearch=it.take(100)},enabled=!busy&&confirmation==null)
@@ -515,10 +516,10 @@ private fun ActiveSheet(
                             val identity: @Composable () -> Unit = {
                                 if(wide) Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                     Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
-                                    Text(isolate(row.getString("studentNumber")),style=MaterialTheme.typography.bodySmall)
+                                    Text(isolate(row.studentReference()),style=MaterialTheme.typography.bodySmall)
                                 } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
                                     Text(isolate(row.getString("displayName")),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                                    Text(isolate(row.getString("studentNumber")),style=MaterialTheme.typography.bodySmall)
+                                    Text(isolate(row.studentReference()),style=MaterialTheme.typography.bodySmall)
                                 }
                             }
                             val markContent: @Composable () -> Unit = {

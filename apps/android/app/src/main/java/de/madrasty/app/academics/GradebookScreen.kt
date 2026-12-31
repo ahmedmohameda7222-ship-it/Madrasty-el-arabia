@@ -1,5 +1,6 @@
 package de.madrasty.app.academics
 
+import de.madrasty.app.school.studentReference
 import android.net.Uri
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
@@ -450,7 +451,7 @@ private fun GradeRoster(
                             HorizontalDivider()
                             TeacherGradeIdentity(
                                 name=row.getString("studentName"),
-                                number=row.getString("studentNumber"),
+                                number=row.studentReference(),
                                 scoreText=formatHomeworkMark(language,gradeNumber(row,"score")),
                                 raw=draft?.raw?:scoreDraft(row).raw,
                                 editable=row.getBoolean("canEdit"),enabled=ready,
@@ -638,7 +639,7 @@ private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject
             if(!currentDraft)Text(stringResource(R.string.gradebook_stale),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
             val focusManager=LocalFocusManager.current
             val keyboard=LocalSoftwareKeyboardController.current
-            ScoreField(R.string.homework_score, draft.score.raw, modifier=Modifier.focusRequester(draftFocus).heightIn(min=48.dp), studentNumber = row.getString("studentNumber"),enabled=available&&currentDraft) {editor=draft.copy(score=draft.score.copy(raw=it))}
+            ScoreField(R.string.homework_score, draft.score.raw, modifier=Modifier.focusRequester(draftFocus).heightIn(min=48.dp), studentNumber = row.studentReference(),enabled=available&&currentDraft) {editor=draft.copy(score=draft.score.copy(raw=it))}
             AcademicLongField(R.string.homework_feedback,draft.raw,3000,enabled=available&&currentDraft){editor=draft.copy(raw=it)}
             if(draft.score.visible)AcademicLongField(R.string.gradebook_reason,draft.score.reason,500,enabled=available&&currentDraft){
                 editor=draft.copy(score=draft.score.copy(reason=it))

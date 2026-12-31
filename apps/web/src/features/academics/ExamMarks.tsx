@@ -136,7 +136,7 @@ export function ExamMarks({locale,exam,version,current,gate,leaveTask,close,chan
         offline?<AsyncSurface locale={locale} state={{kind:"offline",retry:page.retry}}/>:
         verified?.length===0&&!examRosterCurrent?page.notice!==undefined?<AcademicReadError locale={locale} error={page.notice} retry={page.retry}/>:null:
         <AcademicPageItems locale={locale} page={page} moreDisabled={!examRosterCurrent}>{()=> <ul className="group-list">{rows.map(row=><li key={row.studentId} className="timetable-day">
-          <strong><bdi>{row.studentName}</bdi></strong> · <bdi dir="ltr">{row.studentNumber}</bdi>
+          <strong><bdi>{row.studentName}</bdi></strong> · <bdi dir="ltr">{row.officialNumber??row.studentNumber}</bdi>
           <p>{row.publishedId?text.result:text.pending} · <bdi>{examPoints(locale,row.publishedId?row.publishedScore:row.score,row.publishedMaxScore??exam.maxScore)}</bdi></p>
           {row.feedback&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{row.feedback}</p>}
           {row.score!==null&&!row.publishedId&&!row.readyToPublish&&<p>{text.rescheduleMark}</p>}

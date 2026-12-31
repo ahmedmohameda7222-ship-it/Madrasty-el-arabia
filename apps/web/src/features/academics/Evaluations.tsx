@@ -280,7 +280,7 @@ function DraftForm({locale,offering,item,cancel,saved,current,version=0,gate:ext
           }} required>
             <option value="">{labels.choose}</option>
             {pupil&&!choices?.some(row=>row.studentId===pupil)&&<option value={pupil}>{text.pupil}</option>}
-            {choices?.map(row=><option value={row.studentId} key={row.studentId} disabled={!rosterCurrent}>{row.studentName} · {row.studentNumber}</option>)}
+            {choices?.map(row=><option value={row.studentId} key={row.studentId} disabled={!rosterCurrent}>{row.studentName} · {row.officialNumber??row.studentNumber}</option>)}
           </NativeScopeSelect>
         </label>}</AcademicPageItems>}
     </>}

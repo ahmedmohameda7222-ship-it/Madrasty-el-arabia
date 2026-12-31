@@ -10,7 +10,7 @@ export const academicReportQuery=dates.extend({subjectId:id.optional()}).superRe
 export const reportStudentSearch=pageQuerySchema.extend(dates.shape).extend({
   query:z.string().trim().max(120).optional(),classId:id.optional(),cursor:id.optional(),
 }).superRefine(validRange);
-export const reportPupil=z.object({id,displayName:z.string(),studentNumber:z.string()});
+export const reportPupil=z.object({id,displayName:z.string(),studentNumber:z.string(),officialNumber:z.string().max(80).nullable().optional()});
 export const reportEnrollment=z.object({
   enrollmentId:id,classId:id,classCode:z.string(),classNameAr:z.string(),classNameDe:z.string(),
   yearId:id,yearStart:date,yearEnd:date,enrolledFrom:date,enrolledUntil:date,

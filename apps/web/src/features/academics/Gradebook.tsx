@@ -450,7 +450,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
             <div className="teacher-gradebook-entry">
               <div className="teacher-gradebook-pupil">
                 <strong><bdi>{row.studentName}</bdi></strong>
-                <p><bdi dir="ltr">{row.studentNumber}</bdi> · <bdi>{scoreText(locale,row.score)}</bdi></p>
+                <p><bdi dir="ltr">{row.officialNumber??row.studentNumber}</bdi> · <bdi>{scoreText(locale,row.score)}</bdi></p>
               </div>
               {row.canEdit&&<label>{text.score}<input aria-label={`${row.studentName} · ${text.score}`} aria-invalid={!!errors[row.studentId]||undefined}
                 aria-describedby={errors[row.studentId]?fieldId:undefined} dir="ltr" inputMode="decimal" maxLength={24}
@@ -489,7 +489,7 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
     {editor&&<form className="auth-form" onSubmit={event=>void commitIndividual(event)} noValidate>
       <ActiveTask/>
       <h3>{text.individual} · <bdi>{editor.row.studentName}</bdi></h3>
-      <p><bdi dir="ltr">{editor.row.studentNumber}</bdi> · <bdi>{scoreText(locale,editor.row.score)}</bdi></p>
+      <p><bdi dir="ltr">{editor.row.officialNumber??editor.row.studentNumber}</bdi> · <bdi>{scoreText(locale,editor.row.score)}</bdi></p>
       {!readyIndividual&&<p role="status">{text.staleDraft}</p>}
       <label>{text.score}<input ref={editorField} inputMode="decimal" dir="ltr" maxLength={24} value={editor.grade.raw} disabled={busy||!readyIndividual}
         onChange={event=>setEditor({...editor,grade:{...editor.grade,raw:event.target.value}})}/></label>
