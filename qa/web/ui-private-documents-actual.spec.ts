@@ -89,7 +89,40 @@ test("signed private document controls preserve failed upload draft, attach once
     await apage.getByLabel("Titel",{exact:true}).fill("QA private News "+randomUUID().slice(0,8));await apage.getByLabel("Text",{exact:true}).fill("Synthetische Nachricht");
     await apage.getByRole("button",{name:"Vorschau",exact:true}).click();const draftResponse=apage.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname==="/api/v1/news");
     await apage.getByRole("button",{name:"Speichern",exact:true}).click();const news=schoolPublishingEntry.parse((await (await draftResponse).json()).data);
-    await apage.locator("[data-publication-document] input[type=file]").setInputFiles(file);await expect(apage.locator("[data-publication-document]").getByRole("button",{name:"Anhang herunterladen",exact:true})).toBeVisible({timeout:60_000});
+    // The first actual grant commits but its response is lost, while the
+    // real component receives pagehide. Its exact recovery must free the
+    // one-active slot before a distinct, same-sized PDF can be selected.
+    const publicationGrantPath="/api/v1/news/"+news.id+"/attachment";
+    const grantKeys:string[]=[];let oldGrantId="";
+    await adminCtx.route(url=>url.pathname===publicationGrantPath,async route=>{
+      if(route.request().method()!=="POST")return route.continue();
+      grantKeys.push(route.request().headers()["idempotency-key"]);
+      if(grantKeys.length!==1)return route.continue();
+      const committed=await route.fetch();expect(committed.status()).toBe(201);
+      oldGrantId=(await committed.json()).data.uploadId;
+      await apage.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
+      await route.abort("failed");
+    });
+    const pane=apage.locator("[data-publication-document]");
+    await pane.locator("input[type=file]").setInputFiles(file);
+    await expect.poll(()=>grantKeys.length).toBe(1);
+    // Verify completion after pagehide and before pageshow; prior code
+    // cleared controller but left the busy latch permanently set.
+    await expect(pane).toHaveAttribute("aria-busy","false",{timeout:60_000});
+    await apage.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true})));
+    await expect(pane.getByRole("button",{name:"Upload abbrechen",exact:true})).toBeEnabled();
+    await pane.getByRole("button",{name:"Upload abbrechen",exact:true}).click();
+    await expect(pane.locator("input[type=file]")).toBeEnabled({timeout:60_000});
+    expect(grantKeys).toEqual([grantKeys[0],grantKeys[0]]);
+    const replacement=Buffer.from(pdf.toString().replace("/MediaBox [0 0 100 100]","/MediaBox [0 0 101 100]"));
+    expect(replacement.length).toBe(pdf.length);expect(replacement).not.toEqual(pdf);
+    await pane.locator("input[type=file]").setInputFiles({...file,buffer:replacement});
+    await expect(pane.getByRole("button",{name:"Anhang herunterladen",exact:true})).toBeVisible({timeout:60_000});
+    expect(grantKeys).toHaveLength(3);expect(grantKeys[2]).not.toBe(grantKeys[0]);
+    const replacementRead=schoolPublishingEntry.parse((await fixtureApi(school,"/news/"+news.id,admin)).payload.data);
+    expect(replacementRead.document?.id).not.toBe(oldGrantId);
+    const exactChunk=await fixtureApi(school,"/news/"+news.id+"/attachment/"+replacementRead.document!.id+"/chunk?offset=0",admin);
+    expect(Buffer.from(exactChunk.payload.data.data,"base64")).toEqual(replacement);
     await screenshot(apage,"publication-attachment-preview");const ready=schoolPublishingEntry.parse((await fixtureApi(school,"/news/"+news.id,admin)).payload.data);expect(ready.revision).toBe(news.revision+1);
     const published=apage.waitForResponse(r=>r.request().method()==="PATCH"&&new URL(r.url()).pathname==="/api/v1/news/"+news.id);
     await apage.getByRole("button",{name:"Veröffentlichen",exact:true}).click();expect((await published).status()).toBe(200);

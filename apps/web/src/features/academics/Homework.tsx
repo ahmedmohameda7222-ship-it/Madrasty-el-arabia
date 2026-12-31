@@ -477,7 +477,7 @@ function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload,off
     {!baseline&&offeringLabel&&<p><bdi>{offeringLabel}</bdi></p>}
     <label>{text.titleLabel}<input {...attrs("title")} ref={titleFocus} required value={draft.title} maxLength={200} dir="auto"
       onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
-    <label>{text.instructions}<textarea {...attrs("instructions")} required value={draft.instructions} maxLength={12000} rows={5} dir="auto"
+    <label>{text.instructions}<textarea {...attrs("instructions")} aria-label={text.instructions} required value={draft.instructions} maxLength={12000} rows={5} dir="auto"
       onChange={event=>setDraft({...draft,instructions:event.target.value})}/></label>
     <label>{text.issue}<input {...attrs("issuedOn")} type="date" required value={draft.issuedOn} onChange={event=>{dateEdited.current=true;setDraft({...draft,issuedOn:event.target.value});}}/></label>
     <label>{text.due}<input {...attrs("dueOn")} type="date" required min={draft.issuedOn||undefined} value={draft.dueOn}

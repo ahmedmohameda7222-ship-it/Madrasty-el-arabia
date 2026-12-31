@@ -13,20 +13,22 @@ function isDefiniteCommandFailure(error: unknown): boolean {
 
 export function useSchoolCommand(persona: Persona) {
   const attempted = useRef(new Map<string, { body: string; key: string }>());
-  return async <T>(path: `/${string}`, method: "POST" | "PATCH" | "PUT" | "DELETE", input: unknown, output: ZodType<T>) => {
+  return async <T>(path: `/${string}`, method: "POST" | "PATCH" | "PUT" | "DELETE", input: unknown, output: ZodType<T>, explicitKey?: string) => {
     const body = JSON.stringify(input);
     const operation = `${persona}:${method}:${path}`;
     const previous = attempted.current.get(operation);
-    const key = previous?.body === body ? previous.key : crypto.randomUUID();
-    attempted.current.set(operation, { body, key });
+    // Document issuance owns its attempt key per selected file; matching MIME
+    // and byte count alone cannot identify the same user-selected document.
+    const key = explicitKey ?? (previous?.body === body ? previous.key : crypto.randomUUID());
+    if (explicitKey === undefined) attempted.current.set(operation, { body, key });
     try {
       const { data } = await requestApi(path, output, {
         method, body, headers: { ...webHeaders(persona), "Idempotency-Key": key },
       });
-      attempted.current.delete(operation);
+      if (explicitKey === undefined) attempted.current.delete(operation);
       return data;
     } catch (error) {
-      if (isDefiniteCommandFailure(error)) attempted.current.delete(operation);
+      if (explicitKey === undefined && isDefiniteCommandFailure(error)) attempted.current.delete(operation);
       throw error;
     }
   };

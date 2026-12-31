@@ -134,10 +134,14 @@ internal fun PublicationDocumentControl(model:IdentityViewModel,endpoint:String,
         else {
             TextButton(enabled=!busy&&!disabled,onClick={run{file?.let{upload(it)}}}){Text(if(de)"Upload erneut versuchen" else "إعادة محاولة الرفع")}
             TextButton(enabled=!busy&&!disabled,onClick={run{
-                grant?.let{
-                    val response=JSONObject(model.schoolRequest("$base/${it.getString("uploadId")}",JSONObject().put("action","cancel").put("revision",revision),"PATCH",UUID.randomUUID().toString())).getJSONObject("data")
-                    check(response.getJSONObject("transfer").getString("state")=="cancelled"&&response.getJSONObject("publication").getString("id")==id)
-                }
+                // Recover a grant whose response was lost before releasing the
+                // sole active publication attachment slot.
+                val selected=file?:return@run
+                val issued=grant?:JSONObject(model.schoolRequest(base,JSONObject().put("mime",selected.mime).put("bytes",selected.bytes.size).put("revision",revision),"POST",selected.key)).getJSONObject("data")
+                if(!current())return@run
+                grant=issued
+                val response=JSONObject(model.schoolRequest("$base/${issued.getString("uploadId")}",JSONObject().put("action","cancel").put("revision",revision),"PATCH",UUID.randomUUID().toString())).getJSONObject("data")
+                check(response.getJSONObject("transfer").getString("state")=="cancelled"&&response.getJSONObject("publication").getString("id")==id)
                 if(current()){file=null;grant=null;onPending(false)}
             }}){Text(if(de)"Upload abbrechen" else "إلغاء الرفع")}
         }

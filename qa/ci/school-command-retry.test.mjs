@@ -11,5 +11,6 @@ test("actual React command hook retains ambiguous HTTP writes (isolated syntheti
     cwd:root,env,encoding:"utf8",timeout:30000,
   });
   assert.match(output,/school command preserves an exact ambiguous payment attempt/);
-  assert.match(output,/pass 1\b/);
+  assert.match(output,/same-sized selected private files never share an ambiguous grant attempt/);
+  assert.match(output,/pass 2\b/);
 });

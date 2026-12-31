@@ -60,3 +60,30 @@ test("school command preserves an exact ambiguous payment attempt, rotates after
     if(previousDocument) Object.defineProperty(globalThis,"document",previousDocument);else Reflect.deleteProperty(globalThis,"document");
   }
 });
+
+test("same-sized selected private files never share an ambiguous grant attempt; exact retry keeps its key",async()=>{
+  const previousDocument=Object.getOwnPropertyDescriptor(globalThis,"document"),originalFetch=globalThis.fetch;
+  Object.defineProperty(globalThis,"document",{configurable:true,value:{cookie:"madrasty-csrf=synthetic"}});
+  const first=new File(["alpha"],"first.pdf",{type:"application/pdf"});
+  const replacement=new File(["omega"],"replacement.pdf",{type:"application/pdf"});
+  assert.equal(first.size,replacement.size);
+  assert.notEqual(await first.text(),await replacement.text());
+  const firstKey=crypto.randomUUID(),replacementKey=crypto.randomUUID(),seen:{key:string|null;body:string}[]=[];
+  let lost=true;
+  globalThis.fetch=async (_url,options)=>{
+    seen.push({key:new Headers(options?.headers).get("Idempotency-Key"),body:String(options?.body)});
+    if(lost)throw new TypeError("synthetic grant response lost");
+    return new Response(JSON.stringify({data:{receiptId:"synthetic"}}),{status:201,headers:{"Content-Type":"application/json"}});
+  };
+  try{
+    const command=mountCommand("teacher"),schema=z.object({receiptId:z.string()});
+    const issue=(file:File,key:string)=>command("/documents/homework","POST",{scopeId:"synthetic",schoolDate:"2026-12-31",mime:file.type,bytes:file.size},schema,key);
+    await assert.rejects(issue(first,firstKey),TypeError);
+    await assert.rejects(issue(first,firstKey),TypeError);
+    lost=false;await issue(replacement,replacementKey);
+    await issue(replacement,replacementKey);
+    assert.deepEqual(seen.map(row=>row.key),[firstKey,firstKey,replacementKey,replacementKey]);
+    assert.equal(new Set(seen.map(row=>row.body)).size,1,"equal-size replacement metadata is identical");
+    assert.ok(seen.every(row=>!row.body.includes("alpha")&&!row.body.includes("omega")&&!row.body.includes(".pdf")));
+  }finally{globalThis.fetch=originalFetch;if(previousDocument)Object.defineProperty(globalThis,"document",previousDocument);else Reflect.deleteProperty(globalThis,"document");}
+});

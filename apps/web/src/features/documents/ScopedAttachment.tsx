@@ -13,10 +13,10 @@ export type SelectedDocument={file:File;key:string;grant?:ReturnType<typeof priv
 // existing command recovery stores only the resulting opaque upload ID.
 export async function stageSelectedDocument(ns:Scope,scopeId:string,schoolDate:string,selected:SelectedDocument,command:ReturnType<typeof useSchoolCommand>,signal?:AbortSignal){
  const input=privateDocumentInput.parse({mime:selected.file.type,bytes:selected.file.size});
- const scope=`${scopeId}:${schoolDate}`;if(selected.scope!==scope){selected.scope=scope;selected.grant=undefined;selected.readyId=undefined;}
+ const scope=`${scopeId}:${schoolDate}`;if(selected.scope!==scope){if(selected.scope!==undefined)selected.key=crypto.randomUUID();selected.scope=scope;selected.grant=undefined;selected.readyId=undefined;}
  if(selected.readyId)return selected.readyId;
  const base=`/documents/${ns}` as const;
- const grant=selected.grant??await command(base,"POST",{...input,scopeId,schoolDate},privateDocumentGrant);selected.grant=grant;
+ const grant=selected.grant??await command(base,"POST",{...input,scopeId,schoolDate},privateDocumentGrant,selected.key);selected.grant=grant;
  await putPrivateDocument(ns,grant,selected.file,signal).catch(()=>false);if(signal?.aborted)throw signal.reason;
  const result=await command(`${base}/${grant.uploadId}`,"PATCH",{action:"finalize"},privateDocumentState);
  if(result.state!=="ready"||result.document.id!==grant.uploadId)throw Error("Unconfirmed attachment");selected.readyId=result.document.id;return result.document.id;
