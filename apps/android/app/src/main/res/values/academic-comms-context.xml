@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="broadcast_open_confirmed">عرض المنشور</string>
-    <string name="broadcast_delivery_separate">النشر يتم بعد التأكيد. حالة التسليم تظهر بشكل مستقل في سجل الإعلانات.</string>
+    <string name="broadcast_delivery_separate">يتم النشر بعد التأكيد. عدد المستلمين المخوّلين في المعاينة لا يعني أن الرسالة وصلت إليهم. حالة التسليم تظهر بشكل مستقل في سجل الإعلانات.</string>
     <string name="broadcast_history_record_not_visible">المنشور غير ظاهر في الصفحة الحالية. حدّث السجل أو اعرض المزيد.</string>
     <string name="thread_office_context">محادثة رسمية</string>
     <string name="thread_system_context">رسالة من النظام</string>
@@ -12,4 +12,6 @@
     <string name="academic_exam_context">مواعيد الاختبارات والإعلانات ونتائجها المنشورة</string>
     <string name="academic_evaluation_context">متابعة الطالب خلال فترة: المشاركة والفهم والتحضير، منفصلة عن درجات الاختبارات.</string>
     <string name="academic_grades_context">إدخال درجات الأعمال والاختبارات الموجودة. الدرجة صفر تختلف عن درجة لم تسجل.</string>
+    <string name="first_contact_direct_context">مستلم واحد · محادثة خاصة. يظهر اسمك للمستلم، والرد حسب صلاحية المحادثة.</string>
+    <string name="first_contact_office_context">جهة اتصال واحدة تم اختيارها · وصول موظفي الإدارة المخوّلين حسب الصلاحيات؛ العدد غير معروف. الرد حسب الصلاحية بعد التأكيد.</string>
 </resources>

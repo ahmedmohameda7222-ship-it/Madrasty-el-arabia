@@ -28,6 +28,8 @@ test("W21 confirmed empty Guardian inbox opens current-class contact and sends e
    await expect(target).toContainText(a.target.displayName!);await expect(target).toContainText(a.appleName);
    await expect(page.locator(`[data-directory-id="${a.denied.id}"]`)).toHaveCount(0);
    await target.click();await expect(page.getByRole("heading",{name:a.target.displayName!,exact:true})).toBeVisible();
+   await expect(page.locator('[data-contact-channel="direct"]')).toContainText("1 Empfänger · Private Unterhaltung");
+   await expect(page.locator('[data-contact-channel="direct"]')).toContainText("Antworten nach bestätigter Berechtigung");
    expect(await inbox()).toEqual([]);
    const input=page.getByRole("textbox",{name:"Nachricht schreiben",exact:true});await input.fill(a.message);
    const post=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/threads"&&r.request().method()==="POST");
@@ -58,7 +60,7 @@ test("W22 exact class audience preview publishes once and receipt opens real sen
    const previewResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/broadcasts/preview"&&r.request().method()==="POST");await page.getByRole("button",{name:"Vorschau erstellen",exact:true}).click();
    const preview=await previewResponse;expect(preview.status()).toBe(201);const review=broadcastPreview.parse((await preview.json()).data);
    expect(review.audience).toEqual({kind:"class_guardians",classId:a.appleId});expect(review.counts).toEqual(a.counts);
-   const ui=page.locator(".comms-broadcast-review");await expect(ui).toContainText(a.appleName);await expect(ui).toContainText(`Anzahl der Empfänger · ${a.count}`);await expect(ui).toContainText("private Unterhaltungen");await expect(ui).toContainText("keine Gruppen-Antwort");
+   const ui=page.locator(".comms-broadcast-review");await expect(ui).toContainText(a.appleName);await expect(ui).toContainText(`Anzahl der Empfänger · ${a.count}`);await expect(ui).toContainText("private Unterhaltungen");await expect(ui).toContainText("keine Gruppen-Antwort");await expect(ui).toContainText("Anzahl der berechtigten Empfänger in der Vorschau ist keine Zustellbestätigung");
    expect((await sent()).filter(r=>r.copy.de.title===a.title)).toEqual([]);await page.screenshot({path:info.outputPath("w22-class-preview.png"),fullPage:true});
    const publishResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/broadcasts"&&r.request().method()==="POST");await page.getByRole("button",{name:"Veröffentlichung bestätigen",exact:true}).click();
    const publish=await publishResponse;expect(publish.status()).toBe(201);const receipt=broadcastReceipt.parse((await publish.json()).data);expect(receipt.recipientCount).toBe(a.count);

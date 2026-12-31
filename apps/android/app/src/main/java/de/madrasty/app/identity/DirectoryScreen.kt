@@ -453,13 +453,14 @@ internal fun ColumnScope.FirstContactMessage(model:IdentityViewModel,row:JSONObj
             Text(isolate(title(row,language)),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    Text(stringResource(if(!admin||senderMode=="personal")R.string.first_contact_direct_context else R.string.first_contact_office_context),
+        style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(admin){
         Text(stringResource(R.string.chat_sender_mode),style=MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             if(!personalOnly)DirectoryViewChip(senderMode=="school",R.string.comms_administration,enabled=!sending){selectSender("school")}
             DirectoryViewChip(senderMode=="personal",R.string.chat_sender_personal,enabled=!sending){selectSender("personal")}
         }
-        Text(stringResource(if(senderMode=="school")R.string.chat_sender_shared_hint else R.string.chat_sender_private_hint))
         SchoolButton(label=stringResource(R.string.conversation_open),onClick={send(false,openOnly=true)},enabled=!sending,
             modifier=Modifier.focusRequester(openFocus),busy=pendingAction=="open",reserveBusy=true,busyLabel=stringResource(R.string.loading))
     }

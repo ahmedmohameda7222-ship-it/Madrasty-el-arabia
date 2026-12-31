@@ -246,12 +246,14 @@ export function ContactDirectory({ locale, contact }: { locale: Locale; contact?
       <button className="comms-icon-button" type="button" aria-label={text.back} disabled={!!opening} onClick={()=>{draftInput.current?.blur();setDraft(undefined);setOpenError("");setReturnPending(true);}}><Icon name="back"/></button>
       <div className="comms-first-contact"><NativeAvatar name={draft.displayName??label(draft,locale)} locale={locale} size={48}/><div><h1><bdi>{draft.displayName??label(draft,locale)}</bdi></h1><p>{label(draft,locale)}</p></div></div>
     </header>
+    <p className="comms-first-error" data-contact-channel={!adminCompose||sendAs==="personal"?"direct":"office"}>
+      {!adminCompose||sendAs==="personal"?(locale==="ar"?"مستلم واحد · محادثة خاصة. يظهر اسمك للمستلم، والرد حسب صلاحية المحادثة.":"1 Empfänger · Private Unterhaltung. Dein Name ist sichtbar; Antworten nach bestätigter Berechtigung."):(locale==="ar"?"جهة اتصال واحدة تم اختيارها · وصول موظفي الإدارة المخوّلين حسب الصلاحيات؛ العدد غير معروف.":"Ein Kontakt ausgewählt · Zugriff für berechtigte Mitarbeitende der Schulverwaltung; Anzahl nicht bekannt. Antworten nach bestätigter Berechtigung.")}
+    </p>
     {adminCompose&&<div className="auth-form comms-first-sender">
       <label>{locale==="ar"?"إرسال باسم":"Senden als"}<select value={sendAs} disabled={!!opening} onChange={event=>{setSendAs(event.target.value as typeof sendAs);setFirstId(crypto.randomUUID());}}>
         {draft.role!=="admin"&&<option value="school">{locale==="ar"?"إدارة المدرسة":"Schulverwaltung"}</option>}
         <option value="personal">{locale==="ar"?"باسمي الشخصي (خاص)":"Mein Name (privat)"}</option>
       </select></label>
-      <p className="comms-first-error">{sendAs==="school"?(locale==="ar"?"محادثة المدرسة مشتركة بين مسؤولي الإدارة.":"Gemeinsamer Schulchat für alle berechtigten Admins."):(locale==="ar"?"سيظهر اسمك للمستلم؛ هذه محادثة خاصة بينكما.":"Dein Name ist für die empfangende Person sichtbar. Nur ihr beide habt Zugriff.")}</p>
       <NativeButton disabled={!!opening} busy={firstAction==="open"} busyLabel={dictionary(locale).loading} onClick={()=>void sendFirst("open")}>{locale==="ar"?"فتح المحادثة":"Unterhaltung öffnen"}</NativeButton>
     </div>}
     <form className="comms-composer auth-form" onSubmit={event=>{event.preventDefault();void sendFirst();}}>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="broadcast_open_confirmed">Mitteilung ansehen</string>
-    <string name="broadcast_delivery_separate">Die Mitteilung wird nach Bestätigung veröffentlicht. Der Zustellstatus erscheint getrennt im Verlauf.</string>
+    <string name="broadcast_delivery_separate">Die Mitteilung wird nach Bestätigung veröffentlicht. Die Anzahl der berechtigten Empfänger in der Vorschau ist keine Zustellbestätigung. Der Zustellstatus erscheint getrennt im Verlauf.</string>
     <string name="broadcast_history_record_not_visible">Die Mitteilung ist auf dieser Seite nicht sichtbar. Aktualisiere die Liste oder zeige weitere Einträge an.</string>
     <string name="thread_office_context">Offizieller Kontakt</string>
     <string name="thread_system_context">Systemnachricht</string>
@@ -12,4 +12,6 @@
     <string name="academic_exam_context">Prüfungstermine, Ankündigungen und veröffentlichte Ergebnisse</string>
     <string name="academic_evaluation_context">Beurteilung eines Zeitraums: Mitarbeit, Verständnis und Vorbereitung, getrennt von Prüfungsnoten.</string>
     <string name="academic_grades_context">Punkte für bestehende Arbeiten und Prüfungen erfassen. Null Punkte sind nicht dasselbe wie fehlende Punkte.</string>
+    <string name="first_contact_direct_context">1 Empfänger · Private Unterhaltung. Dein Name ist sichtbar; Antworten nach bestätigter Berechtigung.</string>
+    <string name="first_contact_office_context">Ein Kontakt ausgewählt · Zugriff für berechtigte Mitarbeitende der Schulverwaltung; Anzahl nicht bekannt. Antworten nach bestätigter Berechtigung.</string>
 </resources>
