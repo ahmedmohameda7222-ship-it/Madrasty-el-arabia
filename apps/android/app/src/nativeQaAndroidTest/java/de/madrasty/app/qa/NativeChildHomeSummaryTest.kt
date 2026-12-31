@@ -119,6 +119,8 @@ class NativeChildHomeSummaryTest {
   fun firstVisible(){
    assertEquals(firstId,nav.child)
    summaryPart("attendance","Anwesend")
+   summaryPart("count",": 2")
+   summaryPart("notice","Prüfungstermin")
    summaryPart("homework",work.getString("title"))
    summaryPart("homework",formatSchoolDate(work.getString("dueOn"),Locale.GERMAN))
    summaryPart("exam",exam.getString("title"))
@@ -129,6 +131,8 @@ class NativeChildHomeSummaryTest {
   fun secondVisible(){
    assertEquals(secondId,nav.child)
    summaryPart("attendance","Nicht erfasst")
+   summaryPart("count",": 1")
+   compose.onAllNodesWithTag("home-summary-notice",useUnmergedTree=true).assertCountEquals(0)
    summaryPart("homework","Keine kommende Hausaufgabe")
    summaryPart("exam","Keine kommende Prüfung")
    summaryPart("fee",amount)

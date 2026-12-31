@@ -116,7 +116,7 @@ internal enum class PublicationSection(val endpoint:String,val heading:Int,val n
     Events("/events",R.string.school_events,R.string.publish_new_event),
 }
 private data class PublishingClass(val id:String,val name:String,val canWrite:Boolean)
-private data class PublishingCalendar(val date:LocalDate,val timezone:String,val schoolWide:Boolean,val classes:List<PublishingClass>){
+private data class PublishingCalendar(val date:LocalDate,val timezone:String,val schoolWide:Boolean,val classes:List<PublishingClass>,val notificationCounts:Map<String,Int> = emptyMap()){
     val canCompose get()=schoolWide||classes.any{it.canWrite}
 }
 internal typealias PublicationCreateExternalExit=(proceed:()->Unit,cancel:()->Unit)->Unit
@@ -177,7 +177,13 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
                 val record=choices.getJSONObject(i)
                 PublishingClass(record.getString("id"),isolate(record.getString("code"))+" · "+
                     isolate(record.getString(if(language=="de")"nameDe" else "nameAr")),record.getBoolean("canWrite"))
-            })
+            },data.optJSONObject("notificationPreview")?.optJSONArray("counts")?.let{counts->
+                (0 until counts.length()).mapNotNull{index->
+                    val row=counts.optJSONObject(index)?:return@mapNotNull null
+                    val count=row.optInt("eligibleCount",-1)
+                    if(count<0||!row.has("classId"))null else (if(row.isNull("classId"))"school" else row.getString("classId")) to count
+                }.toMap()
+            }?:emptyMap())
     }}
     var lastCreateOptions by remember(readPartition,language,publicationTask){mutableStateOf<Pair<Int,PublishingCalendar>?>(null)}
     var lastCreateConfirmedAt by remember(readPartition,language,publicationTask){mutableStateOf<String?>(null)}
@@ -1143,6 +1149,13 @@ private fun PublicationEditor(
         if(classKey=="school")Text(stringResource(R.string.publish_whole_school))
         else Text(options.firstOrNull{it.id==classKey}?.name?:isolate(record?.string(if(language=="de")"classDe" else "classAr").orEmpty()))
         value.optJSONObject("timing")?.let{EventTimingLine(it,calendar.timezone,language)}
+        Text(stringResource(R.string.publish_preview_channel))
+        Text(stringResource(if(saved?.optString("state")=="published")R.string.publish_preview_update_now else R.string.publish_preview_publish_now))
+        val eligible=calendar.notificationCounts[classKey]
+        val countLabel=eligible?.let{java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(it)}
+            ?:stringResource(R.string.publish_preview_count_unavailable)
+        Text(stringResource(R.string.publish_preview_eligible_count)+" "+isolate(countLabel)+". "+stringResource(R.string.publish_preview_not_delivered))
+
         val versions=value.getJSONObject("copy")
         for(loc in listOf("ar","de"))versions.optJSONObject(loc)?.let{copy->
             val dir=if(loc=="ar")TextDirection.ContentOrRtl else TextDirection.ContentOrLtr

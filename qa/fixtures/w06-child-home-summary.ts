@@ -46,6 +46,7 @@ export async function prepareW06ChildHome(school:FixtureSchool,admin:string,cale
  const announced=examAnnouncementReceipt.parse(await send(`/academics/exams/${initialExam.id}/announce`,{revision:initialExam.revision,date:clock.homeworkDue,time:"10:30"},teacher));
  const exam=examEntry.parse(await read(`/academics/exams/${initialExam.id}`,teacher));
  assert.equal(exam.id,initialExam.id);assert.equal(exam.announcementId,announced.announcementId);assert.equal(exam.announcedDate,clock.homeworkDue);assert.equal(exam.announcedTime,"10:30");
+ await school.projectW06ExamNotice(exam.id);
  const bank=await read("/finance/bank");
  if(!bank.active){
    const proposal={beneficiary:"Musterschule QA",iban:"DE89370400440532013000",revision:0};
@@ -76,6 +77,8 @@ export async function prepareW06ChildHome(school:FixtureSchool,admin:string,cale
  assert.equal(a?.state,"ready");assert.equal(b?.state,"ready");
  if(a?.state!=="ready"||b?.state!=="ready")throw Error("Child summary unavailable");
  assert.equal(a.schoolDate,clock.day);assert.equal(b.schoolDate,clock.day);
+ assert.equal(a.visibleItemCount,2);assert.equal(b.visibleItemCount,1);
+ assert.equal(a.recentChildNotice?.template,"exam_scheduled");assert.equal(b.recentChildNotice,null);
  assert.deepEqual(a.attendance,{state:"recorded",status:"present"});assert.deepEqual(b.attendance,{state:"not_recorded"});
  assert.deepEqual(a.homework,{state:"upcoming",id:work.id,title:work.title,dueDate:work.dueOn});assert.deepEqual(b.homework,{state:"none"});
  assert.deepEqual(a.exam,{state:"upcoming",id:exam.id,title:exam.title,date:clock.homeworkDue,time:"10:30"});assert.deepEqual(b.exam,{state:"none"});
@@ -87,6 +90,7 @@ export async function prepareW06ChildHome(school:FixtureSchool,admin:string,cale
  const otherA=other.find(row=>row.id===first.id)?.homeSummary,otherB=other.find(row=>row.id===second.id)?.homeSummary;
  assert.equal(otherA?.state,"ready");assert.equal(otherB?.state,"ready");
  if(otherA?.state!=="ready"||otherB?.state!=="ready")throw Error("Other payer summary unavailable");
+ assert.equal(otherA.visibleItemCount,3);assert.equal(otherB.visibleItemCount,0);
  assert.deepEqual(otherA.fee,{state:"open",id:hidden.id,dueDate:hidden.dueDate,currency:hidden.currency,balanceMinor:hidden.balanceMinor});
  assert.deepEqual(otherB.fee,{state:"no_visible_open_invoice"});
  assert.ok(!JSON.stringify(other).includes(visible.id));

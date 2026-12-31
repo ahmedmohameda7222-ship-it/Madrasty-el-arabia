@@ -618,6 +618,14 @@ function PublishingEditor({locale,kind,options,record,dismiss,allowCreate=true,a
       <h2 ref={focusPreview} tabIndex={guidedTask?-1:undefined}>{text.preview}</h2>
       <p>{review.audience.kind==="school"?text.school:<bdi>{reviewName}</bdi>}</p>
       {"timing" in review&&<EventDate locale={locale} timing={review.timing} zone={options.timezone}/>}
+      <p>{locale==="ar"?"القناة: منشور مدرسي في التطبيق، بدون رد جماعي أو مرفقات هنا.":"Kanal: Schulbeitrag in der App, ohne Gruppen-Antwort oder Anhänge in diesem Formular."}</p>
+      <p>{selected?.state==="published"?(locale==="ar"?"حفظ تعديل منشور قائم يحدّثه فورًا.":"Speichern aktualisiert einen veröffentlichten Beitrag sofort."):(locale==="ar"?"حفظ المسودة لا ينشرها. النشر بعد التأكيد مباشرة؛ موعد الحدث ليس موعد النشر.":"Speichern bleibt privat. Veröffentlichung unmittelbar nach Bestätigung; der Veranstaltungstermin ist kein Veröffentlichungszeitpunkt.")}</p>
+      {(()=>{
+        const preview=options.notificationPreview;
+        const count=preview?.counts.find(row=>row.classId===(review.audience.kind==="school"?null:review.audience.classId));
+        return <p>{locale==="ar"?"مستلمو الإشعار المؤهلون عند تحميل الخيارات:":"Berechtigte Benachrichtigungsempfänger beim Laden der Optionen:"} {count?<bdi>{new Intl.NumberFormat(intl(locale)).format(count.eligibleCount)}</bdi>:(locale==="ar"?"غير متاح":"Nicht verfügbar")}. {locale==="ar"?"قد يتغير العدد؛ لا يعني التسليم.":"Die Anzahl kann sich ändern; keine Zustellbestätigung."}</p>;
+      })()}
+
       {originalLocales.map((key)=>{
         const value=review.copy[key];
         return value&&<article className="timetable-day" lang={key} dir={key==="ar"?"rtl":"ltr"} key={key}>

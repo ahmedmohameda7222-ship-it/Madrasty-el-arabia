@@ -341,11 +341,11 @@ export function StaffWorkspace({locale,canCreateAdmin}:{locale:Locale;canCreateA
         </form>:<>
           {(chosen.workEmail||chosen.membership?.email)&&<p className={`${css.muted} ${css.workIdentifier}`}><bdi>{chosen.workEmail??chosen.membership?.email}</bdi></p>}
           {chosen.workPhone&&<p className={css.muted}><bdi>{chosen.workPhone}</bdi></p>}
-          {viewStatus==="ready"&&chosen.assignmentToday?.state==="missing"&&!!chosen.accountId&&!chosen.disabled&&<div className={css.actions}><p>{locale==="ar"?"لا يوجد تكليف لهذا المدرس في":"Keine Zuordnung für diese Lehrkraft am"} <bdi>{chosen.assignmentToday.asOf}</bdi></p><Link className={css.smallButton} href={`/${locale}/school/more/classes`}>{locale==="ar"?"إكمال التكليف":"Zuordnung vervollständigen"}</Link></div>}
+          {viewStatus==="ready"&&chosen.assignmentToday?.state==="missing"&&!!chosen.accountId&&!chosen.disabled&&<div className={css.actions}><p>{locale==="ar"?"لا يوجد تكليف لهذا المدرس في":"Keine Zuordnung für diese Lehrkraft am"} <bdi>{chosen.assignmentToday.asOf}</bdi></p><Link className={css.smallButton} href={`/${locale}/school/more/assignments?advanced=1&staff=${encodeURIComponent(chosen.id)}`}>{locale==="ar"?"إكمال التكليف":"Zuordnung vervollständigen"}</Link></div>}
           <p className={css.muted}>{t.activeFrom}: <bdi>{chosen.activeFrom}</bdi></p>
           {chosen.activeUntil&&<p className={css.muted}>{t.activeUntil}: <bdi>{chosen.activeUntil}</bdi></p>}
           {(chosen.membership?.status!=="deleted"&&(chosen.membership?.wasAdmin?canCreateAdmin:chosen.role==="teacher"||canCreateAdmin))&&<button type="button" id="staff-open-editor" className={css.secondary} disabled={busy||viewStatus!=="ready"} onClick={()=>{dirtyRef.current=false;setEditing(true);}}>{t.edit}</button>}
-          {chosen.role==="teacher"&&<Link className={css.smallButton} href={`/${locale}/school/more/classes`}>{t.classLink}</Link>}
+          {chosen.role==="teacher"&&chosen.assignmentToday?.state!=="missing"&&<Link className={css.smallButton} href={`/${locale}/school/more/assignments?advanced=1&staff=${encodeURIComponent(chosen.id)}`}>{t.classLink}</Link>}
           {chosen.membership?.canManage&&chosen.membership.status!=="deleted"&&<div className={css.actions}>
             {canCreateAdmin&&chosen.membership.status==="active"&&chosen.membership.wasAdmin&&(()=>{
               const next=chosen.membership.personas.includes("admin")?"adminOff":"adminOn";

@@ -149,6 +149,9 @@ function guardianHomeHints(summary:ChildHomeSummary|undefined,locale:Locale){
     fee:summary.fee.state==="no_visible_open_invoice"?t.noInvoice:<><bdi>{formatMoney(summary.fee.balanceMinor,summary.fee.currency,locale)}</bdi> · <bdi>{date(summary.fee.dueDate)}</bdi></>,
   };
 }
+const childNoticeLabels={
+  attendance_unexcused:{ar:"إشعار حضور",de:"Anwesenheitshinweis"},attendance_corrected:{ar:"تحديث الحضور",de:"Anwesenheit aktualisiert"},arrival_confirmed:{ar:"تم تأكيد الوصول",de:"Ankunft bestätigt"},exam_scheduled:{ar:"موعد اختبار",de:"Prüfungstermin"},homework_assigned:{ar:"واجب جديد",de:"Neue Hausaufgabe"},homework_updated:{ar:"تحديث واجب",de:"Hausaufgabe aktualisiert"},result_published:{ar:"نتيجة منشورة",de:"Veröffentlichtes Ergebnis"},result_corrected:{ar:"تحديث نتيجة",de:"Ergebnis aktualisiert"}
+} as const;
 function GuardianHome({locale}:{locale:Locale}){
   const text=copy[locale],base=`/${locale}/school`,actor=useAccountScope();
   const hintRoot=useId();
@@ -176,10 +179,15 @@ function GuardianHome({locale}:{locale:Locale}){
   function choose(id:string){
     if(current&&rows?.some(child=>child.id===id))rememberChild(id);
   }
+  const countDetail=(item:typeof rows extends (infer R)[]|undefined?R:never)=>{
+    const count=current&&item.homeSummary?.state==="ready"?item.homeSummary.visibleItemCount:undefined;
+    return typeof count==="number"? (locale==="ar"?"واجبات واختبارات قادمة وفواتير مفتوحة: ":"Kommende Aufgaben, Prüfungen und offene Rechnungen: ")+new Intl.NumberFormat(locale).format(count):undefined;
+  };
+  const childChoices=(rows??[]).map(item=>({...item,detail:countDetail(item)}));
   function visibleSelected(){
     if(shown.status==="refused")return <section className="guardian-home-recovery">
       <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>
-      {current&&rows?.length?<GuardianChildMenu locale={locale} choices={rows??[]} onSelect={choose}/>:null}
+      {current&&rows?.length?<GuardianChildMenu locale={locale} choices={childChoices} onSelect={choose}/>:null}
     </section>;
     if(shown.status==="empty")return <AsyncSurface locale={locale} state={{kind:"empty"}}/>;
     if(shown.status!=="ready"&&shown.status!=="readOnly")return null;
@@ -191,12 +199,12 @@ function GuardianHome({locale}:{locale:Locale}){
     const dueOrder=guardianDueOrder(summary);
     return <>
       <RoleHero persona="guardian" title={child.displayName} detail={classroom??text.children}
-        titleContent={<GuardianChildMenu locale={locale} choices={rows??[]} selected={child} onSelect={choose} enabled={!readOnly}/>}
+        titleContent={<GuardianChildMenu locale={locale} choices={childChoices} selected={child} onSelect={choose} enabled={!readOnly}/>}
         action={{href:`${base}/children?child=${encodeURIComponent(child.id)}`,label:text.profile,disabled:readOnly}}/>
       <section className="guardian-home-day auth-card" data-guardian-home-actions data-home-summary>
         <h2>{locale==="ar"?"إجراءات سريعة":"Schnellzugriff"}</h2>
         <div aria-live="polite">
-          {summary?.state==="ready"&&hints?<><p data-home-summary-part="attendance">{t.attendance} · <bdi>{formatSchoolDate(summary.schoolDate,locale)}</bdi>: <strong>{hints.attendance}</strong></p><ConfirmedAt locale={locale} value={summary.checkedAt}/></>:<p role="status">{t.summaryUnavailable}</p>}
+          {summary?.state==="ready"&&hints?<><p data-home-summary-part="attendance">{t.attendance} · <bdi>{formatSchoolDate(summary.schoolDate,locale)}</bdi>: <strong>{hints.attendance}</strong></p><ConfirmedAt locale={locale} value={summary.checkedAt}/>{typeof summary.visibleItemCount==="number"&&<p data-home-summary-part="count">{countDetail(child)}</p>}{summary.recentChildNotice&&<p data-home-summary-part="notice">{locale==="ar"?"إشعار حديث لهذا الطفل":"Aktueller Hinweis zu diesem Kind"}: <strong>{childNoticeLabels[summary.recentChildNotice.template][locale]}</strong></p>}</>:<p role="status">{t.summaryUnavailable}</p>}
         </div>
         <ul className="group-list">{[...([
           [locale==="ar"?"تبرير الغياب":"Abwesenheit entschuldigen",`${base}/children/${child.id}/excuse?returnChild=${child.id}&from=home`,"file",undefined],
@@ -288,6 +296,7 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
         <h2>{text.today}</h2>
         {activeLessonChoice&&activeLessonChoice.lessons.length>1&&<p role="status">{text.chooseLesson}</p>}
         {teacher||child?<time className="home-lesson-date" dateTime={day}>{schoolDate}</time>:null}
+        {teacher&&current&&clock?.day===day&&clock.timezone===week.timezone&&<p data-teacher-lesson-count={lessons.length}>{locale==="ar"?"الحصص المجدولة":"Geplante Unterrichtsstunden"}: <bdi>{new Intl.NumberFormat(locale).format(lessons.length)}</bdi></p>}
         {lessons.length?<ul className="group-list">{lessons.map(row=>{
           if(child)return <li className="timetable-session" key={row.id}>
             <bdi dir="ltr">{minutes(row.start)} – {minutes(row.end)}</bdi>
@@ -296,10 +305,17 @@ function TodayLessons({locale,refresh,child,teacherAssignments,guardianFresh=tru
             {row.substitute&&<small>{text.substitute}</small>}
           </li>;
           const selected=activeLessonChoice?.lessons.some(lesson=>lesson.id===row.id);
+          const knownClock=current&&clock?.day===day&&clock.timezone===week.timezone?clock:undefined;
+          // Ending a time window is not evidence that the lesson was documented,
+          // attendance approved, or assignments completed.
+          const phase=selected&&knownClock?activeLessonChoice?.kind==="current"?text.currentLesson:text.next:
+            knownClock&&row.end<=knownClock.minutes?(locale==="ar"?"انتهى الوقت المحدد":"Zeitfenster beendet"):
+            knownClock&&row.start>knownClock.minutes?(locale==="ar"?"لاحقًا اليوم":"Später heute"):undefined;
+
           const content=<><bdi dir="ltr" className="confirmed-number">{minutes(row.start)} – {minutes(row.end)}</bdi>
             <span><bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
               <small><bdi>{[locale==="ar"?row.classNameAr:row.classNameDe,locale==="ar"?row.roomNameAr:row.roomNameDe,row.roomCode].filter(Boolean).join(" · ")}</bdi></small>
-              {selected&&<small>{activeLessonChoice?.kind==="current"?text.currentLesson:text.next}</small>}
+              {phase&&<small data-home-lesson-phase>{phase}</small>}
               {row.substitute?<small>{text.substitute}</small>:null}
             </span></>;
           return <li key={row.id}>

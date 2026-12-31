@@ -110,6 +110,7 @@ class NativeStaffAssignmentDayTest {
    tap(action("Zuordnung vervollständigen"))
    val mode=exact(hasText("Klasseneinsätze",substring=false) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
    mode.assertIsSelected()
+   shown(hasTestTag("staff-assignment-context-name") and hasText(isolate(name),substring=false))
    capture("correction")
    val primary=item.getJSONObject("primary")
    val body=JSONObject().put("staffId",staffId).put("from",day).put("untilExclusive",tomorrow).put("revision",primary.getInt("revision"))

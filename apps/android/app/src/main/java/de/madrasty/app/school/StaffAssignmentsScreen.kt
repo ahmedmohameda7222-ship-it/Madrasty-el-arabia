@@ -168,6 +168,19 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
     var confirmAttempt by remember{mutableStateOf(0)}
     var confirmedVersion by remember{mutableStateOf<Pair<Int,Int>?>(null)}
     var assignmentContext by remember{mutableStateOf<NativeStaffProvisionReceipt?>(null)}
+    var assignmentExistingStaffId by remember{mutableStateOf<String?>(null)}
+    var existingAssignmentProfile by remember{mutableStateOf<AsyncState<JSONObject>?>(null)}
+    var existingAssignmentVersion by remember{mutableStateOf<Pair<String,Int>?>(null)}
+    LaunchedEffect(assignmentExistingStaffId,reload){
+        val id=assignmentExistingStaffId?:return@LaunchedEffect
+        existingAssignmentProfile=AsyncState.InitialLoading(SkeletonShape.Detail)
+        val result=assignmentLoad({reload++}){
+            val row=decodeData(model.schoolRequest("/school/staff/"+id)){it as JSONObject}.data
+            check(row.optString("id")==id&&row.optString("role")=="teacher"&&!row.optBoolean("disabled")&&!row.isNull("accountId"))
+            row
+        }
+        if(assignmentExistingStaffId==id){existingAssignmentVersion=id to reload;existingAssignmentProfile=result}
+    }
     val exactCreated=(confirmedNewStaff as? AsyncState.Ready)?.content?.takeIf{row->
         if(confirmedVersion!=(reload to confirmAttempt))return@takeIf false
         val receipt=provisionReceipt
@@ -336,7 +349,7 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
                     Text(isolate(confirmed.getString("displayName")),Modifier.testTag("staff-provision-confirmed-name"),style=MaterialTheme.typography.titleMedium)
                     Text(fm("Vervollständige Klassen, Fächer und erforderliche Zugriffsrechte der Lehrkraft.","أكمل تكليف المدرس والفصول والصلاحيات اللازمة."),style=MaterialTheme.typography.bodyMedium)
                     if(!assigning){
-                        SchoolButton(stringResource(R.string.staff_assignments),onClick={profileNavExit(profileBackFocus){assignmentContext=provisionReceipt;assigning=true}},enabled=!profileBusy)
+                        SchoolButton(stringResource(R.string.staff_assignments),onClick={profileNavExit(profileBackFocus){assignmentExistingStaffId=null;assignmentContext=provisionReceipt;assigning=true}},enabled=!profileBusy)
                         openTimetable?.let{open->SchoolButton(fm("Wochenplan öffnen","فتح الجدول الدراسي"),onClick={profileNavExit(profileBackFocus,open)},enabled=!profileBusy)}
                     }
                 }else confirmedNewStaff?.let{AsyncSurface(it,SkeletonShape.Detail){}}
@@ -347,7 +360,7 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
                 style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurface)
         }
         Choice(!assigning,R.string.staff_profiles,enabled=!profileBusy,modifier=Modifier.focusRequester(profileModeFocus)){
-            if(assigning)profileNavExit(profileModeFocus){resetProfileSelection();assignmentContext=null;assigning=false}
+            if(assigning)profileNavExit(profileModeFocus){resetProfileSelection();assignmentContext=null;assignmentExistingStaffId=null;existingAssignmentProfile=null;assigning=false}
         }
         Choice(assigning,R.string.class_assignments,enabled=!profileBusy,modifier=Modifier.focusRequester(assignmentModeFocus)){
             if(!assigning)profileNavExit(assignmentModeFocus){resetProfileSelection();assigning=true}
@@ -371,12 +384,14 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
         }
         if(assigning){
             val context=assignmentContext
-            val preferred=exactCreated?.takeIf{context!=null&&it.optString("id")==context.staffId}
+            val existingId=assignmentExistingStaffId
+            val preferred=if(existingId!=null)(existingAssignmentProfile as? AsyncState.Ready)?.content?.takeIf{existingAssignmentVersion==(existingId to reload)&&it.optString("id")==existingId} else exactCreated?.takeIf{context!=null&&it.optString("id")==context.staffId}
             val teachers=((visiblePeople as? AsyncState.Ready)?.content?.filterNot{it.isNull("accountId")||it.getBoolean("disabled")}.orEmpty()+listOfNotNull(preferred)).distinctBy{it.getString("id")}
             val destination=context?.let{receipt->if(receipt.classId!=null&&receipt.yearId!=null)SchoolWorkTarget.ClassAssignment(receipt.classId,receipt.yearId)else null}?:initial
-            if(context==null||preferred!=null)ClassAssignments(model,commands,teachers,destination,teacherState=visiblePeople,requestScopeExit=::profileNavExit,
+            if(preferred!=null&&existingId!=null)Text(isolate(preferred.getString("displayName")),Modifier.testTag("staff-assignment-context-name"),style=MaterialTheme.typography.titleMedium)
+            if((context==null&&existingId==null)||preferred!=null)ClassAssignments(model,commands,teachers,destination,teacherState=visiblePeople,requestScopeExit=::profileNavExit,
                 assignmentResetVersion=assignmentResetVersion,onAssignmentDirty={profileDirty=it},onAssignmentPending={profilePending=it},preferredStaffId=preferred?.getString("id"))
-            else confirmedNewStaff?.let{AsyncSurface(it,SkeletonShape.Detail){}}
+            else (if(existingId!=null)existingAssignmentProfile else confirmedNewStaff)?.let{AsyncSurface(it,SkeletonShape.Detail){}}
         }
         if(!assigning)AsyncSurface(visiblePeople) { rows ->
                 PolishGroup {
@@ -400,7 +415,7 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
                     if(visiblePeople is AsyncState.Ready&&rows.firstOrNull{it.optString("id")==row.optString("id")}?.optJSONObject("assignmentToday")?.optString("state")=="missing"&&!row.isNull("accountId")&&!row.optBoolean("disabled")){
                         val assignmentOpener=remember{FocusRequester()}
                         SchoolButton(if(LocalConfiguration.current.locales[0].language=="ar")"إكمال التكليف" else "Zuordnung vervollständigen",modifier=Modifier.focusRequester(assignmentOpener),enabled=!profileBusy,onClick={
-                            profileNavExit(assignmentOpener){resetProfileSelection();assigning=true;assignmentResetVersion++}
+                            profileNavExit(assignmentOpener){resetProfileSelection();assignmentContext=null;existingAssignmentProfile=null;assignmentExistingStaffId=row.getString("id");assigning=true;assignmentResetVersion++}
                         })
                     }
                     if(status!="deleted"&&(membership?.optBoolean("wasAdmin")!=true||canCreateAdmin)){

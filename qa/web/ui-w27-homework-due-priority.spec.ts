@@ -17,7 +17,15 @@ test("W27 signed Guardian homework shows due-prioritized unassessed items and ge
       page.on("request",r=>{if(new URL(r.url()).pathname.startsWith("/api/v1/academics/homework")&&!['GET','HEAD','OPTIONS'].includes(r.method()))writes.push(r.method())});
       const check=async(child:string,order:typeof a.ordered,marked:boolean)=>{
         await page.goto(`/de/school/more/homework?child=${child}`);
-        const group=page.locator("details.homework-subject-group");await expect(group).toHaveCount(1);
+        const group=page.locator("details.homework-subject-group");await expect(group).toHaveCount(marked?4:2);
+        await expect(page.getByText("Abgabestatus nicht erfasst. Angezeigt werden die geladenen Hausaufgaben.",{exact:true})).toBeVisible();
+        const current=page.locator('[data-homework-phase="unassessed"]');const history=page.locator('[data-homework-phase="assessed"]');
+        await expect(current.getByRole("heading",{name:"Hausaufgaben ohne Punktzahl",exact:true})).toBeVisible();
+        await expect(current.locator("button.group-row")).toHaveCount(marked?2:4);
+        if(marked){
+          await expect(history.getByRole("heading",{name:"Bewertete Hausaufgaben · Verlauf",exact:true})).toBeVisible();
+          await expect(history.locator("button.group-row")).toHaveCount(2);
+        }else await expect(history).toHaveCount(0);
         const rows=group.locator("button.group-row");await expect(rows).toHaveCount(4);
         await expect.poll(()=>rows.evaluateAll(nodes=>nodes.map(node=>node.id))).toEqual(order.map(w=>`homework-row-${w.id}`));
         for(const [index,work] of order.entries()){

@@ -139,6 +139,14 @@ class NativeAttendanceRosterThirtyTest {
             node.performScrollTo()
             compose.waitUntil(10_000){compose.onAllNodes(mark and isEnabled()).fetchSemanticsNodes().singleOrNull()?.boundsInRoot?.let{it.width>0f&&it.height>0f}==true}
             node.assertIsDisplayed().assertIsEnabled().assertIsNotSelected()
+            val layout=compose.onNodeWithTag("attendance-row-layout-$id",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            val identity=compose.onNodeWithTag("attendance-row-identity-$id",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            val markBox=compose.onNodeWithTag("attendance-row-mark-$id",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            val density=context.resources.displayMetrics.density
+            if(layout.width/density>=560f&&context.resources.configuration.fontScale<1.4f){
+                assertTrue("Adaptive row must have horizontally adjacent identity and marks",markBox.left>=identity.right-1f)
+                assertTrue("Adaptive row must align identity and marks",kotlin.math.abs(identity.top-markBox.top)<=density*2f)
+            }else assertTrue("Compact row must keep marks beneath identity",markBox.top>=identity.bottom-1f)
             node.performTouchInput{click()}
             compose.waitUntil(10_000){compose.onAllNodes(mark and isSelected()).fetchSemanticsNodes().size==1}
             node.assertIsSelected()

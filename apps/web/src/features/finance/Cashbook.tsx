@@ -80,6 +80,11 @@ function CashbookContents({locale,data,version,current,onEditing,refresh}:{local
     <p id="cashbook-period-summary" className={css.secondary}>{ar?"ملخص الخزنة للفترة المحددة · ":"Kassenübersicht für den gewählten Monat · "}<bdi dir="ltr">{data.month}</bdi></p>
     <div className={css.metrics}>{([["in",data.incomeMinor],["out",data.expenseMinor]] as const).map(([label,value])=><div key={label}><small>{t[label]}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div>
     <details className={css.disclosure}><summary>{locale==="ar"?"تفاصيل الشهر":"Monatsdetails"}</summary><div className={css.metrics}>{([["opening",data.openingMinor],["deposits",data.depositsMinor],["refunds",data.refundsMinor],["corrections",data.correctionsMinor],["closing",data.closingMinor]] as const).map(([label,value])=><div key={label}><small>{t[label]}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div></details>
+    <section aria-label={ar?"الحركات البنكية المسجلة":"Erfasste Bankbewegungen"} className={css.panel}>
+      <h2>{ar?"الحركات البنكية المسجلة":"Erfasste Bankbewegungen"}</h2>
+      <p className={css.secondary}>{ar?"للفترة المحددة فقط؛ لا تمثل رصيد البنك أو كشف الحساب البنكي.":"Nur für den gewählten Monat; kein Bankkontostand und kein Bankauszug."}</p>
+      {data.recordedBank?<div className={css.metrics}>{([[ar?"وارد للبنك":"Bankzugänge",data.recordedBank.inflowMinor],[ar?"صادر من البنك":"Bankabgänge",data.recordedBank.outflowMinor],[ar?"صافي الحركات المسجلة":"Netto erfasst",data.recordedBank.netMinor]] as const).map(([label,value])=><div key={label}><small>{label}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div>:<p>{ar?"إجمالي الحركات البنكية غير متاح.":"Summe der Bankbewegungen nicht verfügbar."}</p>}
+    </section>
     {confirmed&&<div role="status" className={css.panel}><strong>{t.saved}</strong><p><bdi>{confirmed.description}</bdi> · <bdi>{financeDate(confirmed.date,locale)}</bdi> · <bdi dir="ltr">{confirmed.signedMinor<0?"−":"+"}{money(confirmed.signedMinor)}</bdi></p></div>}
     {!activeEditor&&current&&<a className="plain-button" href={"/"+locale+"/school/more/receipts?state=needs_matching&month="+data.month}>{ar?"مدفوعات تحتاج مطابقة":"Offene Zahlungszuordnungen"}</a>}
     {data.canPost&&!activeEditor&&<button id="cashbook-new" className="primary-button" type="button" disabled={!current} onClick={event=>openEditor("new",event.currentTarget)}>{t.new}</button>}
@@ -96,7 +101,7 @@ function CashbookContents({locale,data,version,current,onEditing,refresh}:{local
       <AsyncSurface locale={locale} state={{kind:"error",retry:ledger.retry}}/>:
       <AcademicPageItems locale={locale} page={ledger} filteredEmpty={!!query||!!channel} emptyMessage={query||channel?undefined:t.empty}>{items=><ul className={css.entries}>{items.map(entry=><li key={entry.id}>
        <div><strong>{entry.reversalOf?(ar?"تصحيح حركة":"Buchungskorrektur"):entry.kind==="fee"&&entry.channel==="bank"?(ar?"اشتراك بتحويل بنكي":"Schulgebühr per Überweisung"):t[entry.kind]}</strong>
-        <small>{entry.channel==="bank"?(ar?"البنك":"Bank"):entry.channel==="transfer"?(ar?"نقل بين الحسابين":"Umbuchung"):(ar?"الخزنة":"Kasse")} · <bdi>{financeDate(entry.date,locale)}</bdi></small><small><bdi>{entry.description}</bdi></small>
+        <small>{entry.channel==="bank"?(ar?"البنك":"Bank"):entry.channel==="transfer"?(ar?"نقل بين الحسابين":"Umbuchung"):(ar?"الخزنة":"Kasse")} · <bdi>{financeDate(entry.date,locale)}</bdi></small><small>{entry.receiptId?(ar?"مرجع الإيصال: ":"Belegreferenz: "):""}<bdi>{entry.description}</bdi></small>
         {entry.receiptId&&<a href={"/"+locale+"/school/more/receipts?receipt="+entry.receiptId+"&returnCashbook=1&month="+data.month}>{ar?"فتح الإيصال":"Beleg öffnen"}</a>}
         {data.canPost&&entry.canReverse&&!activeEditor&&<button id={"cashbook-correct-"+entry.id} type="button" disabled={!current} className="plain-button" onClick={event=>openEditor(entry.id,event.currentTarget,entry)}>
           {ar?"تصحيح الحركة":"Buchung korrigieren"}</button>}

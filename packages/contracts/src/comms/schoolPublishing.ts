@@ -43,9 +43,13 @@ export const newsQuery=pageQuerySchema.extend({classId:id.optional(),view:z.enum
 export const eventsQuery=newsQuery.extend({month:schoolMonth,day:schoolDateSchema.optional()}).refine(value=>!value.day||value.day.slice(0,7)===value.month,{path:["day"]});
 export const communicationCalendarQuery=z.object({month:schoolMonth,classId:id.optional(),view:z.enum(["feed","managed"]).default("feed")});
 export const communicationCalendarDay=z.object({date:schoolDateSchema,teaching:z.boolean().nullable(),events:z.int().nonnegative()});
+export const publicationNotificationPreview=z.object({asOf:z.iso.datetime(),
+  counts:z.object({classId:id.nullable(),eligibleCount:z.int().nonnegative()}).strict().array(),
+}).strict().refine(value=>new Set(value.counts.map(row=>row.classId)).size===value.counts.length,{message:"Duplicate preview scope"});
 export const publishingOptions=z.object({
   schoolDate:schoolDateSchema,timezone:z.string().min(1),schoolWide:z.boolean(),
   classes:z.object({id,code:z.string(),nameAr:z.string(),nameDe:z.string(),canWrite:z.boolean()}).array(),
+  notificationPreview:publicationNotificationPreview.optional(),
 });
 // Additive combined read; existing list, options and calendar endpoints stay compatible.
 export const calendarWorkspaceQuery=communicationCalendarQuery.extend({projection:z.literal("workspace"),month:schoolMonth.optional(),day:schoolDateSchema.optional()});

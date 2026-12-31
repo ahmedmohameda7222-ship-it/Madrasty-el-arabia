@@ -256,7 +256,8 @@ export function changeLink(
 // At most twelve authorized child IDs per opt-in page. These existing runtime-granted
 // projections apply the same linked child, published academic, approved attendance and
 // payer-visible invoice boundaries as their dedicated routes. No drafts, unread messages,
-// completion assumptions or per-family balance totals are inferred.
+// completion assumptions or per-family balance totals are inferred. Visible item count
+// includes upcoming homework/exams and payer-visible open invoices, not completion status.
 const homePageLimit=12;
 async function homeSummaries(tx:Transaction,ids:string[]){
   if(!ids.length)return new Map<string,z.infer<typeof childHomeSummarySchema>>();
@@ -268,12 +269,24 @@ async function homeSummaries(tx:Transaction,ids:string[]){
       return scoped`
         with linked as materialized (
           select child.id from unnest(${scoped.array(ids)}::uuid[]) as child(id) where app.has_child_link(child.id)
-        ), clock as (select app.school_today() as day)
+        ), clock as (select app.school_today() as day),
+        recent_notices as materialized (
+          select id,template_key,created_at from app.notice_inbox()
+          where not superseded and template_key in ('attendance_unexcused','attendance_corrected','arrival_confirmed','exam_scheduled','homework_assigned','homework_updated','result_published','result_corrected')
+          order by created_at desc,id desc limit 20
+        ), current_notice_targets as materialized (
+          select n.template_key,n.created_at,n.id,target.item from recent_notices n
+          cross join lateral app.open_school_notice(n.id) destination
+          cross join lateral jsonb_array_elements(destination.targets) target(item)
+          where target.item ? 'childId'
+        )
         select linked.id,
           case when clock.day is null then jsonb_build_object('state','unavailable')
           else jsonb_build_object(
             'state','ready','schoolDate',clock.day::text,
             'checkedAt',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+            'visibleItemCount',coalesce(h.total,0)+coalesce(e.total,0)+coalesce(f.total,0),
+            'recentChildNotice',n.value,
             'attendance',case when a.total=0 then jsonb_build_object('state','not_recorded')
               when a.total<>1 then jsonb_build_object('state','unavailable')
               when a.cancelled then jsonb_build_object('state','cancelled')
@@ -290,24 +303,29 @@ async function homeSummaries(tx:Transaction,ids:string[]){
             where clock.day is not null limit 2) recent
         ) a on true
         left join lateral (
-          select jsonb_build_object('state','upcoming','id',p.id,'title',p.title,'dueDate',p.due_on::text) as value
+          select jsonb_build_object('state','upcoming','id',p.id,'title',p.title,'dueDate',p.due_on::text) as value,count(*) over()::int as total
           from app.homework_projection(linked.id,null,null,null) p
           where clock.day is not null and p.issued_on<=clock.day and p.due_on>=clock.day
           order by p.due_on,p.id limit 1
         ) h on true
         left join lateral (
-          select jsonb_build_object('state','upcoming','id',p.id,'title',p.title,'date',p.announced_date::text,'time',left(p.announced_time::text,5)) as value
+          select jsonb_build_object('state','upcoming','id',p.id,'title',p.title,'date',p.announced_date::text,'time',left(p.announced_time::text,5)) as value,count(*) over()::int as total
           from app.exam_projection(linked.id,null,null,null) p
           where clock.day is not null and p.announcement_id is not null and p.result_id is null
             and (p.announced_date>clock.day or (p.announced_date=clock.day and (p.announced_time is null or p.announced_time>=(now() at time zone (select timezone from app.timetable_week_info(null)))::time)))
           order by p.announced_date,p.announced_time nulls last,p.id limit 1
         ) e on true
         left join lateral (
-          select jsonb_build_object('state','open','id',p.id,'dueDate',p.due_date::text,'currency',p.currency,'balanceMinor',p.balance_minor::float8) as value
+          select jsonb_build_object('state','open','id',p.id,'dueDate',p.due_date::text,'currency',p.currency,'balanceMinor',p.balance_minor::float8) as value,count(*) over()::int as total
           from app.invoice_rows(null,null,linked.id,null,false) p
           where clock.day is not null and p.student_id=linked.id and p.state in ('unpaid','partial') and p.balance_minor>0
           order by p.due_date,p.id limit 1
         ) f on true
+        left join lateral (
+          select jsonb_build_object('template',template_key,'createdAt',to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) as value
+          from current_notice_targets where item->>'childId'=linked.id::text
+          order by created_at desc,id desc limit 1
+        ) n on true
       `;
     });
     return new Map(rows.map(row=>[z.uuid().parse(row.id),childHomeSummarySchema.parse(row.summary)]));

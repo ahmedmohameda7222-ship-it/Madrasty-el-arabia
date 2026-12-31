@@ -51,6 +51,8 @@ test("W06 rapidly selected linked children retain only their signed Home summary
   }
   async function firstVisible(){
    await expect(part("attendance")).toContainText("Anwesend");
+   await expect(part("count")).toContainText(/: 2$/);
+   await expect(part("notice")).toContainText("Prüfungstermin");
    await expect(part("homework")).toContainText(work.title);await expect(part("homework")).toContainText(date(work.dueOn));
    await expect(part("exam")).toContainText(exam.title);await expect(part("exam")).toContainText(date(exam.date));
    await expect(part("fee")).toContainText("Keine sichtbare offene Rechnung");
@@ -60,6 +62,8 @@ test("W06 rapidly selected linked children retain only their signed Home summary
   }
   async function secondVisible(){
    await expect(part("attendance")).toContainText("Nicht erfasst");
+   await expect(part("count")).toContainText(/: 1$/);
+   await expect(part("notice")).toHaveCount(0);
    await expect(part("homework")).toContainText("Keine kommende Hausaufgabe");
    await expect(part("exam")).toContainText("Keine kommende Prüfung");
    await expect(part("fee")).toContainText(amount);await expect(part("fee")).toContainText(date(visible.dueDate));

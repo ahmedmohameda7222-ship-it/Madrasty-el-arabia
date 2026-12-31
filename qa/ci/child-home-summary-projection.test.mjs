@@ -8,3 +8,12 @@ test("opt-in child Home summary remains bounded, guardian-linked and explicit ab
  assert.match(read("apps/web/src/app/api/v1/me/children/route.ts"),/home:z.literal\("1"\).optional\(\)/);
  assert.match(read("packages/contracts/src/school/families.ts"),/homeSummary:childHomeSummarySchema.optional\(\)/);
 });
+
+test("visible item count and selected-child notice use signed current authorities rather than completion or family-message inference",()=>{
+ const home=read("apps/web/src/server/school/families.ts");
+ assert.match(home,/coalesce\(h.total,0\)\+coalesce\(e.total,0\)\+coalesce\(f.total,0\)/);
+ assert.match(home,/from app.notice_inbox\(\)[\s\S]*limit 20/);
+ assert.match(home,/app.open_school_notice\(n.id\)/);
+ assert.match(home,/from current_notice_targets where item->>'childId'=linked.id::text/);
+ assert.doesNotMatch(home,/from app.notification n/);
+});

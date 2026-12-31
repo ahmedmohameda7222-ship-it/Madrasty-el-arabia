@@ -451,6 +451,21 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     assert.ok(combinedLedger.some((entry:{id:string;channel:string})=>entry.id===refund.id&&entry.channel==="cash"));
     assert.ok(combinedLedger.some((entry:{channel:string;kind:string})=>entry.channel==="bank"&&entry.kind==="fee"));
     assert.ok(combinedLedger.some((entry:{channel:string;kind:string})=>entry.channel==="transfer"&&entry.kind==="bank_deposit"));
+    // Independent signed ledger oracle: walk every page, convert a transfer to
+    // its bank-side direction once. No fabricated opening/closing bank balance.
+    let cursor:string|undefined;
+    const bankMovements:number[]=[];
+    do {
+      const ledgerPage=await fixtureApi(school,`/finance/ledger?month=${clock.month}&limit=2${cursor?"&cursor="+encodeURIComponent(cursor):""}`,{token:finance});
+      for(const row of ledgerPage.payload.data as {channel:string;currency:string;signedMinor:number}[]) {
+        if(row.currency===cashAfterRefund.currency&&row.channel!=="cash")bankMovements.push(row.channel==="transfer"?-row.signedMinor:row.signedMinor);
+      }
+      cursor=ledgerPage.payload.meta?.nextCursor;
+    } while(cursor);
+    assert.ok(bankMovements.some(n=>n>0));
+    const bankIn=bankMovements.filter(n=>n>0).reduce((a,b)=>a+b,0);
+    const bankOut=-bankMovements.filter(n=>n<0).reduce((a,b)=>a+b,0);
+    assert.deepEqual(cashAfterRefund.recordedBank,{inflowMinor:bankIn,outflowMinor:bankOut,netMinor:bankIn-bankOut});
     const searched=(await fixtureApi(school,`/finance/ledger?month=${clock.month}&q=Synthetic%20donation&channel=cash`,{token:finance})).payload.data;
     assert.ok(searched.some((entry:{id:string})=>entry.id===movement.id));
     await fixtureApi(school,`/finance/ledger?month=${clock.month}`,{token:payer,persona:"guardian",status:403});

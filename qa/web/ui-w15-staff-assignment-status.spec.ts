@@ -31,7 +31,8 @@ test("W15 staff directory reports exact school-date assignment, correction, and 
   const correction=page.getByRole("link",{name:"Zuordnung vervollständigen",exact:true});
   await expect(correction).toBeVisible();
   await correction.click();
-  await expect(page).toHaveURL(url=>url.pathname.endsWith("/school/more/classes"));
+  await expect(page).toHaveURL(url=>url.pathname.endsWith("/school/more/assignments")&&url.searchParams.get("advanced")==="1"&&url.searchParams.get("staff")===substitute.id);
+  await expect(page.locator(`[data-staff-assignment-context="${substitute.id}"]`)).toContainText(substitute.displayName);
   await command(`/school/assignments/${primary.id}/substitutes`,"w15-current-cover",{staffId:substitute.id,from:clock.day,untilExclusive:clock.holiday,revision:primary.revision,capabilities:["attendance.read","attendance.mark"]});
   expect(await status()).toEqual({asOf:clock.day,state:"assigned"});
   await fixtureApi(school,`/attendance/classes/${apple.id}/days/${clock.day}`,{token:delegated,persona:"teacher"});

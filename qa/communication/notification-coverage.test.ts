@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto";
 import {test} from "node:test";
 import {schoolClock as clock} from "../fixtures/clock";
 import {setUpCalendar} from "../fixtures/calendar";
-import {schoolFixtures,type FixtureSchool,type Principal,type Persona} from "../fixtures/school";
+import {schoolFixtures,principals,type FixtureSchool,type Principal,type Persona} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 
 async function scenario(work:(school:FixtureSchool,fixture:Awaited<ReturnType<typeof setUpCalendar>>,admin:string)=>Promise<void>){
@@ -130,6 +130,12 @@ test("school-wide event projects for both classes and supports eligible scoped p
 }));
 
 test("school-wide news publication reaches both classes and active teachers",()=>scenario(async(school,_,admin)=>{
+  const adminOptions=(await fixtureApi(school,"/school/publishing-options",{token:admin,persona:"admin"})).payload.data;
+  const count=adminOptions.notificationPreview.counts.find((row:{classId:string|null})=>row.classId===null).eligibleCount;
+  assert.ok(Number.isInteger(count)&&count>0);
+  const guardian=await school.bearer("guardian-ar","guardian");
+  const guardianOptions=(await fixtureApi(school,"/school/publishing-options",{token:guardian,persona:"guardian"})).payload.data;
+  assert.equal(guardianOptions.notificationPreview,undefined,"Guardian cannot enumerate private publication audience counts");
   const draft=(await fixtureApi(school,"/news",command(admin,"admin","POST",{
     audience:{kind:"school"},sourceLocale:"ar",copy:{ar:{title:"QA news",body:"Synthetic school news"}}
   },[200,201]))).payload.data;
@@ -139,6 +145,9 @@ test("school-wide news publication reaches both classes and active teachers",()=
     const token=await school.bearer(principal,persona);
     await visible(school,principal,token,draft.id,"school_publication","news");
   }
+  const notices=await Promise.all(principals.map(principal=>school.notificationSourceEvidence(principal,draft.id)));
+  const current=notices.flatMap(result=>result.notices.filter(n=>n.template==="school_publication"&&!n.superseded));
+  assert.equal(current.length,count,"Snapshot count equals actual distinct projected notification targets, not provider delivery");
   await absent(school,"admin",draft.id);
 }));
 

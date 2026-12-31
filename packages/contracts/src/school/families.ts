@@ -84,6 +84,8 @@ export const familyQuerySchema = pageQuerySchema.extend({
 export const childHomeSummarySchema=z.discriminatedUnion("state",[
   z.object({state:z.literal("unavailable")}),
   z.object({state:z.literal("ready"),schoolDate:schoolDateSchema,checkedAt:z.iso.datetime(),
+    visibleItemCount:z.int().nonnegative().optional(),
+    recentChildNotice:z.object({template:z.enum(["attendance_unexcused","attendance_corrected","arrival_confirmed","exam_scheduled","homework_assigned","homework_updated","result_published","result_corrected"]),createdAt:z.iso.datetime()}).nullable().optional(),
     attendance:z.union([
       z.object({state:z.literal("recorded"),status:z.enum(["present","late","absent_unexcused","absent_excused"])}),
       z.object({state:z.enum(["not_recorded","cancelled","unavailable"])}),

@@ -279,6 +279,19 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String,String)->
                 Text(stringResource(label)+" · "+financeMoney(data.getLong(field),currency))
             }
         }
+        FinanceDocumentGroup{
+            Text(stringResource(R.string.cashbook_recorded_bank),style=MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.cashbook_recorded_bank_hint),style=MaterialTheme.typography.bodySmall)
+            val bank=data.optJSONObject("recordedBank")
+            val inflow=bank?.optLong("inflowMinor",-1)?:-1
+            val outflow=bank?.optLong("outflowMinor",-1)?:-1
+            val net=bank?.optLong("netMinor",Long.MIN_VALUE)?:Long.MIN_VALUE
+            if(inflow in 0..9007199254740991L&&outflow in 0..9007199254740991L&&net==inflow-outflow){
+                for((label,value) in listOf(R.string.cashbook_bank_inflow to inflow,R.string.cashbook_bank_outflow to outflow,R.string.cashbook_bank_net to net)){
+                    Text(stringResource(label)+" · "+financeMoney(value,currency))
+                }
+            }else Text(stringResource(R.string.cashbook_bank_totals_unavailable))
+        }
         confirmed?.let{entry->FinanceDocumentGroup{
             Text(stringResource(R.string.cashbook_saved_verified),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
             Text(isolate(entry.description)+" · "+isolate(formatSchoolDate(entry.date,locale))+" · "+financeMoney(entry.signedMinor,entry.currency))
@@ -319,8 +332,11 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String,String)->
                                 if(index>0)HorizontalDivider()
                                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                                     if(!entry.isNull("reversalOf"))Text(stringResource(R.string.cashbook_correction),style=MaterialTheme.typography.titleMedium)
-                                    Text(isolate(entry.getString("description"))+" · "+isolate(formatSchoolDate(entry.getString("date"),locale)))
-                                    Text(stringResource(channels.getValue(entry.getString("channel")))+" · "+financeMoney(entry.getLong("signedMinor"),entry.getString("currency")))
+                                    Text((if(!entry.isNull("receiptId"))stringResource(R.string.cashbook_receipt_reference)+" · " else "")+isolate(entry.getString("description"))+" · "+isolate(formatSchoolDate(entry.getString("date"),locale)))
+                                    val signed=entry.getLong("signedMinor")
+                                    val entryChannel=entry.getString("channel")
+                                    val direction=if(entryChannel=="transfer")stringResource(if(signed<0)R.string.cashbook_to_bank else R.string.cashbook_to_cash) else stringResource(channels.getValue(entryChannel))
+                                    Text(direction+" · "+financeMoney(if(entryChannel=="transfer")kotlin.math.abs(signed) else signed,entry.getString("currency")))
                                     if(editor==null)entry.string("receiptId")?.let{receiptId->
                                         TextButton(onClick={openReceipt(receiptId,shownMonth)}){Text(stringResource(R.string.receipt_open))}
                                     }

@@ -17,3 +17,12 @@ export function guardianHomeworkGroups<T extends {id:string;subjectId:string;due
   return [...groups].map(([id,rows]):[string,T[]]=>[id,rows.sort(compare)])
     .sort(([a,left],[b,right])=>compare(left[0]!,right[0]!)||a.localeCompare(b));
 }
+
+/** History is the assessed subset of actual loaded authorized rows, not a
+ * submission archive or an assertion that the pupil completed every task. */
+export function guardianHomeworkSections<T extends {id:string;subjectId:string;dueOn:string;score:number|null}>(groups:readonly [string,T[]][]){
+  const rows=groups.flatMap(([,items])=>items);
+  return (["unassessed","assessed"] as const).map(kind=>({
+    kind,groups:guardianHomeworkGroups(rows.filter(row=>(row.score===null)===(kind==="unassessed"))),
+  })).filter(section=>section.groups.length>0);
+}

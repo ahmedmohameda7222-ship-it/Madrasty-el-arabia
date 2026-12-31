@@ -34,7 +34,7 @@ test("W02 real teacher Home resolves school-local boundaries, consecutive lesson
       const hero=page.locator('.role-hero[data-persona="teacher"]');
       const rows=page.locator(".teacher-home-lesson");
       const first=rows.filter({hasText:classAName}),second=rows.filter({hasText:classBName});
-      await expect(rows).toHaveCount(2);await expect(first).toHaveAttribute("href",`/de/school/attendance?class=${a}&date=${day}`);
+      await expect(rows).toHaveCount(2);await expect(page.locator("[data-teacher-lesson-count]")).toHaveAttribute("data-teacher-lesson-count","2");await expect(first).toHaveAttribute("href",`/de/school/attendance?class=${a}&date=${day}`);
       await expect(second).toHaveAttribute("href","/de/school/more/timetable");
       await expect(page.locator(`a[href*="attendance?class=${b}"]`)).toHaveCount(0);
       const check=async(title:string,name:string,label:string,href:string)=>{
@@ -44,6 +44,7 @@ test("W02 real teacher Home resolves school-local boundaries, consecutive lesson
       };
       const clock=async(hour:number,minute:number)=>{await page.clock.setFixedTime(atSchoolMinute(day,timezone,hour,minute));await page.evaluate(()=>window.dispatchEvent(new Event('focus')));};
       await check("Nächste Unterrichtsstunde",classAName,"Anwesenheit öffnen",`/de/school/attendance?class=${a}&date=${day}`);
+      await expect(second.getByText("Später heute",{exact:true})).toBeVisible();
       await expect(page.locator("[data-home-lesson-follow-up]")).toHaveCount(0);
       await page.screenshot({path:info.outputPath("w02-0955-next.png"),animations:"disabled"});
       await clock(10,0);await check("Laufende Unterrichtsstunde",classAName,"Anwesenheit öffnen",`/de/school/attendance?class=${a}&date=${day}`);
@@ -65,6 +66,7 @@ test("W02 real teacher Home resolves school-local boundaries, consecutive lesson
       await expect(page).toHaveURL(/\/de\/school\/home$/);
       await clock(11,0);await check("Laufende Unterrichtsstunde",classBName,"Wochenplan öffnen","/de/school/more/timetable");
       await expect(first.getByText("Laufende Unterrichtsstunde",{exact:true})).toHaveCount(0);
+      await expect(first.getByText("Zeitfenster beendet",{exact:true})).toBeVisible();
       await expect(second.getByText("Laufende Unterrichtsstunde",{exact:true})).toBeVisible();
       const currentB=contexts.find(c=>c.classId===b)!;
       await expect(page.locator(`[data-home-lesson-follow-up="${currentB.slotId}"]`)).toHaveAttribute("href",follow(currentB));
@@ -73,6 +75,7 @@ test("W02 real teacher Home resolves school-local boundaries, consecutive lesson
       await expect(page.locator("[data-home-lesson-follow-up]")).toHaveCount(0);
       await expect(rows.getByText("Laufende Unterrichtsstunde",{exact:true})).toHaveCount(0);
       await expect(rows.getByText("Nächste Unterrichtsstunde",{exact:true})).toHaveCount(0);
+      await expect(rows.getByText("Zeitfenster beendet",{exact:true})).toHaveCount(2);
       // Actual Home link still navigates to the authorized exact class and date.
       const read=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/attendance/classes/${a}/days/${day}`&&r.ok());
       await first.click();expect(attendanceSheetSchema.parse((await (await read).json()).data)).toEqual(fixture.before);

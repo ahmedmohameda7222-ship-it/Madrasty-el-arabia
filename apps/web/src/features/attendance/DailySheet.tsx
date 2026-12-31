@@ -487,14 +487,14 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
         <p className={styles.summary} role="status">{text.shownRows}: {new Intl.NumberFormat(locale).format(visibleRows.length)} / {new Intl.NumberFormat(locale).format(value.rows.length)}</p>
         {(rosterSearch.trim()||rosterFilter!=="all")&&openRosterDetails.size>0&&<p className={styles.summary}>{locale==="ar"?"تبقى تفاصيل الطالب المفتوحة ظاهرة عند التصفية.":"Geöffnete Schülerdetails bleiben beim Filtern sichtbar."}</p>}
         {visibleRows.length===0&&<p>{text.noMatch}</p>}
-        <ul className="group-list attendance-roster">
+        <ul className={`group-list attendance-roster ${styles.responsiveRoster}`}>
           {visibleRows.map((row)=>{
             const local=drafts[row.id];
             const race=issues.find((entry)=>entry.rowId===row.id);
             const conflict=(local&&local.revision!==row.revision)||Boolean(race);
-            return <li key={row.id} className="timetable-day">
-              <strong><bdi>{row.displayName}</bdi></strong> <small><bdi dir="ltr">{row.studentNumber}</bdi></small>
-              {editable&&!row.locked&&!row.confirmedArrivalAt?<label>
+            return <li key={row.id} className={`timetable-day ${styles.responsiveRow}`}>
+              <div className={styles.rowIdentity} data-attendance-row-identity><strong><bdi>{row.displayName}</bdi></strong> <small><bdi dir="ltr">{row.studentNumber}</bdi></small></div>
+              <div className={styles.rowMark} data-attendance-row-mark>{editable&&!row.locked&&!row.confirmedArrivalAt?<label>
                 <span className="screen-reader-only">{row.displayName}</span>
                 <NativeScopeSelect disabled={pending||!privateDraft.ready} value={(local?local.status:row.status)??""} onChange={(event)=>{
                   const status=event.target.value?attendanceStatus.parse(event.target.value):null;
@@ -503,7 +503,7 @@ function Sheet({locale,classId,day,current,version,catalogReady,catalogDenied,up
                   <option value="">{text.unmarked}</option>
                   {attendanceStatus.options.map((status)=><option key={status} value={status}>{text[status]}</option>)}
                 </NativeScopeSelect>
-              </label>:<p>{text[row.status??"unmarked"]}</p>}
+              </label>:<p>{text[row.status??"unmarked"]}</p>}</div>
               {authoritative&&value.state==="approved"&&<SchoolLink id={`attendance-details-${row.id}`} className="plain-button" href={`/${locale}/school/more/attendance/history?historyCaller=attendance&class=${classId}&returnDate=${day}&row=${row.id}`}>
                 {locale==="ar"?"تفاصيل الاعتماد":"Bestätigung anzeigen"}
               </SchoolLink>}

@@ -33,6 +33,11 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     const writer={token:teacherClass?await school.bearer("teacher","teacher"):admin,persona} as const;
     const outsider=teacherClass?await school.bearer("guardian-other","guardian"):null;
     const intended=teacherClass?{kind:"class",classId:apple.id}:{kind:"school"};
+    const previewOptions=(await fixtureApi(school,"/school/publishing-options",writer)).payload.data;
+    const recipientCount=previewOptions.notificationPreview.counts.find((row:{classId:string|null})=>row.classId===(teacherClass?apple.id:null)).eligibleCount;
+    expect(Number.isInteger(recipientCount)&&recipientCount>0).toBe(true);
+    if(teacherClass)expect(previewOptions.notificationPreview.counts.every((row:{classId:string|null})=>row.classId!==null&&row.classId!==berry.id)).toBe(true);
+
     if(outsider){
       const options=(await fixtureApi(school,"/school/publishing-options",writer)).payload.data;
       expect(options.schoolWide).toBe(false);
@@ -77,6 +82,9 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     await page.getByLabel("Titel",{exact:true}).fill(title);
     await page.getByLabel("Text",{exact:true}).fill(body);
     await activate(page.getByRole("button",{name:"Vorschau",exact:true}));
+    await expect(page.getByText("Speichern bleibt privat. Veröffentlichung unmittelbar nach Bestätigung; der Veranstaltungstermin ist kein Veröffentlichungszeitpunkt.",{exact:true})).toBeVisible();
+    await expect(page.getByText("Berechtigte Benachrichtigungsempfänger beim Laden der Optionen:",{exact:false})).toContainText(new Intl.NumberFormat("de-DE").format(recipientCount));
+
     const createdResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/news"&&response.request().method()==="POST");
     await activate(page.getByRole("button",{name:"Speichern",exact:true}));
     const created=await createdResponse;

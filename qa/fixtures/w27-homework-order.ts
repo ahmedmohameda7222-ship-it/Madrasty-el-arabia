@@ -10,7 +10,16 @@ import type {FixtureSchool} from "./school";
 /** Deliberately create in neither display nor due-date order using signed
  * teacher writes and actual child-scoped family reads. No submission state. */
 export async function w27HomeworkOrder(school:FixtureSchool,calendar:Awaited<ReturnType<typeof setUpCalendar>>){
-  const {offering,ids}=calendar;
+  const {offering,ids,apple,command}=calendar;
+  const admin={token:await school.bearer("admin","admin"),persona:"admin" as const};
+  const staff=(await fixtureApi(school,"/school/staff",admin)).payload.data.find((row:{accountId:string})=>row.accountId===ids.teacher);
+  const subject=(await fixtureApi(school,"/school/subjects",admin)).payload.data.find((row:{code:string})=>row.code==="HADITH");
+  assert.ok(staff&&subject);
+  const second=await command(`/school/classes/${apple.id}/assignments`,"w27-second-subject",{
+    staffId:staff.id,kind:"subject",subjectId:subject.id,from:clock.startsOn,untilExclusive:clock.endsExclusive,
+    capabilities:["academics.plan","academics.log","academics.grade","academics.publish"]});
+  assert.notEqual(second.offeringId,offering.offeringId);
+
   const teacher={token:await school.bearer("teacher","teacher"),persona:"teacher" as const};
   const family={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
   // The actual fixture gives guardian-ar both siblings; guardian-de is
@@ -21,11 +30,11 @@ export async function w27HomeworkOrder(school:FixtureSchool,calendar:Awaited<Ret
   await fixtureApi(school,`/academics/homework?limit=25&childId=${ids.omar}`,{...oneChild,status:404});
   const stranger={token:await school.bearer("guardian-other","guardian"),persona:"guardian" as const};
   const date=(offset:number)=>{const d=new Date(`${clock.day}T12:00:00Z`);d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10)};
-  const specs=[{title:"QA W27 Später offen",dueOn:date(7),score:null},{title:"QA W27 Ältere Bewertung",dueOn:date(1),score:5.5},
-    {title:"QA W27 Neuere Null",dueOn:date(3),score:0},{title:"QA W27 Heute offen",dueOn:clock.day,score:null}];
+  const specs=[{title:"QA W27 Später offen",dueOn:date(7),score:null,offeringId:second.offeringId},{title:"QA W27 Ältere Bewertung",dueOn:date(1),score:5.5,offeringId:offering.offeringId},
+    {title:"QA W27 Neuere Null",dueOn:date(3),score:0,offeringId:second.offeringId},{title:"QA W27 Heute offen",dueOn:clock.day,score:null,offeringId:offering.offeringId}];
   const created=[];
   for(const spec of specs){
-    const work=homeworkEntry.parse((await fixtureApi(school,"/academics/homework",{...teacher,method:"POST",key:randomUUID(),status:201,body:{offeringId:offering.offeringId,title:spec.title,instructions:"Isolierte QA-Aufgabe",lessonId:null,issuedOn:clock.day,dueOn:spec.dueOn}})).payload.data);
+    const work=homeworkEntry.parse((await fixtureApi(school,"/academics/homework",{...teacher,method:"POST",key:randomUUID(),status:201,body:{offeringId:spec.offeringId,title:spec.title,instructions:"Isolierte QA-Aufgabe",lessonId:null,issuedOn:clock.day,dueOn:spec.dueOn}})).payload.data);
     if(spec.score!==null){
       const grades=`/academics/homework/${work.id}/grades`;
       const roster=homeworkGradeRow.array().parse((await fixtureApi(school,grades,teacher)).payload.data);
@@ -37,7 +46,7 @@ export async function w27HomeworkOrder(school:FixtureSchool,calendar:Awaited<Ret
   }
   const read=async(child:string)=>homeworkEntry.array().parse((await fixtureApi(school,`/academics/homework?limit=25&childId=${child}`,family)).payload.data);
   const signed=await read(ids.ahmed),sibling=await read(ids.omar);
-  assert.equal(signed.length,4);assert.equal(sibling.length,4);assert.equal(new Set(signed.map(r=>r.subjectId)).size,1);
+  assert.equal(signed.length,4);assert.equal(sibling.length,4);assert.equal(new Set(signed.map(r=>r.subjectId)).size,2);
   for(const work of created){const row=signed.find(r=>r.id===work.id);assert.ok(row);assert.equal(row.dueOn,work.dueOn);assert.equal(row.title,work.title);assert.equal(row.score,work.score);assert.equal(sibling.find(r=>r.id===work.id)?.score,null)}
   await fixtureApi(school,`/academics/homework?limit=25&childId=${ids.ahmed}`,{...stranger,status:404});
   return {family,stranger,read,signed,sibling,acceptance:{childId:ids.ahmed,siblingId:ids.omar,strangerId:ids.other,day:clock.day,ordered:[created[3],created[0],created[2],created[1]],siblingOrdered:[created[3],created[1],created[2],created[0]]}};

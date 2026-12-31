@@ -317,23 +317,37 @@ private fun AdminHome(
             else->stringResource(R.string.admin_start_done)
         }
         val snippets=mutableListOf<String>()
-        val positiveQueues=queues.filter{it.optString("state")=="ready"&&it.optInt("count")>0}.take(2)
+        val allPositiveQueues=queues.filter{it.optString("state")=="ready"&&it.optInt("count")>0}
+        val positiveQueues=allPositiveQueues.take(2)
         for(row in positiveQueues){
             snippets.add(numbers.format(row.getInt("count"))+" "+stringResource(queueLabels.getValue(row.getString("key"))))
         }
         val awaitingAttendanceAccess=!singleAttendanceRoutingReady&&positiveQueues.any{singleAttendanceTarget(it,summary.getString("asOf"))!=null}
+        fun openHomeQueue(row:JSONObject){ifCurrent{
+            val asOf=summary.getString("asOf");val target=singleAttendanceTarget(row,asOf)
+            if(target==null||attendanceRouteReady){
+                val opener=attendanceOpener
+                if(target!=null&&opener!=null)opener(target)
+                else openQueue(WorkQueueSelection(row.getString("key"),asOf))
+            }
+        }}
         AdminRoleHero(stringResource(R.string.queue_title),detail,stringResource(R.string.queue_open),snippets,{ifCurrent(tasks)},
             actionModifier=Modifier.focusRequester(homeTaskFocus),actionEnabled=ready&&!awaitingAttendanceAccess,primaryMetric=total>0,
-            highlightActions=positiveQueues.map{row->{ifCurrent{
-                val asOf=summary.getString("asOf");val target=singleAttendanceTarget(row,asOf)
-                if(target==null||attendanceRouteReady){
-                    val opener=attendanceOpener
-                    if(target!=null&&opener!=null)opener(target)
-                    else openQueue(WorkQueueSelection(row.getString("key"),asOf))
+            highlightActions=positiveQueues.map{row->{openHomeQueue(row)}})
+        val additional=allPositiveQueues.drop(2)
+        if(additional.isNotEmpty()){
+            Text(fm("Weitere offene Aufgaben","مهام مفتوحة أخرى"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+            PolishGroup{
+                additional.forEachIndexed{index,row->
+                    if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
+                    val target=singleAttendanceTarget(row,summary.getString("asOf"))
+                    PolishRow(title=stringResource(queueLabels.getValue(row.getString("key"))),subtitle=numbers.format(row.getInt("count")),
+                        enabled=ready&&(target==null||singleAttendanceRoutingReady),onClick={openHomeQueue(row)})
                 }
-            }}})
+            }
+        }
         de.madrasty.app.comms.NotificationOnboarding(model,openNotificationPreferences)
-        if(awaitingAttendanceAccess){
+        if(awaitingAttendanceAccess||!singleAttendanceRoutingReady&&additional.any{singleAttendanceTarget(it,summary.getString("asOf"))!=null}){
             Text(stringResource(if(retrySingleAttendanceRouting==null)R.string.loading else R.string.queue_unavailable),
                 Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
             retrySingleAttendanceRouting?.let{retry->SchoolButton(stringResource(R.string.retry),retry)}
@@ -744,13 +758,21 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text(stringResource(R.string.home_lessons_today),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                     Text(isolate(LocalDate.parse(day).format(formatter)),style=MaterialTheme.typography.bodyMedium)
+                    if(dayRead.current&&clock?.day==day&&clock?.timezone==zone)Text(fm("Geplante Unterrichtsstunden","الحصص المجدولة")+": "+NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(lessons.size),style=MaterialTheme.typography.bodySmall)
                     if(activeLessonChoice!=null&&activeLessonChoice.lessons.size>1)Text(stringResource(R.string.home_choose_lesson))
                     if(lessons.isEmpty()&&dayRead.current)
                         Text(stringResource(R.string.home_no_lessons),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                     lessons.forEach{row->
                         HorizontalDivider()
                         val selected=activeLessonChoice?.lessons?.any{it.getString("id")==row.getString("id")}==true
-                        val status=if(selected)stringResource(if(activeLessonChoice?.kind==HomeLessonKind.Current)R.string.home_current_lesson else R.string.home_next_lesson)else null
+                        val verifiedClock=clock?.takeIf{dayRead.current&&it.day==day&&it.timezone==zone}
+                        // A timetable window ending does not confirm documentation or approval.
+                        val status=when{
+                            selected&&verifiedClock!=null->stringResource(if(activeLessonChoice?.kind==HomeLessonKind.Current)R.string.home_current_lesson else R.string.home_next_lesson)
+                            verifiedClock!=null&&row.getInt("end")<=verifiedClock.minute->fm("Zeitfenster beendet","انتهى الوقت المحدد")
+                            verifiedClock!=null&&row.getInt("start")>verifiedClock.minute->fm("Später heute","لاحقًا اليوم")
+                            else->null
+                        }
                         HomeLesson(row,suffix,teacherLesson=true,status=status,enabled=dayRead.current,open={openLesson(row.getString("classId"))})
                         if(next==null&&followUp(row)!=null)SchoolButton(stringResource(R.string.home_lesson_follow_up),onClick={openFollowUp(row)})
                     }
@@ -830,7 +852,7 @@ private suspend fun collectGuardianHomeChildren(model:IdentityViewModel,path:Str
     return actual.values.toList()
 }
 
-private data class GuardianHomeHints(val schoolDate:String,val checkedAt:String,val attendance:String,val homework:String,val exam:String,val fee:String,val dueDates:Map<Int,String>)
+private data class GuardianHomeHints(val schoolDate:String,val checkedAt:String,val attendance:String,val homework:String,val exam:String,val fee:String,val dueDates:Map<Int,String>,val visibleItemCount:Int?,val recentChildNotice:String?)
 
 // The absence entry remains first. Only confirmed visible dates order the other links.
 private fun guardianHomeDueOrder(summary:GuardianHomeHints?):List<Int> = listOf(R.string.homework_title,R.string.exam_title,R.string.parent_finance)
@@ -884,7 +906,21 @@ private fun parseGuardianHomeHints(row:JSONObject?,current:Boolean,locale:Locale
             if(examRow.getString("state")=="upcoming")put(R.string.exam_title,examRow.getString("date"))
             if(invoice.getString("state")=="open")put(R.string.parent_finance,invoice.getString("dueDate"))
         }
-        GuardianHomeHints(schoolDate,checkedAt,status,homework,exam,fee,dueDates)
+        val childNotice=row.optJSONObject("recentChildNotice")?.let{notice->
+            Instant.parse(notice.getString("createdAt"))
+            when(notice.getString("template")){
+                "attendance_unexcused"->word("Anwesenheitshinweis","إشعار حضور")
+                "attendance_corrected"->word("Anwesenheit aktualisiert","تحديث الحضور")
+                "arrival_confirmed"->word("Ankunft bestätigt","تم تأكيد الوصول")
+                "exam_scheduled"->word("Prüfungstermin","موعد اختبار")
+                "homework_assigned"->word("Neue Hausaufgabe","واجب جديد")
+                "homework_updated"->word("Hausaufgabe aktualisiert","تحديث واجب")
+                "result_published"->word("Veröffentlichtes Ergebnis","نتيجة منشورة")
+                "result_corrected"->word("Ergebnis aktualisiert","تحديث نتيجة")
+                else->error("Unknown child notice")
+            }
+        }
+        GuardianHomeHints(schoolDate,checkedAt,status,homework,exam,fee,dueDates,row.opt("visibleItemCount")?.let{value->(value as? Number)?.toDouble()?.takeIf{it>=0&&it<=Int.MAX_VALUE&&it%1.0==0.0}?.toInt()},childNotice)
     }.getOrNull()
 }
 
@@ -948,7 +984,8 @@ private fun GuardianHome(
     val dateFormatter=DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
     if(!guardian){AsyncSurface<Unit>(AsyncState.Forbidden()){};return}
     AsyncSurface(roster.value,SkeletonShape.Home){records->
-        val choices=records.map{ScopeOption(it.getString("id"),it.getString("displayName"))}
+        fun countLabel(count:Int)= (if(language=="ar")"واجبات واختبارات قادمة وفواتير مفتوحة: " else "Kommende Aufgaben, Prüfungen und offene Rechnungen: ")+java.text.NumberFormat.getIntegerInstance(locale).format(count)
+        val choices=records.map{ScopeOption(it.getString("id"),it.getString("displayName"),parseGuardianHomeHints(it.optJSONObject("homeSummary"),roster.current,locale)?.visibleItemCount?.let(::countLabel))}
         when{
             refused->{
                 AsyncSurface<Unit>(AsyncState.Forbidden()){}
@@ -973,6 +1010,10 @@ private fun GuardianHome(
                                 val label=if(language=="ar")"الحضور" else "Anwesenheit"
                                 Text(label+" · "+isolate(formatSchoolDate(summary.schoolDate,locale))+": "+summary.attendance,Modifier.testTag("home-summary-attendance").semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
                                 ConfirmedAt(summary.checkedAt)
+                                summary.visibleItemCount?.let{Text(countLabel(it),Modifier.testTag("home-summary-count"),style=MaterialTheme.typography.bodyMedium)}
+                                summary.recentChildNotice?.let{title->
+                                    Text((if(language=="ar")"إشعار حديث لهذا الطفل: " else "Aktueller Hinweis zu diesem Kind: ")+title,Modifier.testTag("home-summary-notice"),style=MaterialTheme.typography.bodyMedium)
+                                }
                             }else Text(if(language=="ar")"تعذر التحقق من ملخص الطفل" else "Kinderübersicht derzeit nicht verfügbar",Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
                         }
                         val dueOrder=guardianHomeDueOrder(summary)

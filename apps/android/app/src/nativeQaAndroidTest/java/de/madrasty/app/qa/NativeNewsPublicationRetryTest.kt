@@ -107,6 +107,11 @@ class NativeNewsPublicationRetryTest {
             val actor=requireNotNull(model.session).actor
             assertEquals(if(schoolWide)Persona.Admin else Persona.Teacher,actor.persona)
             val options=data("/school/publishing-options") as JSONObject
+            val previewCounts=options.getJSONObject("notificationPreview").getJSONArray("counts")
+            val count=(0 until previewCounts.length()).map(previewCounts::getJSONObject).single{row->
+                if(schoolWide)row.isNull("classId") else row.optString("classId")==classId
+            }.getInt("eligibleCount")
+            assertTrue(count>0)
             val option=if(schoolWide){
                 assertTrue(options.getBoolean("schoolWide"))
                 control("Ganze Schule")
@@ -158,6 +163,10 @@ class NativeNewsPublicationRetryTest {
             fill("Titel",title)
             fill("Text der Mitteilung",body)
             tap(control("Vorschau"))
+            visible(hasText("Speichern bleibt privat. Veröffentlichung unmittelbar nach Bestätigung; der Veranstaltungstermin ist kein Veröffentlichungszeitpunkt.",substring=false))
+            val recipientLabel=hasText("Berechtigte Benachrichtigungsempfänger beim Laden der Optionen:",substring=true) and
+                hasText(java.text.NumberFormat.getIntegerInstance(java.util.Locale.GERMANY).format(count),substring=true)
+            visible(recipientLabel)
             visible(hasText(title,substring=true))
             tap(control("Speichern"))
             visible(releaseAction).assertIsEnabled()

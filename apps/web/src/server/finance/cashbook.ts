@@ -15,7 +15,9 @@ export function readCashbook(actor:ActorContext,month?:string){
     const [row]=await tx`select currency,school_date::text as "schoolDate",opening_minor::float8 as "openingMinor",balance_minor::float8 as "balanceMinor",
       income_minor::float8 as "incomeMinor",expense_minor::float8 as "expenseMinor",deposits_minor::float8 as "depositsMinor",
       refunds_minor::float8 as "refundsMinor",corrections_minor::float8 as "correctionsMinor",closing_minor::float8 as "closingMinor",
-      entries,entry_count::float8 as "entryCount",can_post as "canPost" from app.cashbook_month(${selected+"-01"}::date)`;
+      entries,entry_count::float8 as "entryCount",can_post as "canPost",
+      jsonb_build_object('inflowMinor',b.inflow_minor,'outflowMinor',b.outflow_minor,'netMinor',b.net_minor) as "recordedBank"
+      from app.cashbook_month(${selected+"-01"}::date) cross join app.finance_recorded_bank_month(${selected+"-01"}::date) b`;
     if(!row)throw new ApiError("validation");
     return cashbookMonth.parse({...row,month:selected});
   });

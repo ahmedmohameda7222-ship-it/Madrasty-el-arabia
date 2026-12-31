@@ -648,6 +648,15 @@
     <string name="cashbook_donation">Spende</string>
     <string name="cashbook_expense">Ausgabe</string>
     <string name="cashbook_deposit">Bankeinzahlung</string>
+    <string name="cashbook_recorded_bank">Erfasste Bankbewegungen</string>
+    <string name="cashbook_recorded_bank_hint">Nur für den gewählten Monat; kein Bankkontostand und kein Bankauszug.</string>
+    <string name="cashbook_bank_inflow">Bankzugänge</string>
+    <string name="cashbook_bank_outflow">Bankabgänge</string>
+    <string name="cashbook_bank_net">Netto erfasst</string>
+    <string name="cashbook_bank_totals_unavailable">Summe der Bankbewegungen nicht verfügbar.</string>
+    <string name="cashbook_receipt_reference">Belegreferenz</string>
+    <string name="cashbook_to_bank">Zur Bank</string>
+    <string name="cashbook_to_cash">Zur Kasse</string>
     <string name="cashbook_balance">Kassenbestand</string>
     <string name="cashbook_description">Grund</string>
     <string name="cashbook_month">Monat</string>

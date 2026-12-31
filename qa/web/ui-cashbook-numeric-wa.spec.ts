@@ -53,19 +53,27 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
     externalReceiptRef:school.run+"-WA-CASHBOOK-"+index,method:"cash",receivedDate:before.schoolDate,currency:"EUR",
     amountMinor:row.receivedMinor,verified:true,allocations:[{invoiceId:id,invoiceRevision:invoice.revision,amountMinor:row.receivedMinor}],
    }));
-   expect(invoiceDetail.parse((await fixtureApi(school,iPath,auth)).payload.data).balanceMinor).toBe(3200-row.receivedMinor);
+   const afterCash=invoiceDetail.parse((await fixtureApi(school,iPath,auth)).payload.data);
+   expect(afterCash.balanceMinor).toBe(3200-row.receivedMinor);
+   if(index===1){
+    receiptMutation.parse(await send("/finance/receipts","bank-settle-"+index,{
+      externalReceiptRef:school.run+"-WA-BANK-"+index,method:"bank",receivedDate:before.schoolDate,currency:"EUR",
+      amountMinor:2000,verified:true,allocations:[{invoiceId:id,invoiceRevision:afterCash.revision,amountMinor:2000}],
+    }));
+    expect(invoiceDetail.parse((await fixtureApi(school,iPath,auth)).payload.data).balanceMinor).toBe(0);
+   }
   }
   await send("/finance/cashbook","donation",{kind:"donation",date:before.schoolDate,amountMinor:5000,description:donation});
   await send("/finance/cashbook","expense",{kind:"expense",date:before.schoolDate,amountMinor:1000,description:expense});
   const expected=await book();
-  expect(expected).toMatchObject({currency:"EUR",openingMinor:0,balanceMinor:8400,entryCount:4,canPost:true});
+  expect(expected).toMatchObject({currency:"EUR",openingMinor:0,balanceMinor:8400,entryCount:4,canPost:true,recordedBank:{inflowMinor:2000,outflowMinor:0,netMinor:2000}});
   expect(ordered(expected.entries.map(row=>row.signedMinor))).toEqual([-1000,1200,3200,5000]);
   const exactExpense=expected.entries.find(row=>row.description===expense);
   expect(exactExpense).toMatchObject({kind:"expense",signedMinor:-1000});
   const independentLedger=async()=>financeLedgerEntry.array().parse((await fixtureApi(school,
     "/finance/ledger?limit=25&month="+before.month,auth)).payload.data);
   const ledger=await independentLedger();
-  expect(ordered(ledger.map(row=>row.signedMinor))).toEqual([-1000,1200,3200,5000]);
+  expect(ordered(ledger.map(row=>row.signedMinor))).toEqual([-1000,1200,2000,3200,5000]);
   expect(ledger.find(row=>row.id===exactExpense?.id)).toMatchObject({kind:"expense",channel:"cash",currency:"EUR",signedMinor:-1000});
   await mkdir(img,{recursive:true});
   for(const locale of ["de","ar"] as const){
@@ -90,6 +98,10 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
     const shell=page.locator("#school-content"),ar=locale==="ar";
     await expect(shell.getByRole("heading",{name:ar?"دفتر الخزنة":"Kassenbuch",exact:true})).toBeVisible();
     const format=(minor:number)=>clean(new Intl.NumberFormat(ar?"ar-EG":"de-DE",{style:"currency",currency:"EUR"}).format(minor/100));
+    const bank=shell.getByRole("region",{name:ar?"الحركات البنكية المسجلة":"Erfasste Bankbewegungen",exact:true});
+    await expect(bank).toBeVisible();
+    await expect(bank).toContainText(ar?"لا تمثل رصيد البنك أو كشف الحساب البنكي":"kein Bankkontostand und kein Bankauszug");
+    await expect.poll(async()=>clean(await bank.getByText(ar?"صافي الحركات المسجلة":"Netto erfasst",{exact:true}).locator("..").locator("strong bdi").innerText())).toBe(format(2000));
     const label=shell.getByText(ar?"رصيد الخزنة الحالي":"Aktueller Kassenbestand",{exact:true});
     const balance=label.locator(".."),expenseRow=shell.getByRole("listitem").filter({has:page.getByText(expense,{exact:true})});
     const total=balance.locator("strong bdi"),negative=expenseRow.locator(":scope > strong bdi");

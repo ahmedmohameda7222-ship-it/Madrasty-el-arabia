@@ -648,6 +648,15 @@
     <string name="cashbook_donation">تبرع</string>
     <string name="cashbook_expense">مصروف</string>
     <string name="cashbook_deposit">إيداع في البنك</string>
+    <string name="cashbook_recorded_bank">الحركات البنكية المسجلة</string>
+    <string name="cashbook_recorded_bank_hint">للفترة المحددة فقط؛ لا تمثل رصيد البنك أو كشف الحساب البنكي.</string>
+    <string name="cashbook_bank_inflow">وارد للبنك</string>
+    <string name="cashbook_bank_outflow">صادر من البنك</string>
+    <string name="cashbook_bank_net">صافي الحركات المسجلة</string>
+    <string name="cashbook_bank_totals_unavailable">إجمالي الحركات البنكية غير متاح.</string>
+    <string name="cashbook_receipt_reference">مرجع الإيصال</string>
+    <string name="cashbook_to_bank">إلى البنك</string>
+    <string name="cashbook_to_cash">إلى الخزنة</string>
     <string name="cashbook_balance">رصيد الخزنة</string>
     <string name="cashbook_description">السبب</string>
     <string name="cashbook_month">الشهر</string>

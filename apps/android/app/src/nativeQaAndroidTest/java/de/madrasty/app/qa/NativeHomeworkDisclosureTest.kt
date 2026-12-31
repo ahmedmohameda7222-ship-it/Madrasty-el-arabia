@@ -189,6 +189,12 @@ class NativeHomeworkDisclosureTest {
                     compose.waitUntil(25_000){nav.child==child}
                 }
                 touch(button("Hausaufgaben"));compose.waitUntil(25_000){nav.page==WorkspacePage.Homework(child)}
+                val note=one(hasText("Abgabestatus nicht erfasst. Angezeigt werden die geladenen Hausaufgaben.",substring=false))
+                if(!note.isDisplayed())note.performScrollTo()
+                note.assertIsDisplayed()
+                one(hasText("Hausaufgaben ohne Punktzahl",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+                val history=hasText("Bewertete Hausaufgaben · Verlauf",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+                if(child==first)one(history) else compose.onAllNodes(history).assertCountEquals(0)
                 val expected=rows(witness.getJSONArray(orderKey));val titles=expected.map{isolate(it.getString("title"))}
                 val titleMatcher=titles.map{button(it)}.reduce{a,b->a or b}
                 compose.waitUntil(25_000){compose.onAllNodes(titleMatcher).fetchSemanticsNodes().size==4}

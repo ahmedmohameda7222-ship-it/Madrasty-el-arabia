@@ -98,6 +98,25 @@ test("single pending attendance has exact direct Home and Tasks links; multiple 
     await page.locator("#admin-home-open-tasks").click();
     const row=page.locator("#admin-task-unapproved_attendance");
     await expect(row).toHaveAttribute("href",exact);
+    await page.setViewportSize({width:1440,height:900});
+    const previewTrigger=page.getByRole("button",{name:"Vorschau Offene Anwesenheitsfreigaben",exact:true});
+    const detailReads:string[]=[];
+    page.on("request",r=>{if(new URL(r.url()).pathname==="/api/v1/school/work-queues/unapproved_attendance")detailReads.push(r.url());});
+    await previewTrigger.focus();await previewTrigger.press("Enter");
+    await expect(previewTrigger).toHaveAttribute("aria-pressed","true");
+    const preview=page.getByRole("complementary",{name:"Aufgabenvorschau"});
+    await expect(preview.getByRole("heading",{name:"Offene Anwesenheitsfreigaben",exact:true})).toBeVisible();
+    await expect(preview).toContainText("Bestätigte Anzahl: 1");
+    await expect(preview.getByRole("link",{name:"Aufgabe öffnen",exact:true})).toHaveAttribute("href",exact);
+    expect(detailReads).toEqual([]);
+    const adjacent=await preview.evaluate(el=>{const panel=el.getBoundingClientRect();const list=el.parentElement!.querySelector("section")!.getBoundingClientRect();return panel.left>=list.right&&Math.abs(panel.top-list.top)<2;});
+    expect(adjacent).toBe(true);
+    await page.getByRole("button",{name:"Größte Anzahl zuerst",exact:true}).click();
+    await expect(page.getByRole("button",{name:"Größte Anzahl zuerst",exact:true})).toHaveAttribute("aria-pressed","true");
+    const counts=await page.locator(".admin-start-list > div .admin-task-row bdi.confirmed-number").allTextContents();
+    expect(counts.map(Number)).toEqual([...counts.map(Number)].sort((a,b)=>b-a));
+    await page.setViewportSize({width:390,height:844});
+    await expect(preview).not.toBeVisible();await expect(previewTrigger).not.toBeVisible();
     await row.click();
     await expect(page).toHaveURL(url=>["/de/school/more/attendance","/de/school/more/oversight"].includes(url.pathname)&&url.searchParams.get("class")===apple.id&&url.searchParams.get("date")===clock.day);
     await page.goBack();
@@ -105,7 +124,11 @@ test("single pending attendance has exact direct Home and Tasks links; multiple 
     await open(berry.id,otherTeacher,"berry");
     await page.reload();
     await expect(row).toHaveAttribute("href",`/de/school/home/queues/unapproved_attendance?asOf=${clock.day}`);
-    await row.click();
+    await page.setViewportSize({width:1440,height:900});await previewTrigger.click();
+    await expect(preview).toContainText("Bestätigte Anzahl: 2");
+    await expect(preview.getByRole("link",{name:"Aufgabe öffnen",exact:true})).toHaveAttribute("href",`/de/school/home/queues/unapproved_attendance?asOf=${clock.day}`);
+    await expect(preview).not.toContainText("Eine Anwesenheitsliste ist direkt verfügbar.");
+    await page.setViewportSize({width:390,height:844});await row.click();
     await expect(page.locator(".admin-queue-row")).toHaveCount(2);
   }finally{await school.close();}
 });
