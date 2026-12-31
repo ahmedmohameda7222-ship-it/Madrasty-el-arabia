@@ -2,6 +2,7 @@ package de.madrasty.app.school
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
@@ -15,6 +16,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
@@ -44,6 +46,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +74,7 @@ import de.madrasty.app.identity.meetsNewPasswordRequirements
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.isolate
+import de.madrasty.app.ui.formatSchoolDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -359,11 +365,13 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
             Text(stringResource(R.string.saved),Modifier.focusRequester(profileSavedReceipt).focusable().semantics { liveRegion=LiveRegionMode.Polite },
                 style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurface)
         }
-        Choice(!assigning,R.string.staff_profiles,enabled=!profileBusy,modifier=Modifier.focusRequester(profileModeFocus)){
-            if(assigning)profileNavExit(profileModeFocus){resetProfileSelection();assignmentContext=null;assignmentExistingStaffId=null;existingAssignmentProfile=null;assigning=false}
-        }
-        Choice(assigning,R.string.class_assignments,enabled=!profileBusy,modifier=Modifier.focusRequester(assignmentModeFocus)){
-            if(!assigning)profileNavExit(assignmentModeFocus){resetProfileSelection();assigning=true}
+        TabRow(selectedTabIndex=if(assigning)1 else 0){
+            Tab(selected=!assigning,enabled=!profileBusy,modifier=Modifier.focusRequester(profileModeFocus),
+                onClick={if(assigning)profileNavExit(profileModeFocus){resetProfileSelection();assignmentContext=null;assignmentExistingStaffId=null;existingAssignmentProfile=null;assigning=false}},
+                text={Text(stringResource(R.string.staff_profiles))})
+            Tab(selected=assigning,enabled=!profileBusy,modifier=Modifier.focusRequester(assignmentModeFocus),
+                onClick={if(!assigning)profileNavExit(assignmentModeFocus){resetProfileSelection();assigning=true}},
+                text={Text(stringResource(R.string.class_assignments))})
         }
         val applySearch:()->Unit={profileNavExit(profileSearchFocus){resetProfileSelection();if(assigning)assignmentResetVersion++;query=search.trim()}}
         SchoolSearchField(R.string.staff_find,search,{search=it.take(120)},
@@ -388,7 +396,13 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
             val preferred=if(existingId!=null)(existingAssignmentProfile as? AsyncState.Ready)?.content?.takeIf{existingAssignmentVersion==(existingId to reload)&&it.optString("id")==existingId} else exactCreated?.takeIf{context!=null&&it.optString("id")==context.staffId}
             val teachers=((visiblePeople as? AsyncState.Ready)?.content?.filterNot{it.isNull("accountId")||it.getBoolean("disabled")}.orEmpty()+listOfNotNull(preferred)).distinctBy{it.getString("id")}
             val destination=context?.let{receipt->if(receipt.classId!=null&&receipt.yearId!=null)SchoolWorkTarget.ClassAssignment(receipt.classId,receipt.yearId)else null}?:initial
-            if(preferred!=null&&existingId!=null)Text(isolate(preferred.getString("displayName")),Modifier.testTag("staff-assignment-context-name"),style=MaterialTheme.typography.titleMedium)
+            if(preferred!=null&&existingId!=null)PolishGroup{
+                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Text(fm("Ausgewählte Lehrkraft","المدرس المحدد"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(isolate(preferred.getString("displayName")),Modifier.testTag("staff-assignment-context-name"),style=MaterialTheme.typography.titleMedium)
+                    Text(fm("Wähle Schuljahr und Klasse, um den Einsatz zu ergänzen.","اختر السنة الدراسية والفصل لإكمال التكليف."),style=MaterialTheme.typography.bodyMedium)
+                }
+            }
             if((context==null&&existingId==null)||preferred!=null)ClassAssignments(model,commands,teachers,destination,teacherState=visiblePeople,requestScopeExit=::profileNavExit,
                 assignmentResetVersion=assignmentResetVersion,onAssignmentDirty={profileDirty=it},onAssignmentPending={profilePending=it},preferredStaffId=preferred?.getString("id"))
             else (if(existingId!=null)existingAssignmentProfile else confirmedNewStaff)?.let{AsyncSurface(it,SkeletonShape.Detail){}}
@@ -399,7 +413,7 @@ private fun StaffAssignmentsContent(model:IdentityViewModel,initial:SchoolWorkTa
                         val rowFocus=remember{FocusRequester()}
                         val assignmentToday=row.optJSONObject("assignmentToday")
                         val missingAssignment=if(visiblePeople is AsyncState.Ready&&assignmentToday?.optString("state")=="missing")
-                            (if(LocalConfiguration.current.locales[0].language=="ar")"لا يوجد تكليف في " else "Keine Zuordnung am ")+isolate(assignmentToday.getString("asOf")) else null
+                            (if(LocalConfiguration.current.locales[0].language=="ar")"لا يوجد تكليف في " else "Keine Zuordnung am ")+isolate(formatSchoolDate(assignmentToday.getString("asOf"),LocalConfiguration.current.locales[0])) else null
                         PolishRow(title=isolate(row.getString("displayName")),subtitle=listOfNotNull(staffMembershipLabel(row),missingAssignment).joinToString(" · ").ifEmpty{null},
                             selected=selected?.getString("id")==row.getString("id"),enabled=visiblePeople is AsyncState.Ready&&!profileBusy,
                             modifier=Modifier.focusRequester(rowFocus)){
@@ -955,7 +969,7 @@ private suspend fun assignmentScopeRead(retry:()->Unit,load:suspend ()->List<JSO
 
 @Composable
 private fun AssignmentScope(label:Int,choices:List<ScopeOption>,selectedId:String?,enabled:Boolean=true,
-    externalFocus:FocusRequester?=null,onSelect:(String,FocusRequester)->Unit){
+    externalFocus:FocusRequester?=null,selectorTag:String?=null,onSelect:(String,FocusRequester)->Unit){
     val internalFocus=remember{FocusRequester()}
     val opener=externalFocus?:internalFocus
     var visible by remember{mutableStateOf(false)}
@@ -965,8 +979,16 @@ private fun AssignmentScope(label:Int,choices:List<ScopeOption>,selectedId:Strin
     LaunchedEffect(visible,windowFocused,restoreFocus){
         if(!visible&&windowFocused&&restoreFocus){withFrameNanos{};opener.requestFocus();restoreFocus=false}
     }
-    SchoolButton(current?.label?.let(::isolate)?:stringResource(label),onClick={visible=true;restoreFocus=true},enabled=enabled&&choices.isNotEmpty(),
+    val displayed=current?.label?.let(::isolate)?:stringResource(label)
+    if(selectorTag==null)SchoolButton(displayed,onClick={visible=true;restoreFocus=true},enabled=enabled&&choices.isNotEmpty(),
         modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).focusRequester(opener))
+    else OutlinedButton(onClick={visible=true;restoreFocus=true},enabled=enabled&&choices.isNotEmpty(),
+        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).testTag(selectorTag).focusRequester(opener),shape=SchoolInputShape()){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Text(displayed,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
+            Text("▾",Modifier.clearAndSetSemantics{},style=MaterialTheme.typography.titleLarge)
+        }
+    }
     if(visible)PolishScopeSheet(choices,selectedId,onDismiss={visible=false},onSelect={id->onSelect(id,opener)})
 }
 
@@ -1009,7 +1031,13 @@ private fun ClassAssignments(model:IdentityViewModel,commands:SchoolCommandAttem
     val assignmentView=if(assignmentsFor==classId)assignments else AsyncState.InitialLoading(SkeletonShape.Directory)
     LaunchedEffect(yearReadAttempt){
         years=AsyncState.InitialLoading(SkeletonShape.List)
-        years=assignmentScopeRead({yearReadAttempt++}){model.records("/school/years")}
+        val read=assignmentScopeRead({yearReadAttempt++}){model.records("/school/years")}
+        years=read
+        // The authoritative active year can be selected automatically only
+        // when there is exactly one and no explicit/previous user choice.
+        if(year.isEmpty()&&read is AsyncState.Ready){
+            read.content.singleOrNull{it.optString("state")=="active"}?.let{year=it.getString("id")}
+        }
     }
     LaunchedEffect(year,classReadAttempt){
         if(year.isNotEmpty()){
@@ -1038,18 +1066,31 @@ private fun ClassAssignments(model:IdentityViewModel,commands:SchoolCommandAttem
     PolishGroup {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
             Text(stringResource(R.string.class_assignments),Modifier.focusRequester(fallbackLauncher).focusable().semantics { heading() },style=MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.choose_year),style=MaterialTheme.typography.titleMedium)
-            AsyncSurface(years){rows->
+            val displayLocale=LocalConfiguration.current.locales[0]
+            Text(fm("Schuljahr","السنة الدراسية"),style=MaterialTheme.typography.titleMedium)
+            if(years is AsyncState.InitialLoading){
+                AssignmentScope(R.string.choose_year,emptyList(),null,enabled=false,selectorTag="assignment-year-selector"){_,_->}
+                Text(fm("Schuljahre werden geladen …","جارٍ تحميل السنوات الدراسية …"),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodySmall)
+            }else if(years is AsyncState.Empty){
+                AssignmentScope(R.string.choose_year,emptyList(),null,enabled=false,selectorTag="assignment-year-selector"){_,_->}
+                Text(fm("Keine Schuljahre verfügbar. Lege zuerst ein Schuljahr an.","لا توجد سنوات دراسية متاحة. أنشئ سنة دراسية أولًا."),style=MaterialTheme.typography.bodyMedium)
+            }else AsyncSurface(years){rows->
                 AssignmentScope(R.string.choose_year,rows.map{row->
-                    ScopeOption(row.getString("id"),"${row.getString("startsOn")} – ${row.getString("endsExclusive")}")
-                },year,enabled=!assignmentPending){id,opener->
+                    ScopeOption(row.getString("id"),formatSchoolDate(row.getString("startsOn"),displayLocale)+" – "+formatSchoolDate(row.getString("endsExclusive"),displayLocale))
+                },year,enabled=!assignmentPending,selectorTag="assignment-year-selector"){id,opener->
                     if(year!=id)requestScopeExit(opener){year=id;classId=""}
                 }
             }
             if(year.isNotEmpty()){
-                Text(stringResource(R.string.choose_class),style=MaterialTheme.typography.titleMedium)
-                AsyncSurface(classView){rows->
-                    AssignmentScope(R.string.choose_class,rows.map{row->ScopeOption(row.getString("id"),classLabel(row,if(de)"de" else "ar"))},classId,enabled=!assignmentPending){id,opener->
+                Text(fm("Klasse","الفصل"),style=MaterialTheme.typography.titleMedium)
+                if(classView is AsyncState.InitialLoading){
+                    AssignmentScope(R.string.choose_class,emptyList(),null,enabled=false,selectorTag="assignment-class-selector"){_,_->}
+                    Text(fm("Klassen werden geladen …","جارٍ تحميل الفصول …"),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodySmall)
+                }else if(classView is AsyncState.Empty){
+                    AssignmentScope(R.string.choose_class,emptyList(),null,enabled=false,selectorTag="assignment-class-selector"){_,_->}
+                    Text(fm("Keine Klassen in diesem Schuljahr verfügbar.","لا توجد فصول متاحة في هذه السنة الدراسية."),style=MaterialTheme.typography.bodyMedium)
+                }else AsyncSurface(classView){rows->
+                    AssignmentScope(R.string.choose_class,rows.map{row->ScopeOption(row.getString("id"),classLabel(row,if(de)"de" else "ar"))},classId,enabled=!assignmentPending,selectorTag="assignment-class-selector"){id,opener->
                         if(classId!=id)requestScopeExit(opener){classId=id}
                     }
                 }

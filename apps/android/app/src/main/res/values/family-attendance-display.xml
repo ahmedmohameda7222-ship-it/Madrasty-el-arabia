@@ -1,0 +1,10 @@
+<resources>
+    <string name="history_no_counted_days">لا توجد أيام محتسبة</string>
+    <string name="history_counted_days">%1$s أيام محتسبة (تشمل الغياب بعذر)</string>
+    <string name="excuse_offline_drafts">مسودات أعذار الغياب</string>
+    <string name="excuse_offline_saved">محفوظ على هذا الجهاز ولم يصل إلى المدرسة.</string>
+    <string name="excuse_reconnect">إعادة الاتصال بالمدرسة</string>
+    <string name="excuse_retry_save">إعادة الحفظ على هذا الجهاز</string>
+    <string name="excuse_offline_empty">اتّصل بالمدرسة قبل إنشاء عذر غياب جديد.</string>
+    <string name="excuse_offline_detail">عذر الغياب على هذا الجهاز</string>
+</resources>

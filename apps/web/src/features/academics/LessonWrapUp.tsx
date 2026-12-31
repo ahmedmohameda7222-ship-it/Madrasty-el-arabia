@@ -55,9 +55,10 @@ export function LessonWrapUp({locale,offering,scopeReady,revision,blocked=false,
  const labelDate=(value:string)=>guardianAcademicDate(locale,value);
  const number=(n:number)=>new Intl.NumberFormat(locale).format(n);
  return <section className="auth-card auth-form" data-lesson-wrap-up data-lesson-wrap-version={version}><NativeButton aria-expanded={opened} disabled={blocked} onClick={()=>setOpened(value=>!value)}>{t.title}</NativeButton>
- {!opened?null:<><p>{t.independent}</p>
+ {!opened?null:<><p><bdi>{offering.classCode} · {locale==="ar"?offering.classNameAr:offering.classNameDe}</bdi></p>
   <label>{t.date}<input aria-label={t.date} type="date" min={offering.yearStart} max={offering.yearEnd} value={day??""} disabled={blocked} onChange={event=>setSelected(event.target.value)}/></label>
   <NativeButton disabled={blocked} onClick={()=>setRefresh(n=>n+1)}>{t.refresh}</NativeButton>
+  <details><summary>{locale==="ar"?"كيف يتم حفظ المتابعة؟":"Wie wird die Nachbereitung gespeichert?"}</summary><p>{t.independent}</p></details>
   {!scopeReady?<p>{t.unknown}</p>:!valid||!day?<p>{t.dateRequired}</p>:<>
    <section className="native-surface auth-form" aria-label={t.attendance}><h3>{t.attendance}</h3>
     {classes.value?.error||attendance.value?.error||(!classes.pending&&!!catalog&&!catalogCurrent)||(!attendance.pending&&!!sheet&&!currentSheet)?<><p role="status">{t.unknown}</p><NativeButton disabled={blocked} onClick={()=>setRefresh(n=>n+1)}>{t.retry}</NativeButton></>:

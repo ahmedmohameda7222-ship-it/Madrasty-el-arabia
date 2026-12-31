@@ -25,5 +25,5 @@ export async function u11TeacherCorrectionCount(school:FixtureSchool,calendar:Aw
  assert.equal((await summary(token)).correctionsNeeded,1);
  assert.equal((await summary(outsider)).correctionsNeeded,0);
  await fixtureApi(school,"/academics/grading/summary",{token:guardian,persona:"guardian",status:403});
- return {teacher:token,outsider,firstId:first.id,secondId:second.id,correctionsNeeded:1};
+ return {teacher:token,outsider,firstId:first.id,secondId:second.id,secondPupilId:ids.omar,correctionsNeeded:1};
 }

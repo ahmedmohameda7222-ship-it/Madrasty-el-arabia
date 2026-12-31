@@ -31,3 +31,9 @@ test("W27 teacher-recorded received work is separately grouped before assessed h
  assert.deepEqual(groups.map(g=>g.kind),["unassessed","received","assessed"]);
  assert.deepEqual(groups[1].groups[0][1].map(r=>r.id),["received"]);
 });
+
+test("verified school day groups today's due work, earlier dates and upcoming separately; no inference for absent mark",()=>{
+ const base={subjectId:"subject",score:null};
+ const records=[{...base,id:"past",dueOn:"2026-12-30"},{...base,id:"today",dueOn:"2026-12-31",submission:{state:"not_received"}},{...base,id:"future",dueOn:"2027-01-02"},{...base,id:"received",dueOn:"2027-01-02",submission:{state:"received"}},{...base,id:"zero",dueOn:"2026-12-31",score:0}];
+ assert.deepEqual(guardianHomeworkSections(guardianHomeworkGroups(records),"2026-12-31").map(s=>[s.kind,s.groups[0]![1][0]!.id]),[["today","today"],["past","past"],["upcoming","future"],["received","received"],["assessed","zero"]]);
+});

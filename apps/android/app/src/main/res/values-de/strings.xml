@@ -562,7 +562,7 @@
     <string name="finance_report_title">Finanzübersicht</string>
     <string name="finance_report_period">Abrechnungsmonat (YYYY-MM)</string>
     <string name="finance_report_class">Klasse im Abrechnungsmonat</string>
-    <string name="finance_report_asof">Stand am (YYYY-MM-DD)</string>
+    <string name="finance_report_asof">Stand am</string>
     <string name="finance_report_received_from">Zahlungseingang ab (YYYY-MM-DD)</string>
     <string name="finance_report_received_through">Zahlungseingang bis (YYYY-MM-DD)</string>
     <string name="finance_report_apply">Bericht anzeigen</string>
@@ -652,7 +652,7 @@
     <string name="cashbook_recorded_bank_hint">Nur für den gewählten Monat; kein Bankkontostand und kein Bankauszug.</string>
     <string name="cashbook_bank_inflow">Bankzugänge</string>
     <string name="cashbook_bank_outflow">Bankabgänge</string>
-    <string name="cashbook_bank_net">Netto erfasst</string>
+    <string name="cashbook_bank_net">Netto erfasst (kein Kontostand)</string>
     <string name="cashbook_bank_totals_unavailable">Summe der Bankbewegungen nicht verfügbar.</string>
     <string name="cashbook_receipt_reference">Belegreferenz</string>
     <string name="cashbook_to_bank">Zur Bank</string>
@@ -665,7 +665,7 @@
     <string name="finance_auto_start">Startmonat</string>
     <string name="finance_auto_enabled">Automatisch ausstellen</string>
     <string name="finance_auto_missing">Schüler ohne Zahlungspflichtige: %1$d</string>
-    <string name="finance_payer_issues">Handlungsbedarf: %1$d Schüler</string>
+    <string name="finance_payer_issues">Zahlerdaten prüfen: %1$d</string>
     <string name="finance_payer_unreachable">Konto nicht für Benachrichtigungen bereit</string>
     <string name="finance_payer_missing">Zahler fehlt oder ist nicht verfügbar</string>
     <string name="finance_payer_issue_hint">Zahler und Kontofreischaltung prüfen, bevor Sie sich auf Benachrichtigungen verlassen.</string>

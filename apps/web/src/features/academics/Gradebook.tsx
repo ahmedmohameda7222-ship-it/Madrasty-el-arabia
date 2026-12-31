@@ -446,10 +446,11 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
           const draft=drafts[row.studentId];
           const isCurrent=!draft||gradeDraftMatches(draft,row,currentWritable);
           const fieldId=`grade-error-${row.studentId}`;
-          return <li key={row.rosterId} className="timetable-day">
+          return <li key={row.rosterId} className="timetable-day gradebook-roster-card">
             <div className="teacher-gradebook-entry">
               <div className="teacher-gradebook-pupil">
                 <strong><bdi>{row.studentName}</bdi></strong>
+            <p className="grade-submission-status" data-submission-state={row.submission?.state??"unknown"}>{locale==="ar"?"حالة التسليم: ":"Abgabestatus: "}{row.submission?.state==="received"?(locale==="ar"?"تم التسليم":"Abgegeben"):filterLabels[row.submission?.state==="not_received"?"not_received":"unknown"]}</p>
                 <p><bdi dir="ltr">{row.officialNumber??row.studentNumber}</bdi> · <bdi>{scoreText(locale,row.score)}</bdi></p>
               </div>
               {row.canEdit&&<label>{text.score}<input aria-label={`${row.studentName} · ${text.score}`} aria-invalid={!!errors[row.studentId]||undefined}
@@ -457,11 +458,6 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
                 value={draft?.raw??draftOf(row).raw} disabled={busy||!currentWritable||!isCurrent}
                 onChange={event=>setDraft(row,{...(draft??draftOf(row)),raw:event.target.value})}/></label>}
             </div>
-            <p>{locale==="ar"?"حالة التسليم: ":"Abgabestatus: "}{row.submission?.state==="received"?(locale==="ar"?"تم التسليم":"Abgegeben"):filterLabels[row.submission?.state==="not_received"?"not_received":"unknown"]}</p>
-            {row.submission&&row.canEdit&&<NativeActionGroup className="header-actions">
-              <NativeButton disabled={busy||!currentWritable||dirtyBulk||row.submission.state==="received"} onClick={()=>void recordSubmission(row,"received")}>{locale==="ar"?"تسجيل التسليم":"Abgabe erfassen"}</NativeButton>
-              <NativeButton disabled={busy||!currentWritable||dirtyBulk||row.submission.state==="not_received"} onClick={()=>void recordSubmission(row,"not_received")}>{locale==="ar"?"تسجيل عدم التسليم":"Nichtabgabe erfassen"}</NativeButton>
-            </NativeActionGroup>}
             {row.feedback&&<p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{row.feedback}</p>}
             {draft?.visible&&<label>{text.reason}<textarea maxLength={500} value={draft.reason} disabled={busy||!currentWritable||!isCurrent}
               onChange={event=>setDraft(row,{...draft,reason:event.target.value})}/></label>}
@@ -471,12 +467,16 @@ function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,curre
             }}>{text.rebase}</NativeButton>}
             {draft&&!isCurrent&&<NativeButton disabled={busy} onClick={event=>requestExit(()=>setDraft(row),event.currentTarget,true)}>{text.cancel}</NativeButton>}
             {errors[row.studentId]&&<p id={fieldId} role="alert">{errors[row.studentId]}</p>}
-            {row.canEdit&&<NativeButton id={`grade-individual-${row.studentId}`} disabled={busy||!currentWritable}
+            {row.canEdit&&<NativeButton id={`grade-individual-${row.studentId}`} variant="primary" aria-label={`${text.individual} · ${row.studentName}`} disabled={busy||!currentWritable}
               onClick={event=>{
                 if(!live.current.currentWritable||operationFlight.current)return;
                 editorOpener.current=event.currentTarget.id;setIssue(undefined);
                 setEditor({row,grade:draftOf(row),feedback:row.feedback??""});
-              }}>{text.individual} · <bdi>{row.studentName}</bdi></NativeButton>}
+              }}>{locale==="ar"?"تقييم":"Bewerten"}</NativeButton>}
+            {row.submission&&row.canEdit&&<details className="grade-submission-actions"><summary>{locale==="ar"?"تغيير حالة التسليم":"Abgabestatus ändern"}</summary><NativeActionGroup className="header-actions">
+              <NativeButton disabled={busy||!currentWritable||dirtyBulk||row.submission.state==="received"} onClick={()=>void recordSubmission(row,"received")}>{locale==="ar"?"تسجيل التسليم":"Abgabe erfassen"}</NativeButton>
+              <NativeButton disabled={busy||!currentWritable||dirtyBulk||row.submission.state==="not_received"} onClick={()=>void recordSubmission(row,"not_received")}>{locale==="ar"?"تسجيل عدم التسليم":"Nichtabgabe erfassen"}</NativeButton>
+            </NativeActionGroup></details>}
             {row.corrected&&<GradeHistory locale={locale} path={`${path}/${row.studentId}`} row={row} current={gradebookRosterCurrent}/>}
           </li>;
         })}</ul></>}</AcademicPageItems>}

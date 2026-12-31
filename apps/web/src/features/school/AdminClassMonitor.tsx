@@ -103,6 +103,18 @@ function followUpLabel(status:DatedClass["attendanceFollowUp"],locale:Locale){
  const labels={approved:locale==="ar"?"معتمد":"Bestätigt",awaiting_approval:locale==="ar"?"بانتظار الاعتماد (كشف واحد)":"Freigabe ausstehend (1 Liste)",not_started:locale==="ar"?"لم يُفتح الكشف":"Liste nicht geöffnet",calendar_closed:locale==="ar"?"اليوم مغلق وفق التقويم":"Kein Unterrichtstag laut Kalender",future:locale==="ar"?"موعد مستقبلي":"Zukünftiger Termin",not_available:locale==="ar"?"غير متاح للتحقق":"Nicht zur Prüfung verfügbar"};
  return status?labels[status]:undefined;
 }
+function followUpReason(status:DatedClass["attendanceFollowUp"],locale:Locale){
+ const ar=locale==="ar";
+ switch(status){
+  case "awaiting_approval":return ar?"فُتح كشف الحضور ولم يُعتمد بعد.":"Die Anwesenheitsliste ist geöffnet, aber noch nicht bestätigt.";
+  case "not_started":return ar?"لم يُفتح كشف الحضور الرسمي حتى الآن.":"Die offizielle Anwesenheitsliste wurde noch nicht geöffnet.";
+  case "approved":return ar?"الكشف الرسمي معتمد؛ الأعداد أدناه من الكشف المعتمد فقط.":"Die offizielle Liste ist bestätigt; die Zahlen stammen ausschließlich daraus.";
+  case "calendar_closed":return ar?"لا يُتوقع كشف حضور وفق تقويم هذا اليوم.":"Laut Kalender ist für diesen Tag keine Anwesenheitsliste vorgesehen.";
+  case "future":return ar?"لم يحِن هذا التاريخ بعد؛ لا توجد نتيجة حضور مؤكدة.":"Dieser Termin liegt in der Zukunft; es gibt noch kein bestätigtes Anwesenheitsergebnis.";
+  default:return ar?"لا توجد حالة حضور مؤكدة يمكن اتخاذ قرار بناءً عليها.":"Es liegt kein bestätigter Anwesenheitsstatus für eine Entscheidung vor.";
+ }
+}
+function queueEntryLabel(count:number,locale:Locale){return locale==="ar"?"كشف على مستوى المدرسة":count===1?"schulweiter Eintrag":"schulweite Einträge";}
 function lessonStatusLabel(row:DatedClass|undefined,locale:Locale){
  if(row?.lessonSchedule==="scheduled"&&typeof row.lessonCount==="number"&&row.lessonCount>0)return `${locale==="ar"?"الحصص في الجدول اليوم":"Unterrichtsstunden laut Stundenplan"}: ${number(row.lessonCount,locale)}`;
  if(row?.lessonSchedule==="none_scheduled"&&row.lessonCount===0)return locale==="ar"?"لا توجد حصص مجدولة في جدول اليوم؛ راجع حالة الحضور بشكل مستقل.":"Keine Stunde im Stundenplan für diesen Tag; Anwesenheit separat prüfen.";
@@ -606,7 +618,7 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
    {oversight.pending&&!oversightCurrent&&<p role="status">{locale==="ar"?"جارٍ تحميل حالة الحضور للفصول":"Anwesenheitsstatus der Klassen wird geladen"}</p>}
    {queueCurrent&&queue&&queue.state==="ready"&&<div className={styles.attendanceSummary}>
     <strong>{locale==="ar"?"كشوف حضور بانتظار الاعتماد":"Offene Anwesenheitsfreigaben"} · <bdi>{dateLabel(queue.filters.asOf,locale)}</bdi></strong>
-    <p>{number(queue.count,locale)} {locale==="ar"?"كشف على مستوى المدرسة":"schulweite Einträge"}</p>
+    <p>{number(queue.count,locale)} {queueEntryLabel(queue.count,locale)}</p>
     {queue.count>0&&<SchoolLink href={`/${locale}${queue.route}?asOf=${queue.filters.asOf}`}>{locale==="ar"?"راجع الكشوف":"Anwesenheit prüfen"}</SchoolLink>}
    </div>}
    {(queueRead.value?.error||queueCurrent&&queue?.state==="unavailable")&&<p role="status">{locale==="ar"?"تعذّر تحميل مهام الحضور":"Anwesenheitsaufgaben konnten nicht geladen werden"}</p>}
@@ -632,31 +644,41 @@ export function AdminClassMonitor({locale}:{locale:Locale}){
      const dailyProof=followUpByClass.get(row.classId);const daily=dailyProof?.yearId===row.yearId?dailyProof:undefined;
      const status=daily?.attendanceFollowUp,lessonSchedule=daily?.lessonSchedule;
      const lessonLabel=lessonStatusLabel(daily,locale),statusLabel=followUpLabel(status,locale),unmarked=officialUnmarkedCount(daily);
-     return <li key={row.classId}>
+     const datedAvailable=!!daily&&oversightCurrent;
+     const differentTeacher=datedAvailable&&(daily!.teacherName??null)!==(row.teacherName??null);
+     return <li key={row.classId} className={styles.classListEntry} data-preview-selected={previewRoom?.classId===row.classId?"true":undefined}>
      <button type="button" id={`monitor-class-${row.classId}`} disabled={!listIsCurrent} className={styles.classCard}
       onClick={()=>openFromClassList(row.classId)}>
        <span className={styles.classHeadline}><strong><bdi dir="ltr">{row.code}</bdi> · <bdi>{locale==="ar"?row.nameAr:row.nameDe}</bdi></strong>
         <span>{t.classView}</span></span>
-       <span>{t.teacher}: <bdi>{row.teacherName??t.notAssigned}</bdi></span>
-       <span>{t.students}: <bdi>{number(row.studentCount,locale)}</bdi> · {t.recentAttendance}: <bdi>{row.lastAttendanceDate?dateLabel(row.lastAttendanceDate,locale):"—"}</bdi></span>
-       {statusLabel&&oversightData&&<span>{dateLabel(oversightData.date,locale)} · {statusLabel} · {t.teacher}: <bdi>{daily?.teacherName??t.notAssigned}</bdi></span>}
-       {status==="not_started"&&<span>{locale==="ar"?"كشف واحد لم يُفتح":"1 Liste fehlt"}</span>}
-       {unmarked!==undefined&&<span data-monitor-unmarked-count={unmarked}>{locale==="ar"?"غير مسجل في الكشف المعتمد":"Nicht erfasst (bestätigte Liste)"}: <bdi>{number(unmarked,locale)}</bdi></span>}
-       {daily&&oversightCurrent&&oversightData&&<span data-lesson-schedule={lessonSchedule??"unavailable"}>{!status&&<>{dateLabel(oversightData.date,locale)} · </>}{lessonLabel}</span>}
+       {statusLabel&&oversightData&&<span className={styles.classStatus}><span className={styles.mobileClassDetail}>{dateLabel(oversightData.date,locale)} · </span>{statusLabel}</span>}
+       {!statusLabel&&<span className={styles.classStatus}>{locale==="ar"?"الحالة غير مؤكدة":"Status nicht bestätigt"}</span>}
+       <span className={styles.mobileClassDetail}>{differentTeacher?(locale==="ar"?"المدرس المكلّف":"Zugeordnete Lehrkraft"):t.teacher}: <bdi>{row.teacherName??t.notAssigned}</bdi></span>
+       {differentTeacher&&<span className={styles.mobileClassDetail}>{locale==="ar"?"المدرس في اليوم":"Lehrkraft am Tag"}: <bdi>{daily!.teacherName??t.notAssigned}</bdi></span>}
+       <span className={styles.mobileClassDetail}>{t.students}: <bdi>{number(row.studentCount,locale)}</bdi> · {t.recentAttendance}: <bdi>{row.lastAttendanceDate?dateLabel(row.lastAttendanceDate,locale):"—"}</bdi></span>
+       {unmarked!==undefined&&<span className={styles.mobileClassDetail} data-monitor-unmarked-count={unmarked}>{locale==="ar"?"غير مسجل في الكشف المعتمد":"Nicht erfasst (bestätigte Liste)"}: <bdi>{number(unmarked,locale)}</bdi></span>}
+       {daily&&oversightCurrent&&oversightData&&<span className={styles.mobileClassDetail} data-lesson-schedule={lessonSchedule??"unavailable"}>{!status&&<>{dateLabel(oversightData.date,locale)} · </>}{lessonLabel}</span>}
      </button>
      <div className={styles.classRowActions}>
-      {(status==="awaiting_approval"||status==="not_started")&&oversightData&&<NativeButton disabled={!listIsCurrent} onClick={()=>openFromClassList(row.classId,oversightData.date)}>{locale==="ar"?"راجع الحضور الرسمي":"Anwesenheit prüfen (Lesemodus)"}</NativeButton>}
+      {(status==="awaiting_approval"||status==="not_started")&&oversightData&&<NativeButton className={styles.classReviewAction} disabled={!listIsCurrent} onClick={()=>openFromClassList(row.classId,oversightData.date)}>{locale==="ar"?"راجع الحضور الرسمي":"Anwesenheit prüfen (Lesemodus)"}</NativeButton>}
       <NativeButton className={styles.classPreviewAction} disabled={!listIsCurrent||!oversightCurrent} aria-label={`${locale==="ar"?"معاينة":"Vorschau"} ${row.code} · ${locale==="ar"?row.nameAr:row.nameDe}`} aria-pressed={previewRoom?.classId===row.classId} aria-controls="monitor-class-preview" onClick={()=>setClassPreview({scope:dailyScope,id:row.classId})}>{locale==="ar"?"معاينة":"Vorschau"}</NativeButton>
      </div>
     </li>;})}</ul>
     <aside id="monitor-class-preview" className={styles.classPreview} aria-label={locale==="ar"?"معاينة الفصل":"Klassenvorschau"}>
      {previewRoom&&oversightCurrent&&oversightData?<><h2><bdi>{previewRoom.code} · {locale==="ar"?previewRoom.nameAr:previewRoom.nameDe}</bdi></h2>
-      <p>{dateLabel(oversightData.date,locale)} · {followUpLabel(previewDaily?.attendanceFollowUp,locale)??(locale==="ar"?"غير متاح للتحقق":"Nicht zur Prüfung verfügbar")}</p>
-      <p>{t.teacher}: <bdi>{previewDaily?previewDaily.teacherName??t.notAssigned:(locale==="ar"?"غير متاح للتحقق":"Nicht zur Prüfung verfügbar")}</bdi></p>
+      <p className={styles.previewStatus}>{dateLabel(oversightData.date,locale)} · {followUpLabel(previewDaily?.attendanceFollowUp,locale)??(locale==="ar"?"غير متاح للتحقق":"Nicht zur Prüfung verfügbar")}</p>
+      <p data-monitor-decision>{followUpReason(previewDaily?.attendanceFollowUp,locale)}</p>
+      {previewDaily&&(previewDaily.teacherName??null)!==(previewRoom.teacherName??null)?<>
+       <p>{locale==="ar"?"المدرس المكلّف":"Zugeordnete Lehrkraft"}: <bdi>{previewRoom.teacherName??t.notAssigned}</bdi></p>
+       <p>{locale==="ar"?"المدرس في اليوم":"Lehrkraft am Tag"}: <bdi>{previewDaily.teacherName??t.notAssigned}</bdi></p>
+      </>:<p>{t.teacher}: <bdi>{previewRoom.teacherName??t.notAssigned}</bdi></p>}
       <p>{t.students}: <bdi>{number(previewRoom.studentCount,locale)}</bdi></p>
       {officialUnmarkedCount(previewDaily)!==undefined&&<p>{locale==="ar"?"غير مسجل في الكشف المعتمد":"Nicht erfasst (bestätigte Liste)"}: <bdi>{number(officialUnmarkedCount(previewDaily)!,locale)}</bdi></p>}
       <p>{lessonStatusLabel(previewDaily,locale)}</p>
-      <NativeButton onClick={()=>openFromClassList(previewRoom.classId,oversightData.date)}>{locale==="ar"?"راجع الحضور الرسمي":"Anwesenheit prüfen (Lesemodus)"}</NativeButton>
+      {previewRoom.lastAttendanceDate&&<p>{t.recentAttendance}: <bdi>{dateLabel(previewRoom.lastAttendanceDate,locale)}</bdi></p>}
+      {oversight.value?.confirmedAt&&<p className={styles.previewConfirmed} data-monitor-confirmed-at>{locale==="ar"?"آخر قراءة مؤكدة":"Letzter bestätigter Abruf"}: <bdi>{new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"de-DE",{dateStyle:"short",timeStyle:"short"}).format(new Date(oversight.value.confirmedAt))}</bdi></p>}
+      {(previewDaily?.attendanceFollowUp==="awaiting_approval"||previewDaily?.attendanceFollowUp==="not_started")&&<NativeButton onClick={()=>openFromClassList(previewRoom.classId,oversightData.date)}>{locale==="ar"?"راجع الحضور الرسمي":"Anwesenheit prüfen (Lesemodus)"}</NativeButton>}
+      {previewDaily?.attendanceFollowUp==="approved"&&<NativeButton onClick={()=>openFromClassList(previewRoom.classId,oversightData.date)}>{locale==="ar"?"عرض الحضور المعتمد (قراءة فقط)":"Bestätigte Anwesenheit ansehen (Lesemodus)"}</NativeButton>}
       <NativeButton onClick={()=>openFromClassList(previewRoom.classId)}>{t.classView}</NativeButton>
      </>:<p>{locale==="ar"?"اختر معاينة فصل من القائمة.":"Wählen Sie die Vorschau einer Klasse aus der Liste."}</p>}
     </aside></div></>;

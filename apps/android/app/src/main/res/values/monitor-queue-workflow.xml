@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="monitor_queue_pending">كشوف حضور بانتظار الاعتماد</string>
+    <string name="monitor_queue_count_one">%1$s كشف على مستوى المدرسة</string>
     <string name="monitor_queue_count">%1$s كشف على مستوى المدرسة</string>
     <string name="monitor_queue_review">راجع الكشوف</string>
     <string name="monitor_queue_unavailable">تعذّر تحميل مهام الحضور</string>

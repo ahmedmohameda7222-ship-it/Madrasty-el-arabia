@@ -148,8 +148,19 @@ class NativeMonitorClassSearchTest {
             shown(completeRow("QA_B",day,approved,none)).assertIsEnabled()
             compose.onNode(completeRow("QA_A",day,pending,none)).assertDoesNotExist()
             compose.onNode(completeRow("QA_B",day,approved,scheduled)).assertDoesNotExist()
-            shown(row("QA_A") and exactLabel("Lehrkraft am Tag: "+currentDatedTeachers.getValue("QA_A")))
-            shown(row("QA_B") and exactLabel("Lehrkraft am Tag: "+currentDatedTeachers.getValue("QA_B")) and exactLabel("Nicht erfasst (bestätigte Liste): 0"))
+            val directory=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/school/monitor/classes?yearId=$year")).getJSONArray("data")}
+            val assigned=(0 until directory.length()).map(directory::getJSONObject).associate{it.getString("code") to it.getString("teacherName")}
+            for(code in listOf("QA_A","QA_B")){
+                val same=assigned.getValue(code)==currentDatedTeachers.getValue(code)
+                val primary=(if(same)"Lehrkraft: " else "Zugeordnete Lehrkraft: ")+assigned.getValue(code)
+                shown(row(code) and exactLabel(primary))
+                if(same){
+                    compose.onNode(row(code) and hasText("Lehrkraft am Tag:",substring=true)).assertDoesNotExist()
+                    val singleName=SemanticsMatcher("one displayed teacher identity in row"){node->texts(node).count{it.contains(currentDatedTeachers.getValue(code))}==1}
+                    shown(row(code) and singleName)
+                }else shown(row(code) and exactLabel("Lehrkraft am Tag: "+currentDatedTeachers.getValue(code)))
+            }
+            shown(row("QA_B") and exactLabel("Nicht erfasst (bestätigte Liste): 0"))
             compose.onNode(row("QA_A") and hasText("Nicht erfasst (bestätigte Liste)",substring=true)).assertDoesNotExist()
             shown(exactLabel("Freigabe ausstehend: 1 · Nicht geöffnete Listen: 0"))
         }

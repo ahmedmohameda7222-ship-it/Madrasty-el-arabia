@@ -734,6 +734,28 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
     val liveSchoolDay by rememberUpdatedState(scopeDay)
     val suffix=if(language=="de")"De" else "Ar"
     val formatter=DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.forLanguageTag(language))
+    val tasks:@Composable ()->Unit={if(teacher&&openTeacherGrading!=null){
+        val currentGrading by rememberUpdatedState(grading.current)
+        AsyncSurface(grading.value,SkeletonShape.Card){tasks->
+            PolishGroup{
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text(fm("Unterrichtsaufgaben","مهام التدريس"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                    val number=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
+                    Text(number.format(tasks.correctionsNeeded)+" "+fm(if(tasks.correctionsNeeded==1)"Abgabe wartet auf Korrektur" else "Abgaben warten auf Korrektur",if(tasks.correctionsNeeded==1)"تسليم بانتظار التصحيح" else "تسليمات تنتظر التصحيح"),Modifier.testTag("home-teacher-corrections-needed"),style=MaterialTheme.typography.bodyMedium)
+                    if(tasks.correctionsNeeded>0)SchoolButton(fm("Jetzt korrigieren","صحّح الآن"),enabled=grading.current,variant=de.madrasty.app.ui.SchoolButtonVariant.Primary,onClick={if(currentGrading&&model.session?.actor==actor)openTeacherGrading()})
+                    // Count assignment/day groups, not individual timetable slots or inferred finished records.
+                    if(tasks.missingTeachingGroups>0)Text(fm("Heutige Einsätze ohne Unterrichtsprotokoll","تكليفات تدريس اليوم بلا سجل شرح")+": "+number.format(tasks.missingTeachingGroups),Modifier.testTag("home-teacher-missing-groups"),style=MaterialTheme.typography.bodyMedium)
+                    if(tasks.missingTeachingGroups>0&&grading.current)FilledTonalButton(onClick={if(currentGrading&&model.session?.actor==actor)schedule(null)}){
+                        Text(fm("Unterrichtsplan ansehen","مراجعة جدول التدريس"))
+                    }
+                }
+            }
+        }
+    }}
+    val currentClock=clock?.takeIf{dayRead.current&&it.day==scopeDay&&it.timezone==zone}
+    val noCurrent=currentClock!=null&&effective?.getJSONArray("slots")?.tableRows()?.none{it.getBoolean("teaching")&&it.getInt("start")<=currentClock.minute&&currentClock.minute<it.getInt("end")}==true
+    val prioritizeTasks=noCurrent&&grading.current&&((grading.value as? AsyncState.Ready)?.content?.correctionsNeeded?:0)>0
+    if(prioritizeTasks)tasks()
     AsyncSurface(if(teacher)dayRead.value else AsyncState.Forbidden(),SkeletonShape.Calendar){today->
         val day=today.optString("date").takeIf(::timetableDate)
         if(day==null)Text(stringResource(R.string.school_setup_required))
@@ -760,7 +782,7 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
             if(next!=null){
                 val classId=next.getString("classId")
                 val opensAttendance=assignments.current&&eligible.any{it.getString("classId")==classId&&nativeTeacherAttendance(it,day)}
-                RoleHero(Persona.Teacher,stringResource(if(activeLessonChoice?.kind==HomeLessonKind.Current)R.string.home_current_lesson else R.string.home_next_lesson),
+                RoleHero(Persona.Teacher,if(activeLessonChoice?.kind==HomeLessonKind.Current)fm("Jetzt","الآن") else fm("Als Nächstes","الحصة التالية"),
                     isolate("${formatMinutes(next.getInt("start"))} – ${formatMinutes(next.getInt("end"))}")+" · "+isolate(next.getString("className$suffix"))+
                         " · "+isolate(next.getString("subjectName$suffix")),
                     stringResource(if(opensAttendance)R.string.home_open_lesson else R.string.timetable_title),
@@ -771,7 +793,7 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text(stringResource(R.string.home_lessons_today),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                     Text(isolate(LocalDate.parse(day).format(formatter)),style=MaterialTheme.typography.bodyMedium)
-                    if(dayRead.current&&clock?.day==day&&clock?.timezone==zone)Text(fm("Geplante Unterrichtsstunden","الحصص المجدولة")+": "+NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(lessons.size),style=MaterialTheme.typography.bodySmall)
+                    if(lessons.isNotEmpty()&&dayRead.current&&clock?.day==day&&clock?.timezone==zone)Text(fm("Geplante Unterrichtsstunden","الحصص المجدولة")+": "+NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(lessons.size),style=MaterialTheme.typography.bodySmall)
                     if(activeLessonChoice!=null&&activeLessonChoice.lessons.size>1)Text(stringResource(R.string.home_choose_lesson))
                     if(lessons.isEmpty()&&dayRead.current)
                         Text(stringResource(R.string.home_no_lessons),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
@@ -781,7 +803,7 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
                         val verifiedClock=clock?.takeIf{dayRead.current&&it.day==day&&it.timezone==zone}
                         // A timetable window ending does not confirm documentation or approval.
                         val status=when{
-                            selected&&verifiedClock!=null->stringResource(if(activeLessonChoice?.kind==HomeLessonKind.Current)R.string.home_current_lesson else R.string.home_next_lesson)
+                            selected&&verifiedClock!=null->if(activeLessonChoice?.kind==HomeLessonKind.Current)fm("Jetzt","الآن") else fm("Als Nächstes","الحصة التالية")
                             verifiedClock!=null&&row.getInt("end")<=verifiedClock.minute->fm("Zeitfenster beendet","انتهى الوقت المحدد")
                             verifiedClock!=null&&row.getInt("start")>verifiedClock.minute->fm("Später heute","لاحقًا اليوم")
                             else->null
@@ -796,26 +818,7 @@ private fun TeacherHome(model:IdentityViewModel,attendance:(String,String?)->Uni
             }
         }
     }
-    if(teacher&&openTeacherGrading!=null){
-        val currentGrading by rememberUpdatedState(grading.current)
-        AsyncSurface(grading.value,SkeletonShape.Card){tasks->
-            PolishGroup{
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    Text(fm("Unterrichtsaufgaben","مهام التدريس"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
-                    val number=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
-                    Text(fm("Erfasste Abgaben zur Korrektur","تسليمات مسجلة تنتظر التصحيح")+": "+number.format(tasks.correctionsNeeded),Modifier.testTag("home-teacher-corrections-needed"),style=MaterialTheme.typography.bodyMedium)
-                    FilledTonalButton(enabled=grading.current,onClick={if(currentGrading&&model.session?.actor==actor)openTeacherGrading()}){
-                        Text(fm("Korrekturen öffnen","فتح التصحيح"))
-                    }
-                    // Count assignment/day groups, not individual timetable slots or inferred finished records.
-                    Text(fm("Heutige Einsätze ohne Unterrichtsprotokoll","تكليفات تدريس اليوم بلا سجل شرح")+": "+number.format(tasks.missingTeachingGroups),Modifier.testTag("home-teacher-missing-groups"),style=MaterialTheme.typography.bodyMedium)
-                    if(tasks.missingTeachingGroups>0&&grading.current)FilledTonalButton(onClick={if(currentGrading&&model.session?.actor==actor)schedule(null)}){
-                        Text(fm("Unterrichtsplan ansehen","مراجعة جدول التدريس"))
-                    }
-                }
-            }
-        }
-    }
+    if(!prioritizeTasks)tasks()
     AsyncSurface(if(teacher)assignments.value else AsyncState.Forbidden(),SkeletonShape.Records){rows->
         Text(stringResource(R.string.teaching_overview),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
         if(rows.isEmpty()&&assignments.current)Text(stringResource(R.string.no_teaching_assignments),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
@@ -1043,22 +1046,22 @@ private fun GuardianHome(
                                 val label=if(language=="ar")"الحضور" else "Anwesenheit"
                                 Text(label+" · "+isolate(formatSchoolDate(summary.schoolDate,locale))+": "+summary.attendance,Modifier.testTag("home-summary-attendance").semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
                                 ConfirmedAt(summary.checkedAt)
-                                summary.visibleItemCount?.let{Text(countLabel(it),Modifier.testTag("home-summary-count"),style=MaterialTheme.typography.bodyMedium)}
-                                summary.recentChildNotice?.let{title->
-                                    Text((if(language=="ar")"إشعار حديث لهذا الطفل: " else "Aktueller Hinweis zu diesem Kind: ")+title,Modifier.testTag("home-summary-notice"),style=MaterialTheme.typography.bodyMedium)
-                                }
                             }else Text(if(language=="ar")"تعذر التحقق من ملخص الطفل" else "Kinderübersicht derzeit nicht verfügbar",Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
                         }
                         val dueOrder=guardianHomeDueOrder(summary)
                         listOf(R.string.excuse_title to excuse,R.string.homework_title to homework,R.string.exam_title to exams,R.string.parent_finance to finance)
-                            .sortedBy{if(it.first==R.string.excuse_title)-1 else dueOrder.indexOf(it.first)}
+                            .sortedBy{if(it.first==R.string.excuse_title)3 else dueOrder.indexOf(it.first)}
                             .forEachIndexed{index,(label,action)->
                                 if(index>0)HorizontalDivider(Modifier.padding(start=16.dp,end=16.dp))
                                 val (part,hint)=when(label){R.string.homework_title->"homework" to summary?.homework;R.string.exam_title->"exam" to summary?.exam;R.string.parent_finance->"fee" to summary?.fee;else->null to null}
-                                PolishRow(title=stringResource(label),subtitle=hint,modifier=if(part!=null)Modifier.testTag("home-summary-$part") else Modifier,enabled=scopeReady,onClick={
+                                PolishRow(title=stringResource(label),subtitle=hint,modifier=if(part!=null)Modifier.testTag("home-summary-$part") else Modifier,enabled=scopeReady,trailing={Icon(painterResource(R.drawable.ic_chevron_end),null,Modifier.size(16.dp))},onClick={
                                     if(guardianCurrent&&activeChild==childScope&&model.session?.actor==actor)action(childScope)
                                 })
                             }
+                        if(summary!=null)Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            summary.visibleItemCount?.let{Text(if(it==0)if(language=="ar")"لا توجد مهام مطلوبة حاليًا" else "Derzeit keine Aufgaben erforderlich" else countLabel(it),Modifier.testTag("home-summary-count"),style=MaterialTheme.typography.bodySmall)}
+                            summary.recentChildNotice?.let{title->Text((if(language=="ar")"إشعار حديث لهذا الطفل: " else "Aktueller Hinweis zu diesem Kind: ")+title,Modifier.testTag("home-summary-notice"),style=MaterialTheme.typography.bodySmall)}
+                        }
                     }
                 }
                 AsyncSurface(dayRead.value,SkeletonShape.Calendar){value->
@@ -1089,7 +1092,7 @@ private fun GuardianHome(
 @Composable
 private fun HomeLesson(row:JSONObject,suffix:String,teacherLesson:Boolean=false,status:String?=null,enabled:Boolean=true,open:(()->Unit)?=null){
     val actionModifier=if(open!=null)Modifier.fillMaxWidth().heightIn(min=56.dp).clickable(enabled=enabled,role=Role.Button,onClick=open)else Modifier
-    Column(actionModifier,verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val content:@Composable ()->Unit={
         Text(
             isolate("${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"),
             style=if(teacherLesson)MaterialTheme.typography.bodySmall.copy(fontFeatureSettings="tnum")else MaterialTheme.typography.bodySmall,
@@ -1105,6 +1108,11 @@ private fun HomeLesson(row:JSONObject,suffix:String,teacherLesson:Boolean=false,
         status?.let{Text(it,style=MaterialTheme.typography.bodyMedium)}
         if (row.getBoolean("substitute")) Text(stringResource(R.string.timetable_substitute))
     }
+    if(teacherLesson)Row(actionModifier,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){content()}
+        if(enabled)Icon(painterResource(R.drawable.ic_chevron_end),null,tint=MaterialTheme.colorScheme.primary)
+    }else Column(actionModifier,verticalArrangement=Arrangement.spacedBy(2.dp)){content()}
+
 }
 
 private val nativeWorkQueueKinds=mapOf(

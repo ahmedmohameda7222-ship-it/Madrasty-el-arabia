@@ -215,7 +215,7 @@ fun FamilyExcuseScreen(model:IdentityViewModel,child:String,initialDate:String?=
                 cachedExcusePending=pending;cachedExcuseFailed=failed
             }){updated->records=records+(date to updated)}
             val retryCached=(result as? AsyncState.Error)?.retry
-            SchoolButton(stringResource(R.string.retry),onClick={retryCached?.invoke()},enabled=retryCached!=null&&!cachedExcusePending&&!cachedExcuseFailed,
+            SchoolButton(stringResource(R.string.excuse_reconnect),onClick={retryCached?.invoke()},enabled=retryCached!=null&&!cachedExcusePending&&!cachedExcuseFailed,
                 busy=result is AsyncState.InitialLoading,reserveBusy=true,busyLabel=stringResource(R.string.loading))
         }else AsyncSurface(result,shape=SkeletonShape.Excuse){ data->
             val date=data.getString("schoolDate")

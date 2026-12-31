@@ -395,3 +395,11 @@
 .chart>li>strong{min-inline-size:0;text-align:end;overflow-wrap:anywhere}
 :is(.balance,.invoiceBalance,.guardianInvoiceBalance)>strong{font-size:2.25rem;line-height:1.2222;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .metrics strong{font-size:1.5rem;line-height:1.3333;font-variant-numeric:tabular-nums}
+
+/* Cashbook amounts are atomic localized values, not columns competing with
+   long descriptions. The row action can use its own full-width line. */
+.workspace[data-cashbook-workspace] .entries li{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
+.workspace[data-cashbook-workspace] .entries li>strong{justify-self:start;text-align:start;white-space:nowrap;overflow-wrap:normal}
+.workspace[data-cashbook-workspace] :is(.entries,.metrics,.balance) strong>bdi{display:inline-block;white-space:nowrap;overflow-wrap:normal}
+.workspace[data-cashbook-workspace] .entries li>div>:global(.plain-button){justify-self:start;max-inline-size:100%;overflow-wrap:normal;white-space:normal}
+.workspace[data-cashbook-workspace] .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}

@@ -167,15 +167,12 @@ class NativeFinanceNumericPresentationTest {
         // production money formatter, so sign, decimal scale and unit are tested.
         fun amount(expected:String)=SemanticsMatcher("exact money $expected"){node->
             (if(SemanticsProperties.Text in node.config) node.config[SemanticsProperties.Text] else emptyList())
-                .any{it.text.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"")==expected}
+                .any{it.text.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"").replace('\u00a0', ' ').replace('\u202f', ' ')==expected}
         }
         val outstanding=hasText("Offene Summe",substring=false)
-        val zero=amount("0.00 EUR") and hasAnySibling(outstanding)
-        val cash=amount("37.66 EUR") and hasAnySibling(hasText("Kassenbestand",substring=false))
-        val debitText=SemanticsMatcher("exact signed ledger suffix -12.34 EUR"){node->
-            (if(SemanticsProperties.Text in node.config) node.config[SemanticsProperties.Text] else emptyList())
-                .any{it.text.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"").endsWith(" · -12.34 EUR")}
-        }
+        val zero=amount("0,00 €") and hasAnySibling(outstanding)
+        val cash=amount("37,66 €") and hasAnySibling(hasText("Kassenbestand",substring=false))
+        val debitText=amount("-12,34 €")
         try{
             compose.setContent{
                 InterfaceLanguageProvider("de",{}){
@@ -234,7 +231,7 @@ class NativeFinanceNumericPresentationTest {
             assertEquals(4500L,recordedBank.getLong("netMinor"))
             textNode(hasText("Erfasste Bankbewegungen",substring=false))
             textNode(hasText("Nur für den gewählten Monat; kein Bankkontostand und kein Bankauszug.",substring=false))
-            textNode(hasText("Netto erfasst · ",substring=true) and hasText("45.00 EUR",substring=true))
+            textNode(hasText("Netto erfasst (kein Kontostand) · ",substring=true) and hasText("45,00",substring=true))
             assertEquals(actor,model.session?.actor)
             mark("finished")
         }finally{

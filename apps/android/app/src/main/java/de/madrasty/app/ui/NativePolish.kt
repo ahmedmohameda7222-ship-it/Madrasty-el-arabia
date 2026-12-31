@@ -175,10 +175,11 @@ internal fun PolishScopeSheet(
     selectedId: String?,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
+    expandOnOpen:Boolean=false,
 ) {
     val title = stringResource(R.string.choose)
     val close = stringResource(R.string.close)
-    PolishModalSheet(onDismiss,allowPartial=true) {
+    PolishModalSheet(onDismiss,allowPartial=true,expandEssentialOnOpen=expandOnOpen) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

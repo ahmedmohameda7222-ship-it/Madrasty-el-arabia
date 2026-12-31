@@ -21,5 +21,9 @@ test("W20 desktop summary and exact dated teacher require current authorized sco
  assert.match(source,/row\?\.yearId===room\.yearId\?\[row\]:\[\]/);
  assert.match(source,/dailyCounts=listIsCurrent&&oversightCurrent&&selectedClassList/);
  assert.match(native,/row==null\|\|row\.optString\("attendanceFollowUp"\)!="approved"\|\|row\.optString\("attendanceState"\)!="approved"/);
- assert.match(native,/statusLabel!=null&&daily!=null&&oversight.current\)Text\(fm\("Lehrkraft am Tag"/);
+ assert.match(native,/val differentTeacher=daily!=null&&oversight.current&&datedTeacher!=assignedTeacher/);
+ assert.match(native,/if\(differentTeacher\)Text\(fm\("Lehrkraft am Tag"/);
+ assert.match(source,/const differentTeacher=datedAvailable&&\(daily!\.teacherName\?\?null\)!==\(row.teacherName\?\?null\)/);
+ assert.match(source,/data-monitor-confirmed-at/);
+ assert.match(source,/data-preview-selected/);
 });

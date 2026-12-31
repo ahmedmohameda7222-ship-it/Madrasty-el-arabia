@@ -153,7 +153,7 @@ test("guardian contact picker searches the complete authorized directory without
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:320,height:844});
     await page.goto("/de/school/messages");
-    await page.getByRole("link",{name:"Neue Nachricht"}).click();
+    await page.getByRole("link",{name:/^(Neue Nachricht|Unterhaltung beginnen)$/}).click();
     await expect(page.getByRole("button",{name:"Meine Kontakte"})).toHaveAttribute("aria-pressed","true");
     await expect(page.locator(".comms-people-group h2").first()).toHaveText("Lehrkräfte meiner Kinder");
     await expect(page.locator(".comms-person-row").filter({hasText:"Johannes Peter Schneider"})).toHaveCount(0);
@@ -673,7 +673,7 @@ test("first-contact attachment preserves typed text and opens the actual compose
     await signInForWrite(page,school,"guardian-other");
     await page.setViewportSize({width:390,height:844});
     await page.locator('.school-nav a[href*="/school/messages"]').click();
-    await page.getByRole("link",{name:"Neue Nachricht",exact:true}).click();
+    await page.getByRole("link",{name:/^(Neue Nachricht|Unterhaltung beginnen)$/}).click();
     await expect(page.locator(".comms-person-row").first()).toBeVisible({timeout:20000});
     const all=page.getByRole("button",{name:"Alle Personen",exact:true});
     await all.click();

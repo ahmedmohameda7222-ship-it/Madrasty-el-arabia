@@ -185,7 +185,10 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
   };
   const visibleFilter=selected;
   const filtered=!!term||visibleFilter==="unread"||mode!=="all";
-  const toolbar=<InboxActions locale={locale} compose={compose} archived={archived} selected={visibleFilter}
+  const confirmedEmpty=!thread&&!archived&&!filtered&&currentRows&&list.visible?.items?.length===0&&!list.visible.cursor;
+  // The admin create menu also owns Broadcast authoring. Other actors have
+  // only the directory shortcut, which the empty-state button already supplies.
+  const toolbar=<InboxActions locale={locale} compose={confirmedEmpty&&actor.persona!=="admin"?undefined:compose} archived={archived} selected={visibleFilter}
     canRefresh={settledInbox} choose={filter=>patch({filter,archived:false,search})} refresh={()=>refreshInbox()}/>;
   const backControl=<Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>;
   const screen=thread?<>
@@ -221,7 +224,7 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
     <AsyncRegion shape="inbox">{initialOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:list.retry}}/>
       :<AcademicPageItems locale={locale} page={list} filteredEmpty={filtered}
       emptyMessage={filtered?undefined:archived?(locale==="ar"?"لا توجد محادثات في الأرشيف.":"Keine archivierten Unterhaltungen.")
-        :(locale==="ar"?"لا توجد محادثات هنا. افتح دليل التواصل لبدء محادثة.":"Keine Unterhaltungen hier. Öffnen Sie das Kontaktverzeichnis, um eine zu beginnen.")}>{()=>(
+        :(locale==="ar"?"لا توجد محادثات بعد.":"Noch keine Unterhaltungen.")}>{()=>(
       <ul className="group-list">{rows.map(item=><ThreadRow key={item.id} locale={locale} item={item} current={thread===item.id}
         allowed={currentRows} open={openActions===item.id}
         setOpen={value=>setOpenActions(old=>value?item.id:old===item.id?undefined:old)}
@@ -231,7 +234,7 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
     )}</AcademicPageItems>}
     {filtered&&settledInbox&&list.visible?.items?.length===0&&list.notice===undefined&&
       <NativeButton onClick={()=>{setSearch("");patch({search:"",filter:"all"},"all");}}>{dictionary(locale).clearFilter}</NativeButton>}
-    {!thread&&!archived&&!filtered&&currentRows&&list.visible?.items?.length===0&&!list.visible.cursor&&
+    {confirmedEmpty&&
       <Link data-inbox-start-conversation className="primary-button native-button" href={`/${locale}/directory`}>
         <span>{locale==="ar"?"ابدأ محادثة":"Unterhaltung beginnen"}</span>
       </Link>}

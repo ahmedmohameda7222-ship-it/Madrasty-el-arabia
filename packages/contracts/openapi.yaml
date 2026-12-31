@@ -3512,6 +3512,347 @@ paths:
               schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/ChatMediaState"}},"required":["data"]}
         default:
           $ref: '#/components/responses/AuthError'
+  /documents/{namespace}:
+    post:
+      operationId: issueScopedPrivateDocument
+      summary: Issue a private attendance or homework document grant
+      description: "Current guardian-child-day or teacher-offering-day authorization is required. Web writes require same-origin CSRF. A grant is write-only, never a download URL."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework"]}}
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"scopeId":{"type":"string","format":"uuid"},"schoolDate":{"type":"string","format":"date"},"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760}},"required":["scopeId","schoolDate","mime","bytes"],"additionalProperties":false}
+      responses:
+        '201':
+          description: Write-only upload grant issued
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentGrant"}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /documents/{namespace}/{id}:
+    patch:
+      operationId: updateScopedPrivateDocument
+      summary: Validate staged bytes or cancel an unbound private document
+      description: "Finalize checks the exact staged object under current domain authority; ready files bind atomically in the existing authorized homework or excuse command. Cancellation by the issuing actor does not reveal document bytes. Web writes require same-origin CSRF."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework"]}}
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"action":{"type":"string","enum":["finalize","cancel"]}},"required":["action"],"additionalProperties":false}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentState"}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /documents/{namespace}/{id}/chunk:
+    get:
+      operationId: getScopedPrivateDocumentChunk
+      summary: Read an authorized private document chunk
+      description: "Rechecks exact current entity and child/teacher scope before and after storage I/O. Invalid or foreign entity grants are concealed. No signed read URL is returned."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework"]}}
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"entity","in":"query","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"child","in":"query","required":false,"schema":{"type":"string","format":"uuid"},"description":"Exact child scope for guardian read; omitted for authorized staff row or homework offering."}
+        - {"name":"offset","in":"query","required":true,"schema":{"type":"integer","minimum":0,"maximum":10485759,"multipleOf":524288},"description":"Exact chunk boundary; must be below current confirmed document bytes."}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentChunk"}},"required":["data"],"additionalProperties":false}
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /news/{id}/attachment:
+    post:
+      operationId: issueSchoolNewsDocument
+      summary: Issue a private news document grant
+      description: "Requires an authorized current draft revision; a publication has at most one active document. Web writes require same-origin CSRF. This is a write-only upload grant."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760},"revision":{"type":"integer","minimum":1,"maximum":9007199254740991}},"required":["mime","bytes","revision"]}
+      responses:
+        '201':
+          description: Write-only upload grant issued
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentGrant"}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /news/{id}/attachment/{uploadId}:
+    patch:
+      operationId: updateSchoolNewsDocument
+      summary: Finalize, cancel or remove a private news document
+      description: "Requires exact current draft and editor authority. A successful finalized attachment or removal advances publication revision; return the authoritative updated publication. Web writes require same-origin CSRF."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"uploadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"action":{"type":"string","enum":["finalize","cancel","remove"]},"revision":{"type":"integer","minimum":1,"maximum":9007199254740991}},"required":["action","revision"],"additionalProperties":false}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"type":"object","properties":{"transfer":{"$ref":"#/components/schemas/PrivateDocumentState"},"publication":{"$ref":"#/components/schemas/SchoolNewsEntry"}},"required":["transfer","publication"],"additionalProperties":false}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /news/{id}/attachment/{uploadId}/chunk:
+    get:
+      operationId: getSchoolNewsDocumentChunk
+      summary: Read a private news document chunk
+      description: "Rechecks exact draft editor or current published audience before and after storage I/O. Foreign, withdrawn or revoked attachment access is denied. No signed read URL."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"uploadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"offset","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":10485760,"multipleOf":524288,"default":0},"description":"Must be below current confirmed document bytes."}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentChunk"}},"required":["data"],"additionalProperties":false}
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /events/{id}/attachment:
+    post:
+      operationId: issueSchoolEventDocument
+      summary: Issue a private event document grant
+      description: "Requires an authorized current draft revision; a publication has at most one active document. Web writes require same-origin CSRF. This is a write-only upload grant."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760},"revision":{"type":"integer","minimum":1,"maximum":9007199254740991}},"required":["mime","bytes","revision"]}
+      responses:
+        '201':
+          description: Write-only upload grant issued
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentGrant"}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /events/{id}/attachment/{uploadId}:
+    patch:
+      operationId: updateSchoolEventDocument
+      summary: Finalize, cancel or remove a private event document
+      description: "Requires exact current draft and editor authority. A successful finalized attachment or removal advances publication revision; return the authoritative updated publication. Web writes require same-origin CSRF."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"uploadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"action":{"type":"string","enum":["finalize","cancel","remove"]},"revision":{"type":"integer","minimum":1,"maximum":9007199254740991}},"required":["action","revision"],"additionalProperties":false}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"type":"object","properties":{"transfer":{"$ref":"#/components/schemas/PrivateDocumentState"},"publication":{"$ref":"#/components/schemas/SchoolEventEntry"}},"required":["transfer","publication"],"additionalProperties":false}},"required":["data"],"additionalProperties":false}
+        '400':
+          $ref: '#/components/responses/AuthError'
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '409':
+          $ref: '#/components/responses/AuthError'
+        '413':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
+  /events/{id}/attachment/{uploadId}/chunk:
+    get:
+      operationId: getSchoolEventDocumentChunk
+      summary: Read a private event document chunk
+      description: "Rechecks exact draft editor or current published audience before and after storage I/O. Foreign, withdrawn or revoked attachment access is denied. No signed read URL."
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"uploadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"offset","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":10485760,"multipleOf":524288,"default":0},"description":"Must be below current confirmed document bytes."}
+      responses:
+        '200':
+          description: Current authorized result
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'private, no-store' }
+          content:
+            application/json:
+              schema: {"type":"object","properties":{"data":{"$ref":"#/components/schemas/PrivateDocumentChunk"}},"required":["data"],"additionalProperties":false}
+        '401':
+          $ref: '#/components/responses/AuthError'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '404':
+          $ref: '#/components/responses/AuthError'
+        '422':
+          $ref: '#/components/responses/AuthError'
+        '503':
+          $ref: '#/components/responses/AuthError'
+        default:
+          $ref: '#/components/responses/AuthError'
   /message-reports:
     get:
       operationId: listAssignedMessageReports
@@ -3606,7 +3947,7 @@ paths:
           description: Clean expired objects and assign outstanding reports
           content:
             application/json:
-              schema: {"type":"object","properties":{"data":{"type":"object","properties":{"claimed":{"type":"integer","minimum":0},"cleaned":{"type":"integer","minimum":0}},"required":["claimed","cleaned"]}},"required":["data"]}
+              schema: {"type":"object","properties":{"data":{"type":"object","properties":{"claimed":{"type":"integer","minimum":0},"cleaned":{"type":"integer","minimum":0},"documents":{"type":"object","properties":{"claimed":{"type":"integer","minimum":0},"cleaned":{"type":"integer","minimum":0}},"required":["claimed","cleaned"],"additionalProperties":false},"publications":{"type":"object","properties":{"claimed":{"type":"integer","minimum":0},"cleaned":{"type":"integer","minimum":0}},"required":["claimed","cleaned"],"additionalProperties":false}},"required":["claimed","cleaned","documents","publications"]}},"required":["data"]}
         default:
           $ref: '#/components/responses/AuthError'
   /threads/{id}/media/{mediaId}:
@@ -5723,6 +6064,10 @@ components:
       in: query
       schema: { type: string, minLength: 1, maxLength: 2048 }
   schemas:
+    PrivateDocumentMetadata: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760}},"required":["id","mime","bytes"],"additionalProperties":false}
+    PrivateDocumentGrant: {"type":"object","properties":{"uploadId":{"type":"string","format":"uuid"},"url":{"type":"string","format":"uri","description":"Write-only signed upload URL; HTTPS exact provider/bucket/object."},"expiresAt":{"type":"string","format":"date-time"},"maxBytes":{"type":"integer","const":10485760}},"required":["uploadId","url","expiresAt","maxBytes"],"additionalProperties":false}
+    PrivateDocumentState: {"oneOf":[{"type":"object","properties":{"state":{"const":"ready"},"document":{"$ref":"#/components/schemas/PrivateDocumentMetadata"}},"required":["state","document"],"additionalProperties":false},{"type":"object","properties":{"state":{"type":"string","enum":["staged","processing","failed","cancelled"]}},"required":["state"],"additionalProperties":false}]}
+    PrivateDocumentChunk: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760},"offset":{"type":"integer","minimum":0,"maximum":10485759,"multipleOf":524288,"description":"Less than confirmed bytes."},"data":{"type":"string","minLength":4,"maxLength":699052,"pattern":"^[A-Za-z0-9+/]+={0,2}$","contentEncoding":"base64","description":"Four-character-aligned base64 of exactly min(524288, bytes-offset) bytes."}},"required":["id","mime","bytes","offset","data"],"additionalProperties":false}
     AdminCandidate: {"type":"object","required":["accountId","displayName","email","personas","revision"],"properties":{"accountId":{"type":"string","format":"uuid"},"displayName":{"type":"string"},"email":{"type":"string","format":"email"},"personas":{"type":"array","items":{"type":"string","enum":["admin","teacher","guardian"]}},"revision":{"type":"integer","minimum":1}}}
     AdminMembershipResult: {"type":"object","required":["accountId","personas","revision"],"properties":{"accountId":{"type":"string","format":"uuid"},"personas":{"type":"array","items":{"type":"string","enum":["admin","teacher","guardian"]}},"revision":{"type":"integer","minimum":1}}}
     AutomaticBillingSettingsWire: {"type":"object","properties":{"enabled":{"type":"boolean"},"startMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"schoolMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"missingPayers":{"type":"integer","minimum":0,"maximum":9007199254740991},"payerIssues":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"reason":{"type":"string","enum":["payer_missing","payer_unreachable"]}},"required":["studentId","studentName","studentNumber","reason"],"additionalProperties":false}},"issueDay":{"type":"integer","minimum":1,"maximum":31},"issueTime":{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},"timezone":{"type":"string","minLength":1},"nextIssueAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"currentIssueAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"dueDay":{"anyOf":[{"type":"integer","minimum":1,"maximum":31},{"type":"null"}]}},"required":["enabled","startMonth","revision","schoolMonth","missingPayers","payerIssues","issueDay","issueTime","timezone","nextIssueAt","currentIssueAt","dueDay"],"additionalProperties":false}
@@ -5870,8 +6215,8 @@ components:
     PublishingAudience: {"oneOf":[{"type":"object","properties":{"kind":{"const":"school"}},"required":["kind"],"additionalProperties":false},{"type":"object","properties":{"kind":{"const":"class"},"classId":{"type":"string","format":"uuid"}},"required":["kind","classId"],"additionalProperties":false}]}
     SchoolEventTiming: {"type":"object","properties":{"start":{"$ref":"#/components/schemas/SchoolLocalMoment"},"end":{"anyOf":[{"$ref":"#/components/schemas/SchoolLocalMoment"},{"type":"null"}]},"allDay":{"type":"boolean"},"reminderEnabled":{"type":"boolean"}},"required":["start","end","allDay"]}
     SchoolLocalMoment: {"type":"object","properties":{"date":{"type":"string","format":"date"},"time":{"anyOf":[{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$"},{"type":"null"}]}},"required":["date","time"]}
-    SchoolNewsEntry: {"type":"object","properties":{"kind":{"const":"news"},"id":{"type":"string","format":"uuid"},"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}},"required":[]},"classAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"classDe":{"anyOf":[{"type":"string"},{"type":"null"}]},"state":{"type":"string","enum":["draft","published","withdrawn"]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"}},"required":["kind","id","audience","sourceLocale","copy","classAr","classDe","state","publishedAt","updatedAt","revision","canEdit"]}
-    SchoolEventEntry: {"type":"object","properties":{"kind":{"const":"event"},"id":{"type":"string","format":"uuid"},"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}},"required":[]},"classAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"classDe":{"anyOf":[{"type":"string"},{"type":"null"}]},"state":{"type":"string","enum":["draft","published","withdrawn"]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"},"timing":{"$ref":"#/components/schemas/SchoolEventTiming"},"timezone":{"type":"string"}},"required":["kind","id","audience","sourceLocale","copy","classAr","classDe","state","publishedAt","updatedAt","revision","canEdit","timing","timezone"]}
+    SchoolNewsEntry: {"type":"object","properties":{"kind":{"const":"news"},"id":{"type":"string","format":"uuid"},"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}},"required":[]},"classAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"classDe":{"anyOf":[{"type":"string"},{"type":"null"}]},"state":{"type":"string","enum":["draft","published","withdrawn"]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"},"document":{"anyOf":[{"$ref":"#/components/schemas/PrivateDocumentMetadata"},{"type":"null"}]}},"required":["kind","id","audience","sourceLocale","copy","classAr","classDe","state","publishedAt","updatedAt","revision","canEdit"]}
+    SchoolEventEntry: {"type":"object","properties":{"kind":{"const":"event"},"id":{"type":"string","format":"uuid"},"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}},"required":[]},"classAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"classDe":{"anyOf":[{"type":"string"},{"type":"null"}]},"state":{"type":"string","enum":["draft","published","withdrawn"]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"},"timing":{"$ref":"#/components/schemas/SchoolEventTiming"},"timezone":{"type":"string"},"document":{"anyOf":[{"$ref":"#/components/schemas/PrivateDocumentMetadata"},{"type":"null"}]}},"required":["kind","id","audience","sourceLocale","copy","classAr","classDe","state","publishedAt","updatedAt","revision","canEdit","timing","timezone"]}
     SchoolPublishingOptions: {"type":"object","properties":{"schoolDate":{"type":"string","format":"date"},"timezone":{"type":"string"},"schoolWide":{"type":"boolean"},"classes":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"},"canWrite":{"type":"boolean"}},"required":["id","code","nameAr","nameDe","canWrite"]}},"notificationPreview":{"type":"object","properties":{"asOf":{"type":"string","format":"date-time"},"counts":{"type":"array","items":{"type":"object","properties":{"classId":{"type":["string","null"],"format":"uuid"},"eligibleCount":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["classId","eligibleCount"],"additionalProperties":false}}},"required":["asOf","counts"],"additionalProperties":false}},"required":["schoolDate","timezone","schoolWide","classes"]}
     NoticeTarget: {"oneOf":[{"type":"object","properties":{"kind":{"type":"string","enum":["thread","broadcast","child","application","invoice","receipt","fee_stop","news","event"]},"id":{"type":"string","format":"uuid"}},"required":["kind","id"]},{"type":"object","properties":{"kind":{"type":"string","enum":["exam","evaluation","activity","homework"]},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"}},"required":["kind","id","childId"]},{"type":"object","properties":{"kind":{"const":"attendance"},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","childId","date"]},{"type":"object","properties":{"kind":{"const":"calendar_day"},"id":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","date"]},{"type":"object","properties":{"kind":{"const":"timetable"},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","date"]}]}
     NoticeContext: {"type":"object","properties":{"title":{"type":"string"},"child":{"type":"string"},"subject":{"type":"string"},"date":{"type":"string","format":"date"}}}

@@ -39,6 +39,7 @@ class NativeCommsOwnerTest {
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
     private val nav=mutableStateOf(SchoolNavigation())
+    private val language=mutableStateOf("de")
     private lateinit var fixture:JSONObject
     private lateinit var binding:JSONObject
     private lateinit var store:ViewModelStore
@@ -48,7 +49,7 @@ class NativeCommsOwnerTest {
         assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
         fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText());binding=fixture.getJSONObject("contactAudience");store=ViewModelStore()
         instrumentation.runOnMainSync{model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]}
-        compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Surface{model.session?.let{SchoolWorkspace(model,it,nav.value)}}}}}
+        compose.setContent{InterfaceLanguageProvider(language.value,{}){SchoolTheme(darkMode=false){Surface{model.session?.let{SchoolWorkspace(model,it,nav.value)}}}}}
     }
     private fun signIn(principal:String,persona:Persona){
         val email=fixture.getJSONObject("emails").getString(principal);check(email.matches(Regex("qa-[a-f0-9]{32}\\.[a-z-]+@madrasty\\.invalid")))
@@ -83,7 +84,9 @@ class NativeCommsOwnerTest {
             val inbox="/threads?limit=100&archived=false"
             assertEquals(0,list(inbox).size);denied("/directory/${excluded.getString("id")}")
             val contacts=list("/directory?view=mine&limit=100");assertTrue(contacts.any{it.getString("id")==target.getString("id")});assertFalse(contacts.any{it.getString("id")==excluded.getString("id")})
-            val start=button("Unterhaltung beginnen");touch(tab("Kontakt"));shown(start);screenshot("w21-empty")
+            val start=button("Unterhaltung beginnen");touch(tab("Kontakt"));shown(start);shown(text("Noch keine Unterhaltungen."));compose.onAllNodesWithContentDescription("Neue Nachricht").assertCountEquals(0);screenshot("w21-empty")
+            compose.runOnIdle{language.value="ar"};shown(button("ابدأ محادثة"));shown(text("لا توجد محادثات بعد."));compose.onAllNodesWithContentDescription("رسالة جديدة").assertCountEquals(0);screenshot("w21-empty-ar")
+            compose.runOnIdle{language.value="de"};shown(start)
             touch(start);compose.waitUntil(25_000){nav.value.page==WorkspacePage.Directory}
             stage="direct-first-contact"
             val row=hasClickAction() and hasText(targetName,substring=true) and hasText(binding.getString("appleName"),substring=true)
@@ -118,8 +121,9 @@ class NativeCommsOwnerTest {
             touch(button("Sorgeberechtigte der Klasse"));touch(button(isolate(binding.getString("appleCode"))+" · "+isolate(binding.getString("appleName"))))
             fill(text("Titel"),title);fill(text("Text der Mitteilung"),body)
             touch(button("Vorschau erstellen"));shown(button("Veröffentlichung bestätigen"));val countText="Anzahl der Empfänger · "+isolate(count.toString())
-            shown(text(countText));shown(hasText("private Unterhaltungen",substring=true));shown(hasText("keine Gruppen-Antwort",substring=true));shown(hasText("Anzahl der berechtigten Empfänger in der Vorschau ist keine Zustellbestätigung",substring=true));assertEquals(0,sent().size)
-            screenshot("w22-class-preview");stage="publish-one-receipt";touch(button("Veröffentlichung bestätigen"));shown(button("Mitteilung ansehen"))
+            shown(text(countText));shown(hasText("private Unterhaltungen",substring=true));shown(hasText("Keine Gruppen-Antwort",substring=true))
+            touch(button("Wie erfolgt die Zustellung?"));shown(hasText("Anzahl der berechtigten Empfänger in der Vorschau ist keine Zustellbestätigung",substring=true));shown(hasText("Antworten hängen von den Rechten",substring=true));touch(button("Wie erfolgt die Zustellung?"));assertEquals(0,sent().size)
+            shown(button("Veröffentlichung bestätigen"));screenshot("w22-class-preview");stage="publish-one-receipt";touch(button("Veröffentlichung bestätigen"));shown(button("Mitteilung ansehen"))
             val record=sent().single();val publicationId=record.getString("id");assertEquals(count,record.getInt("recipientCount"));assertEquals("class_guardians",record.getJSONObject("audience").getString("kind"));assertEquals(classId,record.getJSONObject("audience").getString("classId"));assertEquals(title,record.getJSONObject("copy").getJSONObject("ar").getString("title"));assertEquals(body,record.getJSONObject("copy").getJSONObject("de").getString("body"))
             touch(button("Mitteilung ansehen"));shown(text(countText));shown(hasText("Sorgeberechtigte der Klasse",substring=true) and hasText(binding.getString("appleName"),substring=true));shown(hasText("Vom Anbieter angenommen",substring=true));shown(hasText("Zugestellt",substring=true));assertEquals(actor,model.session?.actor);screenshot("w22-exact-sent")
             val path="/broadcasts/inbox/$publicationId?locale=de";stage="recipient-authority"

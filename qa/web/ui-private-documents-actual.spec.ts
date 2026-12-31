@@ -31,7 +31,7 @@ test("signed private document controls preserve failed upload draft, attach once
   const school=schoolFixtures(),contexts:Awaited<ReturnType<typeof browser.newContext>>[]=[],captures:{file:string;sha256:string}[]=[];
   const pdf=syntheticPdf(),file={name:"qa-synthetic.pdf",mimeType:"application/pdf",buffer:pdf};
   async function actorContext(token:string){
-    const ctx=await browser.newContext({...browserOptionsFor(profile),locale:"de-DE",baseURL:localOrigin,serviceWorkers:"block",acceptDownloads:true});contexts.push(ctx);
+    const ctx=await browser.newContext({...browserOptionsFor(profile),locale:"de-DE",baseURL:localOrigin,serviceWorkers:"block",acceptDownloads:true});ctx.setDefaultTimeout(30_000);ctx.setDefaultNavigationTimeout(45_000);contexts.push(ctx);
     await ctx.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"},{name:"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"de",url:localOrigin,sameSite:"Lax"}]);return ctx;
   }
   async function screenshot(page:Awaited<ReturnType<Awaited<ReturnType<typeof browser.newContext>>["newPage"]>>,name:string){
@@ -64,7 +64,7 @@ test("signed private document controls preserve failed upload draft, attach once
     const response=teacherPage.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/academics/homework"&&r.request().method()==="POST");await save.click();
     const created=await response;expect(created.status()).toBe(201);const hw=homeworkEntry.parse((await created.json()).data);expect(hw.document).toMatchObject({mime:"application/pdf",bytes:pdf.length});expect(creates).toBe(1);expect(uploaded).toBe(1);
     const current=(await fixtureApi(school,`/academics/homework?offeringId=${offering.offeringId}&limit=25`,teacher)).payload.data.filter((x:{title:string})=>x.title===title);expect(current).toHaveLength(1);
-    await expect(teacherPage.getByText(instructions,{exact:true})).toBeVisible();await screenshot(teacherPage,"homework-confirmed");
+    await expect(teacherPage.getByText(instructions,{exact:true})).toBeVisible();await screenshot(teacherPage,"homework-confirmed");await teacherPage.close();
     const gctx=await actorContext(guardian.token),gpage=await gctx.newPage();
     await gpage.goto(`/de/school/more/homework?child=${ids.ahmed}&work=${hw.id}`);
     const dl= gpage.waitForEvent("download");await gpage.getByRole("button",{name:"Anhang herunterladen",exact:true}).click();
@@ -73,19 +73,27 @@ test("signed private document controls preserve failed upload draft, attach once
     const denied=(await fixtureApi(school,`/documents/homework/${hw.document!.id}/chunk?entity=${hw.id}&child=${ids.other}&offset=0`,{...outsider,status:404}));expect(denied.response.status).toBe(404);
     // Guardian fills the actual excuse editor; exact signed attendance review
     // (including withdrawal and staff visibility) is separately covered by API acceptance.
-    await gpage.goto(`/de/school/children/${ids.ahmed}/excuse?date=${day}`);
-    await gpage.getByLabel("Grund der Abwesenheit",{exact:true}).fill("QA private excuse attachment");
-    await gpage.getByLabel("Anhang (optional)",{exact:true}).setInputFiles(file);
-    const submit=gpage.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname===`/api/v1/children/${ids.ahmed}/attendance/excuses`);
-    await gpage.getByRole("button",{name:"Entschuldigung an die Schule senden",exact:true}).click();expect((await submit).status()).toBe(201);
-    await expect(gpage.getByRole("button",{name:"Anhang herunterladen",exact:true})).toBeVisible({timeout:30_000});
+    // A fresh tab avoids a Next development Fast Refresh full reload from
+    // the previously completed homework document route interrupting the next navigation.
+    await gpage.close();const epage=await gctx.newPage();
+    await epage.goto(`/de/school/children/${ids.ahmed}/excuse?date=${day}`);
+    await epage.getByLabel("Grund der Abwesenheit",{exact:true}).fill("QA private excuse attachment");
+    await epage.getByLabel("Anhang (optional)",{exact:true}).setInputFiles(file);
+    const submit=epage.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname===`/api/v1/children/${ids.ahmed}/attendance/excuses`);
+    await epage.getByRole("button",{name:"Entschuldigung an die Schule senden",exact:true}).click();expect((await submit).status()).toBe(201);
+    await expect(epage.getByRole("button",{name:"Anhang herunterladen",exact:true})).toBeVisible({timeout:30_000});
     const exc=familyExcuseDay.parse((await fixtureApi(school,`/children/${ids.ahmed}/attendance/excuses?date=${day}`,guardian)).payload.data);expect(exc.receipts).toHaveLength(1);expect(exc.receipts[0].document).toMatchObject({mime:"application/pdf",bytes:pdf.length});
-    const excDl=gpage.waitForEvent("download");await gpage.getByRole("button",{name:"Anhang herunterladen",exact:true}).click();expect(await readFile(await (await excDl).path())).toEqual(pdf);await screenshot(gpage,"excuse-family-document");
+    const excDl=epage.waitForEvent("download");await epage.getByRole("button",{name:"Anhang herunterladen",exact:true}).click();expect(await readFile(await (await excDl).path())).toEqual(pdf);await screenshot(epage,"excuse-family-document");await epage.close();
     // Publication actual draft attachment, then explicit publish with the
     // confirmed new revision, not the pre-attachment revision.
-    const adminCtx=await actorContext(admin.token),apage=await adminCtx.newPage();await apage.goto("/de/school/messages?section=feed");
-    await apage.getByLabel("Veröffentlichen & verwalten").click();await apage.getByRole("link",{name:"Neue Neuigkeit",exact:true}).click();
-    await apage.getByRole("combobox",{name:"Zielgruppe",exact:true}).selectOption(apple.id);
+    // Open the actual canonical editor used by the existing "Neue Neuigkeit"
+    // menu action. Menu navigation is covered by its own authenticated test;
+    // avoid dev Fast Refresh on the legacy alias during document acceptance.
+    const adminCtx=await actorContext(admin.token),apage=await adminCtx.newPage();
+    await apage.goto("/de/school/more/news?create=1&from=updates",{waitUntil:"domcontentloaded"});
+    await expect(apage.locator(".school-shell")).toHaveAttribute("data-persona","admin");
+    const audience=apage.getByRole("combobox",{name:"Zielgruppe",exact:true});
+    await expect(audience).toBeVisible({timeout:30_000});await audience.selectOption(apple.id);
     await apage.getByLabel("Titel",{exact:true}).fill("QA private News "+randomUUID().slice(0,8));await apage.getByLabel("Text",{exact:true}).fill("Synthetische Nachricht");
     await apage.getByRole("button",{name:"Vorschau",exact:true}).click();const draftResponse=apage.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname==="/api/v1/news");
     await apage.getByRole("button",{name:"Speichern",exact:true}).click();const news=schoolPublishingEntry.parse((await (await draftResponse).json()).data);
@@ -129,5 +137,5 @@ test("signed private document controls preserve failed upload draft, attach once
     const readBack=schoolPublishingEntry.parse((await fixtureApi(school,"/news/"+news.id,guardian)).payload.data);expect(readBack.document?.id).toBe(ready.document?.id);expect(readBack.state).toBe("published");
     await fixtureApi(school,"/news/"+news.id,{...outsider,status:404});
     await mkdir(info.outputDir,{recursive:true});await writeFile(info.outputPath("private-documents-ui-evidence.json"),JSON.stringify({browserName,profile,candidate:process.env.EXACT_CANDIDATE,actualUi:true,interrupted,uploaded,creates,captures},null,2));
-  }finally{for(const context of contexts)await context.close();await school.close();}
+  }finally{try{for(const context of contexts)await context.close();}finally{await school.close();}}
 });

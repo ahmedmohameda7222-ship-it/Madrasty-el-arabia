@@ -35,7 +35,7 @@ const copy={
 export function Cashbook({locale,initialMonth}:{locale:Locale;initialMonth?:string}){
   const [month,setMonth]=useState(initialMonth??""),[refresh,update]=useState(0),[editing,setEditing]=useState(false),t=copy[locale];
   const result=useTimetableRead(`/finance/cashbook${month?"?month="+month:""}`,cashbookMonth,refresh);
-  return <section className={css.workspace}>
+  return <section className={css.workspace} data-cashbook-workspace>
     <h1>{t.title}</h1>
     <TimetableRead locale={locale} result={result} showRefresh>{data=>{
       if(month&&data.month!==month)return <AsyncSurface locale={locale} state={{kind:"error",retry:result.retry}}/>;
@@ -77,7 +77,7 @@ function CashbookContents({locale,data,version,current,onEditing,refresh}:{local
   const ledger=useAcademicPage(`/finance/ledger?limit=25&month=${data.month}${channel?"&channel="+channel:""}${query?"&q="+encodeURIComponent(query):""}`,ledgerRows,version,true,true);
   return <>
     <div className={css.balance}><span>{t.balance}</span><strong><bdi>{data.balanceMinor<0?"−":""}{money(data.balanceMinor)}</bdi></strong></div>
-    <p id="cashbook-period-summary" className={css.secondary}>{ar?"ملخص الخزنة للفترة المحددة · ":"Kassenübersicht für den gewählten Monat · "}<bdi dir="ltr">{data.month}</bdi></p>
+    <p id="cashbook-period-summary" className={css.secondary}>{ar?"ملخص الخزنة للفترة المحددة · ":"Kassenübersicht für den gewählten Monat · "}<bdi>{financeDate(data.month,locale,"month")}</bdi></p>
     <div className={css.metrics}>{([["in",data.incomeMinor],["out",data.expenseMinor]] as const).map(([label,value])=><div key={label}><small>{t[label]}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div>
     <details className={css.disclosure}><summary>{locale==="ar"?"تفاصيل الشهر":"Monatsdetails"}</summary><div className={css.metrics}>{([["opening",data.openingMinor],["deposits",data.depositsMinor],["refunds",data.refundsMinor],["corrections",data.correctionsMinor],["closing",data.closingMinor]] as const).map(([label,value])=><div key={label}><small>{t[label]}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div></details>
     <section aria-label={ar?"الحركات البنكية المسجلة":"Erfasste Bankbewegungen"} className={css.panel}>
@@ -101,13 +101,13 @@ function CashbookContents({locale,data,version,current,onEditing,refresh}:{local
     <AsyncRegion shape="records">{ledger.visible?.items&&!cashbookLedgerMatches(ledger.visible.items,data.month,channel)?
       <AsyncSurface locale={locale} state={{kind:"error",retry:ledger.retry}}/>:
       <AcademicPageItems locale={locale} page={ledger} filteredEmpty={!!query||!!channel} emptyMessage={query||channel?undefined:t.empty}>{items=><ul className={css.entries}>{items.map(entry=><li key={entry.id}>
+       <strong className={entry.signedMinor<0?css.negative:css.positive}><bdi>{entry.channel==="transfer"?financeAmount(Math.abs(entry.signedMinor),entry.currency,locale):(entry.signedMinor<0?"−":"+")+financeAmount(Math.abs(entry.signedMinor),entry.currency,locale)}</bdi></strong>
        <div><strong>{entry.reversalOf?(ar?"تصحيح حركة":"Buchungskorrektur"):entry.kind==="fee"&&entry.channel==="bank"?(ar?"اشتراك بتحويل بنكي":"Schulgebühr per Überweisung"):t[entry.kind]}</strong>
-        <small>{entry.channel==="bank"?(ar?"البنك":"Bank"):entry.channel==="transfer"?(ar?"نقل بين الحسابين":"Umbuchung"):(ar?"الخزنة":"Kasse")} · <bdi>{financeDate(entry.date,locale)}</bdi></small><small>{entry.receiptId?(ar?"مرجع الإيصال: ":"Belegreferenz: "):""}<bdi>{entry.description}</bdi></small>
+        <small>{entry.channel==="transfer"?(entry.signedMinor<0?(ar?"إلى البنك":"Zur Bank"):(ar?"إلى الخزنة":"Zur Kasse")):entry.channel==="bank"?(ar?"البنك":"Bank"):(ar?"الخزنة":"Kasse")} · <bdi>{financeDate(entry.date,locale)}</bdi></small><small>{entry.receiptId?(ar?"مرجع الإيصال: ":"Belegreferenz: "):""}<bdi>{entry.description}</bdi></small>
         {entry.receiptId&&<a href={"/"+locale+"/school/more/receipts?receipt="+entry.receiptId+"&returnCashbook=1&month="+data.month}>{ar?"فتح الإيصال":"Beleg öffnen"}</a>}
         {data.canPost&&entry.canReverse&&!activeEditor&&!bankEditing&&<button id={"cashbook-correct-"+entry.id} type="button" disabled={!current} className="plain-button" onClick={event=>openEditor(entry.id,event.currentTarget,entry)}>
           {ar?"تصحيح الحركة":"Buchung korrigieren"}</button>}
        </div>
-       <strong className={entry.signedMinor<0?css.negative:css.positive}><bdi>{entry.channel==="transfer"?(entry.signedMinor<0?(ar?"إلى البنك ":"Zur Bank "):(ar?"إلى الخزنة ":"Zur Kasse ")):(entry.signedMinor<0?"−":"+")}{financeAmount(Math.abs(entry.signedMinor),entry.currency,locale)}</bdi></strong>
       </li>)}</ul>}</AcademicPageItems>}</AsyncRegion>
 
   </>;
@@ -150,12 +150,12 @@ function BankReconciliation({locale,data,current,onEditing,refresh}:{locale:Loca
   }
   return <section className={css.panel} aria-label={ar?"مطابقة كشف البنك":"Bankauszug abstimmen"}>
     <h2>{ar?"مطابقة كشف البنك":"Bankauszug abstimmen"}</h2><p>{ar?"إقرار يدوي من كشف الحساب؛ ليس رصيدًا مباشرًا ولا يغير الحركات.":"Manuelle Erklärung aus dem Kontoauszug; kein Live-Bankstand, keine Änderung der Buchungen."}</p>
-    {latest&&<><p><bdi>{latest.maskedIban}</bdi> · <bdi>{latest.periodEnd}</bdi> · {ar?"مرجع الكشف":"Auszugsreferenz"}: <bdi>{latest.statementReference}</bdi></p><div className={css.metrics}>{([[ar?"افتتاحي مصرّح":"Erklärter Anfangsbestand",latest.openingMinor],[ar?"ختامي مصرّح":"Erklärter Endbestand",latest.closingMinor],[ar?"صافي التسجيل وقت الإقرار":"Netto bei Erklärung",latest.recordedNetMinor],[ar?"الفرق":"Abweichung",latest.varianceMinor]] as const).map(([label,n])=><div key={label}><small>{label}</small><strong><bdi>{amount(n,latest.currency)}</bdi></strong></div>)}</div><p role="status">{matched?(latest.varianceMinor===0?(ar?"مطابق حسب الإقرار":"Laut Erklärung abgestimmt"):(ar?"يوجد فرق حسب الإقرار":"Abweichung laut Erklärung")):(ar?"إقرار سابق؛ لا يعد مطابقًا للسجل الحالي.":"Frühere Erklärung; nicht mit aktuellem Stand abgestimmt.")}</p></>}
+    {latest&&<><p><bdi>{latest.maskedIban}</bdi> · <bdi>{financeDate(latest.periodEnd,locale)}</bdi> · {ar?"مرجع الكشف":"Auszugsreferenz"}: <bdi>{latest.statementReference}</bdi></p><div className={css.metrics}>{([[ar?"افتتاحي مصرّح":"Erklärter Anfangsbestand",latest.openingMinor],[ar?"ختامي مصرّح":"Erklärter Endbestand",latest.closingMinor],[ar?"صافي التسجيل وقت الإقرار":"Netto bei Erklärung",latest.recordedNetMinor],[ar?"الفرق":"Abweichung",latest.varianceMinor]] as const).map(([label,n])=><div key={label}><small>{label}</small><strong><bdi>{amount(n,latest.currency)}</bdi></strong></div>)}</div><p role="status">{matched?(latest.varianceMinor===0?(ar?"مطابق حسب الإقرار":"Laut Erklärung abgestimmt"):(ar?"يوجد فرق حسب الإقرار":"Abweichung laut Erklärung")):(ar?"إقرار سابق؛ لا يعد مطابقًا للسجل الحالي.":"Frühere Erklärung; nicht mit aktuellem Stand abgestimmt.")}</p></>}
     {!scope&&<p>{ar?"لا يمكن تحديد حساب واحد للحركات المسجلة. لا يمكن تسجيل مطابقة.":"Die erfassten Buchungen sind keinem eindeutigen Bankkonto zuordenbar. Keine Abstimmung möglich."}</p>}
     {confirmed&&<p role="status">{ar?"تم تأكيد حفظ الإقرار.":"Gespeicherte Erklärung bestätigt."}</p>}
     {scope?.canDeclare&&!editing&&<button type="button" className="plain-button" disabled={!current} onClick={()=>{setEditing(true);setConfirmed(false);}}>{ar?"إقرار مطابقة جديد":"Neue Erklärung"}</button>}
     {editing&&!scope&&<button type="button" className="plain-button" disabled={busy} onClick={event=>guarded.requestExit(reset,event.currentTarget,true)}>{ar?"إلغاء":"Abbrechen"}</button>}
-    {editing&&scope&&<form className="auth-form" onSubmit={submit}><p><bdi>{scope.maskedIban}</bdi> · <bdi>{scope.periodEnd}</bdi> · {ar?"صافي الحركات المسجلة":"Netto erfasst"} <bdi>{amount(scope.recordedNetMinor,scope.currency)}</bdi></p><fieldset disabled={busy||!!uncertain||!!receiptId||!current}>
+    {editing&&scope&&<form className="auth-form" onSubmit={submit}><p><bdi>{scope.maskedIban}</bdi> · <bdi>{financeDate(scope.periodEnd,locale)}</bdi> · {ar?"صافي الحركات المسجلة":"Netto erfasst"} <bdi>{amount(scope.recordedNetMinor,scope.currency)}</bdi></p><fieldset disabled={busy||!!uncertain||!!receiptId||!current}>
       <label>{ar?"رصيد البداية من الكشف":"Anfangsbestand laut Auszug"}<input inputMode="decimal" maxLength={24} value={opening} onChange={e=>setOpening(e.target.value)}/></label>
       <label>{ar?"رصيد النهاية حتى التاريخ أعلاه":"Endbestand bis zum Datum oben"}<input inputMode="decimal" maxLength={24} value={closing} onChange={e=>setClosing(e.target.value)}/></label>
       <label>{ar?"مرجع كشف الحساب":"Auszugsreferenz"}<input maxLength={160} value={reference} onChange={e=>setReference(e.target.value)}/></label>

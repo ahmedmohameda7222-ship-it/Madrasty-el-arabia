@@ -15,6 +15,7 @@ import { fixtureApi } from "../support/api";
 async function withResultsFixture(work: (fixture: Awaited<ReturnType<typeof acquire>>) => Promise<void>) {
   const school = schoolFixtures();
   try {
+    await school.seed();
     await work(await acquire(school));
   } finally {
     await school.close();
@@ -222,6 +223,7 @@ test("periodic evaluation appears in the child's report only after publication",
 test("restoring a teaching day cannot double-book an announced exam room",async()=>{
   const school=schoolFixtures();
   try{
+    await school.seed();
     const admin=await school.bearer("admin","admin");
     const {year,apple,berry,offering,ids,command}=await setUpCalendar(school,admin);
     const teacher=await school.bearer("teacher","teacher");
@@ -285,6 +287,7 @@ test("assessed activity preserves zero and authorized child scope",()=>withResul
 test("guardian school-year reports derive the authorized range on the server",async()=>{
  const school=schoolFixtures();
  try{
+  await school.seed();
   const admin=await school.bearer("admin","admin");
   const {year,ids}=await setUpCalendar(school,admin);
   const parent=await school.bearer("guardian-ar","guardian"),stranger=await school.bearer("guardian-other","guardian"),teacher=await school.bearer("teacher","teacher");

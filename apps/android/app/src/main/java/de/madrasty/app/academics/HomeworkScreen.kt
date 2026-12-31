@@ -265,6 +265,7 @@ private fun HomeworkList(
     val offeringId=offering?.getString("id")
     var work by remember(actor,initial){mutableStateOf(initial)}
     var collapsed by remember(actor,child){mutableStateOf(setOf<String>())}
+    var subjectFilter by remember(actor,child){mutableStateOf("")}
     var adding by remember(actor){mutableStateOf(false)}
     var version by remember(actor){mutableStateOf(0)}
     var saved by remember(actor){mutableStateOf<Int?>(null)}
@@ -352,10 +353,14 @@ private fun HomeworkList(
         // Preserve the approved subject disclosure; prioritize the actual
         // unassessed work by due date; recorded submissions are distinct from grades.
         if(child!=null){
-            if(page.data.isNotEmpty())Text(stringResource(R.string.homework_loaded_submission_unknown),style=MaterialTheme.typography.bodyMedium)
-            listOf("unassessed","received","assessed").forEach{kind->
-                val phase=page.data.filter{row->(if(!row.isNull("score"))"assessed" else if(row.optJSONObject("submission")?.optString("state")=="received")"received" else "unassessed")==kind}
-                if(phase.isNotEmpty())Text(stringResource(when(kind){"assessed"->R.string.homework_assessed_history;"received"->R.string.homework_received_pending;else->R.string.homework_unassessed_section}),
+            if(page.nextCursor!=null)Text(if(language=="ar")"لا تزال هناك واجبات أخرى." else "Weitere Aufgaben sind verfügbar.",style=MaterialTheme.typography.bodySmall)
+            if(page.data.isNotEmpty()){
+                val subjectChoices=listOf(ScopeOption("",if(language=="ar")"كل المواد" else "Alle Fächer"))+guardianHomeworkGroups(page.data).map{(subjectId,items)->ScopeOption(subjectId,items.first().getString(if(language=="ar")"subjectNameAr" else "subjectNameDe"))}
+                PolishScopeSelector(subjectChoices,subjectFilter){subjectFilter=it}
+            }
+            listOf("today","past","upcoming","unassessed","received","assessed").forEach{kind->
+                val phase=page.data.filter{row->(subjectFilter.isEmpty()||row.getString("subjectId")==subjectFilter)&& (if(!row.isNull("score"))"assessed" else if(row.optJSONObject("submission")?.optString("state")=="received")"received" else if(familySchoolDay==null)"unassessed" else if(row.getString("dueOn")==familySchoolDay)"today" else if(row.getString("dueOn")<familySchoolDay)"past" else "upcoming")==kind}
+                if(phase.isNotEmpty())Text(when(kind){"today"->if(language=="ar")"المطلوب اليوم" else "Heute fällig";"past"->if(language=="ar")"مواعيد مضت" else "Vergangene Abgabetermine";"upcoming"->if(language=="ar")"الواجبات القادمة" else "Kommende Aufgaben";"assessed"->stringResource(R.string.homework_assessed_history);"received"->stringResource(R.string.homework_received_pending);else->if(language=="ar")"الواجبات المفتوحة" else "Offene Aufgaben"},
                     Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
                 guardianHomeworkGroups(phase).forEach{(subjectId,group)->
             val subject=group.first().getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")

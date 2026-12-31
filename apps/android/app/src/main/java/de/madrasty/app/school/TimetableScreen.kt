@@ -69,6 +69,7 @@ import de.madrasty.app.ui.LocalScreenMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -434,7 +435,7 @@ internal fun TimetableScreen(
             }
         }
         if (path != null) {
-            if(showWeekControls){
+            if(showWeekControls&&(persona!=Persona.Teacher||monday!=null)){
             if(buildReceipt)Text(savedMessage,Modifier.focusRequester(receiptFocus).focusable().semantics{liveRegion=LiveRegionMode.Polite})
             if(occurrenceReceipt)Text(savedMessage,Modifier.semantics{liveRegion=LiveRegionMode.Polite})
             confirmedAdminRoom?.let{room->Text(classLabel(room,language),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)}
@@ -471,7 +472,7 @@ internal fun TimetableScreen(
                     val locale=Locale.forLanguageTag(language)
                     formatSchoolDate(first.toString(),locale)+" – "+formatSchoolDate(first.plusDays(6).toString(),locale)
                 }?:"…"
-                Text(isolate(interval),Modifier.weight(1f).then(if(persona==Persona.Admin)Modifier.focusRequester(occurrenceFallback).focusable() else Modifier),
+                Text(isolate(interval),Modifier.weight(1f).then(if(persona==Persona.Admin)Modifier.focusRequester(occurrenceFallback).focusable() else if(persona==Persona.Teacher&&currentTeacherWeek)Modifier.testTag("teacher-timetable-ready") else Modifier),
                     style=MaterialTheme.typography.titleMedium)
                 TextButton(enabled=monday!=null&&weekControlsCurrent,modifier=Modifier.widthIn(min=48.dp).heightIn(min=48.dp).semantics{contentDescription=nextLabel},
                     onClick={monday?.let{openWeek(LocalDate.parse(it).plusWeeks(1).toString())}}){
@@ -528,6 +529,7 @@ internal fun TimetableScreen(
                     }
                 }
             }
+            if(persona==Persona.Teacher&&week is AsyncState.InitialLoading)Text(if(language=="de")"Wochenplan wird geladen" else "جارٍ تحميل الجدول",Modifier.testTag("teacher-timetable-loading"))
             if(showWeekControls)AsyncSurface(week,SkeletonShape.Calendar) { data ->
                 val returnTarget=returnOccurrence?.takeIf{restoreCallerScroll==null&&windowFocused&&currentAdminWeek&&it.classId==classId}
                 if(returnTarget!=null&&data.getJSONArray("slots").tableRows().none{

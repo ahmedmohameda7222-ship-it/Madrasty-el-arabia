@@ -159,17 +159,25 @@ internal fun FinanceReports(
             FinanceMonthPicker(filters.period){value->draft=draft.copy(period=value);filters=draft;if(filters.student==initialStudent)retainMonth?.invoke(value);version++}
             FinanceScopePicker(model,filters.student){student->draft=draft.copy(student=student);filters=draft;version++}
         }
-        if(staff && openBilling!=null){
-            val billing=academicRead("/finance/automatic-billing",version){model.financeObject(it)}
-            AsyncSurface(billing){settings->
-                val count=settings.optJSONArray("payerIssues")?.length()?:0
-                if(count>0) TextButton(onClick=openBilling){Text(stringResource(R.string.finance_payer_issues,count))}
-            }
-        }
         if(staff){
             SchoolButton(stringResource(R.string.finance_filters),modifier=Modifier.focusRequester(filterTrigger),
                 onClick={draft=filters;showFilters=true})
             if(applied&&reportCurrent&&confirmedData!=null)Text(stringResource(R.string.finance_report_updated),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        }
+        if(staff && openBilling!=null){
+            val billing=academicRead("/finance/automatic-billing",version){model.financeObject(it)}
+            AsyncSurface(billing){settings->
+                val issues=settings.optJSONArray("payerIssues")
+                val count=issues?.length()?:0
+                if(count>0) Column{
+                    TextButton(onClick=openBilling){Text(stringResource(R.string.finance_payer_issues,count))}
+                    val missing=(0 until count).count{issues?.optJSONObject(it)?.optString("reason")=="payer_missing"}
+                    val unreachable=(0 until count).count{issues?.optJSONObject(it)?.optString("reason")=="payer_unreachable"}
+                    if(missing>0)Text(stringResource(R.string.finance_payer_missing)+" · "+missing,style=MaterialTheme.typography.bodySmall)
+                    if(unreachable>0)Text(stringResource(R.string.finance_payer_unreachable)+" · "+unreachable,style=MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.finance_payer_issue_hint),style=MaterialTheme.typography.bodySmall)
+                }
+            }
         }
         AsyncSurface(read,SkeletonShape.Finance) { data ->
             if(data.optString("scope")!=expectedReportScope){
@@ -360,12 +368,12 @@ private fun ReportTotals(row:JSONObject,overdue:()->Unit,matching:()->Unit,curre
     val primaryField = "outstandingMinor"
     val keyFields = setOf("collectibleMinor", "appliedMinor", primaryField, "overdueMinor")
     val primaryLabel=totalLabels.getValue(primaryField)
-    if(!row.isNull(primaryField))FinanceBalanceCard(stringResource(primaryLabel),financeMoney(row.getLong(primaryField),currency), primaryMetric = true)
+    if(!row.isNull(primaryField))FinanceBalanceCard(stringResource(primaryLabel),financeDisplayMoney(row.getLong(primaryField),currency), primaryMetric = true)
     for ((field, label) in totalLabels.filterKeys { it in keyFields && it != primaryField }) {
         if (!row.isNull(field)) PolishGroup {
             Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(label),style=MaterialTheme.typography.bodySmall)
-                Text(financeMoney(row.getLong(field),currency),
+                Text(financeDisplayMoney(row.getLong(field),currency),
                     style=MaterialTheme.typography.headlineSmall.copy(fontSize=24.sp,lineHeight=32.sp,fontFeatureSettings="tnum"))
             }
         }
@@ -375,7 +383,7 @@ private fun ReportTotals(row:JSONObject,overdue:()->Unit,matching:()->Unit,curre
     if (showDetails) {
         Text(stringResource(R.string.finance_report_invoices, row.getLong("invoiceCount")))
         for ((field, label) in totalLabels.filterKeys { it !in keyFields }) {
-            if (!row.isNull(field)) Text(stringResource(label) + " · " + financeMoney(row.getLong(field), currency))
+            if (!row.isNull(field)) Text(stringResource(label) + " · " + financeDisplayMoney(row.getLong(field), currency))
         }
         Text(stringResource(R.string.finance_report_receipts, row.getLong("receiptCount")))
     }
@@ -398,14 +406,14 @@ private fun ReportLine(row: JSONObject, invoice: (String) -> Unit, receipt: (Str
         else -> R.string.receipt_title
     }
     val state = row.getString("state")
-    Text(stringResource(kind) + " · " + financeMoney(row.getLong("amountMinor"), currency), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(kind) + " · " + financeDisplayMoney(row.getLong("amountMinor"), currency), style = MaterialTheme.typography.titleMedium)
     row.string("studentId")?.let { id ->
         val identity = listOfNotNull(row.string("studentName"), row.string("studentNumber"), row.string("classCode"))
             .joinToString(" · ", transform = ::isolate)
         if (focus != null) TextButton(onClick = { focus(id) }) { Text(identity) } else Text(identity)
     }
     val stateLabel = reportStatuses[state] ?: receiptStateLabel(state)
-    Text(stringResource(stateLabel) + " · " + stringResource(R.string.finance_report_balance) + " · " + financeMoney(row.getLong("balanceMinor"), currency))
+    Text(stringResource(stateLabel) + " · " + stringResource(R.string.finance_report_balance) + " · " + financeDisplayMoney(row.getLong("balanceMinor"), currency))
     row.string("invoiceId")?.let { id ->
         TextButton(onClick = { invoice(id) }) { Text(isolate(row.getString("invoiceNumber"))) }
     }

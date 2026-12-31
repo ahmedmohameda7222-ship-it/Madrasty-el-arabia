@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="monitor_queue_pending">Offene Anwesenheitsfreigaben</string>
+    <string name="monitor_queue_count_one">%1$s schulweiter Eintrag</string>
     <string name="monitor_queue_count">%1$s schulweite Einträge</string>
     <string name="monitor_queue_review">Anwesenheit prüfen</string>
     <string name="monitor_queue_unavailable">Anwesenheitsaufgaben konnten nicht geladen werden</string>

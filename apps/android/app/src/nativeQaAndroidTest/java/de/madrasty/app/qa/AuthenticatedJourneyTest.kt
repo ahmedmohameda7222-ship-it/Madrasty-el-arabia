@@ -7646,8 +7646,11 @@ class AuthenticatedJourneyTest {
             val assignmentPath="/school/classes/"+target.getString("id")+"/assignments"
             val beforeFollow=array(request(assignmentPath)).toString()
             followButton("Lehrkräfte und Verwaltung")
-            followButton("Schuljahr auswählen")
-            chooseRow(activeYear.getString("startsOn")+" – "+activeYear.getString("endsExclusive"))
+            val displayYear=de.madrasty.app.ui.formatSchoolDate(activeYear.getString("startsOn"),java.util.Locale.GERMAN)+" – "+de.madrasty.app.ui.formatSchoolDate(activeYear.getString("endsExclusive"),java.util.Locale.GERMAN)
+            // Exactly one active year is now preselected; its visible control
+            // still opens the authorized year options and preserves the choice.
+            followButton(displayYear)
+            chooseRow(displayYear)
             followButton("Klasse auswählen")
             chooseRow(target.getString("code"))
             followButton("Einsatz hinzufügen")

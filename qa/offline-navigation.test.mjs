@@ -404,7 +404,7 @@ test("Android cached-record list groups the existing navigable records with actu
 });
 test("Android offline recovery keeps authorized back/retry actions and actual loading branches on shared presentation",()=>{
   assert.match(nativeOfflineSource,/SchoolButton\(stringResource\(R\.string\.back\),enabled=!cachedStoragePending,onClick=\{if\(target!=null\)exitSelection\(\) else close\?\.invoke\(\)\},modifier=Modifier\.focusRequester\(backFocus\)\)/);
-  assert.match(nativeOfflineSource,/SchoolButton\(stringResource\(R\.string\.retry\),enabled=!cachedStoragePending&&!cachedStorageFailed,onClick=model::reconnectAttendance,variant=SchoolButtonVariant\.Primary\)/);
+  assert.match(nativeOfflineSource,/SchoolButton\(stringResource\(if\(family\)R\.string\.excuse_reconnect else R\.string\.retry\),enabled=!cachedStoragePending&&!cachedStorageFailed,onClick=model::reconnectAttendance,variant=SchoolButtonVariant\.Primary\)/);
   assert.match(nativeOfflineSource,/if\(items==null\)AsyncSurface<Unit>\(AsyncState\.InitialLoading\(SkeletonShape\.OfflineRecords\)\)\{\}/);
   assert.match(nativeOfflineSource,/if\(target!=null&&checked!=target\.first\)AsyncSurface<Unit>\(AsyncState\.InitialLoading\(/);
 });
@@ -436,7 +436,7 @@ test("Android cached editor announces pending and only actual latest local-write
   assert.match(editor,/val saved=model\.saveAttendanceDraft\(slot,value\)&&allowed\(value\)[\s\S]*?if\(version==saveVersion&&model\.session\?\.actor==actor\)\{[\s\S]*?if\(saved\)changed\(value\)/);
   assert.match(nativeOfflineSource,/fun exitSelection\(\)\{\s*if\(cachedStoragePending\)return\s*if\(cachedStorageFailed\)\{offlineFailedExit=true;return\}/);
   assert.match(editor,/R\.string\.offline_storage_failed/);
-  assert.match(editor,/if\(value\.getString\("kind"\)=="sheet"\)R\.string\.offline_queued else R\.string\.saved/);
+  assert.match(editor,/if\(value\.getString\("kind"\)=="sheet"\)R\.string\.offline_queued else R\.string\.excuse_offline_saved/);
   assert.match(editor,/val writeFeedback: @Composable \(\) -> Unit = \{/);
   assert.match(editor,/liveRegion = LiveRegionMode\.Polite/);
   assert.match(editor,/R\.string\.offline_storage_failed\)MaterialTheme\.colorScheme\.error/);

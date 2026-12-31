@@ -22,7 +22,8 @@ test("W21 confirmed empty Guardian inbox opens current-class contact and sends e
   try{
    const page=await context.newPage();await page.goto("/de/school/messages");
    const start=page.getByRole("link",{name:"Unterhaltung beginnen",exact:true});
-   await expect(page.locator(".inbox-panel [data-async-state='empty']")).toBeVisible();await expect(start).toBeVisible();
+   await expect(page.locator(".inbox-panel [data-async-state='empty']")).toHaveText("Noch keine Unterhaltungen.");await expect(start).toBeVisible();await expect(page.locator(".comms-compose-action")).toHaveCount(0);
+   const arabic=await context.newPage();await arabic.goto("/ar/school/messages");await expect(arabic.locator(".inbox-panel [data-async-state='empty']")).toHaveText("لا توجد محادثات بعد.");await expect(arabic.getByRole("link",{name:"ابدأ محادثة",exact:true})).toBeVisible();await expect(arabic.locator(".comms-compose-action")).toHaveCount(0);await arabic.screenshot({path:info.outputPath("w21-empty-ar.png")});await arabic.close();
    await page.screenshot({path:info.outputPath("w21-empty.png")});await start.click();
    const target=page.locator(`[data-directory-id="${a.target.id}"]`);
    await expect(target).toContainText(a.target.displayName!);await expect(target).toContainText(a.appleName);
@@ -60,12 +61,17 @@ test("W22 exact class audience preview publishes once and receipt opens real sen
    const previewResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/broadcasts/preview"&&r.request().method()==="POST");await page.getByRole("button",{name:"Vorschau erstellen",exact:true}).click();
    const preview=await previewResponse;expect(preview.status()).toBe(201);const review=broadcastPreview.parse((await preview.json()).data);
    expect(review.audience).toEqual({kind:"class_guardians",classId:a.appleId});expect(review.counts).toEqual(a.counts);
-   const ui=page.locator(".comms-broadcast-review");await expect(ui).toContainText(a.appleName);await expect(ui).toContainText(`Anzahl der Empfänger · ${a.count}`);await expect(ui).toContainText("private Unterhaltungen");await expect(ui).toContainText("keine Gruppen-Antwort");await expect(ui).toContainText("Anzahl der berechtigten Empfänger in der Vorschau ist keine Zustellbestätigung");
+   const ui=page.locator(".comms-broadcast-review");await expect(ui.locator("[data-preview-audience]")).toHaveText(`Sorgeberechtigte · ${a.appleName}`);await expect(ui).toContainText(`Anzahl der Empfänger · ${a.count}`);
+   await expect(ui.locator("[data-preview-channel-summary]")).toContainText("Keine Gruppen-Antwort");await expect(ui.locator("[data-preview-delivery-help]")).not.toHaveAttribute("open","");
+   expect(await ui.evaluate(el=>!!(el.querySelector("article")!.compareDocumentPosition(el.querySelector("[data-preview-channel-summary]")!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+   const help=ui.locator("[data-preview-delivery-help] summary");await help.click();await expect(ui.getByText(/Anzahl der berechtigten Empfänger in der Vorschau ist keine Zustellbestätigung/)).toBeVisible();await expect(ui.getByText(/Antworten hängen von den Rechten/)).toBeVisible();await help.click();
    expect((await sent()).filter(r=>r.copy.de.title===a.title)).toEqual([]);await page.screenshot({path:info.outputPath("w22-class-preview.png"),fullPage:true});
+   const confirm=ui.getByRole("button",{name:"Veröffentlichung bestätigen",exact:true});await confirm.scrollIntoViewIfNeeded();await expect(confirm).toBeInViewport({ratio:1});await page.screenshot({path:info.outputPath("w22-confirm-visible.png")});
    const publishResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/broadcasts"&&r.request().method()==="POST");await page.getByRole("button",{name:"Veröffentlichung bestätigen",exact:true}).click();
    const publish=await publishResponse;expect(publish.status()).toBe(201);const receipt=broadcastReceipt.parse((await publish.json()).data);expect(receipt.recipientCount).toBe(a.count);
    await page.getByRole("button",{name:"Mitteilung ansehen",exact:true}).click();
-   const record=page.locator(`#broadcast-history-${receipt.publicationId}`);const expanded=record.locator("..");await expect(expanded).toHaveJSProperty("open",true);await expect(record).toContainText(a.title);
+   const record=page.locator(`#broadcast-history-${receipt.publicationId}`);const expanded=record.locator("..");await expect(expanded).toHaveJSProperty("open",true);await expect(record).toContainText(a.title);await expect(page.locator("#broadcast-heading")).toHaveText("Mitteilungen");await expect(page.locator("#broadcast-history-mode")).toHaveText("Veröffentlicht");
+   await expect(record.locator("[data-broadcast-publication-status]")).toHaveText("In der App veröffentlicht");await expect(record.locator("[data-broadcast-dispatch-summary]")).toContainText("Wartet auf Vorbereitung · 3");await expect(record.locator("[data-broadcast-email-summary]")).toContainText("Zugestellt · 0");
    const records=(await sent()).filter(r=>r.copy.de.title===a.title);expect(records).toHaveLength(1);expect(records[0].id).toBe(receipt.publicationId);expect(records[0].audience).toEqual(review.audience);expect(records[0].recipientCount).toBe(a.count);
    await expect(expanded).toContainText(`Anzahl der Empfänger · ${a.count}`);await expect(expanded).toContainText("Vom Anbieter angenommen");await expect(expanded).toContainText("Zugestellt");
    await page.screenshot({path:info.outputPath("w22-exact-sent.png"),fullPage:true});

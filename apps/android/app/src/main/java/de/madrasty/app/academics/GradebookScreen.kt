@@ -10,8 +10,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -452,7 +454,7 @@ private fun GradeRoster(
                             TeacherGradeIdentity(
                                 name=row.getString("studentName"),
                                 number=row.studentReference(),
-                                scoreText=formatHomeworkMark(language,gradeNumber(row,"score")),
+                                scoreText=formatHomeworkMark(language,gradeNumber(row,"score")),submissionState=row.optJSONObject("submission")?.optString("state")?:"unknown",
                                 raw=draft?.raw?:scoreDraft(row).raw,
                                 editable=row.getBoolean("canEdit"),enabled=ready,
                             ){choose(student,(draft?:scoreDraft(row)).copy(raw=it))}
@@ -468,11 +470,19 @@ private fun GradeRoster(
                                     TextButton(enabled=exit.pending.isEmpty(),onClick={requestExit{choose(student,null)}}){Text(stringResource(R.string.cancel))}
                                 }
                             }
+                            problems[student]?.let{Text(stringResource(it))}
+                            val nextStudent=page.data.dropWhile{it.getString("studentId")!=student}.drop(1).firstOrNull{
+                                it.optBoolean("canEdit")&&it.has("score")&&it.isNull("score")&&it.optJSONObject("submission")?.optString("state")!="not_received"&&it.getString("studentId") !in drafts
+                            }?.getString("studentId")
+                            GradeIndividually(model,"$path/$student",row,language,exit,canWrite,requestExit,{updated++},
+                                nextStudent=nextStudent,autoOpen=advanceStudent==student&&nativeGradeRosterCurrent,
+                                consumed={advanceStudent=null}){next->choose(student,null);if(next!=null&&nativeGradeFilter=="graded")nativeGradeFilter="all";advanceStudent=next;updated++}
                             val submission=row.optJSONObject("submission")
                             val submissionState=submission?.optString("state")
-                            Text(stringResource(homeworkSubmissionLabel(submissionState)))
+                            var showSubmissionOptions by remember(student,submissionState){mutableStateOf(false)}
                             if(submission!=null&&row.optBoolean("canEdit")){
-                                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                TextButton(enabled=ready&&!hasBulkDrafts,modifier=Modifier.testTag("submission-options-$student"),onClick={showSubmissionOptions=!showSubmissionOptions}){Text(if(language=="ar")"تغيير حالة التسليم" else "Abgabestatus ändern")}
+                                if(showSubmissionOptions)FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                     listOf("received" to R.string.gradebook_submission_record_received,"not_received" to R.string.gradebook_submission_record_missing).forEach{(state,label)->
                                         TextButton(enabled=ready&&!hasBulkDrafts&&submissionState!=state,onClick={
                                             if(!canWrite||exit.pending.isNotEmpty()||hasBulkDrafts||exit.activeEditor!=null)return@TextButton
@@ -493,13 +503,6 @@ private fun GradeRoster(
                                     }
                                 }
                             }
-                            problems[student]?.let{Text(stringResource(it))}
-                            val nextStudent=page.data.dropWhile{it.getString("studentId")!=student}.drop(1).firstOrNull{
-                                it.optBoolean("canEdit")&&it.has("score")&&it.isNull("score")&&it.optJSONObject("submission")?.optString("state")!="not_received"&&it.getString("studentId") !in drafts
-                            }?.getString("studentId")
-                            GradeIndividually(model,"$path/$student",row,language,exit,canWrite,requestExit,{updated++},
-                                nextStudent=nextStudent,autoOpen=advanceStudent==student&&nativeGradeRosterCurrent,
-                                consumed={advanceStudent=null}){next->choose(student,null);if(next!=null&&nativeGradeFilter=="graded")nativeGradeFilter="all";advanceStudent=next;updated++}
                         }
                     }
                     if(page.nextCursor!=null)Submit(current&&confirmed==requested&&history.current&&!history.morePending&&exit.pending.isEmpty(),R.string.staff_more,success=null){history.more()}
@@ -563,11 +566,12 @@ private fun GradeRoster(
     }
 }
 @Composable
-internal fun TeacherGradeIdentity(name:String,number:String,scoreText:String,raw:String,editable:Boolean,enabled:Boolean=true,change:(String)->Unit){
+internal fun TeacherGradeIdentity(name:String,number:String,scoreText:String,raw:String,editable:Boolean,enabled:Boolean=true,submissionState:String?=null,change:(String)->Unit){
     PolishGroup {
         Column(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(isolate(name),Modifier.fillMaxWidth(),style=MaterialTheme.typography.titleMedium)
             Text(isolate(number),style=MaterialTheme.typography.bodySmall)
+            if(submissionState!=null)Text(stringResource(homeworkSubmissionLabel(submissionState)),color=if(submissionState=="received")MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             Text(scoreText,style=MaterialTheme.typography.bodyMedium)
             if(editable)ScoreField(R.string.homework_score,raw,Modifier.align(Alignment.End).widthIn(max=140.dp).heightIn(min=48.dp),studentNumber=number,enabled=enabled,changed=change)
         }
@@ -627,13 +631,13 @@ private fun GradeIndividually(model:IdentityViewModel,path:String,row:JSONObject
         }
     }
     if(row.getBoolean("canEdit")||draft!=null){
-        if(draft==null)TextButton(enabled=available,modifier=Modifier.focusRequester(openFocus),onClick={
-            if(!available)return@TextButton
+        if(draft==null)SchoolButton(stringResource(R.string.gradebook_individual),enabled=available,variant=SchoolButtonVariant.Primary,modifier=Modifier.focusRequester(openFocus).semantics{contentDescription=row.getString("studentName")},onClick={
+            if(!available)return@SchoolButton
             val before=row.string("feedback")
             exit.activeEditor=path
             editor=FeedbackDraft(scoreDraft(row),before.orEmpty(),before)
             acknowledged=false
-        }){Text(stringResource(R.string.gradebook_individual))}
+        })
         else{
             de.madrasty.app.ui.ActiveTask(preventBack=exit.pending[path]==true)
             if(!currentDraft)Text(stringResource(R.string.gradebook_stale),Modifier.semantics{liveRegion=LiveRegionMode.Polite})

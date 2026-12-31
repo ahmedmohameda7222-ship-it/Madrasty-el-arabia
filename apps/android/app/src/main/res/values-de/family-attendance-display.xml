@@ -1,0 +1,10 @@
+<resources>
+    <string name="history_no_counted_days">Keine anrechenbaren Tage</string>
+    <string name="history_counted_days">%1$s Tage berücksichtigt (einschließlich entschuldigter Fehltage)</string>
+    <string name="excuse_offline_drafts">Entwürfe für Entschuldigungen</string>
+    <string name="excuse_offline_saved">Auf diesem Gerät gespeichert, noch nicht an die Schule gesendet.</string>
+    <string name="excuse_reconnect">Verbindung wiederherstellen</string>
+    <string name="excuse_retry_save">Erneut auf diesem Gerät speichern</string>
+    <string name="excuse_offline_empty">Verbinden Sie sich mit der Schule, bevor Sie eine neue Entschuldigung erstellen.</string>
+    <string name="excuse_offline_detail">Entschuldigung auf diesem Gerät</string>
+</resources>

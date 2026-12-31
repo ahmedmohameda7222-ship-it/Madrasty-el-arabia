@@ -176,6 +176,7 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
     setId(value=>initial??(value===previous?undefined:value));
   },[initial]);
   const [collapsed,setCollapsed]=useState<string[]>([]);
+  const [subjectFilter,setSubjectFilter]=useState("");
   const [changes,setChanges]=useState(0),[notice,setNotice]=useState("");
   const homeworkBrowseAnchor=useRef<HomeworkAnchor|null>(null),overviewHeading=useRef<HTMLHeadingElement>(null);
   const selectedFrom=useRef<{id:string;offering:string}|undefined>(undefined);
@@ -262,7 +263,7 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
       <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail} showRefresh>{value=><HomeworkDetails key={value.id} locale={locale} value={value} child={child}
         saved={saved} current={detailCurrent} gate={gate} refresh={()=>setChanges(n=>n+1)}/>}</TimetableRead></AsyncRegion>}
     </>:<>
-      <h2 ref={overviewHeading} tabIndex={-1}>{locale==="ar"?"الواجبات المسجلة":"Aufgabenübersicht"}</h2>
+      <h2 ref={overviewHeading} tabIndex={-1} className={child?"homework-overview-focus":undefined}>{locale==="ar"?"الواجبات المسجلة":"Aufgabenübersicht"}</h2>
       {offering&&canPlan&&teacher&&!homeworkCreateScope&&<NativeButton id="homework-create" variant="primary" className="teacher-academic-create"
         disabled={!homeworkCreateReady} onClick={event=>{
           if(!homeworkCreateReady)return;
@@ -282,9 +283,10 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
             ?(locale==="ar"?"لا توجد واجبات مسجلة لهذا الطفل حاليًا.":"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen.")
             :(locale==="ar"?"لم يتم تسجيل واجبات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Hausaufgaben eingetragen.")}>{()=>child?
             <div className="auth-form">
-              {!!scoped?.length&&<p>{locale==="ar"?"القائمة تعرض الواجبات المحمّلة فقط.":"Angezeigt werden die geladenen Hausaufgaben."}</p>}
-              {guardianHomeworkSections(guardianHomeworkGroups(scoped??[])).map(section=><section className="auth-form" data-homework-phase={section.kind} key={section.kind}>
-              <h3>{section.kind==="unassessed"?(locale==="ar"?"واجبات بدون درجة":"Hausaufgaben ohne Punktzahl"):section.kind==="received"?(locale==="ar"?"تم التسليم، بانتظار التصحيح":"Abgegeben · Bewertung ausstehend"):(locale==="ar"?"سجل الواجبات المقيّمة":"Bewertete Hausaufgaben · Verlauf")}</h3>
+              {page.visible?.cursor&&<p>{locale==="ar"?"لا تزال هناك واجبات أخرى.":"Weitere Aufgaben sind verfügbar."}</p>}
+              {!!scoped?.length&&<label className="homework-subject-filter">{locale==="ar"?"المادة":"Fach"}<select aria-label={locale==="ar"?"المادة":"Fach"} value={subjectFilter} onChange={event=>setSubjectFilter(event.target.value)}><option value="">{locale==="ar"?"كل المواد":"Alle Fächer"}</option>{guardianHomeworkGroups(scoped??[]).map(([id,rows])=><option key={id} value={id}>{locale==="ar"?rows[0]!.subjectNameAr:rows[0]!.subjectNameDe}</option>)}</select></label>}
+              {guardianHomeworkSections(guardianHomeworkGroups((scoped??[]).filter(row=>!subjectFilter||row.subjectId===subjectFilter)),knownSchoolDay).map(section=><section className="auth-form" data-homework-phase={section.kind} key={section.kind}>
+              <h3>{({today:locale==="ar"?"المطلوب اليوم":"Heute fällig",past:locale==="ar"?"مواعيد مضت":"Vergangene Abgabetermine",upcoming:locale==="ar"?"الواجبات القادمة":"Kommende Aufgaben",unassessed:locale==="ar"?"الواجبات المفتوحة":"Offene Aufgaben",received:locale==="ar"?"تم التسليم، بانتظار التصحيح":"Abgegeben · Bewertung ausstehend",assessed:locale==="ar"?"سجل الواجبات المقيّمة":"Bewertete Hausaufgaben · Verlauf"})[section.kind]}</h3>
               {section.groups.map(([subjectId,rows])=>{
               const subject=rows[0]!,groupKey=section.kind+":"+subjectId;
               return <details className="homework-subject-group" key={groupKey} open={!collapsed.includes(groupKey)} onToggle={event=>{

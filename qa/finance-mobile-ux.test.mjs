@@ -108,7 +108,18 @@ test("normal invoice payments use one submit and keep advanced allocation separa
   const simple=page.slice(page.indexOf("function SimpleInvoicePayment"),page.indexOf("function PaymentForm"));
   assert.match(simple,/verified:true/);
   assert.match(simple,/invoiceRevision:initial.revision/);
-  assert.match(simple,/command\("\/finance\/receipts","POST"/);
+  const reserve=simple.indexOf('const key=await recovery.reserve();if(!key||live.current.scope!==scope)return;');
+  const post=simple.indexOf('requestApi("/finance/receipts",receiptMutation,{method:"POST",body:JSON.stringify(intent),headers:{...webHeaders(persona),"Idempotency-Key":key}})');
+  assert.ok(reserve>=0&&post>reserve,"durable scoped key reservation must precede the exact POST");
+  assert.match(simple,/if\(submitting.current\|\|receipt\|\|pendingProof\|\|ambiguous\|\|!paymentCurrent/);
+  assert.match(simple,/setPendingProof\(\{posted,intent\}\);\s*await verifyRecorded\(posted,intent\)/);
+  assert.match(simple,/requestApi\(`\/finance\/receipts\/\$\{posted.id\}`,receiptDetail,\{headers:webHeaders\(persona\),cache:"no-store"\}\)/);
+  const proof=simple.slice(simple.indexOf("async function verifyRecorded"),simple.indexOf("async function submit"));
+  assert.match(proof,/basicPaymentDetailMatches\(proof,posted,intent\)/);
+  assert.doesNotMatch(proof,/method:"POST"/,"receipt proof never posts another payment");
+  const recovery=source("PaymentRecovery.tsx");
+  assert.match(recovery,/reservePaymentRecovery\(window.localStorage,phase.partition,current\)/);
+  assert.match(recovery,/mounted.current=\{scope,key:reserved.key\}/);
   assert.doesNotMatch(simple,/type="checkbox"|setPreview|InvoicePicker/);
   assert.match(simple,/type="date"/);
   assert.match(simple,/role="alert"/);
@@ -161,9 +172,15 @@ test("native payment stays on the owning submit while the first receipt proof is
   ]) {
     const form = native.slice(native.indexOf(owner), native.indexOf(owner==="private fun SimpleInvoicePayment"?"private data class NativeAdvancedAllocation":"internal fun ReceiptInvoicePicker"));
     const verifier = form.slice(form.indexOf("suspend fun "+verify), form.indexOf(owner==="private fun SimpleInvoicePayment"?"    val receipt=result":"    suspend fun refreshAllocations"));
-    const submit = form.slice(form.indexOf('val posted=model.schoolCommand'));
+    const postAt=form.indexOf('val posted=model.postRecoverableReceipt(attempt,');
+    assert.ok(postAt>=0, 'must call the durable scoped key owner');
+    const submit = form.slice(postAt);
     const firstRead = submit.slice(0, submit.indexOf(verify+"("));
     assert.match(firstRead, new RegExp(posted+"\\(posted,"));
+    assert.match(firstRead,/accountCurrent\(\)/);
+    assert.match(verifier,/model.financeObject\("\/finance\/receipts\/\$\{Uri.encode\(proof.posted.getString\("id"\)\)\}"\)/);
+    assert.match(verifier,/check\(attempt.confirmed\(\)\)/);
+    assert.doesNotMatch(verifier,/postRecoverableReceipt|schoolCommand|method:"POST"/);
     const branch = firstRead.search(/\belse\s*\{/);
     assert.ok(branch>=0, "missing matched posting branch");
     const verifiedPost = firstRead.slice(branch);

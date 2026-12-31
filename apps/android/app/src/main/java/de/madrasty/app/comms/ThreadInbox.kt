@@ -105,6 +105,7 @@ import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.Submit
 import de.madrasty.app.school.timetableObject
 import de.madrasty.app.school.scheduleRead
+import de.madrasty.app.ui.Notice
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.AsyncState
 import androidx.compose.ui.semantics.contentDescription
@@ -278,6 +279,8 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         }
     }
 
+    val confirmedEmpty=canAct&&currentScope.term.isEmpty()&&currentScope.filter=="all"&&selectedThread==null&&onStartConversation!=null&&
+        (view as? AsyncState.Ready)?.content?.let{it.data.isEmpty()&&it.nextCursor==null}==true
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         InboxSearchField(state.search){state.search=it}
         val filterLabel=stringResource(R.string.chat_filter_threads)
@@ -287,7 +290,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
             FilterChip(state.filter=="archive",onClick={selectFilter(if(state.filter=="archive")"all" else "archive")},
                 label={Text(archive+(archivedThreads?.let{" · "+numbers.format(it)}?:""),maxLines=2)})
             Row(verticalAlignment=Alignment.CenterVertically){
-                compose()
+                if(!confirmedEmpty||actor.persona==de.madrasty.app.ui.Persona.Admin)compose()
                 Box{
                     SchoolIconButton(onClick={returnFilterFocus=filterFocused;filtersOpen=true},
                         modifier=Modifier.focusRequester(filterFocus).onFocusChanged{filterFocused=it.isFocused}){
@@ -314,13 +317,16 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                 AsyncSurface(view,SkeletonShape.Inbox){page->
                     val filtered=currentScope.term.isNotEmpty()||currentScope.filter=="unread"
                     if(page.data.isEmpty()){
-                        AsyncSurface<Nothing>(AsyncState.Empty(filtered=filtered)){}
+                        if(filtered)AsyncSurface<Nothing>(AsyncState.Empty(filtered=true)){}
+                        else Notice(if(currentScope.filter=="archive"){
+                            if(configuration.locales[0].language=="ar")"لا توجد محادثات مؤرشفة." else "Keine archivierten Unterhaltungen."
+                        }else if(configuration.locales[0].language=="ar")"لا توجد محادثات بعد." else "Noch keine Unterhaltungen.")
                         if(filtered)TextButton(enabled=!currentRead,onClick={
                             state.search="";queryTerm="";selectFilter("all")
                             coroutine.launch{state.list.scrollToItem(0)}
                         }){Text(stringResource(R.string.chat_clear_inbox_filters))}
-                        if(canAct&&!filtered&&currentScope.filter=="all"&&selectedThread==null&&page.nextCursor==null){
-                            onStartConversation?.let{start->Button(onClick={if(latestCanAct)start()}){
+                        if(confirmedEmpty){
+                            onStartConversation?.let{start->Button(onClick={if(latestCanAct)start()},modifier=if(actor.persona==de.madrasty.app.ui.Persona.Admin)Modifier else Modifier.testTag("contact-compose")){
                                 Text(if(configuration.locales[0].language=="ar")"ابدأ محادثة" else "Unterhaltung beginnen")
                             }}
                         }

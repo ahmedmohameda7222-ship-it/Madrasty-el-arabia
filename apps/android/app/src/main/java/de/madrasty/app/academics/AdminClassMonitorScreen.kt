@@ -276,7 +276,7 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
             PolishGroup{
                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text(stringResource(R.string.monitor_queue_pending)+" · "+isolate(formatSchoolDate(day,locale)),style=MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.monitor_queue_count,NumberFormat.getIntegerInstance(locale).format(count)))
+                    Text(stringResource(if(count==1)R.string.monitor_queue_count_one else R.string.monitor_queue_count,NumberFormat.getIntegerInstance(locale).format(count)))
                     if(count>0&&openQueue!=null)SchoolButton(stringResource(R.string.monitor_queue_review),{openQueue(WorkQueueSelection("unapproved_attendance",day))})
                 }
             }
@@ -410,7 +410,10 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                                         }).padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                         Text(classLabel(room,language),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
                                         Text(stringResource(R.string.monitor_student_count,room.getInt("studentCount")),style=MaterialTheme.typography.bodyMedium)
-                                        Text(stringResource(R.string.monitor_teacher)+": "+(room.text("teacherName")?.let(::isolate)
+                                        val assignedTeacher=room.text("teacherName")
+                                        val datedTeacher=daily?.text("teacherName")
+                                        val differentTeacher=daily!=null&&oversight.current&&datedTeacher!=assignedTeacher
+                                        Text((if(differentTeacher)fm("Zugeordnete Lehrkraft","المدرس المكلّف")else stringResource(R.string.monitor_teacher))+": "+(assignedTeacher?.let(::isolate)
                                             ?:stringResource(R.string.monitor_no_teacher)),style=MaterialTheme.typography.bodyMedium)
                                         room.text("lastAttendanceDate")?.let{date->
                                             Text(stringResource(R.string.monitor_last_attendance)+": "+isolate(formatSchoolDate(date,locale)),
@@ -426,8 +429,7 @@ internal fun AdminClassMonitorScreen(model:IdentityViewModel,initialSection:Stri
                                             else->null
                                         }
                                         if(statusLabel!=null&&oversightData!=null)Text(isolate(formatSchoolDate(oversightData.getString("date"),locale))+" · "+statusLabel,style=MaterialTheme.typography.bodyMedium)
-                                        if(statusLabel!=null&&daily!=null&&oversight.current)Text(fm("Lehrkraft am Tag","المدرس في اليوم")+": "+(daily.text("teacherName")?.let(::isolate)?:stringResource(R.string.monitor_no_teacher)),style=MaterialTheme.typography.bodySmall)
-                                        if(status=="not_started")Text(fm("1 Liste fehlt","كشف واحد لم يُفتح"),style=MaterialTheme.typography.bodySmall)
+                                        if(differentTeacher)Text(fm("Lehrkraft am Tag","المدرس في اليوم")+": "+(datedTeacher?.let(::isolate)?:stringResource(R.string.monitor_no_teacher)),style=MaterialTheme.typography.bodySmall)
                                         monitorOfficialUnmarkedCount(daily)?.let{count->Text(fm("Nicht erfasst (bestätigte Liste)","غير مسجل في الكشف المعتمد")+": "+NumberFormat.getIntegerInstance(locale).format(count),style=MaterialTheme.typography.bodySmall)}
 
                                         if(daily!=null&&oversight.current&&oversightData!=null)Text((if(statusLabel==null)isolate(formatSchoolDate(oversightData.getString("date"),locale))+" · " else "")+lessonLabel,style=MaterialTheme.typography.bodySmall)

@@ -20,9 +20,10 @@ export function guardianHomeworkGroups<T extends {id:string;subjectId:string;due
 
 /** History is the assessed subset of actual loaded authorized rows, not a
  * submission archive or an assertion that the pupil completed every task. */
-export function guardianHomeworkSections<T extends {id:string;subjectId:string;dueOn:string;score:number|null;submission?:{state:string}|null}>(groups:readonly [string,T[]][]){
+export function guardianHomeworkSections<T extends {id:string;subjectId:string;dueOn:string;score:number|null;submission?:{state:string}|null}>(groups:readonly [string,T[]][],schoolDay?:string|null){
   const rows=groups.flatMap(([,items])=>items);
-  return (["unassessed","received","assessed"] as const).map(kind=>({
-    kind,groups:guardianHomeworkGroups(rows.filter(row=>(row.score!==null?"assessed":row.submission?.state==="received"?"received":"unassessed")===kind)),
+  const phase=(row:T)=>row.score!==null?"assessed":row.submission?.state==="received"?"received":!schoolDay?"unassessed":row.dueOn===schoolDay?"today":row.dueOn<schoolDay?"past":"upcoming";
+  return (["today","past","upcoming","unassessed","received","assessed"] as const).map(kind=>({
+    kind,groups:guardianHomeworkGroups(rows.filter(row=>phase(row)===kind)),
   })).filter(section=>section.groups.length>0);
 }

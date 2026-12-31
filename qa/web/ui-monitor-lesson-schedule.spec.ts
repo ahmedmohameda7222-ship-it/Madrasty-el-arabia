@@ -51,12 +51,28 @@ test("Admin actual class monitor separates timetable and attendance; stale date 
   await expect(aside).toContainText("Freigabe ausstehend (1 Liste)");
   await expect(aside).toContainText(signedA.teacherName);
   await expect(aside).toContainText("Unterrichtsstunden laut Stundenplan: 1");
+  await expect(aside.locator("[data-monitor-decision]")).toContainText("noch nicht bestätigt");
+  await expect(aside.locator("[data-monitor-confirmed-at]")).toBeVisible();
+  await expect(first.locator("..")).toHaveAttribute("data-preview-selected","true");
+  const secondPreview=page.getByRole("button",{name:`Vorschau ${berry.code} · ${berry.nameDe}`,exact:true});
+  await secondPreview.focus();await secondPreview.press("Enter");
+  await expect(secondPreview).toHaveAttribute("aria-pressed","true");await expect(previewButton).toHaveAttribute("aria-pressed","false");
+  await expect(second.locator("..")).toHaveAttribute("data-preview-selected","true");
+  await expect(first.locator("..")).not.toHaveAttribute("data-preview-selected","true");
+  await expect(aside.getByRole("heading",{name:`${berry.code} · ${berry.nameDe}`,exact:true})).toBeVisible();
+  await expect(aside.locator("[data-monitor-decision]")).toContainText("Zukunft");
+  await expect(aside.getByRole("button",{name:"Anwesenheit prüfen (Lesemodus)",exact:true})).toHaveCount(0);
+  await previewButton.click();await expect(previewButton).toHaveAttribute("aria-pressed","true");
   expect(privateDetailReads).toEqual([]);
   const adjacent=await aside.evaluate(el=>{const panel=el.getBoundingClientRect();const list=el.parentElement!.querySelector("ul")!.getBoundingClientRect();return panel.left>=list.right&&Math.abs(panel.top-list.top)<2;});
   expect(adjacent).toBe(true);
   await page.screenshot({path:info.outputPath("w20-desktop-authorized-preview.png"),animations:"disabled",fullPage:true});
   await page.setViewportSize({width:390,height:844});await expect(aside).not.toBeVisible();await expect(previewButton).not.toBeVisible();
-  await expect(first).toBeVisible();await page.screenshot({path:info.outputPath("w20-mobile-dated-status.png"),animations:"disabled",fullPage:true});
+  await expect(first).toBeVisible();
+  const visibleTeacher=await first.evaluate((el,name)=>el.innerText.split(name).length-1,signedA.teacherName);expect(visibleTeacher).toBe(1);
+  const rowOwned=await first.locator("..").evaluate(el=>{const box=el.getBoundingClientRect();return [...el.querySelectorAll("button")].filter(b=>b.getClientRects().length).every(b=>{const rect=b.getBoundingClientRect();return rect.top>=box.top&&rect.bottom<=box.bottom&&rect.left>=box.left&&rect.right<=box.right;});});expect(rowOwned).toBe(true);
+  await expect(page.getByText(/^1 schulweiter Eintrag$/)).toBeVisible();
+  await page.screenshot({path:info.outputPath("w20-mobile-dated-status.png"),animations:"disabled",fullPage:true});
   await page.setViewportSize({width:1440,height:900});
 
   // Move to an actual other date; hold only its synthetic fixture API read.
@@ -96,5 +112,23 @@ test("Admin actual class monitor separates timetable and attendance; stale date 
   const after=(await fixtureApi(school,`/school/oversight?date=${day}`,{token:admin,persona:"admin"})).payload.data;
   await expect(page.locator("[data-monitor-pending-count]")).toHaveText(String(signedCounts(after).filter(row=>row.attendanceFollowUp==="awaiting_approval").length));
   await expect(page.locator("[data-monitor-missing-count]")).toHaveText(String(signedCounts(after).filter(row=>row.attendanceFollowUp==="not_started").length));
+  // Use a real signed, approved current-day sheet, not a future/unknown
+  // status or fabricated response, to preserve the direct read-only action.
+  const today=`/attendance/classes/${apple.id}/days/${clock.day}`,teacherAuth={token:teacher,persona:"teacher" as const};
+  const sheet=(await fixtureApi(school,today+"/open",{...teacherAuth,method:"POST",key:randomUUID(),body:{},status:[200,201]})).payload.data;
+  if(sheet.state!=="approved"){
+   await fixtureApi(school,`/attendance/sheets/${sheet.id}/mark-present`,{...teacherAuth,method:"POST",key:randomUUID(),body:{rows:sheet.rows.map((row:{id:string;revision:number})=>({rowId:row.id,revision:row.revision}))},status:200});
+   const ready=(await fixtureApi(school,today,teacherAuth)).payload.data;
+   await fixtureApi(school,`/attendance/sheets/${sheet.id}/approve`,{...teacherAuth,method:"POST",key:randomUUID(),body:{approvalRevision:ready.approvalRevision,expectedRows:ready.rows.map((row:{id:string;revision:number})=>({rowId:row.id,revision:row.revision}))},status:200});
+  }
+  const signedApproved=(await fixtureApi(school,`/school/oversight?date=${clock.day}`,{token:admin,persona:"admin"})).payload.data.classes.find((row:{classId:string})=>row.classId===apple.id);
+  expect(signedApproved.attendanceFollowUp).toBe("approved");
+  await page.goto(`/de/school/more/oversight?date=${clock.day}`);
+  await previewButton.click();
+  const approvedAction=aside.getByRole("button",{name:"Bestätigte Anwesenheit ansehen (Lesemodus)",exact:true});
+  await expect(approvedAction).toBeVisible();await approvedAction.click();
+  await expect(page).toHaveURL(url=>url.searchParams.get("class")===apple.id&&url.searchParams.get("date")===clock.day);
+  await expect(page.locator("#monitor-panel-attendance [data-attendance-follow-up]")).toHaveAttribute("data-attendance-follow-up","approved");
+  await expect(page.getByRole("button",{name:"Anwesenheit bestätigen",exact:true})).toHaveCount(0);
  }finally{release();await school.close();}
 });

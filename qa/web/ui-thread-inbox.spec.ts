@@ -111,7 +111,7 @@ test("communication entry links remain inside their touch targets at 320px",asyn
       expect(bounds.width).toBeGreaterThanOrEqual(44);
       expect(bounds.height).toBeGreaterThanOrEqual(44);
     }
-    await checkTarget(page.getByRole("link",{name:"Neue Nachricht",exact:true}),"Neue Nachricht");
+    await checkTarget(page.getByRole("link",{name:/^(Neue Nachricht|Unterhaltung beginnen)$/}),"Neue Nachricht");
     const nav=page.locator("nav.school-nav");
     await checkTarget(nav.getByRole("link",{name:"Kalender",exact:true}),"Kalender");
     await nav.getByRole("link",{name:"Start",exact:true}).click();

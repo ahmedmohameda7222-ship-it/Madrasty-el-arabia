@@ -562,7 +562,7 @@
     <string name="finance_report_title">نظرة مالية</string>
     <string name="finance_report_period">شهر إصدار الرسوم (YYYY-MM)</string>
     <string name="finance_report_class">الفصل في فترة الفاتورة</string>
-    <string name="finance_report_asof">الأرصدة في تاريخ (YYYY-MM-DD)</string>
+    <string name="finance_report_asof">الأرصدة في تاريخ</string>
     <string name="finance_report_received_from">السداد المستلم من (YYYY-MM-DD)</string>
     <string name="finance_report_received_through">السداد المستلم حتى (YYYY-MM-DD)</string>
     <string name="finance_report_apply">عرض التقرير</string>
@@ -652,7 +652,7 @@
     <string name="cashbook_recorded_bank_hint">للفترة المحددة فقط؛ لا تمثل رصيد البنك أو كشف الحساب البنكي.</string>
     <string name="cashbook_bank_inflow">وارد للبنك</string>
     <string name="cashbook_bank_outflow">صادر من البنك</string>
-    <string name="cashbook_bank_net">صافي الحركات المسجلة</string>
+    <string name="cashbook_bank_net">صافي الحركات المسجلة (وليس الرصيد)</string>
     <string name="cashbook_bank_totals_unavailable">إجمالي الحركات البنكية غير متاح.</string>
     <string name="cashbook_receipt_reference">مرجع الإيصال</string>
     <string name="cashbook_to_bank">إلى البنك</string>
@@ -665,7 +665,7 @@
     <string name="finance_auto_start">شهر البداية</string>
     <string name="finance_auto_enabled">إصدار تلقائي</string>
     <string name="finance_auto_missing">طلاب بدون مسؤول سداد: %1$d</string>
-    <string name="finance_payer_issues">طلاب يحتاجون متابعة: %1$d</string>
+    <string name="finance_payer_issues">متابعة بيانات مسؤولي السداد: %1$d</string>
     <string name="finance_payer_unreachable">الحساب غير جاهز للإشعارات</string>
     <string name="finance_payer_missing">مسؤول سداد غير جاهز</string>
     <string name="finance_payer_issue_hint">راجع مسؤول السداد وتفعيل حساب ولي الأمر قبل الاعتماد على الإشعارات.</string>

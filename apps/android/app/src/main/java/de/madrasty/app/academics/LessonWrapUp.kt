@@ -138,9 +138,12 @@ internal fun NativeLessonWrapUp(model:IdentityViewModel,offering:JSONObject,lang
         value
     },retainedScope=actor)
     val liveAttendanceTarget by rememberUpdatedState(if(valid&&classAllowed&&sheet is AsyncState.Ready&&!blocked&&actor==model.session?.actor)classId to day else null)
-    Text(stringResource(R.string.lesson_wrap_independent))
+    Text(isolate(offering.getString("classCode"))+" · "+isolate(offering.getString(if(language=="ar")"classNameAr" else "classNameDe")))
     PolishDateField(R.string.lesson_wrap_date,day,enabled=!blocked,adaptiveDialog=true){selected=it}
     SchoolButton(stringResource(R.string.lesson_wrap_refresh),enabled=!blocked,onClick={refresh++})
+    var explain by remember(actor,id){mutableStateOf(false)}
+    TextButton(onClick={explain=!explain}){Text(if(language=="ar")"كيف يتم حفظ المتابعة؟" else "Wie wird die Nachbereitung gespeichert?")}
+    if(explain)Text(stringResource(R.string.lesson_wrap_independent))
     if(!valid){Text(stringResource(if(scopeReady)R.string.lesson_wrap_date_required else R.string.lesson_wrap_unknown));return}
     val fmt=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
     PolishGroup{

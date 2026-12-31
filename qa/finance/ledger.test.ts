@@ -488,11 +488,11 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     assert.equal(declaredBook.bankReconciliation.latest.id,declared.id);
     assert.equal(declaredBook.bankReconciliation.latest.varianceMinor,0);
     const changedDeclaration=await send(declarationPath,"statement-correction",{...declare,expectedRevision:statementScope.revision+1,closingMinor:declare.closingMinor+100,statementReference:"Synthetic statement corrected"});
-    const correctedBook=(await fixtureApi(school,`/finance/cashbook?month=${clock.month}`,{token:finance})).payload.data;
-    assert.equal(correctedBook.bankReconciliation.latest.id,changedDeclaration.id);
-    assert.notEqual(changedDeclaration.id,declared.id);assert.equal(correctedBook.bankReconciliation.latest.varianceMinor,100);
-    assert.equal(correctedBook.bankReconciliation.current.revision,statementScope.revision+2);
-    assert.deepEqual(correctedBook.recordedBank,cashAfterRefund.recordedBank);
+    const correctedStatementBook=(await fixtureApi(school,`/finance/cashbook?month=${clock.month}`,{token:finance})).payload.data;
+    assert.equal(correctedStatementBook.bankReconciliation.latest.id,changedDeclaration.id);
+    assert.notEqual(changedDeclaration.id,declared.id);assert.equal(correctedStatementBook.bankReconciliation.latest.varianceMinor,100);
+    assert.equal(correctedStatementBook.bankReconciliation.current.revision,statementScope.revision+2);
+    assert.deepEqual(correctedStatementBook.recordedBank,cashAfterRefund.recordedBank);
     await fixtureApi(school,`/finance/cashbook?month=${clock.month}`,{token:payer,persona:"guardian",status:403});
     const searched=(await fixtureApi(school,`/finance/ledger?month=${clock.month}&q=Synthetic%20donation&channel=cash`,{token:finance})).payload.data;
     assert.ok(searched.some((entry:{id:string})=>entry.id===movement.id));

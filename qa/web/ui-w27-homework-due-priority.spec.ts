@@ -20,10 +20,12 @@ test("W27 signed Guardian homework shows due-prioritized unassessed items and ge
       page.on("request",r=>{if(new URL(r.url()).pathname.startsWith("/api/v1/academics/homework")&&!['GET','HEAD','OPTIONS'].includes(r.method()))writes.push(r.method())});
       const check=async(child:string,order:typeof a.ordered,marked:boolean)=>{
         await page.goto(`/de/school/more/homework?child=${child}`);
-        const group=page.locator("details.homework-subject-group");await expect(group).toHaveCount(marked?4:2);
-        await expect(page.getByText("Angezeigt werden die geladenen Hausaufgaben.",{exact:true})).toBeVisible();
-        const current=page.locator('[data-homework-phase="unassessed"]');const history=page.locator('[data-homework-phase="assessed"]');
-        await expect(current.getByRole("heading",{name:"Hausaufgaben ohne Punktzahl",exact:true})).toBeVisible();
+        const group=page.locator("details.homework-subject-group");await expect(group).toHaveCount(marked?4:3);
+        await expect(page.getByText("Angezeigt werden die geladenen Hausaufgaben.",{exact:true})).toHaveCount(0);
+        await expect(page.getByLabel("Fach",{exact:true})).toBeVisible();
+        const current=page.locator('[data-homework-phase="today"], [data-homework-phase="upcoming"]');const history=page.locator('[data-homework-phase="assessed"]');
+        await expect(current.getByRole("heading",{name:"Heute fällig",exact:true})).toBeVisible();
+        if(!marked)await expect(current.getByRole("heading",{name:"Kommende Aufgaben",exact:true})).toBeVisible();
         await expect(current.locator("button.group-row")).toHaveCount(marked?1:4);
         if(marked){
           const received=page.locator('[data-homework-phase="received"]');
@@ -44,6 +46,8 @@ test("W27 signed Guardian homework shows due-prioritized unassessed items and ge
           if(score===null)await expect(row).toContainText(work.dueOn===a.day?"Heute fällig":"Bevorstehender Abgabetermin");
           else await expect(row).not.toContainText("Bevorstehender Abgabetermin");
         }
+        const filter=page.getByLabel("Fach",{exact:true});const value=await filter.locator("option").nth(1).getAttribute("value");
+        await filter.selectOption(value!);await expect(rows).toHaveCount(2);await filter.selectOption("");await expect(rows).toHaveCount(4);
       };
       await check(a.childId,a.ordered,true);await page.screenshot({path:test.info().outputPath("w27-ordered.png"),fullPage:true});
       await check(a.siblingId,a.siblingOrdered,false);await page.screenshot({path:test.info().outputPath("w27-sibling-unassessed.png"),fullPage:true});
@@ -71,6 +75,8 @@ test("W27 signed Guardian homework shows due-prioritized unassessed items and ge
       const siblingRow=page.locator(".teacher-gradebook ul.group-list > li").filter({has:page.getByText(targetSibling.studentNumber,{exact:true})});
       await expect(owner).toContainText("Nicht abgegeben");
       await expect(siblingRow).toContainText("Nicht erfasst");
+      await expect(owner.getByRole("button",{name:"Abgabe erfassen",exact:true})).toBeHidden();
+      await owner.getByText("Abgabestatus ändern",{exact:true}).click();
       const action=owner.getByRole("button",{name:"Abgabe erfassen",exact:true});
       await expect(action).toBeEnabled();
       const receipt=page.waitForResponse(r=>r.url().includes(`/submission/${a.childId}`)&&r.request().method()==="PATCH");
@@ -78,11 +84,26 @@ test("W27 signed Guardian homework shows due-prioritized unassessed items and ge
       expect((await receipt).status()).toBe(200);
       await expect(owner).toContainText("Abgabestatus: Abgegeben");
       await expect(owner.getByRole("button",{name:"Abgabe erfassen",exact:true})).toBeDisabled();
+      if(await owner.locator("details.grade-submission-actions").getAttribute("open")!==null)await owner.getByText("Abgabestatus ändern",{exact:true}).click();
+      await expect(owner.getByRole("button",{name:"Nichtabgabe erfassen",exact:true})).toBeHidden();
+      const grade=owner.locator(`[id="grade-individual-${a.childId}"]`);
+      await expect(grade).toHaveAccessibleName(`Einzelbewertung · ${target.studentName}`);
+      await expect(grade).toHaveText("Bewerten");
+      await expect(grade).toBeEnabled();
       await expect.poll(async()=> (await roster()).find(r=>r.studentId===a.childId)?.submission).toEqual({state:"received",revision:2});
       expect((await roster()).find(r=>r.studentId===a.siblingId)).toEqual(targetSibling);
       expect((await read(a.childId)).find(r=>r.id===a.notReceivedId)?.submission?.state).toBe("received");
       expect(await read(a.siblingId)).toEqual(sibling);
-      await page.screenshot({path:test.info().outputPath("w10-submission-receipt.png"),fullPage:true});
+      for(const width of [320,390]){await page.setViewportSize({width,height:820});await owner.scrollIntoViewIfNeeded();
+        expect(await grade.evaluate(el=>el.clientHeight<=62&&el.scrollWidth<=el.clientWidth)).toBe(true);
+        await page.screenshot({path:test.info().outputPath(`w10-submission-de-${width}.png`),animations:"disabled"});}
+      await teacherContext.addCookies([{...cookie,name:"madrasty-ui-locale",value:"ar"}]);
+      await page.goto(`/ar/school/more/grading?work=${a.notReceivedId}`);
+      await expect(grade).toHaveText("تقييم");
+      await expect(owner.getByRole("button",{name:"تسجيل عدم التسليم",exact:true})).toBeHidden();
+      for(const width of [320,390]){await page.setViewportSize({width,height:820});await owner.scrollIntoViewIfNeeded();
+        expect(await grade.evaluate(el=>el.clientHeight<=62&&el.scrollWidth<=el.clientWidth)).toBe(true);
+        await page.screenshot({path:test.info().outputPath(`w10-submission-ar-${width}.png`),animations:"disabled"});}
     }finally{await teacherContext.close()}
   }finally{await school.close()}
 });

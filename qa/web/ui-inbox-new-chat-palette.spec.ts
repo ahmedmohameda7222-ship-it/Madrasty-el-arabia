@@ -1,6 +1,7 @@
 import {mkdir} from "node:fs/promises";
 import {expect,test,type Locator} from "@playwright/test";
 import {schoolFixtures} from "../fixtures/school";
+import {provisionPopulatedInboxEntry} from "../fixtures/populated-inbox-entry";
 import {fixtureApi} from "../support/api";
 import {browserOptionsFor} from "../support/editor-platform";
 import {localOrigin,performanceProduction} from "../support/target";
@@ -54,7 +55,7 @@ test("UI-T01-01 signed Inbox retains scope through Appearance and paints New Cha
   const school=schoolFixtures();
   try{
     await school.seed();
-    const token=await school.bearer("guardian-de","guardian"),auth={token,persona:"guardian" as const};
+    const token=await provisionPopulatedInboxEntry(school),auth={token,persona:"guardian" as const};
     const prefix=performanceProduction?"__Host-":"";
     const cookie={url:localOrigin,secure:performanceProduction,sameSite:"Lax" as const};
     await context.addCookies([

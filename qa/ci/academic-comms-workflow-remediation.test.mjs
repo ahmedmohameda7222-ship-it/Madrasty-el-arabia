@@ -10,7 +10,9 @@ test('W21 confirmed, unfiltered inbox points to the actual authorized contact di
   const workspace=source('apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt');
   assert.match(web,/!thread&&!archived&&!filtered&&currentRows&&list\.visible\?\.items\?\.length===0/);
   assert.match(web,/data-inbox-start-conversation[\s\S]*href=\{`\/\$\{locale\}\/directory`\}/);
-  assert.match(native,/canAct&&!filtered&&currentScope\.filter=="all"&&selectedThread==null/);
+  assert.match(native,/confirmedEmpty=canAct&&currentScope\.term\.isEmpty\(\)&&currentScope\.filter=="all"&&selectedThread==null/);
+  assert.match(native,/it\.data\.isEmpty\(\)&&it\.nextCursor==null/);
+  assert.match(web,/confirmedEmpty&&actor\.persona!=="admin"\?undefined:compose/);
   assert.match(native,/onStartConversation\?\.let/);
   assert.match(workspace,/onStartConversation=\{state\.open\(WorkspacePage\.Directory\)\}/);
 });

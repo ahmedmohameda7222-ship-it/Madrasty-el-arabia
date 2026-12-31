@@ -145,7 +145,8 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
           &&r.top>=area.top-eps&&r.bottom<=area.bottom+eps);
         const font=parseFloat(getComputedStyle(el).fontSize);
         const animations=el.getAnimations({subtree:true}).filter(a=>a.playState==="running").length;
-        return {fits,font,animations,inkFragments:ink.length,zeroAdvanceFragments,clips,area,
+        const sameLine=ink.length>0&&ink.every(r=>Math.min(r.bottom,ink[0]!.bottom)-Math.max(r.top,ink[0]!.top)>Math.min(r.height,ink[0]!.height)*.5);
+        return {fits,sameLine,font,animations,inkFragments:ink.length,zeroAdvanceFragments,clips,area,
           ink:ink.map(r=>[r.left,r.top,r.right,r.bottom])};
       });
       expect(measured.fits,JSON.stringify(measured)).toBe(true);
@@ -164,6 +165,15 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
       const actualBalance=await measure(total,format(8400));
       await capture(scale+"-positive",balance);
       const actualExpense=await measure(negative,"−"+format(1000));
+      expect(actualExpense.sameLine,JSON.stringify(actualExpense)).toBe(true);
+      const correction=expenseRow.getByRole("button",{name:ar?"تصحيح الحركة":"Buchung korrigieren",exact:true});
+      await expect(correction).toBeVisible();
+      const rowFit=await expenseRow.evaluate(row=>{
+        const amount=row.querySelector(":scope > strong")!.getBoundingClientRect(),details=row.querySelector(":scope > div")!.getBoundingClientRect();
+        const button=row.querySelector("button")!,b=button.getBoundingClientRect(),box=row.getBoundingClientRect();
+        return amount.bottom<=details.top+1&&b.left>=box.left-1&&b.right<=box.right+1&&button.scrollWidth<=button.clientWidth+1&&document.documentElement.scrollWidth<=window.innerWidth+1;
+      });
+      expect(rowFit).toBe(true);
       await capture(scale+"-negative",expenseRow);
       observations.push({locale,scale,balanceMinor:8400,signedExpenseMinor:-1000,currency:"EUR",actualBalance,actualExpense});
     }

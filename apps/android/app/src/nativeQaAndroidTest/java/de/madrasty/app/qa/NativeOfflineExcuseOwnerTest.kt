@@ -116,23 +116,24 @@ class NativeOfflineExcuseOwnerTest {
         }
         fun childrenTab(){touch(button("Kinder") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))}
         fun enterExcuse(name:String,other:String){chooseChild(name,other);touch(button("Abwesenheit entschuldigen"));shown(heading(name));field()}
-        fun offlineChild(name:String){touch(hasClickAction() and text(isolate(name)));shown(heading(name));shown(text("Auf diesem Gerät gespeicherte Liste"));shown(text(unsent));compose.onAllNodes(send).assertCountEquals(0)}
+        fun offlineChild(name:String){touch(hasClickAction() and text(isolate(name)));shown(heading(name));shown(text("Entschuldigung auf diesem Gerät"));shown(text(unsent));compose.onAllNodes(send).assertCountEquals(0)}
         var phase="online-authorized-drafts"
+        val syntheticSummary=mutableStateOf<JSONObject?>(null)
         try{
             // Real IdentityScreen owns navigation and session restoration.
             instrumentation.runOnMainSync{store=ViewModelStore();modelRef.value=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]}
-            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(false){Surface{modelRef.value?.let{owner->key(owner){IdentityScreen(owner,null){}}}}}}}
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(false){Surface{val sample=syntheticSummary.value;if(sample!=null)de.madrasty.app.attendance.FamilyAttendanceSummary(sample,"",true,{}) else modelRef.value?.let{owner->key(owner){IdentityScreen(owner,null){}}}}}}}
             compose.waitUntil(45_000){!model.pending};assertNull(model.session);signIn("guardian-ar",Persona.Guardian);val guardian=requireNotNull(model.session).actor
             assertEquals(setOf(a,b),list("/me/children?limit=100").map{it.getString("id")}.toSet());assertEquals(0,receipts(a).size);assertEquals(0,receipts(b).size)
             childrenTab();enterExcuse(bName,aName);exactReason("");expectCached(b,"");shown(send).assertIsNotEnabled();touch(button("Zurück"));
             enterExcuse(aName,bName);field().performTextReplacement(reason);noteField().performTextReplacement(note);exactReason(reason);exactNote(note);expectCached(a,reason,note);expectCached(b,"");shown(text(unsent));stableIme()
             assertTrue(marker.createNewFile());phase="cold-restore-real-transport-outage"
             replaceModel();compose.waitUntil(45_000){model.session?.offlineOnly==true};assertEquals(guardian,model.session?.actor)
-            shown(text("Anwesenheitsentwürfe auf dem Gerät"));compose.onAllNodes(hasTestTag("workspace-account-menu")).assertCountEquals(0)
-            offlineChild(aName);exactReason(reason);exactNote(note);field().performTextReplacement(revised);noteField().performTextReplacement(revisedNote);stableIme();shown(text("Gespeichert"));expectCached(a,revised,revisedNote);capture("offline-a-saved")
+            shown(text("Entwürfe für Entschuldigungen"));compose.onAllNodes(hasTestTag("workspace-account-menu")).assertCountEquals(0)
+            offlineChild(aName);exactReason(reason);exactNote(note);field().performTextReplacement(revised);noteField().performTextReplacement(revisedNote);stableIme();shown(text("Auf diesem Gerät gespeichert, noch nicht an die Schule gesendet."));expectCached(a,revised,revisedNote);capture("offline-a-saved")
             touch(button("Zurück"));offlineChild(bName);exactReason("");exactNote("");expectCached(b,"");capture("offline-b-blank")
             touch(button("Zurück"));offlineChild(aName);exactReason(revised);exactNote(revisedNote);expectCached(a,revised,revisedNote);expectCached(b,"");assertTrue(requireNotNull(model.session).offlineOnly)
-            phase="reconnect-selected-child";assertTrue(marker.delete());touch(button("Erneut versuchen"));compose.waitUntil(45_000){model.session?.offlineOnly==false};assertEquals(guardian,model.session?.actor)
+            phase="reconnect-selected-child";assertTrue(marker.delete());touch(button("Verbindung wiederherstellen"));compose.waitUntil(45_000){model.session?.offlineOnly==false};assertEquals(guardian,model.session?.actor)
             shown(heading(aName));exactReason(revised);exactNote(revisedNote);shown(send).assertIsEnabled();assertEquals(0,receipts(a).size);assertEquals(0,receipts(b).size)
             phase="one-real-send";touch(send);shown(text("Entschuldigung eingegangen"));compose.onAllNodes(send).assertCountEquals(0)
             val submitted=receipts(a).single();assertEquals(a,submitted.getString("studentId"));assertEquals(day,submitted.getString("schoolDate"));assertEquals(revised,submitted.getString("reason"));assertEquals(revisedNote,submitted.getString("note"));assertEquals("pending",submitted.getString("state"));assertEquals(0,receipts(b).size)
@@ -150,8 +151,22 @@ class NativeOfflineExcuseOwnerTest {
             val record=rows(obj(history).getJSONArray("entries")).single();assertEquals(a,record.getString("studentId"));assertEquals(day,record.getString("schoolDate"));assertEquals("absent_excused",record.getString("status"))
             val otherRecord=rows(obj(siblingHistory).getJSONArray("entries")).single();assertEquals(b,otherRecord.getString("studentId"));assertEquals("present",otherRecord.getString("status"))
             assertEquals(submitted.getString("id"),receipts(a).single().getString("id"));assertEquals(0,receipts(b).size)
-            childrenTab();chooseChild(aName,bName);touch(button("Anwesenheitsverlauf"));shown(text("Entschuldigt abwesend"));capture("approved-history")
-            signOut();signIn("guardian-other",Persona.Guardian);denied("/children/$a/attendance/excuses?date=$day");denied(history)
+            assertEquals(0.0,requireNotNull(de.madrasty.app.attendance.familyAttendanceFraction(listOf(0,0,1,0))),0.0)
+            assertEquals(0.5,requireNotNull(de.madrasty.app.attendance.familyAttendanceFraction(listOf(1,0,1,0))),0.0)
+            assertEquals(1.0,requireNotNull(de.madrasty.app.attendance.familyAttendanceFraction(listOf(1,0,0,0))),0.0)
+            assertNull(de.madrasty.app.attendance.familyAttendanceFraction(listOf(0,0,0,0)))
+            childrenTab();chooseChild(aName,bName);touch(button("Anwesenheitsverlauf"));shown(text("Entschuldigt abwesend"));shown(text(java.text.NumberFormat.getPercentInstance(java.util.Locale.GERMAN).format(0.0)));capture("approved-history")
+            touch(button("Zurück"));childrenTab();chooseChild(bName,aName);touch(button("Anwesenheitsverlauf"));shown(text(java.text.NumberFormat.getPercentInstance(java.util.Locale.GERMAN).format(1.0)));capture("approved-sibling-history")
+            signOut();signIn("guardian-other",Persona.Guardian);denied("/children/$a/attendance/excuses?date=$day");denied(history);signOut()
+            phase="rendered-attendance-fraction-boundaries"
+            val formats=java.text.NumberFormat.getPercentInstance(java.util.Locale.GERMAN)
+            for((captureKey,counts) in listOf("zero" to listOf(0,0,1,0),"half" to listOf(1,0,1,0),"full" to listOf(1,0,0,0),"empty" to listOf(0,0,0,0))){
+                val sample=JSONObject();listOf("present","late","absent_excused","absent_unexcused").zip(counts).forEach{(key,value)->sample.put(key,value)}
+                compose.runOnIdle{syntheticSummary.value=sample}
+                val fraction=de.madrasty.app.attendance.familyAttendanceFraction(counts)
+                shown(text(fraction?.let{formats.format(it)}?:"Keine anrechenbaren Tage"))
+                capture("attendance-fraction-"+captureKey)
+            }
         }catch(error:Throwable){android.util.Log.e("MadrastyNativeQA","W12 offline excuse stage=$phase");throw error}
         finally{marker.delete();if(model.session!=null)signOut();instrumentation.runOnMainSync{store.clear()}}
     }

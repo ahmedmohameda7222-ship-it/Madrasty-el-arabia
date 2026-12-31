@@ -865,28 +865,27 @@ private fun GuardianAttendanceHistoryList(
     }
 }
 
+internal fun familyAttendanceFraction(counts:List<Int>):Double? = counts.sum().takeIf{it>0}?.let{(counts[0]+counts[1]).toDouble()/it}
+
 @Composable
-private fun FamilyAttendanceSummary(summary:JSONObject,selected:String,enabled:Boolean,change:(String)->Unit){
+internal fun FamilyAttendanceSummary(summary:JSONObject,selected:String,enabled:Boolean,change:(String)->Unit){
     val counts=guardianStatuses.map{summary.optInt(it)}
     val total=counts.sum()
     val theme=MaterialTheme.colorScheme
-    val colors=listOf(theme.primary,theme.tertiary,theme.secondary,MaterialTheme.colorScheme.error)
     val neutral=theme.surfaceVariant
     val locale=LocalConfiguration.current.locales[0]
     val number=remember(locale){NumberFormat.getIntegerInstance(locale)}
     val percent=remember(locale){NumberFormat.getPercentInstance(locale)}
     val label=stringResource(R.string.history_approved_records)
-    val percentage=if(total>0)percent.format((counts[0]+counts[1]).toDouble()/total) else "–"
+    val fraction=familyAttendanceFraction(counts)
+    val percentage=fraction?.let{percent.format(it)}?:stringResource(R.string.history_no_counted_days)
     val enlarged=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f
     val ring:@Composable ()->Unit={
         Box(Modifier.size(100.dp),contentAlignment=Alignment.Center){
             Canvas(Modifier.size(96.dp)){
-                if(total==0)drawArc(neutral,0f,360f,false,style=Stroke(9.dp.toPx()))
-                else{var start=-90f;counts.forEachIndexed{index,count->
-                    val sweep=360f*count/total
-                    if(sweep>0)drawArc(colors[index],start,sweep,false,style=Stroke(9.dp.toPx()))
-                    start+=sweep
-                }}
+                drawArc(neutral,0f,360f,false,style=Stroke(9.dp.toPx()))
+                val sweep=(fraction?:0.0).toFloat()*360f
+                if(sweep>0f)drawArc(theme.primary,-90f,sweep,false,style=Stroke(9.dp.toPx()))
             }
             Text(percentage,style=MaterialTheme.typography.titleMedium)
         }
@@ -894,6 +893,7 @@ private fun FamilyAttendanceSummary(summary:JSONObject,selected:String,enabled:B
     val statuses:@Composable ()->Unit={
         Column{
             Text(label+" · "+number.format(total),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.history_counted_days,number.format(total)),style=MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 guardianStatuses.forEachIndexed{index,status->
                     FilterChip(selected==status,onClick={change(if(selected==status)"" else status)},enabled=enabled,label={
@@ -907,10 +907,10 @@ private fun FamilyAttendanceSummary(summary:JSONObject,selected:String,enabled:B
     PolishGroup{
         BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp)){
             if(maxWidth<380.dp||enlarged)Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                if(enlarged)Text(percentage,style=MaterialTheme.typography.titleLarge) else ring()
+                if(enlarged||fraction==null)Text(percentage,style=MaterialTheme.typography.titleLarge) else ring()
                 statuses()
             }else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                ring();Box(Modifier.weight(1f)){statuses()}
+                if(fraction==null)Text(percentage,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge) else ring();Box(Modifier.weight(1f)){statuses()}
             }
         }
     }

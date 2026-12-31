@@ -42,8 +42,14 @@ fun AdminRoleHero(title:String,detail:String,action:String,highlights:List<Strin
 @Composable
 internal fun GuardianRoleHero(title: String, detail: String, action: String, choices: List<ScopeOption>, selectedId: String,
     choose:(String)->Unit,actionEnabled:Boolean=true,pickerEnabled:Boolean=true,onAction:()->Unit) =
-    RoleHeroContent(Persona.Guardian,title,detail,action,emptyList(),false,onAction,actionEnabled=actionEnabled) {
-        GuardianHomeChildPicker(choices,selectedId,title,enabled=pickerEnabled,choose=choose)
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary,RoundedCornerShape(24.dp)).padding(horizontal=16.dp,vertical=8.dp),
+        verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onPrimary) {
+            GuardianHomeChildPicker(choices,selectedId,title,enabled=pickerEnabled,choose=choose)
+            Text(detail,style=MaterialTheme.typography.bodyMedium)
+            androidx.compose.material3.TextButton(onClick=onAction,enabled=actionEnabled,
+                colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.onPrimary),modifier=Modifier.heightIn(min=48.dp)){Text(action)}
+        }
     }
 
 @Composable

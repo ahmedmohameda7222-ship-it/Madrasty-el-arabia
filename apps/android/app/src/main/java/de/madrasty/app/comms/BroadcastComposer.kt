@@ -432,14 +432,18 @@ private fun BroadcastComposer(model:IdentityViewModel,options:BroadcastOptions,l
     val active=review
     if(active!=null){
         Text(stringResource(R.string.broadcast_preview),Modifier.focusRequester(previewFocus).onFocusChanged{if(it.isFocused)draft.lastFocus=previewFocus}.focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
-        Text(stringResource(active.kind.label)+(active.classLabel?.let{" · $it"}?:""))
+        Text(if(active.classLabel!=null)(if(locale.language=="de")"Sorgeberechtigte" else "أولياء الأمور")+" · "+active.classLabel else stringResource(active.kind.label))
         Text(stringResource(R.string.broadcast_count)+" · "+isolate(labels.format(active.total)))
-        Text(stringResource(R.string.broadcast_delivery_separate))
-        Text(stringResource(R.string.broadcast_channel_context))
-        Text(stringResource(R.string.broadcast_expires)+" · "+isolate(localizedTime(active.expiresAt,locale)))
+        if(active.total==0)Text(stringResource(R.string.broadcast_no_recipients))
         BroadcastCard("ar",active.ar,stringResource(R.string.broadcast_arabic)+" · "+isolate(labels.format(active.arCount)))
         BroadcastCard("de",active.de,stringResource(R.string.broadcast_german)+" · "+isolate(labels.format(active.deCount)))
-        if(active.total==0)Text(stringResource(R.string.broadcast_no_recipients))
+        Text(if(locale.language=="de")"App-Mitteilung und private Unterhaltungen. Keine Gruppen-Antwort; Zustellung wird getrennt erfasst." else "نشر في التطبيق ومحادثات خاصة. لا يوجد رد جماعي. التسليم مسجل بشكل مستقل.")
+        Text(stringResource(R.string.broadcast_expires)+" · "+isolate(localizedTime(active.expiresAt,locale)))
+        var deliveryHelp by remember(active.id){mutableStateOf(false)}
+        TextButton(onClick={deliveryHelp=!deliveryHelp},enabled=!busy,modifier=Modifier.semantics{
+            if(deliveryHelp)collapse{deliveryHelp=false;true}else expand{deliveryHelp=true;true}
+        }){Text(if(locale.language=="de")"Wie erfolgt die Zustellung?" else "كيف يتم الإرسال؟")}
+        if(deliveryHelp){Text(stringResource(R.string.broadcast_delivery_separate));Text(stringResource(R.string.broadcast_channel_context))}
         FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             SchoolButton(label=stringResource(R.string.broadcast_confirm),enabled=active.total>0&&reviewScopeValid,onClick={send(active)},
                 variant=SchoolButtonVariant.Primary,busy=busy,reserveBusy=true)

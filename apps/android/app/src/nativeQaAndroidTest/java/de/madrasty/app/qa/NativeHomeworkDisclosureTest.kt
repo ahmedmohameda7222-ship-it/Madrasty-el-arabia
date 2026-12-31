@@ -189,10 +189,11 @@ class NativeHomeworkDisclosureTest {
                     compose.waitUntil(25_000){nav.child==child}
                 }
                 touch(button("Hausaufgaben"));compose.waitUntil(25_000){nav.page==WorkspacePage.Homework(child)}
-                val note=one(hasText("Angezeigt werden die geladenen Hausaufgaben.",substring=false))
-                if(!note.isDisplayed())note.performScrollTo()
-                note.assertIsDisplayed()
-                one(hasText("Hausaufgaben ohne Punktzahl",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+                val due=one(hasText("Heute fällig",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+                if(!due.isDisplayed())due.performScrollTo()
+                due.assertIsDisplayed()
+                compose.onAllNodesWithText("Angezeigt werden die geladenen Hausaufgaben.",substring=false).assertCountEquals(0)
+                if(child==sibling)one(hasText("Kommende Aufgaben",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
                 val history=hasText("Bewertete Hausaufgaben · Verlauf",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
                 val received=hasText("Abgegeben · Bewertung ausstehend",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
                 if(child==first){one(history);one(received)} else {compose.onAllNodes(history).assertCountEquals(0);compose.onAllNodes(received).assertCountEquals(0)}
@@ -250,9 +251,10 @@ class NativeHomeworkDisclosureTest {
             touch(button("Mehr"));touch(button("Hausaufgaben korrigieren"))
             touch(hasClickAction() and hasText(title,substring=true))
             val submissionButton=button("Abgabe erfassen")
-            compose.waitUntil(25_000){compose.onAllNodes(submissionButton).fetchSemanticsNodes().size==2}
-            val index=prior.indexOfFirst{it.getString("studentId")==first}
-            val action=compose.onAllNodes(submissionButton)[index]
+            val toggle=hasTestTag("submission-options-$first")
+            touch(toggle)
+            compose.waitUntil(25_000){compose.onAllNodes(submissionButton).fetchSemanticsNodes().size==1}
+            val action=compose.onNode(submissionButton)
             if(!action.isDisplayed())action.performScrollTo()
             action.assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
             compose.waitUntil(25_000){
@@ -264,7 +266,8 @@ class NativeHomeworkDisclosureTest {
             assertEquals(beforeTarget.getInt("revision"),actual.getInt("revision"))
             assertTrue(actual.isNull("score"))
             assertEquals(beforeSibling.toString(),after.single{it.getString("studentId")==sibling}.toString())
-            compose.waitUntil(25_000){compose.onAllNodes(submissionButton and !isEnabled()).fetchSemanticsNodes().size==1}
+            compose.waitUntil(25_000){compose.onAllNodes(submissionButton).fetchSemanticsNodes().isEmpty()}
+            touch(toggle);compose.onNode(submissionButton).assertIsNotEnabled();touch(toggle)
             capture("de","w27-teacher-submission-receipt")
 
         }catch(failure:Throwable){android.util.Log.e("MadrastyNativeQA","W27 guardian homework priority stage=$stage");throw failure}

@@ -61,7 +61,7 @@ private fun GuardianChildPickerContent(
                 Text("⌄")
             }
         }
-        if(open&&enabled)PolishScopeSheet(choices,selectedId,onDismiss={open=false},onSelect={if(enabled)choose(it)})
+        if(open&&enabled)PolishScopeSheet(choices,selectedId,onDismiss={open=false},onSelect={if(enabled)choose(it)},expandOnOpen=true)
     }
 }
 
