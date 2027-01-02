@@ -738,10 +738,9 @@ internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,pr
         finally{deviceReadPending=false}
     }
     LaunchedEffect(busy,deferredDeviceRead){if(!busy&&deferredDeviceRead){deferredDeviceRead=false;settingsRetry++}}
-    SideEffect{
-        onLayoutSettled(!deviceReadPending&&options !is AsyncState.InitialLoading&&options !is AsyncState.Refreshing&&
-            (!showCorrespondence||(!correspondencePending&&correspondence !is AsyncState.InitialLoading&&correspondence !is AsyncState.Refreshing)))
-    }
+    val layoutSettled=!deviceReadPending&&options !is AsyncState.InitialLoading&&options !is AsyncState.Refreshing&&
+        (!showCorrespondence||(!correspondencePending&&correspondence !is AsyncState.InitialLoading&&correspondence !is AsyncState.Refreshing))
+    SideEffect{onLayoutSettled(layoutSettled)}
     val provided=(options as? AsyncState.Ready)?.content
     fun bind(){
         if(provided==null||model.session?.actor!=actor){busy=false;permissionPending=false;pendingEnable=null;return}

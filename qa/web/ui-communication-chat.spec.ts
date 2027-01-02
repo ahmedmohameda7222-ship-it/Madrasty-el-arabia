@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { schoolFixtures, type FixtureSchool } from "../fixtures/school";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock } from "../fixtures/clock";
+import { calendarWorkspaceSchema, schoolEventEntry } from "../../packages/contracts/src/comms/schoolPublishing";
 import { fixtureApi } from "../support/api";
 import {fixtureEmail, localOrigin, performanceProduction} from "../support/target";
 
@@ -755,8 +756,14 @@ test("first-contact attachment preserves typed text and opens the actual compose
     const account=header.getByRole("button",{name:"Profil",exact:true});
     await account.click();
     const accountMenu=header.getByRole("dialog",{name:"Profil",exact:true});
-    await expect(accountMenu.getByRole("link",{name:"Profil",exact:true})).toBeVisible();
-    await expect(accountMenu.getByRole("link",{name:"App-Einstellungen",exact:true})).toBeVisible();
+    const unifiedProfile=accountMenu.getByRole("link",{name:"Profil & Einstellungen",exact:true});
+    await expect(unifiedProfile).toBeVisible();
+    await expect(accountMenu.getByRole("link")).toHaveCount(1);
+    const profileTarget=new URL((await unifiedProfile.getAttribute("href"))!,localOrigin);
+    expect(profileTarget.pathname).toBe("/de/account/profile");
+    expect(profileTarget.searchParams.get("returnTo")).toBe("/de/directory");
+    await expect(accountMenu.getByRole("link",{name:"Profil",exact:true})).toHaveCount(0);
+    await expect(accountMenu.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(accountMenu).not.toBeVisible();
     await row.click();
@@ -764,6 +771,7 @@ test("first-contact attachment preserves typed text and opens the actual compose
     const firstComposer=page.locator(".comms-directory[data-compose=true] .comms-composer");
     await expect(page.locator(".school-nav")).toBeHidden();
     await expect(account).toHaveCount(0);
+    await expect(header.getByRole("link",{name:"Profil & Einstellungen",exact:true})).toHaveCount(0);
     await expect(header.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Zurück zu Personen",exact:true})).toBeVisible();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
@@ -822,23 +830,69 @@ test("guardian calendar defaults to chronological month events and selects exact
     const {apple,berry}=await setUpCalendar(school,admin);
     const guardian=await school.bearer("guardian-de","guardian");
     const month=schoolClock.month;
-    const dayA=`${month}-03`,dayB=`${month}-05`,empty=`${month}-04`;
-    const event=async(title:string,date:string,time:string,classId:string)=>{
+    // This signed browser suite shares one seeded run (including the earlier
+    // calendar-return test's published event). Do not assume its month is empty.
+    const readMonth=async()=>{
+      const list=(await fixtureApi(school,`/events?month=${month}&limit=100`,{token:guardian,persona:"guardian"})).payload;
+      const workspace=calendarWorkspaceSchema.parse((await fixtureApi(school,`/comms/calendar?projection=workspace&month=${month}`,{token:guardian,persona:"guardian"})).payload.data);
+      expect(list.meta?.nextCursor).toBeUndefined();
+      expect(workspace.nextCursor).toBeUndefined();
+      const items=schoolEventEntry.array().parse(list.data);
+      expect(items.every(item=>item.state==="published"&&!item.canEdit)).toBe(true);
+      expect(items.map(item=>item.id).sort()).toEqual(workspace.items.map(item=>item.id).sort());
+      expect(new Set(items.map(item=>item.id)).size).toBe(items.length);
+      expect(workspace.options.schoolWide).toBe(false);
+      expect(workspace.options.classes.every(item=>!item.canWrite)).toBe(true);
+      expect(workspace.options.notificationPreview).toBeUndefined();
+      return workspace;
+    };
+    const baseline=await readMonth();
+    const available=baseline.days.filter(day=>day.events===0).map(day=>day.date).sort();
+    expect(available.length).toBeGreaterThanOrEqual(3);
+    const [dayA,empty,dayB]=available.slice(0,3);
+    const event=async(title:string,date:string,time:string,classId:string,published=true)=>{
       const created=(await fixtureApi(school,"/events",{token:admin,persona:"admin",method:"POST",key:randomUUID(),body:{audience:{kind:"class",classId},sourceLocale:"de",copy:{de:{title,body:"Treffpunkt: Schulhof. Vollständiger Veranstaltungstext."}},timing:{start:{date,time},end:null,allDay:false}},status:[200,201]})).payload.data;
-      await fixtureApi(school,`/events/${created.id}`,{token:admin,persona:"admin",method:"PATCH",key:randomUUID(),body:{action:"publish",revision:created.revision}});
+      if(published)await fixtureApi(school,`/events/${created.id}`,{token:admin,persona:"admin",method:"PATCH",key:randomUUID(),body:{action:"publish",revision:created.revision}});
       return created.id as string;
     };
     const second=await event("QA Später",dayB,"10:00",apple.id);
     const first=await event("QA Früher",dayA,"09:00",apple.id);
     const foreign=await event("QA Fremde Klasse",dayA,"11:00",berry.id);
+    const draft=await event("QA Unveröffentlicht",dayA,"12:00",apple.id,false);
+    const after=await readMonth();
+    const expected=[...baseline.items.map(item=>item.id),first,second].sort();
+    expect(after.items.map(item=>item.id).sort()).toEqual(expected);
+    expect(new Set(expected).size).toBe(expected.length);
+    for(const id of [foreign,draft]){
+      expect(expected).not.toContain(id);
+      await fixtureApi(school,`/events/${id}`,{token:guardian,persona:"guardian",status:404});
+    }
+    for(const day of baseline.days){
+      const updated=after.days.find(item=>item.date===day.date);
+      expect(updated?.events).toBe(day.events+Number(day.date===dayA||day.date===dayB));
+    }
+    // Chronological date/time, independent of insertion ordering; tied times
+    // do not impose an undocumented secondary order on unrelated existing events.
+    const timeKey=new Map(after.items.map(item=>[item.id,
+      (item.timing.start.date<month+"-01"?month+"-01":item.timing.start.date)+"T"+(item.timing.start.time??"00:00")]));
+    const rowIds=async()=>await page.locator("a.calendar-agenda-row").evaluateAll(links=>links.map(link=>new URL((link as HTMLAnchorElement).href).searchParams.get("item")??""));
+    const expectMonth=async()=>{
+      await expect(page.locator("a.calendar-agenda-row")).toHaveCount(expected.length);
+      const actual=await rowIds();
+      expect([...actual].sort()).toEqual(expected);
+      expect(actual.indexOf(first)).toBeLessThan(actual.indexOf(second));
+      const times=actual.map(id=>timeKey.get(id)!);
+      expect(times).toEqual([...times].sort());
+      await expect(page.locator("#event-agenda-"+first)).toContainText("QA Früher");
+      await expect(page.locator("#event-agenda-"+second)).toContainText("QA Später");
+    };
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/de/school/calendar");
     const grid=page.locator(".school-month-grid"),rows=page.locator("a.calendar-agenda-row");
     await expect(grid).toHaveAttribute("data-calendar-ready","true");
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText("QA Früher");
-    await expect(rows.last()).toContainText("QA Später");
+    await expect(grid).toHaveAttribute("data-month",month);
+    await expectMonth();
     await expect(grid.locator(`[data-day-cell="${dayA}"] .school-month-dot`)).toHaveCount(1);
     await expect(grid.locator(`[data-day-cell="${empty}"] .school-month-dot`)).toHaveCount(0);
     await expect(page.getByLabel("Tag auswählen",{exact:true})).toBeHidden();
@@ -846,24 +900,28 @@ test("guardian calendar defaults to chronological month events and selects exact
     await expect(page.getByRole("button",{name:"Neue Veranstaltung",exact:true})).toHaveCount(0);
     await grid.locator(`[data-day-cell="${dayA}"]`).click();
     await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toContainText("QA Früher");
-    await rows.first().click();
+    expect(await rowIds()).toEqual([first]);
+    await expect(page.locator("#event-agenda-"+first)).toContainText("QA Früher");
+    await page.locator("#event-agenda-"+first).click();
     await expect(page.getByRole("heading",{name:"QA Früher",exact:true})).toBeVisible();
     await expect(page.getByText("Treffpunkt: Schulhof. Vollständiger Veranstaltungstext.",{exact:true})).toBeVisible();
     await expect(page.locator(".comms-event-detail")).not.toContainText("Europe/Berlin");
     await expect(page.locator(".comms-event-detail")).not.toContainText("Veröffentlicht");
     await page.getByRole("link",{name:"Zurück zum Kalender",exact:true}).click();
     await expect(rows).toHaveCount(1);
+    expect(await rowIds()).toEqual([first]);
     expect(new URL(page.url()).searchParams.get("day")).toBe(dayA);
     await grid.locator(`[data-day-cell="${empty}"]`).click();
     await expect(page.getByText("An diesem Tag gibt es keine Veranstaltungen.",{exact:true})).toBeVisible();
     await expect(rows).toHaveCount(0);
     await page.getByRole("button",{name:"Alle Veranstaltungen des Monats",exact:true}).click();
-    await expect(rows).toHaveCount(2);
-    await page.goto(`/de/school/calendar?item=${foreign}&month=${month}`);
-    await expect(page.locator("[data-async-state=forbidden]")).toBeVisible();
-    await expect(page.getByText("QA Fremde Klasse",{exact:true})).toHaveCount(0);
-    await expect(page.locator("[data-event-detail-ready=true]")).toHaveCount(0);
+    await expectMonth();
+    for(const [id,title] of [[foreign,"QA Fremde Klasse"],[draft,"QA Unveröffentlicht"]]){
+      await page.goto(`/de/school/calendar?item=${id}&month=${month}`);
+      await expect(page.locator("[data-async-state=forbidden]")).toBeVisible();
+      await expect(page.getByText(title,{exact:true})).toHaveCount(0);
+      await expect(page.locator("[data-event-detail-ready=true]")).toHaveCount(0);
+    }
     await page.goto(`/de/school/calendar?item=${second}&month=${month}`);
     await expect(page.getByRole("heading",{name:"QA Später",exact:true})).toBeVisible();
     expect(first).not.toBe(second);

@@ -119,9 +119,15 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       // Warm only the dev compiler, not the browser; production keeps cold entry.
       // The actual authenticated Back tap and destination assertions stay intact.
       if(!performanceProduction){
-        const api=detail==="attendance"?`/api/v1/children/${id}/attendance?limit=30&period=current_month`:`/api/v1/children/${id}/attendance/excuses`;
-        for(const path of [`/de/school/children/${id}/${detail}`,api]){
-          const warm=await context.request.get(localOrigin+path,{maxRedirects:0});
+        // The current lesson gate reads first, even when it subsequently falls
+        // back to a legacy day history. A cold lesson API compile caused a dev
+        // full reload of the original document during the actual Back tap.
+        const apiBase=`/api/v1/children/${id}/attendance`;
+        const reads=detail==="attendance"
+          ? [`${apiBase}/lessons?limit=30&period=current_month`,`${apiBase}?limit=30&period=current_month`]
+          : [`${apiBase}/lesson-excuses`,`${apiBase}/excuses`];
+        for(const path of [`/de/school/children/${id}/${detail}`,...reads]){
+          const warm=await context.request.get(localOrigin+path,{maxRedirects:0,headers:{"X-School-Persona":"guardian"}});
           expect(warm.status()).toBe(200);
           await warm.dispose();
         }
@@ -131,6 +137,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
         await direct.goto(`/de/school/children/${id}/${detail}`);
         const directBack=direct.locator(".school-header-context").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true});
         await expect(directBack).toBeVisible();
+        await expect(directBack).toHaveAttribute("href",`/de/school/children?child=${id}`);
         await directBack.click();
         await expect(direct).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id,{timeout:20_000});
         await expect(direct.locator(".guardian-child-panel a")).toHaveCount(9,{timeout:20_000});

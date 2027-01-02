@@ -64,6 +64,14 @@ test("family-first dashboard opens one guardian-and-children form with optional 
 
 test("an Admin with legacy finance label has full operational parity but no Hauptadmin permission",async ({page,context})=>{
   const school = schoolFixtures();
+  const navigation:string[]=[];
+  if(!performanceProduction){
+    page.on("framenavigated",frame=>{if(frame===page.mainFrame())navigation.push("frame "+new URL(frame.url()).pathname);});
+    page.on("request",request=>{if(request.isNavigationRequest())navigation.push("document "+new URL(request.url()).pathname);});
+    page.on("websocket",socket=>{if(!socket.url().includes("hmr"))return;socket.on("framereceived",({payload})=>{
+      try{const message=JSON.parse(typeof payload==="string"?payload:payload.toString());const event=message.action??message.type;if(["building","built","sync","reloadPage","serverComponentChanges","serverOnlyChanges","clientChanges"].includes(event))navigation.push("HMR "+event);}catch{}
+    });});
+  }
   try {
     await school.seed();
     const token = await school.bearer("finance","admin");
@@ -75,15 +83,26 @@ test("an Admin with legacy finance label has full operational parity but no Haup
     expect(pupils.payload.data.length).toBeGreaterThan(0);
     await fixtureApi(school,"/school/students?limit=100",{token:teacher,persona:"teacher",status:403});
     await fixtureApi(school,"/finance/overview",{token:teacher,persona:"teacher",status:403});
+    const finance=(await fixtureApi(school,"/finance/overview",{token,persona:"admin"})).payload.data;
+    const financePath="/de/school/more/finance-reports?period="+finance.month;
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"}]);
+    // Cold webpack dev compilation can reload the preceding document in
+    // WebKit (the hosted witness returned to a fresh loading Finance screen).
+    // Precompile actual authorized targets before there is a live document;
+    // production keeps its real cold path. The browser below still clicks and
+    // verifies every canonical destination and signed monthly cohort.
+    if(!performanceProduction){
+      for(const path of ["/de/school/more","/de/school/home",financePath,"/de/school/more/assignments",`/api/v1/finance/reports/summary?period=${finance.month}`,"/api/v1/finance/automatic-billing"]){
+        const warmed=await context.request.get(localOrigin+path,{maxRedirects:0});
+        expect(warmed.status(),path).toBe(200);await warmed.dispose();
+      }
+    }
     await page.goto("/de/school/more");
     await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
     await expect(page.getByRole("navigation").getByRole("link",{name:"Schüler",exact:true})).toHaveAttribute("href","/de/school/students");
     await page.goto("/de/school/home");
     await expect(page.locator('a[data-admin-home-card=students]')).toBeVisible();
-    const finance=(await fixtureApi(school,"/finance/overview",{token,persona:"admin"})).payload.data;
     const financeCard=page.locator('a[data-admin-home-card=finance]');
-    const financePath="/de/school/more/finance-reports?period="+finance.month;
     await expect(financeCard).toHaveAttribute("href",financePath,{timeout:15_000});
     // WebKit can paint the destination while its previous navigation is still
     // committing. Wait for the exact authorized month route before another goto.
@@ -91,13 +110,26 @@ test("an Admin with legacy finance label has full operational parity but no Haup
     await expect(page.locator("[data-admin-finance-overview]")).toBeVisible();
     await expect(page.locator("[data-finance-cohort] [data-finance-metric]")).toHaveCount(3);
     await expect(page.locator('[data-finance-metric="billedMinor"]')).toHaveAttribute("href",`/de/school/more/invoices?view=all&period=${finance.month}`);
-    await page.getByRole("button",{name:"Weitere Optionen",exact:true}).click();
+    const [billing]=await Promise.all([
+      page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/automatic-billing"&&response.request().method()==="GET"),
+      page.getByRole("button",{name:"Weitere Optionen",exact:true}).click(),
+    ]);
+    expect(billing.status()).toBe(200);
     await expect(page.getByRole("link",{name:"Rechnung erstellen",exact:true})).toHaveAttribute("href",`/de/school/more/issue-invoices?period=${finance.month}`);
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/finance-reports"&&url.searchParams.get("period")===finance.month);
-    await page.goto("/de/school/more/assignments");
+    // Real same-tab navigation from Finance via its canonical owning Admin
+    // root, not a second raw goto racing a dev document reload.
+    const adminNav=page.getByRole("navigation",{name:"Hauptnavigation"}).getByRole("link",{name:"Admin",exact:true});
+    await expect(adminNav).toHaveAttribute("href","/de/school/more");
+    await Promise.all([page.waitForURL(url=>url.pathname==="/de/school/more",{waitUntil:"load"}),adminNav.click()]);
+    await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
+    const staff=page.getByRole("link",{name:"Lehrkräfte und Verwaltung",exact:true});
+    await expect(staff).toHaveAttribute("href","/de/school/more/assignments");
+    await Promise.all([page.waitForURL(url=>url.pathname==="/de/school/more/assignments",{waitUntil:"load"}),staff.click()]);
     await expect(page.getByRole("heading",{name:"Lehrkräfte und Verwaltung",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"Admin hinzufügen",exact:true})).toHaveCount(0);
   } finally {
+    if(!performanceProduction)console.log("Admin parity navigation lifecycle",navigation);
     await school.close();
   }
 });

@@ -74,7 +74,10 @@ class NativeTeacherAttendanceHistoryTest {
     private fun text(label:String)=hasText(label,substring=false)
     private fun shown(match:SemanticsMatcher)=exact(match).let{if(!it.isDisplayed())it.performScrollTo();it.assertIsDisplayed()}
     private fun touch(match:SemanticsMatcher){shown(match and hasClickAction()).assertIsEnabled().performTouchInput{click()}}
-    private fun tab(label:String)=text(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
+    // German Attendance is the compact bottom-tab label "Anwes." with
+    // cleared text semantics; SchoolNavigationBar exposes the full localized
+    // accessible name as the tab's content description.
+    private fun tab(label:String)=hasContentDescription(label,substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
     private fun screenshot(stage:String){
         compose.waitForIdle();instrumentation.waitForIdleSync()
         val pixels=captureStableAppOwnedRaster(instrumentation,context.packageName,stage);val resolver=context.contentResolver

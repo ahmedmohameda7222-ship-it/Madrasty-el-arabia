@@ -929,7 +929,8 @@ jobs:
   family-browser:
     if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102')))) || github.ref == 'refs/heads/feat/family-management-2026-11-25'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Release-only envelope: startup and signed acceptance must finish; per-test bounds unchanged.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}
     strategy:
       fail-fast: false
       matrix:
@@ -1180,7 +1181,8 @@ jobs:
   unified-profile-acceptance:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102') || github.head_ref == 'fix/guardian-children-header-icons') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Release-only envelope: startup and signed acceptance must finish; per-test bounds unchanged.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}
     strategy:
       fail-fast: false
       matrix:

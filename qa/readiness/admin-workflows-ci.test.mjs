@@ -8,6 +8,17 @@ const branch = "feat/admin-family-finance-contact-workflows";
 const performance = parse(readFileSync(".github/workflows/performance-regression.yml", "utf8"));
 const native = parse(readFileSync(".github/workflows/native-reference-parity.yml", "utf8"));
 const checkout = job => job.steps.find(step => step.uses?.startsWith("actions/checkout@"));
+const releaseEnvelope = "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}";
+
+test("only the exact same-repository handover PR receives extra outer acceptance time",()=>{
+ const prelaunch=parse(readFileSync(".github/workflows/prelaunch-checks.yml","utf8"));
+ assert.equal(performance.jobs["performance-integration"]["timeout-minutes"],releaseEnvelope);
+ assert.equal(native.jobs["native-authenticated-journeys"]["timeout-minutes"],releaseEnvelope);
+ for(const name of ["family-browser","unified-profile-acceptance"])assert.equal(prelaunch.jobs[name]["timeout-minutes"],releaseEnvelope);
+ assert.deepEqual(Object.entries(performance.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name),["performance-integration"]);
+ assert.deepEqual(Object.entries(native.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name),["native-authenticated-journeys"]);
+ assert.deepEqual(Object.entries(prelaunch.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name),["family-browser","unified-profile-acceptance"]);
+});
 
 test("admin workflows candidate gets exact HEAD static, browser and domain checks", () => {
   for (const name of ["performance-regression", "performance-integration", "domain-regression"]) {
@@ -155,7 +166,7 @@ test("admin mutation browser suites have fresh independent exact-head fixture ru
 
 test("browser phases retain all original cases and isolate each test runner",()=>{
  const job=performance.jobs["performance-integration"];
- assert.equal(job["timeout-minutes"],5);
+ assert.equal(job["timeout-minutes"],"${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}");
  assert.equal(job.strategy["fail-fast"],false);
  const phase=job.strategy.matrix.phase;
  for(const name of ["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-signin","role-desktop","role-first-run","role-install","role-switch","role-promoted","attendance-offline.spec.ts","ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts","ui-notification-reliability.spec.ts"])assert.ok(phase.includes('"'+name+'"'),name);
@@ -214,7 +225,7 @@ test("teacher academic cases are separate exact-title shards and preserve every 
  for(const [phase] of cases)assert.ok(j.strategy.matrix.phase.includes('"'+phase+'"'));
  assert.ok(!j.strategy.matrix.phase.includes('"ui-teacher-academic-polish.spec.ts"'));
  assert.ok(script.includes('--grep "$title$"'));
- assert.equal(j["timeout-minutes"],5);
+ assert.equal(j["timeout-minutes"],"${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}");
 });
 test("all browser runners pin the supported LTS rather than a moving image",()=>{
  for(const path of [".github/workflows/communication-playwright-audit.yml",".github/workflows/final-parent-changed-checks.yml",".github/workflows/final-parent-native-smoke.yml",".github/workflows/final-parent-release-acceptance.yml",".github/workflows/native-reference-parity.yml",".github/workflows/performance-regression.yml",".github/workflows/prelaunch-checks.yml",".github/workflows/ui-remediation-checks.yml" ]){

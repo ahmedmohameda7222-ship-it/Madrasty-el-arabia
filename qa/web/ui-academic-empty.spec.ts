@@ -94,10 +94,18 @@ test("Admin legacy teacher editors redirect to official class monitoring",async(
     await expect(page).toHaveURL(/\/de\/school\/more\/classes(?:\?.*)?$/,{timeout:20_000});
     await expect(page.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"Anwesenheit bestätigen"})).toHaveCount(0);
+    // These are independent deep-link compatibility entries, not a workflow
+    // of sequential navigation inside the same document. WebKit dev streamed
+    // redirects can still replace the old document after its first paint.
+    await page.close();
     for(const editor of ["academics","curriculum"]){
-      await page.goto(`/de/school/more/${editor}`);
-      await expect(page).toHaveURL(/\/de\/school\/more\/classes(?:\?.*)?$/,{timeout:20_000});
-      await expect(page.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
+      const entry=await context.newPage();
+      try{
+        await entry.goto(`/de/school/more/${editor}`);
+        await expect(entry).toHaveURL(/\/de\/school\/more\/classes(?:\?.*)?$/,{timeout:20_000});
+        await expect(entry.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
+        await expect(entry.getByRole("button",{name:"Anwesenheit bestätigen"})).toHaveCount(0);
+      }finally{await entry.close();}
     }
   }finally{await school.close();}
 });

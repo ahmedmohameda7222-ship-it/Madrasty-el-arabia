@@ -153,6 +153,7 @@ class AuthenticatedJourneyTest {
         val requests=java.util.IdentityHashMap<android.view.View,Long>()
         val fallbacks=java.util.Collections.newSetFromMap(java.util.IdentityHashMap<android.view.View,Boolean>())
         var ownerCount=0
+        var attachedOwnCount=0
         var visibleCount=0
         var hiddenSince:Long?=null
         var hiddenOwners=emptySet<android.view.View>()
@@ -161,12 +162,23 @@ class AuthenticatedJourneyTest {
                 var ready=false
                 instrumentation.runOnMainSync{
                     val ime=android.view.WindowInsets.Type.ime()
-                    val focused=android.view.inspector.WindowInspector.getGlobalWindowViews().filter{it.hasWindowFocus()}
-                    val owners=focused.filter{it.rootWindowInsets!=null}
-                    ready=owners.isNotEmpty()&&owners.none{it.rootWindowInsets?.isVisible(ime)==true}
-                    val visible=owners.filter{it.rootWindowInsets?.isVisible(ime)==true}
+                    val roots=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                    val own=roots.filter{it.isAttachedToWindow&&it.isShown&&it.windowToken!=null&&
+                        it.context.packageName==context.packageName&&it.rootWindowInsets!=null}
+                    val owners=own.filter{it.hasWindowFocus()}
+                    fun imeVisible(view:android.view.View)=view.rootWindowInsets?.let{it.isVisible(ime)||it.getInsets(ime).bottom>0}==true
+                    ready=owners.isNotEmpty()&&owners.none(::imeVisible)
+                    val visible=owners.filter(::imeVisible)
                     ownerCount=owners.size
-                    visibleCount=visible.size
+                    attachedOwnCount=own.size
+                    visibleCount=own.count(::imeVisible)
+                    // The IME can temporarily own focus itself: waiting only
+                    // for a focused app root prevented any dismiss request in
+                    // the observed owners=0 failure. Address a single exact,
+                    // visible attached app root in that case, never another
+                    // window. Still require real app focus and hidden insets
+                    // before proceeding; this is not an absence-as-success path.
+                    val requestOwners=if(owners.isEmpty()&&own.size==1)own else visible
                     val now=android.os.SystemClock.elapsedRealtime()
                     if(stableMillis>0){
                         val identity=if(ready)owners.toSet() else emptySet()
@@ -174,7 +186,7 @@ class AuthenticatedJourneyTest {
                         else if(hiddenSince==null||identity!=hiddenOwners){hiddenSince=now;hiddenOwners=identity}
                         ready=hiddenSince?.let{now-it>=stableMillis}==true
                     }
-                    for(owner in visible){
+                    for(owner in requestOwners){
                         val first=requests[owner]
                         if(first==null){
                             requests[owner]=now
@@ -191,7 +203,7 @@ class AuthenticatedJourneyTest {
                 ready
             }
         }catch(failure:ComposeTimeoutException){
-            val detail="Focused editor IME did not hide; owners=$ownerCount; visible=$visibleCount; fallbackTried=${fallbacks.isNotEmpty()}"
+            val detail="Focused editor IME did not hide; owners=$ownerCount; attachedOwn=$attachedOwnCount; visible=$visibleCount; fallbackTried=${fallbacks.isNotEmpty()}"
             android.util.Log.e("MadrastyNativeQA",detail)
             throw AssertionError(detail,failure)
         }
@@ -3406,6 +3418,14 @@ class AuthenticatedJourneyTest {
                             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
                         }
                     }catch(failure:Throwable){
+                        // No account field values in logs. Observe the actual
+                        // focus/viewport and whether the scoped token is awaiting restoration.
+                        val returning=hasClickAction() and hasText(emailLabel,substring=false)
+                        val pending=nav.value.profileSecurityReturn(requireNotNull(model.session).actor)?.action
+                        android.util.Log.e("MadrastyNativeQA","Profile credential return: pending="+pending+
+                            "; visible="+runCatching{compose.onNode(returning).isDisplayed()}.getOrDefault(false)+
+                            "; focused="+compose.onAllNodes(returning and isFocused()).fetchSemanticsNodes().size+
+                            "; enabled="+compose.onAllNodes(returning and isEnabled()).fetchSemanticsNodes().size)
                         runCatching{captureProfile(prefix+"-password-entry-failure",fullWindow=true)}
                         throw failure
                     }
@@ -4456,6 +4476,7 @@ class AuthenticatedJourneyTest {
         val history="/children/$child/attendance?from=$date&to=$date"
         val reason="Synthetische QA-Entschuldigung"
         val showHistory=mutableStateOf(false)
+        var receiptTarget:Pair<String,String>?=null
         instrumentation.runOnMainSync{
             val app=context.applicationContext as Application
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(app))[IdentityViewModel::class.java]
@@ -4524,7 +4545,7 @@ class AuthenticatedJourneyTest {
                             when(model.session?.actor?.persona){
                                 Persona.Teacher -> if(dirtyEditors)model.session?.let{SchoolWorkspace(model,it,editorNavigation)}
                                 else DailySheetScreen(model,initialClass=classroom,initialDate=date,openHistory={_,_->})
-                                Persona.Guardian -> if(showHistory.value) AttendanceHistoryScreen(model,child,null,null,{_,_->},{},{})
+                                Persona.Guardian -> if(showHistory.value) AttendanceHistoryScreen(model,child,null,null,{targetChild,targetDate->receiptTarget=targetChild to targetDate},{},{})
                                     else FamilyExcuseScreen(model,child,date,{})
                                 else -> Unit
                             }
@@ -4751,19 +4772,30 @@ class AuthenticatedJourneyTest {
             assertEquals(1,receipt.length())
             assertEquals("pending",receipt.getJSONObject(0).getString("state"))
             assertEquals(reason,receipt.getJSONObject(0).getString("reason"))
+            assertEquals(child,receipt.getJSONObject(0).getString("studentId"))
+            assertEquals(date,receipt.getJSONObject(0).getString("schoolDate"))
             val preliminary=read(history)
             assertEquals(0,preliminary.getJSONArray("entries").length())
             assertEquals(1,preliminary.getJSONArray("ownPreliminary").length())
+            val pendingRecord=preliminary.getJSONArray("ownPreliminary").getJSONObject(0)
+            assertEquals(date,pendingRecord.getString("schoolDate"))
+            assertEquals(receipt.getJSONObject(0).getString("id"),pendingRecord.getString("id"))
             instrumentation.runOnMainSync{showHistory.value=true}
             // The preliminary date is read-only. The receipt is a separate
             // existing action, unlike the clickable approved attendance rows.
             waitForText("Eingegangene Entschuldigungen vor Freigabe")
-            val pendingDate=compose.onNodeWithText(localizedDate,substring=false)
+            // The picker shows weekday + date; the compact history row shows
+            // only the same localized medium date, isolated for bidirectionality.
+            val preliminaryDate=de.madrasty.app.ui.isolate(de.madrasty.app.ui.formatSchoolDate(pendingRecord.getString("schoolDate"),german))
+            val pendingLabel=hasText(preliminaryDate,substring=false) and !hasClickAction()
+            compose.waitUntil(25_000){compose.onAllNodes(pendingLabel).fetchSemanticsNodes().size==1}
+            val pendingDate=compose.onNode(pendingLabel)
             if(!pendingDate.isDisplayed())pendingDate.performScrollTo()
             pendingDate.assertIsDisplayed()
             val receiptAction=compose.onNode(hasClickAction() and hasText("Entschuldigungsbeleg anzeigen",substring=false))
             if(!receiptAction.isDisplayed())receiptAction.performScrollTo()
-            receiptAction.assertIsDisplayed().assertIsEnabled()
+            receiptAction.assertIsDisplayed().assertIsEnabled().performClick()
+            compose.runOnIdle{assertEquals(child to date,receiptTarget)}
             compose.onNodeWithText(de.madrasty.app.ui.isolate(date),substring=false,useUnmergedTree=true).assertDoesNotExist()
             captureProfile("guardian-de-light-attendance-preliminary")
             runBlocking{denied(404){model.schoolRequest("/children/"+id("other")+"/attendance?from=$date&to=$date")}}
@@ -6858,7 +6890,12 @@ class AuthenticatedJourneyTest {
                             if(model.session?.actor?.persona==Persona.Admin){
                                 if(academicMonitor.value)SchoolWorkspace(model,checkNotNull(model.session),navigation)
                                 else if(direct.value)AttendanceHistoryScreen(model,null,classroom,row,{_,_->},{},{},initialDate=date)
-                                else SupervisorAttendanceScreen(model,initialClass=supervisorCaller.value,initialDate=date,close={supervisorCaller.value=null})
+                                // The direct scope's Back exits its actual caller. Recreate
+                                // this isolated browse route as SchoolWorkspace does when
+                                // leaving a scoped task; do not retain the old detail's remember state.
+                                else key(supervisorCaller.value){
+                                    SupervisorAttendanceScreen(model,initialClass=supervisorCaller.value,initialDate=date,close={supervisorCaller.value=null})
+                                }
                             }
                         }
                     }
@@ -7851,7 +7888,7 @@ class AuthenticatedJourneyTest {
             chooseRow(displayYear)
             followButton("Klasse auswählen")
             chooseRow(target.getString("code"))
-            followButton("Einsatz hinzufügen")
+            followButton("Lehrkraft zuordnen")
             // The exact newly created teacher is the preselected action label,
             // not a same-name or first-list-row fallback. Opening does not write.
             val preferred=hasText(staffName,substring=true) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
@@ -7863,6 +7900,31 @@ class AuthenticatedJourneyTest {
             // The unique signed account matched by ID/role/email is the selected radio, not just displayed text.
             androidx.test.espresso.Espresso.pressBack()
             compose.waitUntil(30_000){compose.onAllNodes(preferred).fetchSemanticsNodes().size==1}
+            // The exact approved assignment form has a separate required
+            // subject and defaults to the signed current eligible date bounds.
+            // Merely opening these controls must not assign or provision again.
+            val options=JSONObject(request("/school/publishing-options")).getJSONObject("data")
+            val expectedFrom=maxOf(options.getString("schoolDate"),activeYear.getString("startsOn"),created.getString("activeFrom"))
+            val expectedUntil=minOf(activeYear.getString("endsExclusive"),if(created.isNull("activeUntil"))activeYear.getString("endsExclusive") else created.getString("activeUntil"))
+            fun assertDateField(label:String,value:String){
+                val field=hasSetTextAction() and hasText(label,substring=false)
+                compose.waitUntil(30_000){compose.onAllNodes(field).fetchSemanticsNodes().size==1}
+                compose.onNode(field).performScrollTo().assertIsDisplayed().assertTextContains(value,substring=false)
+            }
+            assertDateField("Gültig ab (YYYY-MM-DD)",expectedFrom)
+            assertDateField("Gültig bis (ausschließlich, YYYY-MM-DD)",expectedUntil)
+            val subjects=array(request("/school/subjects"))
+            val subject=(0 until subjects.length()).map(subjects::getJSONObject).single{it.getString("code")=="FIQH"}
+            followButton("Fachunterricht")
+            val subjectRow=hasText(subject.getString("nameDe"),substring=true) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton)
+            compose.waitUntil(30_000){compose.onAllNodes(subjectRow).fetchSemanticsNodes().size==1}
+            val subjectOption=compose.onNode(subjectRow)
+            if(!subjectOption.isDisplayed())subjectOption.performScrollTo()
+            subjectOption.assertIsDisplayed().assertIsNotSelected()
+            androidx.test.espresso.Espresso.pressBack()
+            val requiredSave=hasClickAction() and hasText("Speichern",substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+            compose.waitUntil(30_000){compose.onAllNodes(requiredSave).fetchSemanticsNodes().size==1}
+            compose.onNode(requiredSave).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
             assertEquals(beforeFollow,array(request(assignmentPath)).toString())
             assertEquals(1,array(request("/school/staff?limit=20&query="+android.net.Uri.encode(staffName))).length())
             click("Zurück")

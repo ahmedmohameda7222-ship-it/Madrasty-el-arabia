@@ -185,7 +185,11 @@ internal fun TeacherProfilePreferences(model:IdentityViewModel,locale:String,onB
     val devicePending=deviceOperation?.value==true
     var deviceLayoutSettled by remember(actor,locale){mutableStateOf(false)}
     val registerDeviceOperation=remember(actor){ { operation:State<Boolean>? -> deviceOperation=operation } }
-    SideEffect{onBlocked(blocked||saving||devicePending||refreshing);onWorking(saving||devicePending);onLayoutSettled(deviceLayoutSettled&&!refreshing&&state !is AsyncState.InitialLoading&&state !is AsyncState.Refreshing)}
+    // These reads must occur during composition. Reading deviceLayoutSettled
+    // only inside SideEffect leaves the child callback's final state write
+    // unobserved, so Credential Back may never restore its scroll/focus.
+    val layoutSettled=deviceLayoutSettled&&!refreshing&&state !is AsyncState.InitialLoading&&state !is AsyncState.Refreshing
+    SideEffect{onBlocked(blocked||saving||devicePending||refreshing);onWorking(saving||devicePending);onLayoutSettled(layoutSettled)}
     fun refresh(){if(!refreshing&&!saving&&!devicePending){refreshing=true;model.refreshSessionOnResume();reload++}}
     LaunchedEffect(actor,reload,locale){
         try{

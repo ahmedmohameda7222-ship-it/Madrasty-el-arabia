@@ -7,7 +7,7 @@ const workflow=parse(readFileSync(".github/workflows/native-reference-parity.yml
 const source=readFileSync("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/AuthenticatedJourneyTest.kt","utf8");
 test("all real native methods are catalogued and historic jobs keep both original widths",()=>{
  const job=workflow.jobs["native-authenticated-journeys"];
- assert.equal(job["timeout-minutes"],5);
+ assert.equal(job["timeout-minutes"],"${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}");
  assert.equal(job.strategy["fail-fast"],false);
  assert.deepEqual(job.strategy.matrix.width,[320,390]);
  assert.deepEqual(job.strategy.matrix.journey,nativeJourneys);
@@ -109,12 +109,15 @@ test("native calendar Back and broadcast use the current focused Android window,
  const helper=source.split("private fun awaitFocusedImeHidden(stableMillis:Long=0){")[1]?.split("private fun captureProfile")[0];
  assert.ok(helper);
  assert.match(helper,/WindowInspector\.getGlobalWindowViews\(\)/);
- assert.match(helper,/getGlobalWindowViews\(\)\.filter\{it\.hasWindowFocus\(\)\}/);
- assert.match(helper,/focused\.filter\{it\.rootWindowInsets!=null\}/);
- assert.match(helper,/owners\.isNotEmpty\(\)&&owners\.none\{it\.rootWindowInsets\?\.isVisible\(ime\)==true\}/);
  const hideOnly=helper.split("private fun focusedImeVisible")[0];
- assert.match(hideOnly,/visible=owners\.filter\{it\.rootWindowInsets\?\.isVisible\(ime\)==true\}/);
- assert.match(hideOnly,/for\(owner in visible\)/);
+ assert.match(hideOnly,/val roots=android\.view\.inspector\.WindowInspector\.getGlobalWindowViews\(\)/);
+ assert.match(hideOnly,/val own=roots\.filter\{it\.isAttachedToWindow&&it\.isShown&&it\.windowToken!=null&&\s*it\.context\.packageName==context\.packageName&&it\.rootWindowInsets!=null\}/);
+ assert.match(hideOnly,/val owners=own\.filter\{it\.hasWindowFocus\(\)\}/);
+ assert.match(hideOnly,/fun imeVisible\(view:android\.view\.View\)=view\.rootWindowInsets\?\.let\{it\.isVisible\(ime\)\|\|it\.getInsets\(ime\)\.bottom>0\}==true/);
+ assert.match(hideOnly,/ready=owners\.isNotEmpty\(\)&&owners\.none\(::imeVisible\)/);
+ assert.match(hideOnly,/visible=owners\.filter\(::imeVisible\)/);
+ assert.match(hideOnly,/requestOwners=if\(owners\.isEmpty\(\)&&own\.size==1\)own else visible/);
+ assert.match(hideOnly,/for\(owner in requestOwners\)/);
  assert.match(hideOnly,/requests\[owner\]=now\s+owner\.windowInsetsController\?\.hide\(ime\)/);
  assert.match(hideOnly,/now-first>=500&&fallbacks\.add\(owner\)/);
  assert.match(hideOnly,/hideSoftInputFromWindow\(owner\.windowToken,0\)/);

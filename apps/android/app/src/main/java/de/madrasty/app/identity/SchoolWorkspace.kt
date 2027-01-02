@@ -526,7 +526,7 @@ internal class SchoolNavigation {
 
     // One-use actor-scoped presentation metadata, never a cached Profile record.
     private data class ProfileSecurityToken(val actor:SchoolPartition,val anchor:ProfileSecurityReturn,val returning:Boolean=false)
-    private var profileSecurityToken:ProfileSecurityToken?=null
+    private var profileSecurityToken by mutableStateOf<ProfileSecurityToken?>(null)
     fun openProfileSecurity(actor:SchoolPartition,anchor:ProfileSecurityReturn){
         if(page!=WorkspacePage.Profile)return
         open(WorkspacePage.Credential(anchor.action))

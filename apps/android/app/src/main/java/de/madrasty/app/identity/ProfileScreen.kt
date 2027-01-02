@@ -675,7 +675,12 @@ private fun ProfileRestoreFocus(requested:Boolean,onRestored:()->Unit,modifier:M
         if(requested&&windowFocused&&enabled){
             withFrameNanos{}
             if(reveal)placement.bringIntoView()
-            if(focus.requestFocus())onRestored()
+            if(focus.requestFocus()){
+                // Focus may alter the viewport; finish the one-use return
+                // only after the actual focused row has been revealed.
+                if(reveal){withFrameNanos{};placement.bringIntoView()}
+                onRestored()
+            }
         }
     }
 }

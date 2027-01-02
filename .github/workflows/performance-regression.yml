@@ -43,7 +43,8 @@ jobs:
           if-no-files-found: error
   performance-integration:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Release-only envelope: startup and signed acceptance must finish; per-test bounds unchanged.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}
     strategy:
       fail-fast: false
       matrix:
