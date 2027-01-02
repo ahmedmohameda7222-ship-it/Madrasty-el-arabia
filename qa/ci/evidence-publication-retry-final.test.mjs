@@ -25,7 +25,7 @@ test('each exact owner/method/profile has its own producer, locked Web lane and 
 test('Web scoped owner, genuine retry, scope readback and phase screenshot hashes are required',()=>{
   const source=sourceFor('classNews','web');
   const rasters=source.screenshots.map(({path},i)=>({path,sha256:String(i).repeat(64)}));
-  const exact={caseId:'UI-T05-04',fixture:'signed-isolated-publication-retry',adapter:'ios',role:'teacher-class',attempts:2,
+  const exact={caseId:'UI-T05-04',fixture:'signed-isolated-publication-retry',adapter:'ios',role:'admin-class',attempts:2,
     sameAttemptIdentity:true,firstRejectedBeforeProvider:true,savedDraftRetained:true,providerStatus:200,
     authoritativeBeforeDelivery:true,confirmedOnlyAfterDelivery:true,scopedRecipientChecksPassed:true,screenshots:rasters};
   exactPublicationWebWitness(source,exact,rasters);

@@ -75,7 +75,12 @@ class NativeOfflineExcuseOwnerTest {
     private fun touch(match:SemanticsMatcher){shown(match and hasClickAction()).assertIsEnabled().performTouchInput{click()}}
     private fun heading(name:String)=text(isolate(name)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
     private fun field()=shown(text("Grund der Abwesenheit") and hasSetTextAction()).assertIsEnabled()
-    private fun noteField()=shown(text("Zusätzliche Anmerkungen (optional)") and hasSetTextAction()).assertIsEnabled()
+    private fun noteField():SemanticsNodeInteraction{
+        val field=text("Zusätzliche Anmerkungen (optional)") and hasSetTextAction()
+        val details=button("Anmerkungen oder Anhang hinzufügen (optional)")
+        if(compose.onAllNodes(field).fetchSemanticsNodes().isEmpty()&&compose.onAllNodes(details).fetchSemanticsNodes().size==1)touch(details)
+        return shown(field).assertIsEnabled()
+    }
     private fun stableIme(){
         var hiddenAt:Long?=null
         compose.waitUntil(15_000){var ready=false;instrumentation.runOnMainSync{
@@ -126,7 +131,7 @@ class NativeOfflineExcuseOwnerTest {
             compose.waitUntil(45_000){!model.pending};assertNull(model.session);signIn("guardian-ar",Persona.Guardian);val guardian=requireNotNull(model.session).actor
             assertEquals(setOf(a,b),list("/me/children?limit=100").map{it.getString("id")}.toSet());assertEquals(0,receipts(a).size);assertEquals(0,receipts(b).size)
             childrenTab();enterExcuse(bName,aName);exactReason("");expectCached(b,"");shown(send).assertIsNotEnabled();touch(button("Zurück"));
-            enterExcuse(aName,bName);field().performTextReplacement(reason);noteField().performTextReplacement(note);exactReason(reason);exactNote(note);expectCached(a,reason,note);expectCached(b,"");shown(text(unsent));stableIme()
+            enterExcuse(aName,bName);field().performTextReplacement(reason);noteField().performTextReplacement(note);exactReason(reason);exactNote(note);expectCached(a,reason,note);expectCached(b,"");compose.onAllNodes(text(unsent)).assertCountEquals(0);stableIme()
             assertTrue(marker.createNewFile());phase="cold-restore-real-transport-outage"
             replaceModel();compose.waitUntil(45_000){model.session?.offlineOnly==true};assertEquals(guardian,model.session?.actor)
             shown(text("Entwürfe für Entschuldigungen"));compose.onAllNodes(hasTestTag("workspace-account-menu")).assertCountEquals(0)

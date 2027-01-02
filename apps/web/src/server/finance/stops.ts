@@ -9,7 +9,7 @@ import {withActor,type ActorContext,type Transaction} from "@/server/db/scoped";
 import {ApiError} from "@/server/http";
 
 const utc="YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"";
-const position=z.object({id:z.uuid(),createdAt:z.iso.datetime()});
+const position=z.object({id:z.uuid(),createdAt:z.iso.datetime(),scope:z.string().optional()});
 const effects=z.object({invoiceId:z.uuid(),effect:z.enum(["review","cancelled"]),reviewId:z.uuid().nullable()}).array();
 const fields=(tx:Transaction)=>tx`id,student_id as "studentId",student_name as "studentName",student_number as "studentNumber",
   requester_id as "requesterId",to_char(last_month,'YYYY-MM') as "lastAttendanceMonth",to_char(start_month,'YYYY-MM') as "startMonth",
@@ -27,11 +27,15 @@ export function mayManageStops(session:SchoolSession){
 }
 export function loadStopOptions(actor:ActorContext){
   return withActor(actor,async(tx)=>{
-    const [row]=await tx`select to_char(school_month,'YYYY-MM') as "schoolMonth",may_decide as "mayDecide"
-      from app.enrollment_stop_options()`;
+    const [row]=await tx`select to_char(o.school_month,'YYYY-MM') as "schoolMonth",o.may_decide as "mayDecide",
+      case when o.may_decide then (select count(distinct s.student_id)::integer
+        from app.enrollment_stop_rows(null,null,'approved') s
+        where s.start_month<=(o.school_month+interval '1 month')::date
+          and (s.end_month is null or s.end_month>(o.school_month+interval '1 month')::date)) else null end as "upcomingPauseCount"
+      from app.enrollment_stop_options() o`;
     if(!row)throw new ApiError("forbidden");
     if(!row.schoolMonth)throw new ApiError("unavailable");
-    return stopOptions.parse(row);
+    return stopOptions.parse(row.mayDecide?row:{schoolMonth:row.schoolMonth,mayDecide:false});
   });
 }
 async function readStop(tx:Transaction,id:string){
@@ -42,20 +46,24 @@ async function readStop(tx:Transaction,id:string){
 export const readEnrollmentStop=(actor:ActorContext,id:string)=>withActor(actor,(tx)=>readStop(tx,id));
 
 export function listEnrollmentStops(actor:ActorContext,input:z.infer<typeof stopQuery>){
+  const cursorScope=input.pauseMonth?JSON.stringify([input.studentId??null,input.status??null,input.pauseMonth]):undefined;
+  const period=input.pauseMonth?input.pauseMonth+"-01":null;
   let after:z.infer<typeof position>|null=null;
   if(input.cursor){
     try{after=position.parse(JSON.parse(Buffer.from(input.cursor,"base64url").toString("utf8")));}
     catch{throw new ApiError("validation",{cursor:"error.validation"});}
+    if(after.scope!==cursorScope)throw new ApiError("validation",{cursor:"error.validation"});
   }
   return withActor(actor,async(tx)=>{
     const [scope]=await tx<{allowed:boolean}[]>`select app.actor_persona()='guardian' or app.enrollment_stop_staff() as allowed`;
     if(!scope.allowed)throw new ApiError("forbidden");
     const rows=enrollmentStop.array().parse(await tx`select ${fields(tx)}
       from app.enrollment_stop_rows(null,${input.studentId??null}::uuid,${input.status??null}::text) s
-      where (${after?.id??null}::uuid is null or (s.created_at,s.id)<(${after?.createdAt??null}::timestamptz,${after?.id??null}::uuid))
+      where (${period}::date is null or (${period}::date>=s.start_month and (s.end_month is null or ${period}::date<s.end_month)))
+        and (${after?.id??null}::uuid is null or (s.created_at,s.id)<(${after?.createdAt??null}::timestamptz,${after?.id??null}::uuid))
       order by s.created_at desc,s.id desc limit ${input.limit+1}`);
     const items=rows.slice(0,input.limit),last=items.at(-1);
-    return {items,nextCursor:rows.length>input.limit&&last?Buffer.from(JSON.stringify(position.parse(last))).toString("base64url"):undefined};
+    return {items,nextCursor:rows.length>input.limit&&last?Buffer.from(JSON.stringify(position.parse({...last,scope:cursorScope}))).toString("base64url"):undefined};
   });
 }
 

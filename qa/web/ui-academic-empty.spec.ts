@@ -5,7 +5,7 @@ import { fixtureApi } from "../support/api";
 import { localOrigin, performanceProduction } from "../support/target";
 
 for (const scenario of [
-  { actor:"guardian-de", persona:"guardian", locale:"de", path:"homework", expected:"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen." },
+  { actor:"guardian-de", persona:"guardian", locale:"de", path:"homework", expected:"Keine offenen Hausaufgaben" },
   { actor:"guardian-ar", persona:"guardian", locale:"ar", path:"exams", expected:"لا توجد سجلات بعد" },
   { actor:"teacher-other", persona:"teacher", locale:"de", path:"evaluations", expected:"Für Sie sind derzeit keine Klassen zur Beurteilung verfügbar." },
 ] as const) {
@@ -42,8 +42,14 @@ for (const scenario of [
       const message=page.locator(".school-content [data-async-state='empty']").filter({hasText:scenario.expected}).first();
       await expect(message).toBeVisible({timeout:30_000});
       if(scenario.path==="exams"){
-        for(const label of ["الامتحانات القادمة","نتائج الامتحانات","بانتظار النتيجة"])await expect(page.getByRole("heading",{name:label,exact:true})).toBeVisible();
-        await expect(page.locator(".school-content [data-async-state='empty']").filter({hasText:scenario.expected})).toHaveCount(3);
+        await expect(page.getByRole("heading",{name:"الامتحانات القادمة",exact:true})).toBeVisible();
+        await expect(page.getByRole("heading",{name:"نتائج الامتحانات",exact:true})).toHaveCount(0);
+        await page.getByRole("button",{name:"النتائج",exact:true}).click();
+        await expect(page.getByRole("heading",{name:"نتائج الامتحانات",exact:true})).toBeVisible();
+        await expect(page.getByRole("heading",{name:"الامتحانات القادمة",exact:true})).toHaveCount(0);
+        await expect(page.locator(".reference-exam-section:visible [data-async-state='empty']").filter({hasText:scenario.expected})).toHaveCount(1);
+        await page.getByRole("button",{name:"القادمة",exact:true}).click();
+
       }
       await expect(message).toHaveAttribute("role","status");
       await expect(message.locator("a,button")).toHaveCount(0);
@@ -69,8 +75,8 @@ test("Admin old academic exam link redirects to safe class monitoring, not an ex
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/ar/school/more/exams");
-    await expect(page).toHaveURL(/\/ar\/school\/more\/oversight(?:\?.*)?$/,{timeout:20_000});
-    await expect(page.getByRole("heading",{name:"الفصول",exact:true})).toBeVisible();
+    await expect(page).toHaveURL(/\/ar\/school\/more\/classes(?:\?.*)?$/,{timeout:20_000});
+    await expect(page.getByRole("heading",{name:"الفصول وقيد الطلبة",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"إضافة امتحان"})).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("dir","rtl");
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
@@ -85,13 +91,21 @@ test("Admin legacy teacher editors redirect to official class monitoring",async(
     const token=await school.bearer("admin","admin");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.goto("/de/school/more/attendance");
-    await expect(page).toHaveURL(/\/de\/school\/more\/oversight(?:\?.*)?$/,{timeout:20_000});
-    await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
+    await expect(page).toHaveURL(/\/de\/school\/more\/classes(?:\?.*)?$/,{timeout:20_000});
+    await expect(page.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"Anwesenheit bestätigen"})).toHaveCount(0);
+    // These are independent deep-link compatibility entries, not a workflow
+    // of sequential navigation inside the same document. WebKit dev streamed
+    // redirects can still replace the old document after its first paint.
+    await page.close();
     for(const editor of ["academics","curriculum"]){
-      await page.goto(`/de/school/more/${editor}`);
-      await expect(page).toHaveURL(/\/de\/school\/more\/oversight(?:\?.*)?$/,{timeout:20_000});
-      await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
+      const entry=await context.newPage();
+      try{
+        await entry.goto(`/de/school/more/${editor}`);
+        await expect(entry).toHaveURL(/\/de\/school\/more\/classes(?:\?.*)?$/,{timeout:20_000});
+        await expect(entry.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
+        await expect(entry.getByRole("button",{name:"Anwesenheit bestätigen"})).toHaveCount(0);
+      }finally{await entry.close();}
     }
   }finally{await school.close();}
 });
@@ -123,7 +137,7 @@ test("Teacher legacy attendance review opens the authorized primary workspace an
     const more=await context.newPage();
     try{
       await more.goto("/de/school/more");
-      const learning=more.getByRole("region",{name:"Unterricht und Anwesenheit",exact:true});
+      const learning=more.getByRole("region",{name:"Klasse und Berichte",exact:true});
       await expect(learning).toBeVisible();
       const review=learning.getByRole("link",{name:"Anwesenheit prüfen",exact:true});
       await expect(review).toHaveAttribute("href","/de/school/attendance");

@@ -106,7 +106,7 @@ test("revoking a family link immediately removes both the existing session's lis
     const afterProfile=(await fixtureApi(school,"/account/profile",{token:guardian})).payload.data;
     assert.deepEqual(afterProfile.children,[]);
     await fixtureApi(school,"/account/profile",{token:guardian,persona:"guardian",method:"PATCH",key:school.run+".revoked-profile-write",
-      body:{kind:"child",id:beforeChild.id,revision:beforeChild.revision,displayName:beforeChild.displayName,birthDate:beforeChild.birthDate},status:404});
+      body:{kind:"child",id:beforeChild.id,revision:beforeChild.revision,displayName:beforeChild.displayName,birthDate:beforeChild.birthDate},status:403});
     const other = await school.bearer("guardian-de", "guardian");
     await fixtureApi(school, detail, { token: other });
   } finally {

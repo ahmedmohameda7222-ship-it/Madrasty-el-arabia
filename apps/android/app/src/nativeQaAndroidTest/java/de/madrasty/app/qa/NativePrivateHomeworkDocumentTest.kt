@@ -170,6 +170,7 @@ class NativePrivateHomeworkDocumentTest {
             tap(button("Hausaufgabe anlegen"))
             shown(field("Titel der Hausaufgabe")).performTextReplacement(title)
             shown(field("Aufgabenstellung")).performTextReplacement(body)
+            tap(hasClickAction() and hasText("Ausgabe planen",substring=true))
             selectDate("Aufgegeben am");selectDate("Fällig am")
             tap(button("Datei auswählen"))
             // Actual system file picker; synthetic fixture is in Downloads, not a mocked result.

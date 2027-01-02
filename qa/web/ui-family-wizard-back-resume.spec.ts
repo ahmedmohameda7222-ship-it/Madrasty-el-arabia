@@ -84,9 +84,9 @@ test("UI-T06-06 actual Family wizard keeps an earlier edited pupil and resumes i
     await expect(wizard.getByRole("heading",{name:family,exact:true})).toBeVisible();
     await expect(review.getByText(updated,{exact:true})).toBeVisible();
     await expect(review.getByText(original,{exact:true})).toHaveCount(0);
-    await expect(review.getByText(guardian,{exact:true})).toBeVisible();
+    await expect(wizard.locator(".family-link-options").getByText(guardian,{exact:true})).toBeVisible();
     await expect(review).toContainText(apple.nameDe);
-    await expect(review).toContainText("Mutter · Bestätigter Zugang");
+    await expect(access).toHaveValue("approved");await expect(relation).toHaveValue("mother");
     await expect(wizard.locator(".family-wizard-actions button[type=submit]")).toBeDisabled();
     expect(writes).toEqual([]);
     await mkdir("qa-artifacts/ui-after",{recursive:true});

@@ -64,6 +64,8 @@ test("UI-T02-11 signed Calendar day Remove opener and Save keep independent effe
         const opener=page.locator("form").getByRole("button",{name:t.remove,exact:true});
         const save=page.locator("form").getByRole("button",{name:t.save,exact:true});
         await expect(opener).toBeVisible();
+        await expect(save).toBeDisabled();
+        await page.locator("#calendar-day-reason").fill(reason+" QA locally edited");
         await expect(save).toBeEnabled();
         const dialog=page.getByRole("dialog",{name:t.title,exact:true});
         const geometry=async()=>opener.evaluate((remove,name)=>{

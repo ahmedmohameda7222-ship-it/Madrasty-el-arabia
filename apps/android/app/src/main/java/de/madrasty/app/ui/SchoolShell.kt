@@ -176,6 +176,7 @@ fun SchoolShell(
                             // Use the owning screen's explicit interface locale for
                             // both the header label and the separate popup window.
                             val profileLabel = stringResource(R.string.profile_title)
+                            val profileDestinationLabel = stringResource(R.string.teacher_profile_title)
                             val settingsLabel = stringResource(R.string.app_settings)
                             val roleLabel = stringResource(R.string.nav_role_switch)
                             IconButton(onClick = { accountOpen = true }, modifier = Modifier.testTag("workspace-account-menu")) {
@@ -184,7 +185,7 @@ fun SchoolShell(
                             DropdownMenu(expanded = accountOpen, onDismissRequest = { accountOpen = false }) {
                                 DropdownMenuItem(
                                     modifier = Modifier.heightIn(min=48.dp).testTag("workspace-profile-open"),
-                                    text = { Text(profileLabel) },
+                                    text = { Text(profileDestinationLabel) },
                                     onClick = { accountOpen = false; profileAction() },
                                 )
                                 if (settingsAction != null) DropdownMenuItem(

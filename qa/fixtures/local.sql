@@ -758,3 +758,15 @@ end
 $$;
 revoke all on function qa.project_w06_exam_notice(text,uuid) from public,anon,authenticated,service_role,app_runtime,app_delivery_worker;
 grant execute on function qa.project_w06_exam_notice(text,uuid) to madrasty_qa_fixture;
+
+-- Fixture-only cutover, executed only in disposable isolated test databases.
+create or replace function qa.enable_lesson_attendance(run text, start_date date) returns boolean
+language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ if not exists(select 1 from qa.actor a where a.run_id=run and a.principal='admin') or start_date is null or app.school_today() is null or start_date>app.school_today() then raise exception 'Fixture cutover requires a seeded local run' using errcode='42501';end if;
+ perform app.lock_school_calendar();
+ update app.lesson_attendance_settings set cutover_date=start_date where singleton and (cutover_date is null or cutover_date=start_date);
+ return found;
+end $$;
+revoke all on function qa.enable_lesson_attendance(text,date) from public;
+grant execute on function qa.enable_lesson_attendance(text,date) to madrasty_qa_fixture;

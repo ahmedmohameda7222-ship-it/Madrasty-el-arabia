@@ -117,7 +117,7 @@ class NativeCommsOwnerTest {
             signIn("admin",Persona.Admin);val actor=requireNotNull(model.session).actor
             val title=binding.getString("title");val body=binding.getString("body");val count=binding.getInt("count");val classId=binding.getString("appleId")
             fun sent()=list("/broadcasts?limit=100").filter{it.getJSONObject("copy").getJSONObject("de").getString("title")==title}
-            assertEquals(0,sent().size);touch(tab("Kontakt"));touch(hasTestTag("contact-compose"));touch(hasTestTag("contact-compose-broadcast"));compose.waitUntil(25_000){nav.value.page is WorkspacePage.Broadcasts}
+            assertEquals(0,sent().size);touch(tab("Kontakt"));compose.onAllNodesWithTag("contact-compose-broadcast").assertCountEquals(0);compose.runOnIdle{nav.value.open(WorkspacePage.Broadcasts())};compose.waitUntil(25_000){nav.value.page is WorkspacePage.Broadcasts}
             touch(button("Sorgeberechtigte der Klasse"));touch(button(isolate(binding.getString("appleCode"))+" · "+isolate(binding.getString("appleName"))))
             fill(text("Titel"),title);fill(text("Text der Mitteilung"),body)
             touch(button("Vorschau erstellen"));shown(button("Veröffentlichung bestätigen"));val countText="Anzahl der Empfänger · "+isolate(count.toString())

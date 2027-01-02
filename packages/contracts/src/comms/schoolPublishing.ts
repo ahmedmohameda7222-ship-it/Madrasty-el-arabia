@@ -24,7 +24,11 @@ export const eventTiming=z.object({start:moment,end:moment.nullable(),allDay:z.b
 });
 const eventContent=content.extend({timing:eventTiming});
 export const newsDraft=content.refine(complete,{path:["copy"]});
+// A single publish command may update an exact existing publication (including
+// a privately staged attachment) or create a new article. Audience is explicit.
+export const directNewsPublishInput=z.object({content:newsDraft,target:z.object({id,revision:revisionSchema}).strict().optional()}).strict();
 export const eventDraft=eventContent.refine(complete,{path:["copy"]});
+export const eventPublishNow=z.object({content:eventDraft,target:z.object({id,revision:revisionSchema}).strict().optional()}).strict();
 const lifecycle=z.object({action:z.enum(["publish","withdraw"]),revision:revisionSchema});
 const revision={action:z.literal("save"),revision:revisionSchema};
 export const newsChange=z.discriminatedUnion("action",[content.extend(revision),lifecycle])

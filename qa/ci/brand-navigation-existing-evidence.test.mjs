@@ -10,7 +10,10 @@ assert.equal(manifest.display,'standalone');
 for(const icon of manifest.icons){const size=icon.sizes.split('x').map(Number);assert.deepEqual(pngSize('apps/web/public'+icon.src),size);}
 assert.deepEqual(pngSize('apps/web/public/school-180.png'),[180,180]);
 assert.deepEqual(pngSize('apps/android/app/src/main/res/drawable-nodpi/school_seal.png'),[192,192]);
-assert.match(read('apps/android/app/src/main/AndroidManifest.xml'),/android:icon="@drawable\/school_seal"/);
+assert.match(read('apps/android/app/src/main/AndroidManifest.xml'),/android:icon="@mipmap\/school_launcher"/);
+assert.deepEqual(bytes('apps/web/public/school-192.png'),bytes('apps/android/app/src/main/res/drawable-nodpi/school_seal.png'));
+assert.match(read('apps/android/app/src/main/res/mipmap-anydpi-v26/school_launcher.xml'),/<adaptive-icon[\s\S]*school_launcher_foreground/);
+assert.deepEqual(pngSize('apps/android/app/src/main/res/drawable-nodpi/school_launcher_foreground.png'),[432,432]);
 const roles=['admin','teacher','guardian'];const art=roles.map(role=>read(`apps/web/public/notebook-${role}.svg`));assert.equal(new Set(art).size,3);
 for(const role of roles)assert.deepEqual(pngSize(`apps/android/app/src/main/res/drawable-nodpi/notebook_${role}.png`),[360,420]);
 assert.match(read('apps/web/src/ui/RoleHero.tsx'),/notebook-\$\{persona\}\.svg.*alt=""/);

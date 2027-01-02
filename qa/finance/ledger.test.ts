@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { invoiceDetail, invoicePreview, invoiceBatch } from "../../packages/contracts/src/finance/invoices";
+import { invoiceDetail, invoicePreview, invoiceBatch, invoiceSummary } from "../../packages/contracts/src/finance/invoices";
 import { receiptMutation } from "../../packages/contracts/src/finance/receipts";
 import { enrollmentStop } from "../../packages/contracts/src/finance/stops";
 import { setUpCalendar } from "../fixtures/calendar";
@@ -118,7 +118,7 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
 
     const receipt = receiptMutation.parse(await send("/finance/receipts", "single-receipt", {
       externalReceiptRef: `${school.run}-BANK-01`, method: "bank", receivedDate: clock.day, currency: "EUR",
-      amountMinor: 3200, invoiceId: ahmed.id, verified: true,
+      amountMinor: 3200, allocations:[{invoiceId:ahmed.id,invoiceRevision:ahmed.revision,amountMinor:3200}], verified: true,
     }));
     assert.equal(receipt.remainderMinor, 0);
     const paid = invoiceDetail.parse((await fixtureApi(school, `/finance/invoices/${ahmed.id}`, { token: payer })).payload.data);
@@ -165,23 +165,40 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     assert.deepEqual(await financeNotices(payer,"invoice_issued",ahmed.id),invoiceNotices);
     assert.deepEqual(await financeNotices(payer,"payment_recorded",paid.receiptIds[0]),paymentNotices);
 
-    const payment = receiptMutation.parse(await send("/finance/receipts", "unmatched-receipt", {
-      externalReceiptRef: `${school.run}-BANK-02`, method: "bank", receivedDate: clock.day, currency: "EUR",
-      amountMinor: 4000, invoiceId: omar.id, verified: true,
+    const exactPartial={externalReceiptRef:`${school.run}-BANK-02`,method:"bank",receivedDate:clock.day,currency:"EUR",amountMinor:1600,verified:true,
+      allocations:[{invoiceId:omar.id,amountMinor:1600,invoiceRevision:sibling.revision}]};
+    for(const [suffix,body] of [["unallocated",{...exactPartial,allocations:undefined}],["overpaid",{...exactPartial,amountMinor:4000}]] as const){
+      await send("/finance/receipts",suffix,body,"POST",422);
+    }
+    const originalPayment = receiptMutation.parse(await send("/finance/receipts","exact-partial",exactPartial));
+    assert.equal(originalPayment.state,"allocated");
+    assert.equal(originalPayment.remainderMinor,0);
+    // A real authorized correction can make a previously posted receipt unmatched.
+    // This verifies the exceptional historical workflow, not ordinary posting.
+    const payment = receiptMutation.parse(await send(`/finance/receipts/${originalPayment.id}/reversals`,"historical-exception",{
+      revision:originalPayment.revision,kind:"unapply",allocationIds:originalPayment.items.map(x=>x.allocationId),reason:"Synthetic historical adjustment",
     }));
-    assert.equal(payment.state, "needs_matching");
-    assert.equal(payment.remainderMinor, 4000);
+    assert.equal(payment.state,"needs_matching");
+    assert.equal(payment.remainderMinor,1600);
+    const restoredSibling=invoiceDetail.parse((await fixtureApi(school,`/finance/invoices/${omar.id}`,{token:payer})).payload.data);
     const {today: queueDate} = (await fixtureApi(school, "/school/work-queues", {token:admin,persona:"admin"})).payload.data;
     const matching = await fixtureApi(school, `/school/work-queues/settlement_review?asOf=${queueDate}`, {token:admin,persona:"admin"});
     assert.ok(matching.payload.data.items.some((entry: {target:{receiptId?: string}})=>entry.target.receiptId===payment.id));
     const allocated = receiptMutation.parse(await send(`/finance/receipts/${payment.id}/allocations`, "manual-allocation", {
-      revision: payment.revision, lines: [{ invoiceId: omar.id, amountMinor: 1600, invoiceRevision: sibling.revision }],
+      revision: payment.revision, lines: [{ invoiceId: omar.id, amountMinor: 1600, invoiceRevision: restoredSibling.revision }],
     }));
-    assert.equal(allocated.remainderMinor, 2400);
+    assert.equal(allocated.remainderMinor, 0);
     const open=(await fixtureApi(school,`/finance/invoices?period=${clock.month}&state=open&limit=100`,{token:finance})).payload.data;
     assert.ok(open.some((row:{id:string;state:string})=>row.id===omar.id&&row.state==="partial"));
     assert.ok(!open.some((row:{id:string})=>row.id===ahmed.id));
     assert.ok(open.every((row:{state:string})=>row.state==="unpaid"||row.state==="partial"));
+    const appliedPath=`/finance/invoices?period=${clock.month}&state=applied&limit=100`;
+    const appliedRows=invoiceSummary.array().parse((await fixtureApi(school,appliedPath,{token:finance,persona:"admin"})).payload.data);
+    assert.ok(appliedRows.some(row=>row.id===omar.id&&row.state==="partial"&&row.allocatedMinor===1600));
+    assert.ok(appliedRows.some(row=>row.id===ahmed.id&&row.state==="paid"));
+    assert.ok(appliedRows.every(row=>row.period===clock.month&&row.allocatedMinor>0));
+    assert.deepEqual(invoiceSummary.array().parse((await fixtureApi(school,appliedPath,{token:admin,persona:"admin"})).payload.data),appliedRows);
+    await fixtureApi(school,appliedPath,{token:payer,persona:"guardian",status:403});
     const payerSearch=encodeURIComponent(sibling.payerName);
     const byPayer=(await fixtureApi(school,`/finance/invoices?period=${clock.month}&state=open&q=${payerSearch}&limit=100`,{token:finance})).payload.data;
     assert.ok(byPayer.some((row:{id:string})=>row.id===omar.id),"staff can find open invoices using the named payer");
@@ -198,7 +215,7 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
       kind: "unapply", revision: allocated.revision, allocationIds: [allocated.items[0].allocationId],
       reason: "Synthetic adjustment",
     }));
-    assert.equal(reversal.remainderMinor, 4000);
+    assert.equal(reversal.remainderMinor, 1600);
     const restored = invoiceDetail.parse((await fixtureApi(school, `/finance/invoices/${omar.id}`, { token: payer })).payload.data);
     assert.equal(restored.balanceMinor, 3200);
 
@@ -430,6 +447,20 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
       externalReceiptRef:school.run+"-REPLACEMENT-CASH",method:"cash",receivedDate:clock.day,currency:current.currency,
       amountMinor:current.totalMinor,verified:true,allocations:[{invoiceId:current.id,invoiceRevision:current.revision,amountMinor:current.totalMinor}]
     }));
+    const payerHistory=async(state:"history"|"open")=>{
+      const rows:ReturnType<typeof invoiceSummary.parse>[]=[];const seen=new Set<string>();let cursor:string|undefined;
+      do{const result=await fixtureApi(school,`/finance/invoices?limit=1&studentId=${current.studentId}&state=${state}${cursor?"&cursor="+encodeURIComponent(cursor):""}`,{token:payer});
+        rows.push(...invoiceSummary.array().parse(result.payload.data));cursor=result.payload.meta?.nextCursor;if(cursor){assert.ok(!seen.has(cursor));seen.add(cursor);}}
+      while(cursor);assert.equal(new Set(rows.map(row=>row.id)).size,rows.length);return rows;
+    };
+    const closedRows=await payerHistory("history"),openRows=await payerHistory("open");
+    assert.ok(closedRows.some(row=>row.id===old.id&&row.state==="cancelled"));
+    assert.ok(closedRows.some(row=>row.id===current.id&&row.state==="paid"));
+    assert.ok(closedRows.every(row=>row.studentId===current.studentId&&["paid","cancelled"].includes(row.state)));
+    assert.ok(openRows.every(row=>row.balanceMinor>0&&["unpaid","partial"].includes(row.state)));
+    assert.ok(!openRows.some(row=>row.id===old.id||row.id===current.id));
+    await fixtureApi(school,"/finance/invoices?state=history",{token:finance,status:403});
+    assert.ok(!invoiceSummary.array().parse((await fixtureApi(school,`/finance/invoices?state=history&studentId=${current.studentId}`,{token:nonpayer})).payload.data).some(row=>row.id===old.id||row.id===current.id));
     const cashBeforeRefund=(await fixtureApi(school,"/finance/cashbook",{token:finance})).payload.data;
     const refundPath=`/finance/receipts/${paidReplacement.id}/refunds`;
     const refundInput={revision:paidReplacement.revision,allocationId:paidReplacement.items[0].allocationId,amountMinor:100,
@@ -440,6 +471,8 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     const afterRefund=invoiceDetail.parse((await fixtureApi(school,`/finance/invoices/${current.id}`,{token:payer})).payload.data);
     assert.equal(afterRefund.balanceMinor,100);
     assert.equal(afterRefund.allocatedMinor,current.totalMinor-100);
+    assert.ok((await payerHistory("open")).some(row=>row.id===current.id&&row.state==="partial"&&row.balanceMinor===100));
+    assert.ok(!(await payerHistory("history")).some(row=>row.id===current.id));
     const cashAfterRefund=(await fixtureApi(school,"/finance/cashbook",{token:finance})).payload.data;
     assert.equal(cashAfterRefund.balanceMinor,cashBeforeRefund.balanceMinor-100);
     assert.ok(cashAfterRefund.entries.some((entry:{id:string;receiptId:string;signedMinor:number;kind:string})=>
@@ -451,6 +484,22 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     assert.ok(combinedLedger.some((entry:{id:string;channel:string})=>entry.id===refund.id&&entry.channel==="cash"));
     assert.ok(combinedLedger.some((entry:{channel:string;kind:string})=>entry.channel==="bank"&&entry.kind==="fee"));
     assert.ok(combinedLedger.some((entry:{channel:string;kind:string})=>entry.channel==="transfer"&&entry.kind==="bank_deposit"));
+    // Account views must include each transfer once and preserve the global
+    // cursor order (even when cash/bank and transfer rows interleave).
+    for (const account of ["cash","bank"] as const) {
+      const accountRows:string[]=[];
+      let accountCursor:string|undefined;
+      do {
+        const page=await fixtureApi(school,`/finance/ledger?month=${clock.month}&channel=${account}_account&limit=2${accountCursor?"&cursor="+encodeURIComponent(accountCursor):""}`,{token:finance});
+        for(const row of page.payload.data as {id:string;channel:string}[]){
+          assert.ok(row.channel===account||row.channel==="transfer");accountRows.push(row.id);
+        }
+        accountCursor=page.payload.meta?.nextCursor;
+      } while(accountCursor);
+      assert.deepEqual(accountRows,combinedLedger.filter((row:{channel:string})=>row.channel===account||row.channel==="transfer").map((row:{id:string})=>row.id));
+      assert.equal(new Set(accountRows).size,accountRows.length);
+      await fixtureApi(school,`/finance/ledger?month=${clock.month}&channel=${account}_account`,{token:payer,persona:"guardian",status:403});
+    }
     // Independent signed ledger oracle: walk every page, convert a transfer to
     // its bank-side direction once. No fabricated opening/closing bank balance.
     let cursor:string|undefined;
@@ -573,6 +622,12 @@ test("issued fees, payer privacy and checked receipts affect one child and prese
     assert.equal(issued.length,1,"concurrent custom reviews issue at most one monthly invoice");
     const customInvoiceId=issued[0];
     const invoicePath=`/finance/invoices/${customInvoiceId}`;
+    const familySearchPath=`/finance/invoices?period=${clock.month}&q=${encodeURIComponent("QA Custom Monthly "+school.run)}&limit=100`;
+    const byFamily=invoiceSummary.array().parse((await fixtureApi(school,familySearchPath,{token:finance,persona:"admin"})).payload.data);
+    assert.deepEqual(byFamily.map(row=>row.id),[customInvoiceId]);
+    assert.deepEqual(byFamily[0].familyNames,["QA Custom Monthly "+school.run]);
+    assert.deepEqual(invoiceSummary.array().parse((await fixtureApi(school,familySearchPath,{token:admin,persona:"admin"})).payload.data),byFamily);
+    assert.deepEqual((await fixtureApi(school,familySearchPath,{token:linkedNonpayer,persona:"guardian"})).payload.data,[]);
     const customInvoice=invoiceDetail.parse((await fixtureApi(school,invoicePath,{token:actualPayer,persona:"guardian"})).payload.data);
     assert.equal(customInvoice.totalMinor,4500);
     assert.equal(customInvoice.pricingSource,"custom_monthly");

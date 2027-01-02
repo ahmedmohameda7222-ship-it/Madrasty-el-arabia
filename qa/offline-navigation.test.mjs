@@ -113,10 +113,12 @@ test("online event retries attendance even without a selected draft",async()=>{
 });
 
 test("every authenticated standalone school shell receives the verified session expiry for draft binding",()=>{
-  for(const path of ["account/preferences/page.tsx","account/profile/page.tsx","directory/page.tsx","school/layout.tsx"]){
+  for(const path of ["account/profile/page.tsx","directory/page.tsx","school/layout.tsx"]){
     const page=readFileSync(new URL("../apps/web/src/app/[locale]/"+path,import.meta.url),"utf8");
     assert.match(page,/expiresAt\s*:\s*session\.expiresAt/,path);
   }
+  const alias=readFileSync(new URL("../apps/web/src/app/[locale]/account/preferences/page.tsx",import.meta.url),"utf8");
+  assert.match(alias,/webSchoolSession\(\)/);assert.match(alias,/if\(!session\)redirect[\s\S]*redirect\(`\/\$\{locale\}\/account\/profile\?returnTo=/);assert.doesNotMatch(alias,/<SchoolShell/);
   const shell=readFileSync(new URL("../apps/web/src/ui/Shell.tsx",import.meta.url),"utf8");
   assert.match(shell,/actor:\s*AccountPartition\s*&\s*\{\s*expiresAt:\s*string\s*\}/);
 });
@@ -140,7 +142,7 @@ test("session action controls cannot silently swallow a click before hydration",
  assert.match(source,/useEffect\(\(\)=>setHydrated\(true\),\[\]\)/);
  for(const allDevices of ["false","true"]){
    const trigger=source.split("\n").find(line=>line.includes(`allDevices:${allDevices}`));
-   assert.ok(trigger?.includes("disabled={!hydrated||pending}"));
+   assert.ok(trigger?.includes("disabled={!hydrated||pending||!controlsEnabled}"));
    assert.ok(trigger?.includes('setConfirmation({kind:"signout"'));
    assert.ok(!trigger?.includes("signOut("));
  }

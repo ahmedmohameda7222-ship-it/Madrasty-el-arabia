@@ -1,4 +1,5 @@
 import "server-only";
+import {assertLegacyAttendanceWrite} from "./lessons";
 import {
   approvedAttendanceEntry, attendanceCancellationSchema, attendanceCorrectionSchema, attendanceRevisionHistory, familyAttendanceHistory,
   schoolDateSchema, type AttendanceStatus,
@@ -89,7 +90,8 @@ export function attendanceRowHistory(actor:ActorContext,id:string){
     const [context]=await tx`
       select row.sheet_id as "sheetId",row.class_id as "classId",row.school_date::text as "schoolDate",row.row_payload as row,
         ctx.calendar_cancelled as "calendarCancelled",ctx.approval_revision as "approvalRevision",
-        ctx.can_correct as "canCorrect",ctx.can_cancel as "canCancel"
+        ctx.can_correct and not coalesce((select active from app.lesson_attendance_mode()),false) as "canCorrect",
+        ctx.can_cancel and not coalesce((select active from app.lesson_attendance_mode()),false) as "canCancel"
       from app.private_attendance_row(${id}) row join app.attendance_correction_context(${id}) ctx on ctx.sheet_id=row.sheet_id`;
     if(!context)throw new ApiError("not_found");
     const revisions=await tx`
@@ -117,6 +119,7 @@ async function correctionEvent(tx:Transaction,actorId:string,value:Changed){
 export function correctAttendance(actor:ActorContext,id:string,key:string|null,input:z.infer<typeof attendanceCorrectionInput>){
   return commitCommand(actor,"attendance.record.correct",key,hashCommand({id,...input}),{
     authorize:async(tx)=>{
+      await assertLegacyAttendanceWrite(tx);
       if(actor.persona!=="teacher")throw new ApiError("forbidden");
       const [row]=await tx<{allowed:boolean}[]>`
         select app.attendance_scope(sheet.class_id,sheet.school_date,'attendance.approve') as allowed
@@ -126,6 +129,7 @@ export function correctAttendance(actor:ActorContext,id:string,key:string|null,i
       if(!row?.allowed)throw new ApiError("forbidden");
     },
     mutate:async(tx)=>{
+      await tx`select app.lock_school_calendar()`;await assertLegacyAttendanceWrite(tx);
       const [value]=await tx<Omit<Changed,"rowId">[]>`
         select result,student_id as "studentId",class_id as "classId",school_date::text as "schoolDate",
           previous_status as "previousStatus",status,revision,previous_event_id as "previousEventId",calendar_cancelled as "calendarCancelled"

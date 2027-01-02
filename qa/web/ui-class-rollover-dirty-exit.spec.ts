@@ -72,6 +72,7 @@ test("UI-T04-04 class rollover mapping guards the local School Year Rollover tog
     const shell=page.locator(".school-shell");
     await expect(shell).toHaveAttribute("data-platform",adapter);
     const caller=page.url();
+    await page.locator("#classes-directory-options").click();
     const yearChoice=page.getByRole("combobox",{name:"Schuljahr",exact:true});
     const classChoice=page.getByRole("combobox",{name:"Klassen",exact:true});
     const toggle=page.getByRole("button",{name:"Schuljahreswechsel",exact:true});

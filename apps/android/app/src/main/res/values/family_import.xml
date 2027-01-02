@@ -43,6 +43,7 @@
     <string name="import_formula">استبدل المعادلة بقيمة نصية.</string>
     <string name="import_unknown_number">رقم الطالب غير موجود.</string>
     <string name="import_key_conflict">مفتاح المصدر مختلف.</string>
+    <string name="import_number_taken">رقم الطالب مستخدم بالفعل أو محجوز.</string>
     <string name="import_identity_diff">بيانات السجل مختلفة.</string>
     <string name="import_row_conflict">بيانات متعارضة بين الصفوف.</string>
     <string name="import_email_collision">البريد مرتبط بسجل آخر.</string>

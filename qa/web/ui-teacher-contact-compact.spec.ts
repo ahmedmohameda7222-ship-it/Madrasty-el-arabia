@@ -1,0 +1,62 @@
+import {randomUUID} from "node:crypto";
+import {expect,test} from "@playwright/test";
+import {directoryEntrySchema} from "../../packages/contracts/src/account";
+import {threadReceipt,threadDetail} from "../../packages/contracts/src/comms/threads";
+import {schoolFixtures} from "../fixtures/school";
+import {setUpCalendar} from "../fixtures/calendar";
+import {fixtureApi} from "../support/api";
+import {localOrigin,performanceProduction} from "../support/target";
+
+// Signed isolated-school fixture only. No API interception or live records.
+test("Teacher Kontakt is compact and provides the authorized direct message path",async({page,context},info)=>{
+  test.setTimeout(120_000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    await setUpCalendar(school,await school.bearer("admin","admin"));
+    const token=await school.bearer("teacher","teacher"),auth={token,persona:"teacher" as const};
+    const mine=directoryEntrySchema.array().parse((await fixtureApi(school,"/directory?view=mine&limit=100",auth)).payload.data);
+    const parent=mine.find(row=>row.role==="guardian"&&row.contexts.length>0&&row.target.kind==="person");
+    expect(parent,"assigned linked parent in signed directory").toBeTruthy();
+    expect(mine.every(row=>row.target.kind==="office"||row.role==="guardian"&&row.contexts.length>0||["admin","principal","deputy","office"].includes(row.role))).toBe(true);
+    const thread=threadReceipt.parse((await fixtureApi(school,"/threads",{...auth,method:"POST",key:randomUUID(),body:{target:parent!.target},status:[200,201]})).payload.data);
+    expect(thread.canReply).toBe(true);
+    const messageId=randomUUID(),preview="Teacher contact synthetic "+messageId.slice(0,8);
+    await fixtureApi(school,`/threads/${thread.threadId}/messages`,{...auth,method:"POST",key:messageId,body:{clientMessageId:messageId,body:preview},status:201});
+    const prefix=performanceProduction?"__Host-":"",cookie={url:localOrigin,secure:performanceProduction,sameSite:"Lax" as const};
+    await context.addCookies([{...cookie,name:prefix+"madrasty-session",value:token,httpOnly:true},{...cookie,name:prefix+"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-","")},{...cookie,name:"madrasty-ui-locale",value:"de"}]);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/de/school/messages");
+    const row=page.locator(`#inbox-thread-${thread.threadId}`),filter=page.getByRole("button",{name:"Unterhaltungen filtern",exact:true});
+    await expect(row).toContainText(preview,{timeout:30_000});
+    await expect(row.locator(".native-avatar,.comms-avatar")).toHaveCount(0);
+    await expect(page.locator(".inbox-filter-strip")).toHaveCount(0);
+    await expect(page.locator(".final-new-chat")).toHaveCount(1);
+    await page.screenshot({path:info.outputPath("teacher-inbox.png"),animations:"disabled"});
+    await filter.click();
+    const menu=page.getByRole("group",{name:"Unterhaltungen filtern",exact:true});
+    await expect(menu.locator("button[aria-pressed]")).toHaveCount(3);
+    await expect(menu.getByRole("button",{name:/^Archiviert/})).toBeVisible();
+    await page.screenshot({path:info.outputPath("teacher-inbox-options.png"),animations:"disabled"});
+    await menu.getByRole("button",{name:/^Archiviert/}).click();
+    await expect(row).toHaveCount(0);
+    await filter.click();await menu.getByRole("button",{name:"Alle",exact:true}).click();
+    await expect(row).toBeVisible();
+    await page.getByRole("link",{name:"Neue Nachricht",exact:true}).click();
+    const directory=page.locator(".comms-directory");
+    await expect(directory).toBeVisible();
+    await expect(directory.locator(".comms-segments,.native-avatar,.comms-avatar")).toHaveCount(0);
+    const parentRow=directory.locator(`[data-directory-id="${parent!.id}"]`);
+    const search=directory.locator('input[type="search"]');
+    await expect(search).toBeEnabled();await search.fill(parent!.displayName!);
+    await expect(parentRow).toBeVisible({timeout:25_000});
+    await page.screenshot({path:info.outputPath("teacher-authorized-directory.png"),animations:"disabled"});
+    await parentRow.click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("thread")===thread.threadId);
+    await expect(page.locator(".comms-thread-screen")).toBeVisible({timeout:25_000});
+    await expect(page.locator(".comms-thread-toolbar .native-avatar,.comms-thread-toolbar .comms-avatar")).toHaveCount(0);
+    await page.screenshot({path:info.outputPath("teacher-direct-thread.png"),animations:"disabled"});
+    const detail=threadDetail.parse((await fixtureApi(school,`/threads/${thread.threadId}`,auth)).payload.data);
+    expect(detail.canReply).toBe(true);expect(detail.latestPreview).toBe(preview);
+  }finally{await school.close();}
+});

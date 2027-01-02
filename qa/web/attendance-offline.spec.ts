@@ -4,7 +4,8 @@ import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock } from "../fixtures/clock";
 import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "../support/api";
-import { fixtureEmail, localOrigin } from "../support/target";
+import { fixtureEmail, localOrigin, performanceProduction } from "../support/target";
+import {isolateOfflineDevHotReload} from "../support/offline-hmr";
 
 // The first case exercises live-document offline edits and API reconciliation.
  // The following case independently requires the actual installed service
@@ -28,13 +29,14 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     expect([first?.studentId, second?.studentId]).toEqual([ids.ahmed, ids.omar]);
     expect(first.status).toBeNull();
     expect(second.status).toBeNull();
-    // The fixture intentionally tests offline edits in the *same document*.
-    // Next dev's compile-on-demand HMR socket may request a full reload exactly
-    // as connectivity is cut. Keep that dev-only transport out of this fixture;
-    // application navigation, API, IndexedDB and browser offline remain real.
-    await page.routeWebSocket(/\/_next\/webpack-hmr(?:\?|$)/, socket=>{socket.onMessage(()=>{});});
+    // Keep actual Next hydration/debug traffic and application transports.
+    // Only the dev hot-reload control is suspended while intentionally offline.
+    let intentionalOffline=false;
+    if(!performanceProduction)await isolateOfflineDevHotReload(page,()=>intentionalOffline);
     await page.route("**/*", (route) => new URL(route.request().url()).origin === localOrigin ? route.continue() : route.abort());
     await page.goto("/de/account/sign-in");
+    await expect(page.locator("form.auth-form")).toHaveAttribute("aria-busy","false",{timeout:15_000});
+    await expect(page.locator('input[name="password"]')).toBeEnabled();
     await page.locator('input[name="email"]').fill(fixtureEmail(school.run, "teacher"));
     await page.locator('input[name="password"]').fill(school.password);
     await page.locator("form button[type=submit],form button:not([type])").first().click();
@@ -45,6 +47,7 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
     const secondMark = page.getByRole("combobox", { name: second.displayName, exact: true });
     await expect(firstMark).toBeEnabled({timeout:15_000});
     await expect(secondMark).toBeEnabled();
+    intentionalOffline=true;
     await context.setOffline(true);
     await firstMark.selectOption("present");
     await secondMark.selectOption("present");
@@ -72,6 +75,7 @@ test("desktop web reconnects one safe attendance edit and surfaces the conflicti
       body: { schoolDate: date, reason: "Synthetic offline conflict" },
     });
     await context.setOffline(false);
+    intentionalOffline=false;
     await expect.poll(async () => {
       const latest = await fixtureApi(school, path, { token: teacher });
       return latest.payload.data.rows.find((row: { studentId: string }) => row.studentId === ids.omar).status;

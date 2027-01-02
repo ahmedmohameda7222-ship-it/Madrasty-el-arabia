@@ -47,7 +47,7 @@ test("Teacher's actual lesson summary retains verified parts when homework read 
     }
     await route.continue();
   });
-  await page.goto("/de/school/more/academics");
+  await page.goto("/de/school/more/academics?legacy=1");
   const selector=page.getByRole("combobox",{name:"Fach, Klasse und Schuljahr",exact:true});
   await expect(selector).toBeVisible({timeout:25_000});
   await selector.selectOption(id);

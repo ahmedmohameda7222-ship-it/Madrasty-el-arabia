@@ -5,36 +5,36 @@ import { test } from "node:test";
 const dir = new URL("../apps/web/src/features/finance/", import.meta.url);
 const source = (name) => readFileSync(new URL(name, dir), "utf8");
 test("finance screens use dedicated workspace instead of auth cards", () => {
-  for (const file of ["FinanceReports.tsx","InvoiceDetails.tsx","RecordPayment.tsx","IssueInvoices.tsx","ReceiptDetails.tsx","Reconciliation.tsx","FeeSettings.tsx","AutomaticBilling.tsx"]) {
+  for (const file of ["FinanceReports.tsx","InvoiceDetails.tsx","RecordPayment.tsx","IssueInvoices.tsx","ReceiptDetails.tsx","FeeSettings.tsx","AutomaticBilling.tsx"]) {
     assert.doesNotMatch(source(file), /className="auth-card auth-form"/, file);
     assert.match(source(file), /css\.workspace|css\.panel/, file);
   }
 });
-test("cash balance precedes overview metrics and advanced details are collapsed", () => {
+test("invoice cohort precedes distinct receipt-period amounts and advanced details remain collapsed", () => {
   const overview=source("FinanceOverview.tsx");
-  assert.ok(overview.indexOf("result={cash}") < overview.indexOf("result={result}"));
-  assert.match(overview, /className=\{css\.balance\}/);
+  assert.ok(overview.indexOf("result={cohort}") < overview.indexOf("className={css.overviewReceipts}"));
+  assert.match(overview, /data-finance-metric=\{card.field\}/);
   assert.match(source("Cashbook.tsx"), /<details className=\{css\.disclosure\}/);
   assert.match(source("FinanceReports.tsx"), /<details className=\{css\.disclosure\}/);
 });
 test("invoice and payment lists group rows with amount and accessible links", () => {
-  for(const file of ["InvoiceDetails.tsx","Reconciliation.tsx"]) assert.match(source(file), /className=\{css\.recordList\}/, file);
+  for(const file of ["InvoiceDetails.tsx"]) assert.match(source(file), /className=\{css\.recordList\}/, file);
 });
 
 test("Android finance lists use Material list items and advanced report filters are optional", () => {
   const android=new URL("../apps/android/app/src/main/java/de/madrasty/app/finance/", import.meta.url);
-  for(const file of ["InvoiceDetails.kt","Reconciliation.kt"]) assert.match(readFileSync(new URL(file,android),"utf8"), /FinanceRecordRow\(/);
+  for(const file of ["InvoiceDetails.kt"]) assert.match(readFileSync(new URL(file,android),"utf8"), /FinanceRecordRow\(/);
   const reports=readFileSync(new URL("FinanceReports.kt",android),"utf8");
   assert.match(reports,/showFilters by remember\(actor\) \{ mutableStateOf\(false\) \}/);
-  assert.match(reports,/onClick=\{draft=filters;showFilters=true\}/);
-  assert.match(reports,/if\(staff&&showFilters\)\{[\s\S]*?PolishModalSheet\([\s\S]*?ReportForm\(/);
+  assert.match(reports,/onClick=\{draft=filters;showFilters=true;reportOpen=true\}/);
+  assert.match(reports,/if\(staff&&optionsOpen&&showFilters\)\{[\s\S]*?PolishModalSheet\([\s\S]*?ReportForm\(/);
   const cashbook=readFileSync(new URL("FinanceExtras.kt",android),"utf8");
   assert.match(cashbook,/activeEditor by remember\(actor\)\{mutableStateOf<String\?>\(null\)\}/);
-  assert.match(cashbook,/if\(data.getBoolean\("canPost"\)&&editor==null\)SchoolButton/);
+  assert.match(cashbook,/if\(account=="cash"&&data.getBoolean\("canPost"\)&&editor==null\)SchoolButton/);
   assert.match(cashbook,/if\(editor!=null\)key\(editor\)\{[\s\S]*?NativeCashbookEditor\(/);
 });
 test("overview payment action is capability-gated", () => {
-  assert.match(source("FinanceOverview.tsx"), /canPost&&<Link[^>]*invoices/);
+  assert.match(source("FinanceOverview.tsx"), /canPost&&<Link[^>]*record-payment/);
 });
 
 test("monthly billing has one owner and one page heading", () => {
@@ -50,7 +50,7 @@ test("monthly billing has one owner and one page heading", () => {
   assert.equal((billing.match(/<h1\b/g)||[]).length,1);
 });
 test("guardian invoice search is not an administrative search", () => {
-  assert.match(source("InvoiceDetails.tsx"), /staff&&<form className=\{css\.search\}/);
+  assert.ok(source("InvoiceDetails.tsx").includes('staff&&<form className={`${css.search} ${css.adminInvoiceSearch}`}'));
   assert.match(source("FinanceReports.tsx"), /data\.scope==="payer"/);
 });
 test("invoice kind has a specific label and checkboxes use aligned controls", () => {
@@ -70,14 +70,14 @@ test("native family finance uses the payer summary rather than administrative re
 test("monthly billing configuration lives inside the fee tab, never over the payer editor",()=>{
   const route=readFileSync(new URL("../apps/web/src/app/[locale]/school/more/fee-settings/page.tsx",import.meta.url),"utf8");
   assert.doesNotMatch(route, /<AutomaticBilling\b/);
-  assert.match(source("FeeSettings.tsx"), /tab==="tariffs"\?<\>[\s\S]*?<AutomaticBilling\b/);
+  assert.match(source("FeeSettings.tsx"), /!payerTask\?<\>[\s\S]*?<AutomaticBilling\b/);
   const native=readFileSync(new URL("../apps/android/app/src/main/java/de/madrasty/app/finance/FeeSettings.kt",import.meta.url),"utf8");
-  assert.match(native,/if\(!payerTab\)\s*\{\s*if\(editor!=FeeEditorMode.Tariff\)AutomaticBillingPanel\(model,editing=editor==FeeEditorMode.Billing,/);
+  assert.match(native,/if\(!payerTask\)\s*\{[\s\S]*?if\(editor!=FeeEditorMode.Tariff\)AutomaticBillingPanel\(model,editing=editor==FeeEditorMode.Billing,/);
 });
 
 test("payer readiness on the overview is limited to authorized billing staff",()=>{
   const overview=source("FinanceOverview.tsx");
-  assert.match(overview,/canIssue\?"\/finance\/automatic-billing":null/);
+  assert.match(overview,/optionsOpen&&canIssue\?"\/finance\/automatic-billing":null/);
   assert.match(overview,/payerIssues\.length/);
   const route=readFileSync(new URL("../apps/web/src/app/[locale]/school/more/finance-reports/page.tsx",import.meta.url),"utf8");
   assert.match(route,/\[read,post,issue,bank\]=await mayUseMany\(session,\["finance.read","finance.post","finance.issue","bank.configure"\]\)/);
@@ -123,7 +123,9 @@ test("normal invoice payments use one submit and keep advanced allocation separa
   assert.doesNotMatch(simple,/type="checkbox"|setPreview|InvoicePicker/);
   assert.match(simple,/type="date"/);
   assert.match(simple,/role="alert"/);
-  assert.match(source("Reconciliation.tsx"), /record-payment\?advanced=1/);
+  assert.match(source("FinanceOverview.tsx"), /canPost&&<Link[^>]*record-payment\?advanced=1/);
+  assert.match(page,/const advancedHref=root\+"\/record-payment\?advanced=1&invoice="\+initial.id/);
+  assert.match(page,/validRows&&exactAllocation.*hasExactReceiptAllocations\(input.data\)/);
 });
 
 test("finance date controls are visible and never transparent required inputs",()=>{
@@ -133,7 +135,18 @@ test("finance date controls are visible and never transparent required inputs",(
 test("native invoice payments also use a single confirmation and revision-checked allocation",()=>{
   const native=readFileSync(new URL("../apps/android/app/src/main/java/de/madrasty/app/finance/RecordPayment.kt",import.meta.url),"utf8");
   const simple=native.slice(native.indexOf("private fun SimpleInvoicePayment("),native.indexOf("private fun PaymentForm("));
-  assert.match(simple,/Submit\(ready,R.string.receipt_confirm_payment/);
+  assert.match(simple,/val actionLabel=if\(freezeAttempt==null\)R.string.receipt_confirm_payment else R.string.receipt_retry_same_payment/);
+  assert.match(simple,/SchoolButton\(stringResource\(actionLabel\),enabled=ready,busy=posting,reserveBusy=true/);
+  assert.equal((simple.match(/SchoolButton\(stringResource\(actionLabel\)/g)??[]).length,1);
+  assert.match(simple,/val ready=!pending&&!posting&&paymentCurrent&&/);
+  assert.match(simple,/if\(posting\|\|!ready\)return@SchoolButton/);
+  assert.match(simple,/if\(!accountCurrent\(\)\|\|!activeRead\)\{reloadRequired=true;message=R.string.conflict;return@SchoolButton\}/);
+  assert.match(simple,/val claim=freezeAttempt\?:NativePaymentClaim/);
+  assert.match(simple,/posting=true;onPending\(true\);message=null/);
+  assert.match(simple,/val formScope=rememberCoroutineScope\(\)/);
+  assert.match(simple,/formScope.launch[\s\S]*if\(!accountCurrent\(\)\|\|!activeRead\)[\s\S]*val posted=model.postRecoverableReceipt\(attempt,claim.input,accountCurrent\)/);
+  assert.match(simple,/nativeSimplePostingMatches\(posted,claim\)[\s\S]*verifyRecorded\(NativePaymentProof\(posted,claim\)\)/);
+  assert.match(simple,/finally\{posting=false;onPending\(false\)\}/);
   assert.match(simple,/put\("invoiceRevision",initial.getInt\("revision"\)\)/);
   assert.match(simple,/put\("verified",true\)/);
   assert.doesNotMatch(simple,/receipt_confirmed_external|fee_preview|ReceiptInvoicePicker/);
@@ -155,7 +168,14 @@ test("V2 invoice issuing defaults to one pupil and uses an inline payer repair",
   const page=source("IssueInvoices.tsx");
   assert.match(page,/useState<"student"\|"class"\|"school">\("student"\)/);
   assert.match(page,/<InlinePayerEditor\b/);
-  assert.doesNotMatch(page,/href=\{\x60\$\{root\}\/fee-settings\?student=/);
+  // Ordinary issuance still repairs an eligible current payer inline. A historical
+  // amount with no valid recorded payer cannot silently change history and may
+  // link to the current payer settings for separate, non-retroactive correction.
+  const historical=page.slice(page.indexOf('{historicalCustom&&studentId&&!choosing'),page.indexOf('<label>{ar?"مصدر المبلغ / ملاحظة إثبات"'));
+  assert.match(historical,/href=\{\x60\$\{root\}\/fee-settings\?student=/);
+  assert.match(historical,/historicalPayer\?<\>/);
+  assert.doesNotMatch(page.replace(historical,""),/href=\{\x60\$\{root\}\/fee-settings\?student=/);
+  assert.match(page,/const missingPayer=!historical&&scope==="student"/);
   assert.match(page,/readyRows\.length/);
   assert.match(page,/command\("\/finance\/invoice-batches","POST"/);
 });

@@ -20,12 +20,20 @@ test("UI-T04-04 the actual unsigned news draft is preserved on Back cancel witho
     let writes=0;
     page.on("request",r=>{if(new URL(r.url()).pathname.startsWith("/api/v1/news")&&r.method()!=="GET")writes++;});
     const title="Synthetischer ungespeicherter QA-Entwurf";
-    await page.goto("/de/school/messages?section=feed");
+    const [publishingRead]=await Promise.all([
+      page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/publishing-options"&&r.request().method()==="GET",{timeout:30000}),
+      page.goto("/de/school/more/updates",{waitUntil:"domcontentloaded"}),
+    ]);
+    expect(publishingRead.ok(),"current publishing-options request must succeed").toBe(true);
+    expect((await publishingRead.json()).data.schoolWide).toBe(true);
+    await expect(page).toHaveURL(/\/de\/school\/more\/updates(?:\?|$)/,{timeout:30000});
     await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
-    await page.getByLabel("Veröffentlichen & verwalten").click();
-    await page.getByRole("link",{name:"Neue Neuigkeit"}).click();
+    const create=page.locator("#admin-news-create");
+    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates",{timeout:30000});
+    await create.click();
+    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/,{timeout:30000});
     const field=page.getByLabel("Titel",{exact:true});
-    await page.getByLabel("Zielgruppe").selectOption("school");
+    await page.getByRole("combobox",{name:"Zielgruppe",exact:true}).selectOption("school");
     await field.fill(title);
     await page.getByLabel("Text",{exact:true}).fill("Lokaler synthetischer Test ohne Veröffentlichung.");
     const back=page.getByRole("button",{name:"Zurück",exact:true});

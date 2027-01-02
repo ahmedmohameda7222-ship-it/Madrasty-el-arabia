@@ -69,12 +69,12 @@ test("W03 two-step simple and advanced family creation confirms real per-child r
     expect(await find(draft.family)).toMatchObject([{id:receipt.familyId,guardianCount:draft.adults.length,childCount:draft.children.length}]);expect(posts).toHaveLength(index+1);expect(intercepted).toHaveLength(index+1);
    }finally{release();}
    const response=await completed;expect(response.status()).toBe(201);const receipt=createdFamilySchema.parse((await response.json()).data);expect(receipt.familyId).toBeTruthy();expect(receipt).toEqual(createdFamilySchema.parse(gate.payload));active=undefined;
-   const result=wizard.getByRole("list",{name:"Registrierungsergebnis",exact:true});await expect(result.getByRole("listitem")).toHaveCount(draft.children.length);
+   await expect(page).toHaveURL(url=>url.searchParams.get("family")===receipt.familyId);const profile=page.locator(".family-group-profile");await expect(profile.locator("[data-family-created=true]")).toHaveText("Die Familie mit ihren Kindern wurde gespeichert.");const result=profile.locator(".family-member-list").first();await expect(result.getByRole("listitem")).toHaveCount(draft.children.length);
    const family=await detail(receipt.familyId!);expect(family.guardianCount).toBe(draft.adults.length);expect(family.childCount).toBe(draft.children.length);expect(family.guardians.map(g=>g.displayName)).toEqual(expect.arrayContaining(draft.adults));
    for(const [i,name] of draft.children.entries()){
     const child=receipt.children.find(c=>c.displayName===name)!;expect(child).toBeTruthy();const outcome=receipt.registrationResults?.find(r=>r.studentId===child.id);expect(outcome).toMatchObject({profile:"created",approvedLinks:draft.approved[i],pendingLinks:draft.pending[i],payer:"not_designated_in_registration",fees:"not_issued",invitation:"not_sent"});
     expect(outcome?.placement?.classId??null).toBe(draft.placed[i]?a.classId:null);
-    const row=result.getByRole("listitem").filter({hasText:name});await expect(row).toContainText(child.studentNumber);await expect(row).toContainText(`Bestätigte Verknüpfungen: ${draft.approved[i]} · Ausstehend: ${draft.pending[i]}`);await expect(row).toContainText(draft.placed[i]?a.className:"Keine neue Einschreibung bei dieser Registrierung");await expect(row).toContainText("Kein Zahler in dieser Registrierung festgelegt");await expect(row).toContainText("keine Einladung gesendet");
+    const row=result.getByRole("listitem").filter({hasText:name});await expect(row).toContainText(child.officialNumber??child.studentNumber);
     const links=family.links.filter(l=>l.studentId===child.id);expect(links.filter(l=>l.state==="approved")).toHaveLength(draft.approved[i]);expect(links.filter(l=>l.state==="pending")).toHaveLength(draft.pending[i]);
     for(const [j,adult] of draft.adults.entries()){const guardian=family.guardians.find(g=>g.displayName===adult)!;expect(guardian.linkedAccount).toBe(false);expect(links.find(l=>l.guardianId===guardian.id)).toMatchObject({state:j===1&&i===0?"pending":"approved",relationship:j===0?"mother":"father"});}
     const enrollments=(await fixtureApi(school,`/school/students/${child.id}/enrollments`,auth)).payload.data;expect(enrollments.map((e:{classId:string})=>e.classId)).toEqual(draft.placed[i]?[a.classId]:[]);
@@ -84,7 +84,7 @@ test("W03 two-step simple and advanced family creation confirms real per-child r
    for(const g of family.guardians)expect((await fixtureApi(school,`/school/guardians/${g.id}/invitations`,auth)).payload.data).toEqual([]);
    const teacher=await school.bearer("teacher","teacher"),foreign=await school.bearer("guardian-other","guardian");
    await fixtureApi(school,`/school/families/${family.id}`,{token:teacher,persona:"teacher",status:403});await fixtureApi(school,`/school/families/${family.id}`,{token:foreign,persona:"guardian",status:403});
-   await page.screenshot({path:info.outputPath(`w03-receipt-${index}.png`),fullPage:true});await wizard.getByRole("button",{name:"Familie öffnen",exact:true}).click();await expect(page).toHaveURL(url=>url.searchParams.get("family")===family.id);await page.reload();expect(await detail(family.id)).toEqual(family);expect(await find(draft.family)).toHaveLength(1);
+   await page.screenshot({path:info.outputPath(`w03-receipt-${index}.png`),fullPage:true});await expect(wizard).toHaveCount(0);await expect(page).toHaveURL(url=>url.searchParams.get("family")===family.id);await page.reload();expect(await detail(family.id)).toEqual(family);expect(await find(draft.family)).toHaveLength(1);
   }
   expect(posts).toHaveLength(2);expect(intercepted).toEqual(posts);expect(posts.every(Boolean)).toBe(true);expect(new Set(posts).size).toBe(2);expect(otherWrites).toEqual([]);
  }finally{await school.close()}

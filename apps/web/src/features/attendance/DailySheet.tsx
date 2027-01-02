@@ -27,6 +27,7 @@ import {readDailyAttendanceContext,writeDailyAttendanceContext,type DailyAttenda
 import {soleAttendanceClass} from "./sole-class";
 import {attendanceLiveLease} from "./live-lease";
 import styles from "./DailyRoster.module.css";
+import {LessonTeacherGate} from "./LessonAttendance";
 
 const words={
   ar:{title:"الحضور اليومي",date:"يوم الحضور",apply:"اعرض اليوم",select:"اختر الفصل",pending:"كشوف بانتظار الاعتماد",
@@ -38,7 +39,7 @@ const words={
     arrival:"حضور فعلي مؤكد",stale:"تغيّرت الحالة على الخادم.",outside:"الطالب خرج من كشف الفصل لليوم ده.",
     useServer:"استخدم الحالة المحفوظة",reapply:"احتفظ بتعديلي بالمراجعة الجديدة",tally:"كشف الحضور",refresh:"تحديث الكشف",
     rosterSearch:"ابحث بالاسم أو رقم الطالب",allRows:"الكل",absentRows:"غائب",noMatch:"لا توجد نتائج تطابق البحث.",shownRows:"الطلاب المعروضون",allRosterScope:"الحفظ والتسجيل الجماعي والاعتماد يشملون الكشف كله، وليس نتائج البحث فقط.",
-    conflicts:"بعض الحالات تحتاج مراجعة.",lockedCount:"صفوف مقفولة لم تتغيّر",more:"عرض المزيد",offline:"مسودات الحضور على الجهاز",
+    conflicts:"بعض الحالات تحتاج مراجعة.",lockedCount:"صفوف مقفولة لم تتغيّر",more:"عرض المزيد",
     pendingSend:"المسودة محفوظة على الجهاز وبانتظار المزامنة.",closedDraft:"الكشف مقفول. أي تعديلات غير مُرسلة لن تُحفظ لدى المدرسة."},
   de:{title:"Tägliche Anwesenheit",date:"Anwesenheitstag",apply:"Tag anzeigen",select:"Klasse auswählen",pending:"Listen zur Freigabe",
     noPending:"Für diesen Tag sind keine Freigaben offen.",open:"Anwesenheitsliste öffnen",draft:"Anwesenheitsentwurf",
@@ -49,7 +50,7 @@ const words={
     arrival:"Ankunft bestätigt",stale:"Der gespeicherte Status hat sich geändert.",outside:"Das Kind gehört für diesen Tag nicht mehr zur Liste.",
     useServer:"Gespeicherten Status übernehmen",reapply:"Eigene Auswahl mit der neuen Version übernehmen",tally:"Anwesenheitsliste",refresh:"Liste aktualisieren",
     rosterSearch:"Name oder Schülernummer suchen",allRows:"Alle",absentRows:"Abwesend",noMatch:"Keine passenden Schüler gefunden.",shownRows:"Angezeigte Schüler",allRosterScope:"Speichern, Sammelerfassung und Freigabe betreffen die gesamte Liste, nicht nur die Suchergebnisse.",
-    conflicts:"Einige Einträge müssen geprüft werden.",lockedCount:"Gesperrte Einträge blieben unverändert",more:"Weitere anzeigen",offline:"Anwesenheitsentwürfe auf dem Gerät",
+    conflicts:"Einige Einträge müssen geprüft werden.",lockedCount:"Gesperrte Einträge blieben unverändert",more:"Weitere anzeigen",
     pendingSend:"Der Entwurf wurde auf dem Gerät gespeichert und wartet auf Abgleich.",closedDraft:"Die Liste ist geschlossen. Ungesendete Änderungen werden nicht bei der Schule gespeichert."},
 } as const;
 
@@ -72,7 +73,9 @@ function validateDailyAttendanceSheet(value:AttendanceSheet,classId:string,day:s
   return value;
 }
 
-export function DailyAttendance({locale,initialClass,initialDate}:{
+export function DailyAttendance(props:{locale:Locale;initialClass?:string;initialDate?:string}){return <LessonTeacherGate locale={props.locale} legacy={<LegacyDailyAttendance {...props}/>}/>;}
+
+function LegacyDailyAttendance({locale,initialClass,initialDate}:{
   locale:Locale;initialClass?:string;initialDate?:string;
 }){
   const text=words[locale],common=dictionary(locale),{accountId,sessionId,persona}=useAccountScope();
@@ -185,9 +188,6 @@ export function DailyAttendance({locale,initialClass,initialDate}:{
     </NativeScopeSelect></label>:<AsyncSurface locale={locale} state={{kind:"empty"}}/>}</TimetableRead>;
   const historyHref=`/${locale}/school/more/attendance/history?historyCaller=attendance${authorizedRoster?`&class=${sheetClass}&returnDate=${sheetDay}`:""}`;
   const attendanceLinks=<>
-    <a id="daily-attendance-offline" className="plain-button" href="/offline/attendance.html" onClick={event=>{
-      if(editorStatus.pending||editorStatus.dirty){event.preventDefault();requestScopeChange(()=>window.location.assign("/offline/attendance.html"),event.currentTarget);}
-    }}>{text.offline}</a>
     <SchoolLink id="daily-attendance-history" className="plain-button" href={historyHref} onClick={event=>{
       if(editorStatus.pending||editorStatus.dirty){event.preventDefault();requestScopeChange(()=>router.push(historyHref),event.currentTarget);}
     }}>{locale==="ar"?"تاريخ الحضور":"Anwesenheitsverlauf"}</SchoolLink>

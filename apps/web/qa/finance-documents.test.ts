@@ -34,7 +34,8 @@ for(const locale of ["de","ar"] as const){
   test("receipt has an extractable number and language "+locale,async()=>{
     const source=(await receiptPdf(receipt,locale)).toString("latin1");
     assert.ok(source.includes("/Lang ("+locale+")"));
-    assert.ok(source.includes("/ActualText "+actualText((locale==="ar"?"الرقم":"Nummer")+": "+receipt.receiptNumber)));
+    assert.ok(source.includes("/ActualText "+actualText(locale==="ar"?"إثبات سداد":"Zahlungsbestätigung")));
+    assert.ok(source.includes("/ActualText "+actualText(receipt.receiptNumber)));
   });
 }
 

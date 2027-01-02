@@ -16,6 +16,7 @@ export const familyExcuseCommandReceipt = familyExcuseReceipt.omit({reason:true,
 export const familyExcuseDay = z.object({
   child:z.object({id:z.uuid(),displayName:z.string()}),
   schoolDate:schoolDateSchema,teachingDay:z.boolean(),receipts:familyExcuseReceipt.array(),
+  lessonDates:schoolDateSchema.array().max(733).optional(),
 });
 export const familyExcuseQuery = z.object({date:schoolDateSchema.optional()});
 export const attendanceRowDetail = z.object({

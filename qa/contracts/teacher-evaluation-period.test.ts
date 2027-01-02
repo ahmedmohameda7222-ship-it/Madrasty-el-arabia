@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {evaluationPeriodPublish,evaluationPeriodPupil,evaluationPeriodReceipt,evaluationPeriodRosterQuery,evaluationCorrect,evaluationPublication} from "../../packages/contracts/src/academics/evaluations";
+const offeringId=randomUUID(),studentId=randomUUID(),enrollmentId=randomUUID();
+const periodStart="2026-10-01",periodEnd="2026-12-01";
+const scores={participation:5,understanding:null,preparation:2,strengths:"",improvements:""};
+test("exact evaluation period roster carries real open/published identity and valid period",()=>{
+ const row={studentId,enrollmentId,studentName:"Synthetic student",studentNumber:"MA-001",officialNumber:null,evaluationId:null,revision:null,publishedId:null,canPublish:true,canCorrect:false};
+ assert(evaluationPeriodPupil.safeParse(row).success);
+ assert(!evaluationPeriodPupil.safeParse({...row,canCorrect:true}).success);
+ assert(!evaluationPeriodPupil.safeParse({...row,evaluationId:randomUUID()}).success);
+ const published={...row,evaluationId:randomUUID(),revision:2,publishedId:randomUUID(),canPublish:false,canCorrect:true};
+ assert(evaluationPeriodPupil.safeParse(published).success);
+ assert(!evaluationPeriodPupil.safeParse({...published,canPublish:true}).success);
+ assert(evaluationPeriodRosterQuery.safeParse({offeringId,periodStart,periodEnd,limit:"25"}).success);
+ assert(!evaluationPeriodRosterQuery.safeParse({offeringId,periodStart:periodEnd,periodEnd:periodStart}).success);
+});
+test("atomic publication accepts null as not assessed, never a zero or omitted score",()=>{
+ const request={offeringId,studentId,enrollmentId,periodStart,periodEnd,evaluationId:null,revision:null,...scores};
+ assert(evaluationPeriodPublish.safeParse(request).success);
+ assert(!evaluationPeriodPublish.safeParse({...request,participation:0}).success);
+ assert(!evaluationPeriodPublish.safeParse({...request,preparation:6}).success);
+ assert(!evaluationPeriodPublish.safeParse({...request,understanding:undefined}).success);
+ assert(!evaluationPeriodPublish.safeParse({...request,evaluationId:randomUUID()}).success);
+ assert(evaluationPeriodPublish.safeParse({...request,evaluationId:randomUUID(),revision:1}).success);
+ assert(evaluationPeriodReceipt.safeParse({evaluationId:randomUUID(),publicationId:randomUUID(),revision:1,publishedAt:"2026-12-01T10:00:00Z"}).success);
+ const correction={revision:2,changes:{title:"Synthetic",...scores},reason:"Synthetic correction"};
+ assert(evaluationCorrect.safeParse(correction).success);
+ assert(!evaluationCorrect.safeParse({...correction,reason:""}).success);
+ assert(evaluationPublication.safeParse({id:randomUUID(),revision:2,title:"Synthetic",...scores,publishedAt:"2026-12-01T10:00:00Z",actorName:null,reason:null}).success);
+});

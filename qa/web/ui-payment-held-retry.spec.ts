@@ -125,7 +125,7 @@ test(advanced
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/record-payment"&&url.searchParams.get("invoice")===invoiceId);
     if(advanced){
       await page.getByText("Weitere Optionen",{exact:true}).click();
-      await page.getByRole("link",{name:"Mehrere Rechnungen oder Überzahlung",exact:true}).click();
+      await page.getByRole("link",{name:"Mehrere Rechnungen bezahlen",exact:true}).click();
       await expect(page).toHaveURL(url=>url.searchParams.get("advanced")==="1"&&url.searchParams.get("invoice")===invoiceId);
     }
     const paymentUrl=page.url();

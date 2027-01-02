@@ -7,6 +7,7 @@ import { providerRequest } from "./provider-request";
 import { authProvider, providerFailure, verifiedClaims } from "./provider";
 import { providerSignOut } from "./session";
 import { withPasswordProof } from "./password-proof";
+import { rotateCredential } from "./credential-rotation";
 
 function schoolUrl(path: string) {
   if (!process.env.APP_ORIGIN) throw new ApiError("unavailable");
@@ -30,21 +31,28 @@ export async function completeRecovery(challenge: string, password: string) {
   const access = data.session.access_token;
   try {
     const claims = await verifiedClaims(access);
-    await withRuntime(async tx => {
-      const [state] = await tx<{ blocked: boolean }[]>`select app.staff_recovery_blocked(${claims.sub}::uuid, null) as blocked`;
-      if (state.blocked) throw new ApiError("unauthenticated");
-      await tx`select app.recover_account(${claims.sub})`;
+    let firstCutoff = true;
+    await rotateCredential({
+      // Preserve the staff-only recovery guard before changing any credential.
+      // Cover sessions born during the independent provider update, even if its
+      // response is lost. A failed global revoke is not a successful recovery.
+      cutoff: () => withRuntime(async tx => {
+        if (firstCutoff) {
+          const [state] = await tx<{ blocked: boolean }[]>`select app.staff_recovery_blocked(${claims.sub}::uuid, null) as blocked`;
+          if (state.blocked) throw new ApiError("unauthenticated");
+        }
+        await tx`select app.recover_account(${claims.sub})`;
+        firstCutoff = false;
+      }),
+      update: () => providerRequest("/user", access, { method: "PUT", body: JSON.stringify({ password }) }),
+      revoke: () => providerSignOut(access, true),
     });
-    await providerRequest("/user", access, { method: "PUT", body: JSON.stringify({ password }) });
   } catch (error) {
     // The provider may have issued a session before the school rejects recovery.
     // Revoke that temporary session on every failed completion.
     await providerSignOut(access, false).catch(() => undefined);
     throw error;
   }
-  await providerSignOut(access, true).catch(() => {
-    console.warn("Password recovery provider global logout pending reconciliation");
-  });
 }
 
 export async function requestEmailChange(

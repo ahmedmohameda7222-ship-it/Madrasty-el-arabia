@@ -1,9 +1,8 @@
 package de.madrasty.app.school
 
-import android.os.SystemClock
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,21 +19,13 @@ import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.formatSchoolDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import de.madrasty.app.ui.releaseSchoolDrag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import de.madrasty.app.ui.SkeletonShape
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,7 +39,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +60,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -166,9 +155,8 @@ internal fun TimetableScreen(
     model: IdentityViewModel, persona: Persona, initialChild: String?, close: () -> Unit, initialDate:String?=null,
     retainedWeek:CommittedTimetableWeek?=null, retainWeek:((CommittedTimetableWeek)->Unit)?=null,retainedPicker:TimetablePickerBrowse?=null,
     retainedTeacherDate:String?=null,retainTeacherDate:((String)->Unit)?=null,
-    retainedTeacherDay:String?=null,retainTeacherDay:((String?)->Unit)?=null,
     registerEditorExit:(TimetableTaskExit?)->Unit={},
-    openAttendance:((String,String)->Unit)?=null,
+    openLesson:((String,String)->Unit)?=null,initialAdminYear:String?=null,initialAdminClass:String?=null,
 ) {
     val language = LocalConfiguration.current.locales[0].language
     var refresh by remember { mutableStateOf(0) }
@@ -224,7 +212,7 @@ internal fun TimetableScreen(
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     fun navigateBack(){
-        if(editor)closeEditor() else if(persona==Persona.Admin&&classId.isNotEmpty())classId="" else close()
+        if(editor)closeEditor() else if(persona==Persona.Admin&&classId.isNotEmpty()&&initialAdminClass==null)classId="" else close()
     }
     BackHandler(onBack=::navigateBack)
     fun savedOccurrence(receiptId:String){
@@ -257,25 +245,19 @@ internal fun TimetableScreen(
             if(guardianRequestedChild==null)guardianRequestedChild=child
         }
     }
-    fun chooseGuardianChild(id:String){
-        if(guardianChildrenRead.current&&choices.orEmpty().any{it.id==id}&&id!=child){
-            guardianRequestedChild=id
-            retainWeek?.invoke(CommittedTimetableWeek(id,""))
-        }
-    }
-    var date by rememberSaveable(initialDate,child) {
+    // Week is calendar context, not child-owned data. Keep it across an
+    // authorized child switch; the data read remains actor/child/date scoped.
+    var date by rememberSaveable(initialDate,if(persona==Persona.Guardian)actor else child) {
         mutableStateOf(when(persona){
             Persona.Teacher->retainedTeacherDate?.takeIf{it.isEmpty()||timetableDate(it)}?:initialDate.orEmpty()
-            Persona.Guardian->retainedWeek?.takeIf{it.child==child}?.date
-                ?: initialDate.takeIf{selection.allowInitial&&child==initialChild}.orEmpty()
+            Persona.Guardian->retainedWeek?.date?.takeIf{it.isEmpty()||timetableDate(it)}
+                ?: initialDate?.takeIf(::timetableDate).orEmpty()
             else->initialDate.orEmpty()
         })
     }
-    var adminPickedDay by rememberSaveable(classId,date){mutableStateOf<String?>(null)}
-    val weekRailScroll=key(persona,classId,child,date){rememberScrollState()}
     val adminYears=timetablePickerRead(model,if(persona==Persona.Admin)"/school/years" else null,pickerGeneration,fetch=model::records)
     val offeredYears=(adminYears.value as? AsyncState.WithContent)?.content.orEmpty()
-    val first=offeredYears.find{it.getString("id")==picker.year}?:offeredYears.firstOrNull{it.getString("state")=="active"}
+    val first=if(persona==Persona.Admin&&initialAdminYear!=null)offeredYears.find{it.getString("id")==initialAdminYear}else offeredYears.find{it.getString("id")==picker.year}?:offeredYears.firstOrNull{it.getString("state")=="active"}
         ?:offeredYears.firstOrNull{it.getString("state")!="closed"}?:offeredYears.firstOrNull()
     val selectedYear=first?.getString("id").orEmpty()
     val adminClasses=timetablePickerRead(model,selectedYear.takeIf{persona==Persona.Admin&&it.isNotBlank()}?.let{
@@ -293,6 +275,10 @@ internal fun TimetableScreen(
         }else picker.ready=false
     }
     if(adminYears.value is AsyncState.Forbidden||adminClasses.value is AsyncState.Forbidden)LaunchedEffect(adminYears.value,adminClasses.value){picker.clear()}
+    LaunchedEffect(persona,initialAdminClass,initialAdminYear,adminClasses.current){
+        if(persona==Persona.Admin&&initialAdminClass!=null&&initialAdminYear==selectedYear&&adminClasses.current&&
+            (adminClasses.value as? AsyncState.Ready)?.content?.any{it.getString("id")==initialAdminClass&&it.getString("yearId")==initialAdminYear}==true){classId=initialAdminClass}
+    }
     val query = buildList {
         if(timetableDate(date))add("weekOf=${Uri.encode(date)}")
         if (persona == Persona.Admin && classId.isNotBlank()) add("classId=${Uri.encode(classId)}")
@@ -327,10 +313,23 @@ internal fun TimetableScreen(
     val currentTeacherWeek=persona!=Persona.Teacher||teacherWeekRead?.current==true
     val guardianControlsCurrent=persona!=Persona.Guardian||(guardianChildrenRead.current&&guardianWeekRead?.current==true)
     val weekControlsCurrent=currentAdminWeek&&currentTeacherWeek&&guardianControlsCurrent
-    val showDateRecovery=persona!=Persona.Guardian||guardianControlsCurrent
+    // A settled missing/failed week must not trap a confirmed child in that
+    // date. Permit another read only for a currently authorized child.
+    val guardianCanJump=guardianChildrenRead.current&&child!=null&&!guardianLinkMissing&&guardianWeekRead?.settled==true
+    val teacherCanJump=persona==Persona.Teacher&&teacherWeekRead?.settled==true
+    val showDateRecovery=if(persona==Persona.Guardian)guardianCanJump else if(persona==Persona.Teacher)teacherCanJump else true
     val confirmedAdminRoom=if(persona==Persona.Admin&&adminClasses.current)
         (adminClasses.value as? AsyncState.Ready)?.content?.find{it.getString("id")==classId} else null
     val monday=(week as? AsyncState.WithContent)?.content?.getString("weekOf")
+    fun chooseGuardianChild(id:String){
+        if(guardianChildrenRead.current&&choices.orEmpty().any{it.id==id}&&id!=child){
+            // Preserve the actual server-confirmed Monday even if this was
+            // the implicit current week and the school date changes.
+            date=monday?.takeIf(::timetableDate)?:date
+            guardianRequestedChild=id
+            retainWeek?.invoke(CommittedTimetableWeek(id,date))
+        }
+    }
     val showWeekControls=persona!=Persona.Admin||!editor
 
     var buildReceipt by remember(actor){mutableStateOf(false)}
@@ -343,11 +342,12 @@ internal fun TimetableScreen(
         }
     }
     fun openWeek(selected: String) {
-        if(!guardianControlsCurrent)return
-        val requested = selected.takeIf(::timetableDate).orEmpty()
+        if(persona==Persona.Guardian&&!guardianCanJump||persona==Persona.Teacher&&!teacherCanJump)return
+        val requested = selected.takeIf(::timetableDate)?.let{
+            LocalDate.parse(it).with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
+        }.orEmpty()
         if(requested==date)return
         buildReceipt=false;occurrenceReceipt=false;returnOccurrence=null
-        if(persona==Persona.Teacher)retainTeacherDay?.invoke(null)
         date = requested
         if(persona==Persona.Teacher)retainTeacherDate?.invoke(date)
         if(child!=null)retainWeek?.invoke(CommittedTimetableWeek(child,date))
@@ -370,12 +370,12 @@ internal fun TimetableScreen(
     ) {
         if(!editor){
         if(persona==Persona.Admin&&classId.isEmpty())PolishDetailHeader(R.string.timetable_title,close,backModifier=Modifier.focusRequester(pickerHeadingFocus))
-        else if(persona==Persona.Guardian)PolishDetailHeader(R.string.timetable_title,::navigateBack)
+        else if(persona!=Persona.Admin)PolishDetailHeader(R.string.timetable_title,::navigateBack)
         else{
             TextButton(onClick = close) { Text(stringResource(R.string.back)) }
             Text(stringResource(R.string.timetable_title),style=MaterialTheme.typography.headlineMedium)
         }
-        Text(stringResource(R.string.timetable_weekly_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        if(persona==Persona.Admin)Text(stringResource(R.string.timetable_weekly_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if(persona==Persona.Guardian) AsyncSurface(guardianChildrenRead.value,SkeletonShape.List){rows->
             if(guardianLinkMissing){
@@ -389,7 +389,15 @@ internal fun TimetableScreen(
                 Text(isolate(it.label),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
             }
         }
-        if (persona == Persona.Admin && classId.isEmpty()) {
+        if (persona==Persona.Admin&&classId.isEmpty()&&initialAdminClass!=null){
+            when{
+                adminYears.value is AsyncState.Forbidden||adminClasses.value is AsyncState.Forbidden->AsyncSurface<Unit>(AsyncState.Forbidden()){}
+                adminYears.current&&selectedYear.isEmpty()->AsyncSurface<Unit>(AsyncState.Forbidden()){}
+                adminClasses.current&&(adminClasses.value as? AsyncState.Ready)?.content?.none{it.getString("id")==initialAdminClass&&it.getString("yearId")==initialAdminYear}==true->AsyncSurface<Unit>(AsyncState.Forbidden()){}
+                !adminYears.current->AsyncSurface(adminYears.value,SkeletonShape.List){}
+                else->AsyncSurface(adminClasses.value,SkeletonShape.List){}
+            }
+        }else if (persona == Persona.Admin && classId.isEmpty()) {
             Text(if (language == "de") "Klasse auswählen" else "اختار الفصل",
                 style=MaterialTheme.typography.titleLarge)
             val displayLocale=Locale.forLanguageTag(language)
@@ -439,62 +447,46 @@ internal fun TimetableScreen(
             if(buildReceipt)Text(savedMessage,Modifier.focusRequester(receiptFocus).focusable().semantics{liveRegion=LiveRegionMode.Polite})
             if(occurrenceReceipt)Text(savedMessage,Modifier.semantics{liveRegion=LiveRegionMode.Polite})
             confirmedAdminRoom?.let{room->Text(classLabel(room,language),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)}
-            val currentMonday=monday
-            val paging=if(currentMonday==null||editor||!weekControlsCurrent)Modifier else Modifier.pointerInput(currentMonday,language){
-                var distance=0f
-                var lastMotion=0L
-                val speed=VelocityTracker()
-                detectHorizontalDragGestures(
-                    onDragStart={distance=0f;lastMotion=0L;speed.resetTracking()},
-                    onDragCancel={distance=0f},
-                    onHorizontalDrag={change,dx->
-                        change.consume();distance+=dx;lastMotion=change.uptimeMillis
-                        speed.addPosition(change.uptimeMillis,change.position)
-                    },
-                    onDragEnd={
-                        val velocity=if(SystemClock.uptimeMillis()-lastMotion in 0L..80L)speed.calculateVelocity().x else 0f
-                        if(releaseSchoolDrag(distance,size.width*.25f,10.dp.toPx(),velocity,800.dp.toPx())){
-                            val next=(if(language=="ar")distance else -distance)>0
-                            openWeek(LocalDate.parse(currentMonday).plusWeeks(if(next)1 else -1).toString())
-                        }
-                    },
-                )
-            }
             val previousLabel=stringResource(R.string.timetable_previous)
             val nextLabel=stringResource(R.string.timetable_next)
-            Row(Modifier.fillMaxWidth().then(paging),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                 TextButton(enabled=monday!=null&&weekControlsCurrent,modifier=Modifier.widthIn(min=48.dp).heightIn(min=48.dp).semantics{contentDescription=previousLabel},
                     onClick={monday?.let{openWeek(LocalDate.parse(it).minusWeeks(1).toString())}}){
                     Text(if(language=="ar")"›" else "‹",style=MaterialTheme.typography.headlineSmall)
                 }
-                val interval=monday?.let{
+                val pickerMonday=monday?:date.takeIf(::timetableDate)?.let{
+                    LocalDate.parse(it).with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
+                }
+                val interval=pickerMonday?.let{
                     val first=LocalDate.parse(it)
                     val locale=Locale.forLanguageTag(language)
                     formatSchoolDate(first.toString(),locale)+" – "+formatSchoolDate(first.plusDays(6).toString(),locale)
-                }?:"…"
-                Text(isolate(interval),Modifier.weight(1f).then(if(persona==Persona.Admin)Modifier.focusRequester(occurrenceFallback).focusable() else if(persona==Persona.Teacher&&currentTeacherWeek)Modifier.testTag("teacher-timetable-ready") else Modifier),
-                    style=MaterialTheme.typography.titleMedium)
+                }?:stringResource(R.string.timetable_choose_week)
+                    key(child){
+                        val rangeFocus=if(persona==Persona.Admin)occurrenceFallback else remember{FocusRequester()}
+                        PolishDateField(R.string.timetable_choose_week,pickerMonday.orEmpty(),clearable=false,
+                            modifier=Modifier.weight(1f).focusRequester(rangeFocus).testTag(if(persona==Persona.Guardian)"guardian-timetable-week" else if(persona==Persona.Admin)"admin-timetable-week" else if(currentTeacherWeek)"teacher-timetable-ready" else "teacher-timetable-week"),
+                            enabled=showDateRecovery,adaptiveDialog=true,restoreFocus=rangeFocus,
+                            triggerDisplay=isolate(interval),resetLabel=R.string.timetable_current,onReset={openWeek("")}){
+                            if(timetableDate(it))openWeek(it)
+                        }
+                    }
                 TextButton(enabled=monday!=null&&weekControlsCurrent,modifier=Modifier.widthIn(min=48.dp).heightIn(min=48.dp).semantics{contentDescription=nextLabel},
                     onClick={monday?.let{openWeek(LocalDate.parse(it).plusWeeks(1).toString())}}){
                     Text(if(language=="ar")"‹" else "›",style=MaterialTheme.typography.headlineSmall)
                 }
             }
-            TextButton(enabled=date.isNotEmpty()&&showDateRecovery,onClick={openWeek("")}){Text(stringResource(R.string.timetable_current))}
-            key(child,showDateRecovery){
-                PolishDateField(R.string.timetable_date,date.ifEmpty{monday.orEmpty()},enabled=showDateRecovery,
-                    adaptiveDialog=persona==Persona.Guardian){if(timetableDate(it))openWeek(it)}
-            }
             if(persona==Persona.Guardian&&guardianChildrenRead.current&&week is AsyncState.Forbidden)
                 SchoolButton(stringResource(R.string.retry),{refresh++})
             }
             if (persona == Persona.Admin) {
-                if(showWeekControls&&classId.isNotEmpty()) TextButton(onClick = {
+                if(showWeekControls&&classId.isNotEmpty()&&initialAdminClass==null) TextButton(onClick = {
                     buildReceipt=false;occurrenceReceipt=false;returnOccurrence=null;occurrenceCallerScroll=null;restoreCallerScroll=null
                     classId="";editor=false;editScope=null
                 }) { Text(stringResource(R.string.timetable_all_classes)) }
-                if(showWeekControls)TextButton(enabled=currentAdminWeek,onClick = {
-                    if(currentAdminWeek){buildReceipt=false;occurrenceReceipt=false;occurrenceCallerScroll=pageScroll.value;editScope=null;editor=true}
-                }) { Text(stringResource(R.string.timetable_build)) }
+                if(showWeekControls&&first?.getString("state")=="active")TextButton(enabled=currentAdminWeek,onClick = {
+                    if(currentAdminWeek&&first?.getString("state")=="active"){buildReceipt=false;occurrenceReceipt=false;occurrenceCallerScroll=pageScroll.value;editScope=null;editor=true}
+                }) { Text(if(language=="de")"+ Unterricht" else "+ حصة") }
                 if (editor) {
                     val scope=editScope
                     if(scope==null)TimetableEditor(model,language,null,null,classId,selectedYear,{classId=it},::saved,::closeEditor,
@@ -535,7 +527,9 @@ internal fun TimetableScreen(
                 if(returnTarget!=null&&data.getJSONArray("slots").tableRows().none{
                     it.getString("id")==returnTarget.slotId&&it.getString("date")==returnTarget.date
                 })LaunchedEffect(returnTarget){withFrameNanos{};if(occurrenceFallback.requestFocus())returnOccurrence=null}
-                WeekRows(data,language,if (persona==Persona.Admin&&currentAdminWeek&&!editor) {
+                if(persona==Persona.Guardian)GuardianWeekRows(data,language)
+                else if(persona==Persona.Teacher)GuardianWeekRows(data,language,teacher=true,openLesson=if(currentTeacherWeek)openLesson else null)
+                else WeekRows(data,language,if (persona==Persona.Admin&&currentAdminWeek&&!editor&&first?.getString("state")=="active") {
                     editSlot@{ id,occurrence ->
                         val confirmedAdminSlot=data.getJSONArray("slots").tableRows().any{it.getString("id")==id&&it.getString("date")==occurrence&&it.getString("classId")==classId}
                         if(!confirmedAdminSlot||!currentAdminWeek||confirmedAdminRoom==null||selectedYear.isEmpty()||!timetableDate(occurrence))return@editSlot
@@ -545,119 +539,103 @@ internal fun TimetableScreen(
                         buildReceipt=false;occurrenceReceipt=false;returnOccurrence=null
                         editScope=TimetableOccurrenceScope(id,classId,selectedYear,occurrence);editor=true
                     }
-                } else null,guardian=persona==Persona.Guardian,
-                    initialPickedDay=when(persona){
-                        Persona.Admin->adminPickedDay
-                        Persona.Teacher->retainedTeacherDay
-                        Persona.Guardian->retainedWeek?.takeIf{it.child==child&&it.date==date}?.day
-                        else->null
-                    },
-                    onPickDay=when(persona){
-                        Persona.Admin->{day->adminPickedDay=day}
-                        Persona.Teacher->retainTeacherDay
-                        Persona.Guardian->{day->if(child!=null&&guardianControlsCurrent)retainWeek?.invoke(CommittedTimetableWeek(child,date,day))}
-                        else->null
-                    },
-                    railScroll=weekRailScroll,restoreOccurrence=returnTarget,onRestored={returnOccurrence=null},
-                    attendanceModel=if(persona==Persona.Teacher&&currentTeacherWeek)model else null,attendanceGeneration=pickerGeneration,openAttendance=openAttendance)
+                } else null,
+                    restoreOccurrence=returnTarget,onRestored={returnOccurrence=null})
             }
         }
     }
     }
 }
 
+// Parent timetable lists only the actual signed occurrence projection.
 @Composable
-internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String) -> Unit)? = null, guardian:Boolean=false,
-    initialPickedDay:String?=null,onPickDay:((String?)->Unit)?=null,railScroll:ScrollState,
-    restoreOccurrence:TimetableOccurrenceScope?=null,onRestored:()->Unit={},
-    attendanceModel:IdentityViewModel?=null,attendanceGeneration:Int=0,openAttendance:((String,String)->Unit)?=null) {
-    val days = week.getJSONArray("days").tableRows()
-    val lessons = week.getJSONArray("slots").tableRows()
-    val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.forLanguageTag(language))
-    var picked by rememberSaveable(week.getString("weekOf")){mutableStateOf(initialPickedDay?.takeIf{day->days.any{it.getString("date")==day}})}
-    val schoolToday=runCatching{LocalDate.now(ZoneId.of(week.getString("timezone")))}.getOrNull()
-    val colors=MaterialTheme.colorScheme
-    val dayCellWidth=48.dp*LocalDensity.current.fontScale.coerceAtLeast(1f)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val scroll = maxWidth < dayCellWidth*7+24.dp
-        Row(if(scroll)Modifier.horizontalScroll(railScroll) else Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            days.forEach{day->
-                val date=day.getString("date");val local=LocalDate.parse(date)
-                val width=if(scroll)Modifier.width(dayCellWidth) else Modifier.weight(1f)
-                val active=picked==date
-                val today=local==schoolToday
-                val hasLesson=lessons.any{it.getString("date")==date&&it.getBoolean("teaching")}
-                val teaching=day.getBoolean("teaching")||hasLesson
-                val dayState=stringResource(when{hasLesson->R.string.timetable_has_lessons;teaching->R.string.school_teaching;else->R.string.timetable_closed})
-                val status=listOfNotNull(if(today)stringResource(R.string.publish_today) else null,dayState).joinToString(", ")
-                TextButton(onClick={picked=if(active)null else date;onPickDay?.invoke(picked)},modifier=width.heightIn(min=56.dp).semantics {
-                    contentDescription=local.format(formatter)
-                    stateDescription=status
-                    selected=active
-                },colors=ButtonDefaults.textButtonColors(containerColor=if(active)colors.primary else androidx.compose.ui.graphics.Color.Transparent,
-                    contentColor=if(active)colors.onPrimary else colors.onSurface),
-                    border=if(today&&!active)BorderStroke(1.dp,colors.primary) else null,
-                    contentPadding=androidx.compose.foundation.layout.PaddingValues(vertical=4.dp)){
-                    Column(Modifier.clearAndSetSemantics{},horizontalAlignment=Alignment.CenterHorizontally){
-                        Text(local.dayOfWeek.getDisplayName(TextStyle.SHORT,Locale.forLanguageTag(language)),style=MaterialTheme.typography.labelSmall)
-                        Text(local.dayOfMonth.toString())
-                        Text(buildString { if(today&&active)append("◦");if(hasLesson)append("•");if(isEmpty())append(" ") },
-                            color=if(active)colors.onPrimary else colors.primary)
+private fun GuardianWeekRows(week:JSONObject,language:String,teacher:Boolean=false,openLesson:((String,String)->Unit)?=null){
+    val tag=if(teacher)"teacher" else "guardian"
+    val suffix=if(language=="de")"De" else "Ar"
+    val formatter=DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.forLanguageTag(language))
+    val groups=guardianTimetableGroups(week.getJSONArray("slots").tableRows())
+    if(groups.isEmpty()){
+        Text(stringResource(R.string.timetable_week_empty),Modifier.testTag("$tag-timetable-empty"),style=MaterialTheme.typography.bodyMedium)
+    }
+    groups.forEach{(date,slots)->
+        key(date){
+            Text(LocalDate.parse(date).format(formatter),Modifier.semantics{heading()}.testTag("$tag-timetable-day-$date"),style=MaterialTheme.typography.titleLarge)
+            PolishGroup{
+                Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)){
+                    slots.forEachIndexed{index,row->
+                        key(row.getString("id"),row.getInt("start")){
+                            if(index>0)HorizontalDivider()
+                            val hours="${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"
+                            val room=row.optString("roomName$suffix").takeIf{it.isNotBlank()&&it!="null"}
+                                ?:row.optString("roomCode").takeIf{it.isNotBlank()&&it!="null"}
+                            val person=if(teacher)row.getString("className$suffix") else row.optString("teacherName").takeIf{it.isNotBlank()&&it!="null"}
+                            val id=row.getString("id")
+                            val actionable=teacher&&openLesson!=null&&row.getBoolean("teaching")
+                            val text: @Composable () -> Unit = {
+                                Text(isolate(hours),style=MaterialTheme.typography.labelMedium.copy(fontFeatureSettings="tnum"))
+                                Text(isolate(row.getString("subjectName$suffix")),style=MaterialTheme.typography.titleMedium)
+                                listOfNotNull(person,room).takeIf{it.isNotEmpty()}?.let{
+                                    Text(it.joinToString(" · ",transform=::isolate),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if(row.getBoolean("substitute"))Text(stringResource(R.string.timetable_substitute),style=MaterialTheme.typography.labelMedium)
+                                if(!row.getBoolean("teaching"))Text(stringResource(R.string.timetable_closed),style=MaterialTheme.typography.labelMedium)
+                            }
+                            val rowTag=Modifier.testTag("$tag-timetable-slot-$date-$id")
+                            if(teacher){
+                                val action=if(actionable)Modifier.clickable(role=Role.Button){openLesson?.invoke(id,date)}.heightIn(min=56.dp) else Modifier
+                                Row(Modifier.fillMaxWidth().then(action).then(rowTag).padding(vertical=12.dp),
+                                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){text()}
+                                    if(actionable)Text(if(language=="ar")"‹" else "›",Modifier.clearAndSetSemantics{},
+                                        style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }else Column(Modifier.fillMaxWidth().then(rowTag).padding(vertical=12.dp),
+                                verticalArrangement=Arrangement.spacedBy(4.dp)){text()}
+                        }
                     }
                 }
             }
         }
     }
-    days.filter{picked==null||it.getString("date")==picked}.forEach { day ->
-        val date = day.getString("date")
-        HorizontalDivider()
-        Text(LocalDate.parse(date).format(formatter),style=MaterialTheme.typography.titleLarge)
-        val anyTeaching=day.getBoolean("teaching") || lessons.any { it.getString("date")==date && it.getBoolean("teaching") }
-        if (!anyTeaching) Text(stringResource(R.string.timetable_closed))
-        val scheduled=lessons.filter{it.getString("date")==date}.sortedBy{it.getInt("start")}
-        if(anyTeaching&&scheduled.isEmpty())Text(stringResource(R.string.timetable_empty))
-        val attendance=if(attendanceModel!=null&&openAttendance!=null&&scheduled.any{it.getBoolean("teaching")})key(date){
-            timetablePickerRead(attendanceModel,"/attendance/classes?date=${Uri.encode(date)}",attendanceGeneration,expectedPersona=Persona.Teacher){url->
-                val catalog=attendanceModel.timetableObject(url)
-                check(catalog.getString("date")==date)
-                catalog.getJSONArray("classes").tableRows().map{it.getString("id")}.toSet()
-            }
-        }else null
-        val authorizedClasses=(attendance?.value as? AsyncState.Ready)?.content?.takeIf{attendance?.current==true}.orEmpty()
-        scheduled.forEach { row -> key(date,row.getString("id")) {
-            val suffix = if (language == "de") "De" else "Ar"
-            val hours = "${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"
-            Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                Text(isolate(hours),Modifier.widthIn(min=76.dp,max=120.dp),style=MaterialTheme.typography.bodySmall.copy(fontFeatureSettings="tnum"))
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    Text(isolate(row.getString("subjectName$suffix")),style=MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.schedule_lesson_type),style=MaterialTheme.typography.labelSmall)
+}
+
+@Composable
+internal fun WeekRows(week: JSONObject, language: String, edit: ((String,String) -> Unit)? = null,
+    restoreOccurrence:TimetableOccurrenceScope?=null,onRestored:()->Unit={}) {
+    val suffix=if(language=="de")"De" else "Ar"
+    val formatter=DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.forLanguageTag(language))
+    val groups=guardianTimetableGroups(week.getJSONArray("slots").tableRows())
+    val today=runCatching{LocalDate.now(ZoneId.of(week.getString("timezone"))).toString()}.getOrNull()
+    if(groups.isEmpty())Text(stringResource(R.string.timetable_week_empty),Modifier.testTag("admin-timetable-empty"))
+    groups.forEach{(date,slots)->key(date){
+        Text(LocalDate.parse(date).format(formatter),Modifier.semantics{heading()}.testTag("admin-timetable-day-$date"),style=MaterialTheme.typography.titleLarge)
+        PolishGroup{
+            Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)){
+                slots.forEachIndexed{index,row->key(row.getString("id"),row.getInt("start")){
+                    if(index>0)HorizontalDivider()
+                    val id=row.getString("id")
+                    val hours="${formatMinutes(row.getInt("start"))} – ${formatMinutes(row.getInt("end"))}"
                     val room=row.optString("roomName$suffix").takeIf{it.isNotBlank()&&it!="null"}?:row.optString("roomCode")
                     val teacher=row.optString("teacherName").takeIf{it.isNotBlank()&&it!="null"}
-                    Text(listOfNotNull(row.getString("className$suffix").takeUnless{guardian},room.takeIf{it.isNotBlank()},teacher).joinToString(" · ",transform=::isolate),style=MaterialTheme.typography.bodySmall)
-                    if(row.getBoolean("substitute"))Text(stringResource(R.string.timetable_substitute))
-                    if(!row.getBoolean("teaching"))Text(stringResource(R.string.timetable_closed))
-                    if(openAttendance!=null&&row.getBoolean("teaching")&&row.getString("classId") in authorizedClasses){
-                        TextButton(onClick={if(attendance?.current==true)openAttendance(row.getString("classId"),date)},modifier=Modifier.heightIn(min=48.dp)){
-                            Text(stringResource(R.string.schedule_class_attendance))
+                    Column(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        Text(isolate(hours),style=MaterialTheme.typography.labelMedium.copy(fontFeatureSettings="tnum"))
+                        Text(isolate(row.getString("subjectName$suffix")),style=MaterialTheme.typography.titleMedium)
+                        Text(listOfNotNull(teacher,room.takeIf{it.isNotBlank()}).joinToString(" · ",transform=::isolate),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        if(row.getBoolean("substitute"))Text(stringResource(R.string.timetable_substitute))
+                        if(!row.getBoolean("teaching"))Text(stringResource(R.string.timetable_closed))
+                        if(edit!=null&&today!=null&&date>=today){
+                            val focus=remember{FocusRequester()}
+                            TextButton(onClick={edit(id,date)},modifier=Modifier.heightIn(min=48.dp).focusRequester(focus)){
+                                Text(stringResource(R.string.timetable_edit))
+                            }
+                            if(restoreOccurrence?.slotId==id&&restoreOccurrence.date==date)
+                                LaunchedEffect(restoreOccurrence){withFrameNanos{};if(focus.requestFocus())onRestored()}
                         }
                     }
-                    if(edit!=null){
-                        val editFocus=remember{FocusRequester()}
-                        TextButton(onClick={edit(row.getString("id"),date)},modifier=Modifier.heightIn(min=48.dp).focusRequester(editFocus)){
-                            Text(stringResource(R.string.timetable_edit))
-                        }
-                        if(restoreOccurrence?.slotId==row.getString("id")&&restoreOccurrence?.date==date)
-                            LaunchedEffect(restoreOccurrence){withFrameNanos{};if(editFocus.requestFocus())onRestored()}
-                    }
-                }
+                }}
             }
-        } }
-        if(attendance!=null&&!attendance.current&&when(attendance.value){
-            is AsyncState.Error,is AsyncState.Offline,is AsyncState.Forbidden,is AsyncState.Stale->true
-            else->false
-        })AsyncSurface(attendance.value,SkeletonShape.Detail){}
-    }
+        }
+    }}
 }
 
 @Composable

@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 internal const val PRIVATE_DOCUMENT_LIMIT=10*1024*1024
 internal const val PRIVATE_DOCUMENT_CHUNK=512*1024
 private val extensions=mapOf("application/pdf" to "pdf","image/jpeg" to "jpeg","image/png" to "png")
-private val namespaces=setOf("attendance","homework","publication")
+private val namespaces=setOf("attendance","homework","publication","lesson-attendance")
 private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
     .retryOnConnectionFailure(false).connectTimeout(10,TimeUnit.SECONDS).callTimeout(85,TimeUnit.SECONDS).build()
 

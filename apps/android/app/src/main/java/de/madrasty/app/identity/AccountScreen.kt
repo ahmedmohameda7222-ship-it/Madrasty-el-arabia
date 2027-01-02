@@ -173,6 +173,45 @@ fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurit
 }
 
 @Composable
+internal fun TeacherProfilePreferences(model:IdentityViewModel,locale:String,onBlocked:(Boolean)->Unit,onWorking:(Boolean)->Unit,singleLanguage:Boolean=false,onDraftChange:(Boolean)->Unit={},onLayoutSettled:(Boolean)->Unit={}){
+    val actor=model.session?.actor
+    var reload by remember(actor){mutableStateOf(0)}
+    var refreshing by remember(actor){mutableStateOf(false)}
+    var state by remember(actor){mutableStateOf<AsyncState<AccountPreference>>(AsyncState.InitialLoading(SkeletonShape.Settings))}
+    var refreshError by remember(actor){mutableStateOf(false)}
+    var saving by remember(actor){mutableStateOf(false)}
+    var blocked by remember(actor){mutableStateOf(false)}
+    var deviceOperation by remember(actor){mutableStateOf<State<Boolean>?>(null)}
+    val devicePending=deviceOperation?.value==true
+    var deviceLayoutSettled by remember(actor,locale){mutableStateOf(false)}
+    val registerDeviceOperation=remember(actor){ { operation:State<Boolean>? -> deviceOperation=operation } }
+    // These reads must occur during composition. Reading deviceLayoutSettled
+    // only inside SideEffect leaves the child callback's final state write
+    // unobserved, so Credential Back may never restore its scroll/focus.
+    val layoutSettled=deviceLayoutSettled&&!refreshing&&state !is AsyncState.InitialLoading&&state !is AsyncState.Refreshing
+    SideEffect{onBlocked(blocked||saving||devicePending||refreshing);onWorking(saving||devicePending);onLayoutSettled(layoutSettled)}
+    fun refresh(){if(!refreshing&&!saving&&!devicePending){refreshing=true;model.refreshSessionOnResume();reload++}}
+    LaunchedEffect(actor,reload,locale){
+        try{
+            val result=loadAccountSurface(::refresh){model.readPreferences(locale).copy(uiLocale=locale)}
+            refreshError=state is AsyncState.Ready&&(result is AsyncState.Error||result is AsyncState.Offline)
+            if(!refreshError)state=result
+        }
+        finally{refreshing=false}
+    }
+    Text(stringResource(R.string.teacher_profile_settings),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+    AsyncSurface(state){preferences->
+        PreferencesEditor(model,preferences,{state=AsyncState.Ready(it)},::refresh,refreshing,
+            onPullBlocked={blocked=it},onSavingChange={saving=it},singleLanguage=singleLanguage,onDraftChange=onDraftChange)
+    }
+    if(refreshError){
+        Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
+        SchoolButton(stringResource(R.string.retry),onClick=::refresh,enabled=!refreshing,busy=refreshing,reserveBusy=true,busyLabel=stringResource(R.string.loading))
+    }
+    CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){AppDeviceNotificationPreferences(model,locale,showCorrespondence=!singleLanguage,onLayoutSettled={deviceLayoutSettled=it})}
+}
+
+@Composable
 internal fun SignOutRows(model:IdentityViewModel,controlsEnabled:Boolean=true) {
     val enabled=controlsEnabled&&!model.pending
     var revoke by remember { mutableStateOf<Boolean?>(null) }
@@ -225,12 +264,12 @@ private fun AccountSignOutConfirmation(all:Boolean,enabled:Boolean,onDismiss:()-
 }
 
 @Composable
-internal fun AppDeviceNotificationPreferences(model:IdentityViewModel,locale:String){
+internal fun AppDeviceNotificationPreferences(model:IdentityViewModel,locale:String,showCorrespondence:Boolean=true,onLayoutSettled:(Boolean)->Unit={}){
     val context=LocalContext.current
     val parentOperation=LocalSettingsOperation.current
     var deviceOperation by remember{mutableStateOf<State<Boolean>?>(null)}
     val registerDeviceOperation=remember(parentOperation){ { operation:State<Boolean>? -> deviceOperation=operation;parentOperation?.invoke(operation);Unit } }
-    CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){DeviceNotificationSettings(model,locale)}
+    CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){DeviceNotificationSettings(model,locale,showCorrespondence=showCorrespondence,onLayoutSettled=onLayoutSettled)}
     TextButton(enabled=deviceOperation?.value!=true,onClick={
         val intent=Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName)
         context.startActivity(intent)
@@ -239,7 +278,7 @@ internal fun AppDeviceNotificationPreferences(model:IdentityViewModel,locale:Str
 
 @Composable
 private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreference, save: (AccountPreference) -> Unit, reload: () -> Unit,reloading:Boolean,
-    onPullBlocked:(Boolean)->Unit,onSavingChange:(Boolean)->Unit) {
+    onPullBlocked:(Boolean)->Unit,onSavingChange:(Boolean)->Unit,singleLanguage:Boolean=false,onDraftChange:(Boolean)->Unit={}) {
     val attempts = remember { mutableMapOf<String, Pair<String, String>>() }
     var value by remember { mutableStateOf(initial) }
     val interfaceLanguage=LocalConfiguration.current.locales[0].language
@@ -258,7 +297,8 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
     }
     // The local presentation language isn't an unsubmitted school preference.
     // Keep this editor mounted while enabling/disabling nested pull ownership.
-    SideEffect { onPullBlocked(saving||value.theme!=confirmed.theme||value.correspondenceLocale!=confirmed.correspondenceLocale) }
+    val preferenceDirty=value.theme!=confirmed.theme||value.correspondenceLocale!=confirmed.correspondenceLocale
+    SideEffect { onPullBlocked(saving||preferenceDirty);onDraftChange(preferenceDirty) }
     LaunchedEffect(initial,interfaceLanguage){
         value=value.copy(
             uiLocale=interfaceLanguage,revision=initial.revision,
@@ -272,10 +312,12 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
     val themes=mapOf("system" to stringResource(R.string.account_theme_system),
         "light" to stringResource(R.string.account_theme_light),"dark" to stringResource(R.string.account_theme_dark))
     PolishGroup {
-        PreferenceMenu(stringResource(R.string.account_ui_language),interfaceLanguage,languages,enabled=!saving&&!reloading){changeInterfaceLanguage?.invoke(it)}
+        PreferenceMenu(stringResource(R.string.account_ui_language),interfaceLanguage,languages,enabled=!saving&&!reloading&&(!singleLanguage||!preferenceDirty)){changeInterfaceLanguage?.invoke(it)}
         HorizontalDivider(Modifier.padding(horizontal=16.dp))
-        PreferenceMenu(stringResource(R.string.account_mail_language),value.correspondenceLocale,languages,enabled=!saving&&!reloading){value=value.copy(correspondenceLocale=it)}
-        HorizontalDivider(Modifier.padding(horizontal=16.dp))
+        if(!singleLanguage){
+            PreferenceMenu(stringResource(R.string.account_mail_language),value.correspondenceLocale,languages,enabled=!saving&&!reloading){value=value.copy(correspondenceLocale=it)}
+            HorizontalDivider(Modifier.padding(horizontal=16.dp))
+        }
         PreferenceMenu(stringResource(R.string.account_appearance),value.theme,themes,enabled=!saving&&!reloading,modifier=Modifier.focusRequester(themeFocus)){value=value.copy(theme=it)}
     }
     Submit(!conflict && !reloading && !saving && value != initial,R.string.account_save,onHttpFailure={error->
@@ -294,6 +336,7 @@ private fun PreferencesEditor(model: IdentityViewModel, initial: AccountPreferen
             }
         } finally {saving=false;onSavingChange(false)}
     }
+    if(singleLanguage&&preferenceDirty)SchoolButton(stringResource(R.string.cancel),onClick={value=confirmed.copy(uiLocale=interfaceLanguage)},enabled=!saving&&!reloading)
     if (conflict) {
         Text(stringResource(R.string.conflict),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)
         SchoolButton(stringResource(R.string.account_reload),onClick={restoreConflictFocus=true;reload()},enabled=!reloading,busy=reloading,reserveBusy=true,busyLabel=stringResource(R.string.loading))

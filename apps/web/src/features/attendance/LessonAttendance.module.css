@@ -1,0 +1,48 @@
+.root,.roster{display:grid;gap:12px;min-inline-size:0}.toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.toolbar label{display:grid;gap:6px;flex:1;min-inline-size:0}.row{display:grid;gap:8px;align-items:center;padding:12px 0;min-inline-size:0}.row>div{display:grid;gap:3px;min-inline-size:0;overflow-wrap:anywhere}.row small{color:var(--text-muted,currentColor);overflow-wrap:anywhere}.counts{display:flex;flex-wrap:wrap;gap:8px 12px}.root fieldset,.roster fieldset{display:grid;gap:12px;min-inline-size:0}.root p,.roster p{overflow-wrap:anywhere}.roster select{max-inline-size:100%}@media(min-width:768px){.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}.row>small{grid-column:1/-1}}
+/* Lesson-only controls: compact native targets, bounded RTL-safe content. */
+.root h1,.root h2,.root h3,.roster h3,.root p,.roster p{margin-block:0;line-height:1.45}
+.root label,.roster label{display:grid;gap:6px;min-inline-size:0}
+.root input:not([type=file]),.root select,.root textarea,.roster select,.roster textarea{box-sizing:border-box;inline-size:100%;max-inline-size:100%;min-block-size:44px;padding:10px 12px;border:1px solid var(--border,GrayText);border-radius:12px;background:var(--surface,Canvas);color:inherit;font:inherit;min-inline-size:0}
+.root textarea,.roster textarea{min-block-size:88px;resize:vertical}
+.root fieldset,.roster fieldset{margin:0;padding:12px;border:1px solid var(--border,GrayText);border-radius:12px}
+.root fieldset legend,.roster fieldset legend{font-weight:600;max-inline-size:100%;overflow-wrap:anywhere;padding-inline:5px}
+.root :global(.group-row){inline-size:100%;min-inline-size:0;gap:8px;white-space:normal;text-align:start;overflow-wrap:anywhere}
+.root :global(.group-row)>span:first-child{display:grid;gap:4px;min-inline-size:0}
+.row{padding:12px;min-inline-size:0;overflow-wrap:anywhere}
+.rosterRow{grid-template-columns:minmax(0,1fr) minmax(90px,.8fr);gap:6px 12px}
+.rosterRow>small,.rosterRow>.privateReason{grid-column:1/-1}
+.rosterRow>:global(.native-button){justify-self:start;grid-column:1/-1;min-block-size:44px;max-inline-size:100%;white-space:normal;text-align:start}
+.privateReason{display:grid;gap:8px;min-inline-size:0}.privateReason>:global(.native-button){justify-self:start;max-inline-size:100%;white-space:normal}
+.compactAction{justify-self:start;max-inline-size:100%;white-space:normal}
+.counts>span{display:inline-flex;gap:5px;align-items:center;padding:5px 8px;border:1px solid var(--border,GrayText);border-radius:10px;font-size:.875rem;overflow-wrap:anywhere}
+.root details{min-inline-size:0}.root details>summary{cursor:pointer;min-block-size:44px;display:flex;align-items:center}
+
+/* Status is always conveyed by localized text as well as a semantic color.
+   Existing school theme tokens keep contrast in both light and dark modes. */
+.roster [data-lesson-status="present"],.root .statusBadge[data-lesson-status="present"],.root .counts [data-lesson-status="present"]{--lesson-status-ink:var(--success);--lesson-status-bg:var(--success-container)}
+.roster [data-lesson-status="late"],.root .statusBadge[data-lesson-status="late"],.root .counts [data-lesson-status="late"]{--lesson-status-ink:var(--warning);--lesson-status-bg:var(--warning-container)}
+.roster [data-lesson-status="absent_unexcused"],.root .statusBadge[data-lesson-status="absent_unexcused"],.root .counts [data-lesson-status="absent_unexcused"]{--lesson-status-ink:var(--error);--lesson-status-bg:var(--error-container)}
+.roster [data-lesson-status="absent_excused"],.root .statusBadge[data-lesson-status="absent_excused"],.root .counts [data-lesson-status="absent_excused"]{--lesson-status-ink:var(--info);--lesson-status-bg:var(--info-container)}
+.roster [data-lesson-status="unmarked"],.root .statusBadge[data-lesson-status="unmarked"],.root .counts [data-lesson-status="unmarked"]{--lesson-status-ink:var(--muted);--lesson-status-bg:var(--inset)}
+.roster [data-lesson-status],.root .statusBadge[data-lesson-status],.root .counts [data-lesson-status]{color:var(--lesson-status-ink);background-color:var(--lesson-status-bg);border-color:var(--lesson-status-ink)}
+.roster select[data-lesson-status]{font-weight:600;background-color:var(--lesson-status-bg);color:var(--lesson-status-ink);border-color:var(--lesson-status-ink)}
+.statusBadge{justify-self:start;max-inline-size:100%;padding:5px 8px;border:1px solid;border-radius:10px;font-size:.875rem;line-height:1.35;overflow-wrap:anywhere}
+@media(max-width:479px){.rosterRow[data-lesson-editable=true]{grid-template-columns:minmax(0,1fr);gap:5px}.rosterRow select[data-lesson-status]{inline-size:100%;min-block-size:44px}}
+.historyTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-inline-size:0}
+.historyTabs>button{inline-size:100%;min-block-size:44px;white-space:normal}
+.historyRow{align-items:flex-start!important;justify-content:space-between;gap:8px;min-inline-size:0}
+.historyRow>span:first-child{min-inline-size:0;flex:1;overflow-wrap:anywhere}
+.historyCounts{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:.8rem;line-height:1.4;margin-block-start:4px}
+.historyCounts>span{display:inline-flex;gap:4px;align-items:baseline;color:var(--text-muted,currentColor)}
+.historyCounts>span[data-lesson-status="present"]{color:var(--success)}
+.historyCounts>span[data-lesson-status="late"]{color:var(--warning)}
+.historyCounts>span[data-lesson-status="absent_unexcused"]{color:var(--error)}
+.historyCounts>span[data-lesson-status="absent_excused"]{color:var(--info)}
+.historyApproved{flex:none;padding:4px 7px;border-radius:8px;background:var(--success-container);color:var(--success);font-size:.75rem;line-height:1.4;max-inline-size:40%;overflow-wrap:anywhere}
+
+.adminStatus{justify-self:start;max-inline-size:100%;padding:5px 9px;border-radius:9px;font-size:.82rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere;background:var(--inset);color:var(--muted)}
+.adminStatus[data-admin-lesson-state="approved"]{background:var(--success-container);color:var(--success)}
+.adminStatus[data-admin-lesson-state="open"],.adminStatus[data-admin-lesson-state="unstarted"]{background:var(--warning-container);color:var(--warning)}
+
+.root .statusBadge[data-lesson-status="pending"]{color:var(--warning);background:var(--warning-container);border-color:var(--warning)}
+.pendingMark{color:var(--muted);grid-column:1/-1}

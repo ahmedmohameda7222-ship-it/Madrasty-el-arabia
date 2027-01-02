@@ -87,6 +87,7 @@ test("main admin can choose an existing or new account from the staff workspace"
     const token = await school.bearer("admin", "admin");
     await context.addCookies([{ name:performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly:true,secure:performanceProduction,sameSite: "Lax" }]);
     await page.goto("/de/school/more/assignments");
+    await page.getByRole("button", {name:"Admins",exact:true}).click();
     await page.getByRole("button", { name: "Admin hinzufügen", exact: true }).click();
     await expect(page.getByRole("button", { name: "Bestehendes Konto", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Neues Konto erstellen", exact: true })).toBeVisible();
@@ -97,6 +98,7 @@ test("main admin can choose an existing or new account from the staff workspace"
     try{
       await legacy.goto("/de/staff/access");
       await expect(legacy).toHaveURL(/\/de\/school\/more\/assignments$/);
+      await legacy.getByRole("button",{name:"Admins",exact:true}).click();
       await expect(legacy.getByRole("button",{name:"Admin hinzufügen",exact:true})).toBeVisible();
     }finally{await legacy.close();}
   } finally {
@@ -152,9 +154,9 @@ test("teacher and parent toggle directly, then see both other roles after an Adm
   }
 });
 
-// A pending destructive confirmation must never follow an asynchronous search selection.
+// A pending destructive confirmation must never follow an exact direct-profile Back/search transition.
 for (const label of ["Konto löschen", "Konto deaktivieren"]) {
-  test(`staff search cancels a stale ${label} confirmation`, async ({ page, context }) => {
+  test(`staff direct profile cancels stale ${label} confirmation when leaving identity`, async ({ page, context }) => {
     const school = schoolFixtures();
     try {
       await school.seed();
@@ -162,26 +164,21 @@ for (const label of ["Konto löschen", "Konto deaktivieren"]) {
       await context.addCookies([{ name:performanceProduction?"__Host-madrasty-session":"madrasty-session", value: token, url: localOrigin, httpOnly:true,secure:performanceProduction,sameSite: "Lax" }]);
       await page.goto("/de/school/more/assignments");
       const search = page.getByRole("searchbox", { name: "Lehrkraft oder Admin suchen" });
-      const selected = page.locator("main ul button[aria-pressed=true]");
       const searchFor = async (principal: "teacher" | "teacher-other") => {
         const email = fixtureEmail(school.run, principal);
         const loaded = page.waitForResponse(response => {
-          const url = new URL(response.url());
-          return url.pathname === "/api/v1/school/staff" && url.searchParams.get("query") === email && response.ok();
+          const url = new URL(response.url());return url.pathname==="/api/v1/school/staff"&&url.searchParams.get("query")===email&&response.ok();
         });
-        await search.fill(email);
-        await (await loaded).finished();
-        await expect(page.locator("main ul button[aria-pressed]")).toHaveCount(1);
-        await expect(selected).toBeVisible();
+        await search.fill(email);await (await loaded).finished();
+        const row=page.locator("main ul button[id^=staff-row-]");await expect(row).toHaveCount(1);const id=await row.getAttribute("id");
+        await row.click();await expect(page.locator("[data-staff-detail]")).toHaveAttribute("data-staff-detail",id!.replace("staff-row-",""));
+        return id;
       };
-      await searchFor("teacher");
-      const original = await selected.innerText();
+      const original=await searchFor("teacher");
       await page.getByRole("button", { name: label, exact: true }).click();
-      const confirm = page.getByRole("button", { name: "Bestätigen", exact: true });
-      await expect(confirm).toBeVisible();
-      await searchFor("teacher-other");
-      await expect(selected).not.toHaveText(original);
-      await expect(confirm).toHaveCount(0);
+      const confirm=page.getByRole("button",{name:"Bestätigen",exact:true});await expect(confirm).toBeVisible();
+      await page.goBack();await expect(search).toBeVisible();
+      const other=await searchFor("teacher-other");expect(other).not.toBe(original);await expect(confirm).toHaveCount(0);
     } finally { await school.close(); }
   });
 }

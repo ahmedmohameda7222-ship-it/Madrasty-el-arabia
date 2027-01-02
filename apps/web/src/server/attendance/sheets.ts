@@ -1,4 +1,5 @@
 import "server-only";
+import {assertLegacyAttendanceWrite} from "./lessons";
 import {
   attendanceChanges, attendanceClasses, attendancePendingSchema, attendanceRowSchema, attendanceSheetSchema,
   type AttendanceChanges, type AttendanceRow, type AttendanceSheet, type AttendanceStatus,
@@ -127,11 +128,13 @@ async function allow(tx:Transaction,id:string,date:string,operation:Operation){
 export function openDailySheet(actor:ActorContext,id:string,date:string,key:string|null){
   return commitCommand(actor,"attendance.sheet.open",key,hashCommand({id,date}),{
     authorize:async(tx)=>{
+      await assertLegacyAttendanceWrite(tx);
       await classDay(tx,id,date);
       if(!await allow(tx,id,date,"attendance.mark")&&!await allow(tx,id,date,"attendance.approve"))throw new ApiError("forbidden");
     },
     mutate:async(tx)=>{
       await tx`select app.lock_school_calendar()`;
+      await assertLegacyAttendanceWrite(tx);
       const context=await classDay(tx,id,date);
       if(!context.canMark&&!context.canApprove)throw new ApiError("closed_day");
       const [opened]=await tx<{id:string;created:boolean}[]>`
@@ -143,11 +146,13 @@ export function openDailySheet(actor:ActorContext,id:string,date:string,key:stri
 }
 
 async function authorizeSheet(tx:Transaction,id:string,operation:Operation){
+  await assertLegacyAttendanceWrite(tx);
   const sheet=await storedSheet(tx,id);
   if(!await allow(tx,sheet.classId,sheet.schoolDate,operation))throw new ApiError("forbidden");
 }
 async function lockOpenSheet(tx:Transaction,id:string,operation:Operation){
   await tx`select app.lock_school_calendar()`;
+  await assertLegacyAttendanceWrite(tx);
   const current=await storedSheet(tx,id);
   if(current.state!=="open")throw new ApiError("conflict");
   const context=await classDay(tx,current.classId,current.schoolDate);

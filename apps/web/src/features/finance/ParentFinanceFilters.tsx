@@ -12,12 +12,12 @@ import css from "./FinanceWorkspace.module.css";
 
 const invoices=invoiceSummary.array();
 type Filter="month"|"student"|"status";
-type Props={locale:Locale;month?:string;student?:string;status?:string;onMonth:(value?:string)=>void;onStudent:(value?:string)=>void;onStatus?:(value:string)=>void};
+type Props={locale:Locale;month?:string;student?:string;status?:string;allowStudent?:boolean;onMonth:(value?:string)=>void;onStudent:(value?:string)=>void;onStatus?:(value:string)=>void};
 
 /** Options are derived exclusively from the payer-scoped invoice API, never the linked child directory.
  * The paginated list preserves historical invoice entitlements. All months and all children clear the filter.
  */
-export function ParentFinanceFilters({locale,month,student,status,onMonth,onStudent,onStatus}:Props){
+export function ParentFinanceFilters({locale,month,student,status,allowStudent=true,onMonth,onStudent,onStatus}:Props){
   const ar=locale==="ar",text=billingCopy[locale],{persona}=useAccountScope();
   const closeText=ar?"إغلاق":"Schließen";
   const labels={month:text.period,student:ar?"النطاق":"Geltungsbereich",status:text.status};
@@ -26,7 +26,7 @@ export function ParentFinanceFilters({locale,month,student,status,onMonth,onStud
   const statuses=[["",allStates],["open",openLabel],...invoiceState.options.map(key=>[key,key==="unpaid"?(ar?"غير مدفوعة":"Unbezahlt"):text[key]] as const)] as const;
   const [active,setActive]=useState<Filter>();
   const trigger=useRef<HTMLButtonElement|null>(null);
-  const choices=useAcademicPage(persona==="guardian"?"/finance/invoices?limit=100":null,invoices,0);
+  const choices=useAcademicPage(persona==="guardian"?`/finance/invoices?limit=100${!allowStudent&&student?"&studentId="+encodeURIComponent(student):""}`:null,invoices,0);
   const authorizedOptions=persona==="guardian"&&!choices.visible?.error;
   const rows=authorizedOptions?choices.visible?.items??[]:[];
   const months=[...new Set(rows.map(row=>row.period))].sort().reverse();
@@ -37,6 +37,7 @@ export function ParentFinanceFilters({locale,month,student,status,onMonth,onStud
   function select(value:string){
     if(persona!=="guardian")return;
     if(active==="month"&&value&&(!authorizedOptions||!months.includes(value)))return;
+    if(active==="student"&&!allowStudent)return;
     if(active==="student"&&value&&(!authorizedOptions||!children.some(([id])=>id===value)))return;
     if(active==="month")onMonth(value||undefined);
     if(active==="student")onStudent(value||undefined);
@@ -50,7 +51,7 @@ export function ParentFinanceFilters({locale,month,student,status,onMonth,onStud
   return <div className={css.parentFilters}>
     <button className={css.filterRow} type="button" aria-haspopup="dialog" aria-expanded={active==="month"} onClick={event=>open("month",event.currentTarget)}><Icon name="calendar"/><span>{labels.month}</span><bdi>{month?financeDate(month,locale,"month"):allMonths}</bdi><Icon name="chevron"/></button>
     {onStatus&&<button className={css.filterRow} type="button" aria-haspopup="dialog" aria-expanded={active==="status"} onClick={event=>open("status",event.currentTarget)}><span>{labels.status}</span><bdi>{statuses.find(([key])=>key===status)?.[1]??allStates}</bdi><Icon name="chevron"/></button>}
-    <button className={css.filterRow} type="button" aria-haspopup="dialog" aria-expanded={active==="student"} onClick={event=>open("student",event.currentTarget)}><span>{labels.student}</span><bdi>{student?selectedName??(ar?"الطالب المحدد":"Ausgewählter Schüler"):allChildren}</bdi><Icon name="chevron"/></button>
+    {allowStudent&&<button className={css.filterRow} type="button" aria-haspopup="dialog" aria-expanded={active==="student"} onClick={event=>open("student",event.currentTarget)}><span>{labels.student}</span><bdi>{student?selectedName??(ar?"الطالب المحدد":"Ausgewählter Schüler"):allChildren}</bdi><Icon name="chevron"/></button>}
     <NativeOverlay open={!!active} onDismiss={close} trigger={trigger} focusSelected dismissOutside restoreFallback sheet={{blocked:false,scrollChoices:true}} className={css.filterSheet}
       aria-label={active?labels[active]:labels.month}>
       {active&&<div className={css.filterSheetBody}>

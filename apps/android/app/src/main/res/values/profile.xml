@@ -24,4 +24,12 @@
     <string name="profile_no_teaching">لا توجد تكليفات تدريس حالية.</string>
     <string name="profile_invalid">راجع البيانات المدخلة.</string>
     <string name="profile_save_unconfirmed">تعذّر تأكيد الحفظ. لم تُحذف المدخلات؛ أعد المحاولة عند توفر الاتصال.</string>
+    <string name="profile_admin_role">الدور</string>
+    <string name="profile_admin_normal">مدير</string>
+    <string name="teacher_profile_title">الملف الشخصي والإعدادات</string>
+    <string name="teacher_profile_mine">ملفي الشخصي</string>
+    <string name="teacher_profile_settings">الإعدادات</string>
+    <string name="teacher_profile_account">الحساب</string>
+    <string name="teacher_profile_class_lead">مسؤول الفصل</string>
+    <string name="teacher_profile_class_support">دعم الفصل</string>
 </resources>

@@ -131,7 +131,7 @@ private fun dailyReviewIsCurrent(review:Confirmation,sheet:JSONObject,rows:List<
 }
 
 @Composable
-fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},reselection:Int=0,onHistoryContext:(String?,String?)->Unit={_,_->},openHistory:(String?,String?)->Unit) {
+fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,openOffline:()->Unit={},reselection:Int=0,onHistoryContext:(String?,String?)->Unit={_,_->},onInteractionLocked:(Boolean)->Unit={},openHistory:(String?,String?)->Unit) {
     val actor=model.session?.actor ?: return
     if(actor.persona!=Persona.Teacher)return
     val language=if (LocalConfiguration.current.locales[0].language=="de") "de" else "ar"
@@ -140,6 +140,8 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
     var day by remember(actor,initialDate) { mutableStateOf(initialDate?.takeIf(::timetableDate).orEmpty()) }
     var input by remember(actor,initialDate) { mutableStateOf(initialDate?.takeIf(::timetableDate).orEmpty()) }
     var edit by remember(actor,chosen,day) { mutableStateOf(DailyScopeEdit()) }
+    LaunchedEffect(edit.dirty,edit.busy,edit.unsafe){onInteractionLocked(edit.dirty||edit.busy||edit.unsafe)}
+    DisposableEffect(actor){onDispose{onInteractionLocked(false)}}
     var proposed by remember(actor,chosen,day) { mutableStateOf<(() -> Unit)?>(null) }
     var previouslyAuthorized by remember(actor,chosen,day) { mutableStateOf<String?>(null) }
     var refresh by remember(actor) { mutableStateOf(0) }
@@ -226,12 +228,7 @@ fun DailySheetScreen(model:IdentityViewModel,initialClass:String?=null,initialDa
                 }
             }
         }
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            TextButton(enabled=!edit.busy,onClick={requestScope(openOffline)}) {Text(stringResource(R.string.drafts_on_device))}
-            TextButton(enabled=!edit.busy,onClick={requestScope {
-                moveToHistory(chosen.takeIf{authorized&&catalogReady},null,known?.takeIf{catalogReady}?:day.takeIf(::timetableDate))
-            }}) {Text(stringResource(R.string.history_title))}
-        }
+
     }
     if(shownDay!=null&&chosen.isNotEmpty()) {
         key(actor,chosen,shownDay) {

@@ -122,9 +122,10 @@ class NativeGradebookNumericPresentationTest {
             assertTrue(ungraded.isNull("score"))
 
             tap(exact(action("Mehr")))
-            tap(exact(action("Hausaufgaben korrigieren")))
+            tap(exact(action("Hausaufgaben")))
             tap(exact(hasText(title,substring=true) and hasClickAction()))
-            compose.runOnIdle{assertEquals(WorkspacePage.Gradebook(),nav.page)}
+            tap(exact(action("Bewertungsliste")))
+            compose.runOnIdle{assertEquals(WorkspacePage.Gradebook(work,homeworkWorkspace=true),nav.page)}
             val zero="0 / 20"
             val pending="Noch keine Punktzahl erfasst"
             exact(literal(zero),unmerged=true)

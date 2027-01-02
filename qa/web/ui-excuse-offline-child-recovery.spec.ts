@@ -10,6 +10,7 @@ import {schoolFixtures} from "../fixtures/school";
 import {fixtureApi} from "../support/api";
 import {localOrigin,performanceProduction} from "../support/target";
 import {browserOptionsFor} from "../support/editor-platform";
+import {isolateOfflineDevHotReload} from "../support/offline-hmr";
 
 const copy={
   de:{reason:"Grund der Abwesenheit",note:"Zusätzliche Anmerkungen (optional)",draft:"Entschuldigung nicht gesendet",submit:"Entschuldigung an die Schule senden",
@@ -52,7 +53,8 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
       {name:"madrasty-ui-locale",value:locale,url:localOrigin,sameSite:"Lax"},
     ]);
     const page=await context.newPage();
-    await page.routeWebSocket(/\/_next\/webpack-hmr(?:\?|$)/,socket=>socket.onMessage(()=>{}));
+    let intentionalOffline=false;
+    if(!performanceProduction)await isolateOfflineDevHotReload(page,()=>intentionalOffline);
     const posts:{child:string;key:string|undefined;body:unknown}[]=[];
     context.on("request",request=>{
       if(request.method()!=="POST")return;
@@ -71,8 +73,9 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
       await page.goto(onlineRoute(child),{waitUntil:"domcontentloaded"});
       await expect(page.getByRole("heading",{name,exact:true})).toBeVisible({timeout:25_000});
       await reason.fill(value);
+      await page.locator(".guardian-excuse-editor details summary").click();
       await note.fill(noteValue);
-      await expect(page.getByText(text.draft,{exact:true})).toBeVisible();
+      await expect(page.getByText(text.draft,{exact:true})).toHaveCount(0);
       // Confirm the actual encrypted vault has committed the correct child slot
       // before cutting the whole document's connection, not just memory state.
       await expect.poll(()=>page.evaluate(async({child,day})=>{
@@ -88,6 +91,7 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
     await stage(ids.ahmed,initial.child.displayName,stageAhmed,noteAhmed);
     if(browserName==="chromium"){
       await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:25_000}).toBe(true);
+      intentionalOffline=true;
       await context.setOffline(true);
       await expect.poll(()=>page.evaluate(()=>navigator.onLine)).toBe(false);
       await submit.click();
@@ -132,6 +136,7 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
 
       // Online event returns to the selected authenticated child route.
       await context.setOffline(false);
+      intentionalOffline=false;
       await expect(page.locator(".school-shell")).toBeVisible({timeout:30_000});
       await expect(page).toHaveURL(url=>url.pathname.endsWith("/"+ids.ahmed+"/excuse"));
       await expect(reason).toHaveValue(updatedAhmed);

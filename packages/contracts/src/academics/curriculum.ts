@@ -20,7 +20,7 @@ export const curriculumOffering=z.object({
   id:z.uuid(),subjectId:z.uuid(),classId:z.uuid(),classCode:z.string(),classNameAr:z.string(),classNameDe:z.string(),
   yearId:z.uuid(),yearStart:schoolDateSchema,yearEnd:schoolDateSchema,canPlan:z.boolean(),canPublish:z.boolean(),canLog:z.boolean(),canGrade:z.boolean(),
 });
-export const lessonListQuery=pageQuerySchema.extend({childId:z.uuid().optional(),offeringId:z.uuid().optional()});
+export const lessonListQuery=pageQuerySchema.extend({childId:z.uuid().optional(),offeringId:z.uuid().optional(),history:z.literal("chronological").optional()});
 const content=z.object({
   sourceLanguage:localeSchema,titleAr:z.string().trim().max(200),bodyAr:z.string().trim().max(12000),
   titleDe:z.string().trim().max(200),bodyDe:z.string().trim().max(12000),
@@ -42,7 +42,7 @@ export const lessonPublished=z.object({publicationId:z.uuid(),publishedAt:z.iso.
 export const curriculumLesson=draft.extend({
   id:z.uuid(),offeringId:z.uuid(),unitId:z.uuid(),revision:revisionSchema,publishedRevision:revisionSchema.nullable(),
   publicationId:z.uuid().nullable(),publishedAt:z.iso.datetime().nullable(),canEdit:z.boolean(),canPublish:z.boolean(),
-  latestDeliveryDate:schoolDateSchema.nullable(),plannedLocation:curriculumLessonLocation.nullable().optional(),deliveryLocation:curriculumLessonLocation.nullable().optional(),
+  latestDeliveryDate:schoolDateSchema.nullable(),guardianHistoryState:z.enum(["upcoming","delivered","published"]).optional(),guardianHistoryDate:schoolDateSchema.optional(),plannedLocation:curriculumLessonLocation.nullable().optional(),deliveryLocation:curriculumLessonLocation.nullable().optional(),
 });
 export type CurriculumSubject=z.infer<typeof curriculumSubject>;
 export type CurriculumOffering=z.infer<typeof curriculumOffering>;

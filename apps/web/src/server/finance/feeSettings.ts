@@ -83,7 +83,10 @@ export function financeBillingOptions(actor:ActorContext,requested?:string){
     const period=requested??context.schoolMonth;
     const classes=await tx`select id,code,name_ar as "nameAr",name_de as "nameDe"
       from app.billing_class_choices(${month(period)}::date) order by code,id`;
-    return billingOptions.parse({...context,period,classes});
+    const [current]=await tx`select ${fields(tx)} from app.school_tariffs() t where t.effective_month<=${month(context.schoolMonth)}::date order by t.effective_month desc limit 1`;
+    const [next]=await tx`select ${fields(tx)} from app.school_tariffs() t where t.effective_month>${month(context.schoolMonth)}::date order by t.effective_month asc limit 1`;
+    const [latest]=await tx`select ${fields(tx)} from app.school_tariffs() t order by t.effective_month desc limit 1`;
+    return billingOptions.parse({...context,period,classes,currentTariff:current??null,nextTariff:next??null,latestTariff:latest??null});
   });
 }
 export function financePupilOptions(actor:ActorContext,input:z.infer<typeof billingPupilQuery>){

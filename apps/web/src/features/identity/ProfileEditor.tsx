@@ -10,15 +10,17 @@ import Link from "next/link";
 import {createPortal} from "react-dom";
 import {useRouter,useSearchParams} from "next/navigation";
 import {profileReturn} from "@/ui/contextual-back";
-import {parseProfileCredentialReturn,profileCredentialReturnParams,rememberChildProfileReturn,takeChildProfileReturn,type ProfileCredentialReturn} from "./profile-navigation";
+import {parseProfileCredentialReturn,profileCredentialReturnParams,rememberChildProfileReturn,takeChildProfileReturn,rememberOwnCredentialReturn,takeOwnCredentialReturn,type ProfileCredentialReturn} from "./profile-navigation";
 import {z} from "zod";
-import {accountProfilePatch,accountProfileSchema,profileSavedSchema,childSummarySchema,teachingViewSchema,type AccountProfile,type AccountProfilePatch,type Locale} from "@madrasty/contracts";
+import {accountProfilePatch,accountProfileSchema,profileSavedSchema,childSummarySchema,teachingViewSchema,type AccountProfile,type AccountProfilePatch,type Locale,type Preferences,type SchoolSession} from "@madrasty/contracts";
 import {useAccountScope} from "@/ui/AccountScope";
 import {useSchoolCommand} from "@/api/commands";
 import {requestApi,ApiResponseError} from "@/api/client";
 import {dictionary,localizedError} from "@/i18n";
 import {Icon} from "@/ui/Icon";
 import {NativeActionGroup,NativeAvatar,NativeButton} from "@/ui/NativeControls";
+import {AccountPreferences} from "./AccountPreferences";
+import {SessionControls} from "./SessionControls";
 
 const copy={
  ar:{title:"الملف الشخصي",mine:"بياناتي",children:"أبنائي",name:"الاسم",birth:"تاريخ الميلاد",phone:"رقم الهاتف",address:"العنوان (اختياري)",age:"العمر",years:"سنة",save:"حفظ",reload:"تحديث البيانات",invalid:"راجع البيانات المدخلة.",edit:"تعديل",cancel:"إلغاء",email:"البريد الإلكتروني لتسجيل الدخول",changeEmail:"تغيير البريد الإلكتروني",changePassword:"تغيير كلمة السر",security:"أمان الحساب",missing:"غير محدد",class:"الفصل",discard:"تجاهل التغييرات غير المحفوظة؟",teaching:"الفصول والمواد",noTeaching:"لا توجد تكليفات تدريس حالية."},
@@ -89,8 +91,14 @@ export function ProfileRouteFrame({locale,failure,backHref,children}:{locale:Loc
   </section>}
  </main>;
 }
-export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale;initial:AccountProfile;initialConfirmedAt?:string}){
+export function ProfileEditor({locale,initial,initialConfirmedAt,staffSettings,adminRole}:{locale:Locale;initial:AccountProfile;initialConfirmedAt?:string;staffSettings?:{initial:Preferences;session:SchoolSession;returnTo:string};adminRole?:"root"|"admin"}){
  const t=copy[locale],actor=useAccountScope(),command=useSchoolCommand(actor.persona);
+ const teacher=actor.persona==="teacher",admin=actor.persona==="admin",parent=actor.persona==="guardian",compactStaff=teacher||admin,compactProfile=compactStaff||parent;
+ function profileValidationField(error:unknown,kind:AccountProfilePatch["kind"]){
+  const field=error instanceof ApiResponseError&&error.code==="validation"?profileField(Object.keys(error.fields??{}),kind):undefined;
+  return compactStaff&&(field==="birth"||field==="address")?undefined:field;
+ }
+ const teacherTitle=locale==="ar"?"الملف الشخصي والإعدادات":"Profil & Einstellungen";
  const router=useRouter();
  const search=useSearchParams();
  const returnTo=encodeURIComponent(profileReturn(locale,search.get("returnTo")));
@@ -120,8 +128,10 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
  const [assignmentError,setAssignmentError]=useState<string>();
  const [assignmentPending,setAssignmentPending]=useState(actor.persona==="teacher");
  const [classError,setClassError]=useState<string>();
- const [classPending,setClassPending]=useState(actor.persona==="guardian");
+ const [classPending,setClassPending]=useState(false);
  const [dirty,setDirty]=useState(false);
+ const [preferencesDraft,setPreferencesDraft]=useState(false),[preferencesWorking,setPreferencesWorking]=useState(false);
+ const preferencesExit=useRef({dirty:false,working:false});preferencesExit.current={dirty:(admin||parent)&&preferencesDraft,working:(admin||parent)&&preferencesWorking};
  const discardTrigger=useRef<HTMLElement>(null);
  const writeActive=useRef(false),dirtyActive=useRef(false),discardConfirmed=useRef(false);
  const detachExitGuard=useRef<(()=>void)|undefined>(undefined);
@@ -146,10 +156,10 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
  function cancel(){requestDiscard("cancel")}
  function dismissDiscard(){discardConfirmed.current=false;retryReturn.current=null;setDiscardAction(undefined)}
  useLayoutEffect(()=>{
-  const blocked=()=>dirtyActive.current||writeActive.current;
+  const blocked=()=>dirtyActive.current||writeActive.current||preferencesExit.current.dirty||preferencesExit.current.working;
   const unload=(event:BeforeUnloadEvent)=>{if(blocked()){event.preventDefault();event.returnValue="";}};
   const request=(commit:()=>void,origin:HTMLElement|null)=>{
-    if(writeActive.current)return;
+    if(writeActive.current||preferencesExit.current.working)return;
     discardConfirmed.current=false;discardTrigger.current=origin;
     setDiscardAction(current=>current??{commit});
   };
@@ -171,10 +181,10 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
     event.preventDefault();const key=destination.key;
     request(()=>{const {committed,finished}=navigation.traverseTo(key);void Promise.all([committed,finished]).catch(()=>{});},document.activeElement instanceof HTMLElement?document.activeElement:null);
   };
-  navigation?.addEventListener("navigate",traverse);document.addEventListener("click",link,true);if(dirty||busy)window.addEventListener("beforeunload",unload);
+  navigation?.addEventListener("navigate",traverse);document.addEventListener("click",link,true);if(dirty||busy||preferencesDraft||preferencesWorking)window.addEventListener("beforeunload",unload);
   const detach=()=>{navigation?.removeEventListener("navigate",traverse);document.removeEventListener("click",link,true);window.removeEventListener("beforeunload",unload);};
   detachExitGuard.current=detach;return()=>{detach();detachExitGuard.current=undefined};
- },[router,dirty,busy]);
+ },[router,dirty,busy,preferencesDraft,preferencesWorking]);
  const headers={"X-School-Persona":actor.persona};
  const errorMessage=(error:unknown)=>error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"];
  useEffect(()=>{
@@ -187,7 +197,7 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
   }).catch(error=>{
     if(!controller.signal.aborted&&version===profileReadVersion.current){if(profileDenied(error))denyProfile();setReadError(errorMessage(error))}
   }).finally(()=>{if(!controller.signal.aborted&&version===profileReadVersion.current)setProfilePending(false)}));
-  if(actor.persona==="guardian"){
+  if(actor.persona==="guardian"&&!parent){
    setClassPending(true);
    reads.push(requestApi("/me/children?limit=100",z.array(childSummarySchema),{headers,signal:controller.signal}).then(({data})=>{
     if(!controller.signal.aborted){setClasses(Object.fromEntries(data.filter(c=>c.currentClass).map(c=>[c.id,c.currentClass!.code])));setClassConfirmedAt(new Date().toISOString());setClassError(undefined)}
@@ -229,10 +239,16 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
   retryReturn.current=null;
  },[retrying,readDenied,selected]);
  // Only the two existing credential destinations may carry presentation state.
- // Replace the current history entry (never insert a synthetic Back entry).
+ // Current own-profile security links use Next Link directly. Legacy child
+ // restoration retains its existing opaque marker and exact scoped history.
  function openCredential(event:ReactMouseEvent<HTMLAnchorElement>,action:ProfileCredentialReturn["action"]){
   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   const anchor=captureProfileAnchor(event.currentTarget);
+  if(!selected){
+   departure.current=true;
+   rememberOwnCredentialReturn(credentialScope,returnTo,{action,offset:Math.max(0,Math.round(anchor.top))});
+   return; // Do not cancel the semantic link or concurrently write current history.
+  }
   const childKey=selected?window.crypto?.randomUUID?.():undefined;
   if(childKey&&selected)rememberChildProfileReturn({key:childKey,scope:credentialScope,action,childId:selected,listAnchor:childReturn.current});
   const params=profileCredentialReturnParams({action,offset:Math.max(0,Math.round(anchor.top)),childKey});
@@ -246,29 +262,33 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
  function restoreCredential(){
   const current=new URL(window.location.href);
   if(!current.pathname.endsWith("/account/profile")||departure.current||!hydrated||profilePending)return;
-  const origin=parseProfileCredentialReturn(current.searchParams.get("profileOrigin"),current.searchParams.get("profileOffset"),current.searchParams.get("profileChildReturn"));
+  const explicit=parseProfileCredentialReturn(current.searchParams.get("profileOrigin"),current.searchParams.get("profileOffset"),current.searchParams.get("profileChildReturn"));
+  const own=explicit?.childKey?null:takeOwnCredentialReturn(credentialScope,returnTo,explicit?.action);
+  const origin=explicit?{...explicit,offset:explicit.offset??own?.offset??null}:own;
   if(!origin)return;
   const saved=origin.childKey?takeChildProfileReturn(origin.childKey,credentialScope,origin.action):null;
   if(!readDenied&&!editing){
    const opener=`profile-security-${origin.action}`;
-   if(saved&&profile.guardian&&profile.children.some(c=>c.id===saved.childId)){
+   if(!parent&&saved&&profile.guardian&&profile.children.some(c=>c.id===saved.childId)){
     childReturn.current=saved.listAnchor;
     if(selected===saved.childId)restoreProfileAnchor({top:origin.offset??0,opener},"profile-child-heading");
     else{credentialFocus.current={top:origin.offset??0,opener};setSelected(saved.childId);}
    }else if(!selected){
-    if(origin.childKey&&profile.guardian)restoreProfileAnchor(null,"profile-children-heading");
+    if(origin.childKey&&profile.guardian&&!parent)restoreProfileAnchor(null,"profile-children-heading");
     else restoreProfileAnchor({top:origin.offset??0,opener},"profile-heading");
    }
   }
-  current.searchParams.delete("profileOrigin");current.searchParams.delete("profileOffset");current.searchParams.delete("profileChildReturn");
-  window.history.replaceState(window.history.state,"",current.pathname+current.search+current.hash);
+  if(explicit){
+   current.searchParams.delete("profileOrigin");current.searchParams.delete("profileOffset");current.searchParams.delete("profileChildReturn");
+   window.history.replaceState(window.history.state,"",current.pathname+current.search+current.hash);
+  }
  }
- useLayoutEffect(()=>{if(credentialReturn)restoreCredential()},[credentialReturn?.action,credentialReturn?.offset,credentialReturn?.childKey,hydrated,profilePending,readDenied,editing,selected,profile,credentialScope]);
+ useLayoutEffect(()=>{restoreCredential()},[credentialReturn?.action,credentialReturn?.offset,credentialReturn?.childKey,hydrated,profilePending,readDenied,editing,selected,profile,credentialScope,returnTo]);
  useEffect(()=>{
   const returned=()=>{departure.current=false;restoreCredential()};
   window.addEventListener("popstate",returned);window.addEventListener("pageshow",returned);
   return()=>{window.removeEventListener("popstate",returned);window.removeEventListener("pageshow",returned)};
- },[hydrated,profilePending,readDenied,editing,selected,profile,credentialScope]);
+ },[hydrated,profilePending,readDenied,editing,selected,profile,credentialScope,returnTo]);
  useEffect(()=>{
   if(!busy&&feedback?.field)document.getElementById(`profile-${feedback.field}`)?.focus();
   else if(!busy&&feedback?.error&&!feedback.field)document.getElementById("profile-form-error")?.focus();
@@ -300,7 +320,7 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
    if(confirmedWrite){if(profileDenied(error))denyProfile();else setReadError(errorMessage(error))}
    else if(submitted.kind!=="child"&&profileDenied(error))denyProfile();
    else if(!(error instanceof ApiResponseError)||error.status>=500)setFeedback({error:true,message:unconfirmedSave});
-   else setFeedback({error:true,message:errorMessage(error),field:error instanceof ApiResponseError&&error.code==="validation"?profileField(Object.keys(error.fields??{}),submitted.kind):undefined});
+   else setFeedback({error:true,message:errorMessage(error),field:profileValidationField(error,submitted.kind)});
   }finally{writeActive.current=false;setBusy(false)}
  }
  function fieldProps(field:ProfileField){return {id:`profile-${field}`,disabled:busy||retrying,"aria-invalid":feedback?.field===field,"aria-describedby":feedback?.field===field?"profile-field-error":undefined}}
@@ -319,51 +339,40 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
    variant="primary" busy={busy} busyLabel={dictionary(locale).pending} disabled={retrying}>{t.save}</NativeButton>
    <NativeButton disabled={busy||retrying} onClick={cancel}>{t.cancel}</NativeButton></NativeActionGroup></>}
  const birthField=(date:string|null)=><div className="profile-field"><label>{t.birth}<input {...fieldProps("birth")} name="birth" type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} defaultValue={date??""}/></label>{fieldError("birth")}</div>;
- function childDetails(c:Child){return <>
-  <div className="profile-section-title"><h2 id="profile-child-heading" tabIndex={-1}><bdi>{c.displayName}</bdi></h2><button type="button" className="plain-button" disabled={!!editing&&(busy||retrying)} onClick={()=>{if(editing){cancel();return}setSelected(null)}}>{dictionary(locale).back}</button></div>
-  {editing===c.id?<form className="auth-form" aria-labelledby="profile-child-heading" aria-busy={busy} onChange={changed} onSubmit={e=>void save(e,f=>({kind:"child",id:c.id,revision:edit!.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth")}))}>
-   <div className="profile-field"><label>{t.name}<input {...fieldProps("name")} name="name" required maxLength={200} defaultValue={c.displayName}/></label>{fieldError("name")}</div>{birthField(c.birthDate)}{buttons()}
-  </form>:<><dl>{row(t.birth,c.birthDate,true)}{row(t.age,c.age===null?null:new Intl.NumberFormat(locale).format(c.age)+" "+t.years)}{classes[c.id]&&row(t.class,classes[c.id])}</dl><button type="button" id="profile-edit-child" className="plain-button" disabled={!hydrated||retrying||awaitingConfirmedRead||busy} onClick={event=>{editReturn.current=captureProfileAnchor(event.currentTarget);setEdit({target:c.id,revision:c.revision})}}>{t.edit}</button></>}
- </>}
- if(readDenied)return <div className="account-profile"><h1 id="profile-denied-heading" tabIndex={-1}>{t.title}</h1><AsyncSurface locale={locale} state={{kind:"forbidden"}}/></div>;
- return <div className="account-profile">
+ if(readDenied)return <div className="account-profile"><h1 id="profile-denied-heading" tabIndex={-1}>{compactProfile?teacherTitle:t.title}</h1><AsyncSurface locale={locale} state={{kind:"forbidden"}}/></div>;
+ return <div className="account-profile" data-staff-profile={compactStaff||undefined} data-parent-profile={parent||undefined}>
   {editing&&<ActiveTask/>}
-  <h1 id="profile-heading" tabIndex={-1}>{t.title}</h1>
-  <section className="profile-identity"><NativeAvatar name={profile.displayName} locale={locale} size={80}/><div><h2><bdi>{profile.displayName||t.missing}</bdi></h2><p>{dictionary(locale)[actor.persona]}</p><ProfileReadIndicator pending={(profilePending||busy&&awaitingConfirmedRead)&&!retrying} locale={locale}/></div></section>
+  <h1 id="profile-heading" tabIndex={-1}>{compactProfile?teacherTitle:t.title}</h1>
+  {!compactProfile&&<section className="profile-identity"><NativeAvatar name={profile.displayName} locale={locale} size={80}/><div><h2><bdi>{profile.displayName||t.missing}</bdi></h2><p>{dictionary(locale)[actor.persona]}</p><ProfileReadIndicator pending={(profilePending||busy&&awaitingConfirmedRead)&&!retrying} locale={locale}/></div></section>}
   {(readError||retrying&&retryTarget==="profile")&&<div className="profile-read-recovery" aria-describedby={readError?"profile-read-error":undefined}>
    {readError&&<p id="profile-read-error" role="alert" className="profile-error">{readError}</p>}
    {readError&&confirmedProfileAt&&<ConfirmedAt locale={locale} value={confirmedProfileAt}/>}
    <NativeButton id="profile-retry-profile" type="button" busy={retrying&&retryTarget==="profile"} busyLabel={dictionary(locale).loading} disabled={busy||retrying} onClick={()=>requestDiscard("reload")}>{t.reload}</NativeButton>
   </div>}
-  <section className="profile-card"><div className="profile-section-title"><h2 id="profile-mine-heading" tabIndex={-1}>{t.mine}</h2>{personal&&!editing&&<button type="button" id="profile-edit-self" className="plain-button" disabled={!hydrated||retrying||awaitingConfirmedRead||busy} onClick={event=>{editReturn.current=captureProfileAnchor(event.currentTarget);childReturn.current=null;setEdit({target:"self",revision:personal.revision});setSelected(null)}}>{t.edit}</button>}</div>
+  <section className="profile-card"><div className="profile-section-title"><h2 id="profile-mine-heading" tabIndex={-1}>{compactProfile?(locale==="ar"?"ملفي الشخصي":"Mein Profil"):t.mine}</h2>{compactProfile&&<ProfileReadIndicator pending={(profilePending||busy&&awaitingConfirmedRead)&&!retrying} locale={locale}/>} {personal&&!editing&&<button type="button" id="profile-edit-self" className="plain-button" disabled={!hydrated||retrying||awaitingConfirmedRead||busy||(admin||parent)&&(preferencesDraft||preferencesWorking)} onClick={event=>{editReturn.current=captureProfileAnchor(event.currentTarget);childReturn.current=null;setEdit({target:"self",revision:personal.revision});setSelected(null)}}>{t.edit}</button>}</div>
   {editing==="self"&&personal?<form className="auth-form" aria-busy={busy} onChange={changed} onSubmit={e=>void save(e,f=>{
-   const common={revision:edit!.revision,displayName:String(f.get("name")??""),birthDate:optional(f,"birth"),phone:optional(f,"phone")};
-   return profile.guardian?{kind:"guardian",...common,emergencyAddress:optional(f,"address")}:{kind:"staff",...common,address:optional(f,"address")};
+   const common={revision:edit!.revision,birthDate:compactProfile?personal.birthDate:optional(f,"birth"),phone:optional(f,"phone")};
+   return profile.guardian?{kind:"guardian",...common,emergencyAddress:optional(f,"address")} :{kind:"staff",...common,displayName:String(f.get("name")??""),address:compactStaff?addr:optional(f,"address")};
   })}>
-   <div className="profile-field"><label>{t.name}<input {...fieldProps("name")} name="name" required maxLength={200} defaultValue={profile.displayName??""}/></label>{fieldError("name")}</div>
-   {birthField(personal.birthDate)}
+   {parent?<dl>{row(t.name,profile.displayName)}</dl>:<div className="profile-field"><label>{t.name}<input {...fieldProps("name")} name="name" required maxLength={200} defaultValue={profile.displayName??""}/></label>{fieldError("name")}</div>}
+   {!compactProfile&&birthField(personal.birthDate)}
    <div className="profile-field"><label>{t.phone}<input {...fieldProps("phone")} name="phone" type="tel" dir="ltr" maxLength={48} defaultValue={personal.phone??""}/></label>{fieldError("phone")}</div>
-   <div className="profile-field"><label>{t.address}<textarea {...fieldProps("address")} name="address" rows={2} maxLength={500} defaultValue={addr??""}/></label>{fieldError("address")}</div>
+   {!compactStaff&&<div className="profile-field"><label>{t.address}<textarea {...fieldProps("address")} name="address" rows={2} maxLength={500} defaultValue={addr??""}/></label>{fieldError("address")}</div>}
    {buttons()}
-  </form>:<dl>{row(t.name,profile.displayName)}{row(t.email,profile.loginEmail,true,readError?dictionary(locale)["error.unavailable"]:"—")}{row(t.birth,personal?.birthDate,true)}{row(t.phone,personal?.phone,true)}{row(t.address,addr)}</dl>}</section>
-  {profile.guardian&&editing!=="self"&&<section className="profile-card">{child?childDetails(child):<><h2 id="profile-children-heading" tabIndex={-1}>{t.children}</h2>{profile.children.length===0?<p>{dictionary(locale).empty}</p>:<ul className="group-list">{profile.children.map(c=><li key={c.id}><button type="button" id={`profile-child-${c.id}`} className="group-row profile-child-row" disabled={!hydrated||retrying} onClick={event=>{childReturn.current=captureProfileAnchor(event.currentTarget);setSelected(c.id);setEdit(null)}}><span><bdi>{c.displayName}</bdi>{classes[c.id]&&<small>{classes[c.id]}</small>}</span><Icon name="chevron"/></button></li>)}</ul>}</>}
-   <ProfileReadIndicator pending={classPending&&!retrying} refresh={!!classConfirmedAt} locale={locale}/>
-   {classError&&<p role="alert" className="profile-error">{classError}</p>}
-   {classError&&classConfirmedAt&&<ConfirmedAt locale={locale} value={classConfirmedAt}/>}
-   {(classError||retrying&&retryTarget==="classes")&&regionRetry("classes")}
-  </section>}
+  </form>:<dl>{row(t.name,profile.displayName)}{row(t.email,profile.loginEmail,true,readError?dictionary(locale)["error.unavailable"]:"—")}{!compactProfile&&row(t.birth,personal?.birthDate,true)}{row(t.phone,personal?.phone,true)}{admin&&row(locale==="ar"?"الدور":"Rolle",adminRole==="root"?(locale==="ar"?"المدير الرئيسي":"Hauptadmin"):adminRole==="admin"?(locale==="ar"?"مدير":"Admin"):null,false,dictionary(locale)["error.unavailable"])}{!compactStaff&&row(t.address,addr)}</dl>}</section>
   {!editing&&actor.persona==="teacher"&&<section className="profile-card"><h2 id="profile-teaching-heading" tabIndex={-1}>{t.teaching}</h2>
    {assignmentPending&&assignments===null&&!assignmentError&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"records"}}/>}
-   {assignments!==null&&<ProfileReadIndicator pending={assignmentPending&&assignments!==null&&!retrying} locale={locale}/>}
-   {assignments!==null&&(assignments.length===0?<p>{t.noTeaching}</p>:<dl>{assignments.map(a=> <div className="profile-data-row" key={a.id}><dt><bdi>{locale==="ar"?a.classNameAr:a.classNameDe}</bdi></dt><dd><bdi>{(locale==="ar"?a.subjectNameAr:a.subjectNameDe)||a.classCode}</bdi></dd></div>)}</dl>)}
+   {assignments!==null&&assignmentPending&&<ProfileReadIndicator pending={assignmentPending&&assignments!==null&&!retrying} locale={locale}/>}
+   {assignments!==null&&(assignments.length===0?<p>{t.noTeaching}</p>:<dl>{assignments.map(a=> <div className="profile-data-row" key={a.id}><dt><bdi>{locale==="ar"?a.classNameAr:a.classNameDe}</bdi></dt><dd><bdi>{(locale==="ar"?a.subjectNameAr:a.subjectNameDe)||(a.kind==="primary"?(locale==="ar"?"مسؤول الفصل":"Klassenleitung"):(locale==="ar"?"دعم الفصل":"Unterstützung"))}</bdi></dd></div>)}</dl>)}
    {assignmentError&&<p role="alert" className="profile-error">{assignmentError}</p>}
    {assignmentError&&assignmentConfirmedAt&&<ConfirmedAt locale={locale} value={assignmentConfirmedAt}/>}
    {(assignmentError||retrying&&retryTarget==="teaching")&&regionRetry("teaching")}
   </section>}
-  {!editing&&<><section className="profile-card"><h2>{t.security}</h2><div className="profile-security-links">
+  {compactProfile&&staffSettings&&<div hidden={!!editing}><AccountPreferences locale={locale} {...staffSettings} embedded singleLanguage={admin||parent} onDraftChange={admin||parent?setPreferencesDraft:undefined} onWorkingChange={admin||parent?setPreferencesWorking:undefined}/></div>}
+  {!editing&&<><section className="profile-card"><h2>{compactProfile?(locale==="ar"?"الحساب":"Konto"):t.security}</h2><div className="profile-security-links">
    <Link id="profile-security-email" href={`/${locale}/account/security?action=email&returnTo=${returnTo}${selected?"":"&profileOrigin=email"}`} onClick={event=>openCredential(event,"email")} className="group-row"><span>{t.changeEmail}</span><Icon name="chevron"/></Link>
    <Link id="profile-security-password" href={`/${locale}/account/security?action=password&returnTo=${returnTo}${selected?"":"&profileOrigin=password"}`} onClick={event=>openCredential(event,"password")} className="group-row"><span>{t.changePassword}</span><Icon name="chevron"/></Link>
-  </div></section>
+  </div>{compactProfile&&staffSettings&&<SessionControls locale={locale} session={staffSettings.session} showRoleSwitch={false} controlsEnabled={!(admin||parent)||!preferencesWorking}/>}</section>
 </>}
   {feedback&&!feedback.error&&<ProfileSnackbar message={feedback.message}/>}
   <NativeOverlay open={!!discardAction} trigger={discardTrigger} className={styles.discardConfirmation} aria-label={t.discard} restoreFallback shouldRestoreFocus={()=>!discardConfirmed.current} onDismiss={dismissDiscard}>
@@ -371,7 +380,7 @@ export function ProfileEditor({locale,initial,initialConfirmedAt}:{locale:Locale
     <NativeActionGroup>
       <NativeButton autoFocus onClick={dismissDiscard}>{locale==="ar"?"متابعة التعديل":"Weiter bearbeiten"}</NativeButton>
       <NativeButton variant="destructive" disabled={busy} onClick={()=>{
-        if(!discardAction||busy||writeActive.current)return;
+        if(!discardAction||busy||writeActive.current||preferencesExit.current.working)return;
         discardConfirmed.current=true;setDiscardAction(undefined);
         if(typeof discardAction==="string")finishDiscard(discardAction);
         else{detachExitGuard.current?.();finishDiscard("cancel");discardAction.commit();}

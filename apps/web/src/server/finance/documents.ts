@@ -4,20 +4,21 @@ import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import type { InvoiceDetail, ReceiptDetail, Locale, CashbookMonth } from "@madrasty/contracts";
 
-const W=1240,H=1754,margin=90,bodyWidth=W-margin*2,accent="#21665b",ink="#173b35",muted="#546660";
-type Block={text:string;value?:string;size?:number;color?:string;bold?:boolean;gap?:number};
+const W=1240,H=1754,M=92,C=W-2*M,bottom=1570;
+const accent="#07523d",ink="#203a36",muted="#516962",rule="#d5e0dc",wash="#eaf4ef";
 const labels={
   de:{invoice:"Rechnung",receipt:"Zahlungsbestätigung",number:"Nummer",payer:"Rechnungsempfänger",student:"Schüler",studentNumber:"Schülernummer",period:"Abrechnungsmonat",issued:"Rechnungsdatum",due:"Fälligkeit",status:"Status",unpaid:"Offen",partial:"Teilweise bezahlt",paid:"Bezahlt",cancelled:"Storniert",position:"Rechnungspositionen",total:"Ursprünglicher Rechnungsbetrag",allocated:"Zugeordnete Zahlungen",balance:"Offener Betrag",adjusted:"Aktueller Gebührenbetrag",method:"Zahlungsart",cash:"Barzahlung",bank:"Banküberweisung",received:"Eingangsdatum",receiptAmount:"Ursprünglicher Zahlungseingang",active:"Aktuell erfasster Betrag",applied:"Aktuell zugeordnet",reversed:"Zuordnung aufgehoben",voided:"Storniert",needs_matching:"Noch nicht vollständig zugeordnet",allocatedState:"Vollständig zugeordnet",allocations:"Rechnungszuordnungen",transfer:"Überweisungsdaten",reference:"Verwendungszweck",beneficiary:"Empfänger",thanks:"Vielen Dank für Ihre Unterstützung.",snapshot:"Stand",page:"Seite"},
   ar:{invoice:"فاتورة",receipt:"إثبات سداد",number:"الرقم",payer:"مسؤول السداد",student:"الطالب",studentNumber:"رقم الطالب",period:"شهر الاشتراك",issued:"تاريخ إصدار الفاتورة",due:"موعد السداد",status:"الحالة",unpaid:"مستحقة",partial:"مسددة جزئيًا",paid:"مسددة",cancelled:"ملغاة",position:"بنود الفاتورة",total:"قيمة الفاتورة الأصلية",allocated:"المبالغ المخصصة",balance:"المبلغ المتبقي",adjusted:"الرسوم الحالية",method:"طريقة الدفع",cash:"نقدي",bank:"تحويل بنكي",received:"تاريخ الاستلام",receiptAmount:"المبلغ المستلم الأصلي",active:"المبلغ المثبت حاليًا",applied:"المبلغ المخصص حاليًا",reversed:"تم إلغاء التخصيص",voided:"ملغى",needs_matching:"لم يخصص بالكامل",allocatedState:"مخصص بالكامل",allocations:"تخصيصات الفواتير",transfer:"بيانات التحويل",reference:"مرجع التحويل",beneficiary:"المستفيد",thanks:"شكرًا لدعمكم للمدرسة.",snapshot:"حالة الحساب بتاريخ",page:"صفحة"},
 } as const;
 const esc=(s:string)=>s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-const date=(s:string,locale:Locale)=>new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"de-DE",{dateStyle:"medium",timeZone:"Europe/Berlin"}).format(new Date(s.length===10?s+"T12:00:00Z":s));
-const money=(n:number,currency:string,locale:Locale)=>{
-  const fmt=new Intl.NumberFormat(locale==="ar"?"ar-EG":"de-DE",{style:"currency",currency});
+// Consistent European accounting numerals in both locales. Isolate values from
+// labels in separate raster columns so dates, invoice numbers and IBANs remain LTR.
+const date=(s:string)=>new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Europe/Berlin"}).format(new Date(s.length===10?s+"T12:00:00Z":s));
+const money=(n:number,currency:string)=>{
+  const fmt=new Intl.NumberFormat("de-DE",{style:"currency",currency});
   return fmt.format(n/10**(fmt.resolvedOptions().maximumFractionDigits??2));
 };
-const pair=(text:string,value:string):Block=>({text,value});
-const heading=(text:string):Block=>({text,size:31,bold:true,color:accent,gap:22});
+const month=(s:string,locale:Locale)=>new Intl.DateTimeFormat(locale==="ar"?"ar-EG-u-nu-latn":"de-DE",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(s+"-01T12:00:00Z"));
 
 async function fontPath(){
   const root=join(process.cwd(),"node_modules","@fontsource","ibm-plex-sans-arabic");
@@ -26,65 +27,6 @@ async function fontPath(){
   await sharp({text:{text:"Madrasty",font:"IBM Plex Sans Arabic 22",fontfile:join(root,"files","ibm-plex-sans-arabic-latin-400-normal.woff2"),rgba:true}}).png().toBuffer();
   return arabic;
 }
-async function renderDocument(title:string,number:string,locale:Locale,blocks:Block[]){
-  const rtl=locale==="ar",t=labels[locale],fontfile=await fontPath().catch(cause=>{console.error("Finance PDF stage: font initialization",cause instanceof Error?cause.name:"unknown");throw cause;});
-  const logo=await readFile(join(process.cwd(),"public","school-192.png")).then(b=>sharp(b).resize(80,80,{fit:"contain"}).png().toBuffer()).catch(cause=>{console.error("Finance PDF stage: logo initialization",cause instanceof Error?cause.name:"unknown");throw cause;});
-  type Layer={input:Buffer;left:number;top:number};
-  let layers:Layer[]=[],y=0;
-  const pages:Buffer[]=[],textPages:PdfTextRun[][]=[];
-  let textRuns:PdfTextRun[]=[];
-  const raster=async(text:string,width:number,size:number,color:string,bold=false,align:"left"|"right"=rtl?"right":"left")=>{
-    const markup='<span foreground="'+color+'">'+(bold?"<b>":"")+esc(text||" ")+(bold?"</b>":"")+"</span>";
-    const {data,info}=await sharp({text:{text:markup,font:"IBM Plex Sans Arabic "+size,fontfile,width,align,rgba:true,wrap:"word-char"}}).png().toBuffer({resolveWithObject:true}).catch(cause=>{console.error("Finance PDF stage: text raster",cause instanceof Error?cause.name:"unknown");throw cause;});
-    return {data,width:info.width,height:info.height};
-  };
-  const put=async(text:string,left:number,top:number,width:number,size:number,color:string,bold=false,align:"left"|"right"=rtl?"right":"left")=>{
-    const image=await raster(text,width,size,color,bold,align);
-    const x=align==="right"?left+width-image.width:left;
-    layers.push({input:image.data,left:x,top});
-    textRuns.push({text,left:x,top,width:image.width,height:image.height});
-    return image.height;
-  };
-  async function start(){
-    textRuns=[];
-    layers=[{input:logo,left:rtl?W-margin-80:margin,top:60}];
-    await put("Madrasty El Arabia",rtl?margin:margin+105,68,bodyWidth-105,32,accent,true);
-    const rule=await sharp({create:{width:bodyWidth,height:5,channels:3,background:accent}}).png().toBuffer();
-    layers.push({input:rule,left:margin,top:162});
-    const a=await put(title,margin,192,bodyWidth,46,ink,true);
-    const b=await put(t.number+": "+number,margin,207+a,bodyWidth,25,muted);
-    y=236+a+b;
-  }
-  async function finish(){
-    await put(t.snapshot+": "+date(new Date().toISOString(),locale),margin,H-105,bodyWidth-130,19,muted);
-    await put(t.page+" "+(pages.length+1),W-margin-125,H-105,125,19,muted,false,"right");
-    textPages.push(textRuns);
-    pages.push(await sharp({create:{width:W,height:H,channels:3,background:"#ffffff"}}).composite(layers).jpeg({quality:94,chromaSubsampling:"4:4:4"}).toBuffer().catch(cause=>{console.error("Finance PDF stage: page composite",cause instanceof Error?cause.name:"unknown");throw cause;}));
-  }
-  await start();
-  for(const block of blocks){
-    const size=block.size??26,color=block.color??ink;
-    const labelWidth=block.value===undefined?bodyWidth:Math.floor(bodyWidth*.48),valueWidth=bodyWidth-labelWidth-30;
-    const a=await raster(block.text,labelWidth,size,color,block.bold);
-    const b=block.value===undefined?undefined:await raster(block.value,valueWidth,size,color,block.bold,rtl?"left":"right");
-    const height=Math.max(a.height,b?.height??0)+18+(block.gap??0);
-    if(y+height>H-145){await finish();await start();}
-    if(y+height>H-145)throw new Error("Document row exceeds page");
-    const labelLeft=rtl?W-margin-labelWidth:margin;
-    const x=rtl?labelLeft+labelWidth-a.width:labelLeft;
-    layers.push({input:a.data,left:x,top:y});
-    textRuns.push({text:block.text,left:x,top:y,width:a.width,height:a.height});
-    if(b&&block.value!==undefined){
-      const left=rtl?margin:W-margin-valueWidth,x=rtl?left:left+valueWidth-b.width;
-      layers.push({input:b.data,left:x,top:y});
-      textRuns.push({text:block.value,left:x,top:y,width:b.width,height:b.height});
-    }
-    y+=height;
-  }
-  await finish();
-  return imagePdf(pages,textPages,locale);
-}
-
 type PdfTextRun={text:string;left:number;top:number;width:number;height:number};
 
 // ActualText preserves the logical Unicode text rather than re-shaping Arabic glyphs.
@@ -126,176 +68,228 @@ export function imagePdf(pages:Buffer[],textPages:readonly (readonly PdfTextRun[
   return Buffer.concat(chunks);
 }
 
-// Professional invoice layout, approved in the DE/AR A4 prototype.
-// Reuses the existing Unicode extraction layer and font registration; receipts
-// and cashbook PDFs continue using renderDocument unchanged.
-export async function invoicePdf(item:InvoiceDetail,locale:Locale){
-  const rtl=locale==="ar",t=labels[locale],M=112,R=W-M,C=R-M,bottom=1570;
-  const brand="#14665b",dark="#174e45",body="#203a36",soft="#637772",rule="#d5e0dc";
-  const ltrDate=(s:string)=>new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Europe/Berlin"}).format(new Date(s.length===10?s+"T12:00:00Z":s));
-  const month=new Intl.DateTimeFormat(rtl?"ar-EG-u-nu-latn":"de-DE",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(item.period+"-01T12:00:00Z"));
-  const m=(n:number)=>money(n,item.currency,"de");
-  const fontfile=await fontPath();
-  const logo=await readFile(join(process.cwd(),"public","school-192.png")).then(b=>sharp(b).resize(82,82,{fit:"contain"}).png().toBuffer());
-  type Layer={input:Buffer;left:number;top:number};
-  type Page={layers:Layer[];runs:PdfTextRun[]};
-  const pages:Page[]=[];
-  let page:Page={layers:[],runs:[]},y=0;
-  const startAlign=rtl?"right":"left",endAlign=rtl?"left":"right";
-  // Logical horizontal coordinates mirror the complete layout, not just text.
-  const x=(offset:number,width:number)=>rtl?R-offset-width:M+offset;
-  async function measure(text:string,width:number,size:number,color=body,bold=false,align:"left"|"right"=startAlign){
+type Layer={input:Buffer;left:number;top:number};
+type Page={layers:Layer[];runs:PdfTextRun[]};
+type Align="left"|"right";
+type Raster={text:string;data:Buffer;w:number;h:number};
+type RecordRow={label:string;value:string;secondary?:string;emphasis?:boolean};
+type Status={label:string;tone:"success"|"attention"|"neutral"};
+
+class FinanceDocument {
+  private pages:Page[]=[];
+  private page!:Page;
+  private y=0;
+  private readonly rtl:boolean;
+  private readonly startAlign:Align;
+  private readonly endAlign:Align;
+  private constructor(private readonly locale:Locale,private readonly title:string,private readonly number:string,
+    private readonly logo:Buffer,private readonly fontfile:string,private readonly status?:Status){
+    this.rtl=locale==="ar";this.startAlign=this.rtl?"right":"left";this.endAlign=this.rtl?"left":"right";
+  }
+  static async create(locale:Locale,title:string,number:string,status?:Status){
+    const fontfile=await fontPath();
+    const logo=await readFile(join(process.cwd(),"public","school-192.png")).then(b=>sharp(b).resize(92,92,{fit:"contain"}).png().toBuffer());
+    const doc=new FinanceDocument(locale,title,number,logo,fontfile,status);
+    await doc.start();return doc;
+  }
+  private x(offset:number,width:number){return this.rtl?W-M-offset-width:M+offset;}
+  private async raster(text:string,width:number,size=24,color=ink,bold=false,align:Align=this.startAlign):Promise<Raster>{
     const markup='<span foreground="'+color+'">'+(bold?"<b>":"")+esc(text||" ")+(bold?"</b>":"")+"</span>";
-    const {data,info}=await sharp({text:{text:markup,font:"IBM Plex Sans Arabic "+size,fontfile,width:Math.floor(width),align,rgba:true,wrap:"word-char"}}).png().toBuffer({resolveWithObject:true});
+    const {data,info}=await sharp({text:{text:markup,font:"IBM Plex Sans Arabic "+size,fontfile:this.fontfile,width:Math.floor(width),align,rgba:true,wrap:"word-char"}}).png().toBuffer({resolveWithObject:true});
     return {text,data,w:info.width,h:info.height};
   }
-  type Raster=Awaited<ReturnType<typeof measure>>;
-  function place(r:Raster,left:number,top:number,width:number,align:"left"|"right"=startAlign){
-    const px=align==="right"?left+width-r.w:left;
-    if(px<0||top<0||px+r.w>W||top+r.h>H)throw new Error("Invoice layout exceeds A4 page");
-    page.layers.push({input:r.data,left:Math.round(px),top:Math.round(top)});
-    page.runs.push({text:r.text,left:Math.round(px),top:Math.round(top),width:r.w,height:r.h});
+  private place(r:Raster,offset:number,top:number,width:number,align:Align=this.startAlign){
+    const left=this.x(offset,width)+(align==="right"?width-r.w:0);
+    if(left<0||top<0||left+r.w>W||top+r.h>H)throw new Error("Finance PDF layout exceeds A4 page");
+    this.page.layers.push({input:r.data,left:Math.round(left),top:Math.round(top)});
+    this.page.runs.push({text:r.text,left:Math.round(left),top:Math.round(top),width:r.w,height:r.h});
   }
-  async function put(text:string,offset:number,top:number,width:number,size:number,color=body,bold=false,align:"left"|"right"=startAlign){
-    const r=await measure(text,width,size,color,bold,align);place(r,x(offset,width),top,width,align);return r.h;
+  private async text(text:string,offset:number,top:number,width:number,size=24,color=ink,bold=false,align:Align=this.startAlign){
+    const r=await this.raster(text,width,size,color,bold,align);this.place(r,offset,top,width,align);return r.h;
   }
-  async function box(offset:number,top:number,width:number,height:number,fill:string,stroke=fill,radius=0){
+  private async box(offset:number,top:number,width:number,height:number,fill:string,stroke=fill,radius=0){
     width=Math.round(width);height=Math.round(height);
     const input=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'"><rect x="1" y="1" width="'+(width-2)+'" height="'+(height-2)+'" rx="'+radius+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="2"/></svg>')).png().toBuffer();
-    page.layers.push({input,left:Math.round(x(offset,width)),top:Math.round(top)});
+    this.page.layers.push({input,left:Math.round(this.x(offset,width)),top:Math.round(top)});
   }
-  async function divider(top:number,offset=0,width=C,color=rule){await box(offset,top,width,3,color);}
-  async function start(first:boolean){
-    page={layers:[],runs:[]};pages.push(page);
-    page.layers.push({input:logo,left:x(0,82),top:112});
-    await put("Madrasty El Arabia",112,116,C-112,32,brand,true);
-    await put(rtl?"إدارة المدرسة والحسابات":"Schulverwaltung · Buchhaltung",112,166,C-112,19,soft);
-    await divider(236);
-    const titleH=await put(t.invoice,0,first?286:274,C,first?62:38,"#163d36",true);
-    const numberY=(first?286:274)+titleH+14;
-    const numberH=await put(item.invoiceNumber,0,numberY,Math.floor(C*.62),23,soft);
-    const badgeText=t[item.state];
-    const palette=item.state==="paid"?["#e8f4ef","#cce4da","#14665b"]:item.state==="partial"?["#fbf6e8","#e6d4ad","#79571c"]:item.state==="cancelled"?["#f2f4f3","#d5e0dc","#546660"]:["#fbf6e8","#e6d4ad","#79571c"];
-    const status=await measure(badgeText,312,22,palette[2],false,endAlign);
-    const badgeWidth=Math.max(140,status.w+40);
-    const badgeH=Math.max(56,status.h+24);
-    const badgeY=numberY+Math.round((numberH-badgeH)/2);
-    await box(C-badgeWidth,badgeY,badgeWidth,badgeH,palette[0],palette[1],20);
-    place(status,x(C-badgeWidth, badgeWidth)+Math.round((badgeWidth-status.w)/2),badgeY+Math.round((badgeH-status.h)/2),status.w,"left");
-    y=Math.max(numberY+numberH,badgeY+badgeH)+32;
+  private async divider(top:number,offset=0,width=C,color=rule){
+    const input=await sharp({create:{width:Math.round(width),height:2,channels:3,background:color}}).png().toBuffer();
+    this.page.layers.push({input,left:Math.round(this.x(offset,width)),top:Math.round(top)});
   }
-  async function room(height:number){
-    if(y+height>bottom)await start(false);
-    if(y+height>bottom)throw new Error("Invoice section exceeds printable area");
-  }
-  await start(true);
-  const heroW=C-72,mainW=Math.floor(heroW*.61),dueW=heroW-mainW-24;
-  const amount=await measure(m(item.balanceMinor),mainW,58,"#0c6151",true);
-  const balanceLabel=await measure(t.balance,mainW,22,"#506a61");
-  const dueLabel=await measure(t.due,dueW,22,"#506a61",false,endAlign);
-  const due=await measure(ltrDate(item.dueDate),dueW,30,body,true,endAlign);
-  const heroH=Math.max(194,balanceLabel.h+amount.h+78,dueLabel.h+due.h+78);
-  await room(heroH);
-  await box(0,y,C,heroH,"#e8f4ef","#cce4da",24);
-  place(balanceLabel,x(36,mainW),y+36,mainW);
-  place(amount,x(36,mainW),y+48+balanceLabel.h,mainW);
-  const dueY=y+Math.round((heroH-dueLabel.h-due.h-10)/2);
-  place(dueLabel,x(C-36-dueW,dueW),dueY,dueW,endAlign);
-  place(due,x(C-36-dueW,dueW),dueY+dueLabel.h+10,dueW,endAlign);
-  y+=heroH+48;
-  const col=Math.floor((C-60)/2);
-  async function details(offset:number,title:string,fields:[string,string][]){
-    let top=y;
-    top+=await put(title,offset,top,col,22,brand,true)+18;
-    for(const [label,value] of fields){
-      top+=await put(label,offset,top,col,19,soft)+4;
-      top+=await put(value,offset,top,col,24,body,true)+14;
+  private async start(){
+    this.page={layers:[],runs:[]};this.pages.push(this.page);
+    this.page.layers.push({input:this.logo,left:this.x(0,92),top:66});
+    await this.text(this.rtl?"مدرستي العربية":"Madrasty El Arabia",116,72,C-116,32,accent,true);
+    await this.text(this.rtl?"إدارة المدرسة والحسابات":"Schulverwaltung · Buchhaltung",116,120,C-116,19,muted);
+    await this.divider(184);
+    const title=await this.text(this.title,0,208,C,this.pages.length===1?52:39,ink,true);
+    const numberY=208+title+9;
+    const number=await this.text(this.number,0,numberY,Math.floor(C*.61),22,muted);
+    let statusBottom=numberY+number;
+    if(this.status){
+      const palette=this.status.tone==="success"?["#e8f4ef","#cce4da",accent]:this.status.tone==="attention"?["#fbf6e8","#e6d4ad","#79571c"]:["#f2f4f3","#d5e0dc",muted];
+      const status=await this.raster(this.status.label,Math.floor(C*.35)-28,21,palette[2],false,this.endAlign);
+      const width=Math.max(138,status.w+36),height=Math.max(44,status.h+20),top=numberY-6;
+      await this.box(C-width,top,width,height,palette[0],palette[1],16);
+      this.place(status,C-width+(width-status.w)/2,top+(height-status.h)/2,status.w,"left");
+      statusBottom=Math.max(statusBottom,top+height);
     }
-    return top;
+    this.y=statusBottom+25;
   }
-  const leftEnd=await details(0,rtl?"بيانات الطالب ومسؤول السداد":"Rechnungsempfänger",[[rtl?t.payer:"Zahler",item.payerName],[t.student,item.studentName],[t.studentNumber,item.studentNumber]]);
-  const rightEnd=await details(col+60,rtl?"بيانات الفاتورة":"Rechnungsdaten",[[t.period,month],[t.issued,ltrDate(item.issuedAt)]]);
-  y=Math.max(leftEnd,rightEnd)+34;
-  const descWidth=Math.floor(C*.64)-40,amountWidth=C-descWidth-76;
-  async function tableHeader(){
-    y+=await put(t.position,0,y,C,22,brand,true)+18;
-    await box(0,y,C,62,dark);
-    await put(rtl?"البند":"Beschreibung",24,y+17,descWidth,21,"#ffffff",true);
-    await put(rtl?"المبلغ":"Betrag",C-24-amountWidth,y+17,amountWidth,21,"#ffffff",true,endAlign);
-    y+=62;
+  private async room(height:number){
+    if(this.y+height>bottom)await this.start();
+    if(this.y+height>bottom)throw new Error("Finance PDF section exceeds printable area");
   }
-  await room(150);await tableHeader();
-  for(const line of item.lines){
-    const desc=await measure(rtl?line.titleAr:line.titleDe,descWidth,24);
-    const amount=await measure(m(line.amountMinor),amountWidth,24,body,false,endAlign);
-    const height=Math.max(desc.h,amount.h)+60;
-    if(y+height>bottom){await start(false);await tableHeader();}
-    if(y+height>bottom)throw new Error("Invoice line exceeds printable area");
-    place(desc,x(24,descWidth),y+30,descWidth);
-    place(amount,x(C-24-amountWidth,amountWidth),y+30,amountWidth,endAlign);
-    y+=height;await divider(y-2);
+  async hero(label:string,amount:string,rightLabel?:string,rightValue?:string){
+    const a=await this.raster(label,Math.floor(C*.57)-44,21,muted);
+    const b=await this.raster(amount,Math.floor(C*.57)-44,48,accent,true);
+    const rightW=Math.floor(C*.39)-40;
+    const r1=rightLabel?await this.raster(rightLabel,rightW,21,muted,false,this.endAlign):undefined;
+    const r2=rightValue?await this.raster(rightValue,rightW,27,ink,true,this.endAlign):undefined;
+    const h=Math.max(128,a.h+b.h+56,(r1?.h??0)+(r2?.h??0)+56);
+    await this.room(h);
+    await this.box(0,this.y,C,h,wash,"#cce4da",18);
+    this.place(a,27,this.y+23,Math.floor(C*.57)-44);
+    this.place(b,27,this.y+32+a.h,Math.floor(C*.57)-44);
+    if(r1&&r2){const y=this.y+(h-r1.h-r2.h-8)/2;this.place(r1,C-rightW-27,y,rightW,this.endAlign);this.place(r2,C-rightW-27,y+r1.h+8,rightW,this.endAlign);}
+    this.y+=h+24;
   }
-  y+=30;
-  const summaryW=510,summaryOffset=C-summaryW,summaryLabelW=268,summaryValueW=summaryW-summaryLabelW-16;
-  const adjusted=item.state!=="cancelled"&&item.allocatedMinor+item.balanceMinor!==item.totalMinor;
-  const totals:[string,string,boolean][]=[[rtl?"إجمالي الفاتورة":"Rechnungsbetrag",m(item.totalMinor),false],[rtl?"المبلغ المدفوع":"Bereits bezahlt",m(item.allocatedMinor===0?0:-item.allocatedMinor),false]];
-  if(item.state==="cancelled")totals.push([rtl?"المبلغ الملغى":"Stornierter Betrag",m(item.totalMinor-item.allocatedMinor===0?0:-(item.totalMinor-item.allocatedMinor)),false]);
-  if(adjusted)totals.push([t.adjusted,m(item.allocatedMinor+item.balanceMinor),false]);
-  totals.push([t.balance,m(item.balanceMinor),true]);
-  const measured=await Promise.all(totals.map(async([label,value,last])=>({last,a:await measure(label,summaryLabelW,last?29:22,last?brand:soft,last),b:await measure(value,summaryValueW,last?29:25,last?brand:body,true,endAlign)})));
-  const totalH=measured.reduce((n,r)=>n+Math.max(r.a.h,r.b.h)+36,0);
-  await room(totalH);
-  for(const r of measured){
-    if(r.last)await divider(y,summaryOffset,summaryW,brand);
-    place(r.a,x(summaryOffset,summaryLabelW),y+17,summaryLabelW);
-    place(r.b,x(C-summaryValueW,summaryValueW),y+17,summaryValueW,endAlign);
-    y+=Math.max(r.a.h,r.b.h)+36;
-    if(!r.last)await divider(y-2,summaryOffset,summaryW);
+  async details(groups:{title:string;fields:[string,string][]}[]){
+    const w=groups.length>1?Math.floor((C-44)/2):C;
+    const columns=await Promise.all(groups.map(async group=>({
+      heading:await this.raster(group.title,w,22,accent,true),
+      fields:await Promise.all(group.fields.map(async ([label,value])=>({a:await this.raster(label,w,19,muted),b:await this.raster(value,w,22,ink,true)})))
+    })));
+    const height=Math.max(...columns.map(col=>col.heading.h+10+col.fields.reduce((sum,{a,b})=>sum+a.h+b.h+10,0)));
+    await this.room(height);
+    columns.forEach((col,index)=>{
+      const offset=index*(w+44);let y=this.y;
+      this.place(col.heading,offset,y,w);y+=col.heading.h+10;
+      for(const row of col.fields){this.place(row.a,offset,y,w);y+=row.a.h+2;this.place(row.b,offset,y,w);y+=row.b.h+8;}
+    });
+    this.y+=height+20;
   }
-  if(item.paymentInstructions&&item.balanceMinor>0&&item.state!=="cancelled"){
-    y+=22;
-    const i=item.paymentInstructions;
-    const bankRows:[[string,string],[string,string],[string,string]]=[[t.beneficiary,i.beneficiary],["IBAN",i.iban],[t.reference,i.reference]];
-    const cells=await Promise.all(bankRows.map(async ([label,value])=>({a:await measure(label,300,21,soft),b:await measure(value,C-330,23,body,true,endAlign)})));
-    const blockH=80+cells.reduce((n,r)=>n+Math.max(r.a.h,r.b.h)+22,0);
-    await room(blockH);y+=await put(t.transfer,0,y,C,23,brand,true)+20;
-    for(const r of cells){place(r.a,x(0,300),y,300);place(r.b,x(330,C-330),y,C-330,endAlign);y+=Math.max(r.a.h,r.b.h)+22;}
+  private async measuredRows(rows:RecordRow[],labelW:number,valueW:number){
+    return Promise.all(rows.map(async row=>{
+      const a=await this.raster(row.label,labelW,row.emphasis?24:22,row.emphasis?accent:ink,!!row.emphasis);
+      const b=await this.raster(row.value,valueW,row.emphasis?24:22,row.emphasis?accent:ink,!!row.emphasis,this.endAlign);
+      const c=row.secondary?await this.raster(row.secondary,labelW,18,muted):undefined;
+      return {a,b,c,row,height:Math.max(a.h+(c?c.h+5:0),b.h)+24};
+    }));
   }
-  y+=25;
-  const thanks=await measure(t.thanks,C,23,dark,true),note=await measure(rtl?"تعكس هذه الفاتورة حالة السداد حتى التاريخ الموضح أدناه.":"Diese Rechnung zeigt den Zahlungsstand zum unten angegebenen Datum.",C,21,soft);
-  await room(thanks.h+note.h+42);
-  await divider(y);y+=24;place(thanks,x(0,C),y,C);y+=thanks.h+12;place(note,x(0,C),y,C);
-  const images:Buffer[]=[],runs:PdfTextRun[][]=[];
-  const snapshot=t.snapshot+": "+ltrDate(new Date().toISOString());
-  for(let index=0;index<pages.length;index++){
-    page=pages[index];
-    await divider(1616);
-    await put(snapshot,0,1642,C-200,18,soft);
-    await put(t.page+" "+(index+1)+" / "+pages.length,C-180,1642,180,18,soft,false,endAlign);
-    runs.push(page.runs);
-    images.push(await sharp({create:{width:W,height:H,channels:3,background:"#ffffff"}}).composite(page.layers).jpeg({quality:94,chromaSubsampling:"4:4:4"}).toBuffer());
+  async table(title:string,columns:[string,string],rows:RecordRow[]){
+    const leftW=Math.floor(C*.70)-35,rightW=C-leftW-55;
+    const measured=await this.measuredRows(rows,leftW,rightW);
+    const head=await this.raster(title,C,22,accent,true);
+    const first=await this.raster(columns[0],leftW,21,"#ffffff",true);
+    const second=await this.raster(columns[1],rightW,21,"#ffffff",true,this.endAlign);
+    const headerH=Math.max(first.h,second.h)+24;
+    const headH=head.h+14+headerH;
+    const header=async()=>{
+      await this.room(headH);
+      this.place(head,0,this.y,C);this.y+=head.h+9;
+      await this.box(0,this.y,C,headerH,accent);
+      this.place(first,18,this.y+12,leftW);this.place(second,C-rightW-18,this.y+12,rightW,this.endAlign);this.y+=headerH;
+    };
+    if(measured[0])await this.room(headH+measured[0].height);
+    await header();
+    for(const row of measured){
+      if(this.y+row.height>bottom){await this.start();await header();}
+      if(this.y+row.height>bottom)throw new Error("Finance PDF row exceeds printable area");
+      this.place(row.a,18,this.y+11,leftW);
+      this.place(row.b,C-rightW-18,this.y+11,rightW,this.endAlign);
+      if(row.c)this.place(row.c,18,this.y+16+row.a.h,leftW);
+      this.y+=row.height;await this.divider(this.y-2);
+    }
+    this.y+=20;
   }
-  return imagePdf(images,runs,locale);
-}
-export async function receiptPdf(item:ReceiptDetail,locale:Locale){
-  const t=labels[locale],m=(v:number)=>money(v,item.currency,locale);
-  const blocks:Block[]=[pair(t.received,date(item.receivedDate,locale)),pair(t.method,t[item.method]),pair(t.receiptAmount,m(item.amountMinor))];
-  if(item.scope==="staff")blocks.push(pair(t.status,item.state==="allocated"?t.allocatedState:t[item.state]),pair(t.active,m(item.activeMinor)));
-  blocks.push({...pair(t.applied,m(item.appliedMinor)),bold:true,color:accent});
-  if(item.refunds?.length){blocks.push(heading(locale==="ar"?"المبالغ المرتجعة":"Erstattungen"));for(const refund of item.refunds)blocks.push(pair(date(refund.refundedDate,locale),m(refund.amountMinor)));}
-  blocks.push(heading(t.allocations));
-  for(const a of item.allocations){blocks.push(pair(a.studentName+" · "+a.invoiceNumber+" · "+a.period,m(a.amountMinor)));if(a.reversedAt)blocks.push({text:t.reversed+" · "+date(a.reversedAt,locale),color:muted,size:22});}
-  blocks.push({text:t.thanks,color:accent});
-  return renderDocument(t.receipt,item.receiptNumber,locale,blocks);
-}
-export function pdfResponse(body:Buffer,filename:string){
-  return new Response(new Uint8Array(body),{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="'+filename.replace(/[^A-Za-z0-9_.-]/g,"_")+'.pdf"',"X-Content-Type-Options":"nosniff","Cache-Control":"private, no-store"}});
+  async summary(rows:RecordRow[],full=false,title?:string){
+    const width=full?C:Math.floor(C*.55),offset=full?0:C-width,labelW=Math.floor(width*.62),valueW=width-labelW-14;
+    const measured=await this.measuredRows(rows,labelW,valueW);
+    const head=title?await this.raster(title,width,22,accent,true):undefined;
+    const height=measured.reduce((sum,row)=>sum+row.height,0)+(head?head.h+12:0);
+    await this.room(height);
+    if(head){this.place(head,offset,this.y,width);this.y+=head.h+10;}
+    for(const row of measured){
+      if(row.row.emphasis)await this.divider(this.y,offset,width,accent);
+      this.place(row.a,offset,this.y+10,labelW);
+      this.place(row.b,offset+width-valueW,this.y+10,valueW,this.endAlign);
+      this.y+=row.height;if(!row.row.emphasis)await this.divider(this.y-2,offset,width);
+    }
+    this.y+=18;
+  }
+  async transfer(title:string,rows:RecordRow[]){
+    const labelW=245,valueW=C-labelW-35;
+    const head=await this.raster(title,C,22,accent,true);
+    const measured=await this.measuredRows(rows,labelW,valueW);
+    const height=head.h+15+measured.reduce((sum,row)=>sum+row.height,0);
+    await this.room(height);
+    this.place(head,0,this.y,C);this.y+=head.h+12;
+    for(const row of measured){this.place(row.a,0,this.y+10,labelW);this.place(row.b,C-valueW,this.y+10,valueW,this.endAlign);this.y+=row.height;}
+    this.y+=8;
+  }
+  async closing(message:string,note?:string){
+    const a=await this.raster(message,C,21,accent,true);
+    const b=note?await this.raster(note,C,19,muted):undefined;
+    await this.room(20+a.h+(b?b.h+6:0));
+    await this.divider(this.y);this.y+=12;this.place(a,0,this.y,C);this.y+=a.h+6;
+    if(b){this.place(b,0,this.y,C);this.y+=b.h;}
+  }
+  async finish(){
+    const t=labels[this.locale],snapshot=t.snapshot+": "+date(new Date().toISOString());
+    const images:Buffer[]=[],runs:PdfTextRun[][]=[];
+    for(let i=0;i<this.pages.length;i++){
+      this.page=this.pages[i];await this.divider(1625);
+      await this.text(snapshot,0,1647,C-200,18,muted);
+      await this.text(t.page+" \u2066"+(i+1)+" / "+this.pages.length+"\u2069",C-180,1647,180,18,muted,false,this.endAlign);
+      runs.push(this.page.runs);
+      images.push(await sharp({create:{width:W,height:H,channels:3,background:"#ffffff"}}).composite(this.page.layers).jpeg({quality:94,chromaSubsampling:"4:4:4"}).toBuffer());
+    }
+    return imagePdf(images,runs,this.locale);
+  }
 }
 
+export async function invoicePdf(item:InvoiceDetail,locale:Locale){
+  const ar=locale==="ar",t=labels[locale],m=(n:number)=>money(n,item.currency);
+  const doc=await FinanceDocument.create(locale,t.invoice,item.invoiceNumber,{label:t[item.state],tone:item.state==="paid"?"success":item.state==="cancelled"?"neutral":"attention"});
+  await doc.hero(t.balance,m(item.balanceMinor),t.due,date(item.dueDate));
+  await doc.details([{title:ar?"بيانات الطالب ومسؤول السداد":"Rechnungsempfänger",fields:[[ar?t.payer:"Zahler",item.payerName],[t.student,item.studentName],[t.studentNumber,item.studentNumber]]},
+    {title:ar?"بيانات الفاتورة":"Rechnungsdaten",fields:[[t.period,month(item.period,locale)],[t.issued,date(item.issuedAt)]]}]);
+  await doc.table(t.position,[ar?"البند":"Beschreibung",ar?"المبلغ":"Betrag"],item.lines.map(line=>({label:ar?line.titleAr:line.titleDe,value:m(line.amountMinor)})));
+  const adjusted=item.state!=="cancelled"&&item.allocatedMinor+item.balanceMinor!==item.totalMinor;
+  const totals:RecordRow[]=[{label:ar?"إجمالي الفاتورة":"Rechnungsbetrag",value:m(item.totalMinor)},{label:ar?"المبلغ المدفوع":"Bereits bezahlt",value:m(-item.allocatedMinor||0)}];
+  if(item.state==="cancelled")totals.push({label:ar?"المبلغ الملغى":"Stornierter Betrag",value:m(-(item.totalMinor-item.allocatedMinor)||0)});
+  if(adjusted)totals.push({label:t.adjusted,value:m(item.allocatedMinor+item.balanceMinor)});
+  totals.push({label:t.balance,value:m(item.balanceMinor),emphasis:true});
+  await doc.summary(totals);
+  if(item.paymentInstructions&&item.balanceMinor>0&&item.state!=="cancelled"){
+    const i=item.paymentInstructions;
+    await doc.transfer(t.transfer,[{label:t.beneficiary,value:i.beneficiary},{label:"IBAN",value:i.iban},{label:t.reference,value:i.reference}]);
+  }
+  await doc.closing(t.thanks,ar?"تعكس هذه الفاتورة حالة السداد حتى التاريخ الموضح أدناه.":"Diese Rechnung zeigt den Zahlungsstand zum unten angegebenen Datum.");
+  return doc.finish();
+}
+export async function receiptPdf(item:ReceiptDetail,locale:Locale){
+  const ar=locale==="ar",t=labels[locale],m=(n:number)=>money(n,item.currency);
+  const status=item.scope==="staff"?{label:item.state==="allocated"?t.allocatedState:t[item.state],tone:(item.state==="allocated"?"success":item.state==="voided"?"neutral":"attention") as Status["tone"]}:undefined;
+  const doc=await FinanceDocument.create(locale,t.receipt,item.receiptNumber,status);
+  await doc.hero(t.applied,m(item.appliedMinor),t.received,date(item.receivedDate));
+  await doc.details([{title:ar?"بيانات السداد":"Zahlungsdaten",fields:[[t.method,t[item.method]],[t.receiptAmount,m(item.amountMinor)],...(item.scope==="staff"?[[t.active,m(item.activeMinor)] as [string,string]]:[])]}]);
+  if(item.refunds?.length)await doc.table(ar?"المبالغ المرتجعة":"Erstattungen",[ar?"تاريخ الاسترداد":"Datum",ar?"المبلغ":"Betrag"],item.refunds.map(refund=>({label:date(refund.refundedDate),value:m(refund.amountMinor)})));
+  await doc.table(t.allocations,[ar?"الطالب والفاتورة":"Schüler und Rechnung",ar?"المبلغ":"Betrag"],item.allocations.map(a=>({label:a.studentName+" · "+a.invoiceNumber,secondary:month(a.period,locale)+(a.reversedAt?" · "+t.reversed+" · "+date(a.reversedAt):""),value:m(a.amountMinor)})));
+  await doc.summary([{label:t.applied,value:m(item.appliedMinor),emphasis:true}]);
+  await doc.closing(t.thanks);
+  return doc.finish();
+}
 export async function cashbookPdf(item:CashbookMonth,locale:Locale){
-  const ar=locale==="ar",m=(v:number)=>money(v,item.currency,locale),t=ar?{opening:"رصيد البداية",income:"المقبوضات",expenses:"المصروفات",deposit:"الإيداعات البنكية",refund:"المبالغ المرتجعة",correction:"التصحيحات",closing:"رصيد النهاية",entries:"الحركات"}:{opening:"Anfangsbestand",income:"Einnahmen",expenses:"Ausgaben",deposit:"Bankeinzahlungen",refund:"Erstattungen",correction:"Korrekturen",closing:"Endbestand",entries:"Buchungen"};
-  return renderDocument(ar?"دفتر الخزنة":"Kassenbuch",item.month,locale,[
-    pair(t.opening,m(item.openingMinor)),pair(t.income,m(item.incomeMinor)),pair(t.expenses,m(item.expenseMinor)),pair(t.deposit,m(item.depositsMinor)),pair(t.refund,m(item.refundsMinor)),pair(t.correction,m(item.correctionsMinor)),{...pair(t.closing,m(item.closingMinor)),bold:true},heading(t.entries),
-    ...item.entries.map(e=>pair(e.date+" · "+(e.reversalOf?(ar?"تصحيح حركة":"Buchungskorrektur")+" · ":"")+e.description,m(e.signedMinor))),
-  ]);
+  const ar=locale==="ar",m=(v:number)=>money(v,item.currency),t=ar?{opening:"رصيد البداية",income:"المقبوضات",expenses:"المصروفات",deposit:"الإيداعات البنكية",refund:"المبالغ المرتجعة",correction:"التصحيحات",closing:"رصيد النهاية",entries:"الحركات"}:{opening:"Anfangsbestand",income:"Einnahmen",expenses:"Ausgaben",deposit:"Bankeinzahlungen",refund:"Erstattungen",correction:"Korrekturen",closing:"Endbestand",entries:"Buchungen"};
+  const doc=await FinanceDocument.create(locale,ar?"دفتر الخزنة":"Kassenbuch",month(item.month,locale));
+  await doc.hero(t.closing,m(item.closingMinor),t.opening,m(item.openingMinor));
+  await doc.summary([{label:t.income,value:m(item.incomeMinor)},{label:t.expenses,value:m(item.expenseMinor)},{label:t.deposit,value:m(item.depositsMinor)},{label:t.refund,value:m(item.refundsMinor)},{label:t.correction,value:m(item.correctionsMinor)},{label:t.closing,value:m(item.closingMinor),emphasis:true}],true,ar?"ملخص الشهر":"Monatsübersicht");
+  await doc.table(t.entries,[ar?"البيان والتاريخ":"Buchung und Datum",ar?"المبلغ":"Betrag"],item.entries.map(e=>({label:(e.reversalOf?t.correction+" · ":"")+e.description,secondary:date(e.date),value:m(e.signedMinor)})));
+  return doc.finish();
+}
+
+export function pdfResponse(body:Buffer,filename:string){
+  return new Response(new Uint8Array(body),{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="'+filename.replace(/[^A-Za-z0-9_.-]/g,"_")+'.pdf"',"X-Content-Type-Options":"nosniff","Cache-Control":"private, no-store"}});
 }

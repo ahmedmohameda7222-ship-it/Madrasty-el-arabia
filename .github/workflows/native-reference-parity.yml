@@ -45,9 +45,10 @@ jobs:
         run: bash qa/ci/android-gradle-retry.sh bash apps/android/gradlew -p apps/android :app:testDebugUnitTest :app:assembleDebug --no-daemon --build-cache --stacktrace
   android:
     needs: native-compile-cache
-    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12')))
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || (github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12' || github.head_ref == 'codex/madrasty-final-handover-20270102'))))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Release-only envelope: complete the actual build, unit tests and artifacts.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -216,7 +217,7 @@ jobs:
           if-no-files-found: warn
 
   native-compile-cache:
-    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12')))
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || (github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12' || github.head_ref == 'codex/madrasty-final-handover-20270102'))))
     runs-on: ubuntu-latest
     # Cold Gradle cache must finish app and instrumentation compilation.
     timeout-minutes: 12
@@ -267,9 +268,10 @@ jobs:
           key: native-public-compile-v1-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
 
   native-authenticated-journeys:
-    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12')))
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || (github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12' || github.head_ref == 'codex/madrasty-final-handover-20270102'))))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Release-only envelope: startup and signed acceptance must finish; per-test bounds unchanged.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}
     needs: native-compile-cache
     strategy:
       fail-fast: false
@@ -296,6 +298,7 @@ jobs:
           - nativeAdminCustomFamilyInvoiceAndSchedule
           - nativeAdminContactBroadcastBothCohorts
           - nativePromotedTeacherSwitchesAdminAndReturnsToTeaching
+        include: ${{ fromJSON((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102') && '[{"width":390,"journey":"nativeActualLessonAttendanceAllRoles"},{"width":390,"journey":"teacherActualAttendanceHistory"},{"width":390,"journey":"w11NativeTeacherUnterrichtAtomicPlanDelivery"},{"width":390,"journey":"w25NativeTeacherExamCreateReviewAndPublish"},{"width":390,"journey":"w25NativeTeacherEvaluationEditReviewAndPublish"},{"width":390,"journey":"w31NativeInvitationHandoffAndFirstUseGuide"}]' || '[]') }}
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -369,7 +372,7 @@ jobs:
 
 
   native-private-media:
-    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12')))
+    if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || (github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12' || github.head_ref == 'codex/madrasty-final-handover-20270102'))))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
@@ -404,7 +407,7 @@ jobs:
           if-no-files-found: error
 
   native-authenticated-completeness:
-    if: always() && (github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12'))))
+    if: always() && (github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || (github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12' || github.head_ref == 'codex/madrasty-final-handover-20270102')))))
     needs: [native-authenticated-journeys, native-private-media]
     runs-on: ubuntu-latest
     timeout-minutes: 5

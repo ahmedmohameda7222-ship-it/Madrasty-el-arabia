@@ -117,9 +117,12 @@ class NativeHomeworkDisclosureTest {
                 stage="$lang-homework"
                 one(button(label(R.string.homework_title))).performScrollTo().assertIsDisplayed().performTouchInput{click()}
                 compose.waitUntil(25_000){nav.page==WorkspacePage.Homework(child)}
-                val expected=if(lang=="de")"Es gibt noch keine Einträge" else "لا توجد سجلات بعد"
+                val expected=if(lang=="de")"Keine offenen Hausaufgaben" else "لا توجد واجبات مفتوحة"
                 val empty=one(hasText(expected,substring=false)).assertIsDisplayed().assertHasNoClickAction()
                 assertFalse(empty.fetchSemanticsNode().boundsInWindow.isEmpty)
+                one(button(if(lang=="de")"Abgeschlossen" else "مكتملة")).performTouchInput{click()}
+                one(hasText(if(lang=="de")"Keine abgeschlossenen Hausaufgaben" else "لا توجد واجبات مكتملة",substring=false)).assertIsDisplayed()
+                one(button(if(lang=="de")"Offen" else "مفتوحة")).performTouchInput{click()};one(hasText(expected,substring=false)).assertIsDisplayed()
                 compose.onAllNodes(button(label(R.string.homework_new))).assertCountEquals(0)
                 compose.runOnIdle{
                     assertEquals(WorkspacePage.Homework(child),nav.page)
@@ -189,41 +192,44 @@ class NativeHomeworkDisclosureTest {
                     compose.waitUntil(25_000){nav.child==child}
                 }
                 touch(button("Hausaufgaben"));compose.waitUntil(25_000){nav.page==WorkspacePage.Homework(child)}
-                val due=one(hasText("Heute fällig",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-                if(!due.isDisplayed())due.performScrollTo()
-                due.assertIsDisplayed()
-                compose.onAllNodesWithText("Angezeigt werden die geladenen Hausaufgaben.",substring=false).assertCountEquals(0)
-                if(child==sibling)one(hasText("Kommende Aufgaben",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-                val history=hasText("Bewertete Hausaufgaben · Verlauf",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-                val received=hasText("Abgegeben · Bewertung ausstehend",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-                if(child==first){one(history);one(received)} else {compose.onAllNodes(history).assertCountEquals(0);compose.onAllNodes(received).assertCountEquals(0)}
-                val expected=rows(witness.getJSONArray(orderKey));val titles=expected.map{isolate(it.getString("title"))}
-                val titleMatcher=titles.map{button(it)}.reduce{a,b->a or b}
-                compose.waitUntil(25_000){compose.onAllNodes(titleMatcher).fetchSemanticsNodes().size==4}
-                val actual=compose.onAllNodes(titleMatcher).fetchSemanticsNodes().map{node->
-                    node.config[SemanticsProperties.Text].map{it.text}.single{it in titles}
-                }
-                assertEquals(titles,actual)
-                val authorized=list(child);assertEquals(expected.map{it.getString("id")}.toSet(),authorized.map{it.getString("id")}.toSet())
-                for((index,work) in expected.withIndex()){
-                    val entry=authorized.single{it.getString("id")==work.getString("id")}
-                    val unmarked=child==sibling||work.isNull("score")
-                    assertEquals(unmarked,entry.isNull("score"));assertEquals(work.getString("dueOn"),entry.getString("dueOn"))
-                    val status=when{
-                        child==first&&work.getString("id")==witness.getString("receivedId")->"received"
-                        child==first&&work.getString("id")==witness.getString("notReceivedId")->"not_received"
-                        else->"unknown"
+                val authorized=list(child);val expected=rows(witness.getJSONArray(orderKey));assertEquals(expected.map{it.getString("id")}.toSet(),authorized.map{it.getString("id")}.toSet())
+                val openTab=button("Offen");val completedTab=button("Abgeschlossen")
+                val allTitles=authorized.map{isolate(it.getString("title"))}
+                val allRows=allTitles.map{button(it)}.reduce{a,b->a or b}
+                fun checkView(completed:Boolean){
+                    one(if(completed)completedTab else openTab).assertIsSelected()
+                    one(if(completed)openTab else completedTab).assertIsNotSelected()
+                    val wanted=authorized.filter{(it.getJSONObject("submission").getString("state")=="received")==completed}.sortedWith{a,b->
+                        val date=if(completed)b.getString("dueOn").compareTo(a.getString("dueOn"))else a.getString("dueOn").compareTo(b.getString("dueOn"))
+                        if(date!=0)date else a.getString("id").compareTo(b.getString("id"))
                     }
-                    assertEquals(status,entry.getJSONObject("submission").getString("state"))
-                    val statusLabel=when(status){"received"->"Abgegeben";"not_received"->"Nicht abgegeben";else->"Abgabestatus nicht erfasst."}
-                    val score=if(unmarked)"Noch keine Punktzahl erfasst" else if(work.getDouble("score")==0.0)"0 / 20" else "5,5 / 20"
-                    val matcher=button(titles[index]) and hasText(score,substring=true) and hasText(statusLabel,substring=true)
-                    val row=one(matcher);if(!row.isDisplayed())row.performScrollTo();row.assertIsDisplayed().assertIsEnabled()
-                    if(unmarked){
-                        val due=if(work.getString("dueOn")==witness.getString("day"))"Heute fällig" else "Bevorstehender Abgabetermin"
-                        one(matcher and hasText(due,substring=true)).assertIsDisplayed()
-                    }else assertEquals(work.getDouble("score"),entry.getDouble("score"),0.0)
+                    compose.waitUntil(25_000){compose.onAllNodes(allRows).fetchSemanticsNodes().size==wanted.size}
+                    val actual=compose.onAllNodes(allRows).fetchSemanticsNodes().map{node->node.config[SemanticsProperties.Text].map{it.text}.single{it in allTitles}}
+                    assertEquals(wanted.map{isolate(it.getString("title"))},actual)
+                    if(wanted.isEmpty())one(hasText(if(completed)"Keine abgeschlossenen Hausaufgaben" else "Keine offenen Hausaufgaben",substring=false)).assertIsDisplayed()
+                    for(entry in wanted){
+                        val source=expected.single{it.getString("id")==entry.getString("id")}
+                        val status=entry.getJSONObject("submission").getString("state")
+                        val unmarked=child==sibling||source.isNull("score")
+                        assertEquals(unmarked,entry.isNull("score"));assertEquals(source.getString("dueOn"),entry.getString("dueOn"))
+                        val expectedStatus=when{child==first&&entry.getString("id")==witness.getString("notReceivedId")->"not_received";child==first&&(entry.getString("id")==witness.getString("receivedId")||!source.isNull("score")&&source.getDouble("score")==0.0)->"received";else->"unknown"}
+                        assertEquals(expectedStatus,status)
+                        val state=when{completed&&!unmarked->"Bewertet";status=="received"->"Abgegeben";status=="not_received"->"Nicht abgegeben";else->"Abgabestatus nicht erfasst."}
+                        var matcher=button(isolate(entry.getString("title"))) and hasText(state,substring=true)
+                        if(!unmarked){assertEquals(source.getDouble("score"),entry.getDouble("score"),0.0);matcher=matcher and hasText(if(entry.getDouble("score")==0.0)"0 / 20" else "5,5 / 20",substring=true)}
+                        if(!completed&&entry.getString("dueOn")==witness.getString("day"))matcher=matcher and hasText("Heute fällig",substring=true)
+                        val row=one(matcher);if(!row.isDisplayed())row.performScrollTo();row.assertIsDisplayed().assertIsEnabled()
+                    }
+                    if(wanted.isNotEmpty()){
+                        touch(button(isolate(wanted.first().getString("title"))))
+                        one(hasText(isolate(wanted.first().getString("title")),substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+                        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                        one(if(completed)completedTab else openTab).assertIsSelected()
+                        one(button(isolate(wanted.first().getString("title")))).assertExists()
+                    }
                 }
+                checkView(false);touch(completedTab);checkView(true);capture("de",if(child==first)"w27-completed" else "w27-sibling-completed-empty")
+                touch(openTab);checkView(false)
                 capture("de",if(child==first)"w27-ordered" else "w27-sibling-unassessed")
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                 compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.Children&&nav.child==child}
@@ -269,7 +275,21 @@ class NativeHomeworkDisclosureTest {
             compose.waitUntil(25_000){compose.onAllNodes(submissionButton).fetchSemanticsNodes().isEmpty()}
             touch(toggle);compose.onNode(submissionButton).assertIsNotEnabled();touch(toggle)
             capture("de","w27-teacher-submission-receipt")
-
+            // Return to the exact original guardian and observe the actual
+            // receipt move the homework from Offen to Abgeschlossen.
+            instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending&&model.session==null}
+            val afterNav=SchoolNavigation()
+            instrumentation.runOnMainSync{activeNav.value=afterNav;model.signIn(email,fixture.getString("password"))}
+            compose.waitUntil(45_000){!model.pending&&model.session?.actor?.persona==Persona.Guardian}
+            assertEquals(actor.accountId,model.session?.actor?.accountId)
+            touch(button("Kinder") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+            compose.waitUntil(25_000){afterNav.page==WorkspacePage.Tabs&&afterNav.tab==SchoolTab.Children&&afterNav.child in setOf(first,sibling)}
+            if(afterNav.child!=first){touch(hasClickAction() and hasText(children.single{it.getString("id")==afterNav.child}.getString("displayName"),substring=true));touch(hasClickAction() and hasText(childName(first),substring=true));compose.waitUntil(25_000){afterNav.child==first}}
+            touch(button("Hausaufgaben"));compose.waitUntil(25_000){afterNav.page==WorkspacePage.Homework(first)}
+            one(button("Offen")).assertIsSelected();val row=button(isolate(title))
+            compose.waitUntil(25_000){compose.onAllNodes(row).fetchSemanticsNodes().isEmpty()};touch(button("Abgeschlossen"))
+            one(row and hasText("Abgegeben",substring=true)).assertExists()
+            assertEquals("received",list(first).single{it.getString("id")==workId}.getJSONObject("submission").getString("state"));assertEquals(secondBefore,snapshot(sibling))
         }catch(failure:Throwable){android.util.Log.e("MadrastyNativeQA","W27 guardian homework priority stage=$stage");throw failure}
         finally{if(model.session!=null){instrumentation.runOnMainSync{model.signOut(false)};compose.waitUntil(45_000){!model.pending}};instrumentation.runOnMainSync{store.clear()}}
     }
@@ -334,64 +354,34 @@ class NativeHomeworkDisclosureTest {
                 stage="$lang-homework"
                 unique(button(label(R.string.homework_title))).performScrollTo().assertIsDisplayed().performTouchInput{click()}
                 compose.waitUntil(25_000){nav.page==WorkspacePage.Homework(child)}
-                val subject=before.first().getString(if(lang=="ar")"subjectNameAr" else "subjectNameDe")
-                val title=isolate(subject)+" · "+before.size
-                val header=button(title)
-                val opened=header and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,label(R.string.school_section_expanded))
-                val closed=header and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,label(R.string.school_section_collapsed))
+                val open=button(if(lang=="de")"Offen" else "مفتوحة")
+                val completed=button(if(lang=="de")"Abgeschlossen" else "مكتملة")
                 val work=before.map{button(isolate(it.getString("title")))}
-                fun assertState(open:Boolean):SemanticsNodeInteraction{
-                    val expected=if(open)opened else closed
-                    val incompatible=if(open)closed else opened
-                    val row=unique(expected).assertIsDisplayed().assertHeightIsAtLeast(56.dp).assertWidthIsAtLeast(56.dp)
-                    compose.onAllNodes(incompatible).assertCountEquals(0)
-                    for(item in work){
-                        if(open)unique(item).assertExists() else compose.onAllNodes(item).assertCountEquals(0)
-                    }
-                    compose.runOnIdle{
-                        assertEquals(WorkspacePage.Homework(child),nav.page)
-                        assertEquals(child,nav.child)
-                        assertEquals(actor,model.session?.actor)
-                    }
-                    return row
+                fun assertState(isOpen:Boolean):SemanticsNodeInteraction{
+                    val expected=if(isOpen)open else completed
+                    val selected=unique(expected).assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).assertIsSelected()
+                    unique(if(isOpen)completed else open).assertIsNotSelected()
+                    for(item in work){if(isOpen)unique(item).assertExists()else compose.onAllNodes(item).assertCountEquals(0)}
+                    if(!isOpen)unique(hasText(if(lang=="de")"Keine abgeschlossenen Hausaufgaben" else "لا توجد واجبات مكتملة",substring=false)).assertIsDisplayed()
+                    compose.runOnIdle{assertEquals(WorkspacePage.Homework(child),nav.page);assertEquals(child,nav.child);assertEquals(actor,model.session?.actor)}
+                    return selected
                 }
-                stage="$lang-initial-expand"
-                val start=unique(opened).performScrollTo().assertIsDisplayed()
-                assertState(open=true)
+                stage="$lang-initial-open";assertState(true)
                 stage="$lang-touch-label"
-                val labelBounds=unique(hasText(title,substring=false),unmerged=true).fetchSemanticsNode().boundsInWindow
-                val rowBounds=start.fetchSemanticsNode().boundsInWindow
+                val completeButton=unique(completed).performScrollTo().assertIsDisplayed()
+                val labelBounds=unique(hasText(if(lang=="de")"Abgeschlossen" else "مكتملة",substring=false),unmerged=true).fetchSemanticsNode().boundsInWindow
+                val rowBounds=completeButton.fetchSemanticsNode().boundsInWindow
                 val point=labelBounds.center-rowBounds.topLeft
                 assertTrue(point.x in 0f..rowBounds.width&&point.y in 0f..rowBounds.height)
-                start.performTouchInput{click(point)}
-                val folded=assertState(open=false)
-                capture(lang,"collapsed")
+                completeButton.performTouchInput{click(point)};assertState(false);capture(lang,"collapsed")
                 stage="$lang-touch-outer-row"
-                val labelLeft=labelBounds.left-rowBounds.left
-                val labelRight=labelBounds.right-rowBounds.left
-                val tapX=if(labelLeft>=4f)labelLeft/2 else (labelRight+rowBounds.width)/2
-                assertTrue(tapX in 0f..rowBounds.width&&(tapX<labelLeft||tapX>labelRight))
-                folded.performTouchInput{click(Offset(tapX,center.y))}
-                assertState(open=true)
-                stage="$lang-touch-center"
-                unique(opened).performTouchInput{click(center)}
-                assertState(open=false)
-                stage="$lang-keyboard-expand"
+                val openButton=unique(open).assertIsDisplayed();val openBounds=openButton.fetchSemanticsNode().boundsInWindow
+                openButton.performTouchInput{click(Offset(4f,openBounds.height/2))};assertState(true)
+                stage="$lang-touch-center";unique(completed).performTouchInput{click(center)};assertState(false)
+                stage="$lang-keyboard-open"
                 var steps=0
-                while(compose.onAllNodes(closed and isFocused()).fetchSemanticsNodes().isEmpty()&&steps<40){
-                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
-                    compose.waitForIdle()
-                    steps++
-                }
-                unique(closed).assertIsFocused()
-                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
-                assertState(open=true).assertIsFocused()
-                stage="$lang-keyboard-retarget"
-                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
-                assertState(open=false).assertIsFocused()
-                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
-                assertState(open=true).assertIsFocused()
-                capture(lang,"expanded")
+                while(compose.onAllNodes(open and isFocused()).fetchSemanticsNodes().isEmpty()&&steps<40){instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB);compose.waitForIdle();steps++}
+                unique(open).assertIsFocused();instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER);assertState(true).assertIsFocused();capture(lang,"expanded")
                 assertEquals(snapshot,read().associate{it.getString("id") to it.toString()})
                 stage="$lang-back"
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)

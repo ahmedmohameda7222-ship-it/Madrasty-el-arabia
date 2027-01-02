@@ -89,3 +89,11 @@
   .password-field > .password-eye:not(:disabled):not(:focus-visible):active { transform:translateY(-50%) scale(.97); }
 }
 @media (prefers-reduced-motion: reduce) { .password-field > .password-eye:active { transform:translateY(-50%); transition:none; } }
+
+/* Teacher profile is the single account landing. Keep the existing record and
+   control tokens, trim only teacher-specific whitespace and duplicate framing. */
+.account-profile[data-staff-profile=true] { gap:20px; --profile-two-line:60px; }
+.account-profile[data-staff-profile=true] .reference-preferences { gap:20px; }
+.account-profile[data-staff-profile=true] .profile-read-indicator:empty { display:none; }
+.account-profile[data-staff-profile=true] .profile-section-title { gap:4px; }
+.account-profile[data-staff-profile=true] .profile-card > .session-controls { margin-block-start:4px; }

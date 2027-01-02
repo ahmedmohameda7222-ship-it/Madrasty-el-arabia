@@ -1,0 +1,37 @@
+import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';import {test} from 'node:test';
+const read=path=>readFileSync(path,'utf8');
+const web=read('apps/web/src/features/identity/ProfileEditor.tsx');
+const prefs=read('apps/web/src/features/identity/AccountPreferences.tsx');
+const webRoute=read('apps/web/src/app/[locale]/account/profile/page.tsx');
+const alias=read('apps/web/src/app/[locale]/account/preferences/page.tsx');
+const shell=read('apps/web/src/ui/Shell.tsx');
+const native=read('apps/android/app/src/main/java/de/madrasty/app/identity/ProfileScreen.kt');
+const workspace=read('apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt');
+const account=read('apps/android/app/src/main/java/de/madrasty/app/identity/AccountScreen.kt');
+test('teacher profile has one guarded landing and reuses actual signed profile and preferences',()=>{
+ assert.match(webRoute,/staffSettings=\{\{initial:/);
+ assert.match(alias,/redirect\(`\/\$\{locale\}\/account\/profile/);
+ assert.match(shell,/settingsHref=\{undefined\}/);
+ assert.match(web,/const teacher=actor\.persona==="teacher"/);
+ assert.match(web,/!compactProfile&&<section className="profile-identity"/);
+ assert.match(web,/staffSettings&&<div hidden=\{!!editing\}><AccountPreferences/);
+ assert.match(prefs,/!embedded&&<section>/);
+ assert.match(web,/compactProfile&&staffSettings&&<SessionControls.*showRoleSwitch=\{false\}/);
+ assert.match(web,/requestApi\("\/me\/teaching",z\.array\(teachingViewSchema\)/);
+ assert.match(web,/birthDate:compactProfile\?personal\.birthDate:optional\(f,"birth"\)/);
+ assert.match(web,/address:compactStaff\?addr:optional\(f,"address"\)/);
+ assert.match(web,/return compactStaff&&\(field==="birth"\|\|field==="address"\)\?undefined:field/);
+ assert.match(web,/command\("\/account\/profile","PATCH",result\.data,profileSavedSchema\)/);
+});
+test('native teacher profile embeds one scroll owner; aliases and existing secure commands stay scoped',()=>{
+ assert.match(workspace,/WorkspacePage\.Account -> LaunchedEffect\(session\.actor\)\{state\.replace\(WorkspacePage\.Profile\)/);
+ assert.match(workspace,/settingsAction=null/);
+ const browse=native.split('private fun TeacherProfileBrowse(',2)[1].split('private fun ProfileBrowseList(',1)[0];
+ assert.match(browse,/verticalScroll\(scroll\)/);assert.doesNotMatch(browse,/SchoolAvatar/);assert.match(browse,/if\(parent\)\{ProfileSeparator\(\);ProfileValue\(R.string.profile_address/);
+ assert.match(browse,/TeacherProfilePreferences/);assert.match(browse,/SignOutRows\(model,controlsEnabled=actionEnabled\)/);assert.match(browse,/openSecurity\("password"\)/);assert.match(browse,/openSecurity\("email"\)/);
+ assert.match(account,/PreferencesEditor\(model,preferences,\{state=AsyncState\.Ready\(it\)\},::refresh/);
+ assert.match(native,/if\(!teacherCompact&&!guardianReadOnly\)ProfileDate/);assert.match(native,/if\(!teacherCompact\)OutlinedTextField\(address/);
+ assert.match(native,/put\("birthDate",nullable\(birth\)\)\.put\("phone",nullable\(phone\)\)\.put\(addressKey,nullable\(address\)\)/);
+ assert.match(native,/readOwnProfile\(\)/);assert.match(native,/schoolRequest\("\/me\/teaching"\)/);
+ assert.match(native,/if\(teacherSettingsWorking\) Unit/);assert.match(native,/backEnabled=!saving&&!teacherSettingsWorking/);
+});

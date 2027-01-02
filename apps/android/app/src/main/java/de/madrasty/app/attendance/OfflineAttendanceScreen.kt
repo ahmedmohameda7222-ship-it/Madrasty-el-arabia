@@ -228,7 +228,7 @@ fun OfflineAttendanceScreen(model:IdentityViewModel,session:SchoolSession,close:
         val items=records
         val target=items?.find{it.first==selected}
         if(close!=null||target!=null)SchoolButton(stringResource(R.string.back),enabled=!cachedStoragePending,onClick={if(target!=null)exitSelection() else close?.invoke()},modifier=Modifier.focusRequester(backFocus))
-        Text(stringResource(if(family)R.string.excuse_offline_drafts else R.string.drafts_on_device),Modifier.focusRequester(headingFocus).focusable().semantics { heading() },style=MaterialTheme.typography.headlineMedium)
+        Text(if(family)stringResource(R.string.excuse_offline_drafts)else if(language=="de")"Offline-Anwesenheit" else "الحضور دون اتصال",Modifier.focusRequester(headingFocus).focusable().semantics { heading() },style=MaterialTheme.typography.headlineMedium)
         LaunchedEffect(focusDetail,target?.first){
             if(focusDetail&&target!=null){backFocus.requestFocus();focusDetail=false}
         }

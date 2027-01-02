@@ -1,15 +1,11 @@
 package de.madrasty.app.finance
 
-import de.madrasty.app.school.studentReference
-import android.net.Uri
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishRow
-import de.madrasty.app.ui.SchoolSearchField
 import de.madrasty.app.ui.SchoolButtonVariant
 import de.madrasty.app.identity.HttpFailure
 import kotlinx.coroutines.launch
@@ -42,8 +38,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -78,8 +72,7 @@ internal fun FeeSettings(model: IdentityViewModel, initialStudent: String?, clos
 
 @Composable
 private fun FeeSettingsFrame(model:IdentityViewModel,initialStudent:String?,close:()->Unit,bank:(()->Unit)?,accountCurrent:()->Boolean){
-    var payerTab by remember { mutableStateOf(initialStudent != null) }
-    var student by remember { mutableStateOf(initialStudent) }
+    val payerTask=initialStudent!=null
     var revision by remember { mutableIntStateOf(0) }
     var tariffRevision by remember { mutableIntStateOf(0) }
     var billingRevision by remember { mutableIntStateOf(0) }
@@ -87,17 +80,7 @@ private fun FeeSettingsFrame(model:IdentityViewModel,initialStudent:String?,clos
     var pending by remember { mutableStateOf(false) }
     var dirty by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
-    var payerDiscard by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var payerOpenedInBrowse by remember{mutableStateOf(false)}
-    var payerSearch by remember{mutableStateOf("")}
-    var payerQuery by remember{mutableStateOf("")}
-    var payerCount by remember{mutableIntStateOf(0)}
-    var originalPayerFocus by remember{mutableStateOf<String?>(null)}
-    var restorePayerFocus by remember{mutableStateOf(false)}
-    val payerScroll=rememberScrollState()
-    val payerSearchFocus=remember{FocusRequester()}
-    val payerReturnFocus=remember{FocusRequester()}
-    val payerTask=payerTab&&student!=null
+    var historyOpen by remember { mutableStateOf(false) }
     var receipt by remember { mutableStateOf<Int?>(null) }
     var focusFeeBrowse by remember { mutableStateOf<FeeEditorMode?>(null) }
     val tariffFocus=remember{FocusRequester()}
@@ -115,18 +98,12 @@ private fun FeeSettingsFrame(model:IdentityViewModel,initialStudent:String?,clos
         }
         focusFeeBrowse=editor;editor=null;confirmExit=false;dirty=false
     }
-    fun finishPayer(toPicker:Boolean){
-        if(initialStudent!=null&&!payerOpenedInBrowse&&!toPicker)close()
-        else {student=null;restorePayerFocus=true}
-        dirty=false;payerDiscard=null;confirmExit=false
-    }
-    fun requestPayerExit(toPicker:Boolean){
-        if(pending)return
-        if(dirty){payerDiscard={finishPayer(toPicker)};confirmExit=true}else finishPayer(toPicker)
-    }
     val back:()->Unit={
-        if(!pending){if(payerTask)requestPayerExit(false) else if(editor==null)close()
-            else if(dirty){payerDiscard=null;confirmExit=true}else finish(false)}
+        if(!pending){
+            if(editor==null&&!payerTask)close()
+            else if(dirty)confirmExit=true
+            else if(payerTask)close() else finish(false)
+        }
     }
     if(editor!=null||payerTask)ActiveTask(preventBack=pending)
     LaunchedEffect(editor,payerTask,focusFeeBrowse,currentOptions){
@@ -138,82 +115,53 @@ private fun FeeSettingsFrame(model:IdentityViewModel,initialStudent:String?,clos
     }
     if(confirmExit){
         LaunchedEffect(cancelFocus){withFrameNanos{};runCatching{cancelFocus.requestFocus()}}
-        AlertDialog(onDismissRequest={confirmExit=false;payerDiscard=null},text={Text(stringResource(R.string.publish_unsaved_changes))},
-            confirmButton={TextButton(onClick={if(!pending){val discard=payerDiscard;if(discard!=null)discard() else finish(false)}},enabled=!pending){Text(stringResource(R.string.publish_discard_changes))}},
-            dismissButton={TextButton(onClick={confirmExit=false;payerDiscard=null},modifier=Modifier.focusRequester(cancelFocus)){Text(stringResource(R.string.cancel))}})
+        AlertDialog(onDismissRequest={confirmExit=false},text={Text(stringResource(R.string.publish_unsaved_changes))},
+            confirmButton={TextButton(onClick={if(!pending){if(payerTask)close() else finish(false)}},enabled=!pending){Text(stringResource(R.string.publish_discard_changes))}},
+            dismissButton={TextButton(onClick={confirmExit=false},modifier=Modifier.focusRequester(cancelFocus)){Text(stringResource(R.string.cancel))}})
     }
     val heading=if(payerTask)R.string.fee_payer else when(editor){FeeEditorMode.Tariff->R.string.fee_edit_tariff;FeeEditorMode.Billing->R.string.fee_edit_billing;null->R.string.fee_settings}
     FinancePage(heading,back,compact=editor!=null||payerTask,backEnabled=!pending,
-        contentScroll=if(payerTab&&!payerTask)payerScroll else null,
+
         headingModifier=if(editor!=null||payerTask)Modifier.focusRequester(editorFocus).focusable() else Modifier){
         if(editor==null&&!payerTask){
             if(bank!=null)TextButton(onClick=bank){Text(stringResource(R.string.finance_bank))}
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                FilterChip(!payerTab,{payerTab=false},label={Text(stringResource(R.string.fee_tariffs))})
-                FilterChip(payerTab,{payerTab=true},label={Text(stringResource(R.string.fee_payer))})
-            }
             receipt?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
         }
         AsyncSurface(options,SkeletonShape.Settings){snapshot->
             val data=snapshot.body
             val month=data.getString("schoolMonth")
-            if(!payerTab){
+            if(!payerTask){
+                if(editor==FeeEditorMode.Tariff)TariffEditor(model,data,currentOptions,accountCurrent,draft,pendingChange){finish(true)}
+                if(editor==null){
+                    val tariff=data.optJSONObject("currentTariff")
+                    Text(stringResource(R.string.fee_monthly),style=MaterialTheme.typography.titleMedium)
+                    if(!data.has("currentTariff"))Text(stringResource(R.string.fee_current_unconfirmed))
+                    else if(tariff==null)Text(stringResource(R.string.fee_current_empty))
+                    else CurrentFeeSummary(tariff)
+                    data.optJSONObject("nextTariff")?.let{
+                        Text(stringResource(R.string.fee_next_change),style=MaterialTheme.typography.titleSmall)
+                        CurrentFeeSummary(it)
+                    }
+                    SchoolButton(stringResource(R.string.fee_edit_tariff),modifier=Modifier.focusRequester(tariffFocus),
+                        enabled=currentOptions&&data.string("currency")!=null&&data.has("latestTariff"),onClick={receipt=null;editor=FeeEditorMode.Tariff})
+                    if(data.string("currency")==null)Text(stringResource(R.string.fee_currency_unavailable))
+                    SchoolButton(stringResource(R.string.fee_tariff_history),onClick={historyOpen=!historyOpen})
+                    if(historyOpen)TariffHistory(model,tariffRevision)
+                }
                 if(editor!=FeeEditorMode.Tariff)AutomaticBillingPanel(model,editing=editor==FeeEditorMode.Billing,
                     refresh=billingRevision,accountCurrent=accountCurrent,browseLatest=currentOptions,
                     editFocus=billingFocus,restoreFocus=focusFeeBrowse==FeeEditorMode.Billing,onFocusRestored={focusFeeBrowse=null},open={receipt=null;editor=FeeEditorMode.Billing},
                     dirty=draft,pending=pendingChange,saved={finish(true)})
-                if(editor==FeeEditorMode.Tariff)TariffEditor(model,data,currentOptions,accountCurrent,draft,pendingChange){finish(true)}
-                if(editor==null){
-                    SchoolButton(stringResource(R.string.fee_edit_tariff),modifier=Modifier.focusRequester(tariffFocus),
-                        enabled=currentOptions&&data.string("currency")!=null,onClick={receipt=null;editor=FeeEditorMode.Tariff})
-                    if(data.string("currency")==null)Text(stringResource(R.string.fee_currency_unavailable))
-                    TariffHistory(model,tariffRevision)
-                }
             }else{
-                val pupilId=student
-                if(pupilId==null){
-                    fun searchPayer(){
-                        val filter=payerSearch.trim()
-                        if(filter!=payerQuery){payerCount=0;originalPayerFocus=null;payerQuery=filter}
-                    }
-                    SchoolSearchField(R.string.fee_pupil_search,payerSearch,{payerSearch=it.take(100)},enabled=currentOptions,
-                        inputModifier=Modifier.focusRequester(payerSearchFocus),onSearch={searchPayer()},
-                        onClear={payerSearch="";payerCount=0;originalPayerFocus=null;payerQuery=""})
-                    SchoolButton(stringResource(R.string.fee_search),enabled=currentOptions,onClick={searchPayer()})
-                    val empty=if(payerQuery.isNotBlank())stringResource(R.string.fee_payer_filtered_empty) else stringResource(R.string.empty)
-                    val items=academicPages(model,"/finance/pupils?limit=25&period=$month&missing=false&q=${Uri.encode(payerQuery)}",revision,
-                        emptyMessage=empty,preservePagination=true,restoredCount=payerCount,onPageCount={payerCount=it}){rows->
-                        if(rows.isNotEmpty())PolishGroup{
-                            Column{
-                                rows.forEach{pupil->
-                                    val id=pupil.getString("id")
-                                    key(id){
-                                        PolishRow(title=isolate(pupil.getString("studentName")),subtitle=isolate(pupil.studentReference()),
-                                            enabled=currentOptions,modifier=if(id==originalPayerFocus)Modifier.focusRequester(payerReturnFocus) else Modifier,
-                                            onClick={originalPayerFocus=id;payerOpenedInBrowse=true;student=id;dirty=false})
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    LaunchedEffect(restorePayerFocus,items,currentOptions){
-                        if(restorePayerFocus&&items!=null&&currentOptions){
-                            withFrameNanos{}
-                            val target=if(items.any{it.optString("id")==originalPayerFocus})payerReturnFocus else payerSearchFocus
-                            if(runCatching{target.requestFocus()}.getOrDefault(false))restorePayerFocus=false
-                        }
-                    }
-                }else{
-                    SchoolButton(stringResource(R.string.fee_choose_pupil),enabled=!pending,onClick={requestPayerExit(true)})
-                    val read=scheduleRead("/finance/children/$pupilId/payer",revision,{
-                        FeePayerSnapshot(model.financeObject(it),pupilId,revision)
-                    },retainConfirmed=true,retainedScope=model.session?.actor)
-                    val payerCurrent=currentOptions&&(read as? AsyncState.Ready)?.content?.refresh==revision
-                    AsyncSurface(read,SkeletonShape.Settings){snapshot->
-                        if(snapshot.student!=pupilId||snapshot.body.optString("studentId")!=pupilId)
-                            Text(stringResource(R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-                        else key(pupilId){PayerEditor(model,snapshot.body,month,payerCurrent,accountCurrent,draft,pendingChange){revision++}}
-                    }
+                val pupilId=requireNotNull(initialStudent)
+                val read=scheduleRead("/finance/children/$pupilId/payer",revision,{
+                    FeePayerSnapshot(model.financeObject(it),pupilId,revision)
+                },retainConfirmed=true,retainedScope=model.session?.actor)
+                val payerCurrent=currentOptions&&(read as? AsyncState.Ready)?.content?.refresh==revision
+                AsyncSurface(read,SkeletonShape.Settings){snapshot->
+                    if(snapshot.student!=pupilId||snapshot.body.optString("studentId")!=pupilId)
+                        Text(stringResource(R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                    else key(pupilId){PayerEditor(model,snapshot.body,month,payerCurrent,accountCurrent,draft,pendingChange){revision++}}
                 }
             }
         }
@@ -233,18 +181,20 @@ private fun feeTariffReceiptMatches(receipt:JSONObject,input:JSONObject,currency
 @Composable
 private fun TariffEditor(model:IdentityViewModel,options:JSONObject,current:Boolean,accountCurrent:()->Boolean,
     dirty:(Boolean)->Unit,pending:(Boolean)->Unit,saved:()->Unit){
-    val firstMonth=options.getString("schoolMonth")
+    val firstMonth=YearMonth.parse(options.getString("schoolMonth")).plusMonths(1).toString()
+    val latest=options.optJSONObject("latestTariff")
     val currency=options.string("currency")
-    val initialMonth=remember{firstMonth}
-    val initialDay=remember{options.string("dueDay")?:"1"}
+    val initialMonth=remember{latest?.optString("effectiveFromMonth")?.takeIf{it>=firstMonth}?.let{YearMonth.parse(it).plusMonths(1).toString()}?:firstMonth}
+    val initialDay=remember{latest?.optString("dueDay")?:options.string("dueDay")?:"1"}
     val initialCurrency=remember{currency}
     var month by remember{mutableStateOf(initialMonth)}
     var day by remember{mutableStateOf(initialDay)}
-    var amount by remember{mutableStateOf("")}
+    val initialAmount=remember{if(currency!=null&&latest!=null&&latest.optString("currency")==currency)financePlainAmount(latest.financeRows("lines").sumOf{it.getLong("amountMinor")},currency) else ""}
+    var amount by remember{mutableStateOf(initialAmount)}
     var busy by remember{mutableStateOf(false)}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     val editable=current&&!busy&&initialCurrency==currency
-    SideEffect{dirty(month!=initialMonth||day!=initialDay||amount.isNotEmpty())}
+    SideEffect{dirty(month!=initialMonth||day!=initialDay||amount!=initialAmount)}
     FinanceDocumentGroup{
         FinanceMonthPicker(month,defaultPeriod=firstMonth,enabled=editable,label=R.string.fee_effective_month,allowed={it>=firstMonth}){month=it}
         val due=day.toIntOrNull()
@@ -272,6 +222,16 @@ internal fun FeeNumericField(label:Int,value:String,editable:Boolean,decimal:Boo
         textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),
         keyboardOptions=KeyboardOptions(keyboardType=if(decimal)KeyboardType.Decimal else KeyboardType.Number),
         isError=errorMessage!=null,supportingText=errorMessage?.let{message->{Text(message)}})
+}
+
+@Composable
+private fun CurrentFeeSummary(item:JSONObject){
+    val locale=LocalConfiguration.current.locales[0]
+    FinanceDocumentGroup{
+        Text(financeDisplayMoney(item.financeRows("lines").sumOf{it.getLong("amountMinor")},item.getString("currency")),style=MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.fee_due_day)+" · "+isolate(item.getString("dueDay")))
+        Text(stringResource(R.string.fee_effective_month)+" · "+isolate(YearMonth.parse(item.getString("effectiveFromMonth")).format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))))
+    }
 }
 
 @Composable

@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { pageQuerySchema,revisionSchema,schoolDateSchema } from "../http";
-import { homeworkScore,homeworkSubmission } from "./homework";
+import { homeworkScore,homeworkSubmission,homeworkWorkspaceCounts } from "./homework";
 
 const id=z.uuid(),reason=z.string().trim().min(1).max(500),feedback=z.string().trim().min(1).max(3000);
-export const gradingInboxQuery=pageQuerySchema.extend({classId:id.optional()});
+export const gradingInboxQuery=pageQuerySchema.extend({classId:id.optional(),correctionsOnly:z.literal("1").optional()});
 export const homeworkGradeRosterQuery=pageQuerySchema.extend({cursor:id.optional()});
 export const homeworkSubmissionCounts=z.object({toGrade:z.int().nonnegative(),notReceived:z.int().nonnegative(),unknown:z.int().nonnegative(),graded:z.int().nonnegative()});
-export const homeworkGradingSummary=z.object({correctionsNeeded:z.int().nonnegative(),missingTeachingGroups:z.int().nonnegative()});
+export const homeworkGradingSummary=z.object({correctionsNeeded:z.int().nonnegative(),missingTeachingGroups:z.int().nonnegative(),lessonOccurrenceTasksActive:z.boolean().optional(),missingTeachingOccurrences:z.int().nonnegative().nullable().optional()});
 export const homeworkGradeRow=z.object({
   rosterId:id,studentId:id,studentName:z.string(),studentNumber:z.string(),officialNumber:z.string().max(80).nullable().optional(),joinedOn:schoolDateSchema,
   addedLater:z.boolean(),score:homeworkScore.nullable(),feedback:z.string().nullable(),revision:revisionSchema,
@@ -14,7 +14,7 @@ export const homeworkGradeRow=z.object({
 });
 export const homeworkGradingItem=z.object({
   homeworkId:id,offeringId:id,classId:id,classCode:z.string(),subjectNameAr:z.string(),subjectNameDe:z.string(),title:z.string(),
-  issuedOn:schoolDateSchema,dueOn:schoolDateSchema,graded:z.int().nonnegative(),total:z.int().nonnegative(),canEdit:z.boolean(),submissionCounts:homeworkSubmissionCounts.nullable().optional(),
+  issuedOn:schoolDateSchema,dueOn:schoolDateSchema,graded:z.int().nonnegative(),total:z.int().nonnegative(),canEdit:z.boolean(),submissionCounts:homeworkSubmissionCounts.nullable().optional(),workspaceCounts:homeworkWorkspaceCounts.nullable().optional(),
 });
 export const homeworkGradeInput=z.object({
   revision:revisionSchema,score:homeworkScore.nullable().optional(),feedback:feedback.nullable().optional(),reasonIfCorrection:reason.optional(),

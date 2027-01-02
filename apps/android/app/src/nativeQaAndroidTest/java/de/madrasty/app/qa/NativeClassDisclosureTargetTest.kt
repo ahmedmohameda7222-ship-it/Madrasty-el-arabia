@@ -150,8 +150,6 @@ class NativeClassDisclosureTargetTest {
                 tap(unique(entry))
                 compose.waitUntil(25_000){nav.page is WorkspacePage.Enrollment}
                 canCapture=true
-                val period="${year.getString("startsOn")} – ${year.getString("endsExclusive")}"
-                tap(unique(control(period)))
                 tap(unique(control(classLabel(seeded,lang))))
                 for(method in listOf("label","center","outer-row","keyboard")){
                     stage="$lang-$method-collapsed"

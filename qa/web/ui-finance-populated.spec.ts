@@ -157,7 +157,7 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             await page.emulateMedia({colorScheme:theme,reducedMotion:"reduce"});
             const response=await page.goto(root+route);
             expect(response?.status()).toBe(200);
-            const requested=new URL(root+route,localOrigin);
+            const requested=new URL(root+(s.persona==="guardian"&&route==="invoices"?"finance-reports":route),localOrigin);
             if(s.persona==="admin"&&route==="invoices"){
               // Staff FamilyFinance records the current school period in the URL.
               requested.searchParams.set("period",clock.month);
@@ -200,7 +200,8 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             await capture(page,prefix+"overview-advanced");
           }
           if(s.persona==="guardian"&&(width===320||width===390)){
-            const disclosure=page.locator("details[data-parent-finance-history]");
+            await page.getByRole("group",{name:s.locale==="ar"?"الفواتير":"Rechnungen",exact:true}).getByRole("button",{name:s.locale==="ar"?"السجل":"Verlauf",exact:true}).click();
+            const disclosure=page.locator("details[data-payer-movements]");
             const summary=disclosure.locator(":scope > summary");
             await expect(summary).toHaveText(s.locale==="ar"?"حركات كشف الحساب":"Buchungsvorgänge");
             await expect(disclosure).not.toHaveAttribute("open","");
@@ -223,6 +224,7 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
             await all.click();
             await expect(page).toHaveURL(url=>url.pathname===root+"invoices"&&url.searchParams.get("view")==="all"&&url.searchParams.get("period")===clock.month);
           }
+          if(s.persona==="guardian"&&["paid","cancelled"].includes(visibleInvoice.state))await page.getByRole("group",{name:s.locale==="ar"?"الفواتير":"Rechnungen",exact:true}).getByRole("button",{name:s.locale==="ar"?"السجل":"Verlauf",exact:true}).click();
           await expect(page.locator('a[href*="/invoices?invoice='+record.invoice.id+'"]')).toBeVisible();
           if(s.persona==="admin")for(const row of records)await expect(page.locator('a[href*="/invoices?invoice='+row.invoice.id+'"]')).toBeVisible();
           else {
@@ -295,7 +297,7 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
               // A manually entered cash amount must not be overwritten when an invoice is selected.
               const received=page.locator(".school-content input[inputmode=decimal]").first();
               await received.fill("100.00");
-              await page.getByRole("button",{name:s.locale==="ar"?"+ اختيار فاتورة (اختياري)":"+ Rechnung auswählen (optional)",exact:true}).click();
+              await page.getByRole("button",{name:s.locale==="ar"?"+ اختيار فاتورة":"+ Rechnung auswählen",exact:true}).click();
               const partial=records.find(x=>x.label==="B")!.invoice;
               await expect(page.locator(".school-content li").filter({hasText:partial.invoiceNumber})).toHaveCount(0);
               const unrelated=records.find(x=>x.label==="D")!.invoice;
@@ -313,7 +315,7 @@ test("populated finance: actual synthetic invoices, receipts, balance, PDF links
               const suggested=page.locator(".school-content input[inputmode=decimal]").first();
               const initialAmount=(unpaid.balanceMinor/100).toFixed(2);
               await expect(suggested).toHaveValue(initialAmount);
-              await page.getByRole("button",{name:s.locale==="ar"?"+ اختيار فاتورة (اختياري)":"+ Rechnung auswählen (optional)",exact:true}).click();
+              await page.getByRole("button",{name:s.locale==="ar"?"+ اختيار فاتورة":"+ Rechnung auswählen",exact:true}).click();
               await page.locator(".school-content li").filter({hasText:extra.invoiceNumber}).getByRole("button",{name:s.locale==="ar"?"اختيار الفاتورة":"Rechnung auswählen",exact:true}).click();
               await expect(suggested).toHaveValue(((unpaid.balanceMinor+extra.balanceMinor)/100).toFixed(2));
               await page.getByRole("button",{name:s.locale==="ar"?"حذف":"Entfernen",exact:true}).last().click();
@@ -462,7 +464,7 @@ async function verifyPendingPaymentExit(page:Page,context:BrowserContext,exit:"h
     await expect(page).toHaveURL(/\/record-payment\?/);
     if(variant==="advanced"){
       await page.getByText("Weitere Optionen",{exact:true}).click();
-      await page.getByRole("link",{name:"Mehrere Rechnungen oder Überzahlung",exact:true}).click();
+      await page.getByRole("link",{name:"Mehrere Rechnungen bezahlen",exact:true}).click();
       await expect(page).toHaveURL(url=>url.searchParams.get("advanced")==="1"&&url.searchParams.get("invoice")===invoice.id);
       await page.getByRole("checkbox",{name:"Ich habe den externen Geldeingang bestätigt",exact:true}).check();
       await page.getByRole("button",{name:"Prüfen",exact:true}).click();
@@ -706,7 +708,7 @@ test("UI-T04-04 staged payment amount requires explicit discard before returning
     await page.close();
     page=await openPayment();
     await page.getByText("Weitere Optionen",{exact:true}).click();
-    await page.getByRole("link",{name:"Mehrere Rechnungen oder Überzahlung",exact:true}).click();
+    await page.getByRole("link",{name:"Mehrere Rechnungen bezahlen",exact:true}).click();
     await expect(page).toHaveURL(url=>url.searchParams.get("advanced")==="1"&&url.searchParams.get("invoice")===invoice.id,{timeout:20_000});
     await amount().fill("57,00");
     await page.getByRole("checkbox",{name:"Ich habe den externen Geldeingang bestätigt",exact:true}).check();
@@ -727,7 +729,7 @@ test("UI-T04-04 staged payment amount requires explicit discard before returning
   }finally{await context.close();await school.close();}
 });
 
-test("W29 cashbook month survives payment history and exact receipt Back without a write",async({browser,browserName})=>{
+test("W29 cashbook month survives account tabs and exact receipt Back without a write",async({browser,browserName})=>{
   const school=schoolFixtures();
   const context=await browser.newContext({...browserOptionsFor(browserName==="webkit"?"ios":"android"),baseURL:localOrigin,serviceWorkers:"block"});
   const writes:string[]=[];
@@ -750,38 +752,24 @@ test("W29 cashbook month survives payment history and exact receipt Back without
     console.info("W29 cashbook route loaded");
     await expect(period).toHaveValue(clock.month);
     console.info("W29 period confirmed");
-    const tabs=page.getByRole("navigation",{name:"Kasse & Bank",exact:true});
-    const history=tabs.getByRole("link",{name:"Zahlungsverlauf",exact:true});
-    await expect(history).toBeVisible();
-    console.info("W29 payment history link ready",await history.getAttribute("href"));
-    await history.click({timeout:15_000});
-    console.info("W29 payment history click returned");
-    await expect(page).toHaveURL(url=>!url.searchParams.has("view")&&url.searchParams.get("month")===clock.month);
-    console.info("W29 payment history route confirmed");
-    await tabs.getByRole("link",{name:"Kasse",exact:true}).click({timeout:15_000});
+    await expect(page.getByRole("link",{name:"Zahlungsverlauf",exact:true})).toHaveCount(0);
+    await expect(page.getByRole("link",{name:"Offene Zahlungszuordnungen",exact:true})).toHaveCount(0);
+    await page.goto("/de/school/more/receipts?state=needs_matching&month="+clock.month);
     await expect(page).toHaveURL(url=>url.searchParams.get("view")==="cashbook"&&url.searchParams.get("month")===clock.month);
-    await expect(page.getByRole("heading",{name:"Kassenbuch",exact:true})).toBeVisible();
     await expect(period).toHaveValue(clock.month);
-    await page.getByRole("link",{name:"Offene Zahlungszuordnungen",exact:true}).click({timeout:15_000});
-    console.info("W29 matching click returned");
-    await expect(page).toHaveURL(url=>url.searchParams.get("state")==="needs_matching"&&url.searchParams.get("month")===clock.month);
-    await tabs.getByRole("link",{name:"Kasse",exact:true}).click({timeout:15_000});
-    await expect(page).toHaveURL(url=>url.searchParams.get("view")==="cashbook"&&url.searchParams.get("month")===clock.month);
-    await expect(page.getByRole("heading",{name:"Kassenbuch",exact:true})).toBeVisible();
+    await page.getByRole("tab",{name:"Bank",exact:true}).click();
+    await expect(page.getByRole("tab",{name:"Bank",exact:true})).toHaveAttribute("aria-selected","true");
+    await expect(page.getByText("Nur für den gewählten Monat; kein Bankkontostand und kein Bankauszug.",{exact:true})).toBeVisible();
     await expect(period).toHaveValue(clock.month);
-    const account=page.getByRole("combobox",{name:"Konto",exact:true});
-    await expect(account).toBeVisible();
-    await account.selectOption("bank");
-    await expect(page.getByText("Der Bankkontostand wird hier nicht geführt. Die Liste zeigt nur erfasste Bankbuchungen.",{exact:true})).toBeVisible();
-    await account.selectOption("");
-    const receiptUrl=`/de/school/more/receipts?receipt=${exact.receiptId}&returnCashbook=1&month=${clock.month}`;
+    await page.getByRole("tab",{name:"Kasse",exact:true}).click();
+    const receiptUrl=`/de/school/more/receipts?receipt=${exact.receiptId}&returnCashbook=1&month=${clock.month}&account=cash`;
     const source=page.locator(`a[href="${receiptUrl}"]`);
     await expect(source).toBeVisible();
     await expect(source).toHaveAttribute("href",receiptUrl);
     await source.click({timeout:15_000});
     await expect(page).toHaveURL(new URL(receiptUrl,localOrigin).href,{timeout:20_000});
     const back=page.getByRole("link",{name:"Zurück",exact:true});
-    await expect(back).toHaveAttribute("href",cashbook);
+    await expect(back).toHaveAttribute("href",cashbook+"&account=cash");
     console.info("W29 exact receipt and Back confirmed");
     await back.click({timeout:15_000});
     await expect(period).toHaveValue(clock.month);

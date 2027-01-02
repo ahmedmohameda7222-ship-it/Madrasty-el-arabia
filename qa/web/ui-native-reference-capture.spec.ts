@@ -107,7 +107,7 @@ test("capture authenticated parent root and academic states",async({browser},inf
           ["start","home",".role-hero[data-persona=guardian]","home"],
           ["settings","more",".reference-preferences","more"],
           ["calendar","calendar",".comms-month-picker","calendar"],
-          ["report","more/reports?child="+ids.ahmed+"&returnChild="+ids.ahmed+"&yearId="+year.id,".reference-report-panel","children"],
+          ["report","more/reports?child="+ids.ahmed+"&returnChild="+ids.ahmed+"&yearId="+year.id,".guardian-child-panel","children"],
           ["finance","more/finance-reports?returnChild="+ids.ahmed,"[data-parent-open-invoices]","children"],
           ["inbox","messages",".comms-hub-heading","messages"],
         ].filter(([name])=>!backOnly||name==="report"||name==="finance")){
@@ -117,8 +117,8 @@ test("capture authenticated parent root and academic states",async({browser},inf
           await expect(page.locator(selector).first()).toBeVisible({timeout:30000});
           if(name==="calendar")await expect(page.locator(".school-month-grid")).toHaveAttribute("data-calendar-ready","true",{timeout:30000});
           if(name==="report"){
-            await expect(page.locator(".report-year-select")).toHaveValue(year.id);
-            await expect(page).toHaveURL(url=>url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("yearId")===year.id);
+            await expect(page).toHaveURL(url=>url.pathname===`/${locale}/school/children`&&url.searchParams.get("child")===ids.ahmed&&!url.searchParams.has("yearId"));
+            await expect(page.locator(".reference-report-panel")).toHaveCount(0);
           }
           await expect(page.locator("#school-content [data-async-state=loading]")).toHaveCount(0,{timeout:30000});
           await page.evaluate(()=>document.fonts.ready);
@@ -135,7 +135,7 @@ test("capture authenticated parent root and academic states",async({browser},inf
             await expect(nav).toHaveCount(1);
             await expect(nav).toHaveAttribute("href",new RegExp("/school/"+owner+"(?:\\?|$)"));
           }
-          if(name==="report"||name==="finance"){
+          if(name==="finance"){
             const back=page.getByRole("link",{name:locale==="de"?"Zurück zum Kinderprofil":"العودة إلى ملف الطفل",exact:true});
             await expect(back).toBeVisible();
             await expect(back).toHaveAttribute("href",`/${locale}/school/children?child=${ids.ahmed}`);

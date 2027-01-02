@@ -282,11 +282,12 @@ private fun ImportWorkspace(model:IdentityViewModel,invitations:(String)->Unit,i
                 if(error is HttpFailure&&error.status in listOf(401,403)){reset();denied=true;failure=R.string.forbidden}
                 else{
                     errorRow=kind.takeIf{it.startsWith("decision:")}?.substringAfter(':')?.toIntOrNull()
-                    if(error is HttpFailure&&(error.code=="stale_revision"||error.status==404)&&(kind=="commit"||errorRow!=null)){
+                    if(error is HttpFailure&&(error.code=="stale_revision"||error.status==404||error.fields["officialNumber"]=="error.student_number_taken")&&(kind=="commit"||errorRow!=null)){
                         reviewNeedsReload=true;acceptedRevision=null;confirmed=false
                     }
                     failureIsFile=kind=="upload"&&activeJob==null
                     failure=when{
+                        error is HttpFailure&&error.fields["officialNumber"]=="error.student_number_taken"->R.string.import_number_taken
                         error is HttpFailure&&(error.code=="stale_revision"||error.status==409)->R.string.conflict
                         error is IOException&&error !is HttpFailure->R.string.offline
                         failureIsFile->R.string.import_invalid
@@ -730,6 +731,7 @@ private fun RowDecision(model:IdentityViewModel,jobId:String,row:JSONObject,enab
                 "identifier_needs_text"->R.string.import_text_key
                 "formula"->R.string.import_formula
                 "student_number_unknown"->R.string.import_unknown_number
+                "student_number_taken"->R.string.import_number_taken
                 "source_key_mismatch"->R.string.import_key_conflict
                 "identity_fields_differ"->R.string.import_identity_diff
                 "conflicting_rows"->R.string.import_row_conflict

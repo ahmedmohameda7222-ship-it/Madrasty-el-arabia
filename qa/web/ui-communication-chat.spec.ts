@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { schoolFixtures, type FixtureSchool } from "../fixtures/school";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolClock } from "../fixtures/clock";
+import { calendarWorkspaceSchema, schoolEventEntry } from "../../packages/contracts/src/comms/schoolPublishing";
 import { fixtureApi } from "../support/api";
 import {fixtureEmail, localOrigin, performanceProduction} from "../support/target";
 
@@ -107,24 +108,14 @@ test("direct chat presents sent and received bubbles and compact actions", async
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/communication-chat-de-390.png",animations:"disabled"});
-    // Archive via the actual UI, then open the authorized archived row and
-    // verify Profile preserves the caller, including the archive context.
+    // Parent archive action is retired; existing historical preferences remain untouched.
     await optionsTrigger.click();
-    const archivedWrite=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith("/threads/"+thread+"/state")&&response.request().method()==="PATCH"&&response.ok());
-    await optionsSheet.getByRole("button",{name:"Für mich archivieren",exact:true}).click();
-    await archivedWrite;
-    await expect(optionsSheet.getByRole("button",{name:"In Unterhaltungen zurückholen",exact:true})).toBeVisible();
+    await expect(optionsSheet.getByRole("button",{name:"Für mich archivieren",exact:true})).toHaveCount(0);
     await optionsSheet.getByRole("button",{name:"Schließen",exact:true}).click();
     await page.locator(".comms-thread-toolbar a.comms-icon-button").click();
-    const archive=page.getByRole("button",{name:"Archiviert",exact:true});
-    await expect(archive).toBeVisible();
-    await archive.click();
-    await expect(archive).toHaveAttribute("aria-pressed","true");
-    await expect(row).toBeVisible({timeout:20000});
-    await row.click();
+    await expect(row).toBeVisible({timeout:20000});await row.click();
     await expect.poll(()=>new URL(page.url()).searchParams.get("thread")).toBe(thread);
     const caller=new URL(page.url()).pathname+new URL(page.url()).search;
-    expect(new URL(page.url()).searchParams.get("archived")).toBe("1");
     await optionsTrigger.click();
     const archivedProfile=optionsSheet.getByRole("link",{name:"Profil",exact:true});
     await expect(archivedProfile).toBeVisible();
@@ -138,7 +129,6 @@ test("direct chat presents sent and received bubbles and compact actions", async
     await expect(page).toHaveURL(new URL(caller,localOrigin).href,{timeout:30000});
     await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
     await page.locator(".comms-thread-toolbar a.comms-icon-button").click();
-    await expect(archive).toHaveAttribute("aria-pressed","true");
     await expect(row).toBeVisible({timeout:20000});
   }finally{await school.close();}
 });
@@ -154,18 +144,18 @@ test("guardian contact picker searches the complete authorized directory without
     await page.setViewportSize({width:320,height:844});
     await page.goto("/de/school/messages");
     await page.getByRole("link",{name:/^(Neue Nachricht|Unterhaltung beginnen)$/}).click();
-    await expect(page.getByRole("button",{name:"Meine Kontakte"})).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByRole("button",{name:"Meine Kontakte"})).toHaveCount(0);
     await expect(page.locator(".comms-people-group h2").first()).toHaveText("Lehrkräfte meiner Kinder");
     await expect(page.locator(".comms-person-row").filter({hasText:"Johannes Peter Schneider"})).toHaveCount(0);
-    await page.getByRole("button",{name:"Alle Personen"}).click();
+    await expect(page.getByRole("button",{name:"Alle Personen"})).toHaveCount(0);
     const unrelated="Johannes Peter Schneider";
     const search=page.getByRole("searchbox",{name:"Person suchen"});
-    const deniedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===unrelated&&new URL(r.url()).searchParams.get("view")==="all"&&r.ok());
+    const deniedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===unrelated&&new URL(r.url()).searchParams.get("view")==="mine"&&r.ok());
     await search.fill(unrelated);
     expect((await (await deniedSearch).json()).data).toEqual([]);
     await expect(page.locator(".comms-person-row").filter({hasText:unrelated})).toHaveCount(0);
     const allowed="يوسف عبد الرحمن محمود";
-    const allowedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===allowed&&new URL(r.url()).searchParams.get("view")==="all"&&r.ok());
+    const allowedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===allowed&&new URL(r.url()).searchParams.get("view")==="mine"&&r.ok());
     await search.fill(allowed);
     expect((await (await allowedSearch).json()).data.map((row:{displayName:string})=>row.displayName)).toEqual([allowed]);
     await expect(page.locator(".comms-person-row").filter({hasText:allowed})).toBeVisible();
@@ -182,7 +172,7 @@ test("guardian contact picker searches the complete authorized directory without
       (window as typeof window & {__qaDirectoryRefresh?:typeof state}).__qaDirectoryRefresh=state;
       window.fetch=async(input,init)=>{
         const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.origin);
-        if(url.pathname==="/api/v1/directory"&&url.searchParams.get("view")==="all"&&url.searchParams.get("query")==="يوسف عبد الرحمن محمود"){
+        if(url.pathname==="/api/v1/directory"&&url.searchParams.get("view")==="mine"&&url.searchParams.get("query")==="يوسف عبد الرحمن محمود"){
           state.started=true;await gate;
         }
         return original.call(window,input,init);
@@ -496,7 +486,21 @@ async function signInForWrite(page:Page,school:FixtureSchool,principal:"admin"|"
   await expect(page).toHaveURL(/\/de\/school\/home(?:\?.*)?$/, {timeout:20000});
 }
 
-test("saved news drafts reopen in management, publish and withdraw without leaking drafts to guardians",async({page})=>{
+// The canonical page loads authorization asynchronously. Require a real
+// successful publishing-options read and the actual Admin shell before
+// exercising its CTA; legacy alias redirects are covered by mobile sections.
+async function openAdminNewsFeed(page:Page){
+  const [options]=await Promise.all([
+    page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/publishing-options"&&r.request().method()==="GET",{timeout:30000}),
+    page.goto("/de/school/more/updates",{waitUntil:"domcontentloaded"}),
+  ]);
+  expect(options.ok(),"current publishing-options request must succeed").toBe(true);
+  expect((await options.json()).data.schoolWide).toBe(true);
+  await expect(page).toHaveURL(/\/de\/school\/more\/updates(?:\?|$)/,{timeout:30000});
+  await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin",{timeout:30000});
+}
+
+test("private attachment staging never appears in feed; canonical news publishes and withdraws exactly once",async({page})=>{
   test.setTimeout(90000);
   const school=schoolFixtures();
   try{
@@ -506,36 +510,100 @@ test("saved news drafts reopen in management, publish and withdraw without leaki
     const guardian=await school.bearer("guardian-de","guardian");
     await signInForWrite(page,school,"admin");
     await page.setViewportSize({width:390,height:844});
-    await page.goto("/de/school/messages?section=feed");
-    await page.getByLabel("Veröffentlichen & verwalten").click();
-    await page.getByRole("link",{name:"Neue Neuigkeit"}).click();
+    await openAdminNewsFeed(page);
+    const create=page.locator("#admin-news-create");
+    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates",{timeout:30000});
+    await create.click();
+    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/,{timeout:30000});
     const title="QA draft "+randomUUID().slice(0,8);
-    await page.getByLabel("Zielgruppe").selectOption("school");
+    await page.getByRole("combobox",{name:"Zielgruppe",exact:true}).selectOption("school");
     await page.getByLabel("Titel",{exact:true}).fill(title);
     await page.getByLabel("Text",{exact:true}).fill("Nur synthetische Testdaten.");
     await page.getByRole("button",{name:"Vorschau",exact:true}).click();
     const saveResponse=page.waitForResponse(r=>r.url().endsWith("/api/v1/news")&&r.request().method()==="POST");
-    await page.getByRole("button",{name:"Speichern",exact:true}).click();
-    expect((await saveResponse).status(),"draft creation must succeed").toBe(201);
-    await expect(page.getByRole("status").filter({hasText:"Änderung gespeichert."})).toBeVisible();
+    await page.getByRole("button",{name:"Anhang hinzufügen (optional)",exact:true}).click();
+    const staged=await saveResponse;expect(staged.status(),"private attachment preparation must succeed").toBe(201);
+    const draft=(await staged.json()).data;
     const feed=async()=> (await fixtureApi(school,"/comms/feed?limit=25&locale=de&filter=news",{token:guardian,persona:"guardian"})).payload.data;
     expect((await feed()).some((item:{title:string})=>item.title===title)).toBe(false);
-    await page.getByRole("button",{name:"Zurück",exact:true}).click();
-    await expect(page.getByRole("button",{name:"Beiträge verwalten"})).toHaveAttribute("aria-pressed","true");
-    const row=page.locator(".group-list > li").filter({hasText:title});
-    await expect(row).toBeVisible();
-    await row.getByRole("link",{name:"Details öffnen"}).click();
-    await page.getByRole("button",{name:"Bearbeiten",exact:true}).click();
-    await expect(page.getByLabel("Titel",{exact:true})).toHaveValue(title);
-    await page.getByRole("button",{name:"Vorschau",exact:true}).click();
-    await page.getByRole("button",{name:"Speichern",exact:true}).click();
     await page.getByRole("button",{name:"Veröffentlichen",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Veröffentlicht."})).toBeVisible();
-    expect((await feed()).some((item:{title:string})=>item.title===title)).toBe(true);
-    page.once("dialog",dialog=>dialog.accept());
+    expect((await feed()).filter((item:{title:string})=>item.title===title)).toHaveLength(1);
+    await page.getByRole("button",{name:"Fertig",exact:true}).click();
+    const row=page.locator("article.comms-feed-card").filter({hasText:title});
+    await row.locator(`a[href*="item=${draft.id}"]`).click();
+    await page.getByRole("button",{name:"Bearbeiten",exact:true}).click();
     await page.getByRole("button",{name:"Zurückziehen",exact:true}).click();
+    await page.getByRole("dialog",{name:"Soll der Beitrag zurückgezogen werden?"}).getByRole("button",{name:"Zurückziehen",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Zurückgezogen."})).toBeVisible();
     expect((await feed()).some((item:{title:string})=>item.title===title)).toBe(false);
+  }finally{await school.close();}
+});
+
+test("ordinary Admin news publishes directly without staging and withdraws the exact class-scoped receipt",async({page})=>{
+  test.setTimeout(90000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin");
+    const {apple}=await setUpCalendar(school,admin);
+    const guardian=await school.bearer("guardian-de","guardian");
+    const outsider=await school.bearer("guardian-other","guardian");
+    const teacher=await school.bearer("teacher","teacher");
+    const title="QA direct "+randomUUID().slice(0,8),body="Nur synthetische Testdaten.";
+    const content={audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title,body}}};
+    await fixtureApi(school,"/news/publish",{token:teacher,persona:"teacher",method:"POST",key:randomUUID(),body:{content},status:403});
+    await fixtureApi(school,"/news/publish",{token:guardian,persona:"guardian",method:"POST",key:randomUUID(),body:{content},status:403});
+    const feed=async(token:string)=>(await fixtureApi(school,"/comms/feed?limit=25&locale=de&filter=news",{token,persona:"guardian"})).payload.data.filter((item:{title:string})=>item.title===title);
+    const managed=async()=>(await fixtureApi(school,"/news?view=managed&limit=100",{token:admin,persona:"admin"})).payload.data.filter((item:{copy?:{de?:{title?:string}}})=>item.copy?.de?.title===title);
+    await signInForWrite(page,school,"admin");
+    await page.setViewportSize({width:390,height:844});
+    await openAdminNewsFeed(page);
+    const create=page.locator("#admin-news-create");
+    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates",{timeout:30000});
+    await create.click();
+    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/,{timeout:30000});
+    const writes:string[]=[];
+    page.on("request",request=>{
+      const path=new URL(request.url()).pathname;
+      if(request.method()==="POST"&&path.startsWith("/api/v1/news"))writes.push(path);
+    });
+    const audience=page.getByRole("combobox",{name:"Zielgruppe",exact:true});
+    await expect(audience.locator('option[value="'+apple.id+'"]')).toHaveText("QA_A · Klasse A");
+    await audience.selectOption(apple.id);
+    await page.getByLabel("Titel",{exact:true}).fill(title);
+    await page.getByLabel("Text",{exact:true}).fill(body);
+    await page.getByRole("button",{name:"Vorschau",exact:true}).click();
+    await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Speichern",exact:true})).toHaveCount(0);
+    expect(await managed()).toHaveLength(0);
+    expect(await feed(guardian)).toHaveLength(0);
+    const publication=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/news/publish"&&r.request().method()==="POST");
+    await page.getByRole("button",{name:"Veröffentlichen",exact:true}).click();
+    const response=await publication;expect(response.status()).toBe(201);
+    const record=(await response.json()).data;
+    expect(record).toMatchObject({...content,state:"published"});
+    expect(record.publishedAt).toBeTruthy();
+    expect(writes).toEqual(["/api/v1/news/publish"]);
+    await expect(page.getByRole("status").filter({hasText:"Veröffentlicht."})).toBeVisible();
+    expect(await managed()).toHaveLength(1);
+    expect(await feed(guardian)).toHaveLength(1);
+    expect(await feed(outsider)).toHaveLength(0);
+    await fixtureApi(school,"/news/"+record.id,{token:outsider,persona:"guardian",status:404});
+    const visible=(await fixtureApi(school,"/news/"+record.id,{token:guardian,persona:"guardian"})).payload.data;
+    expect(visible).toMatchObject({id:record.id,audience:content.audience,copy:content.copy,state:"published",canEdit:false});
+    await page.getByRole("button",{name:"Fertig",exact:true}).click();
+    const row=page.locator("article.comms-feed-card").filter({hasText:title});
+    await row.locator(`a[href*="item=${record.id}"]`).click();
+    await page.getByRole("button",{name:"Bearbeiten",exact:true}).click();
+    await page.getByRole("button",{name:"Zurückziehen",exact:true}).click();
+    await page.getByRole("dialog",{name:"Soll der Beitrag zurückgezogen werden?"}).getByRole("button",{name:"Zurückziehen",exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"Zurückgezogen."})).toBeVisible();
+    expect(await feed(guardian)).toHaveLength(0);
+    const withdrawn=(await fixtureApi(school,"/news/"+record.id,{token:admin,persona:"admin"})).payload.data;
+    expect(withdrawn).toMatchObject({id:record.id,state:"withdrawn",revision:record.revision+1});
+    await fixtureApi(school,"/news/"+record.id,{token:guardian,persona:"guardian",status:404});
+    expect(await managed()).toHaveLength(1);
   }finally{await school.close();}
 });
 
@@ -662,7 +730,7 @@ test("first-contact attachment preserves typed text and opens the actual compose
     const guardian=await school.bearer("guardian-other","guardian");
     // The synthetic run is shared across this suite. Select an actually unused person
     // instead of the teacher whom earlier tests have already messaged.
-    const rows=(await fixtureApi(school,"/directory?view=all&limit=100",{token:guardian,persona:"guardian"})).payload.data as {id:string;displayName:string;target:{kind:string}}[];
+    const rows=(await fixtureApi(school,"/directory?view=mine&limit=100",{token:guardian,persona:"guardian"})).payload.data as {id:string;displayName:string;target:{kind:string}}[];
     let target:typeof rows[number]|undefined;
     for(const row of rows.filter(row=>row.target.kind==="person"&&row.displayName)){
       const detail=(await fixtureApi(school,"/directory/"+row.id,{token:guardian,persona:"guardian"})).payload.data;
@@ -676,10 +744,9 @@ test("first-contact attachment preserves typed text and opens the actual compose
     await page.getByRole("link",{name:/^(Neue Nachricht|Unterhaltung beginnen)$/}).click();
     await expect(page.locator(".comms-person-row").first()).toBeVisible({timeout:20000});
     const all=page.getByRole("button",{name:"Alle Personen",exact:true});
-    await all.click();
-    await expect(all).toHaveAttribute("aria-pressed","true");
+    await expect(all).toHaveCount(0);
     const search=page.getByRole("searchbox",{name:"Person suchen"});
-    const searched=page.waitForResponse(r=>{const url=new URL(r.url());return url.pathname==="/api/v1/directory"&&url.searchParams.get("view")==="all"&&url.searchParams.get("query")===target!.displayName&&r.request().method()==="GET";});
+    const searched=page.waitForResponse(r=>{const url=new URL(r.url());return url.pathname==="/api/v1/directory"&&url.searchParams.get("view")==="mine"&&url.searchParams.get("query")===target!.displayName&&r.request().method()==="GET";});
     await search.fill(target.displayName);
     await expect(search).toHaveValue(target.displayName);
     expect((await searched).ok()).toBe(true);
@@ -689,8 +756,14 @@ test("first-contact attachment preserves typed text and opens the actual compose
     const account=header.getByRole("button",{name:"Profil",exact:true});
     await account.click();
     const accountMenu=header.getByRole("dialog",{name:"Profil",exact:true});
-    await expect(accountMenu.getByRole("link",{name:"Profil",exact:true})).toBeVisible();
-    await expect(accountMenu.getByRole("link",{name:"App-Einstellungen",exact:true})).toBeVisible();
+    const unifiedProfile=accountMenu.getByRole("link",{name:"Profil & Einstellungen",exact:true});
+    await expect(unifiedProfile).toBeVisible();
+    await expect(accountMenu.getByRole("link")).toHaveCount(1);
+    const profileTarget=new URL((await unifiedProfile.getAttribute("href"))!,localOrigin);
+    expect(profileTarget.pathname).toBe("/de/account/profile");
+    expect(profileTarget.searchParams.get("returnTo")).toBe("/de/directory");
+    await expect(accountMenu.getByRole("link",{name:"Profil",exact:true})).toHaveCount(0);
+    await expect(accountMenu.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(accountMenu).not.toBeVisible();
     await row.click();
@@ -698,6 +771,7 @@ test("first-contact attachment preserves typed text and opens the actual compose
     const firstComposer=page.locator(".comms-directory[data-compose=true] .comms-composer");
     await expect(page.locator(".school-nav")).toBeHidden();
     await expect(account).toHaveCount(0);
+    await expect(header.getByRole("link",{name:"Profil & Einstellungen",exact:true})).toHaveCount(0);
     await expect(header.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Zurück zu Personen",exact:true})).toBeVisible();
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
@@ -745,5 +819,111 @@ test("unsent chat text survives leaving and returning to the thread in the same 
     await page.getByRole("link",{name:"Zurück zu den Chats"}).click();
     await page.locator('.comms-thread-row[href*="'+thread+'"]').click();
     await expect(page.locator(".comms-conversation textarea")).toHaveValue(body);
+  }finally{await school.close();}
+});
+
+test("guardian calendar defaults to chronological month events and selects exact days without redundant controls",async({page,context})=>{
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin");
+    const {apple,berry}=await setUpCalendar(school,admin);
+    const guardian=await school.bearer("guardian-de","guardian");
+    const month=schoolClock.month;
+    // This signed browser suite shares one seeded run (including the earlier
+    // calendar-return test's published event). Do not assume its month is empty.
+    const readMonth=async()=>{
+      const list=(await fixtureApi(school,`/events?month=${month}&limit=100`,{token:guardian,persona:"guardian"})).payload;
+      const workspace=calendarWorkspaceSchema.parse((await fixtureApi(school,`/comms/calendar?projection=workspace&month=${month}`,{token:guardian,persona:"guardian"})).payload.data);
+      expect(list.meta?.nextCursor).toBeUndefined();
+      expect(workspace.nextCursor).toBeUndefined();
+      const items=schoolEventEntry.array().parse(list.data);
+      expect(items.every(item=>item.state==="published"&&!item.canEdit)).toBe(true);
+      expect(items.map(item=>item.id).sort()).toEqual(workspace.items.map(item=>item.id).sort());
+      expect(new Set(items.map(item=>item.id)).size).toBe(items.length);
+      expect(workspace.options.schoolWide).toBe(false);
+      expect(workspace.options.classes.every(item=>!item.canWrite)).toBe(true);
+      expect(workspace.options.notificationPreview).toBeUndefined();
+      return workspace;
+    };
+    const baseline=await readMonth();
+    const available=baseline.days.filter(day=>day.events===0).map(day=>day.date).sort();
+    expect(available.length).toBeGreaterThanOrEqual(3);
+    const [dayA,empty,dayB]=available.slice(0,3);
+    const event=async(title:string,date:string,time:string,classId:string,published=true)=>{
+      const created=(await fixtureApi(school,"/events",{token:admin,persona:"admin",method:"POST",key:randomUUID(),body:{audience:{kind:"class",classId},sourceLocale:"de",copy:{de:{title,body:"Treffpunkt: Schulhof. Vollständiger Veranstaltungstext."}},timing:{start:{date,time},end:null,allDay:false}},status:[200,201]})).payload.data;
+      if(published)await fixtureApi(school,`/events/${created.id}`,{token:admin,persona:"admin",method:"PATCH",key:randomUUID(),body:{action:"publish",revision:created.revision}});
+      return created.id as string;
+    };
+    const second=await event("QA Später",dayB,"10:00",apple.id);
+    const first=await event("QA Früher",dayA,"09:00",apple.id);
+    const foreign=await event("QA Fremde Klasse",dayA,"11:00",berry.id);
+    const draft=await event("QA Unveröffentlicht",dayA,"12:00",apple.id,false);
+    const after=await readMonth();
+    const expected=[...baseline.items.map(item=>item.id),first,second].sort();
+    expect(after.items.map(item=>item.id).sort()).toEqual(expected);
+    expect(new Set(expected).size).toBe(expected.length);
+    for(const id of [foreign,draft]){
+      expect(expected).not.toContain(id);
+      await fixtureApi(school,`/events/${id}`,{token:guardian,persona:"guardian",status:404});
+    }
+    for(const day of baseline.days){
+      const updated=after.days.find(item=>item.date===day.date);
+      expect(updated?.events).toBe(day.events+Number(day.date===dayA||day.date===dayB));
+    }
+    // Chronological date/time, independent of insertion ordering; tied times
+    // do not impose an undocumented secondary order on unrelated existing events.
+    const timeKey=new Map(after.items.map(item=>[item.id,
+      (item.timing.start.date<month+"-01"?month+"-01":item.timing.start.date)+"T"+(item.timing.start.time??"00:00")]));
+    const rowIds=async()=>await page.locator("a.calendar-agenda-row").evaluateAll(links=>links.map(link=>new URL((link as HTMLAnchorElement).href).searchParams.get("item")??""));
+    const expectMonth=async()=>{
+      await expect(page.locator("a.calendar-agenda-row")).toHaveCount(expected.length);
+      const actual=await rowIds();
+      expect([...actual].sort()).toEqual(expected);
+      expect(actual.indexOf(first)).toBeLessThan(actual.indexOf(second));
+      const times=actual.map(id=>timeKey.get(id)!);
+      expect(times).toEqual([...times].sort());
+      await expect(page.locator("#event-agenda-"+first)).toContainText("QA Früher");
+      await expect(page.locator("#event-agenda-"+second)).toContainText("QA Später");
+    };
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/de/school/calendar");
+    const grid=page.locator(".school-month-grid"),rows=page.locator("a.calendar-agenda-row");
+    await expect(grid).toHaveAttribute("data-calendar-ready","true");
+    await expect(grid).toHaveAttribute("data-month",month);
+    await expectMonth();
+    await expect(grid.locator(`[data-day-cell="${dayA}"] .school-month-dot`)).toHaveCount(1);
+    await expect(grid.locator(`[data-day-cell="${empty}"] .school-month-dot`)).toHaveCount(0);
+    await expect(page.getByLabel("Tag auswählen",{exact:true})).toBeHidden();
+    await expect(page.locator(".calendar-legend")).toHaveCount(0);
+    await expect(page.getByRole("button",{name:"Neue Veranstaltung",exact:true})).toHaveCount(0);
+    await grid.locator(`[data-day-cell="${dayA}"]`).click();
+    await expect(rows).toHaveCount(1);
+    expect(await rowIds()).toEqual([first]);
+    await expect(page.locator("#event-agenda-"+first)).toContainText("QA Früher");
+    await page.locator("#event-agenda-"+first).click();
+    await expect(page.getByRole("heading",{name:"QA Früher",exact:true})).toBeVisible();
+    await expect(page.getByText("Treffpunkt: Schulhof. Vollständiger Veranstaltungstext.",{exact:true})).toBeVisible();
+    await expect(page.locator(".comms-event-detail")).not.toContainText("Europe/Berlin");
+    await expect(page.locator(".comms-event-detail")).not.toContainText("Veröffentlicht");
+    await page.getByRole("link",{name:"Zurück zum Kalender",exact:true}).click();
+    await expect(rows).toHaveCount(1);
+    expect(await rowIds()).toEqual([first]);
+    expect(new URL(page.url()).searchParams.get("day")).toBe(dayA);
+    await grid.locator(`[data-day-cell="${empty}"]`).click();
+    await expect(page.getByText("An diesem Tag gibt es keine Veranstaltungen.",{exact:true})).toBeVisible();
+    await expect(rows).toHaveCount(0);
+    await page.getByRole("button",{name:"Alle Veranstaltungen des Monats",exact:true}).click();
+    await expectMonth();
+    for(const [id,title] of [[foreign,"QA Fremde Klasse"],[draft,"QA Unveröffentlicht"]]){
+      await page.goto(`/de/school/calendar?item=${id}&month=${month}`);
+      await expect(page.locator("[data-async-state=forbidden]")).toBeVisible();
+      await expect(page.getByText(title,{exact:true})).toHaveCount(0);
+      await expect(page.locator("[data-event-detail-ready=true]")).toHaveCount(0);
+    }
+    await page.goto(`/de/school/calendar?item=${second}&month=${month}`);
+    await expect(page.getByRole("heading",{name:"QA Später",exact:true})).toBeVisible();
+    expect(first).not.toBe(second);
   }finally{await school.close();}
 });

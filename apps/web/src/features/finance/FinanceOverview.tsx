@@ -2,9 +2,9 @@
 import { AsyncRegion } from "@/ui/AsyncSurface";
 import Link from "next/link";
 import {useLayoutEffect,useRef,type RefObject} from "react";
-import { NativeSurface } from "@/ui/NativeControls";
+import { NativeButton } from "@/ui/NativeControls";
 import {z} from "zod";
-import {automaticBillingSettings,cashbookMonth,type Locale} from "@madrasty/contracts";
+import {automaticBillingSettings,financeReportSummary,type Locale} from "@madrasty/contracts";
 import {useTimetableRead,TimetableRead} from "@/features/school/timetable/shared";
 import {financeDate} from "./FinanceDateField";
 import {financeAmount} from "./invoice-ui";
@@ -69,24 +69,55 @@ function PaymentHistory({data,locale,viewed}:{data:Overview;locale:Locale;viewed
  <small>{ar?"أخضر: نقدي · رمادي: تحويل بنكي":"Grün: Bar · Grau: Überweisung"}</small></details>;
 }
 
-export function FinanceOverview({locale,month,refresh,canPost=false,canIssue=false}:{locale:Locale;month?:string;refresh:number;canPost?:boolean;canIssue?:boolean}){
+export function overviewMonthStep(month:string,delta:number){
+ const [year,m]=month.split("-").map(Number),next=year*12+m-1+delta;
+ if(next<12||next>=120000)return month;
+ return String(Math.floor(next/12)).padStart(4,"0")+"-"+String(next%12+1).padStart(2,"0");
+}
+export function FinanceOverview({locale,month,schoolMonth,refresh,canPost=false,canIssue=false,canBank=false,onMonth,onOptions,optionsOpen,cohort}:{locale:Locale;month?:string;schoolMonth?:string;refresh:number;canPost?:boolean;canIssue?:boolean;canBank?:boolean;onMonth:(month:string)=>void;onOptions:()=>void;optionsOpen:boolean;cohort:ReturnType<typeof useTimetableRead<z.infer<typeof financeReportSummary>>>}){
  const ar=locale==="ar",root=`/${locale}/school/more`;
- // The ready subtree may briefly unmount on a period change. Remember
- // only what was already seen on this scoped overview, not request data.
  const viewedChart=useRef<ViewedChart|null>(null);
  const result=useTimetableRead(`/finance/overview${month?"?month="+month:""}`,overviewSchema,refresh);
- const cash=useTimetableRead(`/finance/cashbook${month?"?month="+month:""}`,cashbookMonth,refresh);
- const billing=useTimetableRead(canIssue?"/finance/automatic-billing":null,automaticBillingSettings,refresh);
- return <div className={css.workspace}>
- <AsyncRegion shape="card"><TimetableRead locale={locale} result={cash}>{data=><NativeSurface variant="metric" className={css.balance}><small>{ar?"رصيد الخزنة الحالي":"Aktueller Kassenbestand"}</small><strong><bdi>{data.balanceMinor<0?"−":""}{financeAmount(Math.abs(data.balanceMinor),data.currency,locale)}</bdi></strong><div className={css.balanceRows}><span>{ar?"مصروفات الشهر":"Barausgaben im Monat"}</span><bdi>{financeAmount(data.expenseMinor,data.currency,locale)}</bdi><span>{ar?"الإيداعات البنكية":"Bankeinzahlungen"}</span><bdi>{financeAmount(data.depositsMinor,data.currency,locale)}</bdi></div></NativeSurface>}</TimetableRead></AsyncRegion>
- {canIssue&&<Link className="primary-button" href={root+"/issue-invoices"+(month?"?period="+month:"")}>{ar?"إنشاء فاتورة":"Rechnung erstellen"}</Link>}
- {canPost&&<Link className="plain-button" href={root+"/invoices?state=open"+(month?"&period="+month:"")}>{ar?"الفواتير غير المدفوعة":"Offene Rechnungen"}</Link>}
- {canIssue&&<TimetableRead locale={locale} result={billing}>{data=>data.payerIssues.length>0?<Link className={css.recordRow} href={root+"/fee-settings"}><span><strong>{ar?"متابعة بيانات مسؤولي السداد":"Zahlerdaten prüfen"}</strong><small>{data.payerIssues.filter(item=>item.reason==="payer_missing").length>0&&<>{ar?"مسؤول سداد غير جاهز":"Zahler fehlt"} · {data.payerIssues.filter(item=>item.reason==="payer_missing").length}<br/></>}{data.payerIssues.filter(item=>item.reason==="payer_unreachable").length>0&&<>{ar?"إشعارات غير جاهزة":"Benachrichtigungen nicht möglich"} · {data.payerIssues.filter(item=>item.reason==="payer_unreachable").length}<br/></>}{ar?"متابعة إدارية، وليست دينًا.":"Verwaltungsaufgabe, kein offener Geldbetrag."}</small></span><strong>{data.payerIssues.length}</strong><span className={css.chevron} aria-hidden="true"/></Link>:<p className={css.secondary}>{ar?"لا توجد مشاكل حالية في تعيين مسؤول السداد أو أهلية الإشعارات.":"Keine aktuellen Probleme bei Zahlerzuordnung oder Benachrichtigungsbereitschaft."}</p>}</TimetableRead>}
-
- <AsyncRegion shape="finance"><TimetableRead locale={locale} result={result}>{data=>{
- const m=(n:number)=>financeAmount(n,data.currency,locale),last=data.months.at(-1);
- return <><div className={`${css.metrics} confirmed-number`}><div><small>{ar?"طلاب نشطون":"Aktive Schüler"}</small><strong>{new Intl.NumberFormat(locale).format(data.active)}</strong></div><div><small>{ar?"طلاب متوقفون":"Pausierende Schüler"}</small><strong>{new Intl.NumberFormat(locale).format(data.paused)}</strong></div><div><small>{ar?"اشتراكات نقدية":"Barzahlungen"}</small><strong><bdi>{last?m(last.cash):"—"}</bdi></strong></div><div><small>{ar?"تحويلات بنكية":"Überweisungen"}</small><strong><bdi>{last?m(last.bank):"—"}</bdi></strong></div></div>
- <PaymentHistory data={data} locale={locale} viewed={viewedChart}/></>;
- }}</TimetableRead></AsyncRegion>
+ const selected=month??result.value?.data?.month??schoolMonth;
+ const billing=useTimetableRead(optionsOpen&&canIssue?"/finance/automatic-billing":null,automaticBillingSettings,refresh);
+ const invoiceHref=(state?:string)=>`${root}/invoices?view=all&period=${selected}${state?"&state="+state:""}`;
+ return <div className={css.overviewCompact} data-admin-finance-overview>
+  <AsyncRegion shape="card"><TimetableRead locale={locale} result={result} showRefresh>{data=>{
+   if(selected!==data.month)return <p role="alert">{ar?"تعذر عرض الشهر المحدد":"Ausgewählter Monat nicht verfügbar"}</p>;
+   const last=data.months.find(row=>row.month===data.month),maximum=data.schoolMonth;
+   return <>
+    <div className={css.monthStepper} aria-label={ar?"شهر الحسابات":"Abrechnungsmonat"}>
+     <NativeButton onClick={()=>onMonth(overviewMonthStep(data.month,-1))} disabled={data.month==="0001-01"} aria-label={ar?"الشهر السابق":"Voriger Monat"}>{ar?"›":"‹"}</NativeButton>
+     <strong><bdi>{financeDate(data.month,locale,"month")}</bdi></strong>
+     <NativeButton onClick={()=>onMonth(overviewMonthStep(data.month,1))} disabled={data.month>=maximum} aria-label={ar?"الشهر التالي":"Nächster Monat"}>{ar?"‹":"›"}</NativeButton>
+    </div>
+    <section data-finance-cohort aria-label={ar?"فواتير الشهر":"Rechnungen des Monats"}>
+     <TimetableRead locale={locale} result={cohort} showRefresh>{summary=>{
+      if(summary.scope!=="staff")return <p role="alert">{ar?"غير مصرح":"Kein Zugriff"}</p>;
+      const totals=summary.totals.length?summary.totals:[{currency:data.currency,billedMinor:0,appliedMinor:0,outstandingMinor:0}];
+      const cards=[{field:"billedMinor",label:ar?"الفواتير الصادرة":"In Rechnung gestellt",state:undefined},{field:"appliedMinor",label:ar?"مدفوع (مخصص)":"Bezahlt (zugeordnet)",state:"applied"},{field:"outstandingMinor",label:ar?"المتبقي":"Offen",state:"open"}] as const;
+      return <div className={css.overviewCards}>{cards.map(card=><Link className={css.overviewCard} data-finance-metric={card.field} key={card.field} href={invoiceHref(card.state)}><small>{card.label}</small>{totals.map(total=><strong key={total.currency}><bdi dir="ltr">{financeAmount(total[card.field],total.currency,locale)}</bdi></strong>)}<span className={css.chevron} aria-hidden="true"/></Link>)}</div>;
+     }}</TimetableRead>
+    </section>
+    {last?<section className={css.overviewReceipts} aria-label={ar?"المقبوض في الشهر":"Zahlungseingänge im Monat"}>
+      <h2>{ar?"المقبوض في الشهر":"Zahlungseingänge im Monat"}</h2>
+      <dl className={css.valueRows}><div><dt>{ar?"نقدي":"Bar"}</dt><dd><bdi dir="ltr">{financeAmount(last.cash,data.currency,locale)}</bdi></dd></div><div><dt>{ar?"تحويل بنكي":"Bank"}</dt><dd><bdi dir="ltr">{financeAmount(last.bank,data.currency,locale)}</bdi></dd></div><div><dt><strong>{ar?"الصافي":"Nettoeingang"}</strong></dt><dd><strong><bdi dir="ltr">{financeAmount(last.cash+last.bank,data.currency,locale)}</bdi></strong></dd></div></dl>
+      <small className={css.secondary}>{ar?"حسب شهر الاستلام، بعد الإلغاءات والاستردادات.":"Nach Eingangsmonat, abzüglich Stornos und Erstattungen."}</small>
+    </section>:<p role="alert">{ar?"بيانات المدفوعات غير متاحة":"Zahlungseingänge nicht verfügbar"}</p>}
+    <div className={css.overviewActions}>
+     <Link className="plain-button" href={invoiceHref()}>{ar?"الفواتير":"Rechnungen"}</Link>
+     {canPost&&<Link className="primary-button" href={`${root}/record-payment?advanced=1&period=${selected}`}>{ar?"تسجيل دفعة":"Zahlung erfassen"}</Link>}
+     <Link className="plain-button" href={`${root}/receipts?view=cashbook&month=${selected}`}>{ar?"الخزنة والبنك":"Kasse & Bank"}</Link>
+    </div>
+    <NativeButton onClick={onOptions} aria-expanded={optionsOpen}>{ar?"خيارات إضافية":"Weitere Optionen"}</NativeButton>
+    {optionsOpen&&<div className={css.workspace}>
+      {canIssue&&<Link className="plain-button" href={`${root}/issue-invoices?period=${selected}`}>{ar?"إنشاء فاتورة":"Rechnung erstellen"}</Link>}
+      <Link className="plain-button" href={`${root}/stop-reviews`}>{ar?"مراجعة الرسوم عند وقف الاشتراك":"Gebühren bei Teilnahmepausen"}</Link>
+      {(canIssue||canBank)&&<Link className="plain-button" href={`${root}/fee-settings`}>{ar?"إعدادات الحسابات":"Buchhaltungseinstellungen"}</Link>}
+      <PaymentHistory data={data} locale={locale} viewed={viewedChart}/>
+      {canIssue&&<TimetableRead locale={locale} result={billing}>{settings=>settings.payerIssues.length>0?<Link className={css.recordRow} href={root+"/fee-settings"}>{ar?"متابعة بيانات مسؤولي السداد":"Zahlerdaten prüfen"} · {settings.payerIssues.length}</Link>:null}</TimetableRead>}
+    </div>}
+   </>;
+  }}</TimetableRead></AsyncRegion>
  </div>;
 }

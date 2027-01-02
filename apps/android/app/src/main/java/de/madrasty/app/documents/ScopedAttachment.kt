@@ -27,7 +27,7 @@ internal class SelectedScopedDocument(val mime:String,val bytes:ByteArray){
 }
 internal suspend fun stageScopedDocument(model:IdentityViewModel,namespace:String,scopeId:String,schoolDate:String,selected:SelectedScopedDocument):String{
     val actor=model.session?.actor?:error("No active actor")
-    val scope="$scopeId:$schoolDate"
+    val scope="${actor.accountId}:${actor.sessionId}:${actor.persona}:$namespace:$scopeId:$schoolDate"
     if(selected.scope!=scope){selected.scope=scope;selected.key=UUID.randomUUID().toString();selected.grant=null;selected.readyId=null}
     selected.readyId?.let{return it}
     val path="/documents/$namespace"
@@ -63,7 +63,7 @@ internal fun ScopedAttachmentPicker(model:IdentityViewModel,language:String,sele
 @Composable
 internal fun ScopedAttachmentDownload(model:IdentityViewModel,language:String,namespace:String,entity:String,child:String?,metadata:JSONObject,enabled:Boolean=true){
     val actor=model.session?.actor;val scope=rememberCoroutineScope();val context=LocalContext.current;val de=language=="de"
-    var busy by remember(actor,entity,child,metadata.optString("id")){mutableStateOf(false)};var failed by remember(actor,entity,child){mutableStateOf(false)}
+    var busy by remember(actor,namespace,entity,child,metadata.optString("id")){mutableStateOf(false)};var failed by remember(actor,namespace,entity,child){mutableStateOf(false)}
     val mime=metadata.optString("mime").takeIf{it in mimes}?:return
     val save=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mime)){uri->
         if(uri==null||actor==null||model.session?.actor!=actor){busy=false}else scope.launch{

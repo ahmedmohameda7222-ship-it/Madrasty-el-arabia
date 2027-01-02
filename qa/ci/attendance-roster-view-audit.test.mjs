@@ -33,5 +33,6 @@ test("U15 admission makes optional fields explicit and keeps class ahead of opti
  assert.match(w,/<details className="auth-form" onInvalid=/);
  assert.match(w,/<ClassPicker[^\n]+child\.classId[^\n]+\n\s*<label>\{w.birth\}/);
  assert.match(n,/R.string.family_optional_phone/);
- assert.match(n,/enabled=interactive&&classes is AsyncState.Ready\)\{child\(i,c.copy\(classroom=it\)\)\}\n\s*PolishDateField\(R.string.family_optional_birth,c.birth/);
+ assert.match(n,/PolishDateField\(R.string.family_optional_birth,c.birth[\s\S]*?Field\(R.string.student_metadata_nationality[\s\S]*?OfficialNumberField\([\s\S]*?NativeStudentScope\(fm\("Klasse"/);
+ assert.match(n,/enabled=interactive&&classes is AsyncState.Ready\)\{child\(i,c.copy\(classroom=it\)\)\}/);
 });

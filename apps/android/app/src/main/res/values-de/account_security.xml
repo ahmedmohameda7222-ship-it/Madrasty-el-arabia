@@ -1,5 +1,5 @@
 <resources>
-    <string name="password_requirements">Mindestens 6 Zeichen mit einem Großbuchstaben, einem Kleinbuchstaben, einer Ziffer und einem Sonderzeichen wie ! oder @.</string>
+    <string name="password_requirements">Mindestens 8 Zeichen mit einem Großbuchstaben, einem Kleinbuchstaben, einer Ziffer und einem Sonderzeichen wie ! oder @.</string>
     <string name="password_current_incorrect">Das aktuelle Passwort ist falsch.</string>
     <string name="password_new_rejected">Der Anmeldedienst hat das neue Passwort abgelehnt. Wähle ein anderes Passwort, das die Anforderungen erfüllt.</string>
     <string name="password_current">Aktuelles Passwort</string>
@@ -17,4 +17,12 @@
     <string name="password_created">Das Passwort wurde erfolgreich festgelegt.</string>
     <string name="password_continue_signin">Weiter zur Anmeldung</string>
     <string name="password_confirmation_mismatch">Die Passwörter stimmen nicht überein.</string>
+    <string name="password_rule_length">%1$d–%2$d Zeichen</string>
+    <string name="password_rule_upper">Ein Großbuchstabe (A–Z)</string>
+    <string name="password_rule_lower">Ein Kleinbuchstabe (a–z)</string>
+    <string name="password_rule_digit">Eine Ziffer (0–9)</string>
+    <string name="password_rule_symbol">Ein Sonderzeichen (z. B. ! oder @)</string>
+    <string name="password_rule_match">Passwörter stimmen überein</string>
+    <string name="password_rule_met">Erfüllt</string>
+    <string name="password_rule_unmet">Nicht erfüllt</string>
 </resources>

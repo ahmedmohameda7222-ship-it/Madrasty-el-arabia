@@ -84,14 +84,15 @@ class NativeAdminWorkQueueKpiTest {
         // Entire literal numeric detail (other normal dashboard numbers are
         // unrelated). No hidden semantics or intermediate value substituted.
         val numericDetail=Regex("[0-9]+(?:[.\\u00a0\\u202f][0-9]{3})* offene Aufgaben")
-        val detail=initial or SemanticsMatcher("Complete numeric WorkQueue hero value"){node->
+        val detail=initial or SemanticsMatcher("Complete numeric WorkQueue task value"){node->
             node.config.getOrNull(SemanticsProperties.Text).orEmpty().any{numericDetail.matches(it.text)}
         }
-        fun current():String?{
+        fun current(requireDisplayed:Boolean=true):String?{
             val nodes=compose.onAllNodes(detail).fetchSemanticsNodes()
             assertTrue(nodes.size<=1)
             if(nodes.isEmpty())return null
-            val node=compose.onNode(detail).assertIsDisplayed().fetchSemanticsNode()
+            val found=compose.onNode(detail)
+            val node=(if(requireDisplayed)found.assertIsDisplayed()else found).fetchSemanticsNode()
             val texts=node.config[androidx.compose.ui.semantics.SemanticsProperties.Text]
             assertEquals(1,texts.size)
             return texts.single().text
@@ -125,6 +126,7 @@ class NativeAdminWorkQueueKpiTest {
             }
             stage="signed-zero-visible"
             compose.waitUntil(30_000){compose.onAllNodes(initial).fetchSemanticsNodes().size==1}
+            compose.onNode(initial).performScrollTo().assertIsDisplayed()
             assertEquals(allClear,current())
             assertTrue(marker("old-ready").createNewFile())
             stage="one-host-authorized-draft"
@@ -135,15 +137,15 @@ class NativeAdminWorkQueueKpiTest {
             // Sample actual semantic frames, not forced recomposition or a
             // model read issued by the test. Allow old exact value until new.
             val wait=SystemClock.uptimeMillis()+25_000
-            var observed=current()
+            var observed=current(requireDisplayed=false)
             // The product's actual scheduleRead resets to InitialLoading on
-            // refresh; the same Activity remains, but the hero may unmount.
+            // refresh; the same Activity remains, but the task summary may unmount.
             while((observed==null||observed==allClear)&&SystemClock.uptimeMillis()<wait){
                 wallFrame()
-                observed=current()
+                observed=current(requireDisplayed=false)
             }
             assertEquals(finalDetail,observed)
-            compose.onNode(final).assertIsDisplayed()
+            compose.onNode(final).performScrollTo().assertIsDisplayed()
             val changedFrames=stableFrames(550)
             stage="unchanged-resume"
             assertTrue(marker("refresh-again").createNewFile())
@@ -151,6 +153,7 @@ class NativeAdminWorkQueueKpiTest {
             resumeSameActivity()
             compose.waitUntil(25_000){marker("unchanged-read").isFile}
             compose.waitUntil(20_000){compose.onAllNodes(final).fetchSemanticsNodes().size==1}
+            compose.onNode(final).performScrollTo().assertIsDisplayed()
             val unchangedFrames=stableFrames(550)
             verifyAnimatorSetting()
             assertEquals(session.actor,model.session?.actor)

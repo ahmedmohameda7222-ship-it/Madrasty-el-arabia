@@ -53,7 +53,7 @@ export function verifyPublicationNativePayload({width,readEntry}){
   assert.doesNotMatch(xml,/<(?:failure|error|skipped)\b/);
   verifyNativeXml(xml,[method]);
   return ['held','rejected','retried'].map(stage=>{
-    const path='qa-artifacts/native-account/teacher-de-calendar-publish-'+stage+'.png';
+    const path='qa-artifacts/native-account/admin-de-calendar-publish-'+stage+'.png';
     const bytes=readEntry(path,12*1024*1024);
     verifyReferenceRaster(bytes,width*2,1688,path);
     return {path,stage,sha256:createHash('sha256').update(bytes).digest('hex')};

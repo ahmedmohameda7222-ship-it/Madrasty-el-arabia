@@ -37,15 +37,16 @@ function rememberInvoiceBrowse(key:string,id:string,total:number){
   if(invoiceBrowseReturn.size>=12){const oldest=invoiceBrowseReturn.keys().next().value;if(oldest)invoiceBrowseReturn.delete(oldest);}
   invoiceBrowseReturn.set(key,{id,count:Math.min(total,100),expires:Date.now()+15*60_000});
 }
-function invoiceListMatches(items:InvoiceListRow[],period:string|undefined,student:string|undefined,requestedState:string){
+function invoiceListMatches(items:InvoiceListRow[],period:string|undefined,student:string|undefined,requestedState:string,query=""){
   return new Set(items.map(item=>item.id)).size===items.length&&items.every(item=>
     (!period||item.period===period)&&(!student||item.studentId===student)&&
-    (!requestedState||(requestedState==="open"?item.state==="unpaid"||item.state==="partial":item.state===requestedState)));
+    (!query||[item.studentName,item.studentNumber,item.invoiceNumber,item.payerName,...(item.familyNames??[])].some(value=>value.toLowerCase().includes(query.toLowerCase())))&&
+    (!requestedState||(requestedState==="open"?item.state==="unpaid"||item.state==="partial":requestedState==="applied"?item.allocatedMinor>0:item.state===requestedState)));
 }
 export function InvoiceDetails({locale,invoice,student:initialStudent,period,canPost,canIssue=false,staff=true,initialState,initialQuery="",family}:{locale:Locale;staff?:boolean;invoice?:string;student?:string;period?:string;canPost:boolean;canIssue?:boolean;initialState?:string;initialQuery?:string;family?:string}){
   const text=billingCopy[locale],root=`/${locale}/school/more/invoices`;
   const {accountId,sessionId,persona}=useAccountScope();
-  const [month,setMonth]=useState(period??""),[state,setState]=useState<string>(initialState==="open"||invoiceState.safeParse(initialState).success?initialState??"":""),[query,setQuery]=useState(staff?initialQuery.trim().slice(0,100):""),[search,setSearch]=useState(staff?initialQuery.slice(0,100):"");
+  const [month,setMonth]=useState(period??""),[state,setState]=useState<string>(initialState==="open"||staff&&initialState==="applied"||invoiceState.safeParse(initialState).success?initialState??"":""),[query,setQuery]=useState(staff?initialQuery.trim().slice(0,100):""),[search,setSearch]=useState(staff?initialQuery.slice(0,100):"");
   const [listFilterOpen,setListFilterOpen]=useState(false),[draftListMonth,setDraftListMonth]=useState(month),[draftListState,setDraftListState]=useState(state);
   const listFilterTrigger=useRef<HTMLButtonElement>(null),invoiceRoot=useRef<HTMLElement>(null),listHeading=useRef<HTMLHeadingElement>(null),filterTitle=useId();
   const [student,setStudent]=useState(initialStudent);
@@ -59,12 +60,14 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
       if(value&&(field==="childCursor"?z.uuid().safeParse(value).success:/^(?:[1-9][0-9]?|100)$/.test(value)))params.set(field,value);
     }
   }
-  if(staff&&route.get("view")==="all")params.set("view","all");
+  if(staff&&(route.get("view")==="all"||!family))params.set("view","all");
   const returnChild=route.get("returnChild");if(returnChild)params.set("returnChild",returnChild);
   if(route.get("returnFamily")==="1")params.set("returnFamily","1");
   if(invoice&&route.get("returnFinanceOverview")==="1")params.set("returnFinanceOverview","1");
+  if(!staff&&["finance-history","finance-home-history","finance-home"].includes(route.get("view")??""))params.set("view",route.get("view")!);
+  if(!staff&&route.get("from")==="home")params.set("from","home");
   if(valid.success)params.set("period",valid.data);
-  if(state==="open"||filter.success)params.set("state",state);
+  if(state==="open"||staff&&state==="applied"||filter.success)params.set("state",state);
   if(student)params.set("student",student);
   if(staff&&query.trim())params.set("q",query.trim());
   else if(staff&&invoice&&family&&route.get("q"))params.set("q",route.get("q")!);
@@ -83,15 +86,24 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
   },[context,invoice]);
 
   const [revision,setRevision]=useState(0);
+  // Billing can change in another role while the list is open. Refresh the
+  // same authorized list on resume/reconnect; do not clear existing rows.
+  useEffect(()=>{
+    if(invoice)return;
+    const refreshList=()=>setRevision(value=>value+1);
+    window.addEventListener("focus",refreshList);window.addEventListener("online",refreshList);
+    return()=>{window.removeEventListener("focus",refreshList);window.removeEventListener("online",refreshList)};
+  },[invoice]);
   const [correctionTask,setCorrectionTask]=useState(false);
   const details=useTimetableRead(invoice?`/finance/invoices/${invoice}`:null,invoiceDetail,revision);
   const listScope=JSON.stringify([accountId,sessionId,persona,staff,staff?family:null,valid.data,student,state,staff?query:""]);
   const restoreInvoice=invoice?undefined:invoiceBrowseReturn.get(listScope);
   const restore=restoreInvoice&&restoreInvoice.expires>Date.now()?restoreInvoice:undefined;
   const restoreCount=restore?.count??0;
-  const list=useAcademicPage(invoice?null:`/finance/invoices?limit=25${valid.success?"&period="+valid.data:""}${student?"&studentId="+encodeURIComponent(student):""}${staff&&family?"&familyId="+encodeURIComponent(family):""}${state==="open"?"&state=open":filter.success?"&state="+filter.data:""}${staff&&query?"&q="+encodeURIComponent(query):""}`,rows,0,true,true,undefined,restoreCount);
+  const list=useAcademicPage(invoice?null:`/finance/invoices?limit=25${valid.success?"&period="+valid.data:""}${student?"&studentId="+encodeURIComponent(student):""}${staff&&family?"&familyId="+encodeURIComponent(family):""}${state==="open"||staff&&state==="applied"?"&state="+state:filter.success?"&state="+filter.data:""}${staff&&query?"&q="+encodeURIComponent(query):""}`,rows,revision,true,true,undefined,restoreCount);
   const listRows=list.visible?.items;
-  const documentListCurrent=!!listRows&&invoiceListMatches(listRows,valid.data,student,state);
+  const documentListCurrent=!!listRows&&invoiceListMatches(listRows,valid.data,student,state,staff?query:"");
+  const invoiceListFresh=documentListCurrent&&!list.refreshing&&!list.visible?.error&&list.notice===undefined&&list.visible?.refresh===revision;
   const listFiltered=!!(valid.data||student||state||staff&&query);
   useLayoutEffect(()=>{
     if(!restore||!documentListCurrent||list.refreshing)return;
@@ -106,7 +118,7 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
     if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!documentListCurrent)return;
     rememberInvoiceBrowse(listScope,id,total);
   }
-  const invalidDraftMonth=!!draftListMonth&&!billingMonth.safeParse(draftListMonth).success;
+  const invalidDraftMonth=(staff||!!draftListMonth)&&!billingMonth.safeParse(draftListMonth).success;
   function openListFilters(){setDraftListMonth(month);setDraftListState(state);setListFilterOpen(true);}
   return <section ref={invoiceRoot} className={`${css.workspace}${invoice?` ${css.invoiceDocumentWorkspace}`:""} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1 ref={listHeading} tabIndex={-1}>{!staff?(invoice?(locale==="ar"?"تفاصيل الفاتورة":"Rechnungsdetails"):(locale==="ar"?"الرسوم والمدفوعات":"Finanzen")):text.invoices}</h1>
@@ -154,18 +166,18 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
         {staff&&<ConfirmedAt locale={locale} value={item.issuedAt}/>}
       </div>;}}</TimetableRead></AsyncRegion>
     </>:<>
-      {staff&&canIssue&&<Link className="primary-button" href={`/${locale}/school/more/issue-invoices${valid.success?"?period="+valid.data:""}`}>{locale==="ar"?"+ إنشاء فاتورة":"+ Rechnung erstellen"}</Link>}
-      {staff&&canIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings#automatic-invoices`}>{locale==="ar"?"الفواتير الشهرية التلقائية":"Automatische Monatsrechnungen"}</Link>}
-      {staff&&<form className={css.search} onSubmit={e=>{e.preventDefault();setQuery(search.trim());}}>
-        <NativeSearchField locale={locale} label={text.search} placeholder={text.search} maxLength={100} value={search} onValueChange={setSearch}
+      {staff&&canIssue&&<Link className="primary-button" href={`/${locale}/school/more/issue-invoices${valid.success?"?period="+valid.data:""}`}>{locale==="ar"?"+ إنشاء فاتورة":"+ Rechnung"}</Link>}
+
+      {staff&&<form className={`${css.search} ${css.adminInvoiceSearch}`} onSubmit={e=>{e.preventDefault();setQuery(search.trim());}}>
+        <NativeSearchField locale={locale} label={locale==="ar"?"بحث بالطالب أو العائلة أو رقم الفاتورة":"Schüler, Familie oder Rechnungsnummer suchen"} placeholder={locale==="ar"?"طالب، عائلة، فاتورة":"Schüler, Familie, Rechnung"} maxLength={100} value={search} onValueChange={setSearch}
           clear={()=>{setSearch("");setQuery("");}}/>
         <NativeButton type="submit">{text.find}</NativeButton>
       </form>}
       {staff?<div className={css.panel}>
-        <div className={css.tabs} role="group" aria-label={text.status}>{[["",locale==="ar"?"الكل":"Alle"],["open",locale==="ar"?"مستحقة":"Offen"],["paid",text.paid],["cancelled",text.cancelled]].map(([key,label])=>
+        <div className={`${css.tabs} ${css.adminInvoiceTabs}`} role="group" aria-label={text.status}>{[["",locale==="ar"?"الكل":"Alle"],["open",locale==="ar"?"مستحقة":"Offen"],["paid",text.paid]].map(([key,label])=>
           <button type="button" className="plain-button" aria-pressed={state===key} key={key} onClick={()=>setState(key)}>{label}</button>)}</div>
         <button ref={listFilterTrigger} type="button" className="plain-button" aria-haspopup="dialog" aria-expanded={listFilterOpen} onClick={openListFilters}>
-          {locale==="ar"?"تصفية":"Filter"}{valid.data&&<> · <bdi>{financeDate(valid.data,locale,"month")}</bdi></>}
+          {locale==="ar"?"تصفية":"Filter"}{valid.data&&<> · <bdi>{financeDate(valid.data,locale,"month")}</bdi></>}{state==="applied"?locale==="ar"?" · تم تخصيص دفعة":" · Mit Zahlungszuordnung":state==="cancelled"||state==="partial"||state==="unpaid"?" · "+text[state]:null}
         </button>
         <NativeOverlay open={listFilterOpen} trigger={listFilterTrigger} onDismiss={()=>setListFilterOpen(false)} dismissOutside restoreFallback
           sheet={{closeLabel:locale==="ar"?"إغلاق":"Schließen",blocked:false}} className={`scope-sheet auth-form ${css.filterSheet}`} aria-labelledby={filterTitle}>
@@ -178,8 +190,11 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
               {invalidDraftMonth&&<p role="alert">{locale==="ar"?"اختار شهر وسنة صحيحين.":"Wähle einen gültigen Monat und ein Jahr."}</p>}
               <label>{text.status}<NativeScopeSelect value={draftListState} onChange={event=>setDraftListState(event.target.value)}>
                 <option value="">{text.allStates}</option><option value="open">{locale==="ar"?"غير مدفوعة بالكامل":"Offene Rechnungen"}</option>
+                <option value="applied">{locale==="ar"?"تم تخصيص دفعة":"Mit Zahlungszuordnung"}</option>
                 {invoiceState.options.map(key=><option value={key} key={key}>{text[key]}</option>)}
               </NativeScopeSelect></label>
+              <Link className="plain-button" href={`${root}?view=families&period=${valid.data??period??""}`}>{locale==="ar"?"العائلات":"Familien"}</Link>
+              {canIssue&&<Link className="plain-button" href={`/${locale}/school/more/fee-settings#automatic-invoices`}>{locale==="ar"?"الفواتير الشهرية التلقائية":"Automatische Monatsrechnungen"}</Link>}
               <NativeActionGroup><NativeButton onClick={()=>setListFilterOpen(false)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
                 <NativeButton type="submit" variant="primary" disabled={invalidDraftMonth}>{locale==="ar"?"عرض":"Anzeigen"}</NativeButton></NativeActionGroup>
             </form>
@@ -192,8 +207,8 @@ export function InvoiceDetails({locale,invoice,student:initialStudent,period,can
            (locale==="ar"?"ستظهر فواتير أطفالك هنا عند إصدارها.":"Hier erscheinen die Rechnungen Ihrer Kinder, sobald sie ausgestellt sind."):undefined}>{(invoices)=><ul className={css.recordList}>
           {invoices.map(item=><li key={item.id}>
             <InvoiceSummaryRow locale={locale} item={item} staff={staff} href={`${root}?invoice=${item.id}${suffix}`} onOpen={event=>recordInvoiceReturn(event,item.id,invoices.length)}/>
-            {staff&&canPost&&!list.refreshing&&item.balanceMinor>0&&item.state!=="cancelled"&&<Link className={`plain-button ${css.invoiceQuickAction}`}
-              onClick={event=>recordInvoiceReturn(event,item.id,invoices.length)} href={`/${locale}/school/more/record-payment?invoice=${item.id}&from=list${suffix}`}>{receiptCopy[locale].record}</Link>}
+            {staff&&canPost&&item.balanceMinor>0&&item.state!=="cancelled"&&<Link className={`plain-button ${css.invoiceQuickAction}`}
+              aria-disabled={!invoiceListFresh||undefined} tabIndex={invoiceListFresh?undefined:-1} onClick={event=>{if(!invoiceListFresh){event.preventDefault();return;}recordInvoiceReturn(event,item.id,invoices.length)}} href={invoiceListFresh?`/${locale}/school/more/record-payment?invoice=${item.id}&from=list${suffix}`:"#"}>{receiptCopy[locale].record}</Link>}
           </li>)}
          </ul>}</AcademicPageItems>}
       </AsyncRegion>

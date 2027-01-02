@@ -20,6 +20,7 @@ import de.madrasty.app.ui.SchoolInputShape
 import de.madrasty.app.ui.ActiveTask
 import de.madrasty.app.ui.PolishDateField
 import de.madrasty.app.ui.PolishDetailHeader
+import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.SchoolButton
 import de.madrasty.app.ui.SchoolButtonVariant
@@ -68,6 +69,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -142,12 +144,15 @@ internal class PublicationFeedState(initialDay:String?=null,initialManaged:Boole
 internal fun SchoolPublicationScreen(model:IdentityViewModel,section:PublicationSection,initial:String?,close:()->Unit,initialCreate:Boolean=false,embedded:Boolean=false,initialManaged:Boolean=false,initialDay:String?=null,initialClass:String?=null,browse:PublicationFeedState?=null,browseScroll:ScrollState?=null,registerCreateExit:(PublicationCreateExternalExit?)->Unit={}){
     val language=LocalContext.current.resources.configuration.locales[0].language.let{if(it=="de")"de" else "ar"}
     val locale=Locale.forLanguageTag(language)
+    val teacherCalendar=section==PublicationSection.Events&&model.session?.actor?.persona==Persona.Teacher
+    val compactCalendar=section==PublicationSection.Events
     var localSelected by remember(model.session?.actor,initial){mutableStateOf(initial)}
     val embeddedBrowse=browse?.takeIf{embedded&&section==PublicationSection.Events}
     val selected=if(embeddedBrowse!=null)embeddedBrowse.selectedEventId else localSelected
     fun select(id:String?){if(embeddedBrowse!=null)embeddedBrowse.selectedEventId=id else localSelected=id}
     var editing by remember{mutableStateOf(false)}
     var creating by remember(initialCreate){mutableStateOf(initialCreate)}
+    var eventPublished by remember(model.session?.actor){mutableStateOf(false)}
     var refresh by remember{mutableIntStateOf(0)}
     var editorExit by remember{mutableStateOf<(() -> Unit)?>(null)}
     var createBusy by remember{mutableStateOf(false)}
@@ -239,14 +244,15 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
         val frame=if(embedded)measure.fillMaxWidth() else measure.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(standaloneScroll).padding(gutter)
         Column(frame,
             verticalArrangement=Arrangement.spacedBy(8.dp)){
+            if(eventPublished&&!publicationTask)Text(stringResource(R.string.publish_success),Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.primary)
             if(eventCreateTask)PolishDetailHeader(R.string.publish_new_event,::back,backEnabled=!createBusy,backModifier=Modifier.focusRequester(createBackFocus))
             else if(newsCreateTask)PolishDetailHeader(R.string.publish_new_news,::back,backEnabled=!createBusy,backModifier=Modifier.focusRequester(createBackFocus))
             else if(eventEditTask||newsEditTask)PolishDetailHeader(R.string.publish_edit,::back,backEnabled=!createBusy,backModifier=Modifier.focusRequester(createBackFocus))
-            else if(selectedEvent)PolishDetailHeader(R.string.school_events,::back)
+            else if(selectedEvent)PolishDetailHeader(if(compactCalendar)R.string.comms_calendar else R.string.school_events,::back)
             else if(selectedNews)PolishDetailHeader(R.string.school_news,::back)
             else{
                 if(!embedded||selected!=null||creating||editing)TextButton(onClick=::back){Text(stringResource(R.string.back))}
-                if(!embedded||selected==null&&!creating&&!editing)Text(stringResource(section.heading),
+                if(!embedded||selected==null&&!creating&&!editing)Text(stringResource(if(compactCalendar)R.string.comms_calendar else section.heading),
                     (if(newsRoot)Modifier.focusRequester(newsCreateFallbackFocus).focusable() else Modifier).semantics{heading()},style=MaterialTheme.typography.headlineMedium)
             }
             val retainedCreate=lastCreateOptions
@@ -289,13 +295,13 @@ internal fun SchoolPublicationScreen(model:IdentityViewModel,section:Publication
                         loadedRevision.takeIf{optionsSurface is AsyncState.Ready},options,language,editing,
                         onEdit={editing=true},registerExit={editorExit=it},finishEditor={finishEditor()},
                         editBusy={createBusy=it},editBackFocus=createBackFocus,registerEditExit=registerCreateExit)
-                    creating&&(options.canCompose||newsCreateTask&&newsCreateAuthorizedPreviously)->PublicationEditor(model,section,options,language,null,{editorExit=it},
-                        createOptionsCurrent=taskCreateOptionsCurrent&&options.canCompose,reportCreateBusy={createBusy=it},createBackFocus=createBackFocus,registerCreateExit=registerCreateExit){persisted->if(persisted)filter.managed=true;finishEditor()}
+                    creating&&!teacherCalendar&&(options.canCompose||newsCreateTask&&newsCreateAuthorizedPreviously)->PublicationEditor(model,section,options,language,null,{editorExit=it},
+                        initialDate=filter.day,createOptionsCurrent=taskCreateOptionsCurrent&&options.canCompose,reportCreateBusy={createBusy=it},createBackFocus=createBackFocus,registerCreateExit=registerCreateExit){persisted->if(persisted&&section==PublicationSection.News)filter.managed=true; if(persisted&&section==PublicationSection.Events)eventPublished=true;finishEditor()}
                     (eventCreateTask||newsCreateTask)->AsyncSurface<Unit>(AsyncState.Forbidden()){}
                     loadedRevision!=version&&section==PublicationSection.Events->AsyncSurface<Unit>(AsyncState.InitialLoading(),shape=SkeletonShape.Calendar){}
                     newsRoot&&!newsOptionsCurrent->AsyncSurface<Unit>(AsyncState.InitialLoading(),shape=SkeletonShape.Card){}
-                    else->PublicationFeed(model,section,options,locale,version,filter,open=::select,compose={creating=true},
-                        onEventReturn={filter.returnEvent=it;filter.tabOffset=activeScroll?.value},browseScroll=activeScroll,newsCreateFocus=newsCreateFocus)
+                    else->PublicationFeed(model,section,options,locale,version,filter,open=::select,compose={eventPublished=false;creating=true},
+                        onEventReturn={filter.returnEvent=it;filter.tabOffset=activeScroll?.value},browseScroll=activeScroll,newsCreateFocus=newsCreateFocus,newsHeadingFocus=newsCreateFallbackFocus)
                 }
             }
         }
@@ -314,7 +320,9 @@ private fun NativePublicationDetailRead(model:IdentityViewModel,section:Publicat
         if(actor==null){state=AsyncState.Forbidden();detailLoadedVersion=null;confirmedAt=null;return@LaunchedEffect}
         val previous=(state as? AsyncState.WithContent)?.content
         val previousAt=confirmedAt
-        if(previous!=null)state=AsyncState.Refreshing(previous,previousAt)
+        val teacherCalendar=actor.persona==Persona.Teacher&&section==PublicationSection.Events
+        if(teacherCalendar)state=AsyncState.InitialLoading()
+        else if(previous!=null)state=AsyncState.Refreshing(previous,previousAt)
         try{
             val entry=model.publishingObject(when(section){
                 PublicationSection.Events->"/events/${Uri.encode(id)}"
@@ -326,6 +334,13 @@ private fun NativePublicationDetailRead(model:IdentityViewModel,section:Publicat
                 PublicationSection.News->entry.optString("kind")!="news"
             }
             if(wrongKind||entry.optString("id")!=id)throw HttpFailure(404,null)
+            if(actor.persona==Persona.Teacher&&section==PublicationSection.Events&&entry.optString("state")!="published")throw HttpFailure(404,null)
+            if(actor.persona in listOf(Persona.Guardian,Persona.Teacher)&&section==PublicationSection.News&&
+                (entry.optString("state")!="published"||entry.optBoolean("canEdit",true)||runCatching{
+                    Instant.parse(entry.getString("publishedAt"))
+                    val original=entry.getJSONObject("copy").getJSONObject(entry.getString("sourceLocale"))
+                    check(original.getString("title").isNotBlank()&&original.getString("body").isNotBlank())
+                }.isFailure))throw HttpFailure(404,null)
             confirmedAt=Instant.now().toString()
             detailLoadedVersion=version
             state=AsyncState.Ready(entry)
@@ -338,7 +353,7 @@ private fun NativePublicationDetailRead(model:IdentityViewModel,section:Publicat
                     confirmedAt=null
                     AsyncState.Forbidden()
                 }
-                previous!=null&&previousAt!=null->AsyncState.Stale(previous,previousAt,reload)
+                !teacherCalendar&&!(actor.persona in listOf(Persona.Guardian,Persona.Teacher)&&section==PublicationSection.News)&&previous!=null&&previousAt!=null->AsyncState.Stale(previous,previousAt,reload)
                 !model.hasValidatedNetwork()->AsyncState.Offline(reload)
                 else->AsyncState.Error(reload)
             }
@@ -358,14 +373,27 @@ private fun NativePublicationDetail(model:IdentityViewModel,section:PublicationS
     var restoreEditFocus by remember(actor,section,id){mutableStateOf(false)}
     val windowFocused=LocalWindowInfo.current.isWindowFocused
     val confirmed=detailLoadedVersion==version&&detailState is AsyncState.Ready&&optionsLoadedVersion==version
+    val teacherCalendar=actor?.persona==Persona.Teacher&&section==PublicationSection.Events
     AsyncSurface(detailState,shape=SkeletonShape.Detail){entry->
-        if(editing)key(actor,section,id){
+        if(editing&&!teacherCalendar)key(actor,section,id){
             PublicationEditor(model,section,options,language,entry,registerExit,
                 reportCreateBusy=editBusy,createBackFocus=editBackFocus,registerCreateExit=registerEditExit,editingConfirmed=confirmed){finishEditor()}
         }else{
-            val editAllowed=confirmed&&entry.getBoolean("canEdit")
-            NativePublicationDetailCard(section,entry,language,Modifier.focusRequester(detailTitleFocus).focusable())
-            if(confirmed&&entry.optJSONObject("document")!=null)PublicationDocumentControl(model,section.endpoint,entry,language)
+            val guardianNews=actor?.persona in listOf(Persona.Guardian,Persona.Teacher)&&section==PublicationSection.News
+            val editAllowed=confirmed&&entry.getBoolean("canEdit")&&!guardianNews&&!teacherCalendar
+            if(guardianNews){
+                PolishGroup {
+                    Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        GuardianNewsArticle(entry,language,options.timezone,Modifier.focusRequester(detailTitleFocus).focusable())
+                        if(confirmed&&entry.optJSONObject("document")!=null)key(entry.getJSONObject("document").getString("id"),entry.getInt("revision")){
+                            PublicationDocumentControl(model,section.endpoint,entry,language,compactReadOnly=true)
+                        }
+                    }
+                }
+            }else{
+                NativePublicationDetailCard(section,entry,language,Modifier.focusRequester(detailTitleFocus).focusable(),guardianEvent=section==PublicationSection.Events&&(actor?.persona==Persona.Guardian||teacherCalendar))
+                if(confirmed&&entry.optJSONObject("document")!=null)PublicationDocumentControl(model,section.endpoint,entry,language,compactReadOnly=teacherCalendar)
+            }
             if(editAllowed)TextButton(onClick={restoreEditFocus=true;onEdit()},modifier=Modifier.focusRequester(editFocus).heightIn(min=48.dp)){
                 Text(stringResource(R.string.publish_edit))
             }
@@ -380,7 +408,7 @@ private fun NativePublicationDetail(model:IdentityViewModel,section:PublicationS
 }
 
 @Composable
-private fun NativePublicationDetailCard(section:PublicationSection,entry:JSONObject,language:String,titleModifier:Modifier){
+private fun NativePublicationDetailCard(section:PublicationSection,entry:JSONObject,language:String,titleModifier:Modifier,guardianEvent:Boolean=false){
     val copy=entry.getJSONObject("copy")
     val selectedLanguageCopy=copy.optJSONObject(language)?:copy.getJSONObject(entry.getString("sourceLocale"))
     val audience=entry.getJSONObject("audience")
@@ -389,11 +417,11 @@ private fun NativePublicationDetailCard(section:PublicationSection,entry:JSONObj
     PolishGroup {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(isolate(selectedLanguageCopy.getString("title")),titleModifier.semantics{heading()},style=MaterialTheme.typography.headlineSmall)
-            audienceLine?.let{Text(it,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+            if(!guardianEvent||audience.getString("kind")=="class")audienceLine?.let{Text(it,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             val state=entry.getString("state")
-            Text(stringResource(publicationState(state)),style=MaterialTheme.typography.labelLarge,
+            if(!guardianEvent)Text(stringResource(publicationState(state)),style=MaterialTheme.typography.labelLarge,
                 color=if(state=="published")MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            if(section==PublicationSection.Events)EventTimingLine(entry.getJSONObject("timing"),entry.getString("timezone"),language)
+            if(section==PublicationSection.Events)EventTimingLine(entry.getJSONObject("timing"),entry.getString("timezone"),language,guardian=guardianEvent)
             else entry.string("publishedAt")?.let{PublicationTimestamp(it,language)}
             Text(isolate(selectedLanguageCopy.getString("body")),style=MaterialTheme.typography.bodyLarge)
         }
@@ -404,13 +432,19 @@ private fun NativePublicationDetailCard(section:PublicationSection,entry:JSONObj
 private fun PublicationFeed(
     model:IdentityViewModel,section:PublicationSection,options:PublishingCalendar,locale:Locale,version:Int,
     filter:PublicationFeedState,open:(String)->Unit,compose:()->Unit,onEventReturn:(String)->Unit,browseScroll:ScrollState?,newsCreateFocus:FocusRequester,
+    newsHeadingFocus:FocusRequester,
 ){
+    val guardianNews=model.session?.actor?.persona==Persona.Guardian&&section==PublicationSection.News
+    val guardianCalendar=section==PublicationSection.Events&&model.session?.actor?.persona==Persona.Guardian
+    val teacherCalendar=section==PublicationSection.Events&&model.session?.actor?.persona==Persona.Teacher
+    val adminCalendar=section==PublicationSection.Events&&model.session?.actor?.persona==Persona.Admin
+    val compactCalendar=guardianCalendar||teacherCalendar||adminCalendar
     val month=filter.month?:YearMonth.from(options.date)
     var day by filter::day
     var managed by filter::managed
     var classId by filter::classId
-    val confirmedManaged=managed&&options.canCompose
-    val confirmedClass=classId.takeIf{options.classes.any{it.id==classId}}.orEmpty()
+    val confirmedManaged=managed&&options.canCompose&&!guardianNews&&!teacherCalendar&&!adminCalendar
+    val confirmedClass=classId.takeIf{!teacherCalendar&&!adminCalendar&&options.classes.any{it.id==classId}&&(!guardianNews||options.classes.size>1)}.orEmpty()
     LaunchedEffect(managed,confirmedManaged,classId,confirmedClass){
         if(managed!=confirmedManaged||classId!=confirmedClass){
             filter.returnEvent=null;filter.tabOffset=null
@@ -429,12 +463,13 @@ private fun PublicationFeed(
             filterScope.launch{browseScroll?.scrollTo(0)}
         }
     }
-    if(options.canCompose)FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+    if(adminCalendar&&options.canCompose)SchoolButton("+ "+stringResource(R.string.publish_new_event),onClick=compose,variant=SchoolButtonVariant.Primary)
+    if(options.canCompose&&!guardianNews&&!teacherCalendar&&!adminCalendar)FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         FilterChip(!confirmedManaged,onClick={clearReturn();managed=false},label={Text(stringResource(R.string.publish_feed))})
         FilterChip(confirmedManaged,onClick={clearReturn();managed=true},label={Text(stringResource(R.string.publish_managed))})
         TextButton(onClick=compose,modifier=if(section==PublicationSection.News)Modifier.focusRequester(newsCreateFocus).heightIn(min=48.dp) else Modifier){Text(stringResource(section.newLabel))}
     }
-    if(options.classes.isNotEmpty())FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+    if(!teacherCalendar&&!adminCalendar&&options.classes.isNotEmpty()&&(!guardianNews||options.classes.size>1)&&(!guardianCalendar||confirmedClass.isNotEmpty()||options.classes.size>1))FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         FilterChip(confirmedClass.isEmpty(),onClick={clearReturn();classId=""},label={Text(stringResource(R.string.publish_all_classes))})
         for(option in options.classes)FilterChip(confirmedClass==option.id,onClick={clearReturn();classId=option.id},label={Text(option.name)})
     }
@@ -455,10 +490,10 @@ private fun PublicationFeed(
             if(day!=null)TextButton(onClick={clearReturn();day=null}){Text(stringResource(R.string.publish_this_month))}
         }
     }
-    val page="${section.endpoint}?limit=60&view=$view$scope"+
+    val page="${section.endpoint}?limit=${if(guardianNews)20 else 60}&view=$view$scope"+
         (if(section==PublicationSection.Events)"&month=$month"+(day?.let{"&day=$it"}?:"") else "")
     if(section==PublicationSection.News){
-        NativeNewsFeed(model,page,version,locale.language,confirmedManaged,filter,browseScroll,open)
+        NativeNewsFeed(model,page,version,locale.language,options.timezone,confirmedManaged,guardianNews,filter,browseScroll,newsHeadingFocus,open)
         return
     }
     val agendaHeading=remember{FocusRequester()}
@@ -472,7 +507,7 @@ private fun PublicationFeed(
         val confirmed = (summary as? AsyncState.Ready)?.content
         // Day cells and navigation stay available while the month summary is loading.
         // Never show stale event counts from a different month or scope.
-        MonthGrid(locale,month,day,options.date,confirmed){clearReturn();day=it}
+        MonthGrid(locale,month,day,options.date,confirmed,guardianEvents=compactCalendar){clearReturn();day=it}
         when(summary){
             is AsyncState.Ready -> Unit
             is AsyncState.InitialLoading -> AsyncSurface(summary,shape=SkeletonShape.Calendar){}
@@ -488,8 +523,9 @@ private fun PublicationFeed(
             preservePagination=isCalendar,restoredCount=if(filter.agendaQuery==page)filter.agendaCount else 0,
             onPageCount=if(isCalendar)({count->filter.agendaQuery=page;filter.agendaCount=count})else null){items->
             val selected=day
-            val visible=if(selected==null)items else items.filter{eventOn(it,selected)}
-            if(selected!=null&&items.isNotEmpty()&&visible.isEmpty())Text(stringResource(R.string.publish_empty_day))
+            val authorizedItems=if(compactCalendar)items.filter{it.optString("state")=="published"&&!it.isNull("publishedAt")} else items
+            val visible=if(selected==null)authorizedItems else authorizedItems.filter{eventOn(it,selected)}
+            if(items.isNotEmpty()&&visible.isEmpty()&&(selected!=null||teacherCalendar))Text(stringResource(if(selected==null)R.string.publish_empty_month else R.string.publish_empty_day))
             if(section==PublicationSection.Events){
                 val tabOffset=filter.tabOffset
                 LaunchedEffect(tabOffset,calendarLayoutSettled){
@@ -528,7 +564,7 @@ private fun PublicationFeed(
                             LaunchedEffect(filter.returnEvent,windowFocused,calendarLayoutSettled){
                                 if(filter.returnEvent==itemId&&windowFocused&&calendarLayoutSettled){withFrameNanos{};if(itemFocus.requestFocus())clearReturn()}
                             }
-                            de.madrasty.app.ui.PolishRow(title=isolate(content.getString("title")),subtitle=listOf(stringResource(R.string.schedule_event_type),audienceLabel,range.takeIf{it.isNotBlank()}?.let(::isolate),time.takeIf{it.isNotBlank()}?.let(::isolate)).filterNotNull().filter{it.isNotBlank()}.joinToString(" · "),
+                            de.madrasty.app.ui.PolishRow(title=isolate(content.getString("title")),subtitle=listOf(if(compactCalendar)null else stringResource(R.string.schedule_event_type),audienceLabel.takeUnless{compactCalendar&&item.getJSONObject("audience").getString("kind")=="school"},range.takeIf{it.isNotBlank()}?.let(::isolate),time.takeIf{it.isNotBlank()}?.let(::isolate)).filterNotNull().filter{it.isNotBlank()}.joinToString(" · "),
                                 modifier=Modifier.focusRequester(itemFocus),onClick={onEventReturn(itemId);open(itemId)})
                             HorizontalDivider()
                         }
@@ -540,8 +576,8 @@ private fun PublicationFeed(
 }
 
 @Composable
-private fun NativeNewsFeed(model:IdentityViewModel,path:String,version:Int,language:String,managed:Boolean,filter:PublicationFeedState,
-    scroll:ScrollState?,open:(String)->Unit){
+private fun NativeNewsFeed(model:IdentityViewModel,path:String,version:Int,language:String,timezone:String,managed:Boolean,guardianNews:Boolean,filter:PublicationFeedState,
+    scroll:ScrollState?,parentHeading:FocusRequester,open:(String)->Unit){
     val actor=model.session?.actor
     val activeNewsScope by rememberUpdatedState(path)
     val activeVersion by rememberUpdatedState(version)
@@ -552,12 +588,23 @@ private fun NativeNewsFeed(model:IdentityViewModel,path:String,version:Int,langu
     var moreError by remember(actor,path){mutableStateOf(false)}
     var remainingOffset by remember(actor,path){mutableStateOf(filter.newsOffset.takeIf{filter.newsPath==path})}
     val scope=rememberCoroutineScope()
-    val heading=remember{FocusRequester()}
+    val feedHeading=remember{FocusRequester()}
+    val heading=if(guardianNews)parentHeading else feedHeading
     val windowFocused=LocalWindowInfo.current.isWindowFocused
     val reload={retry++;Unit}
     suspend fun pageOf(url:String)=decodeData(model.schoolRequest(url)){
         val rows=it as JSONArray
-        List(rows.length(),rows::getJSONObject).filter{row->row.optString("kind")=="news"}
+        val items=List(rows.length(),rows::getJSONObject)
+        if(guardianNews)items.also{records->records.forEach{row->
+                check(row.getString("kind")=="news")
+                check(!row.getBoolean("canEdit"))
+                check(row.getString("state")=="published")
+                Instant.parse(row.getString("publishedAt"))
+                val copy=row.getJSONObject("copy")
+                val content=copy.optJSONObject(language)?:copy.getJSONObject(row.getString("sourceLocale"))
+                check(content.getString("title").isNotBlank()&&content.getString("body").isNotBlank())
+            }}.distinctBy{it.getString("id")}
+        else items.filter{row->row.optString("kind")=="news"}
     }
     LaunchedEffect(actor,path,version,retry){
         val previous=(state as? AsyncState.WithContent)?.content
@@ -573,7 +620,7 @@ private fun NativeNewsFeed(model:IdentityViewModel,path:String,version:Int,langu
                 val cursor=page.nextCursor!!
                 val next=pageOf("$path&cursor=${Uri.encode(cursor)}")
                 check(next.nextCursor!=cursor)
-                page=WirePage(page.data+next.data,next.nextCursor)
+                page=WirePage(if(guardianNews)(page.data+next.data).distinctBy{it.getString("id")}else page.data+next.data,next.nextCursor)
             }
             if(model.session?.actor!=actor||activeNewsScope!=path||activeVersion!=version)return@LaunchedEffect
             state=AsyncState.Ready(page);confirmedAt=Instant.now().toString()
@@ -587,13 +634,13 @@ private fun NativeNewsFeed(model:IdentityViewModel,path:String,version:Int,langu
                     confirmedAt=null
                     AsyncState.Forbidden()
                 }
-                previous!=null&&at!=null->AsyncState.Stale(previous,at,reload)
+                !guardianNews&&previous!=null&&at!=null->AsyncState.Stale(previous,at,reload)
                 !model.hasValidatedNetwork()->AsyncState.Offline(reload)
                 else->AsyncState.Error(reload)
             }
         }
     }
-    Text(stringResource(if(managed)R.string.publish_managed else R.string.publish_feed),
+    if(!guardianNews)Text(stringResource(if(managed)R.string.publish_managed else R.string.publish_feed),
         Modifier.focusRequester(heading).focusable().semantics{heading()},style=MaterialTheme.typography.titleMedium)
     val ready=state is AsyncState.Ready
     LaunchedEffect(scroll,ready,remainingOffset){
@@ -621,11 +668,25 @@ private fun NativeNewsFeed(model:IdentityViewModel,path:String,version:Int,langu
                         }
                     }
                     PolishGroup {
-                        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                            PublicationCard(record,language)
-                            SchoolButton(stringResource(R.string.publish_open),{
-                                filter.returnNews=itemId;filter.newsOffset=scroll?.value?:0;open(itemId)
-                            },modifier=Modifier.focusRequester(newsCardFocus),enabled=ready)
+                        Column(Modifier.fillMaxWidth().padding(if(guardianNews)12.dp else 16.dp),verticalArrangement=Arrangement.spacedBy(if(guardianNews)4.dp else 8.dp)){
+                            if(guardianNews){
+                                Column(Modifier.fillMaxWidth().testTag("guardian-news-article-$itemId"),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                    GuardianNewsArticle(record,language,timezone,Modifier.focusRequester(newsCardFocus).focusable())
+                                    if(record.optJSONObject("document")!=null&&ready)key(record.getJSONObject("document").getString("id"),record.getInt("revision")){
+                                        PublicationDocumentControl(model,"/news",record,language,compactReadOnly=true)
+                                    }
+                                    // Older deployments omitted rather than confirmed no document.
+                                    // Only that unknown shape retains a neutral exact detail action.
+                                    else if(!record.has("document"))TextButton(enabled=ready,onClick={
+                                        filter.returnNews=itemId;filter.newsOffset=scroll?.value?:0;open(itemId)
+                                    }){Text(if(language=="de")"Details" else "التفاصيل")}
+                                }
+                            }else{
+                                PublicationCard(record,language)
+                                SchoolButton(stringResource(R.string.publish_open),{
+                                    filter.returnNews=itemId;filter.newsOffset=scroll?.value?:0;open(itemId)
+                                },modifier=Modifier.focusRequester(newsCardFocus),enabled=ready)
+                            }
                         }
                     }
                 }
@@ -641,7 +702,7 @@ private fun NativeNewsFeed(model:IdentityViewModel,path:String,version:Int,langu
                             val next=pageOf("$path&cursor=${Uri.encode(cursor)}")
                             check(next.nextCursor!=cursor)
                             if(model.session?.actor==actor&&state===before&&activeNewsScope==path&&activeVersion==version){
-                                val merged=WirePage(page.data+next.data,next.nextCursor)
+                                val merged=WirePage(if(guardianNews)(page.data+next.data).distinctBy{it.getString("id")}else page.data+next.data,next.nextCursor)
                                 state=AsyncState.Ready(merged);filter.newsDepth=merged.data.size
                             }
                         }catch(cancelled:CancellationException){throw cancelled}
@@ -682,13 +743,13 @@ private fun CalendarMonthCellFocus(date:LocalDate,enabled:Boolean,calendarFocus:
 @Composable
 internal fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,today:LocalDate,days:org.json.JSONArray?,
     schoolCalendar:Boolean=false,enabled:Boolean=true,allowedDate:(LocalDate)->Boolean={true},
-    calendarFocus:SchoolCalendarMonthFocus?=null,pick:(LocalDate)->Unit){
+    calendarFocus:SchoolCalendarMonthFocus?=null,guardianEvents:Boolean=false,pick:(LocalDate)->Unit){
     val calendar=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
     val numbers=NumberFormat.getIntegerInstance(locale)
     val offset=month.atDay(1).dayOfWeek.value-1
     val weeks=(offset+month.lengthOfMonth()+6)/7
     val byDate=remember(days){ (0 until (days?.length()?:0)).mapNotNull{days?.optJSONObject(it)}.associateBy{it.getString("date")} }
-    fun teachingStatus(info:JSONObject?)=info?.let{if(it.isNull("teaching"))null else it.getBoolean("teaching")}
+    fun teachingStatus(info:JSONObject?)=info?.takeUnless{guardianEvents}?.let{if(it.isNull("teaching"))null else it.getBoolean("teaching")}
     @Composable fun dateDescription(date:LocalDate,info:JSONObject?):String{
         val teaching=teachingStatus(info)
         val count=info?.optInt("events")?:0
@@ -751,11 +812,11 @@ internal fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,today:LocalD
                     }
                 }
             }
-            if(width<360.dp||!gridFits) {
+            if(!gridFits||(!guardianEvents&&width<360.dp)) {
                 val selectInMonth=remember(month,allowedDate,schoolCalendar){ { value:LocalDate -> allowedDate(value)&&(schoolCalendar||YearMonth.from(value)==month) } }
                 val pickerModifier=if(calendarFocus==null)Modifier else Modifier.focusRequester(calendarFocus.picker)
                     .onFocusChanged{if(it.isFocused)calendarFocus.pickerFocused()}
-                PolishDateField(R.string.attendance_date,day?.toString().orEmpty(),initialMonth=month.atDay(1),
+                PolishDateField(if(guardianEvents)R.string.profile_choose_date else R.string.attendance_date,day?.toString().orEmpty(),initialMonth=month.atDay(1),
                     clearable=false,allowedDate=selectInMonth,enabled=enabled,modifier=pickerModifier,
                     adaptiveDialog=schoolCalendar||!gridFits,restoreFocus=calendarFocus?.picker){value->
                     calendarFocus?.pickerFocused?.invoke();pick(LocalDate.parse(value))
@@ -776,7 +837,7 @@ internal fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,today:LocalD
                                 val date=month.atDay(index)
                                 val info=byDate[date.toString()]
                                 val amount=info?.optInt("events")?:0
-                                val teaching=info?.let{if(it.isNull("teaching"))null else it.getBoolean("teaching")}
+                                val teaching=teachingStatus(info)
                                 val exception=schoolCalendar&&info?.optBoolean("exception")==true
                                 val scoped=schoolCalendar&&info?.optBoolean("scoped")==true
                                 val description=dateDescription(date,info)
@@ -792,8 +853,9 @@ internal fun MonthGrid(locale:Locale,month:YearMonth,day:LocalDate?,today:LocalD
                                     Column(horizontalAlignment=Alignment.CenterHorizontally){
                                         Text(numbers.format(index),color=if(day==date)selectedInk else if(teaching==true||date==today)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=if(day==date||date==today)androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal)
                                         if(schoolCalendar&&day==date)Text("✓",Modifier.clearAndSetSemantics{},color=selectedInk,style=MaterialTheme.typography.labelSmall)
-                                        val calendarException=exception||schoolCalendar&&teaching==false
-                                if(calendarException||!schoolCalendar&&teaching==false)Text(if(teaching==true)"+" else "×",Modifier.clearAndSetSemantics{},color=if(day==date)selectedInk else if(teaching==true)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
+                                        val calendarException=exception||!schoolCalendar&&teaching==false
+                                if(schoolCalendar&&!exception&&teaching!=null)Text(if(teaching)"●" else "○",Modifier.clearAndSetSemantics{},color=if(day==date)selectedInk else if(teaching)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
+                                if(calendarException)Text(if(teaching==true)"+" else "×",Modifier.clearAndSetSemantics{},color=if(day==date)selectedInk else if(teaching==true)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
                                         if(scoped)Text("•",Modifier.clearAndSetSemantics{},color=if(day==date)selectedInk else MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
                                         if(amount>0)Text("●",Modifier.clearAndSetSemantics{},color=if(day==date)selectedInk else MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelSmall)
                                     }
@@ -814,6 +876,28 @@ private fun eventOn(record:JSONObject,day:LocalDate):Boolean{
     val end=timing.optJSONObject("end")?:return false
     val until=LocalDate.parse(end.getString("date"))
     return day>start&&(day<until||day==until&&!timing.getBoolean("allDay")&&end.string("time")!="00:00")
+}
+
+internal fun guardianNewsDate(value:String,language:String,timezone:String):String?=runCatching{
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(language))
+        .withZone(ZoneId.of(timezone)).format(Instant.parse(value))
+}.getOrNull()
+
+@Composable
+private fun GuardianNewsArticle(entry:JSONObject,language:String,timezone:String,titleModifier:Modifier=Modifier){
+    val copy=entry.getJSONObject("copy")
+    val text=copy.optJSONObject(language)?:copy.getJSONObject(entry.getString("sourceLocale"))
+    val date=remember(entry,language,timezone){
+        guardianNewsDate(entry.getString("publishedAt"),language,timezone)
+    }
+    Text(isolate(text.getString("title")),titleModifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+    date?.let{Text(isolate(it),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+    val audience=entry.getJSONObject("audience")
+    if(audience.getString("kind")=="class"){
+        val label=entry.string(if(language=="de")"classDe" else "classAr")?:entry.string(if(language=="de")"classAr" else "classDe")
+        label?.let{Text(isolate(it),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+    }
+    Text(isolate(text.getString("body")),style=MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
@@ -840,13 +924,13 @@ private fun PublicationTimestamp(value:String,language:String){
 }
 
 @Composable
-private fun EventTimingLine(timing:JSONObject,timezone:String,language:String){
+private fun EventTimingLine(timing:JSONObject,timezone:String,language:String,guardian:Boolean=false){
     val format=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(language))
     fun label(moment:JSONObject)=LocalDate.parse(moment.getString("date")).format(format)+(moment.string("time")?.let{" · $it"}?:"")
     val first=label(timing.getJSONObject("start"))
     val end=timing.optJSONObject("end")?.let{if(timing.getBoolean("allDay"))LocalDate.parse(it.getString("date")).minusDays(1).format(format) else label(it)}
     Text(isolate(first)+(end?.let{" – "+isolate(it)}?:"")+
-        " · "+(if(timing.getBoolean("allDay"))stringResource(R.string.publish_all_day)else isolate(timezone)))
+        (if(timing.getBoolean("allDay"))" · "+stringResource(R.string.publish_all_day)else if(!guardian)" · "+isolate(timezone)else ""))
 }
 
 private fun publicationState(value:String)=when(value){
@@ -876,6 +960,15 @@ private fun JSONObject.matchesNewsCopy(review:JSONObject?):Boolean {
             copy.optJSONObject(locale)?.let{ContentFields.read(it)}==expectedCopy.optJSONObject(locale)?.let{ContentFields.read(it)}
         }
 }
+private fun JSONObject.matchesEventTiming(review:JSONObject?):Boolean{
+    val actual=optJSONObject("timing")?:return false
+    val expected=review?.optJSONObject("timing")?:return false
+    return actual.optBoolean("allDay")==expected.optBoolean("allDay")&&
+        actual.optBoolean("reminderEnabled")==expected.optBoolean("reminderEnabled")&&listOf("start","end").all{field->
+            val a=actual.optJSONObject(field);val b=expected.optJSONObject(field)
+            (a==null&&b==null)||(a!=null&&b!=null&&a.optString("date")==b.optString("date")&&a.string("time")==b.string("time"))
+        }
+}
 private data class SavedCommand(val path:String,val body:String,val id:String)
 private fun localDate(value:String)=runCatching{LocalDate.parse(value)}.getOrNull()
 private fun localTime(value:String)=runCatching{LocalTime.parse(value)}.getOrNull()
@@ -887,9 +980,10 @@ private fun nextDate(value:String)=localDate(value)?.plusDays(1)?.toString().orE
 private fun PublicationEditor(
     model:IdentityViewModel,section:PublicationSection,calendar:PublishingCalendar,language:String,record:JSONObject?,
     registerExit:((() -> Unit)?)->Unit,createOptionsCurrent:Boolean=true,reportCreateBusy:(Boolean)->Unit={},createBackFocus:FocusRequester?=null,registerCreateExit:(PublicationCreateExternalExit?)->Unit={},
-    editingConfirmed:Boolean=true,dismiss:(Boolean)->Unit,
+    editingConfirmed:Boolean=true,initialDate:LocalDate?=null,dismiss:(Boolean)->Unit,
 ){
-    val newEvent=section==PublicationSection.Events&&record==null
+    val eventEditor=section==PublicationSection.Events
+    val newEvent=eventEditor&&record==null
     val newsEditor=section==PublicationSection.News
     val newNews=newsEditor&&record==null
     val publicationEdit=record!=null
@@ -901,20 +995,22 @@ private fun PublicationEditor(
     val arValue=record?.optJSONObject("copy")?.optJSONObject("ar")
     val deValue=record?.optJSONObject("copy")?.optJSONObject("de")
     var original by remember{mutableStateOf(record?.optString("sourceLocale")?:language)}
-    var editingLanguage by remember{mutableStateOf(language)}
+    var editingLanguage by remember{mutableStateOf(if(section==PublicationSection.Events)record?.optString("sourceLocale")?:language else language)}
     var classKey by remember{mutableStateOf(initial)}
     var ar by remember{mutableStateOf(ContentFields.read(arValue))}
     var de by remember{mutableStateOf(ContentFields.read(deValue))}
     var allDay by remember{mutableStateOf(initialTime?.optBoolean("allDay")?:true)}
     var reminderEnabled by remember{mutableStateOf(initialTime?.optBoolean("reminderEnabled")?:false)}
     var hasEnd by remember{mutableStateOf(initialTime?.optJSONObject("end")!=null)}
-    var startDate by remember{mutableStateOf(initialTime?.optJSONObject("start")?.optString("date")?:calendar.date.toString())}
+    var startDate by remember{mutableStateOf(initialTime?.optJSONObject("start")?.optString("date")?:initialDate?.toString()?:calendar.date.toString())}
     var startTime by remember{mutableStateOf(initialTime?.optJSONObject("start")?.string("time")?:"09:00")}
     var endDate by remember{mutableStateOf(initialTime?.optJSONObject("end")?.optString("date")?.let{if(allDay)localDate(it)?.minusDays(1)?.toString()?:it else it}?:startDate)}
     var endTime by remember{mutableStateOf(initialTime?.optJSONObject("end")?.string("time")?:"10:00")}
     var preview by remember{mutableStateOf<JSONObject?>(null)}
     var saved by remember{mutableStateOf(record)}
     var reviewedSaved by remember{mutableStateOf(false)}
+    var directNewsUncertain by remember{mutableStateOf(false)}
+    var directNewsConfirmed by remember{mutableStateOf(false)}
     var attachmentPending by remember{mutableStateOf(false)}
     var request by remember{mutableStateOf<SavedCommand?>(null)}
     var status by remember{mutableStateOf<Int?>(null)}
@@ -948,10 +1044,10 @@ private fun PublicationEditor(
     val publicationEditWritable=editingConfirmed&&record?.optBoolean("canEdit")==true&&saved?.optBoolean("canEdit")==true&&
         !editHasConflict&&!httpCreateDenied
     val taskAuthority=if(publicationEdit)publicationEditWritable else createOptionsCurrent&&!httpCreateDenied&&!newsCreateConflict&&
-        (!newNews||saved?.optBoolean("canEdit")!=false)
-    val editFields=!busy&&taskAuthority
-    DisposableEffect(busy){
-        reportCreateBusy(busy)
+        (!(newNews||newEvent)||saved?.optBoolean("canEdit")!=false)
+    val editFields=!busy&&!directNewsUncertain&&taskAuthority
+    DisposableEffect(busy,directNewsUncertain){
+        reportCreateBusy(busy||directNewsUncertain)
         onDispose{reportCreateBusy(false)}
     }
     fun snapshot()=PublicationDraftSnapshot(classKey,original,ar.title,ar.body,de.title,de.body,allDay,hasEnd,startDate,startTime,endDate,endTime,reminderEnabled)
@@ -963,26 +1059,26 @@ private fun PublicationEditor(
         confirmDiscard=true
     }
     val requestExit=rememberUpdatedState<()->Unit>({
-        if(busy)Unit
+        if(busy||directNewsUncertain)Unit
         else if(attachmentPending)showDiscard()
         else when(exitGuard.request(snapshot(),busy)){
             PublicationExit.Stay->Unit
             PublicationExit.ConfirmDiscard->showDiscard()
-            PublicationExit.Leave->dismiss(saved!=null)
+            PublicationExit.Leave->dismiss(!eventEditor&&saved!=null)
         }
     })
     // The single header Back and Android system Back use the same live guard.
     // Deregister when this editor leaves composition, never retain a stale draft.
     val externalHandler=rememberUpdatedState<PublicationCreateExternalExit>({proceed,cancel->
         if(confirmation)confirmation=false
-        when(if(attachmentPending&&!busy)PublicationExit.ConfirmDiscard else exitGuard.request(snapshot(),busy)){
+        when(if(directNewsUncertain)PublicationExit.Stay else if(attachmentPending&&!busy)PublicationExit.ConfirmDiscard else exitGuard.request(snapshot(),busy)){
             PublicationExit.Stay->cancel()
             PublicationExit.ConfirmDiscard->{
                 externalCreateExit?.cancel?.invoke()
                 externalCreateExit=PendingPublicationCreateExit(proceed,cancel)
                 showDiscard()
             }
-            PublicationExit.Leave->{dismiss(saved!=null);proceed()}
+            PublicationExit.Leave->{dismiss(!eventEditor&&saved!=null);proceed()}
         }
     })
     DisposableEffect(Unit){
@@ -1065,29 +1161,74 @@ private fun PublicationEditor(
             validationAttempt++
         }
     }
+    fun commitDirectNews(){
+        if(!newsEditor||busy||directNewsConfirmed||attachmentPending||!taskAuthority||!newAudienceAllowed||draftReviewSnapshot!=snapshot())return
+        val prepared=preview?:return
+        val current=saved
+        val body=JSONObject().put("content",JSONObject(prepared.toString()))
+        if(current!=null)body.put("target",JSONObject().put("id",current.getString("id")).put("revision",current.getInt("revision")))
+        val path="/news/publish"
+        val encoded=body.toString()
+        val previous=request
+        if(directNewsUncertain&&(previous?.path!=path||previous?.body!=encoded))return
+        val key=previous?.takeIf{it.path==path&&it.body==encoded}?.id?:UUID.randomUUID().toString()
+        request=SavedCommand(path,encoded,key)
+        val submitted=snapshot()
+        val submissionActor=model.session?.actor?:return
+        busy=true;status=null;alert=null
+        scope.launch{
+            try{
+                val response=model.publishingObject(path,body,"POST",key)
+                if(model.session?.actor!=submissionActor)return@launch
+                if(response.optString("kind")!="news"||response.optString("state")!="published"||
+                    runCatching{Instant.parse(response.getString("publishedAt"))}.isFailure||
+                    runCatching{UUID.fromString(response.getString("id"))}.isFailure||
+                    current!=null&&(response.optString("id")!=current.optString("id")||response.optInt("revision")<current.optInt("revision"))||
+                    !response.matchesNewsCopy(prepared))throw IllegalStateException("Invalid direct publication receipt")
+                saved=response;exitGuard.saved(submitted);request=null;reviewedSaved=true;directNewsConfirmed=true;directNewsUncertain=false;status=R.string.publish_success
+            }catch(cancelled:CancellationException){throw cancelled}
+            catch(problem:HttpFailure){
+                if(model.session?.actor!=submissionActor)return@launch
+                if(problem.status<500&&problem.status !in listOf(408,429)&&!directNewsUncertain){
+                    directNewsUncertain=false;request=null
+                    if(problem.status in listOf(401,403,404))httpCreateDenied=true
+                    if(publicationEdit&&problem.status==409)publicationEditConflict=true
+                    if(newNews&&problem.status==409)newsCreateConflict=true
+                    alert=if(problem.status==409)R.string.conflict else if(httpCreateDenied)R.string.forbidden else R.string.generic_error
+                }else{directNewsUncertain=true;alert=R.string.publish_retry_news_notice}
+            }catch(_:Exception){if(model.session?.actor==submissionActor){directNewsUncertain=true;alert=R.string.publish_retry_news_notice}}
+            finally{busy=false}
+        }
+    }
+
     fun commit(action:String){
-        if(busy||!taskAuthority)return
+        if(busy||!taskAuthority||directNewsUncertain&&action !in listOf("publish","publishNow"))return
         if((newEvent||newNews)&&(!createOptionsCurrent||!newAudienceAllowed))return
         if(publicationEdit&&!publicationEditWritable)return
-        if(action=="publish"&&(!reviewedSaved||attachmentPending))return
-        if((action=="save"||action=="publish")&&(!newAudienceAllowed||draftReviewSnapshot!=snapshot()))return
+        if(action=="publish"&&(!reviewedSaved||attachmentPending)||action=="publishNow"&&attachmentPending)return
+        if((action=="save"||action=="publish"||action=="publishNow")&&(!newAudienceAllowed||draftReviewSnapshot!=snapshot()))return
         val current=saved
         if(action=="withdraw"&&(current?.optString("state")!="published"||!newAudienceAllowed))return
         val prepared=preview
-        if(action=="save"&&prepared==null||action!="save"&&current==null)return
-        val body=if(action=="save")JSONObject(checkNotNull(prepared).toString())else JSONObject()
-        val path=current?.let{"${section.endpoint}/${it.getString("id")}"}?:section.endpoint
-        if(current!=null)body.put("revision",current.getInt("revision")).put("action",action)
+        val directEvent=eventEditor&&action=="publishNow"
+        if((action=="save"||directEvent)&&prepared==null||action!="save"&&!directEvent&&current==null)return
+        val body=if(directEvent)JSONObject().put("content",checkNotNull(prepared)) else if(action=="save")JSONObject(checkNotNull(prepared).toString())else JSONObject()
+        val path=if(directEvent)"/events/publish" else current?.let{"${section.endpoint}/${it.getString("id")}"}?:section.endpoint
+        if(current!=null){
+            if(directEvent)body.put("target",JSONObject().put("id",current.getString("id")).put("revision",current.getInt("revision")))
+            else body.put("revision",current.getInt("revision")).put("action",action)
+        }
         val encoded=body.toString()
         val submitted=snapshot()
         val submissionActor=model.session?.actor
         if(submissionActor==null)return
+        if(directNewsUncertain&&(request?.path!=path||request?.body!=encoded))return
         val key=request?.takeIf{it.path==path&&it.body==encoded}?.id?:UUID.randomUUID().toString()
         request=SavedCommand(path,encoded,key)
         busy=true;status=null;alert=null
         scope.launch{
             try{
-                val response=model.publishingObject(path,body,if(current==null)"POST" else "PATCH",key)
+                val response=model.publishingObject(path,body,if(current==null||directEvent)"POST" else "PATCH",key)
                 if(model.session?.actor!=submissionActor)return@launch
                 val expectedKind=if(newsEditor)"news" else "event"
                 val previousRevision=current?.optInt("revision")?:0
@@ -1096,41 +1237,49 @@ private fun PublicationEditor(
                     ||response.optInt("revision")==previousRevision&&!unchangedReviewedSave
                     ||action=="save"&&(!response.matchesNewsCopy(prepared)||response.optString("state")!=(current?.optString("state")?:"draft"))))
                     throw IllegalStateException("Invalid News receipt")
+                if(directEvent&&(!response.matchesNewsCopy(prepared)||!response.matchesEventTiming(prepared)||response.optString("state")!="published"||response.isNull("publishedAt")||response.optInt("revision")<previousRevision))
+                    throw IllegalStateException("Invalid Event publication receipt")
                 if(response.optString("kind")!=expectedKind||current!=null&&response.optString("id")!=current.optString("id")
                     ||runCatching{UUID.fromString(response.optString("id"))}.isFailure
                     ||!newsEditor&&publicationEdit&&response.optInt("revision")<(current?.optInt("revision")?:0)
                     ||action=="save"&&current==null&&response.optString("state")!="draft"
-                    ||action=="publish"&&response.optString("state")!="published"
+                    ||action=="publish"&&(response.optString("state")!="published"||newsEditor&&!response.matchesNewsCopy(prepared))
                     ||action=="withdraw"&&response.optString("state")!="withdrawn")throw IllegalStateException("Invalid publication receipt")
                 saved=response
-                if(action=="save")exitGuard.saved(submitted)
+                if(action=="save"&&!eventEditor||directEvent)exitGuard.saved(submitted)
                 request=null
                 reviewedSaved=true
+                if(newsEditor&&action=="publish"){directNewsConfirmed=true;directNewsUncertain=false}
                 status=when(action){
-                    "publish"->R.string.publish_success
+                    "publish","publishNow"->R.string.publish_success
                     "withdraw"->R.string.publish_withdraw_success
-                    else->R.string.saved
+                    else->if(eventEditor||newsEditor)null else R.string.saved
                 }
+                if(directEvent){directNewsUncertain=false;dismiss(true)}
             }catch(cancelled:CancellationException){throw cancelled}
             catch(problem:HttpFailure){
                 if(model.session?.actor!=submissionActor)return@launch
                 if(problem.status in listOf(401,403,404))httpCreateDenied=true
                 if(publicationEdit&&problem.status==409)publicationEditConflict=true
                 if(newNews&&problem.status==409)newsCreateConflict=true
+                if((newsEditor&&action=="publish"||directEvent)&&(problem.status>=500||problem.status in listOf(408,429)||directNewsUncertain))directNewsUncertain=true
                 alert=when{
+                    directNewsUncertain->R.string.publish_retry_news_notice
                     httpCreateDenied->R.string.forbidden
                     problem.status==409->R.string.conflict
                     else->R.string.generic_error
                 }
             }catch(_:Exception){
-                if(model.session?.actor==submissionActor)alert=if(!model.hasValidatedNetwork())R.string.offline else R.string.generic_error
+                if(model.session?.actor==submissionActor){
+                    if(newsEditor&&action=="publish"||directEvent){directNewsUncertain=true;alert=R.string.publish_retry_news_notice}else alert=if(!model.hasValidatedNetwork())R.string.offline else R.string.generic_error
+                }
             }
             finally{busy=false}
         }
     }
 
     val noticeModifier=Modifier.focusRequester(createReceiptFocus).focusable().semantics{liveRegion=LiveRegionMode.Polite}
-    saved?.let{Text(stringResource(publicationState(it.getString("state"))))}
+    if(!eventEditor)saved?.let{if(!newsEditor||it.optString("state")!="draft")Text(stringResource(publicationState(it.getString("state"))))}
     val displayAlert=if(editHasConflict||newsCreateConflict)R.string.conflict else alert
     if(!editHasConflict&&!newsCreateConflict)status?.let{Text(stringResource(it),noticeModifier)}
     displayAlert?.let{Text(stringResource(it),noticeModifier,color=MaterialTheme.colorScheme.error)}
@@ -1151,8 +1300,11 @@ private fun PublicationEditor(
         if(classKey=="school")Text(stringResource(R.string.publish_whole_school))
         else Text(options.firstOrNull{it.id==classKey}?.name?:isolate(record?.string(if(language=="de")"classDe" else "classAr").orEmpty()))
         value.optJSONObject("timing")?.let{EventTimingLine(it,calendar.timezone,language)}
-        Text(stringResource(R.string.publish_preview_channel))
-        Text(stringResource(if(saved?.optString("state")=="published")R.string.publish_preview_update_now else R.string.publish_preview_publish_now))
+        if(eventEditor)Text(stringResource(R.string.publish_event_direct_now))
+        else if(!newsEditor){
+            Text(stringResource(R.string.publish_preview_channel))
+            Text(stringResource(if(saved?.optString("state")=="published")R.string.publish_preview_update_now else R.string.publish_preview_publish_now))
+        }
         val eligible=calendar.notificationCounts[classKey]
         val countLabel=eligible?.let{java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag(language)).format(it)}
             ?:stringResource(R.string.publish_preview_count_unavailable)
@@ -1166,14 +1318,26 @@ private fun PublicationEditor(
             Text(isolate(copy.getString("body")),style=MaterialTheme.typography.bodyLarge.copy(textDirection=dir))
         }
         saved?.let{entry->
-            PublicationDocumentControl(model,section.endpoint,entry,language,editable=reviewedSaved&&taskAuthority&&newAudienceAllowed&&entry.optString("state")=="draft",disabled=busy,
+            PublicationDocumentControl(model,section.endpoint,entry,language,editable=(eventEditor||reviewedSaved)&&taskAuthority&&newAudienceAllowed&&entry.optString("state")=="draft"&&!directNewsUncertain&&!directNewsConfirmed,disabled=busy||directNewsUncertain,
                 onBusy={busy=it},onPending={attachmentPending=it},onUpdated={updated->saved=updated;reviewedSaved=true;status=R.string.saved})
-        }?:Text(if(language=="de")"Ein optionaler Anhang kann nach dem Speichern des Entwurfs hinzugefügt werden." else "يمكن إضافة مرفق اختياري بعد حفظ المسودة.")
-        if(!reviewedSaved)SchoolButton(stringResource(R.string.school_save),{commit("save")},modifier=Modifier.fillMaxWidth(),
-            variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed,busy=busy,reserveBusy=true)
-        if(reviewedSaved&&saved?.optString("state")!="published")SchoolButton(stringResource(R.string.publish_commit),{commit("publish")},modifier=Modifier.fillMaxWidth(),
-            variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed&&!attachmentPending,busy=busy,reserveBusy=true)
-        TextButton(enabled=!busy&&!attachmentPending,onClick={focusFormReturn=true;preview=null}){Text(stringResource(R.string.publish_edit))}
+        }?:if(eventEditor&&!directNewsUncertain)SchoolButton(stringResource(R.string.publish_event_add_attachment),{commit("save")},enabled=taskAuthority&&newAudienceAllowed&&!busy) else if(!newsEditor&&!eventEditor)Text(if(language=="de")"Ein optionaler Anhang kann nach dem Speichern des Entwurfs hinzugefügt werden." else "يمكن إضافة مرفق اختياري بعد حفظ المسودة.") else Unit
+        if(eventEditor){
+            SchoolButton(stringResource(if(directNewsUncertain)R.string.publish_retry_same_news else if(saved?.optString("state")=="published")R.string.school_save else R.string.publish_commit),{commit("publishNow")},modifier=Modifier.fillMaxWidth(),
+                variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed&&!attachmentPending,busy=busy,reserveBusy=true)
+            TextButton(enabled=!busy&&!attachmentPending&&!directNewsUncertain,onClick={focusFormReturn=true;preview=null}){Text(stringResource(R.string.publish_edit))}
+        }else if(newsEditor){
+            if(!directNewsConfirmed)SchoolButton(stringResource(if(directNewsUncertain)R.string.publish_retry_same_news else R.string.publish_commit),{if(reviewedSaved&&saved?.optString("state")=="draft"&&saved?.matchesNewsCopy(value)==true)commit("publish")else commitDirectNews()},modifier=Modifier.fillMaxWidth(),
+                variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed&&!attachmentPending,busy=busy,reserveBusy=true)
+            if(!directNewsConfirmed&&!directNewsUncertain&&(saved==null||saved?.optString("state")=="draft"&&!reviewedSaved))SchoolButton(stringResource(R.string.publish_optional_attachment),{commit("save")},modifier=Modifier.fillMaxWidth(),enabled=!busy&&taskAuthority&&newAudienceAllowed)
+            if(directNewsConfirmed)SchoolButton(stringResource(R.string.publish_done),{dismiss(true)},modifier=Modifier.fillMaxWidth(),variant=SchoolButtonVariant.Primary)
+            else TextButton(enabled=!busy&&!attachmentPending&&!directNewsUncertain,onClick={focusFormReturn=true;preview=null}){Text(stringResource(R.string.publish_edit))}
+        }else{
+            if(!reviewedSaved)SchoolButton(stringResource(R.string.school_save),{commit("save")},modifier=Modifier.fillMaxWidth(),
+                variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed,busy=busy,reserveBusy=true)
+            if(reviewedSaved&&saved?.optString("state")!="published")SchoolButton(stringResource(R.string.publish_commit),{commit("publish")},modifier=Modifier.fillMaxWidth(),
+                variant=SchoolButtonVariant.Primary,enabled=taskAuthority&&newAudienceAllowed&&!attachmentPending,busy=busy,reserveBusy=true)
+            TextButton(enabled=!busy&&!attachmentPending,onClick={focusFormReturn=true;preview=null}){Text(stringResource(R.string.publish_edit))}
+        }
     }else{
         Text(stringResource(R.string.broadcast_audience),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
         if(eventCreateError=="audience"&&!newAudienceAllowed)
@@ -1185,14 +1349,16 @@ private fun PublicationEditor(
             })
             for(option in options)FilterChip(classKey==option.id,enabled=editFields,onClick={classKey=option.id},label={Text(option.name)})
         }
+        if(!eventEditor){
         Text(stringResource(R.string.publish_original),style=MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
             FilterChip(original=="ar",enabled=editFields,onClick={original="ar"},label={Text(stringResource(R.string.broadcast_arabic))})
             FilterChip(original=="de",enabled=editFields,onClick={original="de"},label={Text(stringResource(R.string.broadcast_german))})
         }
+        }
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            FilterChip(editingLanguage=="ar",enabled=editFields,onClick={editingLanguage="ar"},label={Text(stringResource(R.string.broadcast_arabic)+(if(ar.complete)" ✓" else ""))})
-            FilterChip(editingLanguage=="de",enabled=editFields,onClick={editingLanguage="de"},label={Text(stringResource(R.string.broadcast_german)+(if(de.complete)" ✓" else ""))})
+            FilterChip(editingLanguage=="ar",enabled=editFields,onClick={if(eventEditor&&record==null&&((original=="ar"&&ar.empty)||(original=="de"&&de.empty)))original="ar";editingLanguage="ar"},label={Text(stringResource(R.string.broadcast_arabic)+(if(ar.complete)" ✓" else ""))})
+            FilterChip(editingLanguage=="de",enabled=editFields,onClick={if(eventEditor&&record==null&&((original=="ar"&&ar.empty)||(original=="de"&&de.empty)))original="de";editingLanguage="de"},label={Text(stringResource(R.string.broadcast_german)+(if(de.complete)" ✓" else ""))})
         }
         val fieldIssue=eventCreateError?.takeIf{it.startsWith("$editingLanguage:")}
         val titleModifier=Modifier.focusRequester(createTitleFocus)
@@ -1228,7 +1394,7 @@ private fun PublicationEditor(
                 else createBackFocus?.requestFocus()==true)restoreWithdrawFocus=false
         }
     }
-    if(saved?.optString("state")=="published")TextButton(enabled=!busy&&taskAuthority&&newAudienceAllowed,
+    if(saved?.optString("state")=="published")TextButton(enabled=!busy&&taskAuthority&&newAudienceAllowed&&!directNewsUncertain&&!directNewsConfirmed,
         modifier=Modifier.focusRequester(withdrawTriggerFocus).heightIn(min=48.dp),onClick={confirmation=true}){
         Text(stringResource(R.string.publish_withdraw))
     }
@@ -1250,7 +1416,7 @@ private fun PublicationEditor(
                 confirmDiscard=false
                 val exit=externalCreateExit?.proceed
                 externalCreateExit=null
-                dismiss(saved!=null)
+                dismiss(!eventEditor&&saved!=null)
                 exit?.invoke()
             }){Text(discard)}},
             dismissButton={

@@ -15,15 +15,17 @@ test("confirmed teacher provisioning has a context-specific assignment completio
  const native=read("apps/android/app/src/main/java/de/madrasty/app/school/StaffAssignmentsScreen.kt");
  const advanced=read("apps/web/src/features/school/StaffAssignments.tsx");
  const narrow=read("apps/web/src/features/school/StaffProvisionOnly.tsx");
- assert.match(web,/setProvisionedTeacher\(receipt.role==="teacher"\)/);
- assert.match(web,/data.id!==target.staffId\|\|data.accountId!==target.accountId\|\|data.role!=="teacher"\|\|data.disabled/);
+ assert.match(web,/setCreatedStaff\(\{scope:receiptScope,receipt\}\)/);
+ assert.match(web,/chosen\?\.id===currentCreated.staffId&&chosen.accountId===currentCreated.accountId&&chosen.role===currentCreated.role&&!chosen.disabled&&chosen.role==="teacher"/);
  assert.match(web,/currentCreated&&confirmedTeacher\?/);assert.match(web,/advanced:"1",staff:confirmedTeacher.id/);
  assert.match(advanced,/data.id===initialStaff&&data.role==="teacher"&&!!data.accountId&&!data.disabled/);
  assert.match(narrow,/role="teacher" canCreateAdmin=\{false\} canAssignClasses=\{false\} standalone/);
  assert.doesNotMatch(narrow,/requestApi\(|href=/);
  assert.match(native,/provisionedTeacher=activeProvisionMode=="teacher"/);
  assert.match(native,/directSaved:\(NativeStaffProvisionReceipt\)->Unit/);
- assert.match(native,/assignmentContext=provisionReceipt;assigning=true/);
+ assert.match(native,/assignmentClassTarget=target\?:expected\?\.let/);
+ assert.match(native,/assignmentExpectedAccountId=row.getString\("accountId"\)/);
+ assert.match(native,/row.optString\("accountId"\)==assignmentExpectedAccountId/);
 });
 test("native one-student invoice must show verified preview before issue",()=>{
  const native=read("apps/android/app/src/main/java/de/madrasty/app/finance/IssueInvoices.kt");

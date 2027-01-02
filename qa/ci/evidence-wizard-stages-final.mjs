@@ -9,22 +9,23 @@ import {readBoundedEvidenceEntry} from './evidence-archive.mjs';
 import {verifyReferenceRaster} from './compiled-reference-image-evidence.mjs';
 import {androidMatrix} from './android-selection.mjs';
 import {getWebLane} from './web-selection.mjs';
+import {retiredImportNativeMarker,retiredImportNativeStages,retiredImportWebStages,readRetiredImportNativeManifest,readRetiredImportWebManifests} from './evidence-retired-import.mjs';
 
 const caseId='UI-T06-06';
-const scope='signed-existing-family-import-invoice-wizard-stages';
-const assertion='Existing signed Family review Back/edit/resume, Import revised mapping/explicit commit/receipt reload, and Invoice revised preview and exact explicitly authorized 46.23 issue preserve scope and approved steps; no new chooser or mandatory stage';
+const scope='signed-existing-family-invoice-wizard-stages-and-owner-retired-import';
+const assertion='Existing signed Family review Back/edit/resume and Invoice revised preview and explicitly authorized 46.23 issue preserve scope; owner-retired Import verified by authorized legacy redirect, unchanged private job, zero app import reads or writes (former mapping/commit/receipt UI not applicable)';
 const instrumentStep='Verify the exact authenticated emulator method';
 const uploadStep='Run actions/upload-artifact@v4';
 const xmlPath='apps/android/app/build/outputs/androidTest-results/connected/debug/TEST-native-shard.xml';
 const profiles=['ios','android','web'];
-const webOwners={family:'family-wizard-back-resume',import:'family-import-mapping-edit',invoice:'invoice-preview-edit'};
+const webOwners={family:'family-wizard-back-resume','import-retired':'family-import-retired',invoice:'invoice-preview-edit'};
 const issuedStages=['admin-family-custom-review','admin-family-custom-issued','payer-custom-invoice'];
 const nativeModes=[
   {owner:'family',method:optionalNativeJourneys.familyWizardBackEdit,width:390,pngs:['admin-de-family-wizard-review-edited','admin-de-family-wizard-returned']},
-  {owner:'import-resume',method:optionalNativeJourneys.savedImportResume,width:390,pngs:['admin-de-saved-import-review','admin-de-saved-import-mapping'],
-    marker:'Verified two exact Native saved Import resumes and zero app import/family/invitation writes.'},
-  {owner:'import-commit',method:optionalNativeJourneys.savedImportEditCommit,width:390,pngs:['admin-de-import-edit-review','admin-de-import-edit-receipt'],
-    marker:'Verified one exact Native Import remap and one commit with no collateral application writes.'},
+  {owner:'import-retired-resume',method:optionalNativeJourneys.savedImportResume,width:390,pngs:retiredImportNativeStages,
+    marker:retiredImportNativeMarker,retired:true},
+  {owner:'import-retired-commit',method:optionalNativeJourneys.savedImportEditCommit,width:390,pngs:retiredImportNativeStages,
+    marker:retiredImportNativeMarker,retired:true},
   {owner:'invoice-edit-issue',method:optionalNativeJourneys.customInvoiceReviewEdit,width:390,
     pngs:['first-ready','fresh-ready','issued','returned'].map(stage=>'finance-custom-review-edit-'+stage),
     sidecar:'qa-artifacts/native-account/finance-custom-revised-issue-witness.json',
@@ -42,12 +43,12 @@ export function wizardSources(){
       assert.equal(selection.engine,engine);
       assert.equal(selection.project,engine);
       assert.equal(selection.specs.length,1);
-      const names=owner==='family'?[lane]:owner==='import'?[lane,lane+'-review',lane+'-receipt']:
+      const names=owner==='family'?[lane]:owner==='import-retired'?['de','ar'].flatMap(locale=>retiredImportWebStages.map(stage=>lane+'-'+locale+'-'+stage)):
         ['de-original','de-revised','ar-original','ar-revised','ar-issued'].map(stage=>lane+'-'+stage);
       const screenshots=names.map(name=>'qa-artifacts/ui-after/'+name+'.png');
       assert.deepEqual(selection.specs[0].requiredPngs,screenshots,'Unexpected locked F14 screenshot selection');
       return {kind:'web',owner,profile,key:lane,lane,artifact:'v3-web-'+lane,job:`web / browser (${lane}, ${engine}, ${engine}, true)`,screenshots,
-        sidecar:owner==='family'?undefined:'qa-artifacts/ui-manifests/'+lane+'.json',widthPx:profile==='web'?1280:430,heightPx:2400};
+        sidecar:owner==='family'||owner==='import-retired'?undefined:'qa-artifacts/ui-manifests/'+lane+'.json',widthPx:profile==='web'?1280:430,heightPx:2400};
     })),
     ...nativeModes.map(mode=>{
       assert.equal(nativeMatrix.filter(row=>row.width===mode.width&&row.journey===mode.method&&!row.variant).length,1,'Missing exact Full Native F14 selection');
@@ -117,7 +118,7 @@ export function nativeWizardMarkers(job,log,source){
     line.startsWith('Verified 1/1 selected real authenticated Android journeys')),expected);
   if(source.marker){
     assert.deepEqual(scope.filter(line=>line===source.marker),[source.marker],'Missing exact Native wizard authority marker');
-    assert.ok(scope.indexOf(source.marker)>scope.indexOf(expected[1]),'Expected native authority verification after its method starts');
+    assert.ok(scope.indexOf(source.marker)>scope.indexOf(expected[1])&&(!source.retired||scope.indexOf(source.marker)<scope.indexOf(expected[2])),'Expected native authority verification after its method starts');
   }
 }
 
@@ -138,7 +139,7 @@ function exactRasters(source,bytes){
     // result and returned authorization caller must not reuse those bytes.
     assert.ok(result.slice(0,2).every(frame=>frame.sha256!==result[2].sha256&&frame.sha256!==result[3].sha256));
     assert.notEqual(result[2].sha256,result[3].sha256);
-  }else assert.equal(new Set(result.map(frame=>frame.sha256)).size,result.length,'Expected distinct F14 stages');
+  }else if(source.owner==='import-retired'){for(let i=0;i<result.length;i+=3)assert.equal(new Set(result.slice(i,i+3).map(frame=>frame.sha256)).size,3,'Expected distinct retirement stages per locale');}else assert.equal(new Set(result.map(frame=>frame.sha256)).size,result.length,'Expected distinct F14 stages');
   return result;
 }
 
@@ -154,6 +155,7 @@ function verifyNative({candidate,branch,source,run,job,artifact,log,bytes}){
   assert.doesNotMatch(xml,/<(?:failure|error|skipped)\b/);
   verifyNativeXml(xml,[source.method]);
   const screenshots=exactRasters(source,bytes);
+  if(source.retired)readRetiredImportNativeManifest(source,candidate,bytes,screenshots);
   if(source.sidecar)exactNativeRevisedIssueWitness(source,candidate,JSON.parse(readBoundedEvidenceEntry(bytes,source.sidecar,8192)),screenshots);
   return {...proof,archiveDigest:proof.digest,screenshots};
 }
@@ -173,6 +175,7 @@ export async function closeCurrentWizardStages(args){
     let verified=source.kind==='web'?verifyWebArtifact(params):verifyNative(params);
     if(source.kind==='web'){
       const screenshots=exactRasters(source,bytes);
+      if(source.owner==="import-retired")readRetiredImportWebManifests(source,candidate,bytes,screenshots);
       if(source.sidecar)exactWizardWitness(source,JSON.parse(readBoundedEvidenceEntry(bytes,source.sidecar,8192)),screenshots);
       verified={...verified,screenshots};
     }

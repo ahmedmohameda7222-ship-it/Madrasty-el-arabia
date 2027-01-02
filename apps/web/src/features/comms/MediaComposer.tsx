@@ -12,20 +12,20 @@ import {Icon} from "@/ui/Icon";
 import {VoiceDraftPreview} from "./VoiceDraftPreview";
 
 const copy={
-  ar:{gallery:"اختيار صورة",camera:"تصوير",record:"سجّل صوت",stop:"إنهاء التسجيل",cancel:"إلغاء التسجيل",audio:"معاينة التسجيل",
-    photo:"معاينة الصورة",upload:"تجهيز المرفق",retry:"أعد رفع المرفق",discard:"حذف المرفق من المسودة",ready:"المرفق جاهز للإرسال",
-    working:"جارٍ تجهيز المرفق",unsupported:"تعذّر تجهيز الملف بهذا الحجم أو التنسيق.",permission:"اسمح بالميكروفون في إعدادات جهازك أو المتصفح.",
-    failed:"تعذّر تجهيز المرفق للإرسال. يمكنك إعادة المحاولة.",uploading:"جارٍ رفع المرفق",checkingUpload:"جارٍ التحقق من المرفق",retryCheck:"إعادة التحقق من المرفق",textFallback:"يمكنك متابعة الكتابة وإرسال رسالة نصية.",expired:"انتهت الجلسة أو تغيّرت صلاحية الوصول إلى المحادثة.",recording:"جارٍ التسجيل"},
-  de:{gallery:"Foto auswählen",camera:"Foto aufnehmen",record:"Audio aufnehmen",stop:"Aufnahme beenden",cancel:"Aufnahme verwerfen",audio:"Aufnahme anhören",
-    photo:"Fotovorschau",upload:"Anhang vorbereiten",retry:"Anhang erneut hochladen",discard:"Anhang aus Entwurf entfernen",ready:"Anhang ist sendebereit",
-    working:"Anhang wird vorbereitet",unsupported:"Die Dateigröße oder das Dateiformat wird nicht unterstützt.",permission:"Erlaube den Zugriff auf das Mikrofon in den Geräte- oder Browsereinstellungen.",
+  ar:{gallery:"اختيار صورة",camera:"تصوير",cancel:"إلغاء التسجيل",audio:"معاينة التسجيل",
+    photo:"معاينة الصورة",retry:"أعد رفع المرفق",discard:"حذف المرفق من المسودة",
+    working:"جارٍ إرسال المرفق",unsupported:"تعذّر تجهيز الملف بهذا الحجم أو التنسيق.",permission:"اسمح بالميكروفون في إعدادات جهازك أو المتصفح.",
+    failed:"تعذّر تجهيز المرفق للإرسال. يمكنك إعادة المحاولة.",uploading:"جارٍ رفع المرفق",checkingUpload:"جارٍ التحقق من المرفق",retryCheck:"إعادة التحقق من المرفق",textFallback:"يمكنك متابعة الكتابة وإرسال رسالة نصية.",expired:"انتهت الجلسة أو تغيّرت صلاحية الوصول إلى المحادثة.",recording:"جارٍ التسجيل",recordingFailed:"تعذّر تسجيل الصوت. تحقّق من الميكروفون وحاول مرة أخرى."},
+  de:{gallery:"Foto auswählen",camera:"Foto aufnehmen",cancel:"Aufnahme verwerfen",audio:"Aufnahme anhören",
+    photo:"Fotovorschau",retry:"Anhang erneut hochladen",discard:"Anhang aus Entwurf entfernen",
+    working:"Anhang wird gesendet",unsupported:"Die Dateigröße oder das Dateiformat wird nicht unterstützt.",permission:"Erlaube den Zugriff auf das Mikrofon in den Geräte- oder Browsereinstellungen.",
     failed:"Der Anhang konnte nicht zum Senden vorbereitet werden. Du kannst es erneut versuchen.",uploading:"Anhang wird hochgeladen",checkingUpload:"Anhang wird überprüft",retryCheck:"Anhang erneut prüfen",textFallback:"Du kannst eine Textnachricht schreiben und senden.",expired:"Die Sitzung oder der Zugriff auf die Unterhaltung ist abgelaufen.",
-    recording:"Aufnahme läuft"},
+    recording:"Aufnahme läuft",recordingFailed:"Die Tonaufnahme konnte nicht gestartet oder abgeschlossen werden. Prüfe das Mikrofon und versuche es erneut."},
 } as const;
 
 type Draft={kind:"photo"|"voice";file:Blob;preview:string;key:string;uploadId?:string;readyId?:string;sentBytes:boolean};
 type Token={uploadId:string;url:string;expiresAt:string};
-type ErrorKey="unsupported"|"permission"|"failed"|"expired";
+type ErrorKey="unsupported"|"permission"|"failed"|"expired"|"recordingFailed";
 const wait=(signal:AbortSignal)=>new Promise<void>((resolve,reject)=>{
   if(signal.aborted){reject(signal.reason);return;}
   const stop=()=>{window.clearTimeout(timer);reject(signal.reason);};
@@ -52,9 +52,9 @@ function uploadFile(url:string,file:Blob,signal:AbortSignal,progress:(percent:nu
   });
 }
 
-export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onBusy,onSendReady,initialExpanded=false,showVoiceAction=false,inputField,primaryAction}:{
+export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onBusy,onSendReady,initialExpanded=false,initialVoice=false,showVoiceAction=false,inputField,primaryAction}:{
   locale:Locale;persona:Persona;thread:string;locked:boolean;consumed:string|undefined;
-  onReady:(id?:string)=>void;onBusy:(busy:boolean)=>void;initialExpanded?:boolean;
+  onReady:(id?:string)=>void;onBusy:(busy:boolean)=>void;initialExpanded?:boolean;initialVoice?:boolean;
   showVoiceAction?:boolean;inputField?:ReactNode;primaryAction?:ReactNode;onSendReady?:(id:string)=>void;
 }){
   const labels=copy[locale],root=`/threads/${thread}/uploads` as const;
@@ -70,6 +70,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
   const attachmentTrigger=useRef<HTMLButtonElement>(null);
   // SSR can paint the composer before its recording handlers and lifecycle are ready.
   const [interactive,setInteractive]=useState(false);
+  const voiceIntentUsed=useRef(false);
   const current=useRef<Draft>(undefined),capture=useRef<ReturnType<typeof voiceCapture>>(undefined);
   const token=useRef<Token>(undefined),upload=useRef<AbortController>(undefined),generation=useRef(0);
   const finishing=useRef(false),alive=useRef(false),captureStarts=useRef(0),photoInput=useRef<HTMLInputElement>(null),cameraInput=useRef<HTMLInputElement>(null);
@@ -93,6 +94,11 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     return ()=>{alive.current=false;window.removeEventListener("pagehide",pageHidden);release();};
   },[root,persona]);
 
+  useEffect(()=>{
+    if(!interactive||!initialVoice||voiceIntentUsed.current)return;
+    voiceIntentUsed.current=true;
+    if(navigator.userActivation?.isActive&&!locked)void record();
+  },[interactive,initialVoice,locked]);
   useEffect(()=>{
     if(!consumed||current.current?.readyId!==consumed)return;
     URL.revokeObjectURL(current.current.preview);
@@ -130,7 +136,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     try{
       const sound=await recorder.finish();
       if(alive.current&&version===generation.current)entry=preview("voice",sound);
-    }catch{if(alive.current&&version===generation.current)setError("unsupported");}
+    }catch{if(alive.current&&version===generation.current)setError("recordingFailed");}
     finally{
       if(capture.current===recorder){capture.current=undefined;finishing.current=false;}
       if(alive.current&&version===generation.current){setMic("idle");onBusy(false);}
@@ -150,10 +156,13 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         captureStarts.current=Date.now();setMic("recording");
       }
     }catch(problem){
+      // Some browser/OS combinations fail opening AudioContext before getUserMedia
+      // reports a DOMException. Honor a real denied microphone permission as well.
+      let denied=problem instanceof Error&&["NotAllowedError","PermissionDeniedError","SecurityError"].includes(problem.name);
+      if(!denied&&navigator.permissions)try{denied=(await navigator.permissions.query({name:"microphone" as PermissionName})).state==="denied";}catch{/* unsupported permission query */}
       if(alive.current&&version===generation.current){
         capture.current=undefined;setMic("idle");onBusy(false);
-        const denied=problem instanceof DOMException&&["NotAllowedError","SecurityError"].includes(problem.name);
-        setError(denied?"permission":"unsupported");
+        setError(denied?"permission":"recordingFailed");
       }
     }
   }
@@ -167,7 +176,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
       setElapsed(recorder.elapsedSeconds());setWave(recorder.waveform());
       if(file){const src=URL.createObjectURL(file);pausedUrl.current=src;setPausedPreview({file,src});}
       setMic("paused");
-    }catch{if(alive.current&&version===generation.current&&capture.current===recorder&&!finishing.current){setError("unsupported");cancelRecording();}}
+    }catch{if(alive.current&&version===generation.current&&capture.current===recorder&&!finishing.current){setError("recordingFailed");cancelRecording();}}
   }
   function resumeRecording(){if(mic!=="paused"||!capture.current)return;clearPausedPreview();capture.current.resume();setMic("recording");}
   function cancelRecording(){
@@ -182,8 +191,10 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     });
   }
   function discard(){
-    generation.current++;upload.current?.abort();upload.current=undefined;
     const entry=current.current;
+    // Once finalized, the same message command may already be in flight.
+    if(entry?.readyId)return;
+    generation.current++;upload.current?.abort();upload.current=undefined;
     if(entry){
       URL.revokeObjectURL(entry.preview);
       if(entry.uploadId)void requestApi(`${root}/${entry.uploadId}`,mediaUploadState,{
@@ -300,10 +311,8 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         <div className="chat-voice-wave" dir="ltr" aria-hidden="true">{wave.map((peak,i)=><span key={i} style={{height:Math.max(3,peak*36)+"px"}}/>)}</div>
       </div>}
       <div className="comms-recording-actions">
-      <button className="comms-icon-button comms-recording-discard" type="button" aria-label={labels.cancel} onClick={cancelRecording}><Icon name="trash"/></button>
-      <button className="comms-icon-button" type="button" aria-label={mic==="paused"?(locale==="ar"?"استئناف":"Fortsetzen"):(locale==="ar"?"إيقاف مؤقت":"Pause")} disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>{if(mic==="recording")void pauseRecording();else if(mic==="paused")resumeRecording();}}><Icon name={mic==="paused"?"mic":"pause"}/></button>
-      <button className="comms-icon-button" type="button" aria-label={labels.stop}
-        disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>void stopRecording()}><Icon name="check"/></button>
+      <button className="comms-icon-button comms-recording-discard" type="button" aria-label={labels.cancel} disabled={mic==="finishing"} onClick={cancelRecording}><Icon name="trash"/></button>
+      <button className="comms-icon-button" type="button" aria-label={mic==="paused"?(locale==="ar"?"استئناف":"Fortsetzen"):(locale==="ar"?"إيقاف مؤقت":"Pause")} disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>{if(mic==="recording")void pauseRecording();else if(mic==="paused")resumeRecording();}}><Icon name={mic==="paused"?"play":"pause"}/></button>
       <button className="comms-icon-button comms-send-button" type="button" aria-label={locale==="ar"?"إرسال التسجيل":"Aufnahme senden"} disabled={mic!=="recording"&&mic!=="paused"} onClick={()=>void stopRecording(capture.current,true)}><Icon name="sendUp"/></button>
  
       </div>
@@ -315,11 +324,10 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
         {!draft.readyId&&<button className="plain-button" type="button" disabled={working||locked} onClick={()=>void submit()}>
           {error==="failed"?(draft.sentBytes?labels.retryCheck:labels.retry):locale==="ar"?"إرسال":"Senden"}
         </button>}
-        <button className="plain-button" type="button" disabled={locked} onClick={discard}>{labels.discard}</button>
+        {!draft.readyId&&<button className="plain-button" type="button" disabled={locked} onClick={discard}>{labels.discard}</button>}
       </div>
     </div>}
     {working&&<div role="status">{labels[uploadPhase]}{draft&&<progress aria-label={labels[uploadPhase]} value={uploadPhase==="uploading"?percent:undefined} max={100}/>}</div>}
-    {draft?.readyId&&<p role="status">{labels.ready}</p>}
     {error&&!idle&&<p role="alert">{labels[error]}</p>}
   </div>
     {mic==="idle"&&inputField}
@@ -327,7 +335,7 @@ export function MediaComposer({locale,persona,thread,locked,consumed,onReady,onB
     {showVoiceAction&&!draft&&mic==="idle"&&!working?
       <button className="comms-icon-button comms-send-button" type="button" disabled={!interactive||locked}
         aria-label={locale==="ar"?"تسجيل رسالة صوتية":"Sprachnachricht aufnehmen"} onClick={()=>void record()}><span className="comms-primary-icon" key="mic"><Icon name="mic"/></span></button>:
-      mic==="idle"?primaryAction:null}
+      mic==="idle"&&(!draft||draft.readyId)?primaryAction:null}
     {error&&idle&&<p className="comms-media-error" role="alert">{labels[error]}{error==="permission"&&` ${labels.textFallback}`}</p>}
   </>;
 }

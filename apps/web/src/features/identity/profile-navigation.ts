@@ -27,3 +27,19 @@ export function takeChildProfileReturn(key:string,scope:string,action:ProfileCre
   pendingChildProfileReturn=null;
   return saved;
 }
+
+// Own-profile credential links use ordinary Next Link navigation. Keep their
+// optional scroll/focus return data only in this document, scoped to the exact
+// authenticated account/session/persona, locale and sanitized caller route.
+type OwnCredentialReturn={scope:string;caller:string;value:ProfileCredentialReturn};
+let pendingOwnCredentialReturn:OwnCredentialReturn|null=null;
+export function rememberOwnCredentialReturn(scope:string,caller:string,value:ProfileCredentialReturn){
+  pendingOwnCredentialReturn={scope,caller,value:{action:value.action,offset:value.offset}};
+}
+export function takeOwnCredentialReturn(scope:string,caller:string,action?:ProfileCredentialReturn["action"]):ProfileCredentialReturn|null{
+  const saved=pendingOwnCredentialReturn;
+  if(!saved)return null;
+  pendingOwnCredentialReturn=null;
+  if(saved.scope!==scope||saved.caller!==caller||action&&saved.value.action!==action)return null;
+  return saved.value;
+}

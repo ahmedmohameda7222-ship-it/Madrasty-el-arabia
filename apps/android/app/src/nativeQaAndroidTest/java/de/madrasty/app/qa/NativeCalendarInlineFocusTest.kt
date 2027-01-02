@@ -172,9 +172,8 @@ class NativeCalendarInlineFocusTest {
                     canCaptureFailure=true
                     compose.onNodeWithText(label(R.string.school_calendar),substring=false).assertExists()
                     resolve(clickable(label(R.string.back))).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-                    val period="${formatSchoolDate(baseline.getString("startsOn"),language)} – ${formatSchoolDate(baseline.getString("endsExclusive"),language)}"
                     phase="$lang-expand-authoritative-year"
-                    click(clickable(period),scroll=true)
+                    click(clickable(label(R.string.school_edit_year)),scroll=true)
                     phase="$lang-visible-inline-weekdays"
                     resolve(hasText(label(R.string.school_weekdays),substring=false)).performScrollTo().assertIsDisplayed()
                     compose.onAllNodes(isDialog()).assertCountEquals(0)

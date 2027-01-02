@@ -1,0 +1,11 @@
+<resources>
+    <string name="admission_student_number_optional">Schülernummer (optional)</string>
+    <string name="admission_student_number_auto">Wenn leer, wird die Schülernummer automatisch vergeben.</string>
+    <string name="admission_student_number_checking">Schülernummer wird geprüft …</string>
+    <string name="admission_student_number_available">Schülernummer verfügbar.</string>
+    <string name="admission_student_number_taken">Diese Schülernummer ist bereits vergeben</string>
+    <string name="admission_student_number_unavailable">Schülernummer konnte nicht geprüft werden.</string>
+    <string name="admission_saved">Die Familie mit ihren Kindern wurde gespeichert.</string>
+    <string name="admission_details">Registrierungsdetails</string>
+    <string name="admission_no_invite_fee">Keine Einladung gesendet und keine Gebühren ausgestellt.</string>
+</resources>

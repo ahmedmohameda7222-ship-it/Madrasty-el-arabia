@@ -1,6 +1,6 @@
 import "server-only";
 import type { z } from "zod";
-import { normalizedImportSchema, importPreviewRowSchema, importStudentMetadata, importStudentMetadataMap, type importColumns, type NormalizedFamilyImport,
+import { normalizedImportSchema, importPreviewRowSchema, importStudentMetadata, importStudentMetadataMap, officialStudentNumberKey,reservedOfficialStudentNumber,type importColumns, type NormalizedFamilyImport,
   type ImportReason, type importDecision } from "@madrasty/contracts";
 import { hashCommand } from "@/server/db/commands";
 import type { Transaction } from "@/server/db/scoped";
@@ -107,12 +107,13 @@ export async function reviewRows(tx: Transaction, rows: ReviewRow[]) {
   const inconsistent = new Set<string>();
   const families=new Map<string,string>();
   const officialOwners=new Map<string,string>();
+  const duplicateNumbers=new Set<string>();
   for (const item of rows) {
     if (!item.fields || item.decision === "skip") continue;
     const fields = item.fields;
     if(fields.familyKey&&fields.familyName){if(families.has(fields.familyKey)&&families.get(fields.familyKey)!==fields.familyName)inconsistent.add("family:"+fields.familyKey);families.set(fields.familyKey,fields.familyName);}
     const metadata=importStudentMetadata(fields);
-    if(metadata.officialNumber){const previous=officialOwners.get(metadata.officialNumber);if(previous&&previous!==fields.childKey){inconsistent.add("child:"+previous);inconsistent.add("child:"+fields.childKey);}officialOwners.set(metadata.officialNumber,fields.childKey);}
+    if(metadata.officialNumber){const key=officialStudentNumberKey(metadata.officialNumber),previous=officialOwners.get(key);if(previous&&previous!==fields.childKey){duplicateNumbers.add(previous);duplicateNumbers.add(fields.childKey);}officialOwners.set(key,fields.childKey);}
     const child = hashCommand([fields.childName, fields.studentNumber,metadata]);
     const guardian = hashCommand([fields.guardianName, fields.email, fields.communicationLocale]);
     if (children.has(fields.childKey) && children.get(fields.childKey) !== child) inconsistent.add("child:" + fields.childKey);
@@ -135,6 +136,7 @@ export async function reviewRows(tx: Transaction, rows: ReviewRow[]) {
     result.push(current);
     if (item.decision === "skip") { preview.disposition = "skipped"; continue; }
     if (!fields || item.issue) { preview.disposition = "conflict"; continue; }
+    if(duplicateNumbers.has(fields.childKey)){preview.disposition="conflict";preview.reason="student_number_taken";preview.column="studentOfficialNumber";continue;}
     if ((fields.familyKey&&inconsistent.has("family:"+fields.familyKey)) || inconsistent.has("child:" + fields.childKey) || inconsistent.has("guardian:" + fields.guardianKey)) {
       preview.disposition = "conflict"; preview.reason = "conflicting_rows"; continue;
     }
@@ -159,8 +161,8 @@ export async function reviewRows(tx: Transaction, rows: ReviewRow[]) {
     }
     const metadata=importStudentMetadata(fields);
     if(metadata.officialNumber){
-      const [collision]=await tx<{studentId:string}[]>`select student_id as "studentId" from app.student_metadata where official_number=${metadata.officialNumber}`;
-      if(collision&&collision.studentId!==student?.id){preview.disposition="conflict";preview.reason="identity_fields_differ";preview.column="studentOfficialNumber";continue;}
+      const [collision]=await tx<{studentId:string;officialNumber:string}[]>`select student_id as "studentId",official_number as "officialNumber" from app.student_metadata where official_number is not null and app.student_official_number_key(official_number)=app.student_official_number_key(${metadata.officialNumber})`;
+      if((collision&&collision.studentId!==student?.id)||(reservedOfficialStudentNumber(metadata.officialNumber)&&(!collision||collision.studentId!==student?.id||collision.officialNumber!==metadata.officialNumber))){preview.disposition="conflict";preview.reason="student_number_taken";preview.column="studentOfficialNumber";continue;}
     }
     if(student&&Object.keys(metadata).length){
       const [saved]=await tx`select official_number as "officialNumber",given_name as "givenName",family_name as "familyName",nationality,gender,home_language as "homeLanguage",authorized_pickup_note as "authorizedPickupNote",raw_father_name as "rawFatherName",raw_mother_name as "rawMotherName",raw_address as "rawAddress",raw_contact_emails as "rawContactEmails",raw_contact_phones as "rawContactPhones" from app.student_metadata where student_id=${student.id}`;

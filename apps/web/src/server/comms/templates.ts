@@ -2,12 +2,12 @@ import "server-only";
 import {broadcastCopy,type Locale,type NotificationTemplate} from "@madrasty/contracts";
 import {ApiError} from "@/server/http";
 import type {MailEnvelope} from "./providers/email";
+import {renderInvitationMail} from "./invitation-email";
 export {genericPushEnvelope} from "./providers/push-attempt";
 
 const copy={
   ar:{
     school:"مدرستي العربية",generic:"في تحديث جديد في حسابك. سجّل الدخول للاطّلاع على التفاصيل.",open:"افتح الإشعار",
-    inviteTitle:"دعوة لتفعيل حساب مدرستي العربية",inviteBody:"مدرستي العربية أرسلت لك دعوة. استخدم الرابط الخاص لتفعيل حسابك أو ربط الدعوة بحسابك الحالي.",
     broadcast:"إعلان من المدرسة",human_message:"عندك رسالة غير مقروءة",attendance_unexcused:"إشعار حضور مدرسي",
     attendance_corrected:"تحديث سجل الحضور",exam_scheduled:"تحديث موعد امتحان",result_published:"نُشرت نتيجة جديدة",
     result_corrected:"تحديث نتيجة",invoice_issued:"فاتورة مدرسية جديدة",invoice_reminder:"تذكير بفاتورة مدرسية",
@@ -15,18 +15,16 @@ const copy={
   },
   de:{
     school:"Madrasty El Arabia",generic:"In deinem Konto gibt es eine neue Mitteilung. Melde dich an, um die Details zu lesen.",open:"Mitteilung öffnen",
-    inviteTitle:"Einladung zu Madrasty El Arabia",inviteBody:"Die Schule hat dich eingeladen. Über den persönlichen Link kannst du dein Konto aktivieren oder die Einladung mit deinem bestehenden Konto verbinden.",
     broadcast:"Mitteilung der Schule",human_message:"Du hast eine ungelesene Nachricht",attendance_unexcused:"Hinweis zur Anwesenheit",
     attendance_corrected:"Anwesenheit aktualisiert",exam_scheduled:"Prüfungstermin aktualisiert",result_published:"Neues Ergebnis veröffentlicht",
     result_corrected:"Ergebnis aktualisiert",invoice_issued:"Neue Schulrechnung",invoice_reminder:"Erinnerung an eine Schulrechnung",
     payment_recorded:"Zahlung erfasst",payment_reversed:"Zahlung aktualisiert",school_update:"Mitteilung der Schule",
   },
 } as const;
-type MailTemplate=keyof Omit<typeof copy["ar"],"school"|"generic"|"open"|"inviteTitle"|"inviteBody">;
+type MailTemplate=keyof Omit<typeof copy["ar"],"school"|"generic"|"open">;
 
 export function invitationEnvelope(to:string,locale:Locale,link:string):MailEnvelope{
-  const text=copy[locale];
-  return {to,subject:text.inviteTitle,text:`${text.inviteBody}\n\n${link}\n\n${text.school}`};
+  return {to,credentialMail:true,...renderInvitationMail(locale,link)};
 }
 
 export function schoolMailEnvelope(to:string,locale:Locale,notice:string|null,template:NotificationTemplate,contents:unknown):MailEnvelope{

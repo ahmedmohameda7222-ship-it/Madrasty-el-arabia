@@ -115,12 +115,13 @@ test("UI-T12-13 actual Admin FinanceOverview renders authorized cash and bank ba
         await expect(detail).toHaveCount(0);
         // Inspect the genuinely pending overview region, not unrelated cashbook
         // or ReportBody values that may resolve via their independent GETs.
-        const overviewRegion=page.getByRole("heading",{name:labels.title,exact:true}).locator("..").locator(":scope > div").first();
-        await expect(overviewRegion.locator(":scope > .skeleton-finance")).toBeVisible();
-        await expect(overviewRegion.locator(':scope > [data-async-state="loading"]')).toHaveCount(1);
+        const overviewRegion=page.locator("[data-admin-finance-overview]");
+        await expect(overviewRegion.locator(".skeleton-card").first()).toBeVisible();
+        await expect(overviewRegion.locator('[data-async-state="loading"]')).toHaveCount(1);
         release();
         expect((await first).status()).toBe(200);
         expect(reads[0]).toBe(current);
+        await page.getByRole("button",{name:locale==="ar"?"خيارات إضافية":"Weitere Optionen",exact:true}).click();
         const summary=detail.locator(":scope > summary");
         await expect(summary).toBeVisible();
         await summary.click();

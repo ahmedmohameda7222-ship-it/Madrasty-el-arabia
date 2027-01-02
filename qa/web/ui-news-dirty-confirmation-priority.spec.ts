@@ -9,8 +9,8 @@ import {localOrigin,performanceProduction} from "../support/target";
 
 const adapter=process.env.QA_V3_NEWS_DIRTY_CONFIRMATION_ADAPTER??"android";
 const labels={
- de:{manage:"Veröffentlichen & verwalten",create:"Neue Neuigkeit",newAction:"Neuer Beitrag",title:"Titel",body:"Text",audience:"Zielgruppe",back:"Zurück",prompt:"Nicht gespeicherte Änderungen verwerfen?",keep:"Weiter bearbeiten",discard:"Änderungen verwerfen"},
- ar:{manage:"نشر وإدارة",create:"خبر جديد",newAction:"منشور جديد",title:"العنوان",body:"النص",audience:"الجمهور",back:"عودة",prompt:"تجاهل التغييرات غير المحفوظة؟",keep:"متابعة التعديل",discard:"تجاهل التغييرات"},
+ de:{manage:"Veröffentlichen & verwalten",create:"Nachricht",newAction:"Nachricht",title:"Titel",body:"Text",audience:"Zielgruppe",back:"Zurück",prompt:"Nicht gespeicherte Änderungen verwerfen?",keep:"Weiter bearbeiten",discard:"Änderungen verwerfen"},
+ ar:{manage:"نشر وإدارة",create:"خبر جديد",newAction:"خبر جديد",title:"العنوان",body:"النص",audience:"الجمهور",back:"عودة",prompt:"تجاهل التغييرات غير المحفوظة؟",keep:"متابعة التعديل",discard:"تجاهل التغييرات"},
 } as const;
 
 test("UI-T07-07 actual News unsaved-exit confirmation has safe focus and distinct localized actions",async({browser,browserName})=>{
@@ -49,7 +49,6 @@ test("UI-T07-07 actual News unsaved-exit confirmation has safe focus and distinc
     await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
     await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
     await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
-    await activate(page.getByLabel(t.manage,{exact:true}));
     await activate(page.getByRole("link",{name:t.create,exact:true}));
     await expect(page).toHaveURL(url=>url.pathname==="/"+locale+"/school/more/news"&&url.searchParams.get("create")==="1"&&url.searchParams.get("from")==="updates");
     const before=page.url();
@@ -96,8 +95,8 @@ test("UI-T07-07 actual News unsaved-exit confirmation has safe focus and distinc
     expect(await draftCount()).toBe(0);expect(writes).toBe(0);
     await open();await activate(danger);
     await expect(dialog).toHaveCount(0);await expect(input).toHaveCount(0);
-    await expect(page).toHaveURL(url=>url.pathname==="/"+locale+"/school/more/news"&&url.searchParams.get("from")==="updates"&&url.searchParams.get("view")==="managed"&&!url.searchParams.has("create")&&!url.searchParams.has("add"));
-    await expect(main.getByRole("button",{name:t.newAction,exact:true})).toBeVisible();
+    await expect(page).toHaveURL(url=>url.pathname==="/"+locale+"/school/more/updates"&&!url.searchParams.has("create"));
+    await expect(page.getByRole("link",{name:t.newAction,exact:true})).toBeVisible();
     expect(await draftCount()).toBe(0);expect(writes).toBe(0);
     observations.push({...dims,locale,safeDefault:true,explicitDiscard:true,writeAttempts:writes});
    }finally{await context.close();}

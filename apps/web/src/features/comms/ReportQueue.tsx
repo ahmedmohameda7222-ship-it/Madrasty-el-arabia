@@ -1,5 +1,6 @@
 "use client";
 
+import {useRouter} from "next/navigation";
 import {Icon} from "@/ui/Icon";
 import {dictionary} from "@/i18n";
 import { ActiveTask } from "@/ui/ScreenMode";
@@ -81,11 +82,12 @@ function ReportRefreshSlot({locale,reading,confirmedAt}:{locale:Locale;reading:b
   </div>;
 }
 
-export function ReportQueue({locale}:{locale:Locale}){
+export function ReportQueue({locale,exactReport}:{locale:Locale;exactReport?:string}){
   const text=reportCopy[locale],{persona}=useAccountScope();
+  const router=useRouter();
   const browse=useReportBrowse();
-  const [initialBrowse]=useState(()=>browse?.peek());
-  const [rows,setRows]=useState<MessageReport[]>(),[selected,setSelected]=useState<string|undefined>(initialBrowse?.selected);
+  const [initialBrowse]=useState(()=>exactReport?undefined:browse?.peek());
+  const [rows,setRows]=useState<MessageReport[]>(),[selected,setSelected]=useState<string|undefined>(exactReport??initialBrowse?.selected);
   const [report,setReport]=useState<MessageReport>(),[cursor,setCursor]=useState<string>(),[readReload,setReadReload]=useState(0);
   const [reading,setReading]=useState(true),[readError,setReadError]=useState("");
   const [confirmedAt,setConfirmedAt]=useState<string>(),[detailConfirmedAt,setDetailConfirmedAt]=useState<string>();
@@ -141,6 +143,7 @@ export function ReportQueue({locale}:{locale:Locale}){
         if(selected){
           const {data}=await requestApi(`/message-reports/${selected}`,messageReportEntry,{signal:abort.signal,headers:{"X-School-Persona":persona}});
           if(abort.signal.aborted)return;
+          if(data.id!==selected)throw new Error("Report target mismatch");
           setReport(data);setDetailConfirmedAt(new Date().toISOString());
         }else{
           const target=loadedCount.current;
@@ -245,6 +248,7 @@ export function ReportQueue({locale}:{locale:Locale}){
         method:"PATCH",headers:{...webHeaders(persona),"Idempotency-Key":key},
         body:JSON.stringify({state,revision:report.revision,action:redact?"redact":undefined}),
       });
+      if(result.data.id!==report.id||result.data.revision!==report.revision+1||result.data.state!==state||result.data.action!==(state==="in_review"?null:redact?"redact":"none"))throw new Error("Report receipt mismatch");
       receiptFocus.current=true;setReport(result.data);setRows(current=>current?.map(entry=>entry.id===result.data.id?result.data:entry));
       setDetailConfirmedAt(new Date().toISOString());setCommand(undefined);setRedaction(undefined);
     }catch(problem){
@@ -263,7 +267,7 @@ export function ReportQueue({locale}:{locale:Locale}){
     lastReportFocus.current=target instanceof HTMLElement&&target.id.startsWith("report-")?target.id:null;
   }}>
     {selected?<div className="comms-report-header">
-      <button type="button" className="plain-button" id="report-detail-back" disabled={busy} onClick={()=>{resumeAnchor.current=undefined;setSelected(undefined);setReport(undefined);setDetailConfirmedAt(undefined);setRedaction(undefined);setError("");setReadError("");setReading(true);}}><Icon name="back"/>{text.back}</button>
+      <button type="button" className="plain-button" id="report-detail-back" disabled={busy} onClick={()=>{if(exactReport){router.replace(`/${locale}/school/more/notifications`);return;}resumeAnchor.current=undefined;setSelected(undefined);setReport(undefined);setDetailConfirmedAt(undefined);setRedaction(undefined);setError("");setReadError("");setReading(true);}}><Icon name="back"/>{exactReport?(locale==="ar"?"العودة إلى الإشعارات":"Zurück zu den Benachrichtigungen"):text.back}</button>
       <h1 id="report-detail-heading" tabIndex={-1}>{text.title}</h1>
     </div>:<h1 id="report-queue-heading" tabIndex={-1}>{text.title}</h1>}
     {error&&!confirmOpen&&<p role="alert">{error}</p>}

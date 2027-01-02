@@ -110,7 +110,7 @@ export function PaymentRecoveryNotice({locale,owner,invoice,listHref,onPending}:
     finally{flight.current=false;onPending(false);if(active.current)setBusy(false);}
   }
   if(phase.kind==="loading")return <p role="status">{ar?"جارٍ التحقق من محاولة السداد السابقة…":"Vorheriger Zahlungsvorgang wird geprüft…"}</p>;
-  if(phase.kind==="unavailable")return <div className="notice auth-form"><p role="alert">{ar?"لا يمكن تأمين مرجع التحقق على هذا الجهاز. راجع سجل المدفوعات قبل تسجيل أي دفعة.":"Der sichere Prüfverweis ist auf diesem Gerät nicht verfügbar. Prüfe zuerst den Zahlungsverlauf."}</p><Link className="plain-button" href={root+"/receipts"}>{ar?"سجل المدفوعات":"Zahlungsverlauf"}</Link></div>;
+  if(phase.kind==="unavailable")return <div className="notice auth-form"><p role="alert">{ar?"لا يمكن تأمين مرجع التحقق على هذا الجهاز. راجع سجل المدفوعات قبل تسجيل أي دفعة.":"Der sichere Prüfverweis ist auf diesem Gerät nicht verfügbar. Prüfe zuerst den Zahlungsverlauf."}</p><Link className="plain-button" href={root+"/receipts?view=cashbook"}>{ar?"الخزنة والبنك":"Kasse & Bank"}</Link></div>;
   if(result)return <div className="notice auth-form" role="status">
     <h2>{ar?"تم التحقق من السداد السابق":"Vorherige Zahlung bestätigt"}</h2>
     <p><bdi>{result.posting.receiptNumber}</bdi> · <bdi>{financeAmount(result.amount,result.currency,locale)}</bdi></p>
@@ -123,6 +123,6 @@ export function PaymentRecoveryNotice({locale,owner,invoice,listHref,onPending}:
     <p>{ar?"توجد محاولة سداد لم تُحسم على هذا الجهاز. التحقق لا يسجل دفعة جديدة.":"Auf diesem Gerät ist ein Zahlungsvorgang noch nicht geklärt. Die Prüfung erfasst keine weitere Zahlung."}</p>
     {error&&<p role="alert">{error}</p>}
     <NativeButton variant="primary" busy={busy} busyLabel={ar?"جارٍ التحقق…":"Wird geprüft…"} onClick={()=>void checkReceipt()}>{ar?"تحقق من الإيصال":"Beleg prüfen"}</NativeButton>
-    <Link className="plain-button" href={root+"/receipts"}>{ar?"سجل المدفوعات":"Zahlungsverlauf"}</Link>
+    <Link className="plain-button" href={root+"/receipts?view=cashbook"}>{ar?"الخزنة والبنك":"Kasse & Bank"}</Link>
   </div>;
 }

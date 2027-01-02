@@ -1,0 +1,10 @@
+.workspace {max-inline-size: 760px; margin-inline:auto;}
+.group {display:grid; grid-template-columns:minmax(0,1fr); gap:0; border:1px solid var(--rule); border-radius:16px; background:var(--card); overflow:hidden; min-inline-size:0;}
+.groupTitle {font-size:1rem; line-height:1.5; color:var(--muted); font-weight:650; padding:11px 16px 3px; margin:0; overflow-wrap:anywhere;}
+.entry {padding:8px 16px 10px; min-inline-size:0; display:grid; gap:4px;}
+.entry + .entry {border-block-start:1px solid var(--rule);}
+.identity {display:flex; align-items:center; justify-content:space-between; min-inline-size:0; gap:8px;}
+.name {font-size:1.0625rem; font-weight:650; line-height:1.45; color:var(--ink); margin:0; overflow-wrap:anywhere;}
+.options summary {cursor:pointer; color:var(--primary); font-weight:600; padding-block:8px; min-block-size:44px; list-style-position:inside; overflow-wrap:anywhere;}
+.options summary:focus-visible {outline:2px solid var(--focus); outline-offset:-2px; border-radius:6px;}
+.formHeading {margin-block-end:12px;}

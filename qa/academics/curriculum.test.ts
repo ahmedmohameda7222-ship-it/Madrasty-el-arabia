@@ -32,6 +32,16 @@ test("draft curriculum stays private until publication and only an entitled fami
     assert.equal(curriculumLesson.parse(parent.payload.data).titleDe, titleDe);
     assert.equal(parent.payload.data.canEdit, false);
     assert.equal(curriculumLesson.parse(parent.payload.data).plannedLocation,null,"no occurrence must not invent a room");
+    const chronological=`/academics/lessons?childId=${ids.ahmed}&offeringId=${offering.offeringId}&history=chronological&limit=100`;
+    const history=curriculumLesson.array().parse((await fixtureApi(school,chronological,{token:family,persona:"guardian"})).payload.data);
+    const upcoming=history.find(item=>item.id===lesson.id);
+    assert.equal(upcoming?.guardianHistoryState,"upcoming");
+    assert.equal(upcoming?.guardianHistoryDate,curriculumFixtureDay);
+    assert.equal(upcoming?.titleDe,titleDe);
+    await fixtureApi(school,chronological.replace(ids.ahmed,ids.other),{token:family,persona:"guardian",status:404});
+    await fixtureApi(school,chronological.replace(offering.offeringId,randomUUID()),{token:family,persona:"guardian",status:404});
+    await fixtureApi(school,`/academics/lessons?offeringId=${offering.offeringId}&history=chronological`,{token:teacher,persona:"teacher",status:403});
+
     const read=async()=>curriculumLesson.parse((await fixtureApi(school,`${path}?childId=${ids.ahmed}`,{token:family})).payload.data);
     const date=new Date(curriculumFixtureDay+"T12:00:00Z");
     const weekday=date.getUTCDay()||7;

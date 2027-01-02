@@ -1,4 +1,5 @@
 "use client";
+import styles from "./TeacherContact.module.css";
 
 import { AsyncRegion, AsyncSurface } from "@/ui/AsyncSurface";
 import {gestureAxis,inboxReveal,recentGestureSamples,releaseHorizontal,type GestureSample} from "../../ui/NativeMotion";
@@ -39,10 +40,13 @@ function title(locale:Locale,item:ThreadSummary){
 
 export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:string;compose?:ReactNode}){
   const text=copy[locale],actor=useAccountScope();
+  const teacher=actor.persona==="teacher";
+  const administrator=actor.persona==="admin",parent=actor.persona==="guardian",compact=teacher||administrator||parent;
   const [openActions,setOpenActions]=useState<string>();
   const {archivedThreads}=useContext(ChatThreadCountsContext);
   const routeParams=useSearchParams();
-  const {filter,search:term,archived}=readInboxContext(routeParams,inboxFilters);
+  const {filter,search:term,archived:legacyArchived}=readInboxContext(routeParams,inboxFilters);
+  const archived=!parent&&legacyArchived;
   const {selected,mode}=readInboxKind(filter,actor.persona==="admin");
   const [version,setVersion]=useState(0);
   const [detailVersion,setDetailVersion]=useState(0);
@@ -92,7 +96,7 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
     return ()=>window.clearTimeout(timer);
   },[search,term,thread,wide]);
   const active=!thread||wide;
-  const listPath=active?buildInboxPath(selected,archived,mode,term):null;
+  const listPath=active?buildInboxPath(selected,archived,mode,term,parent):null;
   const listScope=useRef(listPath);
   const list=useAcademicPage(listPath,options,version,true,true);
   const canShowRefresh=!!list.visible?.items&&list.refreshing&&!pulling;
@@ -186,16 +190,16 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
   const visibleFilter=selected;
   const filtered=!!term||visibleFilter==="unread"||mode!=="all";
   const confirmedEmpty=!thread&&!archived&&!filtered&&currentRows&&list.visible?.items?.length===0&&!list.visible.cursor;
-  // The admin create menu also owns Broadcast authoring. Other actors have
-  // only the directory shortcut, which the empty-state button already supplies.
-  const toolbar=<InboxActions locale={locale} compose={confirmedEmpty&&actor.persona!=="admin"?undefined:compose} archived={archived} selected={visibleFilter}
-    canRefresh={settledInbox} choose={filter=>patch({filter,archived:false,search})} refresh={()=>refreshInbox()}/>;
+  // Staff has one direct contact action; the parent empty-state action remains.
+  const toolbar=<InboxActions locale={locale} compose={confirmedEmpty&&!compact?undefined:compose} archived={archived} selected={visibleFilter}
+    teacher={teacher} administrator={administrator} archivedThreads={archivedThreads} toggleArchive={()=>patch({archived:!archived,filter:"all",search},administrator?"all":undefined)}
+    canRefresh={settledInbox} choose={filter=>patch({filter,archived:false,search},administrator?"all":undefined)} refresh={()=>refreshInbox()}/>;
   const backControl=<Link className="comms-icon-button" href={backHref} aria-label={text.back}><Icon name="back"/></Link>;
   const screen=thread?<>
     {!detail.value?.data&&backControl}
     <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail} showRefresh>{(value)=><section className="auth-card auth-form comms-thread-screen">
       <Conversation key={value.id} locale={locale} thread={value} readable={readable} changed={reload} back={backControl} toolbar={<>
-        <NativeAvatar name={title(locale,value)} locale={locale} size={48}/>
+        {!compact&&<NativeAvatar name={title(locale,value)} locale={locale} size={48}/>}
         <ContactProfile key={value.id} locale={locale} name={title(locale,value)} contact={value.contact} threadId={value.id}
           staff={actor.persona==="admin"} enabled={readable}/>
       </>} context={<>
@@ -204,19 +208,17 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
     </section>}</TimetableRead></AsyncRegion>
   </>:null;
   const initialOffline=!!list.visible?.error&&!(list.visible.error instanceof ApiResponseError)&&typeof navigator!=="undefined"&&!navigator.onLine;
-  const inbox=<section className="auth-card auth-form inbox-panel">
+  const inbox=<section className={`auth-card auth-form inbox-panel${compact?" "+styles.teacherInbox:""}`} data-teacher-contact={teacher||undefined} data-admin-contact={administrator||undefined}>
     <div className="comms-inbox-searchbar"><form className="auth-form inbox-search" role="search" onSubmit={(event)=>{event.preventDefault();patch({search});}}>
       <NativeSearchField locale={locale} label={text.search} placeholder={locale==="ar"?"ابحث عن محادثة":"Chats suchen"}
         disabled={!interactive} value={search} maxLength={120} onValueChange={setSearch}
         clear={()=>{setSearch("");patch({search:""});}}/>
     </form></div>
-    {actor.persona==="admin"&&<div className="comms-segments" role="group" aria-label={locale==="ar"?"نوع المحادثة":"Unterhaltungstyp"}>
-      {(["all","office","direct"] as const).map(key=><button type="button" className="plain-button" key={key} aria-pressed={mode===key} onClick={()=>patch({search},key)}>{key==="all"?text.all:key==="office"?(locale==="ar"?"المدرسة":"Schule"):text.direct}</button>)}
-    </div>}
-    <div className="inbox-filter-strip" role="group" aria-label={text.archived}>
+    {!compact&&<div className="inbox-filter-strip" role="group" aria-label={text.archived}>
       <button className="plain-button" type="button" aria-label={text.archived} aria-pressed={archived} onClick={()=>patch({archived:!archived,filter:"all",search})}>{text.archived}{archivedThreads!==undefined&&<span className="notice-count" data-archive-count={archivedThreads}>{new Intl.NumberFormat(locale).format(archivedThreads)}</span>}</button>
 
-    </div>
+    </div>}
+    {compact&&archived&&<p className={styles.archiveCaption} role="status">{text.archived}</p>}
     <div className="screen-reader-only">
       {canShowRefresh&&<AsyncSurface locale={locale} state={{kind:"refreshing",content:null,lastConfirmed:list.visible?.confirmedAt}}/>}
       {list.notice!==undefined&&list.visible?.confirmedAt&&<ConfirmedAt locale={locale} value={list.visible.confirmedAt}/>}
@@ -234,7 +236,7 @@ export function ThreadInbox({locale,thread,compose}:{locale:Locale;thread?:strin
     )}</AcademicPageItems>}
     {filtered&&settledInbox&&list.visible?.items?.length===0&&list.notice===undefined&&
       <NativeButton onClick={()=>{setSearch("");patch({search:"",filter:"all"},"all");}}>{dictionary(locale).clearFilter}</NativeButton>}
-    {confirmedEmpty&&
+    {confirmedEmpty&&!compact&&
       <Link data-inbox-start-conversation className="primary-button native-button" href={`/${locale}/directory`}>
         <span>{locale==="ar"?"ابدأ محادثة":"Unterhaltung beginnen"}</span>
       </Link>}
@@ -261,10 +263,10 @@ function readInboxKind(filter:string,isAdministrator:boolean):{mode:InboxKind;se
 function encodeInboxFilter(selected:string,mode:InboxKind){
   return mode==="all"?selected==="unread"?"unread":"all":selected==="unread"?`${mode}-unread`:mode;
 }
-function buildInboxPath(filter:string,archived:boolean,kind:InboxKind,term:string):`/${string}` {
+function buildInboxPath(filter:string,archived:boolean,kind:InboxKind,term:string,parent=false):`/${string}` {
   const query=new URLSearchParams({limit:"30",includeEmpty:"false"});
   if(filter==="unread")query.set("unread","true");
-  query.set("archived",String(archived));
+  if(parent)query.set("includeArchived","true");else query.set("archived",String(archived));
   if(kind!=="all")query.set("kind",kind);
   if(term.trim())query.set("q",term.trim().slice(0,120));
   return `/threads?${query}`;
@@ -276,8 +278,8 @@ function uniqueInboxRows<T extends {id:string}>(items:readonly T[]):T[]{
 function focusInboxRow(id?:string){
   (id&&document.getElementById(`inbox-thread-${id}`)||document.getElementById("inbox-heading"))?.focus({preventScroll:true});
 }
-function InboxActions({locale,compose,archived,selected,canRefresh,choose,refresh}:{
-  locale:Locale;compose?:ReactNode;archived:boolean;selected:string;canRefresh:boolean;choose:(filter:typeof filters[number])=>void;refresh:()=>void;
+function InboxActions({locale,compose,archived,selected,canRefresh,choose,refresh,teacher=false,administrator=false,archivedThreads,toggleArchive}:{
+  locale:Locale;compose?:ReactNode;archived:boolean;selected:string;canRefresh:boolean;choose:(filter:typeof filters[number])=>void;refresh:()=>void;teacher?:boolean;administrator?:boolean;archivedThreads?:number;toggleArchive:()=>void;
 }){
   const text=copy[locale],ar=locale==="ar";
   const label=ar?"تصفية المحادثات":"Unterhaltungen filtern";
@@ -294,6 +296,7 @@ function InboxActions({locale,compose,archived,selected,canRefresh,choose,refres
         {filters.map(filter=><NativeButton key={filter} aria-pressed={!archived&&selected===filter} onClick={()=>apply(()=>choose(filter))}>
           {filter==="unread"?(ar?"غير مقروءة":"Ungelesen"):text.all}
         </NativeButton>)}
+        {(teacher||administrator)&&<NativeButton aria-pressed={archived} onClick={()=>apply(toggleArchive)}>{text.archived}{archivedThreads!==undefined&&<span className="notice-count" data-archive-count={archivedThreads}>{new Intl.NumberFormat(locale).format(archivedThreads)}</span>}</NativeButton>}
         <NativeButton disabled={!canRefresh} onClick={()=>apply(refresh)}>{text.refresh}</NativeButton>
       </div>
     </NativeAnchoredMenu>
@@ -305,6 +308,8 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen,allowed,onOpen
   open:boolean;setOpen:(value:boolean)=>void;allowed:boolean;onOpen:(event:MouseEvent<HTMLAnchorElement>)=>void;
 }){
   const text=copy[locale],actor=useAccountScope(),ar=locale==="ar";
+  const teacher=actor.persona==="teacher";
+  const parent=actor.persona==="guardian",compact=teacher||actor.persona==="admin"||parent;
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const inFlight=useRef(false);
   const permitted=useRef(allowed);
@@ -383,7 +388,7 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen,allowed,onOpen
     else closeActions();
   }
   async function change(field:"pinned"|"archived"|"muted",next:boolean){
-    if(inFlight.current||!permitted.current)return;
+    if(inFlight.current||!permitted.current||parent&&field==="archived")return;
     inFlight.current=true;setBusy(true);setError("");
     try{
       const {data:confirmed}=await requestApi(`/threads/${item.id}/state`,threadReaderState,{
@@ -407,13 +412,13 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen,allowed,onOpen
       if(event.detail!==0&&Date.now()-swiped.current<650){event.preventDefault();swiped.current=0;return;}
       if(!event.defaultPrevented&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)onOpen(event);
     }}>
-        <NativeAvatar name={title(locale,item)} locale={locale} size={48}/>
-        <span className="comms-thread-info"><span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong>{item.kind==="office"&&item.contactName&&<small>{locale==="ar"?"محادثة رسمية":"Offizieller Kontakt"}</small>}{item.latestSource==="system"&&<small>{locale==="ar"?"رسالة من النظام":"Systemnachricht"}</small>}<small dir="auto">{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
+        {!compact&&<NativeAvatar name={title(locale,item)} locale={locale} size={48}/>}
+        <span className="comms-thread-info"><span className="comms-thread-copy"><strong><bdi>{title(locale,item)}</bdi></strong>{!compact&&item.kind==="office"&&item.contactName&&<small>{locale==="ar"?"محادثة رسمية":"Offizieller Kontakt"}</small>}{!compact&&item.latestSource==="system"&&<small>{locale==="ar"?"رسالة من النظام":"Systemnachricht"}</small>}<small dir="auto">{compact&&item.latestSource==="system"&&<>{locale==="ar"?"النظام: ":"System: "}</>}{item.latestPreview??(locale==="ar"?"محادثة":"Unterhaltung")}</small></span>
         <span className="comms-thread-meta">
-          {(item.pinned||item.muted||item.archived)&&<span className="comms-thread-indicators">
+          {(item.pinned||item.muted||!parent&&item.archived)&&<span className="comms-thread-indicators">
             {item.pinned&&<span role="img" aria-label={ar?"مثبتة":"Angeheftet"}><Icon name="pin"/></span>}
             {item.muted&&<span role="img" aria-label={ar?"مكتومة":"Stumm"}><Icon name="mute"/></span>}
-            {item.archived&&<span role="img" aria-label={ar?"مؤرشفة لديك":"Für dich archiviert"}><Icon name="archive"/></span>}
+            {!parent&&item.archived&&<span role="img" aria-label={ar?"مؤرشفة لديك":"Für dich archiviert"}><Icon name="archive"/></span>}
           </span>}
           <time dateTime={item.activityAt} aria-label={activityLabel}>{shortActivity}</time>
           {item.unread>0&&<span className="notice-count" role="img" aria-label={`${text.unread}: ${new Intl.NumberFormat(locale).format(item.unread)}`}>{item.unread>99?"99+":new Intl.NumberFormat(locale).format(item.unread)}</span>}
@@ -424,14 +429,14 @@ function ThreadRow({locale,item,current,href,changed,open,setOpen,allowed,onOpen
       <div className="native-menu-actions" aria-busy={busy}>
       <button type="button" className="plain-button" disabled={busy||!allowed} onClick={()=>void change("pinned",!item.pinned)}>{item.pinned?(ar?"إلغاء التثبيت":"Nicht mehr anheften"):(ar?"تثبيت":"Anheften")}</button>
       <button type="button" className="plain-button" disabled={busy||!allowed} onClick={()=>void change("muted",!item.muted)}>{item.muted?(ar?"إلغاء الكتم":"Ton einschalten"):(ar?"كتم":"Stumm")}</button>
-      <button type="button" className="plain-button" disabled={busy||!allowed} onClick={()=>void change("archived",!item.archived)}>{item.archived?(ar?"إرجاع":"Zurückholen"):(ar?"أرشفة":"Archivieren")}</button>
+      {!parent&&<button type="button" className="plain-button" disabled={busy||!allowed} onClick={()=>void change("archived",!item.archived)}>{item.archived?(ar?"إرجاع":"Zurückholen"):(ar?"أرشفة":"Archivieren")}</button>}
       </div>
     </NativeAnchoredMenu>{busy&&<span className="screen-reader-only" role="status">{ar?"جاري الحفظ":"Wird gespeichert"}</span>}{error&&<p role="alert">{error}</p>}
   </li>;
 }
 
 function ContactProfile({locale,name,contact,threadId,staff,enabled}:{locale:Locale;name:string;contact?:ThreadContact|null;threadId:string;staff:boolean;enabled:boolean}){
-  const ar=locale==="ar",trigger=useRef<HTMLButtonElement>(null);
+  const ar=locale==="ar",trigger=useRef<HTMLButtonElement>(null),persona=useAccountScope().persona,compact=persona==="teacher"||persona==="admin"||persona==="guardian";
   const [open,setOpen]=useState(false);
   const label=ar?"بيانات جهة الاتصال":"Kontaktinformationen";
   const personId=useId();
@@ -440,7 +445,7 @@ function ContactProfile({locale,name,contact,threadId,staff,enabled}:{locale:Loc
     <h2 aria-label={name}><button ref={trigger} type="button" className="comms-contact-trigger" disabled={!enabled} aria-label={label} aria-describedby={personId} aria-haspopup="dialog" aria-expanded={open&&enabled} onClick={()=>setOpen(true)}><bdi id={personId}>{name}</bdi><span>{contact?(ar?contact.titleAr:contact.titleDe):(ar?"عرض البيانات":"Kontakt ansehen")}</span></button></h2>
     <NativeOverlay open={open&&enabled} trigger={trigger} restoreFallback className="scope-sheet comms-contact-sheet" aria-label={label} onDismiss={()=>setOpen(false)}>
       <div className="sheet-header"><h2>{label}</h2><button type="button" className="plain-button" onClick={()=>setOpen(false)}>{ar?"إغلاق":"Schließen"}</button></div>
-      <div className="comms-contact-identity"><NativeAvatar name={name} locale={locale} size={48}/><strong><bdi>{name}</bdi></strong>{contact&&<small>{ar?contact.titleAr:contact.titleDe}</small>}</div>
+      <div className="comms-contact-identity">{!compact&&<NativeAvatar name={name} locale={locale} size={48}/>}<strong><bdi>{name}</bdi></strong>{contact&&<small>{ar?contact.titleAr:contact.titleDe}</small>}</div>
       {contact?.contexts.length? <section><h3>{ar?"الفصول المرتبطة":"Zugehörige Klassen"}</h3><ul>{contact.contexts.map(context=><li key={context.id}>{ar?context.nameAr:context.nameDe}</li>)}</ul></section>:null}
       {contact?.workEmail&&<p><strong>{ar?"البريد المهني":"Dienstliche E-Mail"}</strong><br/><bdi>{contact.workEmail}</bdi></p>}
       {contact?.workPhone&&<p><strong>{ar?"هاتف العمل":"Dienstliche Telefonnummer"}</strong><br/><bdi>{contact.workPhone}</bdi></p>}

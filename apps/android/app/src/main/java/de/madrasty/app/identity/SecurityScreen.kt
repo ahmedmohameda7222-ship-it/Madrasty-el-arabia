@@ -119,7 +119,7 @@ fun SecurityScreen(model: IdentityViewModel, action:String?=null, close: () -> U
             PasswordField(current,{current=it},R.string.password_current,!model.pending,modifier=Modifier.focusRequester(currentFocus),error=currentError,imeAction=ImeAction.Next)
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                 PasswordField(next,{next=it},R.string.password_new,!model.pending,modifier=Modifier.focusRequester(nextFocus),error=nextError,imeAction=ImeAction.Next)
-                Text(stringResource(R.string.password_requirements),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                PasswordChecklist(next,repeated)
             }
             PasswordField(repeated,{repeated=it},R.string.password_repeat,!model.pending,error=repeatError,imeAction=ImeAction.Done)
             Text(stringResource(R.string.password_change_notice),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)

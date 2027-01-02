@@ -237,3 +237,27 @@ test("W13 combined real import: short external contract, existing pupil, sibling
   assert.deepEqual(await read(guardPath+"/invitations"),[]);
  }finally{await school.close();}
 });
+
+test("owner-scoped historical import remap retains exact latest review and rejects stale revision before commit", async()=>{
+ const school=schoolFixtures();
+ try{
+  await school.seed();
+  const token=await school.bearer("admin","admin"),auth={token,persona:"admin" as const};
+  const key=crypto.randomUUID();
+  const csv="childKey,childName,guardianKey,guardianName,email,communicationLocale,guardianNameAlternate\n"+
+    [key+"-c","QA Child",key+"-g","QA Original",key+"@madrasty.invalid","de","QA Revised"].join(",");
+  const created=(await fixtureApi(school,"/school/family-imports",{...auth,method:"POST",key,status:201,body:{fileName:"qa-historical-remap.csv",mime:"text/csv",bytesBase64:Buffer.from(csv).toString("base64")}})).payload.data;
+  const path="/school/family-imports/"+created.id;
+  const map={childKey:1,childName:2,guardianKey:3,guardianName:4,email:5,communicationLocale:6};
+  const initial=importPreviewSchema.parse((await fixtureApi(school,path+"/mapping",{...auth,method:"PUT",key:key+".initial",body:{revision:created.revision,columnMap:map}})).payload.data);
+  const revised=importPreviewSchema.parse((await fixtureApi(school,path+"/mapping",{...auth,method:"PUT",key:key+".revised",body:{revision:initial.revision,columnMap:{...map,guardianName:7}}})).payload.data);
+  assert.ok(revised.revision>initial.revision);
+  assert.equal(revised.rows[0].display?.guardianName,"QA Revised");
+  assert.deepEqual(importPreviewSchema.parse((await fixtureApi(school,path+"/preview",auth)).payload.data),revised);
+  await fixtureApi(school,path+"/receipt",{...auth,status:409});
+  await fixtureApi(school,path+"/commit",{...auth,method:"POST",key:key+".stale",status:409,body:{reviewedRevision:initial.revision}});
+  const receipt=importReceiptSchema.parse((await fixtureApi(school,path+"/commit",{...auth,method:"POST",key:key+".commit",body:{reviewedRevision:revised.revision}})).payload.data);
+  assert.equal(receipt.rowsCommitted,1);
+  assert.deepEqual((await fixtureApi(school,path+"/receipt",auth)).payload.data,receipt);
+ }finally{await school.close();}
+});

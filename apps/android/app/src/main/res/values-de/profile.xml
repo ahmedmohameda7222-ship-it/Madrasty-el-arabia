@@ -24,4 +24,12 @@
     <string name="profile_no_teaching">Keine aktuellen Unterrichtszuweisungen.</string>
     <string name="profile_invalid">Bitte prüfen Sie die Eingaben.</string>
     <string name="profile_save_unconfirmed">Speichern konnte nicht bestätigt werden. Ihre Eingaben bleiben erhalten; versuchen Sie es bei bestehender Verbindung erneut.</string>
+    <string name="profile_admin_role">Rolle</string>
+    <string name="profile_admin_normal">Admin</string>
+    <string name="teacher_profile_title">Profil &amp; Einstellungen</string>
+    <string name="teacher_profile_mine">Mein Profil</string>
+    <string name="teacher_profile_settings">Einstellungen</string>
+    <string name="teacher_profile_account">Konto</string>
+    <string name="teacher_profile_class_lead">Klassenleitung</string>
+    <string name="teacher_profile_class_support">Unterstützung</string>
 </resources>

@@ -2,6 +2,7 @@ import "server-only";
 import {
   assessmentPupil,evaluationEntry,evaluationPublication,evaluationPublicationReceipt,lessonReceipt,schoolDateSchema,
   type assessmentRosterQuery,type evaluationChange,type evaluationCorrect,type evaluationCreate,type evaluationListQuery,
+  evaluationPeriodPupil,evaluationPeriodReceipt,type evaluationPeriodRosterQuery,type evaluationPeriodPublish,
 } from "@madrasty/contracts";
 import { z } from "zod";
 import { commitCommand,hashCommand } from "@/server/db/commands";
@@ -129,6 +130,57 @@ export function publishEvaluation(actor:ActorContext,id:string,key:string|null,r
         revision:value.revision,change:value.change,batchId:value.publicationId,publicationId:value.publicationId,
       }});
       return evaluationPublicationReceipt.parse(value);
+    },
+  });
+}
+
+const periodCursor=z.object({offeringId:z.uuid(),periodStart:schoolDateSchema,periodEnd:schoolDateSchema,studentId:z.uuid()});
+export function evaluationPeriodRoster(actor:ActorContext,input:z.infer<typeof evaluationPeriodRosterQuery>){
+  let after:string|null=null;
+  if(input.cursor){
+    try{
+      if(!/^[A-Za-z0-9_-]{1,400}$/.test(input.cursor))throw Error("cursor");
+      const value=periodCursor.parse(JSON.parse(Buffer.from(input.cursor,"base64url").toString("utf8")));
+      if(value.offeringId!==input.offeringId||value.periodStart!==input.periodStart||value.periodEnd!==input.periodEnd)throw Error("scope");
+      after=value.studentId;
+    }catch{throw new ApiError("validation",{cursor:"error.validation"});}
+  }
+  return withActor(actor,async(tx)=>{
+    await staff(tx,actor);
+    const rows=evaluationPeriodPupil.array().parse(await tx`select student_id as "studentId",enrollment_id as "enrollmentId",
+      student_name as "studentName",student_number as "studentNumber",official_number as "officialNumber",
+      evaluation_id as "evaluationId",revision,published_id as "publishedId",can_publish as "canPublish",can_correct as "canCorrect"
+      from app.evaluation_period_roster(${input.offeringId},${input.periodStart}::date,${input.periodEnd}::date,${after}::uuid,${input.limit+1})`);
+    const items=rows.slice(0,input.limit),last=items.at(-1);
+    return {items,nextCursor:rows.length>input.limit&&last?Buffer.from(JSON.stringify({offeringId:input.offeringId,
+      periodStart:input.periodStart,periodEnd:input.periodEnd,studentId:last.studentId})).toString("base64url"):undefined};
+  });
+}
+export function publishPeriodEvaluation(actor:ActorContext,key:string|null,input:z.infer<typeof evaluationPeriodPublish>){
+  return commitCommand(actor,"academics.evaluation.period.publish",key,hashCommand(input),{
+    authorize:async(tx)=>{
+      await staff(tx,actor);
+      await evaluateScope(tx,actor,input.offeringId,input.periodEnd,"academics.grade");
+      await evaluateScope(tx,actor,input.offeringId,input.periodEnd,"academics.publish");
+      const [eligible]=await tx<{allowed:boolean}[]>`select exists(select 1 from app.assessment_pupil_options_with_reference(
+        ${input.offeringId},${input.periodEnd}::date) p where p.student_id=${input.studentId} and p.enrollment_id=${input.enrollmentId}) as allowed`;
+      if(!eligible?.allowed)throw new ApiError("not_found");
+    },
+    mutate:async(tx)=>{
+      const [value]=await tx<(Publication&{evaluationId:string})[]>`select evaluation_id as "evaluationId",publication_id as "publicationId",revision,
+        to_char(published_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "publishedAt",
+        student_id as "studentId",class_id as "classId",school_date::text as date,change_kind as change
+        from app.publish_period_evaluation(${input.offeringId},${input.studentId},${input.enrollmentId},${input.periodStart}::date,${input.periodEnd}::date,
+          ${input.evaluationId}::uuid,${input.revision}::integer,${input.participation}::integer,${input.understanding}::integer,${input.preparation}::integer,
+          ${input.strengths},${input.improvements})`;
+      if(!value)throw new ApiError("stale_revision");
+      await appendAudit(tx,{action:input.evaluationId?"academics.evaluation_updated":"academics.evaluation_created",aggregateId:value.evaluationId});
+      await appendAudit(tx,{action:"academics.evaluation_published",aggregateId:value.evaluationId,metadata:{revision:value.revision}});
+      await appendEvent(tx,{type:"result.published",aggregateId:value.evaluationId,actorId:actor.accountId,payload:{
+        sourceKind:"evaluation",sourceId:value.evaluationId,studentId:value.studentId,classId:value.classId,date:value.date,
+        revision:value.revision,change:value.change,batchId:value.publicationId,publicationId:value.publicationId,
+      }});
+      return evaluationPeriodReceipt.parse(value);
     },
   });
 }

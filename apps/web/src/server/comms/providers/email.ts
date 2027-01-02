@@ -5,7 +5,7 @@ import {ApiError} from "@/server/http";
 import {brevoConfigured,sendBrevoEmail,verifyBrevoEmailEvent} from "./brevo";
 import {providerDelay,type TransportResult} from "./result";
 
-export type MailEnvelope={to:string;subject:string;text:string};
+export type MailEnvelope={to:string;subject:string;text:string;html?:string;credentialMail?:true};
 const sent=z.object({id:z.uuid()});
 const message=z.object({
   type:z.string(),
@@ -35,7 +35,7 @@ export async function sendEmail(jobId:string,envelope:MailEnvelope,key:string):P
     const reply=await fetch("https://api.resend.com/emails",{
       method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(12000),
       headers:{Authorization:`Bearer ${apiKey}`,"Content-Type":"application/json","Idempotency-Key":key},
-      body:JSON.stringify({from,to:[envelope.to],subject:envelope.subject,text:envelope.text,tags:[{name:"delivery_id",value:jobId}]}),
+      body:JSON.stringify({from,to:[envelope.to],subject:envelope.subject,text:envelope.text,...(envelope.html?{html:envelope.html}:{}),tags:[{name:"delivery_id",value:jobId}]}),
     });
     if(reply.ok){
       const response=sent.safeParse(await reply.json());

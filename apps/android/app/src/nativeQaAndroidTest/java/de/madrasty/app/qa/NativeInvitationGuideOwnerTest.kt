@@ -55,7 +55,7 @@ class NativeInvitationGuideOwnerTest {
         compose.onAllNodes(hasTestTag("workspace-account-menu")).assertCountEquals(0)
     }
     private fun openClaim(token:String){
-        openInvite(token);touch(button("Einladung öffnen"));val email=shown(text("E-Mail-Adresse") and hasSetTextAction())
+        openInvite(token);val email=shown(text("E-Mail-Adresse") and hasSetTextAction());compose.onAllNodes(button("Einladung öffnen")).assertCountEquals(0)
         assertTrue(email.fetchSemanticsNode().config[SemanticsProperties.EditableText].text.isEmpty())
         val password=shown(text("Passwort") and hasSetTextAction());assertTrue(password.fetchSemanticsNode().config[SemanticsProperties.EditableText].text.isEmpty())
     }
@@ -81,7 +81,20 @@ class NativeInvitationGuideOwnerTest {
         val success="Die Einladung wurde aktiviert. Melden Sie sich an."
         val guideSteps=mapOf(Persona.Guardian to "Wählen Sie das Kind aus, das Sie auf der Startseite begleiten möchten.",Persona.Teacher to "Prüfen Sie auf der Startseite Ihre Klassen und die laufende oder nächste Stunde.",Persona.Admin to "Beginnen Sie mit Schule, Schuljahr und Klassen in den für Sie freigegebenen Verwaltungsbereichen.")
         fun guide(persona:Persona){
-            val step=guideSteps.getValue(persona);shown(text(step));for(other in guideSteps.values.filter{it!=step})compose.onAllNodes(text(other)).assertCountEquals(0)
+            val step=guideSteps.getValue(persona)
+            if(persona!=Persona.Teacher){
+                // Approved Parent and Admin Home have no duplicated first-use
+                // guide; Teacher retains the actual role-specific guide.
+                fun assertNoGuide(){
+                    for(retired in guideSteps.values)compose.onAllNodes(text(retired)).assertCountEquals(0)
+                    compose.onAllNodes(button("Erste Schritte anzeigen")).assertCountEquals(0)
+                    compose.onAllNodes(button("Anleitung ausblenden")).assertCountEquals(0)
+                }
+                compose.waitForIdle();assertNoGuide()
+                scenario.recreate();shown(hasTestTag("workspace-account-menu"));assertEquals(persona,model().session?.actor?.persona)
+                assertNoGuide();screenshot("guide-${persona.name.lowercase()}");return
+            }
+            shown(text(step));for(other in guideSteps.values.filter{it!=step})compose.onAllNodes(text(other)).assertCountEquals(0)
             touch(button("Anleitung ausblenden"));shown(button("Erste Schritte anzeigen"));compose.onAllNodes(text(step)).assertCountEquals(0)
             scenario.recreate();shown(button("Erste Schritte anzeigen"));compose.onAllNodes(text(step)).assertCountEquals(0);assertEquals(persona,model().session?.actor?.persona)
             touch(button("Erste Schritte anzeigen"));shown(text(step));screenshot("guide-${persona.name.lowercase()}");touch(button("Anleitung ausblenden"))
@@ -107,8 +120,8 @@ class NativeInvitationGuideOwnerTest {
             try{runBlocking(Dispatchers.Main.immediate){teacherModel.schoolRequest("/me/children?limit=100")};fail("Teacher gained Guardian child scope")}
             catch(error:HttpFailure){assertEquals(403,error.status)}
             guide(Persona.Teacher);signOut();stage="admin-guide";login(principal("admin"),password,Persona.Admin);guide(Persona.Admin);signOut()
-            // Earlier Guardian dismissal survived separate role activation and sign-outs.
-            login(principal("guardian-de"),password,Persona.Guardian);assertEquals(guardian.accountId,model().session?.actor?.accountId);shown(button("Erste Schritte anzeigen"));compose.onAllNodes(text(guideSteps.getValue(Persona.Guardian))).assertCountEquals(0)
+            // Guardian Home remains guide-free after independent role activation/sign-outs.
+            login(principal("guardian-de"),password,Persona.Guardian);assertEquals(guardian.accountId,model().session?.actor?.accountId);compose.waitForIdle();compose.onAllNodes(button("Erste Schritte anzeigen")).assertCountEquals(0);compose.onAllNodes(text(guideSteps.getValue(Persona.Guardian))).assertCountEquals(0)
         }catch(error:Throwable){android.util.Log.e("MadrastyNativeQA","W31 fixed invitation handoff stage=$stage");throw error}
         finally{if(model().session!=null)signOut()}
     }

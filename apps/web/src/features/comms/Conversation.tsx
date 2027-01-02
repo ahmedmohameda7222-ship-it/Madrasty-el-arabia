@@ -25,6 +25,7 @@ import {profileReturn} from "@/ui/contextual-back";
 import { SharedChatMedia } from "./SharedChatMedia";
 import { projectReaction } from "./chat-state";
 import { chatDrafts } from "./chat-drafts";
+import {takeVoiceIntent} from "./voice-intent";
 import { PrivateChatMedia,ReportMessage,reportCopy } from "./ReportQueue";
 
 const copy={
@@ -68,6 +69,9 @@ export function Conversation({locale,thread,changed,readable,back,toolbar,contex
   const returnTo=profileReturn(locale,pathname+(params.size?"?"+params.toString():""));
   const [restored]=useState(()=>chatDrafts.read(actor,thread.id));
   const consumedMediaTransfer=useRef(false);
+  const [initialVoice,setInitialVoice]=useState(false);
+  const checkedVoiceIntent=useRef(false);
+  useEffect(()=>{if(!checkedVoiceIntent.current){checkedVoiceIntent.current=true;setInitialVoice(takeVoiceIntent(actor,thread.id));}},[actor,thread.id]);
   useEffect(()=>{if(!consumedMediaTransfer.current&&restored?.openMedia){consumedMediaTransfer.current=true;const current=chatDrafts.read(actor,thread.id);if(current?.openMedia)chatDrafts.write(actor,thread.id,{...current,openMedia:false});}},[restored,actor,thread.id]);
   const [term,setTerm]=useState(""),[query,setQuery]=useState("");
   const [optionsOpen,setOptionsOpen]=useState(false);
@@ -98,8 +102,11 @@ export function Conversation({locale,thread,changed,readable,back,toolbar,contex
   function setSendAttempt(value:SendAttempt|undefined){activeSend.current=value;setAttempt(value);}
   const [timelineRetry,setTimelineRetry]=useState(0);
   const [ack,setAck]=useState<ChatMessage>(),[lost,setLost]=useState(false);
-  const [attachment,setAttachment]=useState<string>(),[consumed,setConsumed]=useState<string>(),[preparing,setPreparing]=useState(false);
-  const protectComposer=!lost&&(preparing||!!attachment||attempt?.pending===true);
+  const [attachment,setAttachment]=useState<string|undefined>(restored?.retry?.attachmentIds?.[0]),[consumed,setConsumed]=useState<string>(),[preparing,setPreparing]=useState(false);
+  const uncertainAttachment=attempt?.failed===true&&!!attempt.payload.attachmentIds?.length;
+  const composerFrozen=preparing||!!attachment||attempt?.pending===true;
+  // An already finalized failed message can be left safely: its exact retry remains in scoped document memory.
+  const protectComposer=!lost&&(preparing||!!attachment&&!uncertainAttachment||attempt?.pending===true);
   const canWrite=readable&&!lost&&thread.canReply;
   const canWriteRef=useRef(canWrite);
   canWriteRef.current=canWrite;
@@ -150,7 +157,7 @@ export function Conversation({locale,thread,changed,readable,back,toolbar,contex
     setActiveMenu(undefined);
     followTail.current=true;
     setSendAttempt({payload,pending:true,failed:false});
-    chatDrafts.write(actor,thread.id,{body,quote,requestId:payload.clientMessageId,retry:payload.attachmentIds?.length?undefined:payload});
+    chatDrafts.write(actor,thread.id,{body,quote,requestId:payload.clientMessageId,retry:payload});
     try{
       const result=await requestApi(`${root}/messages`,chatMessage,{
         method:"POST",headers:{...webHeaders(persona),"Idempotency-Key":payload.clientMessageId},body:JSON.stringify(payload),
@@ -171,7 +178,7 @@ export function Conversation({locale,thread,changed,readable,back,toolbar,contex
     }finally{sending.current=false;}
   }
   function sendAttachment(id:string){
-    if(sending.current||!canWriteRef.current)return;
+    if(sending.current||!canWriteRef.current||activeSend.current?.payload.attachmentIds?.length)return;
     const payload=postMessageInput.safeParse({clientMessageId:crypto.randomUUID(),body:body.trim()||undefined,attachmentIds:[id],replyToId:quote?.id});
     if(payload.success)void send(payload.data);
   }
@@ -184,7 +191,7 @@ export function Conversation({locale,thread,changed,readable,back,toolbar,contex
     if(message.success)void send(message.data);
   }
   async function writePreference(key:"pinned"|"muted"|"archived",next:boolean){
-    if(preferenceInFlight.current||!readable||lost)return;
+    if(preferenceInFlight.current||!readable||lost||persona==="guardian"&&key==="archived")return;
     preferenceInFlight.current=true;setPreferencePending(true);setNotice("");
     try{
       const {data:receipt}=await requestApi(`${root}/state`,threadReaderState,{
@@ -214,10 +221,10 @@ export function Conversation({locale,thread,changed,readable,back,toolbar,contex
       <button type="button" className="plain-button" onClick={()=>{changed();setTimelineRetry(n=>n+1);}}><Icon name="retry"/>{locale==="ar"?"تحديث":"Aktualisieren"}</button>
       <button type="button" className="plain-button" disabled={preferencePending} aria-pressed={pinned} onClick={()=>void writePreference("pinned",!pinned)}><Icon name="pin"/>{pinned?(locale==="ar"?"إلغاء التثبيت":"Nicht mehr anheften"):(locale==="ar"?"تثبيت المحادثة":"Chat anheften")}</button>
       <button type="button" className="plain-button" disabled={preferencePending} aria-pressed={muted} onClick={()=>void writePreference("muted",!muted)}><Icon name="mute"/>{muted?(locale==="ar"?"إلغاء الكتم":"Stummschaltung aufheben"):(locale==="ar"?"كتم المحادثة":"Chat stummschalten")}</button>
-      <button type="button" className="plain-button" disabled={preferencePending} onClick={()=>void writePreference("archived",!archived)}>{archived?text.restore:text.archive}</button>
+      {persona!=="guardian"&&<button type="button" className="plain-button" disabled={preferencePending} onClick={()=>void writePreference("archived",!archived)}>{archived?text.restore:text.archive}</button>}
       {readable&&<SharedChatMedia locale={locale} thread={thread.id} denied={deny}/>}
       <SchoolLink className="plain-button comms-profile-menu-action" href={`/${locale}/account/profile?returnTo=${encodeURIComponent(returnTo)}`} onClick={()=>setOptionsOpen(false)}>{locale==="ar"?"الملف الشخصي":"Profil"}</SchoolLink>
-      {preferencePending&&<p role="status">{dictionary(locale).pending}</p>}{archived&&<p>{text.archived}</p>}{notice&&<p role="alert">{notice}</p>}
+      {preferencePending&&<p role="status">{dictionary(locale).pending}</p>}{persona!=="guardian"&&archived&&<p>{text.archived}</p>}{notice&&<p role="alert">{notice}</p>}
     </div>
     <form className="auth-form" onSubmit={(event)=>{event.preventDefault();setTerm(query.trim());setOptionsOpen(false);}}>
       <label>{text.search}<input type="search" maxLength={120} value={query} onChange={(event)=>setQuery(event.target.value)}/></label>
@@ -228,7 +235,7 @@ export function Conversation({locale,thread,changed,readable,back,toolbar,contex
     </form>
     </NativeOverlay>
     <div className="comms-message-area" ref={messageArea}>
-    <Timeline scrollOwner={messageArea} readable={readable} retryTimeline={timelineRetry} key={actor.accountId+":"+actor.sessionId+":"+persona+":"+thread.id+":"+term} locale={locale} thread={thread} term={term} ack={ack} reply={(message)=>{if(!sending.current&&canWriteRef.current){editDraft(body,message);setSendAttempt(undefined);inputRef.current?.focus({preventScroll:true});}}} deny={deny}
+    <Timeline scrollOwner={messageArea} readable={readable} retryTimeline={timelineRetry} key={actor.accountId+":"+actor.sessionId+":"+persona+":"+thread.id+":"+term} locale={locale} thread={thread} term={term} ack={ack} reply={(message)=>{if(!sending.current&&!composerFrozen&&!uncertainAttachment&&canWriteRef.current){editDraft(body,message);setSendAttempt(undefined);inputRef.current?.focus({preventScroll:true});}}} deny={deny}
       recognize={recognize} activeMenu={activeMenu} setActiveMenu={setActiveMenu} pauseFollow={()=>{followTail.current=false;}}/>
     {attempt&&<div className="comms-message comms-pending" data-own="true" role={attempt.failed?"alert":"status"}>
       <p dir="auto">{attempt.payload.body??(locale==="ar"?"مرفق":"Anhang")}</p>
@@ -241,13 +248,13 @@ export function Conversation({locale,thread,changed,readable,back,toolbar,contex
       {quote&&<div className="notice comms-reply-draft">
         <span>{text.reply} · <bdi>{quote.authorName??text.school}</bdi></span>
         {quote.body&&<p dir="auto">{quote.body.slice(0,140)}</p>}
-        <button className="plain-button" type="button" disabled={!canWrite||attempt?.pending} onClick={()=>{setQuote(undefined);chatDrafts.write(actor,thread.id,{body});setSendAttempt(undefined);}}>{text.cancelReply}</button>
+        <button className="plain-button" type="button" disabled={!canWrite||composerFrozen||uncertainAttachment} onClick={()=>{setQuote(undefined);chatDrafts.write(actor,thread.id,{body});setSendAttempt(undefined);}}>{text.cancelReply}</button>
       </div>}
       <div className="comms-input-bar">
-        <MediaComposer locale={locale} persona={persona} thread={thread.id} initialExpanded={restored?.openMedia===true} locked={!canWrite||attempt?.pending===true} consumed={consumed}
+        <MediaComposer locale={locale} persona={persona} thread={thread.id} initialExpanded={restored?.openMedia===true} initialVoice={initialVoice} locked={!canWrite||attempt?.pending===true||uncertainAttachment} consumed={consumed}
           onReady={setAttachment} onBusy={setPreparing} onSendReady={sendAttachment}
           showVoiceAction={canWrite&&!body.trim()&&!attachment&&!attempt&&!preparing}
-          inputField={<label className="comms-input-field"><textarea ref={inputRef} aria-label={text.body} placeholder={locale==="ar"?"اكتب رسالة…":"Nachricht schreiben…"} dir="auto" value={body} maxLength={4000} rows={1} disabled={!canWrite||attempt?.pending}
+          inputField={<label className="comms-input-field"><textarea ref={inputRef} aria-label={text.body} placeholder={locale==="ar"?"اكتب رسالة…":"Nachricht schreiben…"} dir="auto" value={body} maxLength={4000} rows={1} disabled={!canWrite||composerFrozen||uncertainAttachment}
             onChange={(event)=>{editDraft(event.target.value);setSendAttempt(undefined);}}/></label>}
           primaryAction={<button className="comms-icon-button comms-send-button" type="submit" aria-label={attempt?.failed?text.retry:text.send} aria-busy={attempt?.pending||undefined} disabled={!canWrite||(!body.trim()&&!attachment)||preparing||attempt?.pending}>
             <span className="comms-primary-icon" key={attempt?.failed?"retry":"send"}><Icon name={attempt?.failed?"retry":"sendUp"}/></span>

@@ -1,5 +1,6 @@
 package de.madrasty.app.comms
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
@@ -62,6 +64,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -89,6 +92,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -101,6 +106,7 @@ import de.madrasty.app.identity.SchoolSession
 import de.madrasty.app.identity.readPreferences
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
+import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.PolishGroup
 import de.madrasty.app.ui.PolishDetailHeader
 import de.madrasty.app.ui.PolishRow
@@ -207,8 +213,9 @@ internal fun NotificationCenter(
     val actor=model.session?.actor
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val push by schoolPushRevision.collectAsState()
+    val compact=actor?.persona==Persona.Teacher||actor?.persona==Persona.Admin||actor?.persona==Persona.Guardian
     var selected by remember(actor,initial){mutableStateOf(initial)}
-    var onlyUnread by remember(actor){mutableStateOf(initialBrowse?.onlyUnread?:false)}
+    var onlyUnread by remember(actor){mutableStateOf(!compact&&(initialBrowse?.onlyUnread?:false))}
     var refresh by remember(actor){mutableIntStateOf(0)}
     var read by remember(actor){mutableStateOf(emptySet<String>())}
     val path="/notifications?limit=25&locale=$language&unread=$onlyUnread"
@@ -349,7 +356,7 @@ internal fun NotificationCenter(
                         if(restorePending&&state is AsyncState.Ready){
                             val anchor=initialBrowse?.anchor
                             val row=visible.indexOfFirst{it.getString("id")==anchor}
-                            val index=when{row>=0->row+2;anchor=="read-status"->1;anchor=="more"&&page?.nextCursor!=null->visible.size+2;anchor=="preferences"->visible.size+2+if(page?.nextCursor!=null)1 else 0;else->0}
+                            val index=when{row>=0->row+2;anchor=="read-status"->1;anchor=="more"&&page?.nextCursor!=null->visible.size+2;anchor=="preferences"&&!compact->visible.size+2+if(page?.nextCursor!=null)1 else 0;else->0}
                             listState.scrollToItem(index,if(index==0&&anchor!="controls")0 else initialBrowse?.offset?:0)
                             restorePending=false;storeCurrentBrowse()
                         }
@@ -360,12 +367,12 @@ internal fun NotificationCenter(
                         if(state is AsyncState.Forbidden){returnFocus=null;return@LaunchedEffect}
                         if(target=="filter"||target=="action:all"){listState.scrollToItem(0);return@LaunchedEffect}
                         if(target=="action:more"&&page?.nextCursor!=null){listState.scrollToItem(visible.size+2);return@LaunchedEffect}
-                        if(target=="preferences"&&page!=null){listState.scrollToItem(visible.size+2+if(page.nextCursor!=null)1 else 0);return@LaunchedEffect}
+                        if(target=="preferences"&&page!=null&&!compact){listState.scrollToItem(visible.size+2+if(page.nextCursor!=null)1 else 0);return@LaunchedEffect}
                         val rowTarget=target.removePrefix("action:")
                         val index=visible.indexOfFirst{it.getString("id")==rowTarget}
                         if(index>=0){
                             if(listState.layoutInfo.visibleItemsInfo.none{it.key==rowTarget})listState.scrollToItem(index+2)
-                            if(target.startsWith("action:")&&(!visible[index].isNull("readAt")||rowTarget in read||visible[index].optBoolean("superseded")))returnFocus=rowTarget
+                            if(target.startsWith("action:")&&(compact||!visible[index].isNull("readAt")||rowTarget in read||visible[index].optBoolean("superseded")))returnFocus=rowTarget
                         }else if(state is AsyncState.Ready||state is AsyncState.Stale){
                             listState.scrollToItem(0);returnFocus="filter"
                         }
@@ -381,8 +388,8 @@ internal fun NotificationCenter(
                     )){
                         LazyColumn(state=listState,modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=24.dp)){
                             item(key="controls"){
-                                Column(Modifier.fillMaxWidth().padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(24.dp)){
-                                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                Column(Modifier.fillMaxWidth().padding(bottom=if(compact)12.dp else 24.dp),verticalArrangement=Arrangement.spacedBy(if(compact)8.dp else 24.dp)){
+                                    if(!compact)FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                                         NoticeRestoreFocus(returnFocus=="filter"&&!onlyUnread,{returnFocus=null}){modifier->
                                             NoticeFilter(!onlyUnread,R.string.notices_all,{chooseFilter(false)},modifier,pending.isEmpty())
                                         }
@@ -390,7 +397,7 @@ internal fun NotificationCenter(
                                             NoticeFilter(onlyUnread,R.string.notices_unread,{chooseFilter(true)},modifier.testTag("notice-filter-unread"),pending.isEmpty())
                                         }
                                     }
-                                    if(page!=null)NoticeRestoreFocus(returnFocus=="action:all"&&pending.isEmpty()&&!readPending,{returnFocus=null}){modifier->
+                                    if(page!=null)NoticeRestoreFocus((returnFocus=="action:all"||compact&&returnFocus=="filter")&&pending.isEmpty()&&!readPending,{returnFocus=null}){modifier->
                                         NoticeAction(R.string.comms_mark_all,"all" in pending,errors["all"],enabled=pending.isEmpty()&&!readPending,modifier=modifier){runAction("all"){
                                         val marked=model.noticeObject("/notifications/read-all",JSONObject(),method="POST").getInt("marked")
                                         markedReceipt=marked.toString();read=read+page.data.map{it.getString("id")};returnFocus="filter"
@@ -410,14 +417,17 @@ internal fun NotificationCenter(
                                     val corrected=row.optBoolean("superseded")
                                     val unread=row.isNull("readAt")&&id !in read&&!corrected
                                     val openLabel=stringResource(R.string.notices_open)
+                                    val unreadLabel=stringResource(R.string.notices_unread)
                                     NoticeRestoreFocus(returnFocus==id,{returnFocus=null}){focusModifier->
-                                        Row(focusModifier.fillMaxWidth().heightIn(min=88.dp).testTag("notice-open-"+id).clickable(enabled=pending.isEmpty(),role=Role.Button,onClickLabel=openLabel){returnFocus=id;storeCurrentBrowse(id);selected=id}
-                                            .padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-                                            Icon(painterResource(R.drawable.ic_header_bell),null,Modifier.size(24.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Spacer(Modifier.width(12.dp))
-                                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                                Text(isolate(row.getString("title")),style=MaterialTheme.typography.titleSmall)
-                                                if(unread)Text(stringResource(R.string.notices_unread),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Row(focusModifier.fillMaxWidth().heightIn(min=if(compact)64.dp else 88.dp).testTag("notice-open-"+id).then(if(compact&&unread)Modifier.semantics{stateDescription=unreadLabel} else Modifier).clickable(enabled=pending.isEmpty(),role=Role.Button,onClickLabel=openLabel){returnFocus=id;storeCurrentBrowse(id);selected=id}
+                                            .padding(horizontal=if(compact)12.dp else 16.dp,vertical=if(compact)10.dp else 12.dp),verticalAlignment=Alignment.CenterVertically){
+                                            if(compact)Box(Modifier.size(24.dp).clearAndSetSemantics{},contentAlignment=Alignment.Center){
+                                                if(unread)Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary,CircleShape))
+                                            }else Icon(painterResource(R.drawable.ic_header_bell),null,Modifier.size(24.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Spacer(Modifier.width(if(compact)8.dp else 12.dp))
+                                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(if(compact)3.dp else 4.dp)){
+                                                Text(isolate(row.getString("title")),style=if(compact&&unread)MaterialTheme.typography.titleSmall.copy(fontWeight=FontWeight.Bold) else MaterialTheme.typography.titleSmall)
+                                                if(!compact) { if(unread)Text(stringResource(R.string.notices_unread),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
                                                 row.optJSONArray("contexts")?.let{contexts->
                                                     for(index in 0 until contexts.length()){
                                                         val context=noticeContextText(contexts.getJSONObject(index),language)
@@ -432,7 +442,7 @@ internal fun NotificationCenter(
                                             Icon(painterResource(R.drawable.ic_chevron_end),null,Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
-                                    if(unread)Column(Modifier.fillMaxWidth().padding(start=52.dp,end=16.dp,bottom=12.dp)){
+                                    if(unread&&!compact)Column(Modifier.fillMaxWidth().padding(start=52.dp,end=16.dp,bottom=12.dp)){
                                         NoticeRestoreFocus(returnFocus=="action:"+id&&pending.isEmpty()&&!readPending,{returnFocus=null}){modifier->
                                         NoticeAction(R.string.notices_mark,id in pending,errors[id],enabled=pending.isEmpty()&&!readPending,modifier=modifier){runAction(id){
                                             markNotice(model,id)
@@ -462,7 +472,7 @@ internal fun NotificationCenter(
                                     }
                                 }
                             }
-                            item(key="preferences"){
+                            if(!compact)item(key="preferences"){
                                 NoticeRestoreFocus(returnFocus=="preferences",{returnFocus=null}){modifier->
                                     TextButton(onClick={storeCurrentBrowse("preferences");preferences()},enabled=pending.isEmpty(),modifier=modifier.padding(top=24.dp).sizeIn(minWidth=48.dp,minHeight=48.dp),contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp)){Text(stringResource(R.string.account_preferences))}
                                 }
@@ -554,7 +564,15 @@ private fun NoticeDetail(model:IdentityViewModel,id:String,onOpenTarget:(JSONObj
             if(error.status in listOf(401,403))onDenied()
             throw error
         }
-        try{markNotice(model,id);onRead();signalNoticeChanged()}
+        try{
+            val reportDestination=opened.optJSONArray("targets")?.let{items->(0 until items.length()).any{items.getJSONObject(it).optString("kind")=="message_report"}}==true
+            if(reportDestination&&actor?.persona!=Persona.Admin){onDenied();return@loadAccountSurface JSONObject().put("state","unavailable")}
+            val exactReceipt=actor?.persona==Persona.Teacher||actor?.persona==Persona.Admin||actor?.persona==Persona.Guardian
+            if(exactReceipt)check(model.session?.actor==actor){"Notification session changed"}
+            val receipt=markNotice(model,id)
+            if(exactReceipt)check(model.session?.actor==actor&&receipt.getString("id")==id&&runCatching{Instant.parse(receipt.getString("readAt"))}.isSuccess){"Unmatched notification read receipt"}
+            onRead();signalNoticeChanged()
+        }
         catch(cancelled:CancellationException){throw cancelled}
         catch(error:HttpFailure){
             if(error.status in listOf(401,403)){onDenied();return@loadAccountSurface JSONObject().put("state","unavailable")}
@@ -567,7 +585,9 @@ private fun NoticeDetail(model:IdentityViewModel,id:String,onOpenTarget:(JSONObj
     NoticeReadStatus(detail,detailPending,{detailRetry++},SkeletonShape.Detail,onRecovered={recoverFocus=true})
     (detail as? AsyncState.Ready)?.content?.let{item->
         val targets=item.optJSONArray("targets")
-        if(item.getString("state")!="open"||targets==null||targets.length()==0||unavailable){
+        val retiredGuardianTarget:(JSONObject)->Boolean={target->(actor?.persona==de.madrasty.app.ui.Persona.Guardian&&target.optString("kind")=="activity")||(actor?.persona!=Persona.Admin&&target.optString("kind")=="message_report")}
+        if(item.getString("state")!="open"||targets==null||targets.length()==0||unavailable||
+            (0 until targets.length()).all{retiredGuardianTarget(targets.getJSONObject(it))}){
             NoticeRestoreFocus(recoverFocus||targetAnchor!=null,{recoverFocus=false;onTargetRestored()}){modifier->
                 Text(stringResource(R.string.notices_unavailable),modifier.focusable().semantics{liveRegion=LiveRegionMode.Polite})
             }
@@ -580,7 +600,7 @@ private fun NoticeDetail(model:IdentityViewModel,id:String,onOpenTarget:(JSONObj
                 val seed=noticeTargetIdentity(targets.getJSONObject(index),0)
                 val count=occurrences[seed]?:0;occurrences[seed]=count+1;seed.copy(occurrence=count)
             }
-            val valid=identities.filter{targetLabel(it.kind)!=null}
+            val valid=identities.filterIndexed{index,identity->targetLabel(identity.kind)!=null&&!retiredGuardianTarget(targets.getJSONObject(index))}
             if(valid.isEmpty())NoticeRestoreFocus(recoverFocus||targetAnchor!=null,{recoverFocus=false;onTargetRestored()}){modifier->
                 Text(stringResource(R.string.notices_unavailable),modifier.focusable().semantics{liveRegion=LiveRegionMode.Polite})
             }else PolishGroup {
@@ -588,7 +608,7 @@ private fun NoticeDetail(model:IdentityViewModel,id:String,onOpenTarget:(JSONObj
                 val target=targets.getJSONObject(index)
                 val identity=identities[index]
                 val label=targetLabel(target.getString("kind"))
-                if(label!=null){
+                if(label!=null&&!retiredGuardianTarget(target)){
                     if(identity!=valid.first())HorizontalDivider(Modifier.padding(start=52.dp,end=16.dp))
                     val order=isolate(NumberFormat.getIntegerInstance().format(index+1))
                     val context=item.optJSONArray("contexts")?.optJSONObject(index)?.let{noticeContextText(it,language)}.orEmpty()
@@ -626,6 +646,7 @@ private fun targetLabel(kind:String):Int?=when(kind){
     "activity"->R.string.academic_work
     "invoice"->R.string.fee_invoices
     "receipt"->R.string.receipt_title
+    "message_report"->R.string.chat_report_open
     "fee_stop"->R.string.stop_title
     else->null
 }
@@ -655,7 +676,7 @@ internal fun NotificationOnboarding(model:IdentityViewModel,openPreferences:()->
 }
 
 @Composable
-internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,preferences:(()->Unit)?=null){
+internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,preferences:(()->Unit)?=null,showCorrespondence:Boolean=true,onLayoutSettled:(Boolean)->Unit={}){
     val context=LocalContext.current.applicationContext
     val actor=model.session?.actor?:return
     val scope=rememberCoroutineScope()
@@ -670,7 +691,8 @@ internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,pr
     var retryCorrespondence by remember(actor,locale){mutableIntStateOf(0)}
     var correspondencePending by remember(actor,locale){mutableStateOf(false)}
     var correspondence by remember(actor,locale){mutableStateOf<AsyncState<de.madrasty.app.identity.AccountPreference>>(AsyncState.InitialLoading())}
-    LaunchedEffect(actor,locale,model.attendanceNetworkRevision,retryCorrespondence){
+    LaunchedEffect(actor,locale,model.attendanceNetworkRevision,retryCorrespondence,showCorrespondence){
+        if(!showCorrespondence)return@LaunchedEffect
         correspondencePending=true
         try{correspondence=loadAccountSurface({retryCorrespondence++}){model.readPreferences(locale)}}finally{correspondencePending=false}
     }
@@ -716,6 +738,9 @@ internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,pr
         finally{deviceReadPending=false}
     }
     LaunchedEffect(busy,deferredDeviceRead){if(!busy&&deferredDeviceRead){deferredDeviceRead=false;settingsRetry++}}
+    val layoutSettled=!deviceReadPending&&options !is AsyncState.InitialLoading&&options !is AsyncState.Refreshing&&
+        (!showCorrespondence||(!correspondencePending&&correspondence !is AsyncState.InitialLoading&&correspondence !is AsyncState.Refreshing))
+    SideEffect{onLayoutSettled(layoutSettled)}
     val provided=(options as? AsyncState.Ready)?.content
     fun bind(){
         if(provided==null||model.session?.actor!=actor){busy=false;permissionPending=false;pendingEnable=null;return}
@@ -753,10 +778,12 @@ internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,pr
         }else bind()
     }
     HorizontalDivider()
-    Text(stringResource(R.string.notices_device),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+    Text(stringResource(if(showCorrespondence)R.string.notices_device else R.string.notices_title),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+    if(showCorrespondence){
     NoticeReadStatus(correspondence,correspondencePending,{retryCorrespondence++},enabled=!busy)
     (correspondence as? AsyncState.Ready)?.content?.let{prefs->
         Text(stringResource(R.string.notices_correspondence)+" · "+stringResource(if(prefs.correspondenceLocale=="de")R.string.broadcast_german else R.string.broadcast_arabic))
+    }
     }
     if(preferences!=null)TextButton(onClick=preferences,enabled=!busy,modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp),contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp)){Text(stringResource(R.string.account_preferences))}
     val deviceFocus=remember{FocusRequester()}

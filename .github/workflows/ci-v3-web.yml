@@ -31,7 +31,7 @@ on:
       - 'qa/web/ui-grade-individual-save-retry.spec.ts'
       - 'qa/web/ui-homework-create-held-retry.spec.ts'
       - 'qa/web/ui-invoice-history-disclosure.spec.ts'
-      - 'qa/web/ui-family-import-mapping-edit.spec.ts'
+      - 'qa/web/ui-family-import-retired.spec.ts'
       - 'qa/support/held-final-action.ts'
       - 'qa/web/ui-invoice-preview-edit.spec.ts'
       - 'qa/web/ui-payment-held-retry.spec.ts'
@@ -58,6 +58,9 @@ on:
       - 'qa/ci/web-result.mjs'
       - 'qa/ci/web-selection*.mjs'
       - 'qa/ci/web-selection-lock.json'
+      - 'qa/ci/retired-monitor-web-selection-history.json'
+      - 'qa/web/ui-monitor-lesson-schedule.spec.ts'
+      - 'qa/web/ui-u34-tablet-teaching-witness.spec.ts'
       - 'qa/ci/trusted-voice-*-lock.json'
       - 'qa/ci/trusted-message-photo-lock.json'
       - 'qa/web/ui-message-long-url-media.spec.ts'
@@ -162,7 +165,6 @@ on:
       - 'qa/web/ui-guardian-attendance-numeric.spec.ts'
       - 'qa/web/ui-news-withdraw-browser-confirm.spec.ts'
       - 'qa/web/ui-receipt-partial-refund-held.spec.ts'
-      - 'qa/web/ui-family-import-choice-target.spec.ts'
       - 'qa/web/ui-excuse-dirty-return.spec.ts'
       - 'qa/web/ui-publishing-draft-exit.spec.ts'
       - 'apps/web/src/features/comms/SchoolPublishing.tsx'
@@ -480,12 +482,12 @@ jobs:
             calendar-audit-and-numeric-mobile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="academic-report-numeric-ios" or .lane=="academic-report-numeric-android" or .lane=="calendar-modal-focus-loop-ios")]} | select(.include|length==3)') ;;
             work-queue-numeric) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("work-queue-numeric-"))]} | select(.include|length==3)') ;;
             calendar-event-publish-held-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("calendar-event-publish-held-retry-"))]} | select(.include|length==3)') ;;
-            mapped-f14-f15-missing) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(family-import-mapping-edit|invoice-preview-edit|homework-disclosure)-(ios|android|web)$")) or .lane=="comms-ordinary-scroll-wi")]} | select(.include|length==10)') ;;
+            mapped-f14-f15-missing) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(family-import-retired|invoice-preview-edit|homework-disclosure)-(ios|android|web)$")) or .lane=="comms-ordinary-scroll-wi")]} | select(.include|length==10)') ;;
             mapped-wd-microphone-timeline) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="browser-microphone-denial-web")]} | select(.include|length==1)') ;;
             browser-microphone-denial) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^browser-microphone-denial-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             mapped-final-invoice-issue) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^invoice-preview-edit-(ios|android|web)$"))]} | select(.include|length==3)') ;;
-            mapped-final-import-receipt) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^family-import-mapping-edit-(ios|android|web)$"))]} | select(.include|length==3)') ;;
-            mapped-import-and-wi-mic-rerun) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^family-import-mapping-edit-(ios|android|web)$")) or .lane=="browser-microphone-denial-ios")]} | select(.include|length==4)') ;;
+            mapped-final-import-receipt) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^family-import-retired-(ios|android|web)$"))]} | select(.include|length==3)') ;;
+            mapped-import-and-wi-mic-rerun) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^family-import-retired-(ios|android|web)$")) or .lane=="browser-microphone-denial-ios")]} | select(.include|length==4)') ;;
             mapped-d14-detail-history) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(finance-chart-d14|clean-detail-reselect)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             finance-chart-d14) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^finance-chart-d14-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             f15-web-and-wi-scroll) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^(homework|invoice-history)-disclosure-(ios|android|web)$")) or .lane=="comms-ordinary-scroll-wi")]} | select(.include|length==7)') ;;
@@ -496,12 +498,12 @@ jobs:
             mapped-profile-confirmation-priority) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^profile-confirmation-priority-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             calendar-touch-and-bank-mobile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener-(ios|android|web)|bank-current-password-proof-(ios|android))$"))]} | select(.include|length==5)') ;;
             calendar-opener-and-bank-proof) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener-(ios|android|web)|bank-current-password-proof-web)$"))]} | select(.include|length==4)') ;;
-            calendar-remove-and-import-hit-targets) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener|import-choice-target)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
+            calendar-remove-and-import-hit-targets) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(calendar-remove-opener|family-import-retired)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
             mapped-calendar-remove-shape) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^calendar-remove-dialog-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             mapped-after-active-scope-missing) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="after-active-role-isolation-ios" or .lane=="after-active-role-isolation-web")]} | select(.include|length==2)') ;;
             mapped-calendar-dialog-role-order) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|test("^calendar-remove-dialog-(ios|android|web)$")) or .lane=="after-active-role-isolation-android")]} | select(.include|length==4)') ;;
-            mapped-import-and-conversation-repair) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(family-import-mapping-edit|conversation-menu-edge)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
-            mapped-web-routing-recovery) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-desktop-press-feedback" or (.lane|test("^(family-import-mapping-edit|conversation-menu-edge|gradebook-numeric)-(ios|android|web)$")))]} | select(.include|length==10)') ;;
+            mapped-import-and-conversation-repair) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^(family-import-retired|conversation-menu-edge)-(ios|android|web)$"))]} | select(.include|length==6)') ;;
+            mapped-web-routing-recovery) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-desktop-press-feedback" or (.lane|test("^(family-import-retired|conversation-menu-edge|gradebook-numeric)-(ios|android|web)$")))]} | select(.include|length==10)') ;;
             mapped-wd-calendar-press) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="calendar-desktop-press-feedback")]} | select(.include|length==1)') ;;
             mapped-conversation-menu-edge) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^conversation-menu-edge-(ios|android|web)$"))]} | select(.include|length==3)') ;;
             individual-grade-save-retry) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|test("^grade-individual-save-retry-(ios|android|web)$"))]} | select(.include|length==3)') ;;
@@ -616,10 +618,10 @@ jobs:
             more-authorized-pull-android) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="more-authorized-pull-android")]} | select(.include|length==1)') ;;
             preferences-pull-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("preferences-dirty-pull-"))]} | select(.include|length==2)') ;;
             preferences-vertical) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("preferences-draft-language-")) or .lane=="preferences-dirty-pull-android")]} | select(.include|length==4)') ;;
-            admissions-draft-language) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("admissions-draft-language-"))]} | select(.include|length==3)') ;;
-            dirty-independent-owners) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="class-dirty-exit-android" or .lane=="bank-dirty-exit-android" or .lane=="admissions-draft-language-ios")]} | select(.include|length==3)') ;;
+            admissions-draft-language) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("admissions-and-retired-import-language-"))]} | select(.include|length==3)') ;;
+            dirty-independent-owners) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="class-dirty-exit-android" or .lane=="bank-dirty-exit-android" or .lane=="admissions-and-retired-import-language-ios")]} | select(.include|length==3)') ;;
             dirty-independent-owners-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("class-dirty-exit-")) or .lane=="bank-dirty-exit-android")]} | select(.include|length==4)') ;;
-            draft-chrome-and-fee) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="admissions-draft-language-ios" or .lane=="admissions-draft-language-android" or .lane=="bank-dirty-exit-ios" or .lane=="bank-dirty-exit-web" or .lane=="fee-settings-dirty-exit-android")]} | select(.include|length==5)') ;;
+            draft-chrome-and-fee) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="admissions-and-retired-import-language-ios" or .lane=="admissions-and-retired-import-language-android" or .lane=="bank-dirty-exit-ios" or .lane=="bank-dirty-exit-web" or .lane=="fee-settings-dirty-exit-android")]} | select(.include|length==5)') ;;
             bank-history-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane=="bank-dirty-exit-android" or .lane=="bank-dirty-exit-web")]} | select(.include|length==2)') ;;
             tariff-and-bank-mobile) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select((.lane|startswith("fee-settings-dirty-exit-")) or .lane=="bank-dirty-exit-android" or .lane=="bank-dirty-exit-ios" or .lane=="payer-dirty-exit-android")]} | select(.include|length==6)') ;;
             payer-dirty-retest) lanes=$(node qa/ci/web-selection.mjs matrix | jq -ce '{include:[.include[] | select(.lane|startswith("payer-dirty-exit-"))]} | select(.include|length==3)') ;;

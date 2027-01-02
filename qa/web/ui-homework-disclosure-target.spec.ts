@@ -14,7 +14,7 @@ const mobile=adapter!=="web";
 test.use({...browserOptionsFor(adapter),reducedMotion:"no-preference",serviceWorkers:"block",isMobile:mobile,
   viewport:mobile?{width:320,height:700}:{width:1280,height:900}});
 
-test("F15 actual Guardian Homework subject row toggles through label, full row and keyboard without writes",async({page,context,browserName})=>{
+test("F15 actual Guardian Homework status tabs respond to label, full target and keyboard without writes",async({page,context,browserName})=>{
   test.setTimeout(120_000);
   expect(["ios","android","web"]).toContain(adapter);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
@@ -47,99 +47,48 @@ test("F15 actual Guardian Homework subject row toggles through label, full row a
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     for(const locale of ["de","ar"] as const){
       const path=`/${locale}/school/more/homework?child=${ids.ahmed}`;
-      const subject=snapshot[0][locale==="ar"?"subjectNameAr":"subjectNameDe"];
-      const region=page.locator("details.homework-subject-group");
-      const summary=region.locator(":scope > summary");
-      const work=titles.map(title=>region.getByRole("button",{name:new RegExp(title)}));
-      const assertOpen=async(open:boolean)=>{
-        await expect(region).toHaveJSProperty("open",open);
-        // The Playwright Node driver and Safari may use different CLDR defaults.
-        // Match the declared locale in the engine that owns the accessibility tree.
-        const countLabel=await page.evaluate(({language,count})=>new Intl.NumberFormat(language).format(count),{language:locale,count:titles.length});
-        await expect(summary).toHaveAccessibleName(`${subject} · ${countLabel}`);
-        for(const row of work){
-          if(open)await expect(row).toBeVisible();else await expect(row).toBeHidden();
-        }
-        // Chromium exposes native disclosure state through its real AX tree.
-        // WebKit exposes a platform disclosure triangle, not a generic ARIA
-        // button. Keep native details semantics and don't inject synthetic ARIA.
+      const region=page.locator(".guardian-homework-tabs");
+      const open=region.getByRole("button",{name:locale==="ar"?"مفتوحة":"Offen",exact:true});
+      const completed=region.getByRole("button",{name:locale==="ar"?"مكتملة":"Abgeschlossen",exact:true});
+      const work=titles.map(title=>page.locator(".guardian-homework-rows").getByRole("button",{name:new RegExp(title)}));
+      const assertOpen=async(isOpen:boolean)=>{
+        await expect(open).toHaveAttribute("aria-pressed",isOpen?"true":"false");await expect(completed).toHaveAttribute("aria-pressed",isOpen?"false":"true");
+        for(const row of work){if(isOpen)await expect(row).toBeVisible();else await expect(row).toHaveCount(0);}
+        if(!isOpen)await expect(page.getByText(locale==="ar"?"لا توجد واجبات مكتملة":"Keine abgeschlossenen Hausaufgaben",{exact:true})).toBeVisible();
         if(chromiumAX){
           const {root}=await chromiumAX.send("DOM.getDocument");
-          const selected=await chromiumAX.send("DOM.querySelector",{nodeId:root.nodeId,selector:"details.homework-subject-group > summary"});
+          const selected=await chromiumAX.send("DOM.querySelector",{nodeId:root.nodeId,selector:'.guardian-homework-tabs button[aria-pressed="true"]'});
           const {node}=await chromiumAX.send("DOM.describeNode",{nodeId:selected.nodeId});
           const {nodes}=await chromiumAX.send("Accessibility.getPartialAXTree",{backendNodeId:node.backendNodeId,fetchRelatives:false});
-          const actual=nodes.find(entry=>entry.backendDOMNodeId===node.backendNodeId);
-          expect(actual?.properties?.find(p=>p.name==="expanded")?.value.value).toBe(open);
+          const actual=nodes.find(entry=>entry.backendDOMNodeId===node.backendNodeId);expect(String(actual?.properties?.find(p=>p.name==="pressed")?.value.value)).toBe("true");
         }
       };
       for(const method of ["label","center","outer-row","keyboard"] as const){
-        await page.emulateMedia({reducedMotion:method==="keyboard"?"reduce":"no-preference"});
-        await page.goto(path);
-        await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
-        await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","guardian");
-        await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
-        await expect(summary).toBeVisible();
-        await assertOpen(true);
-        await summary.scrollIntoViewIfNeeded();
-        const bounds=await summary.boundingBox();
-        expect(bounds?.width??0,`${locale} effective disclosure width`).toBeGreaterThanOrEqual(min);
-        expect(bounds?.height??0,`${locale} effective disclosure height`).toBeGreaterThanOrEqual(min);
-        const points=await summary.evaluate(el=>{
-          const text=el.querySelector("bdi")!.getBoundingClientRect(),row=el.getBoundingClientRect();
-          const isRtl=getComputedStyle(el).direction==="rtl";
+        await page.emulateMedia({reducedMotion:method==="keyboard"?"reduce":"no-preference"});await page.goto(path);
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","guardian");
+        await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");await expect(completed).toBeVisible();await assertOpen(true);
+        await completed.scrollIntoViewIfNeeded();const bounds=await completed.boundingBox();
+        expect(bounds?.width??0).toBeGreaterThanOrEqual(min);expect(bounds?.height??0).toBeGreaterThanOrEqual(min);
+        const points=await completed.evaluate(el=>{
+          const range=document.createRange();range.selectNodeContents(el);const text=range.getBoundingClientRect(),row=el.getBoundingClientRect();const isRtl=getComputedStyle(el).direction==="rtl";
           const point=(x:number,y:number)=>({x,y,hit:el.contains(document.elementFromPoint(x,y))});
-          return {label:point(text.x+text.width/2,text.y+text.height/2),
-            center:point(row.x+row.width/2,row.y+row.height/2),
-            outer:point(isRtl?row.x+8:row.right-8,row.y+row.height/2),
-            span:[text.left,text.right]};
+          return {label:point(text.x+text.width/2,text.y+text.height/2),center:point(row.x+row.width/2,row.y+row.height/2),outer:point(isRtl?row.x+4:row.right-4,row.y+row.height/2)};
         });
         expect(points.label.hit&&points.center.hit&&points.outer.hit).toBe(true);
-        expect(points.outer.x<points.span[0]||points.outer.x>points.span[1]).toBe(true);
-        await region.evaluate(el=>{
-          el.setAttribute("data-qa-open-changes","0");
-          new MutationObserver(list=>{
-            // Native activation changes boolean attribute presence; React may then
-            // write the same controlled value. Count every semantic transition,
-            // including transient reversals, rather than redundant writes.
-            const transitions=list.reduce((count,record,index)=>{
-              const next=list[index+1];
-              const wasOpen=record.oldValue!==null;
-              const isOpen=next?next.oldValue!==null:el.hasAttribute("open");
-              return count+Number(wasOpen!==isOpen);
-            },0);
-            el.setAttribute("data-qa-open-changes",String(Number(el.getAttribute("data-qa-open-changes"))+transitions));
-          }).observe(el,{attributes:true,attributeFilter:["open"],attributeOldValue:true});
-        });
         if(method==="keyboard"){
-          for(let index=0;index<36&&!await summary.evaluate(el=>document.activeElement===el);index++)await page.keyboard.press("Tab");
-          await expect(summary).toBeFocused();
-          expect(await summary.evaluate(el=>el.matches(":focus-visible"))).toBe(true);
-          await page.keyboard.press("Enter");
+          for(let index=0;index<36&&!await completed.evaluate(el=>document.activeElement===el);index++)await page.keyboard.press("Tab");
+          await expect(completed).toBeFocused();expect(await completed.evaluate(el=>el.matches(":focus-visible"))).toBe(true);await page.keyboard.press("Enter");
         }else{
           const {x,y}=method==="label"?points.label:method==="center"?points.center:points.outer;
           if(mobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
         }
-        await assertOpen(false);
-        await expect(region).toHaveAttribute("data-qa-open-changes","1");
+        await assertOpen(false);await expect(page).toHaveURL(url=>url.searchParams.get("homeworkView")==="completed"&&url.searchParams.get("child")===ids.ahmed);
         if(method==="keyboard"){
-          await expect(summary).toBeFocused();
-          await summary.screenshot({path:`qa-artifacts/ui-after/homework-disclosure-${adapter}-${locale}-collapsed.png`,animations:"disabled"});
-          await page.keyboard.press("Enter");
-          await assertOpen(true);
-          await expect(summary).toBeFocused();
-          await expect(region).toHaveAttribute("data-qa-open-changes","2");
-          await page.keyboard.press("Enter");
-          await assertOpen(false);
-          await expect(region).toHaveAttribute("data-qa-open-changes","3");
-          await page.keyboard.press("Enter");
-          await assertOpen(true);
-          await expect(summary).toBeFocused();
-          await expect(region).toHaveAttribute("data-qa-open-changes","4");
+          await expect(completed).toBeFocused();await region.screenshot({path:`qa-artifacts/ui-after/homework-disclosure-${adapter}-${locale}-collapsed.png`,animations:"disabled"});
+          await page.keyboard.press("Shift+Tab");await expect(open).toBeFocused();await page.keyboard.press("Enter");await assertOpen(true);await expect(open).toBeFocused();
           await region.screenshot({path:`qa-artifacts/ui-after/homework-disclosure-${adapter}-${locale}-expanded.png`,animations:"disabled"});
-        }
-        await expect(page).toHaveURL(new URL(path,localOrigin).href);
-        expect(writes).toEqual([]);
-        expect(await read()).toEqual(snapshot);
+        }else{await open.click();await assertOpen(true);}
+        await expect(page).toHaveURL(new URL(path,localOrigin).href);expect(writes).toEqual([]);expect(await read()).toEqual(snapshot);
       }
     }
     await chromiumAX?.detach();

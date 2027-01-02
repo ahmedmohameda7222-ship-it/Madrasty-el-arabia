@@ -5,7 +5,7 @@ import {z} from "zod";
 export const privateDocumentLimit=10*1024*1024;
 export const privateDocumentChunkSize=512*1024;
 export const privateDocumentMime=z.enum(["application/pdf","image/jpeg","image/png"]);
-export const documentNamespace=z.enum(["attendance","homework","publication"]);
+export const documentNamespace=z.enum(["attendance","homework","publication","lesson-attendance"]);
 export type DocumentNamespace=z.infer<typeof documentNamespace>;
 export type PrivateDocumentMime=z.infer<typeof privateDocumentMime>;
 export const privateDocumentInput=z.object({mime:privateDocumentMime,bytes:z.int().min(1).max(privateDocumentLimit)});

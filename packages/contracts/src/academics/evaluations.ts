@@ -2,7 +2,7 @@ import { z } from "zod";
 import { pageQuerySchema,revisionSchema,schoolDateSchema } from "../http";
 
 const id=z.uuid(),dimension=z.int().min(1).max(5);
-export const evaluationScales={participation:dimension,understanding:dimension,preparation:dimension};
+export const evaluationScales={participation:dimension.nullable(),understanding:dimension.nullable(),preparation:dimension.nullable()};
 const notes=z.string().trim().max(6000);
 const content=z.object({title:z.string().trim().min(1).max(200),strengths:notes,improvements:notes});
 const publishedContent=content.extend(evaluationScales);
@@ -29,3 +29,15 @@ export const assessmentPupil=z.object({studentId:id,enrollmentId:id,studentName:
 export const evaluationPublication=publishedContent.extend({id,revision:revisionSchema,publishedAt:z.iso.datetime(),actorName:z.string().nullable(),reason:z.string().nullable()});
 export const evaluationPublicationReceipt=z.object({publicationId:id,revision:revisionSchema,publishedAt:z.iso.datetime()});
 export type EvaluationEntry=z.infer<typeof evaluationEntry>;
+
+const evaluationPeriod=z.object({offeringId:id,periodStart:schoolDateSchema,periodEnd:schoolDateSchema});
+export const evaluationPeriodRosterQuery=pageQuerySchema.extend(evaluationPeriod.shape).refine(v=>v.periodStart<=v.periodEnd);
+export const evaluationPeriodPupil=assessmentPupil.extend({
+  evaluationId:id.nullable(),revision:revisionSchema.nullable(),publishedId:id.nullable(),
+  canPublish:z.boolean(),canCorrect:z.boolean(),
+}).refine(v=>(v.evaluationId===null)===(v.revision===null)&&(!v.publishedId||!!v.evaluationId)&&(!v.canPublish||v.publishedId===null)&&(!v.canCorrect||v.publishedId!==null)&&!(v.canPublish&&v.canCorrect));
+export const evaluationPeriodPublish=evaluationPeriod.extend({
+  studentId:id,enrollmentId:id,evaluationId:id.nullable(),revision:revisionSchema.nullable(),
+  ...evaluationScales,strengths:notes,improvements:notes,
+}).refine(v=>v.periodStart<=v.periodEnd&&(v.evaluationId===null)===(v.revision===null));
+export const evaluationPeriodReceipt=evaluationPublicationReceipt.extend({evaluationId:id});

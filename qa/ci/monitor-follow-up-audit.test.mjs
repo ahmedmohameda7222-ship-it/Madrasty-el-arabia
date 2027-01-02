@@ -12,12 +12,8 @@ test("W20 derives class follow-up only from already-authorized queue and calenda
  assert.doesNotMatch(s,/app.attendance_row/);
 });
 
-test("W20 both clients use a current date-scoped projection for class labels and read-only review",()=>{
- const w=read("apps/web/src/features/school/AdminClassMonitor.tsx"),n=read("apps/android/app/src/main/java/de/madrasty/app/academics/AdminClassMonitorScreen.kt");
- assert.match(w,/oversightCurrent[^\n]+oversightData.date===attendanceDate/);
- assert.match(w,/openFromClassList\(row.classId,oversightData.date\)/);
- assert.match(w,/followUpFirst\?filtered\?\.sort/);
- assert.match(n,/day!=browse.date/);
- assert.match(n,/if\(oversight.current\)oversightData/);
- assert.match(n,/attendanceDate=browse.date.takeIf/);
+test("W20 canonical attendance has exact current date, school/class scope and read-only review",()=>{
+ const w=read("apps/web/src/features/school/AdminAttendanceReview.tsx"),n=read("apps/android/app/src/main/java/de/madrasty/app/attendance/LessonAttendanceScreen.kt");
+ for(const x of ['data.date!==date','readRevision===version','year=${row.yearId}&class=${row.classId}&date=${data.date}','current&&<SchoolLink'])assert.ok(w.includes(x),x);
+ for(const x of ['validateNativeLessonDay(model.timetableObject(it),date)','classId==null||it.getString("classId")==classId','if(lesson!=null)','retainConfirmed=true,retainedScope=actor','if(state=="approved")TextButton(enabled=current','it.getString("slotId")==selected&&it.getString("state")=="approved"','authority.getString("state")=="approved"','authority.getString("sheetId")==expectedSheet'])assert.ok(n.includes(x),x);
 });

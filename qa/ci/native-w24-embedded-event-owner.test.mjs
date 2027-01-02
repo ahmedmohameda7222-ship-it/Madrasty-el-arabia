@@ -10,7 +10,7 @@ test("W24 checks exact signed event detail in the actual embedded Calendar owner
   assert.match(w24,/touch\(eventRow\)[\s\S]*?keyIsDefined\(SemanticsProperties\.Heading\)[\s\S]*?shown\(detailTitle\)/);
   assert.match(w24,/shown\(hasText\(de\.madrasty\.app\.ui\.isolate\(binding\.getString\("body"\)\),substring=false\)\)/);
   assert.match(w24,/assertEquals\(WorkspacePage\.Tabs,nav\.value\.page\);assertEquals\(SchoolTab\.Calendar,nav\.value\.tab\)/);
-  assert.match(w24,/onAllNodes\(eventRow\)\.assertCountEquals\(0\)[\s\S]*?onAllNodes\(open\)\.assertCountEquals\(0\)[\s\S]*?screenshot\("w24-event-detail"\)/);
+  assert.match(w24,/onAllNodes\(eventRow\)\.assertCountEquals\(0\)[\s\S]*?onAllNodes\(primaryOpen\)\.assertCountEquals\(0\)[\s\S]*?onAllNodes\(subjectOpen\)\.assertCountEquals\(0\)[\s\S]*?screenshot\("w24-event-detail"\)/);
   assert.doesNotMatch(w24,/as\? WorkspacePage\.Publication/);
   assert.match(w24,/denied\("\/events\/\$eventId"\)/);
   assert.match(read("qa/native/native-shards.mjs"),/\[optionalNativeJourneys\.ownerScheduleAttendance\]:3,/);

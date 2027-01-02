@@ -1,6 +1,9 @@
 package de.madrasty.app.school
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.rotate
+import de.madrasty.app.ui.Persona
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -205,7 +208,7 @@ private fun EnrollmentReadRetry(id:String,busy:Boolean,retry:()->Unit){
 
 @Composable
 internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, manageEnrollment: Boolean, close: () -> Unit, student:String?=null,
-    restoreBrowse:EnrollmentBrowsePosition?=null,registerExit:(EnrollmentExternalExit?)->Unit={},storeBrowse:(EnrollmentBrowsePosition?)->Unit={}) {
+    restoreBrowse:EnrollmentBrowsePosition?=null,registerExit:(EnrollmentExternalExit?)->Unit={},openPupil:((String)->Unit)?=null,openClassMonitor:((String,String)->Unit)?=null,openTimetable:((String,String,String?)->Unit)?=null,openAssignments:((String,String)->Unit)?=null,manageTeachers:Boolean=false,storeBrowse:(EnrollmentBrowsePosition?)->Unit={}) {
     val initialBrowse=remember{restoreBrowse?.takeIf{it.manageClasses==manageClasses&&it.manageEnrollment==manageEnrollment}}
     val interaction=remember{EnrollmentInteraction(initialBrowse)}
     DisposableEffect(interaction){registerExit(interaction::requestExternal);onDispose{registerExit(null);interaction.cancelExternal()}}
@@ -228,6 +231,7 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
     var sourceClassReadFailed by remember { mutableStateOf(false) }
     val sourceActor=model.session?.actor
     var introducing by remember { mutableStateOf(false) }
+    var showOptions by remember { mutableStateOf(false) }
     var editingClass by remember(selectedClass) { mutableStateOf(false) }
     var rollover by remember { mutableStateOf(false) }
     var classReceipt by remember { mutableStateOf(false) }
@@ -238,7 +242,7 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
     var rosterRestored by remember{mutableStateOf(initialBrowse?.day==null)}
     val scroll=rememberScrollState()
     val locale = if (LocalConfiguration.current.locales[0].language == "de") "de" else "ar"
-    val guardedClose:()->Unit={interaction.request(close)}
+    val guardedClose:()->Unit={interaction.request{if(student==null&&selectedClass.isNotBlank()){selectedClass="";classReceipt=false;editingClass=false;rosterAnchor=null;showOptions=false}else if(introducing){introducing=false}else close()}}
     BackHandler(onBack = guardedClose)
     val task=interaction.pending||(!interaction.denied&&(introducing||editingClass||rollover||interaction.transferOpen||interaction.drafts.isNotEmpty()||interaction.discardAction!=null))
     if(task)ActiveTask(preventBack=interaction.pending)
@@ -254,7 +258,7 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
             yearReadFailed=next is AsyncState.Error
             if(!(next is AsyncState.Error&&years is AsyncState.Ready))years=next
             if(next is AsyncState.Ready)yearConfirmedAt=Instant.now().toString()
-            if(student!=null&&next is AsyncState.Ready&&!yearWasSelected&&selectedYear.isEmpty()&&!interaction.pending){
+            if(next is AsyncState.Ready&&!yearWasSelected&&selectedYear.isEmpty()&&!interaction.pending){
                 next.content.filter{it.getString("state")=="active"}.singleOrNull()?.let { selectedYear=it.getString("id") }
             }
         }finally{yearRetrying=false;if(retrying)interaction.changePending(false)}
@@ -270,7 +274,7 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
             val retrying=classRetrying
             if(retrying)interaction.changePending(true)
             try{
-                val next=load({ classGeneration++ }) { model.records("/school/classes?yearId=$selectedYear&limit=100") }
+                val next=load({ classGeneration++ }) { model.enrollmentClasses(selectedYear) }
                 classReadFailed=next is AsyncState.Error
                 if(!(next is AsyncState.Error&&classes is AsyncState.Ready))classes=next
                 if(next is AsyncState.Ready)classConfirmedAt=Instant.now().toString()
@@ -338,26 +342,28 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
     }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(scroll).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PolishDetailHeader(R.string.enrollments,guardedClose,backEnabled=!interaction.pending)
         if(interaction.denied){AsyncSurface<Unit>(AsyncState.Forbidden(close)){};return@Column}
-        Text(stringResource(R.string.choose_year),EnrollmentFocus("heading").focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+        Text(fm("Schuljahr","السنة الدراسية"),EnrollmentFocus("heading").focusable().semantics{heading()},style=MaterialTheme.typography.titleMedium)
         if(rolloverReceipt)EnrollmentReceipt(R.string.rollover_confirm)
         if(yearReadFailed||years is AsyncState.Error){
             EnrollmentReadRetry("year-retry",yearRetrying){yearRetrying=true;yearGeneration++}
             yearConfirmedAt?.let{ConfirmedAt(it)}
         }
         if(years !is AsyncState.Error)AsyncSurface(years,SkeletonShape.List) { schoolYears ->
-            if(schoolYears.isEmpty())Text(stringResource(R.string.empty))
-            PolishGroup {
+            val chosenYear=schoolYears.find{it.getString("id")==selectedYear}
+            if(chosenYear!=null)Text(yearLabel(chosenYear,locale),style=MaterialTheme.typography.bodyMedium)else Text(fm("Kein aktives Schuljahr bestätigt","لم يتم تأكيد سنة دراسية نشطة"),style=MaterialTheme.typography.bodyMedium)
+            SchoolButton(fm("Optionen","الخيارات"),modifier=EnrollmentFocus("year-options"),enabled=!interaction.pending,onClick={showOptions=!showOptions})
+            if(showOptions||chosenYear==null)PolishGroup {
                 EnrollmentRows(schoolYears,{it.getString("id")},focusPrefix="year:",listKey="years") { index, year ->
                     val id = year.getString("id")
                     if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
                     PolishRow(title=yearLabel(year,locale),selected=id==selectedYear,modifier=EnrollmentFocus("year:$id"),enabled=!interaction.pending) {
                         if(id!=selectedYear)interaction.request {
                             classes = AsyncState.InitialLoading();classReadFailed=false;classConfirmedAt=null;yearWasSelected=true;classWasSelected=true;sourceClassReadFailed=false;selectedYear = id;selectedClass = ""
-                            introducing = false;editingClass=false;rollover = false;classReceipt=false;rolloverReceipt=false;rosterAnchor=null;restorePending=false
+                            introducing = false;editingClass=false;rollover = false;classReceipt=false;rolloverReceipt=false;rosterAnchor=null;restorePending=false;showOptions=false
                         }
                     }
                 }
@@ -371,23 +377,26 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
             if (year != null&&classes !is AsyncState.Error) AsyncSurface(classes,SkeletonShape.List) { available ->
                 val editable = year.getString("state") != "closed"&&!rolloverReceipt&&selectedYear!=confirmedClosedYear
                 val current = available.find { it.getString("id") == selectedClass }
-                HorizontalDivider()
-                Text(stringResource(R.string.choose_class),EnrollmentFocus("class-heading").focusable().semantics{heading()},style = MaterialTheme.typography.titleLarge)
+                if(current==null&&!introducing)Text(fm("Klassen","الفصول"),EnrollmentFocus("class-heading").focusable().semantics{heading()},style = MaterialTheme.typography.titleLarge)
                 if(!editable)Text(stringResource(R.string.read_only),style=MaterialTheme.typography.bodyMedium)
-                if(available.isEmpty())Text(stringResource(R.string.empty))
-                PolishGroup {
+                if(available.isEmpty()&&!introducing)Text(stringResource(R.string.empty))
+                if(current==null&&!introducing||showOptions)PolishGroup {
                     EnrollmentRows(available,{it.getString("id")},focusPrefix="class:",listKey="classes:$selectedYear") { index, item ->
                         val id = item.getString("id")
                         if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
-                        PolishRow(title=classLabel(item,locale),selected=selectedClass==id,modifier=EnrollmentFocus("class:$id"),enabled=!interaction.pending) {
+                        PolishRow(title=classLabel(item,locale),subtitle=if(manageEnrollment)classCountLabel(item,locale)else null,selected=if(showOptions)selectedClass==id else null,trailing={Icon(painterResource(R.drawable.ic_comms_back),null,Modifier.size(16.dp).rotate(180f))},modifier=EnrollmentFocus("class:$id"),enabled=!interaction.pending&&!classReadFailed) {
                             if(selectedClass!=id||introducing)interaction.request {
-                                classWasSelected=true;sourceClassReadFailed=false;selectedClass = id;introducing = false;editingClass=false;rollover=false;classReceipt=false;rosterAnchor=null;restorePending=false
+                                classWasSelected=true;sourceClassReadFailed=false;selectedClass = id;introducing = false;editingClass=false;rollover=false;classReceipt=false;rosterAnchor=null;restorePending=false;showOptions=false
                             }
                         }
                     }
                 }
-                if (manageClasses && editable) TextButton(onClick = { if(!introducing)interaction.request {classWasSelected=true;sourceClassReadFailed=false;introducing = true;selectedClass = "";editingClass=false;rollover=false;classReceipt=false;rosterAnchor=null;restorePending=false} }, modifier = EnrollmentFocus("new-class").fillMaxWidth().heightIn(min = 48.dp),enabled=!interaction.pending) {
-                    Text(stringResource(R.string.new_class))
+                if (manageClasses && editable && current==null&&!introducing) SchoolButton(fm("+ Klasse","+ فصل"),variant=SchoolButtonVariant.Primary,onClick = { if(!introducing)interaction.request {classWasSelected=true;sourceClassReadFailed=false;introducing = true;selectedClass = "";editingClass=false;rollover=false;classReceipt=false;rosterAnchor=null;restorePending=false} }, modifier = EnrollmentFocus("new-class").fillMaxWidth().heightIn(min = 48.dp),enabled=!interaction.pending)
+                if(current!=null){
+                    Text(isolate(current.getString(if(locale=="de")"nameDe" else "nameAr")),EnrollmentFocus("class-heading").focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                    if(manageEnrollment)Text(classCountLabel(current,locale),style=MaterialTheme.typography.bodyMedium)
+                    if(openTimetable!=null)SchoolButton(fm("Wochenplan der Klasse öffnen","افتح جدول الفصل"),enabled=!interaction.pending,onClick={interaction.request{openTimetable(selectedYear,current.getString("id"),current.optString("rosterDate").takeIf{dateOk(it)})}})
+                    if(openClassMonitor!=null)SchoolButton(fm("Unterricht & Leistungen","التدريس والنتائج"),enabled=!interaction.pending,onClick={interaction.request{openClassMonitor(selectedYear,current.getString("id"))}})
                 }
                 if(manageClasses&&editable&&current!=null){
                     val disclosureState=stringResource(if(editingClass)R.string.school_section_expanded else R.string.school_section_collapsed)
@@ -403,7 +412,7 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
                             current?.let { "/school/classes/${it.getString("id")}" } ?: "/school/classes",
                             if (current == null) "POST" else "PATCH", input)
                         val id = saved.getString("id")
-                        classes = AsyncState.Ready(listOf(saved) + available.filter { it.getString("id") != id });classConfirmedAt=Instant.now().toString()
+                        classes = AsyncState.Ready(listOf(saved) + available.filter { it.getString("id") != id });classConfirmedAt=Instant.now().toString();classGeneration++
                         selectedClass = id
                         introducing = false
                         editingClass = false
@@ -412,14 +421,18 @@ internal fun EnrollmentScreen(model: IdentityViewModel, manageClasses: Boolean, 
                     if(introducing)SchoolButton(stringResource(R.string.close),{interaction.request{introducing=false;interaction.restoreFocus="new-class"}},enabled=!interaction.pending)
                 }
                 if(classReceipt)EnrollmentReceipt()
+                if(manageTeachers&&current!=null){
+                    NativeClassTeacherSummary(model,current,locale)
+                    if(openAssignments!=null)SchoolButton(fm("Klasseneinsätze","تكليفات الفصل"),enabled=!interaction.pending,onClick={interaction.request{openAssignments(selectedYear,current.getString("id"))}})
+                }
                 if (manageEnrollment && current != null) key(selectedClass) {
                     HorizontalDivider()
                     ClassRoster(model, requests, current, available, locale, editable,student,
                         restore=initialBrowse?.day.takeIf{restorePending&&initialBrowse?.classId==selectedClass},
                         returning=restorePending&&initialBrowse?.classId==selectedClass,
-                        onRestoreSettled={rosterRestored=true},onBrowse={rosterAnchor=it},onTransferOpen={introducing=false;editingClass=false;rollover=false})
+                        onRestoreSettled={rosterRestored=true},onBrowse={rosterAnchor=it},onTransferOpen={introducing=false;editingClass=false;rollover=false},openPupil=openPupil,onEnrollmentChanged={classGeneration++})
                 }
-                if (manageEnrollment && (editable||rollover)) TextButton(onClick = { interaction.request {interaction.closeTransfer?.invoke();rollover = !rollover;introducing=false;editingClass=false;interaction.restoreFocus=if(rollover)"rollover-heading" else "rollover"} },modifier=EnrollmentFocus("rollover").fillMaxWidth().heightIn(min = 48.dp),enabled=!interaction.pending) {
+                if (manageEnrollment && (editable||rollover) && (showOptions||rollover)) TextButton(onClick = { interaction.request {interaction.closeTransfer?.invoke();rollover = !rollover;introducing=false;editingClass=false;interaction.restoreFocus=if(rollover)"rollover-heading" else "rollover"} },modifier=EnrollmentFocus("rollover").fillMaxWidth().heightIn(min = 48.dp),enabled=!interaction.pending) {
                     Text(stringResource(if(rollover)R.string.close else R.string.year_rollover))
                 }
                 if (manageEnrollment && rollover) key(selectedYear) {
@@ -483,11 +496,12 @@ private fun ClassForm(current: JSONObject?, year: String, save: suspend (JSONObj
 @Composable
 private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempts, current: JSONObject,
     classes: List<JSONObject>, locale: String, editable: Boolean, student:String?,
-    restore:EnrollmentRosterAnchor?,returning:Boolean,onRestoreSettled:()->Unit,onBrowse:(EnrollmentRosterAnchor?)->Unit,onTransferOpen:()->Unit,
+    restore:EnrollmentRosterAnchor?,returning:Boolean,onRestoreSettled:()->Unit,onBrowse:(EnrollmentRosterAnchor?)->Unit,onTransferOpen:()->Unit,openPupil:((String)->Unit)?,onEnrollmentChanged:()->Unit,
 ) {
     val interaction=LocalEnrollmentInteraction.current
     val id = current.getString("id")
-    var date by remember { mutableStateOf(restore?.day.orEmpty()) }
+    var date by remember { mutableStateOf(restore?.day?:current.optString("rosterDate").takeIf(::dateOk).orEmpty()) }
+    var placementOpen by remember {mutableStateOf(student!=null||restore?.search!=null)}
     var opened by remember { mutableStateOf("") }
     var rows by remember { mutableStateOf<JSONObject?>(null) }
     var cursor by remember { mutableStateOf<String?>(null) }
@@ -535,8 +549,10 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
     suspend fun read(day: String, after: String? = null) {
         val page = decodeData(model.schoolRequest("/school/classes/$id/roster?date=$day" +
             (after?.let { "&cursor=$it" } ?: ""))) { it as JSONObject }
+        check(page.data.getJSONObject("schoolClass").getString("id")==id&&page.data.getJSONObject("schoolClass").getString("yearId")==current.getString("yearId")&&page.data.getString("date")==day)
         val prior = if (after == null) emptyList() else rows?.optJSONArray("rows")?.objects().orEmpty()
         val received = page.data.getJSONArray("rows").objects()
+        check(received.all{it.getJSONObject("enrollment").getString("classId")==id&&it.getJSONObject("enrollment").getString("yearId")==current.getString("yearId")})
         rows = page.data.put("rows", JSONArray(prior + received))
         cursor = page.nextCursor
         if(after==null){pages=1;history=emptyList();historyStudent=null}else pages++
@@ -572,6 +588,9 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
             catch(error:HttpFailure){if(!interaction.deny(error))restoreFailure=restore}
             catch(_:Exception){restoreFailure=restore}
             finally{interaction.changePending(false)}
+        }else if(dateOk(date)){
+            interaction.changePending(true)
+            try{read(date)}catch(e:CancellationException){throw e}catch(e:HttpFailure){if(!interaction.deny(e))refreshDay=date}catch(_:Exception){refreshDay=date}finally{interaction.changePending(false)}
         }
         onRestoreSettled()
     }
@@ -579,6 +598,7 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
 
     val displayLocale=Locale.forLanguageTag(locale)
     Text(stringResource(R.string.class_roster),EnrollmentFocus("roster-heading").focusable().semantics{heading()},style = MaterialTheme.typography.titleLarge)
+    if(editable&&!placementOpen&&entry==null)SchoolButton(fm("+ Schüler","+ طالب"),variant=SchoolButtonVariant.Primary,enabled=!interaction.pending,onClick={placementOpen=true})
     EnrollmentField(R.string.school_day, date,error=R.string.enrollment_invalid_date.takeIf{date.isNotEmpty()&&!dateOk(date)},ltr=true) { date = it }
     EnrollmentSubmit(dateOk(date), R.string.open_roster,success=null,variant=SchoolButtonVariant.Secondary,modifier=EnrollmentFocus("roster-open"),receiptResetKey=date) { read(date);refreshDay=null }
     transferReceipt?.let{EnrollmentReceipt(it)}
@@ -603,7 +623,7 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
                     if(index>0)HorizontalDivider(Modifier.padding(start=16.dp))
                     Column(Modifier.fillMaxWidth().heightIn(min=72.dp).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
+                            if(openPupil!=null)PolishRow(title=isolate(row.getString("displayName")),trailing={Icon(painterResource(R.drawable.ic_comms_back),null,Modifier.size(16.dp).rotate(180f))},enabled=!interaction.pending,onClick={interaction.request{openPupil(enrollment.getString("studentId"))}})else Text(isolate(row.getString("displayName")),style=MaterialTheme.typography.titleMedium)
                             Text("\u2066${row.studentReference()}\u2069",style=MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings="tnum"))
                         }
                         EnrollmentSubmit(true, R.string.enrollment_history,success=null,variant=SchoolButtonVariant.Secondary,modifier=EnrollmentFocus("history:$enrollmentId")) {
@@ -640,12 +660,13 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
             model.schoolCommand(requests, "/school/enrollments/${record.getString("id")}/$operation", "POST", payload)
             transferReceipt = if(operation=="transfer")R.string.transfer_student else R.string.withdraw_student
             if (opened.isNotEmpty()) refreshAfterWrite(opened)
-            entry = null;interaction.restoreFocus=origin
+            onEnrollmentChanged();entry = null;interaction.restoreFocus=origin
         }
     } }
     // Transfer/withdraw owns its effective-date editor. Restore placement only after it closes.
-    if (editable && entry == null) {
+    if (editable && entry == null && placementOpen) {
         Text(stringResource(R.string.place_students),EnrollmentFocus("placement-heading").focusable().semantics{heading()},style = MaterialTheme.typography.titleLarge)
+        SchoolButton(stringResource(R.string.close),enabled=!interaction.pending,onClick={interaction.request{placementOpen=false}})
         if(pupil is AsyncState.Error)EnrollmentReadRetry("pupil-retry",pupilRetrying){pupilRetrying=true;pupilRetry++}
         else pupil?.let{AsyncSurface(it,SkeletonShape.Detail){} }
         EnrollmentField(R.string.family_query, query,search=true,imeAction=ImeAction.Search) { query = it }
@@ -671,9 +692,10 @@ private fun ClassRoster(model: IdentityViewModel, requests: SchoolCommandAttempt
             placementBaseline=from;placementError=null
             placementReceipt = true
             if (opened.isNotEmpty()) refreshAfterWrite(opened)
+            onEnrollmentChanged();placementOpen=false
         }
-        if(placementReceipt)EnrollmentReceipt(R.string.place_students)
     }
+    if(placementReceipt)EnrollmentReceipt(R.string.place_students)
 }
 
 @Composable
@@ -856,6 +878,33 @@ private fun RolloverEditor(model: IdentityViewModel, requests: SchoolCommandAtte
     }
 }
 
+internal suspend fun IdentityViewModel.enrollmentClasses(yearId:String):List<JSONObject>{
+    val result=mutableListOf<JSONObject>();val seen=mutableSetOf<String>();var cursor:String?=null
+    do{val page=decodeData(schoolRequest("/school/classes?yearId=${Uri.encode(yearId)}&limit=100"+(cursor?.let{"&cursor=${Uri.encode(it)}"}?:""))){(it as JSONArray).objects()}
+        check(page.data.all{it.getString("yearId")==yearId&&seen.add(it.getString("id"))});result.addAll(page.data)
+        val next=page.nextCursor;check(next==null||next!=cursor);cursor=next
+    }while(cursor!=null)
+    return result
+}
+private fun classCountLabel(row:JSONObject,locale:String):String=if(row.isNull("enrolledCount")||!row.has("enrolledCount")){
+    if(locale=="de")"Anzahl nicht bestätigt" else "العدد غير مؤكد"
+}else "${row.getInt("enrolledCount")} "+if(locale=="de")"Schüler" else "طالب"
+@Composable
+private fun NativeClassTeacherSummary(model:IdentityViewModel,room:JSONObject,locale:String){
+    val actor=model.session?.actor;val id=room.getString("id");val day=room.optString("rosterDate").takeIf(::dateOk)
+    var attempt by remember(actor,id){mutableStateOf(0)}
+    var result by remember(actor,id,day){mutableStateOf<AsyncState<List<JSONObject>>>(AsyncState.InitialLoading())}
+    LaunchedEffect(actor,id,day,attempt){
+        if(actor?.persona!=Persona.Admin){result=AsyncState.Forbidden();return@LaunchedEffect}
+        if(day==null)return@LaunchedEffect
+        result=load({attempt++}){model.records("/school/classes/$id/assignments").also{rows->check(rows.all{it.getString("classId")==id})}.filter{!it.optBoolean("revoked")&&it.getString("from")<=day&&day<it.getString("untilExclusive")}.distinctBy{it.getString("staffId")}}
+    }
+    Text(fm("Lehrkräfte dieser Klasse","مدرسو الفصل"),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+    if(day==null)Text(fm("Stichtag nicht bestätigt","التاريخ غير مؤكد"))else AsyncSurface(result,SkeletonShape.List){rows->
+        if(rows.isEmpty())Text(fm("Keine Lehrkraft zugeordnet","لم يُعيَّن مدرس"))
+        else PolishGroup{rows.forEachIndexed{index,row->if(index>0)HorizontalDivider(Modifier.padding(start=16.dp));Text(isolate(row.getString("staffName")),Modifier.fillMaxWidth().padding(12.dp),style=MaterialTheme.typography.bodyLarge)}}
+    }
+}
 internal suspend fun IdentityViewModel.records(path: String) =
     decodeData(schoolRequest(path)) { (it as JSONArray).objects() }.data
 internal fun classLabel(row: JSONObject, locale: String) =

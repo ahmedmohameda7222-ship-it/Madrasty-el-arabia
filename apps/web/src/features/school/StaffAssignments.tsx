@@ -2,14 +2,14 @@
 
 import {ActiveTask} from "@/ui/ScreenMode";
 import {Icon} from "@/ui/Icon";
-import {NativeActionGroup,NativeButton,NativeChoiceRow,NativeSearchField} from "@/ui/NativeControls";
+import {NativeActionGroup,NativeButton,NativeChoiceRow} from "@/ui/NativeControls";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import {useRouter} from "next/navigation";
 import {NativeOverlay} from "@/ui/NativeOverlays";
 import { z } from "zod";
 import {
-  assignmentActions, assignmentInput, assignmentChangeInput, substituteInput, assignmentSchema, assignmentWithSubstitutesSchema, schoolClassSchema, staffAccountSchema,
-  staffChangeInput, staffSchema, substituteSchema, teachingViewSchema, yearSchema,
+  assignmentActions, assignmentInput, assignmentChangeInput, substituteInput, assignmentSchema, assignmentWithSubstitutesSchema, schoolClassSchema, subjectSchema,publishingOptions,
+  staffSchema, substituteSchema, teachingViewSchema, yearSchema,
   type Locale, type StaffProfile,
 } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
@@ -17,11 +17,13 @@ import { useAdminCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
 import { AsyncSurface, type AsyncState } from "@/ui/AsyncSurface";
 import styles from "./StaffWorkspace.module.css";
+import compact from "./SubjectAssignments.module.css";
 import {useAccountScope} from "@/ui/AccountScope";
-import { DirectStaffForm } from "./DirectStaffForm";
+import { assignmentWindow } from "./assignment-window";
+import {subjectAssignmentCapabilities,groupAssignmentsBySubject,assignmentStatus} from "./subject-assignment";
 
 const words = {
-  ar: { title:"المعلمون والإدارة", profiles:"المعلمون والإدارة", assignments:"تكليفات الفصول", newProfile:"إضافة مدرس", newAssignment:"إضافة تكليف",
+  ar: { title:"المعلمون والإدارة", profiles:"المعلمون والإدارة", assignments:"تكليفات الفصول", newProfile:"إضافة مدرس", newAssignment:"تعيين مدرس",
     choose:"اختر", name:"الاسم المهني", role:"الدور المهني", teacher:"مدرس", admin:"إدارة", principal:"مدير", deputy:"وكيل", office:"موظف مكتب",
     titleAr:"المسمى بالعربية", titleDe:"المسمى بالألمانية", email:"بريد العمل", phone:"هاتف العمل", account:"حساب المدرسة", noAccount:"بدون ربط",
     from:"بداية السريان", until:"تاريخ الانتهاء (غير مشمول)", save:"حفظ", class:"الفصل", year:"السنة الدراسية", kind:"نوع التكليف",
@@ -29,7 +31,7 @@ const words = {
     replace:"استبدال المكلّف", end:"تعديل الانتهاء", revoke:"إلغاء التكليف", substitute:"تكليف بديل", substitutes:"البدلاء",
     active:"ساري", ended:"ملغى", overview:"تكليفاتي", search:"بحث باسم الموظف", more:"عرض المزيد",
   },
-  de: { title:"Lehrkräfte und Verwaltung", profiles:"Lehrkräfte und Admins", assignments:"Klasseneinsätze", newProfile:"Lehrkraft hinzufügen", newAssignment:"Einsatz hinzufügen",
+  de: { title:"Lehrkräfte und Verwaltung", profiles:"Lehrkräfte und Admins", assignments:"Klasseneinsätze", newProfile:"Lehrkraft hinzufügen", newAssignment:"Lehrkraft zuordnen",
     choose:"Auswählen", name:"Dienstlicher Name", role:"Dienstliche Rolle", teacher:"Lehrkraft", admin:"Admin", principal:"Schulleitung", deputy:"Stellvertretung", office:"Schulbüro",
     titleAr:"Funktion auf Arabisch", titleDe:"Funktion auf Deutsch", email:"Dienstliche E-Mail", phone:"Diensttelefon", account:"Schulkonto", noAccount:"Ohne Verknüpfung",
     from:"Gültig ab", until:"Gültig bis (ausschließlich)", save:"Speichern", class:"Klasse", year:"Schuljahr", kind:"Aufgabe",
@@ -40,11 +42,11 @@ const words = {
 } as const;
 
 const actionLabel={"attendance.read":["عرض الحضور","Anwesenheit ansehen"],"attendance.mark":["تسجيل الحضور","Anwesenheit erfassen"],"attendance.approve":["اعتماد الحضور","Anwesenheit bestätigen"],"academics.plan":["خطة الدروس","Unterricht planen"],"academics.log":["سجل الشرح","Unterricht dokumentieren"],"academics.grade":["تسجيل الدرجات","Noten erfassen"],"academics.publish":["نشر النتائج","Ergebnisse veröffentlichen"],"comms.class":["مراسلات الفصل","Klassenkommunikation"]} as const;
-const staffList=staffSchema.array(), accountList=staffAccountSchema.array();
+const staffList=staffSchema.array(),subjects=subjectSchema.array();
 const classes=schoolClassSchema.array(), years=yearSchema.array(), assignmentList=assignmentWithSubstitutesSchema.array();
 const teaching=teachingViewSchema.array();
 const updated=z.object({ assignment:assignmentSchema, replacement:assignmentSchema.nullable() });
-type StaffAccounts=z.infer<typeof accountList>;
+
 type Assignment=z.infer<typeof assignmentWithSubstitutesSchema>;
 type Capability=z.infer<typeof assignmentSchema>["capabilities"][number];
 
@@ -52,6 +54,7 @@ function report(locale:Locale,error:unknown) {
   return error instanceof ApiResponseError ? localizedError(locale,error.messageKey) : dictionary(locale)["error.unavailable"];
 }
 const area = "/school";
+const readableDate=(value:string,locale:Locale)=>new Intl.DateTimeFormat(locale==="ar"?"ar-EG":"de-DE",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
 
 type AdvancedRead<T>={key:string}&({kind:"ready";data:T[]}|{kind:"forbidden"}|{kind:"error"|"offline";message:string});
 function useAdvancedRead<T>(path:`/${string}`|undefined, schema:z.ZodType<T[]>, key:string, locale:Locale){
@@ -96,22 +99,11 @@ export function StaffAssignments(props:AdvancedStaffProps){
   const actor=useAccountScope();
   return <ScopedStaffAssignments key={JSON.stringify([actor.accountId,actor.sessionId,actor.persona,props.initialYear,props.initialClass,props.initialStaff])} {...props}/>;
 }
-function ScopedStaffAssignments({locale,initialYear,initialClass,initialStaff,canCreateAdmin=false}:AdvancedStaffProps){
+function ScopedStaffAssignments({locale,initialYear,initialClass,initialStaff}:AdvancedStaffProps){
   const text=words[locale],router=useRouter();
-  const [mode,setMode]=useState<"profiles"|"assignments">(initialClass||initialStaff?"assignments":"profiles");
-  const [search,setSearch]=useState(""),[query,setQuery]=useState("");
-  const [profileDirectory,setProfileDirectory]=useState<AdvancedRead<StaffProfile>&{cursor?:string}>();
-  const [profileAttempt,reloadProfiles]=useState(0),[profileAccountsAttempt,reloadProfileAccounts]=useState(0);
-  const [profileSelection,setProfileSelection]=useState<string>(),[profileDetailAttempt,reloadProfileDetail]=useState(0);
-  const [profileDetail,setProfileDetail]=useState<AdvancedRead<StaffProfile>>();
-  const [profilePagePending,setProfilePagePending]=useState(false),[profilePageError,setProfilePageError]=useState("");
-  const [profileReceipt,setProfileReceipt]=useState(0);
-  const profilePage=useRef<AbortController|null>(null),profileOpener=useRef<HTMLButtonElement>(null);
-  const [newRole,setNewRole]=useState<"teacher"|"admin"|null>(null);
-  const creatingProfile=newRole==="teacher"||(newRole==="admin"&&canCreateAdmin);
   const [yearId,setYearId]=useState(initialYear??"");
   const [classId,setClassId]=useState(initialClass??"");
-  const [editorId,setEditorId]=useState<string>();
+  const [editorId,setEditorId]=useState<string>(),[createOpen,setCreateOpen]=useState(false);
   const [createVersion,resetCreate]=useState(0),[receiptVersion,setReceiptVersion]=useState(0);
   const [assignmentPending,setAssignmentPending]=useState(false);
   const [assignmentDirty,setAssignmentDirty]=useState(false);
@@ -137,7 +129,6 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,initialStaff,ca
     if(receiptVersion>0)document.getElementById("assignment-receipt")?.focus({preventScroll:true});
   },[receiptVersion]);
   useEffect(()=>{
-    if(creatingProfile)return; // DirectStaffForm owns its own existing navigation and discard guard.
     const guarded=()=>taskPending.current||taskDirty.current;
     const unload=(event:BeforeUnloadEvent)=>{if(guarded()){event.preventDefault();event.returnValue="";}};
     const link=(event:MouseEvent)=>{
@@ -167,17 +158,17 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,initialStaff,ca
       window.removeEventListener("beforeunload",unload);document.removeEventListener("click",link,true);
       nav?.removeEventListener("navigate",traverse);
     };
-  },[creatingProfile,router]);
+  },[router]);
   const [yearAttempt,retryYears]=useState(0),[classAttempt,retryClasses]=useState(0);
   const [teacherAttempt,retryTeachers]=useState(0),[assignmentAttempt,retryAssignments]=useState(0);
   const [scopeEpoch,advanceScope]=useState(0),[yearEpoch,advanceYear]=useState(0);
-  const yearKey=JSON.stringify([mode,yearAttempt]);
-  const classKey=JSON.stringify([mode,yearId,yearEpoch,classAttempt]);
-  const teacherKey=JSON.stringify([mode,classId,scopeEpoch,teacherAttempt]);
+  const yearKey=JSON.stringify([yearAttempt]);
+  const classKey=JSON.stringify([yearId,yearEpoch,classAttempt]);
+  const teacherKey=JSON.stringify([classId,scopeEpoch,teacherAttempt]);
   const [preferredRead,setPreferredRead]=useState<AdvancedRead<StaffProfile>>();
-  const preferredKey=JSON.stringify([mode,initialStaff,scopeEpoch,teacherAttempt]);
+  const preferredKey=JSON.stringify([initialStaff,scopeEpoch,teacherAttempt]);
   useEffect(()=>{
-    if(mode!=="assignments"||!initialStaff)return;
+    if(!initialStaff)return;
     const ctrl=new AbortController();
     requestApi(`${area}/staff/${initialStaff}`,staffSchema,{signal:ctrl.signal}).then(({data})=>{
       if(ctrl.signal.aborted)return;
@@ -187,15 +178,15 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,initialStaff,ca
       setPreferredRead(error instanceof ApiResponseError&&[401,403,404].includes(error.status)?{kind:"forbidden",key:preferredKey}:{kind:"error",key:preferredKey,message:report(locale,error)});
     });
     return()=>ctrl.abort();
-  },[mode,initialStaff,preferredKey,locale]);
+  },[initialStaff,preferredKey,locale]);
   const preferredView=preferredRead?.key===preferredKey?preferredRead:undefined;
   const preferredStaff=preferredView?.kind==="ready"?preferredView.data[0]:undefined;
   const preferredState=initialStaff?advanceReadState(preferredView,()=>retryTeachers(n=>n+1)):undefined;
 
-  const assignmentKey=JSON.stringify([mode,classId,scopeEpoch,assignmentAttempt]);
-  const yearsRead=useAdvancedRead(mode==="assignments"?`${area}/years`:undefined,years,yearKey,locale);
-  const classRead=useAdvancedRead(mode==="assignments"&&yearId?`${area}/classes?yearId=${encodeURIComponent(yearId)}&limit=100`:undefined,classes,classKey,locale);
-  const teacherRead=useAdvancedRead(mode==="assignments"&&classId?`${area}/staff?query=&limit=100`:undefined,staffList,teacherKey,locale);
+  const assignmentKey=JSON.stringify([classId,scopeEpoch,assignmentAttempt]);
+  const yearsRead=useAdvancedRead(`${area}/years`,years,yearKey,locale);
+  const classRead=useAdvancedRead(yearId?`${area}/classes?yearId=${encodeURIComponent(yearId)}&limit=100`:undefined,classes,classKey,locale);
+  const teacherRead=useAdvancedRead(classId?`${area}/staff?query=&limit=100`:undefined,staffList,teacherKey,locale);
   const [assignmentRead,setAssignmentRead]=useState<AdvancedRead<Assignment>>();
   const viewYears=yearsRead?.key===yearKey?yearsRead:undefined;
   const viewClasses=classRead?.key===classKey?classRead:undefined;
@@ -204,83 +195,16 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,initialStaff,ca
   const availableYears=viewYears?.kind==="ready"?viewYears.data:[];
   const availableClasses=viewClasses?.kind==="ready"?viewClasses.data:[];
   const eligibleTeachers=viewTeachers?.kind==="ready"?[...new Map([...viewTeachers.data.filter(item=>item.role==="teacher"&&item.accountId&&!item.disabled),...(preferredStaff?[preferredStaff]:[])].map(item=>[item.id,item])).values()]:[];
-  const visibleAssignments=viewAssignments?.kind==="ready"?viewAssignments.data:[];
+  const selectedYear=availableYears.find(row=>row.id===yearId);
+  const selectedClass=availableClasses.find(row=>row.id===classId&&row.yearId===yearId);
+  const visibleAssignments=selectedClass&&viewAssignments?.kind==="ready"?viewAssignments.data:[];
   const yearsState=advanceReadState(viewYears,()=>retryYears(n=>n+1));
   const classState=advanceReadState(viewClasses,()=>retryClasses(n=>n+1));
   const teacherState=advanceReadState(viewTeachers,()=>retryTeachers(n=>n+1));
   const assignmentState=advanceReadState(viewAssignments,()=>retryAssignments(n=>n+1));
 
-  const profileListKey=JSON.stringify([mode,scopeEpoch,query,profileAttempt]);
-  const profileAccountsKey=JSON.stringify([mode,scopeEpoch,profileAccountsAttempt]);
-  const profileDetailKey=JSON.stringify([mode,scopeEpoch,profileSelection,profileDetailAttempt]);
-  const accountRead=useAdvancedRead(mode==="profiles"?`${area}/staff/accounts`:undefined,accountList,profileAccountsKey,locale);
-  const accountView=accountRead?.key===profileAccountsKey?accountRead:undefined;
-  const profileView=profileDirectory?.key===profileListKey?profileDirectory:undefined;
-  const profilesDenied=profileView?.kind==="forbidden";
-  const profileRecord=profileDetail?.key===profileDetailKey?profileDetail:undefined;
-  const profileRecordState=advanceReadState(profileRecord,()=>reloadProfileDetail(n=>n+1));
-  const accountViewState=advanceReadState(accountView,()=>reloadProfileAccounts(n=>n+1));
-
-  useLayoutEffect(()=>{
-    if(creatingProfile)document.getElementById("staff-provision-title")?.focus({preventScroll:true});
-  },[creatingProfile,newRole]);
-  useLayoutEffect(()=>{
-    if(profileReceipt>0)document.getElementById("profile-receipt")?.focus({preventScroll:true});
-  },[profileReceipt]);
   useEffect(()=>{
-    if(mode!=="profiles")return;
-    const abort=new AbortController();
-    setProfilePagePending(false);setProfilePageError("");
-    requestApi(`${area}/staff?query=${encodeURIComponent(query)}&limit=100`,staffList,{signal:abort.signal})
-      .then(({data,meta})=>{
-        if(abort.signal.aborted)return;
-        setProfileDirectory({key:profileListKey,kind:"ready",data,cursor:meta?.nextCursor});
-      }).catch(error=>{
-        if(abort.signal.aborted)return;
-        if(error instanceof ApiResponseError&&[401,403,404].includes(error.status)){
-          clearDraft();setProfileSelection(undefined);setNewRole(null);setProfileReceipt(0);setProfileDirectory({key:profileListKey,kind:"forbidden"});
-        }else if(!navigator.onLine)setProfileDirectory({key:profileListKey,kind:"offline",message:dictionary(locale).offline});
-        else setProfileDirectory({key:profileListKey,kind:"error",message:report(locale,error)});
-      });
-    return()=>{abort.abort();profilePage.current?.abort();profilePage.current=null;};
-  },[mode,query,profileListKey,locale]);
-
-  useEffect(()=>{
-    if(mode!=="profiles"||!profileSelection||creatingProfile)return;
-    const abort=new AbortController();
-    requestApi(`${area}/staff/${profileSelection}`,staffSchema,{signal:abort.signal}).then(({data})=>{
-      if(abort.signal.aborted)return;
-      if(data.id===profileSelection)setProfileDetail({kind:"ready",key:profileDetailKey,data:[data]});
-      else setProfileDetail({kind:"forbidden",key:profileDetailKey});
-    }).catch(error=>{
-      if(abort.signal.aborted)return;
-      if(error instanceof ApiResponseError&&[401,403,404].includes(error.status))setProfileDetail({key:profileDetailKey,kind:"forbidden"});
-      else if(!navigator.onLine)setProfileDetail({key:profileDetailKey,kind:"offline",message:dictionary(locale).offline});
-      else setProfileDetail({key:profileDetailKey,kind:"error",message:report(locale,error)});
-    });
-    return()=>abort.abort();
-  },[mode,profileSelection,profileDetailKey,creatingProfile,locale]);
-
-  async function loadProfilePage(){
-    if(profileView?.kind!=="ready"||!profileView.cursor||profilePage.current||taskPending.current)return;
-    const abort=new AbortController();profilePage.current=abort;setProfilePagePending(true);setProfilePageError("");
-    try{
-      const response=await requestApi(`${area}/staff?${new URLSearchParams({query,cursor:profileView.cursor,limit:"100"})}`,staffList,{signal:abort.signal});
-      if(abort.signal.aborted||profilePage.current!==abort)return;
-      setProfileDirectory(current=>current?.kind==="ready"&&current.key===profileListKey?{...current,
-        data:[...current.data,...response.data.filter(next=>!current.data.some(person=>person.id===next.id))],cursor:response.meta?.nextCursor}:current);
-    }catch(error){
-      if(abort.signal.aborted||profilePage.current!==abort)return;
-      if(error instanceof ApiResponseError&&[401,403,404].includes(error.status)){
-        clearDraft();setProfileSelection(undefined);setProfileDirectory({key:profileListKey,kind:"forbidden"});
-      }else setProfilePageError(report(locale,error));
-    }finally{
-      if(profilePage.current===abort){profilePage.current=null;setProfilePagePending(false);}
-    }
-  }
-
-  useEffect(()=>{
-    if(mode!=="assignments"||!classId)return;
+    if(!classId||!selectedClass)return;
     const abort=new AbortController();
     requestApi(`${area}/classes/${classId}/assignments`,assignmentList,{signal:abort.signal}).then(({data})=>{
       if(abort.signal.aborted)return;
@@ -292,99 +216,42 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,initialStaff,ca
       else setAssignmentRead({key:assignmentKey,kind:"error",message:report(locale,error)});
     });
     return ()=>abort.abort();
-  },[mode,classId,assignmentKey,locale]);
+  },[classId,assignmentKey,locale,selectedClass?.id]);
 
   function refreshAssignment(){
-    clearDraft();setEditorId(undefined);retryAssignments(n=>n+1);
+    clearDraft();setEditorId(undefined);setCreateOpen(false);retryAssignments(n=>n+1);
   }
   function assignmentSaved(){
     refreshAssignment();setReceiptVersion(n=>n+1);
   }
   const task:AssignmentTask={pending:assignmentPending,dirty:markDraft,run:runAssignment,exit:requestTaskExit,refresh:refreshAssignment};
   function resetScope(){
-    clearDraft();setEditorId(undefined);setReceiptVersion(0);advanceScope(n=>n+1);
+    clearDraft();setEditorId(undefined);setCreateOpen(false);setReceiptVersion(0);advanceScope(n=>n+1);
   }
 
-  function clearProfile(){
-    clearDraft();setProfileSelection(undefined);setNewRole(null);
-    requestAnimationFrame(()=>profileOpener.current?.focus());
-  }
-  function changeProfileMode(option:"profiles"|"assignments"){
-    resetScope();advanceYear(n=>n+1);setProfileSelection(undefined);setProfileReceipt(0);setMode(option);
-  }
-  const profileListState=advanceReadState(profileView,()=>reloadProfiles(n=>n+1));
-  const profileEditLabel=locale==="ar"?"تعديل بيانات الموظف":"Mitarbeiterprofil bearbeiten";
-  const content=<div className={styles.stack}>
-    {(editorId||assignmentDirty||assignmentPending||profileSelection||creatingProfile)&&<ActiveTask/>}
-    <NativeActionGroup className={styles.actions}>
-      {(["profiles","assignments"] as const).map(option=><NativeButton key={option} className={styles.secondary} aria-pressed={mode===option} disabled={assignmentPending||creatingProfile}
-        onClick={event=>{if(option!==mode)requestTaskExit(event.currentTarget,()=>changeProfileMode(option));}}>
-        {text[option]}{mode===option&&<Icon name="check" density="dense"/>}
-      </NativeButton>)}
-    </NativeActionGroup>
-    {mode==="profiles"?<div className={styles.root}>
-      {profileReceipt>0&&<p id="profile-receipt" className={styles.success} role="status" tabIndex={-1}>{dictionary(locale).saved}</p>}
-      <div className={styles.grid}>
-      <section className={styles.card} inert={creatingProfile||undefined}>
-        <div className={styles.cardHeader}><h2 className={styles.cardTitle}>{text.profiles}</h2></div>
-        {!profilesDenied&&<form className={styles.stack} onSubmit={event=>{
-          event.preventDefault();
-          requestTaskExit(document.activeElement instanceof HTMLElement?document.activeElement:null,()=>{
-            setProfileSelection(undefined);setProfileReceipt(0);setQuery(search.trim());reloadProfiles(n=>n+1);
-          });
-        }}>
-          <NativeSearchField locale={locale} label={text.search} value={search} onValueChange={setSearch} disabled={assignmentPending||profilePagePending} maxLength={120}/>
-          <NativeActionGroup><NativeButton type="submit" className={styles.secondary} disabled={assignmentPending||profilePagePending}>{locale==="ar"?"بحث":"Suchen"}</NativeButton></NativeActionGroup>
-        </form>}
-        {profileListState&&<AsyncSurface locale={locale} state={profileListState}/>}
-        {profileView?.kind==="ready"&&<>
-          {profileView.data.length===0&&<AsyncSurface locale={locale} state={{kind:"empty",filtered:!!query}}/>}
-          <ul className={styles.list}>{profileView.data.map(person=><li key={person.id}>
-            <button type="button" className={styles.person} aria-pressed={profileSelection===person.id} disabled={assignmentPending}
-              onClick={event=>{
-                const opener=event.currentTarget;
-                if(profileSelection===person.id)return;
-                requestTaskExit(opener,()=>{profileOpener.current=opener;setProfileReceipt(0);reloadProfileDetail(n=>n+1);setProfileSelection(person.id);});
-              }}>
-              <span className={styles.personInfo}><bdi className={styles.personName}>{person.displayName}</bdi></span>
-              <span className={styles.role}>{text[person.role]}{profileSelection===person.id&&<Icon name="check" density="dense"/>}</span>
-            </button>
-          </li>)}</ul>
-          {profilePageError&&<p className={styles.error} role="alert">{profilePageError}</p>}
-          {profileView.cursor&&<NativeButton className={styles.secondary} busy={profilePagePending} busyLabel={dictionary(locale).loading} disabled={assignmentPending} onClick={()=>void loadProfilePage()}>
-            {profilePageError?dictionary(locale).retry:text.more}</NativeButton>}
-        </>}
-        {!profilesDenied&&<NativeActionGroup className={styles.actions}>
-          <NativeButton className={styles.primary} variant="primary" disabled={assignmentPending}
-            onClick={event=>{const opener=event.currentTarget;requestTaskExit(opener,()=>{
-              profileOpener.current=opener;setProfileSelection(undefined);setProfileReceipt(0);setNewRole("teacher");
-            });}}>{text.newProfile}</NativeButton>
-          {canCreateAdmin&&<NativeButton className={styles.secondary} disabled={assignmentPending}
-            onClick={event=>{const opener=event.currentTarget;requestTaskExit(opener,()=>{
-              profileOpener.current=opener;setProfileSelection(undefined);setProfileReceipt(0);setNewRole("admin");
-            });}}>{locale==="ar"?"إضافة مسؤول إداري":"Admin hinzufügen"}</NativeButton>}
-        </NativeActionGroup>}
-      </section>
-      {creatingProfile&&<DirectStaffForm key={newRole} locale={locale} role={newRole==="admin"?"admin":"teacher"} canCreateAdmin={canCreateAdmin}
-        saved={receipt=>{clearDraft();setNewRole(null);setProfileSelection(receipt.staffId);setProfileReceipt(n=>n+1);reloadProfiles(n=>n+1);}} cancel={clearProfile}/>}
-      {profileSelection&&!creatingProfile&&!profilesDenied&&profileRecordState&&<section className={styles.card}>
-        <AsyncSurface locale={locale} state={profileRecordState}/>
-        <NativeButton className={styles.secondary} onClick={clearProfile}>{dictionary(locale).close}</NativeButton>
-      </section>}
-      {profileSelection&&!creatingProfile&&!profilesDenied&&profileRecord?.kind==="ready"&&profileRecord.data.map(item=>
-        <ProfileForm key={`${item.id}:${item.revision}`} locale={locale} item={item} title={profileEditLabel} task={task}
-          accounts={accountView?.kind==="ready"?accountView.data:undefined} accountState={accountViewState}
-          close={clearProfile} refresh={()=>{clearDraft();reloadProfileDetail(n=>n+1);}}
-          saved={updated=>{clearDraft();setProfileDetail({key:profileDetailKey,kind:"ready",data:[updated]});setProfileReceipt(n=>n+1);reloadProfiles(n=>n+1);}}/>)}
-      </div>
-    </div>:<>
+  const subjectRead=useAdvancedRead(classId?`${area}/subjects`:undefined,subjects,teacherKey,locale);
+  const subjectView=subjectRead?.key===teacherKey?subjectRead:undefined;
+  const [dayRead,setDayRead]=useState<{key:string;day?:string;error?:unknown}>();
+  useEffect(()=>{
+    if(!classId)return;
+    const abort=new AbortController();
+    requestApi(`${area}/publishing-options`,publishingOptions,{signal:abort.signal}).then(({data})=>{
+      if(!abort.signal.aborted)setDayRead({key:teacherKey,day:data.schoolDate});
+    }).catch(error=>{if(!abort.signal.aborted)setDayRead({key:teacherKey,error});});
+    return()=>abort.abort();
+  },[classId,teacherKey]);
+  const day=dayRead?.key===teacherKey?dayRead.day:undefined;
+  const writable=!!day&&!!selectedClass&&!!selectedYear&&selectedYear.state!=="closed";
+  useEffect(()=>{if(!yearId&&viewYears?.kind==="ready"){const active=viewYears.data.filter(row=>row.state==="active");if(active.length===1)setYearId(active[0].id);}},[yearId,viewYears]);
+  const content=<div className={`${styles.stack} ${compact.workspace}`}>
+    {(createOpen||editorId||assignmentDirty||assignmentPending)&&<ActiveTask/>}
       <section className={styles.card}>
-        <div className={styles.cardHeader}><h2 className={styles.cardTitle}>{text.assignments}</h2></div>
+
         <div className={styles.provisionFields}>
         <div className={styles.twoCols}>
           <label className={styles.field}>{text.year}<select className={styles.select} value={yearId}
             onChange={event=>{const next=event.target.value;requestTaskExit(event.currentTarget,()=>{resetScope();advanceYear(n=>n+1);setYearId(next);setClassId("");});}} disabled={assignmentPending||!availableYears.length}>
-            <option value="">{text.choose}</option>{availableYears.map(item=><option key={item.id} value={item.id}>{item.startsOn} – {item.endsExclusive}</option>)}
+            <option value="">{text.choose}</option>{availableYears.map(item=><option key={item.id} value={item.id}>{readableDate(item.startsOn,locale)} – {readableDate(item.endsExclusive,locale)}</option>)}
           </select></label>
           {yearId&&<label className={styles.field}>{text.class}<select className={styles.select} value={classId}
             onChange={event=>{const next=event.target.value;requestTaskExit(event.currentTarget,()=>{resetScope();setClassId(next);});}} disabled={assignmentPending||!availableClasses.length}>
@@ -398,22 +265,28 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,initialStaff,ca
       {initialStaff&&<section className={styles.card} data-staff-assignment-context={initialStaff}>
         {preferredStaff?<p><bdi>{preferredStaff.displayName}</bdi> · {locale==="ar"?"اختر الفصل وتاريخ السريان للتكليف.":"Klasse und Gültigkeit für diese Lehrkraft wählen."}</p>:preferredState&&<AsyncSurface locale={locale} state={preferredState}/>}
       </section>}
-      {classId&&<div className={styles.stack}>
+      {selectedClass&&<div className={styles.stack}>
         {receiptVersion>0&&<p id="assignment-receipt" className={styles.success} role="status" tabIndex={-1}>{dictionary(locale).saved}</p>}
         {assignmentState&&<AsyncSurface locale={locale} state={assignmentState}/>}
         {viewAssignments?.kind==="ready"&&visibleAssignments.length===0&&<AsyncSurface locale={locale} state={{kind:"empty"}}/>}
         {viewAssignments?.kind==="ready"&&teacherState&&<AsyncSurface locale={locale} state={teacherState}/>}
-        {viewAssignments?.kind==="ready"&&viewTeachers?.kind==="ready"&&(!initialStaff||preferredStaff)&&
-          <AssignmentForm key={`${classId}:${createVersion}`} classId={classId} locale={locale} hasLeader={visibleAssignments.some(a=>a.kind==="primary"&&!a.revoked&&a.untilExclusive>new Date().toISOString().slice(0,10))}
+        {classId&&subjectView?.kind!=="ready"&&<AsyncSurface locale={locale} state={advanceReadState(subjectView,()=>retryTeachers(n=>n+1))!}/>}
+        {!day&&<AsyncSurface locale={locale} state={dayRead?.key===teacherKey&&dayRead.error?{kind:"error",message:report(locale,dayRead.error),retry:()=>retryTeachers(n=>n+1)}:{kind:"initialLoading"}}/>}
+        {writable&&viewAssignments?.kind==="ready"&&viewTeachers?.kind==="ready"&&subjectView?.kind==="ready"&&subjectView.data.length>0&&(!initialStaff||preferredStaff)&&
+          <NativeButton id="assignment-create-opener" variant="primary" disabled={assignmentPending||!eligibleTeachers.length} onClick={event=>requestTaskExit(event.currentTarget,()=>{setEditorId(undefined);setCreateOpen(value=>!value);resetCreate(n=>n+1);clearDraft();})}><Icon name="plus"/>{text.newAssignment}</NativeButton>}
+        {createOpen&&writable&&selectedYear&&day&&viewAssignments?.kind==="ready"&&viewTeachers?.kind==="ready"&&subjectView?.kind==="ready"&&(!initialStaff||preferredStaff)&&
+          <AssignmentForm key={`${classId}:${createVersion}`} classId={classId} locale={locale} year={selectedYear} today={day} subjects={subjectView.data}
             people={eligibleTeachers} preferredStaffId={preferredStaff?.id} blocked={!!editorId} task={task} saved={assignmentSaved}
-            reset={()=>{clearDraft();resetCreate(n=>n+1);requestAnimationFrame(()=>document.getElementById("assignment-create-title")?.focus());}} />}
-        {visibleAssignments.map(item=><AssignmentCard key={item.id} item={item} locale={locale}
-          people={eligibleTeachers} active={editorId===item.id} setActive={value=>{if(value&&editorId!==item.id)resetCreate(n=>n+1);setEditorId(value?item.id:undefined);}}
-          task={task} saved={assignmentSaved} clearDraft={clearDraft} />)}
+            reset={()=>{clearDraft();setCreateOpen(false);resetCreate(n=>n+1);requestAnimationFrame(()=>document.getElementById("assignment-create-opener")?.focus());}} />}
+        {groupAssignmentsBySubject(visibleAssignments,locale).map(group=><section className={compact.group} key={group.key} data-subject-group={group.key}>
+          <h2 className={compact.groupTitle}>{group.label}</h2>
+          {group.rows.map(item=><AssignmentCard key={item.id} item={item} locale={locale} today={day??""} writable={writable}
+            people={eligibleTeachers} yearEnd={selectedYear?.endsExclusive??item.untilExclusive} active={editorId===item.id} setActive={value=>{if(value&&editorId!==item.id){resetCreate(n=>n+1);setCreateOpen(false);}setEditorId(value?item.id:undefined);}}
+            task={task} saved={assignmentSaved} clearDraft={clearDraft} />)}
+        </section>)}
       </div>}
-    </>}
   </div>;
-  return <><h1>{text.title}</h1><AsyncSurface locale={locale} state={mode==="assignments"?{kind:"ready",content}:{kind:"ready",content}} />
+  return <><h1>{text.assignments}</h1><AsyncSurface locale={locale} state={{kind:"ready",content}} />
     <NativeOverlay open={!!discardTask} trigger={discardOpener} restoreFallback shouldRestoreFocus={()=>!discardCommitted.current}
       onDismiss={()=>setDiscardTask(undefined)} className={styles.confirmation} aria-label={discardTitle}>
       <h2>{discardTitle}</h2><NativeActionGroup>
@@ -426,78 +299,7 @@ function ScopedStaffAssignments({locale,initialYear,initialClass,initialStaff,ca
   </>;
 }
 
-function ProfileForm({locale,accounts,accountState,item,title,task,saved,close,refresh}:{
-  locale:Locale;accounts?:StaffAccounts;accountState?:AsyncState;item:StaffProfile;title:string;task:AssignmentTask;
-  saved:(item:StaffProfile)=>void;close:()=>void;refresh:()=>void;
-}){
-  const text=words[locale],command=useAdminCommand(),feedback=useAssignmentFeedback();
-  const heading=useRef<HTMLHeadingElement>(null);
-  const [saving,setSaving]=useState(false);
-  useLayoutEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
-  const id=(field:TaskField)=>`profile-${item.id}-${field}-error`;
-  const field=(name:TaskField)=>issueProps(feedback,name,id(name));
-  const notice=(name:TaskField)=><FieldNotice feedback={feedback} field={name} id={id(name)}/>;
-  const mayChooseAccount=!item.accountId&&accounts!==undefined;
-  const profileTask={...task,refresh};
-  return <section className={styles.card}>
-    <div className={styles.cardHeader}><h2 ref={heading} tabIndex={-1} className={styles.cardTitle}>{title}</h2></div>
-    <ActiveTask/>
-    <form className={styles.provisionForm} ref={feedback.form} aria-busy={saving}
-      onChange={event=>{task.dirty(feedback.changed(event.currentTarget));if(!feedback.problem?.refresh)feedback.setProblem(undefined);}}
-      onSubmit={event=>{
-        event.preventDefault();
-        if(task.pending||feedback.problem?.refresh)return;
-        const form=new FormData(event.currentTarget);
-        const body={
-          displayName:form.get("name"),role:item.role,titleAr:form.get("titleAr"),titleDe:form.get("titleDe"),
-          workEmail:form.get("email")||null,workPhone:form.get("phone")||null,activeFrom:form.get("from"),activeUntil:form.get("until")||null,
-          accountId:item.accountId??(form.get("account")||null),revision:item.revision,
-        };
-        const parsed=staffChangeInput.safeParse(body);
-        if(!parsed.success){feedback.setProblem({message:dictionary(locale)["error.validation"],field:issueField(parsed.error.issues[0]?.path??[])});return;}
-        if(!item.accountId&&parsed.data.accountId&&!accounts?.some(entry=>entry.accountId===parsed.data.accountId)){
-          feedback.setProblem({message:dictionary(locale)["error.validation"],field:"account"});return;
-        }
-        void task.run(async()=>{
-          setSaving(true);feedback.setProblem(undefined);
-          try{saved(await command(`${area}/staff/${item.id}`,"PATCH",body,staffSchema));}
-          catch(error){feedback.setProblem(taskProblem(locale,error));}
-          finally{setSaving(false);}
-        });
-      }}>
-      <fieldset className={styles.provisionFields} disabled={task.pending}>
-        <label className={styles.field}>{text.name}<input className={styles.input} name="name" required maxLength={200} defaultValue={item.displayName} {...field("name")}/>{notice("name")}</label>
-        <p className={styles.muted}>{text.role}: <strong>{text[item.role]}</strong></p>
-        <label className={styles.field}>{text.titleAr}<input className={styles.input} name="titleAr" dir="rtl" lang="ar" required maxLength={120} defaultValue={item.titleAr} {...field("titleAr")}/>{notice("titleAr")}</label>
-        <label className={styles.field}>{text.titleDe}<input className={styles.input} name="titleDe" dir="ltr" lang="de" required maxLength={120} defaultValue={item.titleDe} {...field("titleDe")}/>{notice("titleDe")}</label>
-        <div className={styles.twoCols}>
-          <label className={styles.field}>{text.email}<input className={styles.input} name="email" type="email" dir="ltr" maxLength={254} defaultValue={item.workEmail??""} {...field("email")}/>{notice("email")}</label>
-          <label className={styles.field}>{text.phone}<input className={styles.input} name="phone" type="tel" dir="ltr" defaultValue={item.workPhone??""} maxLength={48} {...field("phone")}/>{notice("phone")}</label>
-        </div>
-        {mayChooseAccount?<label className={styles.field}>{text.account}<select className={styles.select} name="account" {...field("account")}>
-          <option value="">{text.noAccount}</option>{accounts.map(entry=><option key={entry.accountId} value={entry.accountId}>
-            {entry.displayName} · {entry.roles.map(role=>dictionary(locale)[role]).join(" / ")}
-          </option>)}
-        </select>{notice("account")}</label>:<input name="account" type="hidden" value=""/>}
-        {item.accountId&&<p className={styles.muted}>{text.account}: {accounts?.find(entry=>entry.accountId===item.accountId)?.displayName
-          ?<bdi>{accounts.find(entry=>entry.accountId===item.accountId)?.displayName}</bdi>
-          :locale==="ar"?"مرتبط بالفعل":"Bereits verknüpft"}</p>}
-        {!item.accountId&&accountState&&<AsyncSurface locale={locale} state={accountState}/>}
-        <div className={styles.twoCols}>
-          <label className={styles.field}>{text.from}<input className={styles.input} name="from" type="date" dir="ltr" required defaultValue={item.activeFrom} {...field("from")}/>{notice("from")}</label>
-          <label className={styles.field}>{text.until}<input className={styles.input} name="until" type="date" dir="ltr" defaultValue={item.activeUntil??""} {...field("until")}/>{notice("until")}</label>
-        </div>
-        <AssignmentIssue feedback={feedback} locale={locale} task={profileTask} reloadLabel={locale==="ar"?"إعادة تحميل البيانات":"Profil neu laden"}/>
-        <NativeActionGroup className={styles.actions}>
-          <NativeButton type="submit" className={styles.primary} variant="primary" disabled={!!feedback.problem?.refresh} busy={saving} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
-          <NativeButton className={styles.secondary} onClick={event=>task.exit(event.currentTarget,close)}>{dictionary(locale).close}</NativeButton>
-        </NativeActionGroup>
-      </fieldset>
-    </form>
-  </section>;
-}
-
-type TaskField="staffId"|"from"|"until"|"capability"|"name"|"titleAr"|"titleDe"|"email"|"phone"|"account";
+type TaskField="staffId"|"subjectId"|"from"|"until"|"capability"|"name"|"titleAr"|"titleDe"|"email"|"phone"|"account";
 type TaskProblem={message:string;field?:TaskField;refresh?:boolean};
 function issueField(path:unknown[]):TaskField|undefined{
   const owner=path.find(part=>typeof part==="string"&&part!=="replacement");
@@ -509,7 +311,7 @@ function issueField(path:unknown[]):TaskField|undefined{
   if(owner==="accountId")return "account";
   if(owner==="titleAr"||owner==="titleDe")return owner;
   if(owner==="capabilities")return "capability";
-  return owner==="staffId"||owner==="from"?owner:undefined;
+  return owner==="staffId"||owner==="subjectId"||owner==="from"?owner:undefined;
 }
 function taskProblem(locale:Locale,error:unknown):TaskProblem{
   if(error instanceof ApiResponseError){
@@ -549,7 +351,7 @@ function Capabilities({locale, options = assignmentActions, feedback,id}: {
   locale:Locale;options?:readonly Capability[];feedback:AssignmentFeedback;id:string;
 }) {
   return <fieldset className={styles.details}><legend>{words[locale].caps}</legend>{options.map(cap=>
-    <NativeChoiceRow key={cap} className="access-check" name="capability" value={cap} {...issueProps(feedback,"capability",id)}>
+    <NativeChoiceRow key={cap} className="access-check" name="capability" value={cap} defaultChecked {...issueProps(feedback,"capability",id)}>
       {actionLabel[cap][locale==="ar"?0:1]}
     </NativeChoiceRow>)}<FieldNotice feedback={feedback} field="capability" id={id}/>
   </fieldset>;
@@ -560,59 +362,65 @@ function StaffSelect({locale,people,feedback,id,defaultStaffId}:{locale:Locale;p
     <option value="">{text.choose}</option>{people.map(entry=><option value={entry.id} key={entry.id}>{entry.displayName}</option>)}
   </select><FieldNotice feedback={feedback} field="staffId" id={id}/></label>;
 }
-function AssignmentDate({locale,field,feedback,id,defaultValue}:{
-  locale:Locale;field:"from"|"until";feedback:AssignmentFeedback;id:string;defaultValue?:string;
+function AssignmentDate({locale,field,feedback,id,defaultValue,min,max}:{
+  locale:Locale;field:"from"|"until";feedback:AssignmentFeedback;id:string;defaultValue?:string;min?:string;max?:string;
 }){
   return <label className={styles.field}>{words[locale][field]}
-    <input className={styles.input} name={field} type="date" dir="ltr" required defaultValue={defaultValue} {...issueProps(feedback,field,id)}/>
+    <input className={styles.input} name={field} type="date" dir="ltr" required min={min} max={max} defaultValue={defaultValue} {...issueProps(feedback,field,id)}/>
     <FieldNotice feedback={feedback} field={field} id={id}/>
   </label>;
 }
 
-function AssignmentForm({classId,locale,people,saved,hasLeader,task,blocked,reset,preferredStaffId}:{
-  classId:string;locale:Locale;people:StaffProfile[];saved:()=>void;hasLeader:boolean;task:AssignmentTask;blocked:boolean;reset:()=>void;preferredStaffId?:string;
+function AssignmentForm({classId,locale,people,saved,task,blocked,reset,preferredStaffId,year,today,subjects}:{
+  classId:string;locale:Locale;people:StaffProfile[];saved:()=>void;task:AssignmentTask;blocked:boolean;reset:()=>void;preferredStaffId?:string;
+  year:z.infer<typeof yearSchema>;today:string;subjects:z.infer<typeof subjectSchema>[];
 }) {
   const text=words[locale],command=useAdminCommand(),feedback=useAssignmentFeedback(blocked?"blocked":"ready");
-  const [saving,setSaving]=useState(false);
+  const eligible=people.filter(person=>!!assignmentWindow(year,person,today));
+  const [staff,setStaff]=useState(eligible.some(p=>p.id===preferredStaffId)?preferredStaffId!:""),[saving,setSaving]=useState(false);
+  const chosen=eligible.find(p=>p.id===staff),bounds=chosen?assignmentWindow(year,chosen,today):null;
+  const [from,setFrom]=useState(bounds?.from??""),[until,setUntil]=useState(bounds?.untilExclusive??"");
+  useLayoutEffect(()=>{feedback.form.current?.scrollIntoView({block:"start"});document.getElementById("assignment-create-title")?.focus({preventScroll:true});},[]);
+  const valid=!!bounds&&from>=bounds.from&&until<=bounds.untilExclusive&&from<until;
   return <form className={`${styles.card} ${styles.provisionForm}`} ref={feedback.form} aria-busy={saving}
     onChange={event=>{task.dirty(feedback.changed(event.currentTarget));if(!feedback.problem?.refresh)feedback.setProblem(undefined);}}
-    onSubmit={(event)=>{
+    onSubmit={event=>{
       event.preventDefault();
-      if(blocked||task.pending||!people.length||feedback.problem?.refresh)return;
+      if(blocked||task.pending||!valid||!eligible.length||feedback.problem?.refresh)return;
       const data=new FormData(event.currentTarget);
-      const body={
-        kind:hasLeader?"support":"primary",staffId:data.get("staffId"),subjectId:null,
-        from:data.get("from"),untilExclusive:data.get("until"),capabilities:hasLeader?assignmentActions.filter(a=>a!=="attendance.mark"&&a!=="attendance.approve"):[...assignmentActions],
-      };
+      const body={kind:"subject",staffId:data.get("staffId"),subjectId:data.get("subjectId"),
+        from,untilExclusive:until,capabilities:[...subjectAssignmentCapabilities]};
       const parsed=assignmentInput.safeParse(body);
       if(!parsed.success){feedback.setProblem({message:dictionary(locale)["error.validation"],field:issueField(parsed.error.issues[0]?.path??[])});return;}
-      if(!people.some(person=>person.id===parsed.data.staffId)){feedback.setProblem({message:dictionary(locale)["error.validation"],field:"staffId"});return;}
+      if(!eligible.some(person=>person.id===parsed.data.staffId)||!subjects.some(subject=>subject.id===parsed.data.subjectId))return;
       void task.run(async()=>{
         setSaving(true);feedback.setProblem(undefined);
         try{await command(`${area}/classes/${classId}/assignments`,"POST",body,assignmentSchema);saved();}
-        catch(error){feedback.setProblem(taskProblem(locale,error));}
-        finally{setSaving(false);}
+        catch(error){feedback.setProblem(taskProblem(locale,error));}finally{setSaving(false);}
       });
     }}>
-    <div className={styles.cardHeader}><h3 className={styles.cardTitle} id="assignment-create-title" tabIndex={-1}>{text.newAssignment}</h3></div>
-    {!people.length&&<p className={styles.muted} role="status">{locale==="ar"?"لا يوجد مدرس متاح للتكليف.":"Keine Lehrkraft für diesen Einsatz verfügbar."}</p>}
+    <h3 className={`${styles.cardTitle} ${compact.formHeading}`} id="assignment-create-title" tabIndex={-1}>{text.newAssignment}</h3>
+    {!eligible.length&&<p role="status">{locale==="ar"?"لا يوجد مدرس متاح للتكليف.":"Keine Lehrkraft für diesen Einsatz verfügbar."}</p>}
     <fieldset className={styles.provisionFields} disabled={blocked||task.pending||!people.length}>
-      <StaffSelect locale={locale} people={people} feedback={feedback} id="assignment-new-staff-error" defaultStaffId={preferredStaffId}/>
+      <label className={styles.field}>{text.teacher}<select className={styles.select} name="staffId" value={staff} required {...issueProps(feedback,"staffId","assignment-new-staff-error")} onChange={event=>{const id=event.target.value;setStaff(id);const person=eligible.find(p=>p.id===id);const next=person&&assignmentWindow(year,person,today);setFrom(next?.from??"");setUntil(next?.untilExclusive??"");task.dirty(!!id);}}>
+        <option value="">{text.choose}</option>{eligible.map(person=><option key={person.id} value={person.id}>{person.displayName}</option>)}</select><FieldNotice feedback={feedback} field="staffId" id="assignment-new-staff-error"/></label>
+      <label className={styles.field}>{text.course}<select name="subjectId" className={styles.select} required {...issueProps(feedback,"subjectId","assignment-new-subject-error")}>
+        <option value="">{text.choose}</option>{subjects.map(subject=><option key={subject.id} value={subject.id}>{locale==="ar"?subject.nameAr:subject.nameDe}</option>)}</select><FieldNotice feedback={feedback} field="subjectId" id="assignment-new-subject-error"/></label>
       <div className={styles.twoCols}>
-        <AssignmentDate locale={locale} field="from" feedback={feedback} id="assignment-new-from-error"/>
-        <AssignmentDate locale={locale} field="until" feedback={feedback} id="assignment-new-until-error"/>
+        <label className={styles.field}>{text.from}<input className={styles.input} name="from" type="date" required min={bounds?.from} max={bounds?.untilExclusive} value={from} onChange={event=>setFrom(event.target.value)} {...issueProps(feedback,"from","assignment-new-from-error")}/><FieldNotice feedback={feedback} field="from" id="assignment-new-from-error"/></label>
+        <label className={styles.field}>{text.until}<input className={styles.input} name="until" type="date" required min={from} max={bounds?.untilExclusive} value={until} onChange={event=>setUntil(event.target.value)} {...issueProps(feedback,"until","assignment-new-until-error")}/><FieldNotice feedback={feedback} field="until" id="assignment-new-until-error"/></label>
       </div>
       <AssignmentIssue feedback={feedback} locale={locale} task={task}/>
       <NativeActionGroup className={styles.actions}>
-        <NativeButton type="submit" className={styles.primary} variant="primary" disabled={!!feedback.problem?.refresh} busy={saving} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
+        <NativeButton type="submit" className={styles.primary} variant="primary" disabled={!valid||!!feedback.problem?.refresh} busy={saving} busyLabel={dictionary(locale).pending}>{text.save}</NativeButton>
         <NativeButton className={styles.secondary} onClick={event=>task.exit(event.currentTarget,reset)}>{dictionary(locale).close}</NativeButton>
       </NativeActionGroup>
     </fieldset>
   </form>;
 }
 
-function AssignmentCard({item,locale,people,saved,task,active,setActive,clearDraft}:{
-  item:Assignment;locale:Locale;people:StaffProfile[];saved:()=>void;task:AssignmentTask;active:boolean;setActive:(value:boolean)=>void;clearDraft:()=>void;
+function AssignmentCard({item,locale,people,saved,task,active,setActive,clearDraft,today,writable,yearEnd}:{
+  item:Assignment;locale:Locale;today:string;writable:boolean;yearEnd:string;people:StaffProfile[];saved:()=>void;task:AssignmentTask;active:boolean;setActive:(value:boolean)=>void;clearDraft:()=>void;
 }) {
   const [mode,setMode]=useState<"replace"|"end"|"revoke"|"substitute">();
   const text=words[locale],command=useAdminCommand(),feedback=useAssignmentFeedback(active?mode:undefined);
@@ -620,12 +428,13 @@ function AssignmentCard({item,locale,people,saved,task,active,setActive,clearDra
   const actionOpener=useRef<HTMLButtonElement>(null),editorHeading=useRef<HTMLHeadingElement>(null);
   useLayoutEffect(()=>{if(active&&mode)editorHeading.current?.focus({preventScroll:true});},[active,mode]);
   const alternatives=people.filter(person=>person.id!==item.staffId);
+  const earliest=today>item.from?today:item.from;
   const needsStaff=mode==="replace"||mode==="substitute";
   const submit=(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
-    if(!active||!mode||item.revoked||task.pending||feedback.problem?.refresh)return;
+    if(!writable||!active||!mode||item.revoked||task.pending||feedback.problem?.refresh)return;
     const data=new FormData(event.currentTarget);
-    const capabilities=data.getAll("capability");
+    const capabilities=mode==="substitute"?data.getAll("capability"):item.capabilities;
     const body=mode==="substitute"?{
       revision:item.revision,staffId:data.get("staffId"),from:data.get("from"),untilExclusive:data.get("until"),capabilities,
     }:{revision:item.revision,...(mode==="revoke"?{revoke:true}:mode==="end"?{untilExclusive:data.get("until")}:
@@ -637,6 +446,8 @@ function AssignmentCard({item,locale,people,saved,task,active,setActive,clearDra
     if(needsStaff&&!alternatives.some(person=>person.id===data.get("staffId"))){
       feedback.setProblem({message:dictionary(locale)["error.validation"],field:"staffId"});return;
     }
+    const from=String(data.get("from")??""),until=String(data.get("until")??"");
+    if(mode!=="revoke"&&(until<=item.from||until<today||until>yearEnd||needsStaff&&(from<earliest||from>=item.untilExclusive||from>=until)||mode==="substitute"&&until>item.untilExclusive)){feedback.setProblem({message:dictionary(locale)["error.validation"],field:"until"});return;}
     void task.run(async()=>{
       setSaving(true);feedback.setProblem(undefined);
       try{
@@ -647,16 +458,15 @@ function AssignmentCard({item,locale,people,saved,task,active,setActive,clearDra
       finally{setSaving(false);}
     });
   };
-  const lifecycleForm=!item.revoked&&active&&mode?<form className={styles.provisionForm} key={mode} ref={feedback.form} aria-busy={saving}
+  const lifecycleForm=writable&&!item.revoked&&active&&mode?<form className={styles.provisionForm} key={mode} ref={feedback.form} aria-busy={saving}
       onChange={event=>{task.dirty(feedback.changed(event.currentTarget));if(!feedback.problem?.refresh)feedback.setProblem(undefined);}}
       onSubmit={submit}>
       <h4 className={styles.cardTitle} ref={mode==="revoke"?undefined:editorHeading} tabIndex={-1}>{text[mode]}</h4>
       <fieldset className={styles.provisionFields} disabled={task.pending}>
         {needsStaff&&<><StaffSelect locale={locale} people={alternatives} feedback={feedback} id={`assignment-${item.id}-staff-error`}/>
-          <AssignmentDate locale={locale} field="from" feedback={feedback} id={`assignment-${item.id}-from-error`}/>
-          <Capabilities locale={locale} feedback={feedback} id={`assignment-${item.id}-grant-error`} options={mode==="substitute"?item.capabilities:item.kind==="subject"
-            ?assignmentActions.filter(cap=>!["attendance.mark","attendance.approve"].includes(cap)):assignmentActions}/></>}
-        {mode!=="revoke"&&<AssignmentDate locale={locale} field="until" feedback={feedback} id={`assignment-${item.id}-until-error`} defaultValue={item.untilExclusive}/>}
+          <AssignmentDate locale={locale} field="from" feedback={feedback} id={`assignment-${item.id}-from-error`} min={earliest} max={item.untilExclusive} defaultValue={mode==="replace"?earliest:undefined}/>
+          {mode==="substitute"&&<details><summary>{locale==="ar"?"تحديد صلاحيات البديل (اختياري)":"Vertretungsrechte eingrenzen (optional)"}</summary><Capabilities locale={locale} feedback={feedback} id={`assignment-${item.id}-grant-error`} options={item.capabilities}/></details>}</>}
+        {mode!=="revoke"&&<AssignmentDate locale={locale} field="until" feedback={feedback} id={`assignment-${item.id}-until-error`} defaultValue={mode==="substitute"?undefined:item.untilExclusive} min={earliest} max={mode==="substitute"?item.untilExclusive:yearEnd}/>}
         <AssignmentIssue feedback={feedback} locale={locale} task={task}/>
         <NativeActionGroup className={styles.actions}>
           <NativeButton type="submit" className={mode==="revoke"?undefined:styles.primary} variant={mode==="revoke"?"destructive":"primary"}
@@ -667,23 +477,23 @@ function AssignmentCard({item,locale,people,saved,task,active,setActive,clearDra
         </NativeActionGroup>
       </fieldset>
     </form>:null;
-  return <section className={styles.card} aria-labelledby={`assignment-${item.id}-title`}>
-    <div className={styles.assignmentRow}>
+  return <section className={compact.entry} aria-labelledby={`assignment-${item.id}-title`}>
+    <div className={compact.identity}>
       <div className={styles.assignmentIdentity}>
-        <h3 className={styles.cardTitle} id={`assignment-${item.id}-title`}><bdi>{item.staffName}</bdi> · {item.kind!=="subject"?text.primary:(locale==="ar"?item.subjectNameAr:item.subjectNameDe)}</h3>
-        <p className={styles.muted}><bdi>{item.from} – {item.untilExclusive}</bdi> · {item.revoked?text.ended:text.active}</p>
-        <p className={styles.workIdentifier}>{item.capabilities.map(cap=>actionLabel[cap][locale==="ar"?0:1]).join(" · ")}</p>
+        <h3 className={compact.name} id={`assignment-${item.id}-title`}><bdi>{item.staffName}</bdi></h3>
+        <p className={styles.muted}><bdi>{readableDate(item.from,locale)} – {readableDate(item.untilExclusive,locale)}</bdi> · {assignmentStatus(item,today,locale)}</p>
+
       </div>
     </div>
     {item.substitutes.length>0&&<div className={styles.details}><h4>{text.substitutes}</h4><ul>{item.substitutes.map(entry=><li key={entry.id}>
-      <bdi>{entry.staffName}</bdi> · <bdi>{entry.from} – {entry.untilExclusive}</bdi>{entry.revoked&&<> · {text.ended}</>}
+      <bdi>{entry.staffName}</bdi> · <bdi>{readableDate(entry.from,locale)} – {readableDate(entry.untilExclusive,locale)}</bdi> · {assignmentStatus(entry,today,locale)}
     </li>)}</ul></div>}
-    {!item.revoked&&<NativeActionGroup className={styles.actions}>{(["replace","end","revoke","substitute"] as const).map(option=>
+    {writable&&!item.revoked&&item.untilExclusive>today&&<details className={compact.options}><summary>{locale==="ar"?"خيارات":"Optionen"}</summary><NativeActionGroup className={styles.actions}>{(["replace","end","revoke","substitute"] as const).map(option=>
       <NativeButton className={styles.secondary} key={option} disabled={task.pending||((option==="replace"||option==="substitute")&&!alternatives.length)}
         aria-pressed={active&&mode===option} onClick={event=>{
           const opener=event.currentTarget;if(active&&mode===option)return;
           task.exit(opener,()=>{actionOpener.current=opener;feedback.setProblem(undefined);clearDraft();setMode(option);setActive(true);});
-        }}>{text[option]}{active&&mode===option&&<Icon name="check" density="dense"/>}</NativeButton>)}</NativeActionGroup>}
+        }}>{text[option]}{active&&mode===option&&<Icon name="check" density="dense"/>}</NativeButton>)}</NativeActionGroup></details>}
     {mode==="revoke"?<NativeOverlay open={active&&!item.revoked} trigger={actionOpener} restoreFallback
       onDismiss={()=>{if(!task.pending){setActive(false);setMode(undefined);clearDraft();}}}
       className={styles.confirmation} aria-label={text.revoke}>{lifecycleForm}</NativeOverlay>:lifecycleForm}

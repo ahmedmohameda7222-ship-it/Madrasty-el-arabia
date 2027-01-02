@@ -18,7 +18,9 @@ function orderedDates(value:z.infer<typeof draft>,context:z.RefinementCtx){
 }
 export const homeworkCreate=draft.extend({offeringId:id,documentId:id.optional()}).superRefine(orderedDates);
 export const homeworkChange=draft.extend({revision:revisionSchema,documentId:id.nullable().optional()}).superRefine(orderedDates);
+export const homeworkWorkspaceCounts=z.object({submitted:z.int().nonnegative(),graded:z.int().nonnegative(),toGrade:z.int().nonnegative()});
 export const homeworkEntry=draft.extend({
+  workspaceCounts:homeworkWorkspaceCounts.nullable().optional(),
   document:privateDocumentMetadata.nullable().optional(),
   id,offeringId:id,classId:id,classCode:z.string(),classNameAr:z.string(),classNameDe:z.string(),yearId:id,
   yearStart:schoolDateSchema,yearEnd:schoolDateSchema,subjectId:id,subjectNameAr:z.string(),subjectNameDe:z.string(),

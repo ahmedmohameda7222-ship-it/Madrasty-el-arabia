@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
@@ -80,6 +81,7 @@ import de.madrasty.app.ui.PolishRow
 import de.madrasty.app.ui.isolate
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -88,7 +90,7 @@ import java.util.Locale
 import org.json.JSONObject
 
 internal val examUuid=Regex("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
-private val examGroups=listOf("upcoming","results","pending")
+private val examGroups=listOf("upcoming","history")
 private fun nativeExamChildChoice(items:List<ScopeOption>,requested:String?,remembered:String?):ScopeOption? =
     if(requested!=null)items.firstOrNull{it.id==requested}else items.firstOrNull{it.id==remembered}?:items.firstOrNull()
 private fun nativeExamEligible(item:JSONObject)=item.optBoolean("canPlan")||item.optBoolean("canGrade")||item.optBoolean("canPublish")
@@ -108,9 +110,10 @@ private fun nativeExamRows(rows:List<JSONObject>,offering:String?,guardian:Boole
         val prior=accepted[id]
         if(!examUuid.matches(id)||!timetableDate(row.optString("date"))||row.optString("kind") !in listOf("oral","written")||
             offering!=null&&row.optString("offeringId")!=offering||
+            (!row.isNull("announcementId")&&!timetableDate(row.optString("announcedDate")))||
             guardian&&(row.isNull("announcementId")||!timetableDate(row.optString("announcedDate"))||
                 listOf("canEdit","canAnnounce","canReview","canMark","canPublish").any{row.opt(it)!=false})||
-            group!=null&&(row.optString("scheduleGroup")!=group||(!row.isNull("resultId"))!=(group=="results"))||
+            group!=null&&((if(group=="history")row.optString("scheduleGroup") !in listOf("results","pending") else row.optString("scheduleGroup")!=group)||(!row.isNull("resultId"))!=(row.optString("scheduleGroup")=="results"))||
             prior!=null&&listOf("revision","announcementRevision","resultRevision").any{prior.opt(it)!=row.opt(it)})
             throw HttpFailure(404,"not_found")
         if(prior==null)accepted[id]=row
@@ -149,7 +152,7 @@ fun ExamScreen(
         Column(Modifier.widthIn(max=760.dp).fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(scroll).padding(spacing),
             verticalArrangement=Arrangement.spacedBy(8.dp)){
             PolishDetailHeader(R.string.exam_title,::returnHome,backEnabled=draftGate?.pending!=true)
-            Text(stringResource(R.string.academic_exam_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(persona!=Persona.Teacher)Text(stringResource(R.string.academic_exam_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(actor?.persona==persona)key(actor){
                 if(persona==Persona.Guardian)FamilyExams(model,language,initialChild,initial,refresh,scroll){examDetailBack=it}
                 else if(persona==Persona.Teacher)StaffExams(model,language,initial,refresh,scroll,
@@ -209,19 +212,19 @@ private fun StaffExams(model:IdentityViewModel,language:String,initial:String?,r
             retained=active
         }
     }
+    val names=(subjects as? AsyncState.Ready)?.content.orEmpty()
+    fun label(item:JSONObject):String{
+        val subject=names.firstOrNull{it.getString("id")==item.getString("subjectId")}
+        val localized=if(language=="ar")"nameAr" else "nameDe"
+        val projected=if(language=="ar")"subjectNameAr" else "subjectNameDe"
+        val name=item.string(projected)?:subject?.string(localized)
+        return listOfNotNull(name?.let(::isolate),offeringLabel(item,language)).joinToString(" · ")
+    }
     AsyncSurface(available,SkeletonShape.Roster){
-        val names=(subjects as? AsyncState.Ready)?.content.orEmpty()
-        fun label(item:JSONObject):String{
-            val subject=names.firstOrNull{it.getString("id")==item.getString("subjectId")}
-            val localized=if(language=="ar")"nameAr" else "nameDe"
-            val projected=if(language=="ar")"subjectNameAr" else "subjectNameDe"
-            val name=item.string(projected)?:subject?.string(localized)
-            return listOfNotNull(name?.let(::isolate),offeringLabel(item,language)).joinToString(" · ")
-        }
         if(options.isNotEmpty()){
             Text(stringResource(R.string.academic_context),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
-            active?.let{Text(label(it))}
-            if(current&&gate?.pending!=true)PolishScopeSelector(options.map{ScopeOption(it.getString("id"),label(it))},id){choice->
+            if(options.size==1)active?.let{Text(label(it))}
+            if(options.size>1&&current&&gate?.pending!=true)PolishScopeSelector(options.map{ScopeOption(it.getString("id"),label(it))},id){choice->
                 if(choice!=id&&options.any{it.getString("id")==choice}){
                     val action={selected=choice}
                     if(gate!=null)gate.requestExit(action)else action()
@@ -235,14 +238,14 @@ private fun StaffExams(model:IdentityViewModel,language:String,initial:String?,r
     if(offer!=null||selected==null&&initial!=null)key(offer?.getString("id")){
         ExamList(model,language,null,offer,if(selected==null)initial else null,refresh,
             scopeCurrent=current&&(offer==null||offer.getString("id")==id),scroll=scroll,
-            detailBack=detailBack,publish=publish,refreshScope=refreshScope)
+            detailBack=detailBack,publish=publish,refreshScope=refreshScope,staffScopeLabel=offer?.let(::label).orEmpty())
     }
 }
 
 @Composable
 private fun ExamList(
     model:IdentityViewModel,language:String,child:String?,offering:JSONObject?,initial:String?,refresh:Int,
-    scopeCurrent:Boolean,scroll:ScrollState,detailBack:((() -> Unit)?)->Unit,publish:(NativeTeachingGate?)->Unit={},refreshScope:()->Unit={},
+    scopeCurrent:Boolean,scroll:ScrollState,detailBack:((() -> Unit)?)->Unit,publish:(NativeTeachingGate?)->Unit={},refreshScope:()->Unit={},staffScopeLabel:String="",
 ){
     val actor=model.session?.actor
     val offeringId=offering?.getString("id")
@@ -260,11 +263,12 @@ private fun ExamList(
     var listRevision by remember(actor,child,offeringId){mutableStateOf<Int?>(null)}
     LaunchedEffect(scopeCurrent,requested){if(scopeCurrent)listRevision=requested}
     val revision=listRevision
+    var guardianView by remember(actor,child){mutableStateOf("upcoming")}
     val groups=if(child!=null)examGroups else listOf<String?>(null)
     val histories=groups.associateWith{group->
         key(group){
             val path=revision?.let{nativeExamPath(child,offeringId,group)}
-            val history=teachingPager(model,path.orEmpty(),offeringId.orEmpty(),revision?:requested,path!=null&&scopeCurrent,
+            val history=teachingPager(model,path.orEmpty(),offeringId.orEmpty(),revision?:requested,path!=null&&scopeCurrent&&(child==null||group==guardianView),
                 mergePages={first,last->nativeExamRows(first+last,offeringId,child!=null,group)}){
                 nativeExamRows(it,offeringId,child!=null,group)
             }
@@ -272,7 +276,7 @@ private fun ExamList(
         }
     }
     fun nativeExamBrowseCurrent(history:TeachingPageState)=scopeCurrent&&revision==requested&&history.current&&!history.morePending&&!history.moreError
-    val examCreateReady=actor?.persona==Persona.Teacher&&offeringId!=null&&offering.optBoolean("canPlan")&&
+    val examCreateReady=actor?.persona==Persona.Teacher&&offeringId!=null&&offering.optBoolean("canPlan")&&offering.optBoolean("canPublish")&&
         histories[null]?.let(::nativeExamBrowseCurrent)==true
     val latestBack by rememberUpdatedState(detailBack)
     fun returnList(){
@@ -304,8 +308,8 @@ private fun ExamList(
         return
     }
     if(creating&&offeringId!=null){
-        ExamDraftForm(model,offeringId,null,::returnList,examCreateReady,requested,publish,{changed++;refreshScope()}){created->
-            expectedOffering=offeringId;selected=created;creating=false;changed++;notice=R.string.saved
+        ExamDraftForm(model,offeringId,null,language,::returnList,examCreateReady,requested,publish,{changed++;refreshScope()},staffScopeLabel){created->
+            expectedOffering=offeringId;selected=created;creating=false;changed++;notice=R.string.exam_schedule_saved
         }
         return
     }
@@ -322,22 +326,30 @@ private fun ExamList(
             scroll.scrollTo(using.offset.coerceIn(0,scroll.maxValue));returning=null
         }
     }
-    Text(stringResource(R.string.exam_overview),Modifier.focusRequester(headingFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
-    if(actor?.persona==Persona.Teacher&&offering?.optBoolean("canPlan")==true)
-        SchoolButton(stringResource(R.string.exam_new),enabled=examCreateReady,variant=SchoolButtonVariant.Primary,
+    if(child!=null)FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        FilterChip(guardianView=="upcoming",onClick={guardianView="upcoming"},label={Text(if(language=="de")"Anstehend" else "القادمة")},modifier=Modifier.heightIn(min=48.dp))
+        FilterChip(guardianView=="history",onClick={guardianView="history"},label={Text(if(language=="de")"Ergebnisse" else "النتائج")},modifier=Modifier.heightIn(min=48.dp))
+    }else Text(stringResource(R.string.exam_overview),Modifier.focusRequester(headingFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+    if(actor?.persona==Persona.Teacher&&offering?.optBoolean("canPlan")==true&&offering.optBoolean("canPublish"))
+        SchoolButton(stringResource(R.string.exam_teacher_new),enabled=examCreateReady,variant=SchoolButtonVariant.Primary,
             modifier=examListFocus("create",returning,examCreateReady,scroll){returning=null},onClick={
                 if(examCreateReady){origin=ExamOrigin("create",scroll.value);creating=true;notice=null}
             })
-    for((group,history) in histories)key(group){
+    val staffDateRead=scheduleRead(if(child==null)"/school/publishing-options" else null,requested,{url->model.timetableObject(url).getString("schoolDate").also{check(timetableDate(it))}},retainConfirmed=false,retainedScope=actor)
+    val staffDate=(staffDateRead as? AsyncState.Ready)?.content
+    for((group,history) in histories.filterKeys{child==null||it==guardianView})key(group){
         val current=nativeExamBrowseCurrent(history)
-        if(group!=null)Text(examGroupHeading(language,group),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+        if(group!=null)Text(examGroupHeading(language,group),Modifier.focusRequester(headingFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleMedium)
         val retained=(history.state as? AsyncState.WithContent)?.content?.data.orEmpty()
         if(retained.isNotEmpty()&&!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
         AsyncSurface(history.state,SkeletonShape.Records){page->
-            if(page.data.isEmpty()&&current)AsyncSurface<Nothing>(AsyncState.Empty()){}
-            val byDay=if(group=="upcoming")page.data.groupBy{it.getString("announcedDate")} else mapOf(null to page.data)
-            for((day,rows) in byDay){
-                day?.let{Text(isolate(reportDate(it,language)),Modifier.semantics{heading()},style=MaterialTheme.typography.titleSmall)}
+            if(page.data.isEmpty()&&current&&page.nextCursor==null)AsyncSurface<Nothing>(AsyncState.Empty()){}
+            val byDay=if(child!=null||staffDate==null)mapOf(null to page.data)else linkedMapOf(
+                R.string.exam_teacher_upcoming to page.data.filter{!it.isNull("announcementId")&&it.optString("announcedDate")>=staffDate}.sortedWith(compareBy({it.optString("announcedDate")},{it.optString("announcedTime")})),
+                R.string.exam_teacher_history to page.data.filter{!it.isNull("announcementId")&&it.optString("announcedDate")<staffDate}.sortedByDescending{it.optString("announcedDate")+" "+it.optString("announcedTime")},
+                R.string.exam_teacher_legacy to page.data.filter{it.isNull("announcementId")})
+            for((section,rows) in byDay){
+                if(section!=null&&rows.isNotEmpty())Text(stringResource(section),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
                 if(rows.isNotEmpty())PolishGroup{
                     rows.forEachIndexed{index,row->
                         val rowId=row.getString("id")
@@ -348,15 +360,15 @@ private fun ExamList(
                             val title=row.getString("title")
                             val kind=stringResource(examKindLabel(row.getString("kind")))
                             val status=if(row.isNull("announcementId"))R.string.exam_not_announced else R.string.exam_announced
-                            val time=row.string(if(group!=null)"announcedTime" else "time")
-                            val date=if(group!=null)row.string("resultDate")?:row.getString("announcedDate") else row.getString("date")
-                            val schedule=if(group=="upcoming")time?.let(::isolate) else familyExamDate(date,time,language)
-                            val score=if(group=="results"&&!row.isNull("resultMaxScore"))
+                            val time=row.string(if(!row.isNull("announcementId"))"announcedTime" else "time")
+                            val date=if(group!=null)row.string("resultDate")?:row.getString("announcedDate") else row.string("announcedDate")?:row.getString("date")
+                            val schedule=familyExamDate(date,time,language)
+                            val score=if(row.optString("scheduleGroup")=="results"&&!row.isNull("resultMaxScore"))
                                 examPoints(language,examValue(row,"resultScore"),row.getDouble("resultMaxScore")) else null
-                            val extras=if(group!=null)listOfNotNull(isolate(examRoomLabel(row.optJSONObject("announcedRoom"),language)),score)
-                                else listOf((if(row.isNull("announcementId"))"○ " else "✓ ")+stringResource(status))
-                            PolishRow(title=if(group!=null)isolate(name)+" · "+isolate(title) else isolate(title),
-                                subtitle=(listOfNotNull(kind,schedule)+extras).joinToString(" · "),
+                            val extras=if(group!=null)listOfNotNull(score,if(row.optString("scheduleGroup")=="pending")if(language=="de")"Ergebnis ausstehend" else "بانتظار النتيجة" else null)
+                                else if(row.isNull("announcementId"))listOf(stringResource(status)) else if(row.optBoolean("announcementPending"))listOf(stringResource(R.string.exam_schedule_changes)) else emptyList()
+                            PolishRow(title=isolate(title),
+                                subtitle=(if(group!=null)listOfNotNull(isolate(name),schedule)+extras else listOfNotNull(kind,schedule)+extras).joinToString(" · "),
                                 enabled=current,modifier=examListFocus(opener,returning,current,scroll){returning=null},onClick={
                                     if(current){origin=ExamOrigin(opener,scroll.value);expectedOffering=row.getString("offeringId");selected=rowId;notice=null}
                                 })
@@ -431,14 +443,14 @@ private fun ExamDetails(model:IdentityViewModel,item:JSONObject,language:String,
             val subject=item.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
             Text((if(guardian)"" else isolate(item.getString("classCode"))+" · ")+isolate(subject)+" · "+stringResource(examKindLabel(item.getString("kind"))))
             if(!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-            if(!guardian){
+            if(!guardian&&(official==null||item.optBoolean("announcementPending"))){
                 Text(stringResource(R.string.exam_date)+" · "+familyExamDate(item.getString("date"),item.string("time"),language))
                 Text(isolate(examRoomLabel(item.optJSONObject("room"),language)))
             }
             if(official!=null){
                 val label=if(guardian&&item.optString("scheduleGroup")=="upcoming")examGroupHeading(language,"upcoming") else stringResource(R.string.exam_announced)
                 Text(label+" · "+familyExamDate(official,item.string("announcedTime"),language))
-                Text(isolate(examRoomLabel(item.optJSONObject("announcedRoom"),language)))
+                if(!guardian||item.optJSONObject("announcedRoom")!=null)Text(isolate(examRoomLabel(item.optJSONObject("announcedRoom"),language)))
             }else if(!guardian)Text(stringResource(R.string.exam_not_announced))
             if(!guardian&&item.optBoolean("announcementPending"))Text(stringResource(R.string.exam_schedule_changes))
             if(!guardian)Text(stringResource(R.string.academic_maximum)+" · "+isolate(examNumber(language).format(maximum)))
@@ -448,9 +460,9 @@ private fun ExamDetails(model:IdentityViewModel,item:JSONObject,language:String,
     val task=baselineForEdit
     if(teacher&&task==null&&!marks){
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            if(item.optBoolean("canEdit"))SchoolButton(stringResource(R.string.exam_edit),enabled=current,
+            if(item.optBoolean("canEdit")&&item.optBoolean("canAnnounce"))SchoolButton(stringResource(R.string.exam_edit),enabled=current,
                 modifier=Modifier.focusRequester(editFocus),onClick={examDetailFocus="edit";baselineForEdit=NativeExamTask(ExamMode.Schedule,item)})
-            if(item.optBoolean("canAnnounce"))SchoolButton(stringResource(if(official==null)R.string.exam_announce else R.string.exam_reschedule),enabled=current,
+            if(item.optBoolean("canAnnounce")&&!item.optBoolean("canEdit"))SchoolButton(stringResource(if(official==null)R.string.exam_teacher_publish else R.string.exam_reschedule),enabled=current,
                 modifier=Modifier.focusRequester(announceFocus),onClick={examDetailFocus="announce";baselineForEdit=NativeExamTask(ExamMode.Announcement,item)})
             if(item.optBoolean("canReview"))SchoolButton(stringResource(R.string.exam_marks),enabled=current,modifier=Modifier.focusRequester(marksFocus),
                 onClick={examDetailFocus="marks";marks=true})
@@ -460,7 +472,7 @@ private fun ExamDetails(model:IdentityViewModel,item:JSONObject,language:String,
     if(teacher&&task!=null){
         val usable=nativeExamActionCurrent(task.item,item,current,task.mode)
         when(task.mode){
-            ExamMode.Schedule->ExamDraftForm(model,task.item.getString("offeringId"),task.item,::closeTask,usable,version,publish,reload){closeTask();updated(R.string.saved)}
+            ExamMode.Schedule->ExamDraftForm(model,task.item.getString("offeringId"),task.item,language,::closeTask,usable&&item.optBoolean("canAnnounce"),version,publish,reload,item.getString("classCode")+" · "+item.getString(if(language=="de")"subjectNameDe" else "subjectNameAr")){closeTask();updated(R.string.exam_schedule_saved)}
             ExamMode.Announcement->ExamScheduleReview(model,task.item,language,version,usable,publish,::closeTask,reload){closeTask();updated(R.string.exam_schedule_saved)}
         }
     }
@@ -493,11 +505,12 @@ private data class ExamDraft(val title:String,val date:String,val time:String,va
 private fun JSONObject.examDraft()=ExamDraft(getString("title"),getString("date"),string("time").orEmpty(),getString("kind"),
     BigDecimal.valueOf(getDouble("maxScore")).stripTrailingZeros().toPlainString(),string("roomId"))
 
-private fun matchingNativeExamReceipt(result:JSONObject,item:JSONObject?):Boolean {
-    val revision=item?.getInt("revision")?.plus(1)?:1
-    return examUuid.matches(result.optString("id"))&&result.opt("revision") is Number&&result.optDouble("revision")==revision.toDouble()&&
-        (item==null||result.optString("id")==item.getString("id"))
-}
+private fun matchingNativeExamReceipt(result:JSONObject,item:JSONObject?,draft:ExamDraft):Boolean =
+    examUuid.matches(result.optString("id"))&&examUuid.matches(result.optString("announcementId"))&&
+        result.optString("announcementId")!=item?.string("announcementId")&&
+        result.opt("revision") is Number&&result.optDouble("revision")==((item?.getInt("revision")?:0)+2).toDouble()&&
+        (item==null||result.optString("id")==item.getString("id"))&&result.optString("date")==draft.date&&
+        result.string("time")==draft.time&&runCatching{Instant.parse(result.getString("announcedAt"))}.isSuccess&&result.optString("change")==if(item?.string("announcementId")==null)"initial" else "reschedule"
 private fun nativeExamRoomAllowed(room:String?,base:String?,rooms:List<JSONObject>,current:Boolean):Boolean =
     room==null||room==base||current&&rooms.any{it.getString("id")==room}
 
@@ -507,95 +520,147 @@ private fun examRoomRead(model:IdentityViewModel,offering:String,date:String,ref
     return scheduleRead(path,refresh,{VersionedAcademicScope(model.records(it),refresh)},retainConfirmed=true,retainedScope=model.session?.actor)
 }
 
+private data class ExamOccurrence(val slotId:String,val date:String,val time:String,val room:JSONObject)
+private data class ExamOptions(val schoolDate:String,val dates:Set<String>,val occurrences:List<ExamOccurrence>,val revision:Int)
+private data class ExamPublishPreview(val draft:ExamDraft,val slotId:String?,val roomLabel:String)
+private fun examOptions(value:JSONObject,refresh:Int):ExamOptions{
+    val day=value.getString("schoolDate")
+    check(timetableDate(day))
+    val dates=value.getJSONArray("dates").let{array->(0 until array.length()).map{array.getString(it)}.toSet()}
+    check(dates.all(::timetableDate))
+    val occurrences=value.getJSONArray("occurrences").let{array->(0 until array.length()).map{index->
+        val row=array.getJSONObject(index);val room=row.getJSONObject("room")
+        ExamOccurrence(row.getString("slotId"),row.getString("date"),row.getString("time"),room).also{
+            check(examUuid.matches(it.slotId)&&it.date in dates&&clockPattern.matches(it.time)&&examUuid.matches(room.getString("id")))
+            check(room.getString("code").isNotBlank()&&room.getString("nameDe").isNotBlank()&&room.getString("nameAr").isNotBlank())
+        }
+    }}
+    check(occurrences.map{it.slotId to it.date}.distinct().size==occurrences.size)
+    return ExamOptions(day,dates,occurrences,refresh)
+}
+
 @Composable
-private fun ExamDraftForm(model:IdentityViewModel,offering:String,item:JSONObject?,cancel:()->Unit,current:Boolean,
-    refresh:Int,publish:(NativeTeachingGate?)->Unit,reload:()->Unit,saved:(String)->Unit){
+private fun ExamDraftForm(model:IdentityViewModel,offering:String,item:JSONObject?,language:String,cancel:()->Unit,current:Boolean,
+    refresh:Int,publish:(NativeTeachingGate?)->Unit,reload:()->Unit,contextLabel:String,saved:(String)->Unit){
     val actor=model.session?.actor
     val baseline=remember{item}
     val initial=remember{baseline?.examDraft()?:ExamDraft("","","","written","")}
     var draft by remember{mutableStateOf(initial)}
+    var slotId by remember{mutableStateOf<String?>(null)}
+    var manual by remember{mutableStateOf(baseline!=null)}
+    var preview by remember{mutableStateOf<ExamPublishPreview?>(null)}
+    var unresolved by remember{mutableStateOf(false)}
     val maximum=parseActivityScore(draft.maximum)
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     var inFlight by remember{mutableStateOf(false)}
     var notice by remember{mutableStateOf<Int?>(null)}
-    var exit by remember{mutableStateOf<(() -> Unit)?>(null)}
     var restoreEditor by remember{mutableStateOf(false)}
     val coroutine=rememberCoroutineScope()
     val editor=remember{FocusRequester()}
     val windowFocused=LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(editor){withFrameNanos{};runCatching{editor.requestFocus()}}
-    LaunchedEffect(windowFocused,restoreEditor){
-        if(windowFocused&&restoreEditor){withFrameNanos{};restoreEditor=false;runCatching{editor.requestFocus()}}
-    }
-    val latestPublish by rememberUpdatedState(publish)
-    val dirty=draft!=initial
-    val latestDirty by rememberUpdatedState(dirty)
-    fun requestExit(action:()->Unit){if(!inFlight&&exit==null){if(latestDirty)exit=action else action()}}
-    DisposableEffect(dirty,inFlight){
-        latestPublish(NativeTeachingGate(dirty,inFlight,::requestExit))
-        onDispose{latestPublish(null)}
-    }
+    LaunchedEffect(preview!=null){withFrameNanos{};runCatching{editor.requestFocus()}}
+    LaunchedEffect(windowFocused,restoreEditor){if(windowFocused&&restoreEditor){withFrameNanos{};restoreEditor=false;runCatching{editor.requestFocus()}}}
+    val requestExit=examTaskExit(draft!=initial||preview!=null,inFlight,publish){restoreEditor=true}
     ActiveTask(preventBack=inFlight)
-    val rooms=examRoomRead(model,offering,draft.date,refresh,current)
+    val path="/academics/exams/schedule-options?offeringId=${Uri.encode(offering)}"+(baseline?.let{"&examId=${Uri.encode(it.getString("id"))}"}?:"")
+    val optionsRead=scheduleRead(path.takeIf{current},refresh,{examOptions(model.timetableObject(it),refresh)},retainConfirmed=true,retainedScope=actor)
+    val options=(optionsRead as? AsyncState.WithContent)?.content
+    val optionsCurrent=current&&(optionsRead as? AsyncState.Ready)?.content?.revision==refresh
+    val rooms=examRoomRead(model,offering,draft.date,refresh,current&&manual)
     val choices=(rooms as? AsyncState.WithContent)?.content?.rows.orEmpty()
     val roomCurrent=current&&(rooms as? AsyncState.Ready)?.content?.revision==refresh
-    val originalRoom=initial.roomId.takeIf{initial.date==draft.date}
-    val roomAllowed=nativeExamRoomAllowed(draft.roomId,originalRoom,choices,roomCurrent)
-    val canSave=current&&actor?.persona==Persona.Teacher&&draft.title.isNotBlank()&&timetableDate(draft.date)&&validClock(draft.time)&&
-        maximum!=null&&maximum>BigDecimal.ZERO&&maximum<=examMaximum&&roomAllowed
+    val selected=options?.occurrences?.firstOrNull{it.slotId==slotId&&it.date==draft.date&&it.time==draft.time&&it.room.getString("id")==draft.roomId}
+    val previousRoom=initial.roomId.takeIf{initial.date==draft.date}
+    val room=selected?.room?:choices.firstOrNull{it.getString("id")==draft.roomId}?:baseline?.optJSONObject("room").takeIf{draft.roomId!=null&&draft.roomId==previousRoom}
+    val roomAllowed=if(manual)nativeExamRoomAllowed(draft.roomId,previousRoom,choices,roomCurrent)&&(draft.roomId==null||room!=null) else selected!=null
+    val changed=baseline==null||baseline.isNull("announcementId")||baseline.optBoolean("announcementPending")||draft.copy(title=draft.title.trim())!=initial
+    val canSave=current&&optionsCurrent&&actor?.persona==Persona.Teacher&&draft.title.isNotBlank()&&draft.date in options?.dates.orEmpty()&&clockPattern.matches(draft.time)&&
+        maximum!=null&&maximum>BigDecimal.ZERO&&maximum<=examMaximum&&roomAllowed&&changed
     val ready by rememberUpdatedState(canSave)
-    PolishEditor(true) {
-        Text(stringResource(if(baseline==null)R.string.exam_new else R.string.exam_edit),
-            Modifier.focusRequester(editor).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
-        Field(R.string.exam_label,draft.title,editable=!inFlight){draft=draft.copy(title=it.take(200))}
-        PolishDateField(R.string.exam_date,draft.date,enabled=!inFlight,adaptiveDialog=true){draft=draft.copy(date=it)}
-        Field(R.string.exam_time,draft.time,editable=!inFlight){raw->
-            val clock=raw.take(5).map{character->if(character.isDigit())character.digitToInt().digitToChar() else character}.joinToString("")
-            draft=draft.copy(time=clock)
-        }
-        if(draft.time.isNotBlank()&&!validClock(draft.time))
-            Text(stringResource(R.string.exam_time),color=MaterialTheme.colorScheme.error)
-        if(timetableDate(draft.date))ExamRoomChoices(rooms,draft.roomId,roomCurrent,!inFlight){draft=draft.copy(roomId=it)}
-        if(!roomAllowed)Text(stringResource(R.string.exam_room_unavailable),color=MaterialTheme.colorScheme.error)
-        Text(stringResource(R.string.exam_kind))
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            for(kind in listOf("oral","written")) FilterChip(draft.kind==kind,enabled=!inFlight,
-                onClick={draft=draft.copy(kind=kind)},label={Text(stringResource(examKindLabel(kind)))})
-        }
-        ScoreField(R.string.academic_maximum,draft.maximum,enabled=!inFlight,
-            errorMessage=if(draft.maximum.isNotBlank()&&(maximum==null||maximum<=BigDecimal.ZERO||maximum>examMaximum))
-                stringResource(R.string.exam_invalid_maximum) else null){draft=draft.copy(maximum=it)}
-        if(!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-        notice?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}
-        SchoolButton(stringResource(R.string.exam_save),enabled=canSave&&!inFlight&&exit==null,variant=SchoolButtonVariant.Primary,
-            busy=inFlight,reserveBusy=true,onClick={
-                if(inFlight||!ready||exit!=null)return@SchoolButton
-                val body=JSONObject().put("title",draft.title.trim()).put("date",draft.date).put("time",draft.time.takeIf(String::isNotBlank)?:JSONObject.NULL)
-                    .put("kind",draft.kind).put("maxScore",checkNotNull(maximum).toDouble()).put("roomId",draft.roomId?:JSONObject.NULL)
-                inFlight=true;notice=null
-                coroutine.launch{
-                    try{
-                        val verify:(JSONObject)->Unit={check(matchingNativeExamReceipt(it,baseline))}
-                        val result=if(baseline==null)model.schoolCommand(attempts,"/academics/exams","POST",body.put("offeringId",offering),verify)
-                        else model.schoolCommand(attempts,"/academics/exams/${Uri.encode(baseline.getString("id"))}","PATCH",body.put("revision",baseline.getInt("revision")),verify)
-                        if(model.session?.actor==actor)saved(result.getString("id"))
-                    }catch(cancelled:CancellationException){throw cancelled}
-                    catch(error:HttpFailure){
-                        notice=if(error.status==409)R.string.conflict else R.string.generic_error
-                        if(error.status in listOf(401,403,404,409))reload()
-                    }catch(_:Exception){notice=R.string.generic_error}
-                    finally{inFlight=false}
-                }
-            })
-        TextButton(enabled=!inFlight,onClick={requestExit(cancel)}){Text(stringResource(R.string.cancel))}
+    val editable=!inFlight&&!unresolved&&optionsCurrent
+    fun choose(occurrence:ExamOccurrence){
+        draft=draft.copy(date=occurrence.date,time=occurrence.time,roomId=occurrence.room.getString("id"));slotId=occurrence.slotId;manual=false
     }
-    exit?.let{action->
-        val keep=remember{FocusRequester()}
-        LaunchedEffect(keep){withFrameNanos{};runCatching{keep.requestFocus()}}
-        fun keepEditing(){exit=null;restoreEditor=true}
-        AlertDialog(onDismissRequest=::keepEditing,title={Text(stringResource(R.string.publish_unsaved_changes))},
-            confirmButton={TextButton(onClick={exit=null;action()}){Text(stringResource(R.string.publish_discard_changes))}},
-            dismissButton={TextButton(onClick=::keepEditing,modifier=Modifier.focusRequester(keep)){Text(stringResource(R.string.publish_keep_editing))}})
+    fun chooseDate(day:String){
+        val candidates=options?.occurrences.orEmpty().filter{it.date==day}
+        if(candidates.size==1)choose(candidates.single())else{
+            draft=draft.copy(date=day,time="",roomId=null);slotId=null;manual=candidates.isEmpty()
+        }
+    }
+    PolishEditor(true){
+        Text(stringResource(if(baseline==null)R.string.exam_teacher_new else R.string.exam_edit),Modifier.focusRequester(editor).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+        if(preview==null){
+            Field(R.string.exam_label,draft.title,editable=editable){draft=draft.copy(title=it.take(200))}
+            AsyncSurface(optionsRead,SkeletonShape.List){option->
+                PolishDateField(R.string.exam_teacher_day,draft.date,initialMonth=LocalDate.parse(option.schoolDate),clearable=false,
+                    allowedDate={it.toString() in option.dates},enabled=editable,adaptiveDialog=true,onChange=::chooseDate)
+                val suggestions=option.occurrences.filter{draft.date.isEmpty()||it.date==draft.date}.sortedWith(compareBy({it.date},{it.time})).let{if(draft.date.isEmpty())it.take(3)else it}
+                if(suggestions.isNotEmpty()){
+                    Text(stringResource(R.string.exam_teacher_occurrence))
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        suggestions.forEach{occurrence->
+                            FilterChip(selected=slotId==occurrence.slotId&&draft.date==occurrence.date,enabled=editable,
+                                onClick={choose(occurrence)},label={Text(familyExamDate(occurrence.date,occurrence.time,language)+" · "+isolate(examRoomLabel(occurrence.room,language)))})
+                        }
+                    }
+                }
+                if(draft.date in option.dates)FilterChip(manual,enabled=editable,onClick={
+                    if(!manual){slotId=null;manual=true;draft=draft.copy(time="",roomId=null)}
+                },label={Text(stringResource(R.string.exam_teacher_manual))})
+                if(manual&&draft.date in option.dates){
+                    Field(R.string.exam_time,draft.time,editable=editable){raw->
+                        draft=draft.copy(time=raw.take(5).map{if(it.isDigit())it.digitToInt().digitToChar() else it}.joinToString(""))
+                    }
+                    if(draft.time.isNotBlank()&&!clockPattern.matches(draft.time))Text(stringResource(R.string.exam_time),color=MaterialTheme.colorScheme.error)
+                    ExamRoomChoices(rooms,draft.roomId,roomCurrent,editable){draft=draft.copy(roomId=it)}
+                }
+            }
+            if(draft.date.isNotEmpty()&&!roomAllowed&&(manual||slotId!=null))Text(stringResource(R.string.exam_room_unavailable),color=MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.exam_kind))
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                for(kind in listOf("oral","written"))FilterChip(draft.kind==kind,enabled=editable,onClick={draft=draft.copy(kind=kind)},label={Text(stringResource(examKindLabel(kind)))})
+            }
+            ScoreField(R.string.academic_maximum,draft.maximum,enabled=editable,errorMessage=if(draft.maximum.isNotBlank()&&(maximum==null||maximum<=BigDecimal.ZERO||maximum>examMaximum))stringResource(R.string.exam_invalid_maximum) else null){draft=draft.copy(maximum=it)}
+        }else{
+            val exact=checkNotNull(preview)
+            PolishGroup{
+                Column(Modifier.testTag("exam-announcement-review").padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text(isolate(exact.draft.title)+" · "+stringResource(examKindLabel(exact.draft.kind)))
+                    Text(isolate(contextLabel))
+                    Text(familyExamDate(exact.draft.date,exact.draft.time,language))
+                    Text(isolate(exact.roomLabel))
+                    Text(stringResource(R.string.academic_maximum)+" · "+isolate(examNumber(language).format(checkNotNull(parseActivityScore(exact.draft.maximum)))))
+                }
+            }
+        }
+        if(!optionsCurrent)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        notice?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}
+        SchoolButton(stringResource(if(preview==null)R.string.exam_teacher_publish else R.string.exam_teacher_confirm),enabled=canSave&&!inFlight,variant=SchoolButtonVariant.Primary,busy=inFlight,reserveBusy=true,onClick={
+            if(inFlight||!ready)return@SchoolButton
+            val exact=preview
+            if(exact==null){preview=ExamPublishPreview(draft,slotId,examRoomLabel(room,language));notice=null;return@SchoolButton}
+            if(exact.draft!=draft||exact.slotId!=slotId)return@SchoolButton
+            val body=JSONObject().put("title",exact.draft.title.trim()).put("date",exact.draft.date).put("time",exact.draft.time)
+                .put("kind",exact.draft.kind).put("maxScore",checkNotNull(parseActivityScore(exact.draft.maximum)).toDouble()).put("roomId",exact.draft.roomId?:JSONObject.NULL)
+            exact.slotId?.let{body.put("slotId",it)}
+            inFlight=true;notice=null
+            coroutine.launch{
+                try{
+                    val verify:(JSONObject)->Unit={check(matchingNativeExamReceipt(it,baseline,exact.draft))}
+                    val result=if(baseline==null)model.schoolCommand(attempts,"/academics/exams/publish","POST",body.put("offeringId",offering),verify)
+                    else model.schoolCommand(attempts,"/academics/exams/${Uri.encode(baseline.getString("id"))}/publish","PATCH",body.put("revision",baseline.getInt("revision")),verify)
+                    if(model.session?.actor==actor)saved(result.getString("id"))
+                }catch(cancelled:CancellationException){throw cancelled}
+                catch(error:HttpFailure){
+                    unresolved=error.status>=500
+                    notice=if(error.status==409)R.string.conflict else R.string.generic_error
+                    if(error.status in listOf(401,403,404,409))reload()
+                }catch(_:Exception){unresolved=true;notice=R.string.generic_error}
+                finally{inFlight=false}
+            }
+        })
+        if(preview!=null)TextButton(enabled=!inFlight&&!unresolved,onClick={preview=null}){Text(stringResource(R.string.exam_edit))}
+        TextButton(enabled=!inFlight,onClick={requestExit(cancel)}){Text(stringResource(R.string.cancel))}
     }
 }
 
@@ -677,7 +742,7 @@ private fun ExamScheduleReview(model:IdentityViewModel,item:JSONObject,language:
         }
         if(!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
         notice?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}
-        SchoolButton(stringResource(if(review==null)R.string.exam_review_schedule else R.string.exam_confirm_schedule),
+        SchoolButton(stringResource(if(review==null)R.string.exam_teacher_publish else R.string.exam_teacher_confirm),
             enabled=valid&&!inFlight,variant=SchoolButtonVariant.Primary,busy=inFlight,reserveBusy=true,onClick={
                 if(inFlight||!liveValid)return@SchoolButton
                 if(review==null){preview=NativeExamSchedulePreview(draft,room?.let{examRoomLabel(it,language)});notice=null;return@SchoolButton}
@@ -719,7 +784,7 @@ private fun ExamRoomChoices(rooms:AsyncState<VersionedAcademicScope>,selected:St
         }
     }
 }
-private fun examGroupHeading(language:String,group:String)=if(language=="de")when(group){"upcoming"->"Anstehende Prüfungen";"results"->"Prüfungsergebnisse";else->"Ergebnis ausstehend"} else when(group){"upcoming"->"الامتحانات القادمة";"results"->"نتائج الامتحانات";else->"بانتظار النتيجة"}
+private fun examGroupHeading(language:String,group:String)=if(language=="de")when(group){"upcoming"->"Anstehende Prüfungen";"history"->"Prüfungsergebnisse";else->"Ergebnis ausstehend"} else when(group){"upcoming"->"الامتحانات القادمة";"history"->"نتائج الامتحانات";else->"بانتظار النتيجة"}
 private fun familyExamDate(date:String,time:String?,language:String):String{
     val day=java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(language)))
     return isolate(if(time.isNullOrBlank())day else "$day · $time")

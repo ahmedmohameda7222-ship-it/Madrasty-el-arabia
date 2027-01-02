@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="teacher_evaluation_show_period">عرض الفترة</string>
+    <string name="teacher_evaluation_pupils">الطلاب</string>
+    <string name="teacher_evaluation_open">لم يُنشر بعد</string>
+    <string name="teacher_evaluation_confirm_publish">تأكيد النشر</string>
+    <string name="teacher_evaluation_strengths_optional">نقاط القوة (اختياري)</string>
+    <string name="teacher_evaluation_improvements_optional">نقاط التحسين (اختياري)</string>
+    <string name="teacher_evaluation_continue">متابعة التعديل</string>
+    <string name="teacher_evaluation_published">نُشر التقييم.</string>
+    <string name="teacher_evaluation_corrected">نُشر التصحيح.</string>
+</resources>

@@ -5,12 +5,12 @@ import { useEffect,useLayoutEffect,useRef,useState,type FormEvent,type RefObject
 import { z } from "zod";
 import {
   createFamilyInput, createFamilyChildInput, createdFamilySchema, studentSchema,
-  schoolClassSchema, yearSchema, familySituation, familyRelationship, type Locale, type Guardian, type Student,
+  schoolClassSchema, yearSchema, familySituation, familyRelationship, type Locale,
 } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { useAdminCommand } from "@/api/commands";
 import { dictionary, localizedError } from "@/i18n";
-import { ExistingPersonPicker } from "./FamilyPeople";
+import {OfficialStudentNumberField,useOfficialStudentNumbers,isOfficialNumberConflict,numberTakenCopy} from "./OfficialStudentNumber";
 import { Icon } from "@/ui/Icon";
 import {AsyncSurface} from "@/ui/AsyncSurface";
 import {ActiveTask} from "@/ui/ScreenMode";
@@ -18,13 +18,13 @@ import {ActiveTask} from "@/ui/ScreenMode";
 type Classroom = z.infer<typeof schoolClassSchema>;
 type Relation = z.infer<typeof familyRelationship>;
 type LinkDraft = {state:"none"|"pending"|"approved";relationship:Relation};
-type ChildDraft = { key:number; name:string; classId:string; birthDate:string; existingId?:string; links:Record<number,LinkDraft>; payer?:number; metadata:Partial<Record<StudentMetadataKey,string>> };
-type AdultDraft = {key:number;name:string;email:string;phone:string;address:string;birthDate:string;language:Locale;existingId?:string};
+type ChildDraft = { key:number; name:string; classId:string; birthDate:string;  links:Record<number,LinkDraft>; payer?:number; metadata:Partial<Record<StudentMetadataKey,string>> };
+type AdultDraft = {key:number;name:string;email:string;phone:string;address:string;language:Locale;};
 const yearList = yearSchema.array();
 const classList = schoolClassSchema.array();
 let sequence = 0;
 const childDraft = (): ChildDraft => ({ key: ++sequence, name: "", classId: "", birthDate:"",links:{},metadata:{} });
-const adultDraft=(language:Locale):AdultDraft=>({key:++sequence,name:"",email:"",phone:"",address:"",birthDate:"",language});
+const adultDraft=(language:Locale):AdultDraft=>({key:++sequence,name:"",email:"",phone:"",address:"",language});
 
 const copy = {
   de: {
@@ -103,8 +103,8 @@ export function ClassPicker({locale,classes,value,onChange,disabled}:{locale:Loc
 export const situationNames={de:{unknown:"Keine Angabe",together:"Zusammenlebend",separated:"Getrennt lebend",divorced:"Geschieden",single:"Alleinerziehend",other:"Andere Situation"},ar:{unknown:"بدون تحديد",together:"يعيشان معًا",separated:"منفصلان",divorced:"مطلقان",single:"ولي أمر واحد",other:"وضع آخر"}} as const;
 export const relationNames={de:{unspecified:"Keine Angabe",father:"Vater",mother:"Mutter",legal:"Gesetzliche Vertretung",other:"Andere Bezugsperson"},ar:{unspecified:"بدون تحديد",father:"الأب",mother:"الأم",legal:"الوصي القانوني",other:"شخص مسؤول آخر"}} as const;
 const wizardCopy={
- de:{family:"Familienname",situation:"Familiensituation (optional)",privacy:"Die Familiensituation ändert keine Zugriffsrechte. Nur berechtigte Schulverwaltung sieht diese Angabe.",steps:["Familie und Personen","Zuordnung und Prüfung"],next:"Weiter",back:"Zurück",birth:"Geburtsdatum (optional)",address:"Notfalladresse (optional)",existing:"Vorhandene Person wählen",newPerson:"Neue Person",remove:"Entfernen",adult:"Person",link:"Zugang zum Kind",none:"Nicht neu verknüpfen",pending:"Zur Prüfung",approved:"Bestätigter Zugang",relation:"Beziehung zum Kind",linkHelp:"Nur ausdrücklich bestätigte Verknüpfungen erlauben den Zugriff auf Kinderdaten. Bestehende Rechte werden hier nicht widerrufen.",payer:"Zahlungsverantwortung",later:"Später festlegen",payerHelp:"Zahler können später in den Buchhaltungseinstellungen geändert werden. Für neue Kinder gilt die Auswahl ab dem aktuellen Schulmonat.",invalidLink:"Bitte bestätigen Sie mindestens eine berechtigte Person pro Kind und wählen Sie die Beziehung.",invalidPerson:"Bitte prüfen Sie Namen, E-Mail-Adressen und doppelte Personen.",review:"Bitte prüfen Sie die Namen, Klassen und Zugriffsrechte.",confirm:"Ich habe die Angaben und Berechtigungen geprüft.",noInvite:"Einladungen werden nicht automatisch versendet. Sie können sie nach dem Speichern vorbereiten.",existingHint:"Ein vorhandener Datensatz wird verwendet, nicht überschrieben.",emailOptional:"E-Mail-Adresse (für ein Konto erforderlich)",count:"Schritt",selected:"Ausgewählt",create:"Weitere Person hinzufügen"},
- ar:{family:"اسم الأسرة",situation:"الوضع الأسري (اختياري)",privacy:"الوضع الأسري لا يغيّر صلاحيات الوصول. يراه فقط مسؤولو شؤون الطلاب المصرح لهم.",steps:["الأسرة والأشخاص","الروابط والمراجعة"],next:"التالي",back:"السابق",birth:"تاريخ الميلاد (اختياري)",address:"عنوان الطوارئ (اختياري)",existing:"اختيار شخص موجود",newPerson:"شخص جديد",remove:"إزالة",adult:"ولي أمر",link:"الوصول إلى بيانات الطفل",none:"عدم إنشاء رابط جديد",pending:"بانتظار المراجعة",approved:"وصول معتمد",relation:"العلاقة بالطفل",linkHelp:"فقط الروابط المعتمدة صراحةً تسمح بالوصول إلى بيانات الطفل. الصلاحيات الحالية لا تُلغى هنا.",payer:"مسؤول السداد",later:"تحديد لاحقًا",payerHelp:"يمكن تغيير مسؤول السداد لاحقًا من إعدادات الحسابات. اختيار الطفل الجديد يبدأ من شهر المدرسة الحالي.",invalidLink:"اعتمد ولي أمر واحدًا على الأقل لكل طفل وحدد العلاقة.",invalidPerson:"راجع الأسماء والبريد الإلكتروني وتكرار الأشخاص.",review:"راجع الأسماء والفصول وصلاحيات الوصول.",confirm:"راجعت البيانات والصلاحيات.",noInvite:"لن تُرسل الدعوات تلقائيًا. يمكنك تجهيزها بعد الحفظ.",existingHint:"سيُستخدم السجل الموجود دون استبدال بياناته.",emailOptional:"البريد الإلكتروني (مطلوب للحساب)",count:"الخطوة",selected:"تم الاختيار",create:"إضافة ولي أمر آخر"},
+ de:{family:"Familienname",situation:"Familiensituation (optional)",privacy:"Die Familiensituation ändert keine Zugriffsrechte. Nur berechtigte Schulverwaltung sieht diese Angabe.",steps:["Familie und Personen","Zuordnung und Prüfung"],next:"Weiter",back:"Zurück",birth:"Geburtsdatum (optional)",address:"Notfalladresse (optional)",remove:"Entfernen",adult:"Person",link:"Zugang zum Kind",none:"Nicht neu verknüpfen",pending:"Zur Prüfung",approved:"Bestätigter Zugang",relation:"Beziehung zum Kind",linkHelp:"Nur ausdrücklich bestätigte Verknüpfungen erlauben den Zugriff auf Kinderdaten.",payer:"Zahlungsverantwortung",later:"Später festlegen",payerHelp:"Zahler können später in den Buchhaltungseinstellungen geändert werden. Für neue Kinder gilt die Auswahl ab dem aktuellen Schulmonat.",invalidLink:"Bitte bestätigen Sie mindestens eine berechtigte Person pro Kind und wählen Sie die Beziehung.",invalidPerson:"Bitte prüfen Sie Namen, E-Mail-Adressen und doppelte Personen.",review:"Bitte prüfen Sie die Namen, Klassen und Zugriffsrechte.",confirm:"Ich habe die Angaben und Berechtigungen geprüft.",noInvite:"Einladungen und Gebühren werden beim Speichern nicht automatisch erstellt.",emailOptional:"E-Mail-Adresse (für ein Konto erforderlich)",count:"Schritt",create:"Weitere Person hinzufügen"},
+ ar:{family:"اسم الأسرة",situation:"الوضع الأسري (اختياري)",privacy:"الوضع الأسري لا يغيّر صلاحيات الوصول. يراه فقط مسؤولو شؤون الطلاب المصرح لهم.",steps:["الأسرة والأشخاص","الروابط والمراجعة"],next:"التالي",back:"السابق",birth:"تاريخ الميلاد (اختياري)",address:"عنوان الطوارئ (اختياري)",remove:"إزالة",adult:"ولي أمر",link:"الوصول إلى بيانات الطفل",none:"عدم إنشاء رابط جديد",pending:"بانتظار المراجعة",approved:"وصول معتمد",relation:"العلاقة بالطفل",linkHelp:"فقط الروابط المعتمدة صراحةً تسمح بالوصول إلى بيانات الطفل.",payer:"مسؤول السداد",later:"تحديد لاحقًا",payerHelp:"يمكن تغيير مسؤول السداد لاحقًا من إعدادات الحسابات. اختيار الطفل الجديد يبدأ من شهر المدرسة الحالي.",invalidLink:"اعتمد ولي أمر واحدًا على الأقل لكل طفل وحدد العلاقة.",invalidPerson:"راجع الأسماء والبريد الإلكتروني وتكرار الأشخاص.",review:"راجع الأسماء والفصول وصلاحيات الوصول.",confirm:"راجعت البيانات والصلاحيات.",noInvite:"لن تُرسل الدعوات أو تُنشأ الرسوم تلقائيًا عند الحفظ.",emailOptional:"البريد الإلكتروني (مطلوب للحساب)",count:"الخطوة",create:"إضافة ولي أمر آخر"},
 } as const;
 export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onDirty,requestExit}:{
  locale:Locale;saved:(guardianId:string,familyId?:string)=>void;cancel:()=>void;financeIssue?:boolean;
@@ -115,30 +115,19 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
  const [step,setStep]=useState(0),[familyName,setFamilyName]=useState(""),[situation,setSituation]=useState<z.infer<typeof familySituation>>("unknown");
  const [adults,setAdults]=useState<AdultDraft[]>(()=>[adultDraft(locale)]),[children,setChildren]=useState<ChildDraft[]>(()=>[childDraft()]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[confirmed,setConfirmed]=useState(false);
- const [picker,setPicker]=useState<{kind:"guardian"|"student";key:number}>();
  const [created,setCreated]=useState<z.infer<typeof createdFamilySchema>>();
  const ownFlight=useRef<symbol|null>(null),stageHeading=useRef<HTMLHeadingElement>(null),feedback=useRef<HTMLParagraphElement>(null);
- const pickerOpener=useRef<HTMLElement|null>(null),pickerSurface=useRef<HTMLDivElement>(null),pickerRestoring=useRef(false);
- const adultValues=(person:AdultDraft)=>!!(person.existingId||person.name.trim()||person.email.trim()||person.phone.trim()||person.birthDate||person.address.trim()||person.language!==locale);
- const childValues=(person:ChildDraft)=>!!(person.existingId||person.name.trim()||person.birthDate||person.classId||person.payer!==undefined||
+ const numberCheck=useOfficialStudentNumbers(children.map(c=>c.metadata.officialNumber??""));
+ const adultValues=(person:AdultDraft)=>!!(person.name.trim()||person.email.trim()||person.phone.trim()||person.address.trim()||person.language!==locale);
+ const childValues=(person:ChildDraft)=>!!(person.name.trim()||person.birthDate||person.classId||person.payer!==undefined||
    Object.values(person.links).some(link=>link.state!=="none")||Object.values(person.metadata).some(v=>v?.trim()));
  useLayoutEffect(()=>{
    onDirty(!created&&(!!familyName.trim()||situation!=="unknown"||adults.length!==1||children.length!==1||
      adults.some(adultValues)||children.some(childValues)||confirmed));
  },[familyName,situation,adults,children,confirmed,created,onDirty,locale]);
  useLayoutEffect(()=>{stageHeading.current?.focus();},[step]);
- useLayoutEffect(()=>{
-   if(picker)pickerSurface.current?.querySelector<HTMLInputElement>("input[type=search]")?.focus({preventScroll:true});
-   else if(pickerRestoring.current){pickerRestoring.current=false;const origin=pickerOpener.current;(origin?.isConnected?origin:stageHeading.current)?.focus({preventScroll:true});}
- },[picker]);
  useLayoutEffect(()=>{if(!busy&&(error||created))feedback.current?.focus({preventScroll:!error});},[error,created,busy]);
  useEffect(()=>()=>{if(flight.current===ownFlight.current)flight.current=null;ownFlight.current=null;},[flight]);
- function returnPickerFocus(){pickerRestoring.current=true;setPicker(undefined);}
- function openPicker(kind:"guardian"|"student",key:number,opener:HTMLElement){
-   if(busy||created)return;
-   if(picker?.kind===kind&&picker.key===key){returnPickerFocus();return;}
-   pickerOpener.current=opener;setPicker({kind,key});
- }
  function protectFields(origin:HTMLElement|null,dirty:boolean,commit:()=>void){
    requestExit(origin,commit,false,{dirty:()=>dirty,clear:()=>{}});
  }
@@ -146,45 +135,24 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
  const updateAdult=(key:number,patch:Partial<AdultDraft>)=>{setConfirmed(false);setAdults(rows=>rows.map(row=>row.key===key?{...row,...patch}:row));};
  const updateChild=(key:number,patch:Partial<ChildDraft>)=>{setConfirmed(false);setChildren(rows=>rows.map(row=>row.key===key?{...row,...patch}:row));};
  const removeAdult=(key:number)=>{setAdults(rows=>rows.filter(r=>r.key!==key));setChildren(rows=>rows.map(c=>{const links={...c.links};delete links[key];return {...c,links,payer:c.payer===key?undefined:c.payer};}));};
- const choose=(person:Student|Guardian)=>{
-   if(!picker||busy||created)return;
-   const source=picker;
-   const origin=document.activeElement instanceof HTMLElement?document.activeElement:null;
-   const adult=adults.find(row=>row.key===source.key),child=children.find(row=>row.key===source.key);
-   if(source.kind==="guardian"&&adult&&"contactEmail" in person){
-     protectFields(origin,!adult.existingId&&adultValues(adult),()=>{
-       updateAdult(source.key,{existingId:person.id,name:person.displayName,email:person.contactEmail??"",phone:person.contactPhone??"",language:person.correspondenceLocale,birthDate:"",address:""});
-       returnPickerFocus();
-     });
-   }else if(source.kind==="student"&&child&&"studentNumber" in person){
-     protectFields(origin,!child.existingId&&childValues(child),()=>{
-       updateChild(source.key,{existingId:person.id,name:person.displayName,classId:"",birthDate:"",payer:undefined,links:{},metadata:{}});
-       returnPickerFocus();
-     });
-   }
- };
- const pickerPanel=(kind:"guardian"|"student",key:number,exclude:string[])=>picker?.kind===kind&&picker.key===key&&
-   <div role="region" aria-label={w.existing} ref={pickerSurface} id={`family-wizard-${kind}-${key}`} onKeyDown={event=>{
-     if(event.key==="Escape"&&!event.defaultPrevented){event.preventDefault();event.stopPropagation();returnPickerFocus();}
-   }}><ExistingPersonPicker locale={locale} kind={kind} exclude={exclude} disabled={busy} select={choose}/>
-   <NativeButton type="button" onClick={returnPickerFocus}>{labels.close}</NativeButton></div>;
  const linkOf=(c:ChildDraft,a:AdultDraft):LinkDraft=>c.links[a.key]??{state:"none",relationship:"unspecified"};
  const updateLink=(c:ChildDraft,a:AdultDraft,patch:Partial<LinkDraft>)=>{
    const link={...linkOf(c,a),...patch};updateChild(c.key,{links:{...c.links,[a.key]:link},payer:c.payer===a.key&&link.state!=="approved"?undefined:c.payer});
  };
  const input=()=>createFamilyInput.safeParse({displayName:familyName,situation,
-   guardians:adults.map(a=>({displayName:a.name,contactEmail:a.email.trim()||null,contactPhone:a.phone.trim()||null,correspondenceLocale:a.language,existingId:a.existingId,birthDate:a.existingId?undefined:a.birthDate||null,emergencyAddress:a.existingId?undefined:a.address.trim()||null})),
-   children:children.map(c=>({displayName:c.name,existingId:c.existingId,classId:c.existingId?undefined:c.classId||null,birthDate:c.existingId?undefined:c.birthDate||null,...(c.existingId?{}:Object.fromEntries(Object.entries(c.metadata).map(([key,value])=>[key,studentMetadataFormValue(key as StudentMetadataKey,value??"")]))),
+   guardians:adults.map(a=>({displayName:a.name,contactEmail:a.email.trim()||null,contactPhone:a.phone.trim()||null,correspondenceLocale:a.language,emergencyAddress:a.address.trim()||null})),
+   children:children.map(c=>({displayName:c.name,classId:c.classId||null,birthDate:c.birthDate||null,...Object.fromEntries(Object.entries(c.metadata).map(([key,value])=>[key,studentMetadataFormValue(key as StudentMetadataKey,value??"")])),
     guardianLinks:adults.flatMap((a,i)=>{const l=linkOf(c,a);return l.state==="none"?[]:[{guardianIndex:i,relationship:l.relationship,approved:l.state==="approved"}];}),
-    payerGuardianIndex:financeIssue&&!c.existingId&&c.payer!==undefined?adults.findIndex(a=>a.key===c.payer):undefined}))});
+    payerGuardianIndex:financeIssue&&c.payer!==undefined?adults.findIndex(a=>a.key===c.payer):undefined}))});
  const classSelectionValid=children.every(child=>!child.classId||!!school.yearId&&!school.readingYears&&!school.readingClasses&&!school.yearError&&!school.classError&&school.classes.some(c=>c.id===child.classId));
  const linksValid=children.every(child=>adults.some(adult=>linkOf(child,adult).state==="approved")&&adults.every(adult=>linkOf(child,adult).state==="none"||linkOf(child,adult).relationship!=="unspecified"));
  const submit=async(event:FormEvent<HTMLFormElement>)=>{
    event.preventDefault();
    if(flight.current||created)return;
-   setError("");setPicker(undefined);
+   setError("");
    const emails=adults.map(adult=>adult.email.trim().toLowerCase()).filter(Boolean);
    if(!familyName.trim()||new Set(emails).size!==emails.length||adults.some(adult=>!adult.name.trim())||children.some(child=>!child.name.trim())){setError(w.invalidPerson);return;}
+   if(numberCheck.blocked){if(numberCheck.states.includes("taken"))setError(numberTakenCopy(locale));return;}
    if(!classSelectionValid){setError(ar?"اختيار الفصل غير مؤكد. راجع الفصل قبل الحفظ.":"Die Klassenauswahl ist nicht bestätigt. Bitte prüfen.");return;}
    if(step===0){setStep(1);setConfirmed(false);return;}
    if(!linksValid){setError(w.invalidLink);return;}
@@ -198,7 +166,8 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
      // editor defers navigation after this successful write.
      flight.current=null;ownFlight.current=null;setBusy(false);onDirty(false);
      setCreated(response);
-   }catch(error){if(flight.current===token)setError(message(locale,error));}
+     saved(response.guardianIds[0],response.familyId);
+   }catch(error){if(flight.current===token){if(isOfficialNumberConflict(error)){setConfirmed(false);setStep(0);setError(numberTakenCopy(locale));numberCheck.refresh();}else setError(message(locale,error));}}
    finally{if(flight.current===token){flight.current=null;ownFlight.current=null;setBusy(false);}}
  };
  return <section className="family-wizard auth-card" aria-labelledby="family-wizard-title">
@@ -206,19 +175,6 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
   <h1 id="family-wizard-title">{t.newFamily}</h1>
   {created?<div className="auth-form">
     <p ref={feedback} tabIndex={-1} role="status" className="notice">{t.saved}</p>
-    <h2>{ar?"الأطفال المسجلون في الأسرة":"Erfasste Kinder der Familie"}</h2>
-    <ul className="group-list family-list" aria-label={ar?"نتيجة التسجيل":"Registrierungsergebnis"}>
-      {created.children.map(child=>{const outcome=created.registrationResults?.find(row=>row.studentId===child.id);return <li key={child.id} className="family-list-row"><span className="family-row-label">
-        <strong><bdi>{child.displayName}</bdi></strong><small><bdi dir="ltr">{child.officialNumber??child.studentNumber}</bdi></small>
-        <small>{outcome?.placement?<><bdi>{outcome.placement.code} · {ar?outcome.placement.nameAr:outcome.placement.nameDe}</bdi> · <bdi dir="ltr">{outcome.placement.effectiveFrom}</bdi></>:child.currentClass?<bdi>{child.currentClass.code} · {ar?child.currentClass.nameAr:child.currentClass.nameDe}</bdi>:
-          outcome?(ar?"لم يُنشأ قيد جديد في هذا التسجيل":"Keine neue Einschreibung bei dieser Registrierung"):(ar?"راجع القيد في ملف الأسرة":"Einschreibung im Familienprofil prüfen")}</small>
-        {outcome&&<><small>{outcome.profile==="created"?(ar?"ملف جديد":"Profil angelegt"):(ar?"ملف موجود":"Vorhandenes Profil")} · {ar?"روابط معتمدة":"Bestätigte Verknüpfungen"}: {outcome.approvedLinks} · {ar?"قيد المراجعة":"Ausstehend"}: {outcome.pendingLinks}</small>
-        <small>{outcome.payer==="designated"?(ar?"تم تحديد مسؤول السداد":"Zahler festgelegt"):(ar?"لم يُحدد مسؤول سداد ضمن هذا التسجيل":"Kein Zahler in dieser Registrierung festgelegt")}</small>
-        <small>{ar?"لم تصدر رسوم ولم ترسل دعوة في هذا التسجيل":"Bei dieser Registrierung keine Gebühren ausgestellt und keine Einladung gesendet"}</small></>}
-      </span></li>;})}
-    </ul>
-    <p className="family-hint">{ar?"افتح ملف الأسرة لتجهيز الدعوة أو تصحيح البريد أو إضافة طفل أو مراجعة الرسوم.":"Öffnen Sie das Familienprofil, um eine Einladung vorzubereiten, die E-Mail zu korrigieren, ein Kind hinzuzufügen oder Gebühren zu prüfen."}</p>
-    <p className="family-hint">{w.noInvite}</p>
     <NativeButton variant="primary" onClick={()=>saved(created.guardianIds[0],created.familyId)}>{ar?"فتح ملف الأسرة":"Familie öffnen"}</NativeButton>
   </div>:<>
   <NativeStepCaption label={w.count} current={step+1} total={w.steps.length} title={w.steps[step]??""}/>
@@ -228,28 +184,20 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
   <fieldset className="family-group-fields" disabled={busy}>
   {step===0&&<>
    <label>{w.family}<input autoComplete="off" dir="auto" value={familyName} required maxLength={200} onChange={e=>setFamilyName(e.target.value)}/></label>
-   <label>{w.situation}<select value={situation} onChange={e=>setSituation(familySituation.parse(e.target.value))}>{familySituation.options.map(v=><option key={v} value={v}>{situationNames[locale][v]}</option>)}</select></label>
-   <p className="family-hint">{w.privacy}</p>
+   <details className="auth-form"><summary>{ar?"بيانات الأسرة (اختياري)":"Weitere Familienangaben (optional)"}</summary><label>{w.situation}<select value={situation} onChange={e=>setSituation(familySituation.parse(e.target.value))}>{familySituation.options.map(v=><option key={v} value={v}>{situationNames[locale][v]}</option>)}</select></label>
+   <p className="family-hint">{w.privacy}</p></details>
 
    {adults.map((adult,i)=><fieldset className="family-fieldset auth-form" key={adult.key}>
     <legend>{w.adult} {i+1}</legend>
-    <div className="family-mode-row"><button type="button" className="plain-button" aria-expanded={picker?.kind==="guardian"&&picker.key===adult.key}
-       aria-controls={picker?.kind==="guardian"&&picker.key===adult.key?`family-wizard-guardian-${adult.key}`:undefined}
-       onClick={event=>openPicker("guardian",adult.key,event.currentTarget)}>{w.existing}</button>
-      {adult.existingId&&<button type="button" className="plain-button" onClick={()=>updateAdult(adult.key,{...adultDraft(locale),key:adult.key,existingId:undefined})}>{w.newPerson}</button>}</div>
-    {pickerPanel("guardian",adult.key,adults.flatMap(a=>a.existingId?[a.existingId]:[]))}
-    {adult.existingId?<p className="family-hint"><bdi>{adult.name}</bdi> · {w.existingHint}</p>:<>
      <label>{t.name}<input dir="auto" name={"guardian"+(i+1)+"Name"} value={adult.name} required maxLength={200} onChange={e=>updateAdult(adult.key,{name:e.target.value})}/></label>
      <label>{w.emailOptional}<input name={"guardian"+(i+1)+"Email"} type="email" dir="ltr" value={adult.email} onChange={e=>updateAdult(adult.key,{email:e.target.value})}/></label>
      <label>{t.phone} {locale==="ar"?"(اختياري)":"(optional)"}<input type="tel" dir="ltr" value={adult.phone} maxLength={48} onChange={e=>updateAdult(adult.key,{phone:e.target.value})}/></label>
      <details className="auth-form" onInvalid={event=>{event.currentTarget.open=true;}}>
       <summary>{locale==="ar"?"بيانات إضافية (اختياري)":"Weitere Angaben (optional)"}</summary>
-     <label>{w.birth}<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} value={adult.birthDate} onChange={e=>updateAdult(adult.key,{birthDate:e.target.value})}/></label>
      <label>{w.address}<textarea value={adult.address} maxLength={500} onChange={e=>updateAdult(adult.key,{address:e.target.value})}/></label>
      <label>{t.language}<select value={adult.language} onChange={e=>updateAdult(adult.key,{language:e.target.value as Locale})}><option value="ar">العربية</option><option value="de">Deutsch</option></select></label>
      </details>
-    </>}
-    {adults.length>1&&<button type="button" className="plain-button" onClick={event=>protectFields(event.currentTarget,adultValues(adult),()=>{setPicker(undefined);removeAdult(adult.key);stageHeading.current?.focus();})}>{w.remove} · {w.adult} {i+1}</button>}
+    {adults.length>1&&<button type="button" className="plain-button" onClick={event=>protectFields(event.currentTarget,adultValues(adult),()=>{removeAdult(adult.key);stageHeading.current?.focus();})}>{w.remove} · {w.adult} {i+1}</button>}
    </fieldset>)}
    {adults.length<8&&<button type="button" className="plain-button" onClick={()=>setAdults(rows=>[...rows,adultDraft(locale)])}><Icon name="plus"/>{w.create}</button>}
 
@@ -257,19 +205,14 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
        children.some(child=>!!child.classId),()=>{school.chooseYear(id);setChildren(rows=>rows.map(c=>({...c,classId:""})));});}}/>
     {children.map((child,i)=><fieldset className="family-fieldset auth-form" key={child.key}>
       <legend>{t.child} {i+1}</legend>
-      <div className="family-mode-row"><button type="button" className="plain-button" aria-expanded={picker?.kind==="student"&&picker.key===child.key}
-       aria-controls={picker?.kind==="student"&&picker.key===child.key?`family-wizard-student-${child.key}`:undefined}
-       onClick={event=>openPicker("student",child.key,event.currentTarget)}>{w.existing}</button>
-      {child.existingId&&<button type="button" className="plain-button" onClick={()=>updateChild(child.key,{name:"",existingId:undefined,classId:"",birthDate:"",links:{},metadata:{}})}>{w.newPerson}</button>}</div>
-      {pickerPanel("student",child.key,children.flatMap(c=>c.existingId?[c.existingId]:[]))}
-      {child.existingId?<p className="family-hint"><bdi>{child.name}</bdi> · {w.existingHint}</p>:<>
         <label>{t.name}<input dir="auto" name={"child"+(i+1)+"Name"} value={child.name} required maxLength={200} onChange={e=>updateChild(child.key,{name:e.target.value})}/></label>
         <ClassPicker locale={locale} classes={school.classes} disabled={!school.yearId||school.readingClasses||!!school.classError} value={child.classId} onChange={v=>updateChild(child.key,{classId:v})}/>
         <label>{w.birth}<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0,10)} value={child.birthDate} onChange={e=>updateChild(child.key,{birthDate:e.target.value})}/></label>
-        <details><summary>{ar?"بيانات الطالب الإضافية (اختياري)":"Weitere Schülerdaten (optional)"}</summary><div className="auth-form">{studentDetailFields.map(({key,max,de,ar:labelAr})=><label key={key}>{ar?labelAr:de}{studentMetadataMultiline(key)?<textarea aria-label={ar?labelAr:de} maxLength={max} value={child.metadata[key]??""} onChange={e=>updateChild(child.key,{metadata:{...child.metadata,[key]:e.target.value}})}/>:<input dir={key==="officialNumber"?"ltr":"auto"} maxLength={max} value={child.metadata[key]??""} onChange={e=>updateChild(child.key,{metadata:{...child.metadata,[key]:e.target.value}})}/>}</label>)}</div></details>
-      </>}
+        <label>{ar?"الجنسية (اختياري)":"Staatsangehörigkeit (optional)"}<input name="nationality" maxLength={100} value={child.metadata.nationality??""} onChange={e=>updateChild(child.key,{metadata:{...child.metadata,nationality:e.target.value}})}/></label>
+        <OfficialStudentNumberField locale={locale} value={child.metadata.officialNumber??""} state={numberCheck.states[i]} onChange={value=>{setError("");updateChild(child.key,{metadata:{...child.metadata,officialNumber:value}});}}/>
+        <details><summary>{ar?"بيانات الطالب الإضافية (اختياري)":"Weitere Schülerdaten (optional)"}</summary><div className="auth-form">{studentDetailFields.filter(({key})=>key!=="officialNumber"&&key!=="nationality").map(({key,max,de,ar:labelAr})=><label key={key}>{ar?labelAr:de}{studentMetadataMultiline(key)?<textarea aria-label={ar?labelAr:de} maxLength={max} value={child.metadata[key]??""} onChange={e=>updateChild(child.key,{metadata:{...child.metadata,[key]:e.target.value}})}/>:<input dir="auto" maxLength={max} value={child.metadata[key]??""} onChange={e=>updateChild(child.key,{metadata:{...child.metadata,[key]:e.target.value}})}/>}</label>)}</div></details>
       {children.length>1&&<button type="button" className="plain-button" onClick={event=>protectFields(event.currentTarget,childValues(child),()=>{
-        setPicker(undefined);setChildren(rows=>rows.filter(c=>c.key!==child.key));stageHeading.current?.focus();
+        setChildren(rows=>rows.filter(c=>c.key!==child.key));stageHeading.current?.focus();
       })}>{w.remove} · {t.child} {i+1}</button>}
     </fieldset>)}
     {children.length<25&&<button type="button" className="plain-button" onClick={()=>setChildren(rows=>[...rows,childDraft()])}><Icon name="plus"/>{t.another}</button>}
@@ -281,14 +224,14 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
       <label>{w.link}<select value={link.state} onChange={e=>updateLink(child,adult,{state:e.target.value as LinkDraft["state"]})}><option value="none">{w.none}</option><option value="pending">{w.pending}</option><option value="approved">{w.approved}</option></select></label>
       {link.state!=="none"&&<label>{w.relation}<select value={link.relationship} onChange={e=>updateLink(child,adult,{relationship:familyRelationship.parse(e.target.value)})}>{familyRelationship.options.map(r=><option key={r} value={r}>{relationNames[locale][r]}</option>)}</select></label>}
     </div>;})}
-    {financeIssue&&!child.existingId&&<><label>{w.payer}<select value={child.payer??""} onChange={e=>updateChild(child.key,{payer:e.target.value?Number(e.target.value):undefined})}><option value="">{w.later}</option>{adults.filter(a=>linkOf(child,a).state==="approved").map(a=><option key={a.key} value={a.key}>{a.name}</option>)}</select></label><small>{w.payerHelp}</small></>}
+    {financeIssue&&<><label>{w.payer}<select value={child.payer??""} onChange={e=>updateChild(child.key,{payer:e.target.value?Number(e.target.value):undefined})}><option value="">{w.later}</option>{adults.filter(a=>linkOf(child,a).state==="approved").map(a=><option key={a.key} value={a.key}>{a.name}</option>)}</select></label><small>{w.payerHelp}</small></>}
    </fieldset>)}
 
     <h3><bdi>{familyName}</bdi></h3><p className="family-hint">{w.review}</p>
-    {children.map(child=><div key={child.key} className="family-review-card"><strong><bdi>{child.name}</bdi></strong><small><bdi>{child.existingId?w.selected:(school.classes.find(c=>c.id===child.classId)?.[locale==="ar"?"nameAr":"nameDe"]??t.noClass)}</bdi></small>
-      {!child.existingId&&studentDetailFields.filter(({key})=>child.metadata[key]?.trim()).map(({key,de,ar:labelAr})=><small key={key}>{ar?labelAr:de} · <bdi>{child.metadata[key]}</bdi></small>)}
-      {adults.map(adult=>{const l=linkOf(child,adult);return <div key={adult.key} className="family-review-line"><bdi>{adult.name}</bdi><span>{l.state==="none"?w.none:(relationNames[locale][l.relationship]+" · "+w[l.state])}{child.payer===adult.key?" · "+w.payer:""}</span></div>;})}</div>)}
-    <p className="family-hint">{w.noInvite}</p><NativeChoiceRow checked={confirmed} disabled={!linksValid||!classSelectionValid} onChange={e=>setConfirmed(e.target.checked)}>{w.confirm}</NativeChoiceRow>
+    {children.map(child=><div key={child.key} className="family-review-card"><strong><bdi>{child.name}</bdi></strong><small><bdi>{school.classes.find(c=>c.id===child.classId)?.[locale==="ar"?"nameAr":"nameDe"]??t.noClass}</bdi></small>
+      {studentDetailFields.filter(({key})=>(key==="officialNumber"||key==="nationality")&&child.metadata[key]?.trim()).map(({key,de,ar:labelAr})=><small key={key}>{ar?labelAr:de} · <bdi>{child.metadata[key]}</bdi></small>)}
+</div>)}
+    <p className="family-hint">{w.noInvite}</p><NativeChoiceRow checked={confirmed} disabled={!linksValid||!classSelectionValid||numberCheck.blocked} onChange={e=>setConfirmed(e.target.checked)}>{w.confirm}</NativeChoiceRow>
   </>}
   </fieldset>
   {step===0&&(school.readingYears||school.readingClasses)&&<p role="status">{labels.loading}</p>}
@@ -299,9 +242,9 @@ export function NewFamilyForm({locale,saved,cancel,financeIssue=false,flight,onD
   <NativeActionGroup className="family-wizard-actions"><NativeButton type="button" disabled={busy} onClick={()=>{
     if(flight.current)return;
     if(step===0){cancel();return;}
-    setPicker(undefined);setError("");setStep(step-1);
+    setError("");setStep(step-1);
   }}>{step===0?t.cancel:w.back}</NativeButton>
-  <NativeButton type="submit" variant="primary" busy={busy} busyLabel={labels.pending} disabled={!classSelectionValid||step===1&&(!confirmed||!linksValid)}>{step===1?t.save:w.next}</NativeButton></NativeActionGroup>
+  <NativeButton type="submit" variant="primary" busy={busy} busyLabel={labels.pending} disabled={numberCheck.blocked||!classSelectionValid||step===1&&(!confirmed||!linksValid)}>{step===1?t.save:w.next}</NativeButton></NativeActionGroup>
   </form></>}
  </section>;
 }

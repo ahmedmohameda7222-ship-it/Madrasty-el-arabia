@@ -1,14 +1,12 @@
 "use client";
 
-import { gestureAxis, recentGestureSamples, releaseHorizontal, type GestureSample } from "../../../ui/NativeMotion";
 import { NativeOverlay } from "../../../ui/NativeOverlays";
 import { NativeButton, NativeIconButton, NativeScopeSelect } from "../../../ui/NativeControls";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import {
-  attendanceClasses, childSummarySchema, schoolClassSchema, schoolDateSchema, timetableSlot, timetableWeekSchema, yearSchema,
+  childSummarySchema, schoolClassSchema, schoolDateSchema, timetableSlot, timetableWeekSchema, yearSchema,
   type Locale, type TimetableSlot, type TimetableWeek,
 } from "@madrasty/contracts";
 import { ApiResponseError } from "@/api/client";
@@ -18,6 +16,9 @@ import { GuardianChildMenu } from "@/features/school/GuardianChildMenu";
 import { AsyncSurface } from "@/ui/AsyncSurface";
 import { Icon } from "@/ui/Icon";
 import { TimetableEditor } from "./TimetableEditor";
+import {TeacherWeekRows} from "./TeacherWeekRows";
+import {ParentWeekRows} from "./ParentWeekRows";
+import {parentWeekGroups,parentWeekRange} from "./parent-week";
 import { minutes, timetableWords, TimetableRead, useTimetableRead } from "./shared";
 import css from "./Timetable.module.css";
 
@@ -99,6 +100,7 @@ export function Timetable({locale,child,initialClass,initialYear}:{
     if(!confirmedLinkedChildren?.some(item=>item.id===id)||chosen===id)return;
     childScope.choose(id);
     const url=new URL(window.location.href);url.searchParams.delete("weekDay");
+    if(!date&&currentGuardianWeek&&weekOf)url.searchParams.set("weekOf",weekOf);
     replaceTimetableLocation(url);
   }
 
@@ -159,6 +161,12 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   const currentTeacherWeek=teacher&&weekConfirmed;
   const currentGuardianWeek=guardian&&weekConfirmed&&!!chosen&&(view.value?.data as (TimetableWeek&{guardianChildId?:string})|undefined)?.guardianChildId===chosen;
   const guardianWeekReady=!guardian||currentGuardianWeek;
+  // A verified linked child may select a different civil week after an error.
+  // Never reuse an old child's data, nor enable paging against an unverified week.
+  const guardianDateRecovery=guardian&&!!chosen&&!!confirmedLinkedChildren&&!!view.value?.error&&!view.pending;
+  const guardianDateAvailable=guardianWeekReady||guardianDateRecovery;
+  const teacherDateAvailable=currentTeacherWeek||teacher&&!!view.value?.error&&!view.pending;
+  const compactDateAvailable=guardian?guardianDateAvailable:admin?currentAdminWeek||!!view.value?.error&&!view.pending:teacherDateAvailable;
   const teacherWeekReady=!teacher||currentTeacherWeek;
   const weekOffline=(admin||teacher||guardian)&&!view.value?.data&&!!view.value?.error&&typeof navigator!=="undefined"&&!navigator.onLine;
   const adminWeekHeading=useRef<HTMLHeadingElement>(null);
@@ -180,6 +188,8 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   const occurrenceCurrent=!!editRecord.value?.data&&!editRecord.pending&&!editRecord.value?.error&&
     (editRecord.value.data as TimetableSlot&{occurrenceRevision?:number}).occurrenceRevision===reload;
   const weekOf=view.value?.data?.weekOf;
+  const schoolToday=view.value?.data?.timezone?new Intl.DateTimeFormat("sv-SE",{timeZone:view.value.data.timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()):"";
+
   const occurrenceReturnKey=JSON.stringify([accountId,sessionId,persona,classId,selectedYear,weekOf]);
   const occurrenceReturn=useRef<{returnKey:string;href:string;scrollTop:number;openerId:string;keyboard:boolean}|null>(null);
   function closeOccurrence(){
@@ -199,37 +209,6 @@ export function Timetable({locale,child,initialClass,initialYear}:{
     owner.scrollTop=caller.scrollTop;
     if(caller.keyboard&&opener instanceof HTMLButtonElement&&!opener.disabled)opener.focus({preventScroll:true});
   },[editor,currentAdminWeek,occurrenceReturnKey]);
-
-  const swipe=useRef<{id:number;x:number;y:number;width:number;axis?:ReturnType<typeof gestureAxis>;samples:GestureSample[]}|null>(null);
-  const allowWeekDrag=process.env.NEXT_PUBLIC_MADRASTY_G6_COMPACT_NAV==="verified";
-  function startWeekDrag(event:PointerEvent<HTMLDivElement>){
-    swipe.current=null;
-    if(!allowWeekDrag||editor||!weekOf||admin&&!currentAdminWeek||!teacherWeekReady||!guardianWeekReady||!event.isPrimary||event.pointerType==="mouse"||
-      event.clientX<20||event.clientX>innerWidth-20||(event.target instanceof Element&&event.target.closest("button")))return;
-    swipe.current={id:event.pointerId,x:event.clientX,y:event.clientY,width:event.currentTarget.clientWidth,
-      samples:[{x:event.clientX,time:event.timeStamp}]};
-  }
-  function moveWeekDrag(event:PointerEvent<HTMLDivElement>){
-    const from=swipe.current;
-    if(!from||event.pointerId!==from.id)return;
-    const dx=event.clientX-from.x,dy=event.clientY-from.y;
-    from.axis??=gestureAxis(dx,dy);
-    if(from.axis==="vertical"){swipe.current=null;return;}
-    if(from.axis==="horizontal"){
-      from.samples=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
-      if(!event.currentTarget.hasPointerCapture(event.pointerId)) {
-        try {event.currentTarget.setPointerCapture(event.pointerId);} catch { /* No capture for a synthetic event. */ }
-      }
-    }
-  }
-  function finishWeekDrag(event:PointerEvent<HTMLDivElement>){
-    const from=swipe.current;swipe.current=null;
-    if(!from||from.axis!=="horizontal"||from.id!==event.pointerId||!weekOf||editor||admin&&!currentAdminWeek||!teacherWeekReady||!guardianWeekReady)return;
-    const dx=event.clientX-from.x;
-    const final=recentGestureSamples(from.samples,{x:event.clientX,time:event.timeStamp});
-    if(releaseHorizontal(dx,final,from.width*.25,10))
-      setDate(offsetDay(weekOf,((locale==="ar"?dx:-dx)>0?1:-1)*7));
-  }
 
   useEffect(()=>{
     const onFocus=()=>setReload(version=>version+1);
@@ -297,15 +276,15 @@ export function Timetable({locale,child,initialClass,initialYear}:{
     chooseClass("");
   }
   const pickerOffline=typeof navigator!=="undefined"&&!navigator.onLine&&(!yearData&&!!yearList.value?.error||!classData&&!!classList.value?.error);
-  return <div className={css.page} data-guardian-view={persona === "guardian" ? "true" : undefined}>
+  return <div className={css.page} data-guardian-view={persona === "guardian" ? "true" : undefined} data-teacher-view={teacher?"true":undefined} data-admin-view={admin?"true":undefined}>
     <header className={css.compactHeader}>
       <div><h1 ref={adminWeekHeading} tabIndex={admin&&classId?-1:undefined}>{text.title}</h1>
-      <p>{locale==="ar"?"الحصص الأسبوعية، أوقاتها والفصول":"Wochenstunden, Unterrichtszeiten und Klassen"}</p></div>
+</div>
       {admin&&classId&&!editor&&<div className={css.toolbarActions}>
         <button type="button" className="plain-button" onClick={moveToPicker}>
           {locale==="ar"?"كل الفصول":"Alle Klassen"}</button>
-        <button type="button" className="primary-button" disabled={!currentAdminWeek&&!editor} onClick={()=>{occurrenceReturn.current=null;setSavedBuildCount(undefined);setSavedOccurrence(undefined);setEdit(undefined);setEditor(x=>!x);}}>
-          {locale==="ar"?"+ إضافة حصة":"+ Stunde hinzufügen"}</button>
+        <button type="button" className="primary-button" disabled={!currentAdminWeek||confirmedPickerYear?.state==="closed"} onClick={()=>{occurrenceReturn.current=null;setSavedBuildCount(undefined);setSavedOccurrence(undefined);setEdit(undefined);setEditor(x=>!x);}}>
+          {locale==="ar"?"+ حصة":"+ Unterricht"}</button>
       </div>}
     </header>
 
@@ -356,23 +335,19 @@ export function Timetable({locale,child,initialClass,initialYear}:{
 
     {canRead&&(!admin||!editor)&&<section className={css.weekHeader} data-admin-week={admin?currentAdminWeek?"ready":"unavailable":undefined}>
       {admin&&classroom&&<strong>{locale==="ar"?classroom.nameAr:classroom.nameDe}</strong>}
-      <div className={css.weekControls} onPointerDown={startWeekDrag} onPointerMove={moveWeekDrag}
-        onPointerUp={finishWeekDrag} onPointerCancel={()=>{swipe.current=null;}}
-        onLostPointerCapture={event=>{if(event.target===event.currentTarget)swipe.current=null;}}>
+      <div className={css.weekControls}>
         <NativeIconButton aria-label={text.previous} disabled={!weekOf||admin&&!currentAdminWeek||!teacherWeekReady||!guardianWeekReady} onClick={()=>weekOf&&setDate(offsetDay(weekOf,-7))}><span aria-hidden="true" className={css.previousArrow}>‹</span></NativeIconButton>
-        <span className={css.weekInterval}>{weekOf?dayLabel(weekOf,locale,guardian)+" – "+dayLabel(offsetDay(weekOf,6),locale,guardian):"…"}</span>
+        <button ref={pickerTrigger} type="button" className={css.guardianWeekRange} data-guardian-week-range={guardian?true:undefined} data-teacher-week-range={teacher?true:undefined} data-admin-week-range={admin?true:undefined} aria-label={weekOf?text.date+": "+parentWeekRange(weekOf,locale):text.date} aria-haspopup="dialog" disabled={!compactDateAvailable} aria-expanded={datePickerOpen} onClick={()=>setDatePickerOpen(true)}>
+          <Icon name="calendar"/><span>{weekOf?parentWeekRange(weekOf,locale):date?parentWeekRange(mondayOf(date),locale):text.date}</span>
+        </button>
         <NativeIconButton aria-label={text.next} disabled={!weekOf||admin&&!currentAdminWeek||!teacherWeekReady||!guardianWeekReady} onClick={()=>weekOf&&setDate(offsetDay(weekOf,7))}><span aria-hidden="true" className={css.nextArrow}>›</span></NativeIconButton>
       </div>
-      <div className={css.weekDates}>
-        <button type="button" className="plain-button" disabled={!date} onClick={()=>setDate("")}>{text.today}</button>
-        {guardian?<>
-          <button ref={pickerTrigger} type="button" className={css.dateTrigger} aria-label={text.date} aria-haspopup="dialog" disabled={!weekOf||!guardianWeekReady} aria-expanded={datePickerOpen} onClick={()=>setDatePickerOpen(true)}><Icon name="calendar"/><bdi>{weekOf?new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(weekOf+"T12:00:00Z")):"…"}</bdi></button>
-          <NativeOverlay open={datePickerOpen&&guardianWeekReady} trigger={pickerTrigger} className="scope-sheet" aria-label={text.date} onDismiss={()=>setDatePickerOpen(false)}>
-            <div className="sheet-header"><h2>{locale==="ar"?"اختيار الأسبوع":"Woche wählen"}</h2><button type="button" className="plain-button" onClick={()=>setDatePickerOpen(false)}>{locale==="ar"?"إغلاق":"Schließen"}</button></div>
-            <input aria-label={text.date} type="date" value={date||weekOf||""} onChange={e=>{const selected=schoolDateSchema.safeParse(e.target.value).data;if(selected){setDate(selected);setDatePickerOpen(false);}}}/>
-          </NativeOverlay>
-        </>:<input aria-label={text.date} type="date" value={date||weekOf||""} onChange={e=>setDate(e.target.value)}/>} 
-      </div>
+      <NativeOverlay open={datePickerOpen&&compactDateAvailable} trigger={pickerTrigger} className="scope-sheet" aria-label={text.date} onDismiss={()=>setDatePickerOpen(false)}>
+        <div className="sheet-header"><h2>{locale==="ar"?"اختيار الأسبوع":"Woche wählen"}</h2><button type="button" className="plain-button" onClick={()=>setDatePickerOpen(false)}>{locale==="ar"?"إغلاق":"Schließen"}</button></div>
+        <input className={css.guardianDateInput} aria-label={text.date} type="date" value={date||weekOf||""} onChange={e=>{const selected=schoolDateSchema.safeParse(e.target.value).data;if(selected){setDate(selected);setDatePickerOpen(false);}}}/>
+        {date&&<button type="button" className="plain-button" onClick={()=>{setDate("");setDatePickerOpen(false);}}>{text.today}</button>}
+      </NativeOverlay>
+
     </section>}
 
     {admin&&classId&&editor&&edit&&!editRecord.value?.data&&<NativeButton className={css.back} onClick={closeOccurrence}>
@@ -381,15 +356,15 @@ export function Timetable({locale,child,initialClass,initialYear}:{
     {admin&&classId&&editor&&(edit
       ? <TimetableRead locale={locale} result={editRecord} shape="detail" showRefresh>{slot=><TimetableEditor
           key={slot.id+"/"+edit.date} locale={locale} initial={slot} occurrenceDate={edit.date}
-          initialClass={classId} initialYear={slot.yearId} confirmedOccurrence={occurrenceCurrent} refreshOccurrence={()=>setReload(revision=>revision+1)} pickClass={setClassId} saved={saved}
+          initialClass={classId} initialYear={slot.yearId} confirmedOccurrence={occurrenceCurrent&&confirmedPickerYear?.state==="active"&&!!edit.date&&edit.date>=schoolToday} refreshOccurrence={()=>setReload(revision=>revision+1)} pickClass={setClassId} saved={saved}
           close={closeOccurrence}/>}</TimetableRead>
       :<TimetableEditor locale={locale} initialClass={classId} initialYear={selectedYear}
         pickClass={setClassId} saved={saved} close={()=>setEditor(false)}/>)}
 
     {canRead&&(!admin||!editor)&&(weekOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:view.retry}}/>:
      <TimetableRead locale={locale} result={view} shape="calendar" showRefresh>{week=>
-      <WeekRows locale={locale} week={week} guardian={guardian} persistentDay={admin||teacher} displayClass={teacher} teacherAttendance={teacher&&currentTeacherWeek} attendanceRevision={reload} edit={admin&&currentAdminWeek?(id,schoolDate,opener,keyboard)=>{
-        if(!week.slots.some(slot=>slot.id===id&&slot.classId===classId&&slot.date===schoolDate))return;
+      guardian?<ParentWeekRows locale={locale} week={week}/>:teacher?<TeacherWeekRows locale={locale} week={week} current={currentTeacherWeek}/>:<WeekRows locale={locale} week={week} editableFrom={confirmedPickerYear?.state==="active"?schoolToday:undefined} edit={admin&&currentAdminWeek?(id,schoolDate,opener,keyboard)=>{
+        if(!week.slots.some(slot=>slot.id===id&&slot.classId===classId&&slot.date===schoolDate)||!schoolToday||schoolDate<schoolToday||confirmedPickerYear?.state!=="active")return;
         const owner=opener.closest<HTMLElement>("#school-content");
         occurrenceReturn.current=owner?{returnKey:occurrenceReturnKey,href:window.location.href,
           scrollTop:owner.scrollTop,openerId:opener.id,keyboard}:null;
@@ -399,80 +374,23 @@ export function Timetable({locale,child,initialClass,initialYear}:{
   </div>;
 }
 
-export function WeekRows({locale,week,edit,guardian=false,persistentDay=false,displayClass=false,teacherAttendance=false,attendanceRevision=0}:{
-  locale:Locale;week:TimetableWeek;guardian?:boolean;persistentDay?:boolean;displayClass?:boolean;teacherAttendance?:boolean;attendanceRevision?:number;edit?:(id:string,date:string,opener:HTMLButtonElement,keyboard:boolean)=>void;
-}){
-  const text=timetableWords[locale];
-  const [picked,setPicked]=useState<string>();
-  const search=useSearchParams();
-  const routeDay=schoolDateSchema.safeParse(search.get("weekDay")).data;
-  const day=guardian?(week.days.some(entry=>entry.date===routeDay)?routeDay:week.days[0]?.date):persistentDay?(week.days.some(entry=>entry.date===routeDay)?routeDay:undefined):(week.days.some(entry=>entry.date===picked)?picked:undefined);
-  const jump=useRef<string>(undefined);
-  useEffect(()=>{
-    if(!guardian||!jump.current||jump.current!==day)return;
-    const target=document.getElementById("guardian-week-day-"+jump.current);jump.current=undefined;
-    target?.scrollIntoView({block:"start"});
-  },[day,guardian]);
-  function selectDay(date:string){
-    if(!guardian){
-      if(persistentDay){const url=new URL(window.location.href);
-        if(day===date)url.searchParams.delete("weekDay");else url.searchParams.set("weekDay",date);
-        replaceTimetableLocation(url);
-      }else setPicked(day===date?undefined:date);
-      return;
-    }
-    if(date===day){document.getElementById("guardian-week-day-"+date)?.scrollIntoView({block:"start"});return;}
-    jump.current=date;
-    const url=new URL(window.location.href);url.searchParams.set("weekDay",date);replaceTimetableLocation(url);
-  }
-  const lang=locale==="ar"?"ar-EG":"de-DE";
-  return <section className={css.compactWeek} aria-label={text.title}>
-    <div className={`${css.dayStrip} native-week-strip`} role="group" aria-label={locale==="ar"?"أيام الأسبوع":"Wochentage"}>
-      {week.days.map(entry=><button type="button" key={entry.date} aria-label={dayLabel(entry.date,locale)} aria-pressed={day===entry.date}
-        onClick={()=>selectDay(entry.date)}>
-        <small>{new Intl.DateTimeFormat(lang,{weekday:"short",timeZone:"UTC"}).format(new Date(entry.date+"T12:00:00Z"))}</small>
-        <strong>{new Intl.DateTimeFormat(lang,{day:"numeric",timeZone:"UTC"}).format(new Date(entry.date+"T12:00:00Z"))}</strong>
-        <span className={css.lessonIndicator} data-teaching={week.slots.some(slot=>slot.date===entry.date&&slot.teaching)} aria-hidden="true"/>
-      </button>)}
-    </div>
-    <div className={css.dayGroups} data-full-week={!day||guardian?"true":undefined}>
-    {week.days.filter(entry=>guardian||!day||entry.date===day).map(({date,teaching})=>{
-      const lessons=week.slots.filter(slot=>slot.date===date).sort((a,b)=>a.start-b.start);
-      const hasTeaching=lessons.some(slot=>slot.teaching);
-      return <article className={`${css.day} ${hasTeaching?"":css.dayOff}`} key={date} id={guardian?"guardian-week-day-"+date:undefined} data-week-date={date}>
-        <div className={css.dayHead}><h3>{dayLabel(date,locale,guardian)}</h3>
-          {!guardian&&<span>{hasTeaching?(locale==="ar"?"حصص":"Unterricht"):lessons.length?text.canceled:teaching?(locale==="ar"?"لا توجد حصص":"Keine Stunden"):(locale==="ar"?"إجازة":"Unterrichtsfrei")}</span>}</div>
-        <div className={css.dayBody}>
-          {lessons.length===0&&<p className={css.emptyDay}>{teaching
-            ?(locale==="ar"?"لا توجد حصص":"Keine Stunden"):guardian?(locale==="ar"?"إجازة":"Unterrichtsfrei"):text.canceled}</p>}
-          <DayAttendance locale={locale} date={date} enabled={teacherAttendance&&hasTeaching} revision={attendanceRevision}>{authorizedClasses=>lessons.map(slot=><div className={css.lesson} data-calendar-event-kind="lesson" key={slot.id}>
-            <time dir="ltr"><strong>{minutes(slot.start)}</strong><br/>{minutes(slot.end)}</time>
-            <div className={css.lessonDetails}>
-              <strong>{locale==="ar"?slot.subjectNameAr:slot.subjectNameDe}</strong>
-              <small>{locale==="ar"?"حصة":"Unterrichtsstunde"}</small>
-              <small>{(locale==="ar"?slot.roomNameAr:slot.roomNameDe)||slot.roomCode}{slot.teacherName&&<> · <bdi>{slot.teacherName}</bdi></>}</small>
-              {(edit||displayClass)&&<small><bdi>{locale==="ar"?slot.classNameAr:slot.classNameDe}</bdi></small>}
-              {slot.substitute&&<span className={css.badge}>{text.substitute}</span>}
-              {!slot.teaching&&<span className={css.badge}>{text.canceled}</span>}
-              {slot.teaching&&authorizedClasses.has(slot.classId)&&<Link className="plain-button native-button" href={`/${locale}/school/attendance?class=${slot.classId}&date=${slot.date}`}>{locale==="ar"?"افتح حضور الفصل":"Klassenanwesenheit öffnen"}</Link>}
-              {edit&&<button id={`timetable-occurrence-edit-${slot.id}-${slot.date}`} type="button" className="plain-button"
-                onClick={event=>edit(slot.id,slot.date,event.currentTarget,event.detail===0)}>{text.edit}</button>}
-            </div>
-          </div>)}</DayAttendance>
-        </div>
-      </article>;
-    })}
-    </div>
+export function WeekRows({locale,week,edit,editableFrom}:{locale:Locale;week:TimetableWeek;editableFrom?:string;edit?:(id:string,date:string,opener:HTMLButtonElement,keyboard:boolean)=>void}){
+  const text=timetableWords[locale],groups=parentWeekGroups(week);
+  return <section className={css.compactWeek} aria-label={text.title} data-admin-week-rows>
+    {groups.length===0?<AsyncSurface locale={locale} state={{kind:"empty",message:text.noLessons}}/>:
+      <div className={css.dayGroups} data-full-week="true">{groups.map(({date,slots})=><article className={css.day} key={date} data-week-date={date}>
+        <div className={css.dayHead}><h3><time dateTime={date}>{dayLabel(date,locale)}</time></h3></div>
+        <div className={css.dayBody}>{slots.map(slot=><div className={css.lesson} key={slot.id+":"+slot.date} data-calendar-event-kind="lesson">
+          <time dir="ltr"><strong>{minutes(slot.start)}</strong><br/>{minutes(slot.end)}</time>
+          <div className={css.lessonDetails}>
+            <strong><bdi>{locale==="ar"?slot.subjectNameAr:slot.subjectNameDe}</bdi></strong>
+            <small><bdi>{[slot.teacherName,(locale==="ar"?slot.roomNameAr:slot.roomNameDe)||slot.roomCode].filter(Boolean).join(" · ")}</bdi></small>
+            {slot.substitute&&<span className={css.badge}>{text.substitute}</span>}
+            {!slot.teaching&&<span className={css.badge}>{text.canceled}</span>}
+            {edit&&editableFrom&&date>=editableFrom&&<button id={`timetable-occurrence-edit-${slot.id}-${slot.date}`} type="button" className="plain-button"
+              onClick={event=>edit(slot.id,slot.date,event.currentTarget,event.detail===0)}>{text.edit}</button>}
+          </div>
+        </div>)}</div>
+      </article>)}</div>}
   </section>;
-}
-
-// Lesson occurrence and class-day attendance are distinct records. Only the exact
-// current teacher's authorized attendance catalog permits the shortcut.
-function DayAttendance({locale,date,enabled,revision,children}:{locale:Locale;date:string;enabled:boolean;revision:number;children:(classIds:Set<string>)=>ReactNode}){
-  const attendance=useTimetableRead(enabled?`/attendance/classes?date=${date}`:null,attendanceClasses,revision);
-  const current=enabled&&!attendance.pending&&!attendance.value?.error&&attendance.value?.readRevision===revision&&attendance.value?.data?.date===date;
-  const authorizedClasses=new Set(current?attendance.value!.data!.classes.map(row=>row.id):[]);
-  const error=attendance.value?.error;
-  const denied=error instanceof ApiResponseError&&[401,403,404].includes(error.status);
-  return <>{children(authorizedClasses)}{enabled&&error!==undefined&&<AsyncSurface locale={locale} state={denied?{kind:"forbidden"}:{kind:"error",message:locale==="ar"?"تعذر التحقق من الوصول إلى حضور الفصل.":"Zugriff auf die Klassenanwesenheit konnte nicht geprüft werden.",retry:attendance.retry}}/>}</>;
 }

@@ -27,6 +27,9 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedTextField
+import de.madrasty.app.ui.SchoolInputShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,12 +65,15 @@ private fun nativeIssuePreviewMatches(preview:JSONObject,proposal:JSONObject,now
         preview.optString("period")!=proposal.getString("period")||preview.optString("kind")!=proposal.getString("kind"))return false
     val targets=proposal.optJSONArray("studentIds")?.let{ids->(0 until ids.length()).map{ids.getString(it)}.toSet()}
     val rows=preview.financeRows("rows")
+    val historicalPayer=proposal.string("historicalPayerId")
+    val historicalLines=proposal.optJSONArray("customLineItems")
     return rows.map{it.optString("studentId")}.toSet().size==rows.size&&rows.all{row->
         val id=row.optString("studentId")
         val outcome=row.optString("outcome")
         id.isNotBlank()&&(targets==null||id in targets)&&outcome in previewStates.keys&&
             (outcome!="existing"||row.string("existingId")!=null)&&(outcome!="ready"||
                 row.string("payerId")!=null&&row.string("currency")!=null&&row.string("dueDate")!=null&&
+                (historicalPayer==null||row.optString("payerId")==historicalPayer&&row.optString("dueDate")==proposal.optString("dueDate")&&row.optString("pricingSource")=="custom_monthly"&&row.isNull("tariffId")&&historicalLines!=null&&row.financeRows("lines").size==historicalLines.length()&&row.financeRows("lines").withIndex().all{(index,line)->val expected=historicalLines.getJSONObject(index);line.optString("titleAr")==expected.optString("titleAr")&&line.optString("titleDe")==expected.optString("titleDe")&&line.optLong("amountMinor")==expected.optLong("amountMinor")})&&
                     row.financeRows("lines").isNotEmpty()&&row.financeRows("lines").fold(java.math.BigInteger.ZERO){sum,line->
                         sum+java.math.BigInteger.valueOf(line.getLong("amountMinor"))
                     }==java.math.BigInteger.valueOf(row.getLong("totalMinor")))
@@ -138,7 +144,8 @@ private fun InvoiceIssueForm(
     var manual by remember{mutableStateOf(false)}
     var customMonthly by remember{mutableStateOf(initialCustom)}
     val customAmount=manual||customMonthly
-    var explicit by remember(initialStudent){mutableStateOf(true)}
+    var scopeMode by remember(initialStudent){mutableStateOf("student")}
+    val explicit=scopeMode=="student"
     var missing by remember{mutableStateOf(false)}
     var selected by remember(initialStudent){mutableStateOf(listOfNotNull(initialStudent))}
     var classId by remember{mutableStateOf<String?>(null)}
@@ -159,9 +166,15 @@ private fun InvoiceIssueForm(
     val receiptFocus=remember{FocusRequester()}
     val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
     val validMonth=validBillingMonth(month)
+    val historical=validMonth&&month<initial.getString("schoolMonth")
+    val historicalCustom=historical&&customMonthly
+    val historicalStudent=selected.singleOrNull()
+    var historicalGuardian by remember(month,historicalStudent){mutableStateOf("")}
+    var historicalReason by remember(month,historicalStudent){mutableStateOf("")}
+    val ar=LocalConfiguration.current.locales[0].language=="ar"
     val prepared=preview?.document
     val dirty=receipt==null&&(inlineDirty||preview!=null||month!=firstMonth||manual||customMonthly!=initialCustom||!explicit||
-        selected!=listOfNotNull(initialStudent)||classId!=null||dueDate.isNotBlank()||customAmount&&lines!=listOf(DraftFeeLine()))
+        selected!=listOfNotNull(initialStudent)||classId!=null||dueDate.isNotBlank()||historicalGuardian.isNotBlank()||historicalReason.isNotBlank()||customAmount&&lines!=listOf(DraftFeeLine()))
     SideEffect{onStage(NativeIssuerStage(dirty,issueBusy||inlineBusy))}
     val finished=receipt
     if(finished!=null){
@@ -171,7 +184,7 @@ private fun InvoiceIssueForm(
         Text(stringResource(R.string.fee_batch_result,ids.length(),result.getJSONArray("existingIds").length(),result.getJSONArray("skipped").length()),
             Modifier.focusRequester(receiptFocus).focusable().semantics{heading();liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.titleLarge)
         TextButton(onClick={if(ids.length()==1)invoice(ids.getString(0),null)else invoice(null,resultPeriod)}){Text(stringResource(R.string.fee_invoices))}
-        TextButton(onClick={receipt=null;preview=null;stale=false;nativeIssueError=null;source=null;lines=listOf(DraftFeeLine());selected=emptyList();classId=null;explicit=true}){
+        TextButton(onClick={receipt=null;preview=null;stale=false;nativeIssueError=null;source=null;lines=listOf(DraftFeeLine());selected=emptyList();classId=null;scopeMode="student"}){
             Text(stringResource(R.string.fee_issue))
         }
         return
@@ -202,6 +215,7 @@ private fun InvoiceIssueForm(
             if(!issueBusy){val wait=(Instant.parse(prepared.getString("expiresAt")).toEpochMilli()-System.currentTimeMillis()).coerceAtLeast(0)
                 delay(wait);markExpired()}
         }
+        claim.proposal.string("historicalReason")?.let{Text((if(ar)"المصدر" else "Nachweis")+" · "+isolate(it),style=MaterialTheme.typography.bodyMedium)}
         InvoiceIssueReview(model,prepared,initial.getString("schoolMonth"),feeSettings,invoice,editingPupil,
             canChange=!issueBusy&&!inlineBusy,accountCurrent=accountCurrent,
             selectPayer={editingPupil=it},onPayerStage={isDirty,isBusy->inlineDirty=isDirty;inlineBusy=isBusy},
@@ -217,17 +231,20 @@ private fun InvoiceIssueForm(
     }
     if(payerRepaired)Text(if(LocalConfiguration.current.locales[0].language=="ar")"تم حفظ مسؤول السداد. أعد معاينة الفاتورة لنفس الفترة قبل إصدارها." else "Zahler gespeichert. Berechne die Vorschau für denselben Zeitraum erneut, bevor du ausstellst.",Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)
     FinanceMonthPicker(month,defaultPeriod=firstMonth,enabled=!issueBusy){if(it!=month){month=it;classId=null;dueDate="";touch()}}
+    if(historical&&!customAmount)Text(if(ar)"الرسوم الشهرية العادية تعتمد على البيانات السابقة المسجّلة. إذا كانت ناقصة اختر فاتورة شهرية تاريخية يدوية." else "Regulär werden nur vorhandene historische Daten verwendet. Fehlen diese, wähle die manuelle historische Monatsrechnung.",style=MaterialTheme.typography.bodyMedium)
     FlowRow {
-        FilterChip(!customAmount,{manual=false;customMonthly=false;explicit=true;classId=null;selected=listOfNotNull(initialStudent);touch()},
+        FilterChip(!customAmount,{manual=false;customMonthly=false;scopeMode="student";classId=null;selected=listOfNotNull(initialStudent);touch()},
             enabled=!issueBusy,label={Text(stringResource(R.string.fee_monthly))})
-        FilterChip(customMonthly,{manual=false;customMonthly=true;explicit=true;classId=null;missing=false;selected=listOfNotNull(initialStudent);touch()},
-            enabled=!issueBusy,label={Text(stringResource(R.string.fee_custom_monthly))})
-        FilterChip(manual,{manual=true;customMonthly=false;explicit=true;classId=null;missing=false;selected=listOfNotNull(initialStudent);touch()},
+        FilterChip(customMonthly,{manual=false;customMonthly=true;scopeMode="student";classId=null;missing=false;selected=listOfNotNull(initialStudent);touch()},
+            enabled=!issueBusy,label={Text(if(historical)if(ar)"فاتورة شهرية تاريخية يدوية" else "Historische Monatsrechnung (manuell)" else stringResource(R.string.fee_custom_monthly))})
+        FilterChip(manual,{manual=true;customMonthly=false;scopeMode="student";classId=null;missing=false;selected=listOfNotNull(initialStudent);touch()},
             enabled=!issueBusy,label={Text(stringResource(R.string.fee_manual))})
     }
+    if(historicalCustom)Text(if(ar)"سجّل المبلغ الحقيقي وتاريخ الاستحقاق من السجلات السابقة. لن يتم تعديل القيد أو مسؤول السداد أو الرسوم السابقة، ولن يتم تسجيل سداد تلقائي." else "Betrag und Fälligkeit anhand der Originalunterlagen erfassen. Keine Änderung der früheren Einschreibung, Tarife oder Zahler; keine automatische Zahlung.",style=MaterialTheme.typography.bodyMedium)
+    if(manual)Text(if(ar)"تكلفة إضافية موثقة فقط، وليست بديلًا عن اشتراك شهري مفقود." else "Nur belegte Zusatzkosten, kein Ersatz für fehlende Monatsrechnungen.",style=MaterialTheme.typography.bodyMedium)
     val dueStart=month.takeIf(::validBillingMonth)?.let{LocalDate.parse("$it-01")}
     PolishDateField(R.string.fee_due,dueDate,initialMonth=dueStart,enabled=!issueBusy,adaptiveDialog=true,
-        allowedDate={customAmount||dueStart==null||it>=dueStart}){dueDate=it;touch()}
+        allowedDate={customAmount||dueStart==null||it.year==dueStart.year&&it.month==dueStart.month}){dueDate=it;touch()}
     if(!validMonth)return
     val options=academicRead("/finance/billing-options?period=$month",refresh){model.financeObject(it)}
     AsyncSurface(options,SkeletonShape.Settings){data->
@@ -237,11 +254,12 @@ private fun InvoiceIssueForm(
             configureBank?.let{TextButton(enabled=!issueBusy,onClick=it){Text(stringResource(R.string.finance_bank))}}
         }
         if(!customAmount)FlowRow{
-            FilterChip(explicit,{explicit=true;classId=null;touch()},enabled=!issueBusy,label={Text(stringResource(R.string.fee_pick_pupils))})
-            FilterChip(!explicit,{explicit=false;touch()},enabled=!issueBusy,label={Text(stringResource(R.string.fee_classes))})
+            FilterChip(scopeMode=="student",{scopeMode="student";classId=null;touch()},enabled=!issueBusy,label={Text(if(ar)"طالب" else "Ein Schüler")})
+            FilterChip(scopeMode=="class",{scopeMode="class";classId=null;touch()},enabled=!issueBusy,label={Text(if(ar)"فصل" else "Eine Klasse")})
+            FilterChip(scopeMode=="school",{scopeMode="school";classId=null;touch()},enabled=!issueBusy,label={Text(if(ar)"كل الطلاب" else "Alle Schüler")})
         }
         val classes=data.financeRows("classes")
-        if(!explicit)InvoiceClassFilter(classes,classId,enabled=!issueBusy){if(!issueBusy){classId=it;touch()}}
+        if(scopeMode=="class"){if(classes.isEmpty())Text(if(ar)"لا توجد فصول لهذا الشهر" else "Keine Klasse für diesen Monat") else InvoiceClassFilter(classes,classId,enabled=!issueBusy,includeAll=false){if(!issueBusy){classId=it;touch()}}}
         if(explicit){
             if(!customAmount)FilterChip(missing,{missing=!missing;touch()},enabled=!issueBusy,label={Text(stringResource(R.string.fee_missing))})
             Text(stringResource(R.string.fee_selected,selected.size))
@@ -254,18 +272,36 @@ private fun InvoiceIssueForm(
         val currency=data.string("currency")
         if(customAmount)FeeLineFields(lines,{if(!issueBusy){lines=it;touch()}},currency)
         val manualLines=if(customAmount)feeLineInput(lines,currency) else null
-        val ready=(!explicit||selected.isNotEmpty())&&(explicit||classId==null||classes.any{it.getString("id")==classId})&&
+        val historicalRead:AsyncState<JSONObject> = if(historicalCustom&&historicalStudent!=null)scheduleRead("/finance/children/${Uri.encode(historicalStudent)}/payer",refresh,{path->model.financeObject(path).also{check(it.optString("studentId")==historicalStudent)}},retainConfirmed=true,retainedScope=model.session?.actor) else AsyncState.Empty()
+        val historicalProfile=(historicalRead as? AsyncState.Ready)?.content?.takeIf{it.optString("studentId")==historicalStudent}
+        val historicalDesignation=historicalProfile?.financeRows("designations")?.sortedWith(compareByDescending<JSONObject>{it.getString("effectiveFromMonth")}.thenByDescending{it.getInt("revision")})?.let{versions->versions.firstOrNull{it.getString("effectiveFromMonth")<=month}?:versions.firstOrNull{it.getString("effectiveFromMonth")<=initial.getString("schoolMonth")}}
+        val historicalChoice=historicalProfile?.financeRows("choices")?.firstOrNull{it.optString("id")==historicalDesignation?.optString("guardianId")}
+        val historicalReady=!historicalCustom||historicalChoice!=null&&historicalGuardian==historicalChoice.optString("id")&&historicalReason.trim().length>=3
+        if(historicalCustom&&historicalStudent!=null){
+            Text(if(ar)"أساس الفاتورة التاريخية" else "Historischer Nachweis",style=MaterialTheme.typography.titleMedium)
+            if(historicalProfile==null)AsyncSurface(historicalRead,SkeletonShape.Detail){}
+            else if(historicalChoice==null){
+                Text(if(ar)"لا يوجد مسؤول سداد مؤكد بتعيين محفوظ." else "Kein bestätigter Zahler mit gespeicherter Zuordnung.")
+                TextButton(enabled=!issueBusy,onClick={feeSettings(historicalStudent)}){Text(if(ar)"راجع مسؤول السداد الحالي" else "Aktuelle Zahlerzuordnung prüfen")}
+            }else{
+                PolishRow(title=isolate(historicalChoice.getString("displayName")),subtitle=(if(ar)"تعيين مسؤول السداد من" else "Zahlerzuordnung gültig ab")+" · "+isolate(historicalDesignation!!.getString("effectiveFromMonth")),selected=historicalGuardian==historicalChoice.getString("id"),enabled=!issueBusy,onClick={historicalGuardian=historicalChoice.getString("id");touch()})
+            }
+            OutlinedTextField(historicalReason,{historicalReason=it.take(500);touch()},modifier=Modifier.fillMaxWidth(),enabled=!issueBusy,shape=SchoolInputShape(),label={Text(if(ar)"مصدر المبلغ / ملاحظة إثبات" else "Quelle / Nachweis der Forderung")})
+        }
+        val targetReady=when(scopeMode){"student"->selected.isNotEmpty();"class"->classId!=null&&classes.any{it.getString("id")==classId};"school"->true;else->false}
+        val ready=historicalReady&&targetReady&&
             (!customAmount||selected.size==1&&manualLines!=null&&validFinanceDate(dueDate))&&
-            (dueDate.isEmpty()||(validFinanceDate(dueDate)&&(customAmount||dueDate>="$month-01")))
+            (dueDate.isEmpty()||(validFinanceDate(dueDate)&&(customAmount||dueDate.startsWith("$month-"))))
         Submit(ready,R.string.fee_preview,success=null,
             onPendingChange={issueBusy=it},failureLabel=R.string.fee_save_failed){
             check(accountCurrent())
             val generation=currentGeneration
             val input=JSONObject().put("period",month).put("kind",if(manual)"manual" else "monthly")
-            if(!customAmount)classId?.let{input.put("classId",it)}
+            if(!customAmount&&scopeMode=="class")classId?.let{input.put("classId",it)}
             if(dueDate.isNotEmpty())input.put("dueDate",dueDate)
             if(explicit)input.put("studentIds",JSONArray(selected))
             if(customMonthly)input.put("customLineItems",manualLines)
+            if(historicalCustom){check(historicalReady);input.put("historicalPayerId",historicalGuardian).put("historicalReason",historicalReason.trim())}
             if(manual){
                 val id=source?:UUID.randomUUID().toString().also{source=it}
                 input.put("chargeSourceId",id).put("lineItems",manualLines)
@@ -282,10 +318,10 @@ private fun InvoiceIssueForm(
 }
 
 @Composable
-private fun InvoiceClassFilter(classes:List<JSONObject>,classId:String?,enabled:Boolean,change:(String?)->Unit) {
+private fun InvoiceClassFilter(classes:List<JSONObject>,classId:String?,enabled:Boolean,includeAll:Boolean=true,change:(String?)->Unit) {
     if (classes.isEmpty()) return
     Text(stringResource(R.string.fee_classes), style = MaterialTheme.typography.titleMedium)
-    FilterChip(classId == null, { change(null) }, enabled=enabled,label = { Text(stringResource(R.string.fee_all_classes)) })
+    if(includeAll)FilterChip(classId == null, { change(null) }, enabled=enabled,label = { Text(stringResource(R.string.fee_all_classes)) })
     val ar = LocalConfiguration.current.locales[0].language == "ar"
     for (item in classes) {
         val id = item.getString("id")
@@ -338,13 +374,18 @@ private fun InvoiceIssueReview(model:IdentityViewModel,preview:JSONObject,firstM
                 Text(stringResource(R.string.fee_total)+" · "+financeMoney(row.getLong("totalMinor"),currency),
                     modifier=Modifier.testTag("finance-preview-pupil-total-${row.getString("studentId")}"))
             }
-            if(outcome in setOf("payer_missing","payer_inactive")){
+            val historical=preview.getString("period")<firstMonth
+            val ar=LocalConfiguration.current.locales[0].language=="ar"
+            if(historical&&outcome in setOf("payer_missing","payer_inactive"))Text(if(ar)"لا يمكن تغيير مسؤول السداد لشهر سابق. راجع السجلات التاريخية الأصلية." else "Kein rückwirkender Zahlerwechsel. Historische Zahlerzuordnung anhand der Originalunterlagen klären.")
+            if(!historical&&outcome in setOf("payer_missing","payer_inactive")){
                 val student=row.getString("studentId")
                 if(editingPupil==student)InlineIssuePayer(model,student,preview.getString("period"),firstMonth,accountCurrent,onPayerStage,
                     close={onPayerStage(false,false);selectPayer(null)},repaired=repaired)
                 else if(editingPupil==null)TextButton(enabled=canChange,onClick={selectPayer(student)}){Text(stringResource(R.string.fee_payer))}
             }
-            if(outcome=="tariff_missing")TextButton(enabled=canChange,onClick={feeSettings(null)}){Text(stringResource(R.string.fee_tariffs))}
+            if(outcome=="tariff_missing"&&historical)Text(if(ar)"لا توجد رسوم شهرية مسجّلة لهذا الشهر. راجع التعريفة التاريخية الفعلية." else "Für diesen Monat ist kein Beitrag hinterlegt. Den damaligen Beitrag belegen; heutige Tarife nicht rückwirkend übernehmen.")
+            else if(outcome=="tariff_missing")TextButton(enabled=canChange,onClick={feeSettings(null)}){Text(stringResource(R.string.fee_tariffs))}
+            if(outcome=="not_enrolled"&&historical)Text(if(ar)"راجع تاريخ القيد الحقيقي في ملف الطالب قبل الإصدار." else "Tatsächlichen Einschreibungszeitraum im Schülerprofil prüfen.")
             row.string("existingId")?.let{id->TextButton(enabled=canChange,onClick={invoice(id,null)}){Text(stringResource(R.string.fee_open_invoice))}}
         }
     }
@@ -358,7 +399,7 @@ private fun InlineIssuePayer(model:IdentityViewModel,studentId:String,month:Stri
         model.financeObject(path).also{check(it.optString("studentId")==studentId)}
     },retainConfirmed=true,retainedScope=model.session?.actor)
     AsyncSurface(read,SkeletonShape.Settings){profile->
-        val choices=profile.financeRows("choices").filter{it.getBoolean("activeAccount")}
+        val choices=profile.financeRows("choices")
         val starting=remember{choices.singleOrNull()?.getString("id")}
         val revision=profile.getInt("revision")
         val initialRevision=remember{revision}
@@ -378,7 +419,7 @@ private fun InlineIssuePayer(model:IdentityViewModel,studentId:String,month:Stri
             Column(Modifier.selectableGroup()){
                 choices.forEach{choice->
                     val id=choice.getString("id")
-                    PolishRow(title=isolate(choice.getString("displayName")),selected=payer==id,enabled=valid&&!busy,onClick={payer=id})
+                    PolishRow(title=isolate(choice.getString("displayName")),subtitle=if(choice.optBoolean("activeAccount")) null else stringResource(R.string.fee_payer_inactive),selected=payer==id,enabled=valid&&!busy,onClick={payer=id})
                 }
             }
             if(revision!=initialRevision||failure)Text(stringResource(R.string.conflict),Modifier.semantics{liveRegion=LiveRegionMode.Polite})

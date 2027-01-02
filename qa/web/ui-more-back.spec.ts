@@ -18,16 +18,16 @@ test("Arabic More pages return to the menu from a link or direct visit: linked e
     const back = page.getByRole("link", { name: "العودة إلى المزيد", exact: true });
     await page.goto("/ar/school/more");
     await expect(back).toHaveCount(0);
-    const learning = page.getByRole("region", { name: "التعليم والحضور", exact: true });
-    await expect(learning.getByRole("link", { name: "متابعة الفصول", exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "متابعة الفصول", exact: true }).click();
-    await expect(page).toHaveURL("/ar/school/more/oversight");
+    const learning = page.locator(".more-index");
+    await expect(learning.getByRole("link", { name: "الفصول وقيد الطلبة", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "الفصول وقيد الطلبة", exact: true }).click();
+    await expect(page).toHaveURL("/ar/school/more/classes");
     await expect(back).toBeVisible();
     await back.press("Enter");
     await expect(page).toHaveURL("/ar/school/more");
     const menuHeading = page.getByRole("heading", { name: "المزيد", exact: true });
     await expect(menuHeading).toBeVisible();
-    await expect(learning.getByRole("link", { name: "متابعة الفصول", exact: true })).toBeVisible();
+    await expect(learning.getByRole("link", { name: "الفصول وقيد الطلبة", exact: true })).toBeVisible();
 
 
   } finally {
@@ -78,16 +78,34 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
     try {
       await school.seed();
       const token=await school.bearer("admin","admin");
+      if(route==="/ar/account/preferences"){
+        // A fresh disposable school has no configured clock. Without settings,
+        // /school/home correctly renders school setup rather than the dashboard.
+        await ensureReferenceSchool(school);
+        const summary=(await fixtureApi(school,"/school/work-queues",{token,persona:"admin"})).payload.data;
+        expect(summary.setupRequired).not.toBe(true);
+        expect(summary.asOf).toBeTruthy();
+      }
       await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       await page.setViewportSize({width:390,height:844});
       if(!performanceProduction&&route==="/ar/account/security"){
         // Precompile destination before testing a real click; cold dev Fast Refresh
         // otherwise cancels the document request. Production retains cold navigation.
         const warm=await context.newPage();
-        try{await warm.goto("/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome");await expect(warm.getByRole("heading",{name:"الملف الشخصي",exact:true})).toBeVisible();}finally{await warm.close();}
+        try{await warm.goto("/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome");await expect(warm.getByRole("heading",{name:"الملف الشخصي والإعدادات",exact:true})).toBeVisible();}finally{await warm.close();}
+      }
+      if(!performanceProduction&&route==="/ar/account/preferences"){
+        // Hosted traces showed a full HMR document reload during the initial
+        // Home read. Precompile only in dev; use an independent document, and
+        // require the real configured dashboard and actionable classes link.
+        const warm=await context.newPage();
+        try{
+          await warm.goto("/ar/school/home",{waitUntil:"domcontentloaded"});
+          await expect(warm.locator('[data-admin-home] a[data-admin-home-card="classes"]')).toHaveAttribute("href","/ar/school/more/classes",{timeout:30000});
+        }finally{await warm.close();}
       }
       await page.goto(route,{waitUntil:"domcontentloaded",timeout:30_000});
-      await expect(page).toHaveURL(route==="/ar/staff/access"?"/ar/school/more/assignments":route);
+      await expect(page).toHaveURL(route==="/ar/staff/access"?"/ar/school/more/assignments":route==="/ar/account/preferences"?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":route);
       const security=route==="/ar/account/security";
       const preferences=route==="/ar/account/preferences";
       const back=security?page.locator("main.public-page .more-back-link"):page.getByRole("link",{name:preferences?"عودة":"العودة إلى المزيد",exact:true});
@@ -103,8 +121,13 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       stamp("click Back");
       await back.click();
       await expect(page,"Direct return from "+route).toHaveURL(security?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":preferences?"/ar/school/home":"/ar/school/more",{timeout:20_000});
-      if(security)await expect(page.getByRole("heading",{name:"الملف الشخصي",exact:true})).toBeVisible();
-      else if(preferences)await expect(page.locator(".role-hero")).toBeVisible();
+      if(security)await expect(page.getByRole("heading",{name:"الملف الشخصي والإعدادات",exact:true})).toBeVisible();
+      else if(preferences){
+        const home=page.locator("[data-admin-home]");
+        await expect(home).toBeVisible({timeout:performanceProduction?5000:20000});
+        await expect(home.locator('a[data-admin-home-card="classes"]')).toHaveAttribute("href","/ar/school/more/classes",{timeout:performanceProduction?5000:20000});
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
+      }
       else {await expect(page.getByRole("heading",{name:"المزيد",exact:true})).toBeVisible();await expect(page.locator(".more-index")).toBeVisible();}
       stamp("More ready");
     }finally{
@@ -222,9 +245,13 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
         const warm=await context.newPage();
         try{await warm.goto(path,{waitUntil:"domcontentloaded"});await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});}finally{await warm.close();}
       }
+      // Compile the actual child-bound history endpoint before the live page.
+      // This remains a read-only authenticated fixture request, not a bypass.
+      const historyWarm=await context.request.get(localOrigin+`/api/v1/finance/invoices?limit=25&state=history&studentId=${childId}`,{headers:{"X-School-Persona":"guardian"}});
+      expect(historyWarm.ok()).toBe(true);await historyWarm.dispose();
     }
     await page.goto("/de/school/more");
-    await expect(page.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:performanceProduction&&process.env.QA_PERFORMANCE_BASELINE==="1"?"App-Einstellungen":"Profil & Einstellungen",exact:true})).toBeVisible();
     await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
     const declaredBaseline=performanceProduction&&process.env.QA_PERFORMANCE_BASELINE==="1";
     if(declaredBaseline){
@@ -260,17 +287,40 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await expect(selected).toHaveCount(1);
     await expect(selected).toHaveText("Kinder");
     await expect(page.locator("[data-parent-open-invoices]")).toBeVisible({timeout:30_000});
-    await page.getByRole("navigation",{name:"Finanzen",exact:true}).getByRole("link",{name:"Rechnungen",exact:true}).click();
-    await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/,{timeout:performanceProduction?5000:20000});
-    await expect(selected).toHaveText("Kinder");
-    await page.reload();
-    await expect(selected).toHaveText("Kinder");
+    if(declaredBaseline){
+      await page.getByRole("navigation",{name:"Finanzen",exact:true}).getByRole("link",{name:"Rechnungen",exact:true}).click();
+      await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/,{timeout:performanceProduction?5000:20000});
+      await expect(selected).toHaveText("Kinder");
+      await page.reload();
+      await expect(selected).toHaveText("Kinder");
+    }else{
+      // Owner-approved Parent finance has one canonical page, not another
+      // Finance navigation. Exercise its actual history action while retaining
+      // the exact selected child and signed invoice read on the same route.
+      await expect(page.getByRole("navigation",{name:"Finanzen",exact:true})).toHaveCount(0);
+      const invoices=page.getByRole("group",{name:"Rechnungen",exact:true});
+      await expect(invoices.getByRole("button",{name:"Offen",exact:true})).toHaveAttribute("aria-pressed","true");
+      const history=invoices.getByRole("button",{name:"Verlauf",exact:true});
+      const read=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==="/api/v1/finance/invoices"&&url.searchParams.get("state")==="history"&&url.searchParams.get("studentId")===childId&&response.request().method()==="GET";});
+      await history.click();
+      expect((await read).ok()).toBe(true);
+      const exactHistory=(url:URL)=>url.pathname==="/de/school/more/finance-reports"&&url.searchParams.get("returnChild")===childId&&url.searchParams.get("student")===childId&&url.searchParams.get("view")==="finance-history";
+      await expect(page).toHaveURL(exactHistory,{timeout:performanceProduction?5000:20000});
+      await expect(history).toHaveAttribute("aria-pressed","true");
+      await expect(page.locator("[data-parent-finance-history]")).toBeVisible();
+      await expect(selected).toHaveText("Kinder");
+      await page.reload();
+      await expect(page).toHaveURL(exactHistory);
+      await expect(history).toHaveAttribute("aria-pressed","true");
+      await expect(page.locator("[data-parent-finance-history]")).toBeVisible();
+      await expect(selected).toHaveText("Kinder");
+    }
     await page.goto("/de/school/more/finance-reports");
     await expect(selected).toHaveText("Kinder");
     await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
     await expect(selected).toHaveText("Kinder");
-    await expect(page.locator(".guardian-child-panel a")).toHaveCount(13);
+    await expect(page.locator(".guardian-child-panel a")).toHaveCount(declaredBaseline?10:9);
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
   }finally{console.log("CRITICAL JOURNEY TRACE "+JSON.stringify(criticalDiagnostics()));await school.close();}
 });

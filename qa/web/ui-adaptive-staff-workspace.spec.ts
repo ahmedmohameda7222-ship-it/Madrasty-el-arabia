@@ -11,7 +11,7 @@ const active=process.env.QA_V3_ADAPTIVE_STAFF_ACTIVE==="1";
 const profile=process.env.QA_V3_ADAPTIVE_STAFF_ADAPTER??"web";
 if(!["ios","android","web"].includes(profile))throw Error("Expected established Staff adapter");
 
-if(active)test("UI-T03-07 actual signed Staff list/detail obeys measured adaptive pane constraints and retains selected draft",async({browser,browserName})=>{
+if(active)test("UI-T03-07 actual signed Staff direct detail remains compact and retains selected draft across widths",async({browser,browserName})=>{
  test.setTimeout(180_000);
  expect(browserName).toBe(profile==="ios"?"webkit":"chromium");
  const school=schoolFixtures(),observations:unknown[]=[],screenshots:{path:string;sha256:string}[]=[];
@@ -42,78 +42,38 @@ if(active)test("UI-T03-07 actual signed Staff list/detail obeys measured adaptiv
     await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",profile);
     await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
     await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr");
-    const entry=page.locator("li button[aria-pressed]").filter({has:page.locator("bdi").filter({hasText:before.displayName})});
+    const entry=page.locator("#staff-row-"+before.id);
     await expect(entry).toHaveCount(1);await entry.click();
-    await expect(entry).toHaveAttribute("aria-pressed","true");
+    await expect(entry).toHaveCount(0);
     const edit=page.getByRole("button",{name:locale==="de"?"Angaben bearbeiten":"تعديل البيانات",exact:true});
-    const aside=page.locator("#school-content aside").filter({has:edit});
+    const aside=page.locator(`[data-staff-detail="${before.id}"]`).filter({has:edit});
     await expect(aside.locator("strong bdi")).toHaveText(before.displayName);
     // Keep an actual local unsaved edit in the real selected Staff detail.
     await edit.click();
-    const form=page.locator("#school-content aside form").filter({has:page.locator('input[name="name"]')});
+    const form=page.locator("[data-staff-detail] form").filter({has:page.locator('input[name="name"]')});
     const draft=form.locator('input[name="name"]');
     await expect(draft).toHaveValue(before.displayName);
     const value=locale==="de"?"QA Adaptive Entwurf":"مسودة اختبار التخطيط";
     await draft.fill(value);
-    const grid=form.locator("xpath=ancestor::aside/..");
+    const grid=form.locator("xpath=ancestor::section[@data-staff-detail]/..");
     await expect(grid).toHaveCount(1);
     const origin=await page.evaluate(()=>performance.timeOrigin);
     const samples=[];
-    // Fluid shell insets make outer width minus a fixed chrome amount invalid.
-    // Find adjacent integer viewports straddling the actual 704px content fit.
-    const availableAt=async(width:number)=>{
+    // Owner retired the split list/preview layout; preserve exact profile draft at all widths.
+    for(const [stage,width] of [["600",600],["840",840],["850",850],["851",851],["1200",1200],["collapse",600]] as const){
      await page.setViewportSize({width,height:844});
-     return grid.evaluate(el=>el.getBoundingClientRect().width);
-    };
-    let belowFit=600,atFit=1200;
-    expect(await availableAt(belowFit)).toBeLessThan(704);
-    expect(await availableAt(atFit)).toBeGreaterThanOrEqual(704);
-    while(atFit-belowFit>1){
-     const mid=Math.floor((belowFit+atFit)/2);
-     if(await availableAt(mid)>=704)atFit=mid;else belowFit=mid;
-    }
-    for(const [stage,width] of [["600",600],["inner-below-fit",belowFit],["inner-at-fit",atFit],["840",840],["850",850],["851",851],["1200",1200],["collapse",600]] as const){
-     await page.setViewportSize({width,height:844});
-     await expect(entry).toHaveAttribute("aria-pressed","true");
+     await expect(entry).toHaveCount(0);
      await expect(draft).toHaveValue(value);
      await expect(form.locator("input[name=email]")).toHaveValue(before.workEmail??"");
      await expect(form.locator("input[name=phone]")).toHaveValue(before.workPhone??"");
      const g=await grid.evaluate(el=>{
-      const list=el.querySelector(":scope > section")!,detail=el.querySelector(":scope > aside")!;
-      const r=el.getBoundingClientRect(),a=list.getBoundingClientRect(),b=detail.getBoundingClientRect();
-      const bounds=(x:DOMRect)=>[x.left,x.top,x.right,x.bottom];
-      const gap=Math.max(b.left-a.right,a.left-b.right),split=gap>=-1&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
-      return {viewport:innerWidth,available:r.width,root:bounds(r),list:bounds(a),detail:bounds(b),listWidth:a.width,detailWidth:b.width,
-       split,gap:split?gap:null,stackedGap:split?null:b.top-a.bottom,gridOverflow:el.scrollWidth-el.clientWidth,
-       mainOverflow:(el.closest("#school-content")?.scrollWidth??0)-(el.closest("#school-content")?.clientWidth??0),
-       documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+       const detail=el.querySelector("[data-staff-detail]")!,r=el.getBoundingClientRect(),b=detail.getBoundingClientRect();
+       return {viewport:innerWidth,available:r.width,detailWidth:b.width,
+         gridOverflow:el.scrollWidth-el.clientWidth,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
      });
-     const label=locale+" "+stage+" "+JSON.stringify(g);
-     expect.soft(g.viewport,label).toBe(width);
-     expect.soft(g.documentOverflow,label).toBeLessThanOrEqual(1);
-     expect.soft(g.mainOverflow,label).toBeLessThanOrEqual(1);
-     expect.soft(g.gridOverflow,label).toBeLessThanOrEqual(1);
-     expect.soft([g.list,g.detail].every(b=>b[0]>=g.root[0]-1&&b[2]<=g.root[2]+1),label).toBe(true);
-     if(stage==="inner-below-fit"){
-      expect.soft(g.available,label).toBeGreaterThanOrEqual(702);
-      expect.soft(g.available,label).toBeLessThan(704);
-      expect.soft(g.split,label).toBe(false);
-     }else if(stage==="inner-at-fit"){
-      expect.soft(g.available,label).toBeGreaterThanOrEqual(704);
-      expect.soft(g.available,label).toBeLessThanOrEqual(706);
-      expect.soft(g.split,label).toBe(true);
-     }
-     expect.soft(g.split,label).toBe(g.available>=704);
-     if(g.split){
-      expect.soft(g.available,label).toBeGreaterThanOrEqual(704-1);
-      expect.soft(g.listWidth,label).toBeGreaterThanOrEqual(320-1);
-      expect.soft(g.detailWidth,label).toBeGreaterThanOrEqual(360-1);
-      expect.soft(g.gap!,label).toBeGreaterThanOrEqual(24-1);
-     }else{
-      expect.soft(g.stackedGap!,label).toBeGreaterThanOrEqual(0);
-      expect.soft(Math.abs(g.listWidth-g.available),label).toBeLessThanOrEqual(1);
-      expect.soft(Math.abs(g.detailWidth-g.available),label).toBeLessThanOrEqual(1);
-     }
+     expect(g.documentOverflow).toBeLessThanOrEqual(1);
+     expect(g.gridOverflow).toBeLessThanOrEqual(1);
+     expect(Math.abs(g.detailWidth-g.available)).toBeLessThanOrEqual(1);
      expect(await page.evaluate(()=>performance.timeOrigin)).toBe(origin);
      expect(new URL(page.url()).pathname).toBe("/"+locale+"/school/more/assignments");
      const path=dir+"/adaptive-staff-"+profile+"-"+locale+"-"+stage+".png";
@@ -128,13 +88,13 @@ if(active)test("UI-T03-07 actual signed Staff list/detail obeys measured adaptiv
     expect(writes).toBe(0);
     await discard.getByRole("button",{name:locale==="de"?"Änderungen verwerfen":"تجاهل التغييرات",exact:true}).click();
     await expect(discard).toBeHidden();
-    await expect(form).toHaveCount(0);await expect(entry).toHaveAttribute("aria-pressed","true");
+    await expect(form).toHaveCount(0);await expect(entry).toHaveCount(0);
     expect(writes).toBe(0);expect(await read()).toEqual(before);
     observations.push({locale,samples,selectedRecordRetained:true,draftRetained:true,authorityUnchanged:true,writes});
    }finally{await ctx.close();}
   }
   await writeFile(manifests+"/adaptive-staff-"+profile+".json",JSON.stringify({
-   candidate:process.env.GITHUB_SHA??null,caseId:"UI-T03-07",owner:"CS-010/WF-076",profile,observations,screenshots
+   candidate:process.env.GITHUB_SHA??null,caseId:"ADMIN-STAFF-DIRECT-DETAIL",retiredLegacyCase:"UI-T03-07",owner:"CS-010/WF-076",profile,observations,screenshots
   }));
  }finally{await school.close();}
 });

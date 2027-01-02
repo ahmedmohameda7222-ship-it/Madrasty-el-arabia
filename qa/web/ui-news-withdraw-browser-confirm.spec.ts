@@ -75,11 +75,9 @@ test("UI-T07-07 signed News Withdraw confirmation cancels without a write then w
         await page.goto("/"+locale+"/school/messages?section=feed");
         await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
-        await activate(page.getByLabel(label.menu,{exact:true}));
-        await activate(page.getByRole("link",{name:label.managed,exact:true}));
-        const row=page.locator(".comms-news-list > li").filter({hasText:title});
+        const row=page.locator("article.comms-feed-card").filter({hasText:title});
         await expect(row).toHaveCount(1);
-        await activate(row.getByRole("link",{name:label.details+": "+title,exact:true}));
+        await activate(row.locator(`a[href*="item=${draft.id}"]`));
         await activate(page.getByRole("button",{name:label.edit,exact:true}));
         const target=page.getByRole("button",{name:label.withdraw,exact:true});
         await expect(target).toBeVisible();

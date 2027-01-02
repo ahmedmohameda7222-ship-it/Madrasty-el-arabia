@@ -26,6 +26,25 @@ test("the local contract declares the expected API operations with unique identi
     "issueSchoolNewsDocument", "updateSchoolNewsDocument", "getSchoolNewsDocumentChunk",
     "issueSchoolEventDocument", "updateSchoolEventDocument", "getSchoolEventDocumentChunk",
     "recoverFinanceReceiptOutcome", "declareBankReconciliation",
+    "readLessonAttendanceDay",
+    "readTeacherLessonAttendanceHistory",
+    "readLessonAttendanceSheet",
+    "openLessonAttendanceSheet",
+    "editLessonAttendanceRows",
+    "bulkMarkLessonPresent",
+    "approveLessonAttendance",
+    "readPrivateLessonAttendanceRow",
+    "confirmLessonArrival",
+    "correctLessonAttendance",
+    "readChildLessonAttendance",
+    "readChildLessonExcuses",
+    "submitChildLessonExcuse",
+    "withdrawChildLessonExcuse",
+
+    "createAndPublishExam", "changeAndPublishExam", "readExamScheduleOptions",
+    "listEvaluationPeriodRoster", "publishEvaluationPeriodPupil",
+    "readTeacherUnterrichtDay", "readTeacherUnterrichtWorkspace", "saveTeacherUnterrichtOccurrence",
+    "checkOfficialStudentNumberAvailability", "publishSchoolNewsDirect", "publishSchoolEventNow",
   ];
   assert.equal(ids.length, 291 - retired.length + 1 + remediation.length);
   for (const id of remediation) assert.ok(ids.includes(id), "missing reviewed operation: " + id);

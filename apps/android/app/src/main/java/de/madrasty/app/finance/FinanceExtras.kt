@@ -141,24 +141,13 @@ internal fun AutomaticBillingPanel(model:IdentityViewModel,editing:Boolean,refre
             Text(stringResource(if(data.getBoolean("enabled"))R.string.finance_auto_enabled else R.string.fee_auto_off))
             Text(stringResource(R.string.finance_auto_start)+" · "+isolate(start))
             Text(stringResource(R.string.finance_auto_issue_day)+" · "+isolate(data.getString("issueDay")))
-            Text(stringResource(R.string.finance_auto_issue_time)+" · "+isolate(data.getString("issueTime")))
             AutomaticBillingTerms(data,data.getInt("issueDay"),catchup=false)
-            val issues=data.optJSONArray("payerIssues")
             if(data.getInt("missingPayers")>0)Text(stringResource(R.string.finance_auto_missing,data.getInt("missingPayers")))
-            if(issues!=null&&issues.length()>0){
-                var showIssues by remember { mutableStateOf(false) }
-                val disclosureState=stringResource(if(showIssues)R.string.fee_expanded else R.string.fee_collapsed)
-                SchoolButton(stringResource(R.string.finance_payer_issues,issues.length()),onClick={showIssues=!showIssues},
-                    modifier=Modifier.semantics{stateDescription=disclosureState})
-                if(showIssues){
-                    Text(stringResource(R.string.finance_payer_issue_hint))
-                    for(index in 0 until issues.length()){
-                        val issue=issues.getJSONObject(index)
-                        Text(isolate(issue.getString("studentName"))+" · "+isolate(issue.getString("studentNumber")))
-                        Text(stringResource(if(issue.getString("reason")=="payer_missing")R.string.finance_payer_missing else R.string.finance_payer_unreachable))
-                    }
-                }
-            }
+            val unreachable=(data.optJSONArray("payerIssues")?.let{issues->(0 until issues.length()).count{issues.getJSONObject(it).optString("reason")=="payer_unreachable"}}?:0)
+            if(unreachable>0)Text(stringResource(R.string.fee_notifications_unreachable,unreachable))
+            var showTime by remember{mutableStateOf(false)}
+            SchoolButton(stringResource(R.string.fee_schedule_details),onClick={showTime=!showTime})
+            if(showTime)Text(stringResource(R.string.finance_auto_issue_time)+" · "+isolate(data.getString("issueTime")))
             SchoolButton(stringResource(R.string.fee_edit_billing),onClick=open,enabled=ready,
                 modifier=Modifier.focusRequester(editFocus).testTag("automatic-billing-edit"))
         }
@@ -204,6 +193,8 @@ private fun AutomaticBillingEditor(model:IdentityViewModel,data:JSONObject,curre
     val changed=enabled!=initialEnabled||start!=initialStart||issueDay!=initialDay.toString()||issueTime!=initialTime
     val validDay=issueDay.toIntOrNull()?.let{it in 1..31}==true
     val validTime=Regex("^(?:[01][0-9]|2[0-3]):[0-5][0-9]$").matches(issueTime)
+    val catchup=enabled&&start<=schoolMonth
+    var acknowledged by remember(enabled,start,issueDay,issueTime){mutableStateOf(false)}
     SideEffect{dirty(changed)}
     FinanceDocumentGroup {
         if(revision!=initialRevision)Text(stringResource(R.string.conflict))
@@ -212,8 +203,9 @@ private fun AutomaticBillingEditor(model:IdentityViewModel,data:JSONObject,curre
             allowed={it==initialStart||it>=schoolMonth}){start=it}
         FeeNumericField(R.string.finance_auto_issue_day,issueDay,editable=editable,errorMessage=if(!validDay)stringResource(R.string.fee_day_invalid) else null){issueDay=financeDigits(it).take(2)}
         AutomaticIssueTimePicker(issueTime,enabled=editable){issueTime=it}
-        AutomaticBillingTerms(data,issueDay.toIntOrNull()?:initialDay,catchup=enabled&&start<=schoolMonth)
-        val valid=editable&&changed&&validBillingMonth(start)&&(start==initialStart||start>=schoolMonth)&&validDay&&validTime
+        AutomaticBillingTerms(data,issueDay.toIntOrNull()?:initialDay,catchup=catchup)
+        if(catchup)SchoolToggleRow(stringResource(R.string.fee_auto_catchup_ack),acknowledged,asSwitch=false,enabled=editable){acknowledged=it}
+        val valid=editable&&changed&&validBillingMonth(start)&&(start==initialStart||start>=schoolMonth)&&validDay&&validTime&&(!catchup||acknowledged)
         Submit(valid,success=null,modifier=Modifier.testTag("automatic-billing-save"),failureLabel=R.string.fee_save_failed,onPendingChange={busy=it;pending(it)}){
             check(accountCurrent())
             val input=JSONObject().put("enabled",enabled).put("startMonth",start)
@@ -238,7 +230,7 @@ private data class NativeCashConfirmation(val description:String,val date:String
 private fun nativeCashLedgerMatches(rows:List<JSONObject>,month:String,channel:String)=
     rows.map{it.optString("id")}.toSet().size==rows.size&&rows.all{entry->
         entry.optString("id").isNotBlank()&&entry.optString("date").startsWith(month+"-")&&
-            entry.optString("channel") in setOf("cash","bank","transfer")&&(channel.isEmpty()||entry.optString("channel")==channel)
+            entry.optString("channel") in setOf("cash","bank","transfer")&&(when(channel){"cash_account"->entry.optString("channel") in setOf("cash","transfer");"bank_account"->entry.optString("channel") in setOf("bank","transfer");else->entry.optString("channel")==channel})
     }
 private fun nativeCashEntryMatches(row:JSONObject,proof:NativeCashProof):Boolean{
     val claim=proof.claim
@@ -248,9 +240,10 @@ private fun nativeCashEntryMatches(row:JSONObject,proof:NativeCashProof):Boolean
 }
 
 @Composable
-internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String,String)->Unit,onTaskGate:(NativeCashbookGate?)->Unit,month:String,onMonthChange:(String)->Unit,onOpenMatching:()->Unit){
+internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String,String,String)->Unit,onTaskGate:(NativeCashbookGate?)->Unit,month:String,onMonthChange:(String)->Unit,initialAccount:String="cash"){
     val actor=model.session?.actor?:return
     var refresh by remember(actor){mutableIntStateOf(0)}
+    var account by remember(actor,initialAccount){mutableStateOf(if(initialAccount=="bank")"bank" else "cash")}
     var activeEditor by remember(actor){mutableStateOf<String?>(null)}
     var selectedMovement by remember(actor){mutableStateOf<JSONObject?>(null)}
     var restore by remember(actor){mutableStateOf<String?>(null)}
@@ -270,15 +263,28 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String,String)->
         val locale=LocalConfiguration.current.locales[0]
         val maxMonth=schoolDate.take(7)
         FinanceMonthPicker(shownMonth,defaultPeriod=maxMonth,enabled=activeEditor==null,label=R.string.cashbook_month,allowed={it<=maxMonth}){onMonthChange(it);confirmed=null}
-        FinanceBalanceCard(stringResource(R.string.cashbook_balance),financeDisplayMoney(data.getLong("balanceMinor"),currency),primaryMetric=true)
+        androidx.compose.material3.TabRow(selectedTabIndex=if(account=="cash")0 else 1){
+            for((value,label) in listOf("cash" to R.string.finance_ledger_cash,"bank" to R.string.finance_ledger_bank)){
+                androidx.compose.material3.Tab(selected=account==value,onClick={account=value;confirmed=null},enabled=activeEditor==null,text={Text(stringResource(label))})
+            }
+        }
+        if(account=="cash"){
+        FinanceBalanceCard(stringResource(R.string.cashbook_period_balance),financeDisplayMoney(data.getLong("closingMinor"),currency),primaryMetric=true)
         FinanceDocumentGroup{
             Text(isolate(YearMonth.parse(shownMonth).format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))),
                 Modifier.focusRequester(headingFocus).focusable().semantics{heading()})
-            for((field,label) in listOf("openingMinor" to R.string.cashbook_opening_period,"incomeMinor" to R.string.cashbook_income,"expenseMinor" to R.string.cashbook_expense,"depositsMinor" to R.string.cashbook_deposit,"refundsMinor" to R.string.finance_report_refunded,"correctionsMinor" to R.string.cashbook_correction,"closingMinor" to R.string.cashbook_closing_period)){
+            for((field,label) in listOf("incomeMinor" to R.string.cashbook_income,"expenseMinor" to R.string.cashbook_expense)){
+                Text(stringResource(label)+" · "+financeDisplayMoney(data.getLong(field),currency))
+            }
+            var details by remember(actor,shownMonth){mutableStateOf(false)}
+            val disclosureState=stringResource(if(details)R.string.school_section_expanded else R.string.school_section_collapsed)
+            SchoolButton(stringResource(R.string.cashbook_period_details),onClick={details=!details},
+                modifier=Modifier.semantics{stateDescription=disclosureState})
+            if(details)for((field,label) in listOf("openingMinor" to R.string.cashbook_opening_period,"depositsMinor" to R.string.cashbook_deposit,"refundsMinor" to R.string.finance_report_refunded,"correctionsMinor" to R.string.cashbook_correction)){
                 Text(stringResource(label)+" · "+financeDisplayMoney(data.getLong(field),currency))
             }
         }
-        FinanceDocumentGroup{
+        } else FinanceDocumentGroup{
             Text(stringResource(R.string.cashbook_recorded_bank),style=MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.cashbook_recorded_bank_hint),style=MaterialTheme.typography.bodySmall)
             val bank=data.optJSONObject("recordedBank")
@@ -291,7 +297,7 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String,String)->
                 }
             }else Text(stringResource(R.string.cashbook_bank_totals_unavailable))
         }
-        data.optJSONObject("bankReconciliation")?.let{bankStatus->
+        if(account=="bank")data.optJSONObject("bankReconciliation")?.let{bankStatus->
             val bankScope=bankStatus.optJSONObject("current")
             val latest=bankStatus.optJSONObject("latest")
             FinanceDocumentGroup{
@@ -314,8 +320,7 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String,String)->
             Text(isolate(entry.description)+" · "+isolate(formatSchoolDate(entry.date,locale))+" · "+financeDisplayMoney(entry.signedMinor,entry.currency))
         }}
         val editor=activeEditor
-        if(editor==null&&cashbookCurrent)TextButton(onClick=onOpenMatching){Text(stringResource(R.string.cashbook_open_matching))}
-        if(data.getBoolean("canPost")&&editor==null)SchoolButton(stringResource(R.string.finance_new_movement),
+        if(account=="cash"&&data.getBoolean("canPost")&&editor==null)SchoolButton(stringResource(R.string.finance_new_movement),
             enabled=cashbookCurrent,variant=SchoolButtonVariant.Primary,
             modifier=if(restore=="new")Modifier.focusRequester(editorOrigin) else Modifier,
             onClick={selectedMovement=null;activeEditor="new";confirmed=null})
@@ -328,16 +333,14 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String,String)->
                     if(saved!=null){confirmed=saved;refresh++}
                 })
         }
-        var search by remember(actor,shownMonth){mutableStateOf("")}
-        var channel by remember(actor,shownMonth){mutableStateOf("")}
-        Text(stringResource(R.string.cashbook_current_not_filtered),style=MaterialTheme.typography.bodySmall)
+        var search by remember(actor,shownMonth,account){mutableStateOf("")}
+        var transfersOnly by remember(actor,shownMonth,account){mutableStateOf(false)}
+        val channel=if(transfersOnly)"transfer" else if(account=="cash")"cash_account" else "bank_account"
         SchoolSearchField(R.string.finance_ledger_search,search,{search=it.take(100)},enabled=editor==null)
-        val channels=mapOf("" to R.string.fee_all_states,"cash" to R.string.finance_ledger_cash,"bank" to R.string.finance_ledger_bank,"transfer" to R.string.finance_ledger_transfer)
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){for((wire,label) in channels)FilterChip(channel==wire,{channel=wire},
-            enabled=editor==null,label={Text(stringResource(label))})}
-        if(channel=="bank")Text(stringResource(R.string.cashbook_bank_balance_unavailable),style=MaterialTheme.typography.bodySmall)
-        val filter=if(channel.isEmpty())"" else "&channel=$channel"
-        val empty=if(search.isNotBlank()||channel.isNotEmpty())stringResource(R.string.cashbook_filtered_empty) else null
+        val channels=mapOf("cash" to R.string.finance_ledger_cash,"bank" to R.string.finance_ledger_bank,"transfer" to R.string.finance_ledger_transfer)
+        SchoolToggleRow(stringResource(R.string.cashbook_transfers_only),transfersOnly,asSwitch=false,enabled=editor==null){transfersOnly=it}
+        val filter="&channel=$channel"
+        val empty=if(search.isNotBlank()||transfersOnly)stringResource(R.string.cashbook_filtered_empty) else null
         SkeletonRegion(SkeletonShape.Records){
             val rows=academicPages(model,"/finance/ledger?limit=25&month=$shownMonth&q=${Uri.encode(search.trim())}$filter",refresh,
                 emptyMessage=empty,preservePagination=true){items->
@@ -356,9 +359,9 @@ internal fun CashbookPanel(model:IdentityViewModel,openReceipt:(String,String)->
                                     val entryChannel=entry.getString("channel")
                                     val direction=if(entryChannel=="transfer")stringResource(if(signed<0)R.string.cashbook_to_bank else R.string.cashbook_to_cash) else stringResource(channels.getValue(entryChannel))
                                     Text(direction, style=MaterialTheme.typography.bodySmall)
-                                    Text(financeDisplayMoney(if(entryChannel=="transfer")kotlin.math.abs(signed) else signed,entry.getString("currency")),style=MaterialTheme.typography.titleMedium)
+                                    Text(financeDisplayMoney(if(entryChannel=="transfer"&&account=="bank")-signed else signed,entry.getString("currency")),style=MaterialTheme.typography.titleMedium)
                                     if(editor==null)entry.string("receiptId")?.let{receiptId->
-                                        TextButton(onClick={openReceipt(receiptId,shownMonth)}){Text(stringResource(R.string.receipt_open))}
+                                        TextButton(onClick={openReceipt(receiptId,shownMonth,account)}){Text(stringResource(R.string.receipt_open))}
                                     }
                                     if(editor==null&&data.getBoolean("canPost")&&entry.optBoolean("canReverse")){
                                         TextButton(enabled=cashbookCurrent,modifier=if(restore==id)Modifier.focusRequester(editorOrigin) else Modifier,

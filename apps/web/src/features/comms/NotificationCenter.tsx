@@ -7,13 +7,14 @@ import {profileReturn} from "@/ui/contextual-back";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {noticeListHref,noticePreferencesHref,useNotificationBrowse} from "@/ui/Shell";
 import {
-  noticeCount,noticeDestination,noticeReadReceipt,noticeReadAllReceipt,noticeRecord,preferencesSchema,type Locale,
+  noticeCount,noticeDestination,noticeContext,type NoticeTarget,noticeReadReceipt,noticeReadAllReceipt,noticeRecord,preferencesSchema,type Locale,
 } from "@madrasty/contracts";
 import {ApiResponseError,requestApi} from "@/api/client";
 import {webHeaders} from "@/api/client-headers";
 import {AcademicPageItems,useAcademicPage} from "@/features/academics/shared";
 import {timetableError} from "@/features/school/timetable/shared";
 import {useAccountScope} from "@/ui/AccountScope";
+import {schoolResourceLinkSchema} from "@madrasty/contracts";
 import {schoolResourceDestination,schoolResourceLanding} from "@/features/school/resourceDestination";
 import {AsyncRegion,AsyncSurface} from "@/ui/AsyncSurface";
 import {AccountIcon} from "@/ui/AccountIcon";
@@ -33,7 +34,7 @@ const copy={
     install:"على iPhone اختار إضافة إلى الشاشة الرئيسية من قائمة المشاركة في Safari، وبعدها افتح التطبيق من الأيقونة.",
     offer:"فعّل الإشعارات لتلقّي مواعيد الدراسة والواجبات والرسائل الجديدة. يمكنك إيقافها في أي وقت.",later:"لاحقًا",notConfigured:"إشعارات الجهاز غير متاحة حاليًا. يمكنك الاطّلاع على الإشعارات داخل التطبيق.",
     news:"أخبار المدرسة",event:"الحدث المدرسي",calendar_day:"يوم الدراسة",timetable:"جدول الحصص",thread:"المحادثة",broadcast:"الإعلان",child:"ملف الطالب",attendance:"سجل الحضور",exam:"الامتحان",evaluation:"التقييم",
-    homework:"الواجب",activity:"النشاط",invoice:"الفاتورة",receipt:"الإيصال",fee_stop:"طلب عدم الاستمرار"},
+    homework:"الواجب",activity:"النشاط",invoice:"الفاتورة",receipt:"الإيصال",fee_stop:"طلب عدم الاستمرار",message_report:"مراجعة البلاغ"},
   de:{title:"Benachrichtigungen",unread:"Ungelesen",all:"Alle Benachrichtigungen",mark:"Als gelesen markieren",markAll:"Alle als gelesen markieren",open:"Benachrichtigung öffnen",
     updated:"Aktualisiert",back:"Zurück zu den Benachrichtigungen",refresh:"Aktualisieren",unavailable:"Die Details sind für dein Konto derzeit nicht verfügbar.",
     preferences:"Kontoeinstellungen",correspondence:"Sprache für Mitteilungen",ar:"Arabisch",de:"Deutsch",device:"Gerätebenachrichtigungen",
@@ -43,7 +44,7 @@ const copy={
     install:"Wähle in Safari im Teilen-Menü „Zum Home-Bildschirm“ und öffne die App anschließend über ihr Symbol.",
     offer:"Erhalte Hinweise auf Schultermine, Aufgaben und neue Nachrichten, auch wenn die App geschlossen ist. Du kannst sie jederzeit wieder ausschalten.",later:"Nicht jetzt",notConfigured:"Gerätebenachrichtigungen sind noch nicht eingerichtet. Das Postfach in der App bleibt verfügbar.",
     news:"Schulnachrichten",event:"Veranstaltung",calendar_day:"Schultag",timetable:"Stundenplan",thread:"Unterhaltung",broadcast:"Mitteilung",child:"Schülerprofil",attendance:"Anwesenheit",exam:"Prüfung",evaluation:"Beurteilung",
-    homework:"Hausaufgabe",activity:"Aktivität",invoice:"Rechnung",receipt:"Beleg",fee_stop:"Abmeldeantrag"},
+    homework:"Hausaufgabe",activity:"Aktivität",invoice:"Rechnung",receipt:"Beleg",fee_stop:"Abmeldeantrag",message_report:"Meldung prüfen"},
 } as const;
 
 const listSchema=noticeRecord.array();
@@ -119,9 +120,10 @@ export function NotificationCenter({locale,selected}:{locale:Locale;selected?:st
 }
 function ScopedNotificationCenter({locale,selected,returnTo,fromPreferences,caller}:{locale:Locale;selected?:string;returnTo?:string;fromPreferences:boolean;caller:string}){
   const labels=copy[locale],{persona}=useAccountScope(),browse=useNotificationBrowse();
+  const compact=persona==="teacher"||persona==="admin"||persona==="guardian";
   const initialBrowse=useRef(browse?.peek(caller)).current;
-  const [onlyUnread,setOnlyUnread]=useState(initialBrowse?.onlyUnread??false),[refresh,setRefresh]=useState(0);
-  const [restoreCount,setRestoreCount]=useState(initialBrowse?.loadedCount??0);
+  const [onlyUnread,setOnlyUnread]=useState(!compact&&(initialBrowse?.onlyUnread??false)),[refresh,setRefresh]=useState(0);
+  const [restoreCount,setRestoreCount]=useState(initialBrowse&&initialBrowse.onlyUnread===onlyUnread?initialBrowse.loadedCount:0);
   const [busy,setBusy]=useState<string>(),[error,setError]=useState("");
   const [writeDenied,setWriteDenied]=useState(false);
   const [receipt,setReceipt]=useState<string>();
@@ -150,10 +152,10 @@ function ScopedNotificationCenter({locale,selected,returnTo,fromPreferences,call
       const active=document.activeElement;
       if(active!==document.body&&active?.id!==request.trigger)return;
       const visible=(id:string)=>{const node=document.getElementById(id);return node&&!node.matches(":disabled")&&node.getClientRects().length?node:null;};
-      const target=visible(request.target)??visible(onlyUnread?"notice-filter-unread":"notice-filter-all")??visible("notice-heading");target?.focus({preventScroll:true});target?.scrollIntoView({block:"nearest"});
+      const target=visible(request.target)??visible(compact?"notice-mark-all":onlyUnread?"notice-filter-unread":"notice-filter-all")??visible("notice-heading");target?.focus({preventScroll:true});target?.scrollIntoView({block:"nearest"});
     });
     return ()=>cancelAnimationFrame(frame);
-  },[selected,busy,rows.busy,rows.visible,onlyUnread]);
+  },[selected,busy,rows.busy,rows.visible,onlyUnread,compact]);
   useEffect(()=>{
     if(selected||denied)return;
     let scheduled:number|undefined;
@@ -201,7 +203,7 @@ function ScopedNotificationCenter({locale,selected,returnTo,fromPreferences,call
   }
   const listReady=!selected&&(denied||((!!rows.visible?.items||rows.visible?.error!==undefined)&&!rows.refreshing));
   const readProblem=rows.notice??rows.visible?.error;
-  return <section className="comms-notifications" data-mode={selected?"detail":"list"} data-notice-ready={listReady} data-notice-denied={!selected&&denied||undefined}>
+  return <section className="comms-notifications" data-notice-compact={compact||undefined} data-mode={selected?"detail":"list"} data-notice-ready={listReady} data-notice-denied={!selected&&denied||undefined}>
     <h1 id="notice-heading" tabIndex={-1}>{labels.title}</h1>
     {selected?<NoticeDetail key={selected} locale={locale} selected={selected} onRead={rememberRead} onDenied={onDenied} captureNoticeFocus={captureNoticeFocus}/>:
       denied?<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>:
@@ -209,8 +211,8 @@ function ScopedNotificationCenter({locale,selected,returnTo,fromPreferences,call
         disabled={!!busy||!rows.visible?.items||rows.busy&&!rows.refreshing} onRefresh={wake}>
         <div className="comms-notice-list">
         <div className="comms-notice-controls">
-          <button id="notice-filter-all" type="button" className="plain-button" aria-label={labels.all} aria-pressed={!onlyUnread} data-selected={!onlyUnread} disabled={!!busy||rows.busy} onClick={()=>chooseFilter(false)}><span className="comms-notice-check"><Icon name="check" density="dense"/></span>{locale==="ar"?"الكل":"Alle"}</button>
-          <button id="notice-filter-unread" type="button" className="plain-button" aria-pressed={onlyUnread} data-selected={onlyUnread} disabled={!!busy||rows.busy} onClick={()=>chooseFilter(true)}><span className="comms-notice-check"><Icon name="check" density="dense"/></span>{labels.unread}</button>
+          {!compact&&<><button id="notice-filter-all" type="button" className="plain-button" aria-label={labels.all} aria-pressed={!onlyUnread} data-selected={!onlyUnread} disabled={!!busy||rows.busy} onClick={()=>chooseFilter(false)}><span className="comms-notice-check"><Icon name="check" density="dense"/></span>{locale==="ar"?"الكل":"Alle"}</button>
+          <button id="notice-filter-unread" type="button" className="plain-button" aria-pressed={onlyUnread} data-selected={onlyUnread} disabled={!!busy||rows.busy} onClick={()=>chooseFilter(true)}><span className="comms-notice-check"><Icon name="check" density="dense"/></span>{labels.unread}</button></>}
           <NativeButton id="notice-mark-all" className="comms-notice-mark-all" busy={busy==="all"} busyLabel={dictionary(locale).pending} disabled={!!busy||rows.busy} onClick={()=>void markAll()}>{labels.markAll}</NativeButton>
         </div>
         {error&&<p role="alert">{error}</p>}
@@ -223,18 +225,18 @@ function ScopedNotificationCenter({locale,selected,returnTo,fromPreferences,call
             const unread=!entry.readAt&&!read[entry.id]&&!entry.superseded;
             return <li key={entry.id}>
               <Link id={`notice-open-${entry.id}`} className="comms-notice-row" href={noticeURL(locale,returnTo,entry.id,fromPreferences)} aria-disabled={!!busy||undefined} onClick={event=>{if(operation.current){event.preventDefault();return;}captureNoticeFocus(`notice-open-${entry.id}`);}}>
-                <AccountIcon name="notification"/>
+                {compact?<span className="teacher-notice-dot" data-unread={unread||undefined} aria-hidden="true"/>:<AccountIcon name="notification"/>}
                 <span className="comms-notice-copy">
                   {unread?<strong>{entry.title}</strong>:<span>{entry.title}</span>}
-                  {unread&&<small>{labels.unread}</small>}
+                  {unread&&<small className={compact?"teacher-notice-unread-label":undefined}>{labels.unread}</small>}
                   {entry.contexts?.map((context,index)=>contextText(context,locale)?<small key={index}><bdi>{contextText(context,locale)}</bdi></small>:null)}
                   {entry.contexts?.length===0&&<small>{labels.unavailable}</small>}
-                  <small><bdi>{new Date(entry.createdAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></small>
+                  <small><bdi>{compact?new Intl.DateTimeFormat(locale==="ar"?"ar":"de-DE",{dateStyle:"short",timeStyle:"short"}).format(new Date(entry.createdAt)):new Date(entry.createdAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi></small>
                   {entry.superseded&&<small>{labels.updated}</small>}
                 </span>
                 <Icon name="chevron"/>
               </Link>
-              {unread&&<div className="comms-notice-action"><NativeButton id={`notice-mark-${entry.id}`} busy={busy===entry.id} busyLabel={dictionary(locale).pending} disabled={!!busy||rows.busy} onClick={()=>void mark(entry.id)}>{labels.mark}</NativeButton></div>}
+              {!compact&&unread&&<div className="comms-notice-action"><NativeButton id={`notice-mark-${entry.id}`} busy={busy===entry.id} busyLabel={dictionary(locale).pending} disabled={!!busy||rows.busy} onClick={()=>void mark(entry.id)}>{labels.mark}</NativeButton></div>}
             </li>;
           })}</ul>;
         }}</AcademicPageItems>}</AsyncRegion>
@@ -243,7 +245,7 @@ function ScopedNotificationCenter({locale,selected,returnTo,fromPreferences,call
           {rows.notice!==undefined&&rows.visible?.items&&rows.visible.confirmedAt&&<ConfirmedAt locale={locale} value={rows.visible.confirmedAt}/>}
           <NoticeReadRetry locale={locale} id="notice-read-retry" pending={rows.busy} message={timetableError(locale,readProblem)} retry={()=>{if(rows.busy||operation.current||focusAfter.current?.trigger==="notice-read-retry")return;afterFocus("notice-read-retry");rows.retry();}}/>
         </div>}
-        <Link id="notice-preferences" className="plain-button" href={noticePreferencesHref(locale,returnTo,fromPreferences)} onClick={()=>captureNoticeFocus("notice-preferences")}>{labels.preferences}</Link>
+        {!compact&&<Link id="notice-preferences" className="plain-button" href={noticePreferencesHref(locale,returnTo,fromPreferences)} onClick={()=>captureNoticeFocus("notice-preferences")}>{labels.preferences}</Link>}
         </div>
       </PullToRefresh>}
   </section>;
@@ -251,6 +253,7 @@ function ScopedNotificationCenter({locale,selected,returnTo,fromPreferences,call
 
 function NoticeDetail({locale,selected,onRead,onDenied,captureNoticeFocus}:{locale:Locale;selected:string;onRead:(id:string,readAt:string)=>void;onDenied:(broad?:boolean)=>void;captureNoticeFocus:(id:string)=>void}){
   const {persona}=useAccountScope(),labels=copy[locale],router=useRouter();
+  const exactReceipt=persona==="teacher"||persona==="admin"||persona==="guardian";
   const [value,setValue]=useState<ReturnType<typeof noticeDestination.parse>>(),[error,setError]=useState("");
   const [retry,setRetry]=useState(0);
   const [pending,setPending]=useState(true);
@@ -258,20 +261,27 @@ function NoticeDetail({locale,selected,onRead,onDenied,captureNoticeFocus}:{loca
   useEffect(()=>{
     const abort=new AbortController();
     setPending(true);
+    // Compact inbox destinations must not be actionable before the exact read receipt.
+    if(exactReceipt)setValue(undefined);
     const route=`/notifications/${selected}` as const;
     void requestApi(`${route}?locale=${locale}`,noticeDestination,{headers:{"X-School-Persona":persona},signal:abort.signal})
       .then(async({data})=>{
         if(abort.signal.aborted)return;
-        setValue(data);
+        const reportDestination=data.state==="open"&&data.targets.some(target=>target.kind==="message_report");
+        if(reportDestination&&persona!=="admin"){setValue({state:"unavailable"});onDenied(false);return;}
+        if(!exactReceipt)setValue(data);
         const receipt=await requestApi(route,noticeReadReceipt,{
           method:"PATCH",headers:webHeaders(persona),signal:abort.signal,body:JSON.stringify({read:true}),
         });
         if(abort.signal.aborted)return;
+        if(exactReceipt&&receipt.data.id!==selected)throw new Error("Unmatched notification read receipt");
+        if(exactReceipt)setValue(data);
         onRead(selected,receipt.data.readAt);
         setError("");
         window.dispatchEvent(new Event(changed));
-        if(data.state==="open"&&data.targets.length===1){
-          const href=schoolResourceLanding(locale,data.targets[0]!);
+        if(data.state==="open"&&data.targets.length===1&&!(persona==="guardian"&&data.targets[0]?.kind==="activity")){
+          const target=data.targets[0]!;
+          const href=target.kind==="message_report"?(persona==="admin"?`/${locale}/school/more/message-reports?report=${target.id}`:null):schoolResourceLanding(locale,schoolResourceLinkSchema.parse(target));
           if(href)router.replace(href);
         }
       }).catch((problem)=>{
@@ -281,10 +291,10 @@ function NoticeDetail({locale,selected,onRead,onDenied,captureNoticeFocus}:{loca
         }
       }).finally(()=>{if(!abort.signal.aborted)setPending(false);});
     return ()=>abort.abort();
-  },[selected,persona,retry,locale,router,onRead,onDenied]);
+  },[selected,persona,exactReceipt,retry,locale,router,onRead,onDenied]);
   useEffect(()=>{if(!pending&&retryFocus.current){retryFocus.current=false;const frame=requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement?.id==="notice-detail-retry") (document.getElementById(error?"notice-detail-retry":"notice-heading"))?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);}},[pending,error]);
   const occurrences=new Map<string,number>();
-  const links=value?.state==="open"?value.targets.map((item,index)=>{const href=schoolResourceDestination(locale,item),occurrence=(occurrences.get(href)??0)+1;occurrences.set(href,occurrence);return {item,href:schoolResourceLanding(locale,item),targetId:noticeTargetId(href,occurrence),context:value.contexts?.[index]};}):[];
+  const links=value?.state==="open"?value.targets.flatMap<{item:NoticeTarget;href:string;targetId:string;context?:ReturnType<typeof noticeContext.parse>}>((item,index)=>{if(persona==="guardian"&&item.kind==="activity")return [];if(item.kind==="message_report"){if(persona!=="admin")return [];const href=`/${locale}/school/more/message-reports?report=${item.id}`;const occurrence=(occurrences.get(href)??0)+1;occurrences.set(href,occurrence);return [{item,href,targetId:noticeTargetId(href,occurrence),context:undefined}];}const external=schoolResourceLinkSchema.parse(item);const href=schoolResourceDestination(locale,external),occurrence=(occurrences.get(href)??0)+1;occurrences.set(href,occurrence);return [{item,href:schoolResourceLanding(locale,external),targetId:noticeTargetId(href,occurrence),context:value.contexts?.[index]}];}):[];
   return <div className="comms-notice-detail" data-notice-ready={!pending&&(!!value||!!error)} data-notice-denied={value?.state==="unavailable"||undefined}>
     {value&&pending&&<AsyncSurface locale={locale} state={{kind:"refreshing",content:null}}/>}
     {error&&<NoticeReadRetry locale={locale} id="notice-detail-retry" message={error} pending={pending} retry={()=>{if(pending)return;retryFocus.current=true;setPending(true);setRetry((n)=>n+1);}}/>}
@@ -314,16 +324,17 @@ export function NotificationOnboarding({locale}:{locale:Locale}){
     <NativeButton type="button" onClick={()=>{setOffer(null);void dismissPushOnboarding(actor).catch(()=>undefined);}}>{labels.later}</NativeButton></div>
   </section>;
 }
-export function PushPreferences({locale}:{locale:Locale}){
+export function PushPreferences({locale,showCorrespondence=true,onWorkingChange}:{locale:Locale;showCorrespondence?:boolean;onWorkingChange?:(value:boolean)=>void}){
   const actor=useAccountScope();
-  return <ScopedPushPreferences key={JSON.stringify([actor.accountId,actor.sessionId,actor.persona])} locale={locale}/>;
+  return <ScopedPushPreferences key={JSON.stringify([actor.accountId,actor.sessionId,actor.persona])} locale={locale} showCorrespondence={showCorrespondence} onWorkingChange={onWorkingChange}/>;
 }
-function ScopedPushPreferences({locale}:{locale:Locale}){
+function ScopedPushPreferences({locale,showCorrespondence,onWorkingChange}:{locale:Locale;showCorrespondence:boolean;onWorkingChange?:(value:boolean)=>void}){
   const actor=useAccountScope(),labels=copy[locale];
   const [option,setOption]=useState<Awaited<ReturnType<typeof prepareBrowserPush>>>();
   const [state,setState]=useState<"loading"|"enabled"|"denied"|"disabled"|"unavailable"|"notConfigured"|"install">("loading");
   const [preference,setPreference]=useState<Locale>();
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  useEffect(()=>onWorkingChange?.(busy),[busy,onWorkingChange]);
   const [revision,setRevision]=useState(0),[reading,setReading]=useState(true),[readFailed,setReadFailed]=useState(false);
   const togglePending=useRef(false),readPending=useRef(false),alive=useRef(false),retryFocus=useRef(false),deferredDeviceRead=useRef(false),toggleFocus=useRef(false);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
@@ -332,7 +343,7 @@ function ScopedPushPreferences({locale}:{locale:Locale}){
     if(togglePending.current){deferredDeviceRead.current=true;return;}
     const abort=new AbortController();readPending.current=true;setReading(true);
     const options={signal:abort.signal,headers:{"X-School-Persona":actor.persona}};
-    void requestApi(`/account/preferences?locale=${locale}`,preferencesSchema,options)
+    if(showCorrespondence)void requestApi(`/account/preferences?locale=${locale}`,preferencesSchema,options)
       .then(({data})=>{if(!abort.signal.aborted)setPreference(data.correspondenceLocale);}).catch(()=>undefined);
     const settle=()=>{if(!abort.signal.aborted){readPending.current=false;setReading(false);}};
     if(!standaloneOnIPhone()){setState("install");setReadFailed(false);settle();}
@@ -349,7 +360,7 @@ function ScopedPushPreferences({locale}:{locale:Locale}){
       return ()=>{clearTimeout(finish);abort.abort();};
     }
     return ()=>abort.abort();
-  },[actor.accountId,actor.sessionId,actor.persona,locale,revision]);
+  },[actor.accountId,actor.sessionId,actor.persona,locale,revision,showCorrespondence]);
   useEffect(()=>{
     if(!browserPushSupported()||!standaloneOnIPhone())return;
     let previous=Notification.permission;
@@ -369,10 +380,10 @@ function ScopedPushPreferences({locale}:{locale:Locale}){
   }
   useEffect(()=>{if(!busy&&toggleFocus.current){toggleFocus.current=false;const frame=requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement?.id==="notice-device-switch")document.getElementById(state==="enabled"||state==="disabled"?"notice-device-switch":"notice-device-heading")?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);}},[busy,state]);
   return <section>
-    <h2 id="notice-device-heading" tabIndex={-1} className="reference-preference-heading">{labels.device}</h2>
+    <h2 id="notice-device-heading" tabIndex={-1} className="reference-preference-heading">{showCorrespondence?labels.device:labels.title}</h2>
     <div className="reference-preference-device auth-form">
     {state==="loading"&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"settings"}}/>}
-    {preference&&<p>{labels.correspondence} · {labels[preference]}</p>}
+    {showCorrespondence&&preference&&<p>{labels.correspondence} · {labels[preference]}</p>}
     {state==="install"&&<p>{labels.install}</p>}
     {state==="unavailable"&&!readFailed&&<p>{labels.pushUnavailable}</p>}
     {state==="notConfigured"&&<p>{labels.notConfigured}</p>}

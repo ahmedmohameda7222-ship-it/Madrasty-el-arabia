@@ -1,0 +1,20 @@
+.form {gap:14px;min-inline-size:0;}
+.invoice {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px 16px;border:1px solid var(--rule);border-radius:16px;background:var(--card);min-inline-size:0;}
+.invoice p {display:grid;gap:3px;margin:0;min-inline-size:0;overflow-wrap:anywhere;}
+.invoice small {display:block;color:var(--muted);font-size:.875rem;line-height:1.4;}
+.invoice>div {display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block-start:10px;border-block-start:1px solid var(--rule);min-inline-size:0;flex-wrap:wrap;}
+.openBalance {font-size:clamp(1.35rem,4vw,1.8rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.methods {padding:0;margin:0;border:0;min-inline-size:0;}
+.methods legend {font-size:.95rem;font-weight:600;margin-block-end:6px;}
+.segment {display:flex;gap:8px;align-items:stretch;}
+.segment>button {flex:1;min-inline-size:0;min-block-size:48px;overflow-wrap:anywhere;white-space:normal;}
+.segment>button>span {display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;}
+.segment svg,.dateButton svg,.confirmed svg {inline-size:18px;block-size:18px;flex:none;}
+.dateButton>span {display:flex;align-items:center;justify-content:space-between;gap:8px;inline-size:100%;flex-wrap:wrap;}
+.remaining {display:flex;align-items:center;justify-content:space-between;gap:8px;min-inline-size:0;margin:0;padding:12px 0;border-block-start:1px solid var(--rule);flex-wrap:wrap;}
+.remaining strong {font-variant-numeric:tabular-nums;font-size:1.125rem;}
+.optionHint {display:block;margin-block-start:8px;color:var(--muted);line-height:1.4;}
+.receipt {display:grid;gap:12px;padding:16px;border-radius:16px;border:1px solid var(--rule);background:var(--card);}
+.receipt p {margin:0;overflow-wrap:anywhere;}
+.confirmed {display:flex;align-items:center;gap:8px;color:var(--success);}
+.confirmed h2{margin:0;color:inherit;}

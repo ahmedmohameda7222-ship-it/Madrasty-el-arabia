@@ -148,16 +148,16 @@ internal data class ReportBrowsePosition(
 )
 
 @Composable
-internal fun ReportQueue(model:IdentityViewModel,close:()->Unit,initialBrowse:ReportBrowsePosition?,rememberBrowse:(ReportBrowsePosition?)->Unit){
+internal fun ReportQueue(model:IdentityViewModel,close:()->Unit,initialBrowse:ReportBrowsePosition?,rememberBrowse:(ReportBrowsePosition?)->Unit,exactReport:String?=null){
     // The workspace is keyed by the actual SchoolPartition; this is transient view state only.
     val scope=rememberCoroutineScope()
-    val resume=remember{initialBrowse}
+    val resume=remember{initialBrowse?.takeIf{exactReport==null||it.selected==exactReport}}
     var loadedDepth by remember{mutableIntStateOf(resume?.loadedCount?:0)}
     var restoreList by remember{mutableStateOf(resume!=null)}
     var restoreDetail by remember{mutableStateOf(resume?.selected!=null)}
     var items by remember{mutableStateOf<List<JSONObject>?>(null)}
     var cursor by remember{mutableStateOf<String?>(null)}
-    var selected by remember{mutableStateOf(resume?.selected)}
+    var selected by remember{mutableStateOf(exactReport?:resume?.selected)}
     var report by remember{mutableStateOf<JSONObject?>(null)}
     var readFailure by remember{mutableStateOf<Int?>(null)}
     var pageFailure by remember{mutableStateOf<Int?>(null)}
@@ -182,7 +182,7 @@ internal fun ReportQueue(model:IdentityViewModel,close:()->Unit,initialBrowse:Re
     }
     fun retryRead(){if(!reading){reading=true;readFailure=null;reload++}}
     fun back(){
-        if(denied||selected==null)close()
+        if(denied||selected==null||exactReport!=null)close()
         else{selected=null;report=null;detailConfirmed=null;readFailure=null;pageFailure=null;reading=true}
     }
     BackHandler{if(!busy)back()}
@@ -208,7 +208,7 @@ internal fun ReportQueue(model:IdentityViewModel,close:()->Unit,initialBrowse:Re
                 }
                 items=data;loadedDepth=data.size;cursor=nextCursor;listConfirmed=Instant.now().toString()
             }else{
-                report=model.reportRecord(ref);detailConfirmed=Instant.now().toString()
+                report=model.reportRecord(ref).also{check(it.getString("id")==ref)};detailConfirmed=Instant.now().toString()
             }
         }catch(cancelled:CancellationException){throw cancelled}
         catch(error:HttpFailure){
@@ -440,7 +440,10 @@ private fun MessageReportDetail(
                 val body=JSONObject().put("state",next).put("revision",revision)
                 if(redact)body.put("action","redact")
                 val result=model.schoolRequest("/message-reports/$id",body,"PATCH",requestId)
-                updated(decodeData(result){it as JSONObject}.data);command=null;focusTarget="status"
+                val confirmed=decodeData(result){it as JSONObject}.data
+                check(confirmed.getString("id")==id&&confirmed.getInt("revision")==revision+1&&confirmed.getString("state")==next&&
+                    (if(next=="in_review")confirmed.isNull("action")else confirmed.optString("action")== (if(redact)"redact" else "none")))
+                updated(confirmed);command=null;focusTarget="status"
             }catch(cancelled:CancellationException){throw cancelled}
             catch(error:HttpFailure){
                 if(error.status in listOf(401,403,404))scopeLost()

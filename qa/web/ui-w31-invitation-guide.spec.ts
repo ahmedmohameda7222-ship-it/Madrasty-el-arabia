@@ -22,7 +22,8 @@ test("W31 valid and expired invitation links claim only verified school identity
   const waitClaim=()=>page.waitForResponse(r=>new URL(r.url()).pathname===claimPath&&r.request().method()==="POST");
   const open=async(invitation:typeof valid)=>{
    await page.goto("/de/invite#"+new URLSearchParams({token:invitation.token}));
-   await page.getByRole("button",{name:"Einladung öffnen",exact:true}).click();
+   await expect(page.getByRole("button",{name:"Einladung öffnen",exact:true})).toHaveCount(0);
+   await expect(page.getByLabel("E-Mail-Adresse",{exact:true})).toBeVisible();
    await expect(page).toHaveURL(localOrigin+"/de/invite");
    await expect(page.locator(".school-shell")).toHaveCount(0);
    await expect(page.getByLabel("E-Mail-Adresse",{exact:true})).toHaveValue("");

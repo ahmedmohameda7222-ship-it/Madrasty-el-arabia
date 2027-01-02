@@ -1,8 +1,7 @@
 import { presentationParams } from "@/server/identity/ui-locale";
 import {redirect} from "next/navigation";
 import { z } from "zod";
-import { academicReportQuery,type Locale } from "@madrasty/contracts";
-import { AcademicReport } from "@/features/academics/AcademicReport";
+import { type Locale } from "@madrasty/contracts";
 import { webSchoolSession } from "@/server/identity/web-session";
 
 export default async function AcademicReportPage({params,searchParams}:{
@@ -11,7 +10,10 @@ export default async function AcademicReportPage({params,searchParams}:{
   const [{locale},query,session]=await Promise.all([presentationParams(params),searchParams,webSchoolSession()]);
   if(!session)redirect(`/${locale}/account/sign-in`);
   if(session.activePersona==="admin")redirect(`/${locale}/school/more/oversight`);
-  const pupil=z.uuid().safeParse(session.activePersona==="guardian"?query.child:query.student).data;
-  const range=academicReportQuery.safeParse({from:query.from,to:query.to}).data;
-  return <AcademicReport locale={locale} initial={pupil} initialPeriod={range}/>;
+  if(session.activePersona==="guardian"){
+    const child=z.uuid().safeParse(query.child).data;
+    redirect(`/${locale}/school/children${child?"?child="+child:""}`);
+  }
+  // The formal teacher report presentation is retired; existing data and API remain intact.
+  redirect(`/${locale}/school/more`);
 }

@@ -59,9 +59,13 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
     }
 
     await expect(navigation.getByRole("link", { name: "Einstellungen", exact: true })).toHaveCount(0);
-    await page.locator(".school-header").getByRole("link", { name: "App-Einstellungen", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "App-Einstellungen", exact: true })).toBeVisible();
-    await navigation.getByRole("link", { name: "Kinder" }).click();
+    const header=page.locator(".school-header");
+    await header.getByRole("button", { name: "Profil", exact: true }).click();
+    await header.getByRole("link", { name: "Profil & Einstellungen", exact: true }).click();
+    await expect(page).toHaveURL(/\/de\/account\/profile(?:\?|$)/);
+    await expect(page.getByRole("heading", { name: "Einstellungen", exact: true })).toBeVisible();
+    await expect(navigation).toHaveCount(0);
+    await header.locator(".more-back-link").click();
     await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/, { timeout: 20_000 });
     await expect(actions.last()).toBeInViewport({ timeout: 15_000 });
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
@@ -75,10 +79,32 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
     }).toBe(true);
     await page.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
     await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/de\/school\/more\/finance-reports(?:\?|$)/, { timeout: 20_000 });
+    await expect(page.locator(".school-header-context .more-back-link")).toBeVisible();
+    await page.locator(".school-header-context .more-back-link").click();
+    await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/, { timeout: 20_000 });
+    await navigation.getByRole("link", { name: "Kalender", exact:true }).click();
     await expect(page).toHaveURL(/\/de\/school\/calendar(?:\?|$)/, { timeout: 20_000 });
-    const classPicker = page.getByRole("combobox", { name: "Klasse", exact: true });
-    await expect(classPicker).toHaveCSS("border-top-left-radius", "14px", { timeout: 15_000 });
-    expect((await classPicker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Approved Parent calendar is one school event calendar, no class picker.
+    await expect(page.getByRole("combobox", {name:"Klasse",exact:true})).toHaveCount(0);
+    const grid=page.getByRole("group",{name:"Veranstaltungskalender",exact:true});
+    await expect(grid).toHaveAttribute("data-calendar-ready","true",{timeout:15_000});
+    const previous=page.getByRole("button",{name:"Vorheriger Monat",exact:true});
+    const next=page.getByRole("button",{name:"Nächster Monat",exact:true});
+    for(const action of [previous,next]){
+      await expect(action).toBeVisible();
+      const bounds=(await action.boundingBox())!;
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+    }
+    const month=(await grid.getAttribute("data-month"))!;
+    await next.click();
+    await expect(grid).not.toHaveAttribute("data-month",month);
+    await expect(grid).toHaveAttribute("data-calendar-ready","true");
+    await previous.click();
+    await expect(grid).toHaveAttribute("data-month",month);
+    await expect(grid).toHaveAttribute("data-calendar-ready","true");
+    expect(await page.getByRole("main").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   } finally {
     await school.close();
   }
@@ -137,7 +163,8 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
         expect(bounds.height).toBeGreaterThanOrEqual(44);
       }
       await expect(hero.locator(".guardian-home-scope > button")).toHaveCount(0);
-      await expect(hero.locator(".hero-action")).toHaveAttribute("href", /children\?child=/);
+      await expect(hero.locator(".hero-action")).toHaveCount(0);
+      await expect(page.locator('.school-nav a[href*="/school/children"]')).toHaveAttribute("href", /children\?child=/);
       await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
       await expect.poll(() => hero.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await page.evaluate(() => { document.documentElement.style.fontSize = ""; });

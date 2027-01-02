@@ -1,0 +1,34 @@
+<resources>
+    <string name="unterricht_title">الدرس</string>
+    <string name="unterricht_today">اليوم</string>
+    <string name="unterricht_planning">التخطيط</string>
+    <string name="unterricht_date">يوم الدرس</string>
+    <string name="unterricht_empty">لم يتم التخطيط</string>
+    <string name="unterricht_planned">تم التخطيط</string>
+    <string name="unterricht_delivered">تم تقديم الدرس</string>
+    <string name="unterricht_no_lessons">لا توجد حصص دراسية في هذا اليوم.</string>
+    <string name="unterricht_existing_plan">استخدام خطة درس موجودة</string>
+    <string name="unterricht_new_content">محتوى درس جديد</string>
+    <string name="unterricht_public_content">محتوى الدرس لولي الأمر</string>
+    <string name="unterricht_private_note">ملاحظة داخلية (اختيارية)</string>
+    <string name="unterricht_private_help">تظهر هذه الملاحظة للمعلمين المصرح لهم فقط، ولا تظهر لأولياء الأمور.</string>
+    <string name="unterricht_add_translation">إضافة ترجمة</string>
+    <string name="unterricht_plan_publish">نشر خطة الدرس</string>
+    <string name="unterricht_deliver">تأكيد تقديم الدرس</string>
+    <string name="unterricht_correct">تصحيح الدرس</string>
+    <string name="unterricht_confirm">تأكيد النشر</string>
+    <string name="unterricht_plan_success">تم نشر خطة الدرس.</string>
+    <string name="unterricht_delivery_success">تم تأكيد الدرس ونشره.</string>
+    <string name="unterricht_verifying">تم الحفظ. جار التحقق من السجل الحالي.</string>
+    <string name="unterricht_edit_again">فتح السجل مرة أخرى</string>
+    <string name="unterricht_attendance">فتح الحضور</string>
+    <string name="unterricht_attendance_approved">تم تأكيد الحضور</string>
+    <string name="unterricht_attendance_open">الحضور مفتوح</string>
+    <string name="unterricht_attendance_unstarted">لم يتم تسجيل الحضور بعد</string>
+    <string name="unterricht_homework">إنشاء واجب منزلي</string>
+    <string name="unterricht_legacy">سجل سابق · للقراءة فقط</string>
+    <string name="unterricht_homework_context">درس يوم %1$s</string>
+    <string name="unterricht_attendance_unavailable">الحضور غير متاح لهذه الحصة.</string>
+    <string name="unterricht_attendance_unknown">لم يتم تأكيد حالة الحضور بعد.</string>
+    <string name="unterricht_verification_failed">تم الحفظ، لكن لم نتمكن من تأكيد السجل الحالي. يرجى التحقق مرة أخرى.</string>
+</resources>

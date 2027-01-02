@@ -67,7 +67,7 @@ test("UI-T12-05 A03 Arabic Calendar Close and UI-T01-10 A09 bilingual eyebrow us
           const range=document.createRange();range.selectNodeContents(node);
           const ink=range.getBoundingClientRect();
           const title=node.nextElementSibling?.getBoundingClientRect(),group=node.parentElement?.getBoundingClientRect();
-          const intro=node.parentElement?.querySelector("p");
+          const intro=node.closest('[data-calendar-ready]')?.querySelector('p[class*="yearRange"]');
           if(!title||!group||!intro)throw Error("Calendar eyebrow must be sampled in its real heading group");
           const support=getComputedStyle(intro);
           return {
@@ -86,8 +86,8 @@ test("UI-T12-05 A03 Arabic Calendar Close and UI-T01-10 A09 bilingual eyebrow us
         expect(bounds.ink.bottom).toBeLessThanOrEqual(bounds.box.titleTop+1);
         if(sample.locale==="ar"){
           // The eyebrow is a caption (A09), not a 1.5× supporting role.
-          // Measure the actual adjacent supporting introduction for P1-04.
-          expect(bounds.supportLine+.05,"Arabic Calendar supporting introduction leading").toBeGreaterThanOrEqual(bounds.supportFont*1.5);
+          // Measure the actual confirmed year date range for P1-04.
+          expect(bounds.supportLine+.05,"Arabic Calendar year date range leading").toBeGreaterThanOrEqual(bounds.supportFont*1.5);
           expect(bounds.family).toContain("IBM Plex Sans Arabic");
         }
         await heading.locator("..").screenshot({

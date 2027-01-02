@@ -45,14 +45,20 @@ for(const entry of [{actor:"admin",persona:"admin",locale:"ar"},{actor:"teacher"
    const guide=page.locator("[data-home-guide]");
    const hide=entry.locale==="ar"?"إخفاء الدليل":"Anleitung ausblenden";
    const show=entry.locale==="ar"?"عرض دليل البداية":"Erste Schritte anzeigen";
-   await expect(guide.getByRole("heading")).toBeVisible();
-   await expect(guide.locator("ol li")).toHaveCount(3);
-   await guide.getByRole("button",{name:hide,exact:true}).click();
-   await expect(guide.locator("ol li")).toHaveCount(0);
-   await page.reload();
-   await expect(guide.getByRole("button",{name:show,exact:true})).toBeVisible();
-   await guide.getByRole("button",{name:show,exact:true}).click();
-   await expect(guide.locator("ol li")).toHaveCount(3);
+   if(entry.persona==="guardian"){
+    await expect(guide).toHaveCount(0);
+    await page.reload();
+    await expect(guide).toHaveCount(0);
+   }else{
+    await expect(guide.getByRole("heading")).toBeVisible();
+    await expect(guide.locator("ol li")).toHaveCount(3);
+    await guide.getByRole("button",{name:hide,exact:true}).click();
+    await expect(guide.locator("ol li")).toHaveCount(0);
+    await page.reload();
+    await expect(guide.getByRole("button",{name:show,exact:true})).toBeVisible();
+    await guide.getByRole("button",{name:show,exact:true}).click();
+    await expect(guide.locator("ol li")).toHaveCount(3);
+   }
   }finally{await school.close();}
  });
 }

@@ -25,6 +25,8 @@ test("Guardian More readiness measures the real embedded preferences, not anothe
   assert.equal(primarySelector("guardian","more"),'.reference-preferences .reference-preference-form select[name="theme"]');
   assert.equal(primarySelector("admin","more"),".more-row");
   assert.equal(primarySelector("teacher","more"),".more-row");
+  assert.equal(primarySelector("admin","home"),"[data-admin-home] a[data-admin-home-card]");
+  assert.equal(primarySelector("admin","home",true),".admin-start-hero");
 });
 
 test("navigation readiness recognizes only the committed implicit child canonicalization",async()=>{

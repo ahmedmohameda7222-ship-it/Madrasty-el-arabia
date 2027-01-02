@@ -146,16 +146,19 @@ class NativeCalendarCivilDateTest {
                 phase="$lang-actual-calendar-inline"
                 tap(button(label(R.string.school_calendar)))
                 compose.waitUntil(20_000){nav.page==WorkspacePage.Calendar}
-                tap(button(formatSchoolDate(start,locale)+" – "+formatSchoolDate(end,locale)))
+                tap(hasClickAction() and hasContentDescription(label(R.string.school_year_options),substring=false))
+                tap(button(formatSchoolDate(start,locale)+" – "+formatSchoolDate(LocalDate.parse(end).minusDays(1).toString(),locale)))
+                tap(button(label(R.string.school_edit_year)))
                 val editable=hasSetTextAction()
                 unique(editable and text(label(R.string.school_start))).assertTextContains(start,substring=false)
-                unique(editable and text(label(R.string.school_end))).assertTextContains(end,substring=false)
+                unique(editable and text(label(R.string.school_end))).assertTextContains(LocalDate.parse(end).minusDays(1).toString(),substring=false)
                 val names=listOf(R.string.school_week_1,R.string.school_week_2,R.string.school_week_3,R.string.school_week_4,
                     R.string.school_week_5,R.string.school_week_6,R.string.school_week_7)
                 names.forEachIndexed{index,id->
                     val row=unique(text(label(id)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
                     if(index<5)row.assertIsOn() else row.assertIsOff()
                 }
+                tap(button(label(R.string.cancel)))
                 tap(button(leap+" · "+label(R.string.school_cancelled)))
                 shown(editable and text(label(R.string.school_day))).assertTextContains(leap,substring=false)
                 unique(editable and text(label(R.string.school_reason))).assertTextContains(reason,substring=false)

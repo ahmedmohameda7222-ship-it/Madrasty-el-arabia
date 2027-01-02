@@ -20,7 +20,8 @@ const fields=(tx:Transaction,child?:string)=>tx`id,
   class_name_ar as "classNameAr",class_name_de as "classNameDe",year_id as "yearId",year_start::text as "yearStart",year_end::text as "yearEnd",
   subject_id as "subjectId",subject_name_ar as "subjectNameAr",subject_name_de as "subjectNameDe",lesson_id as "lessonId",
   title,instructions,issued_on::text as "issuedOn",due_on::text as "dueOn",revision,roster_count as "rosterCount",can_edit as "canEdit",
-  can_grade as "canGrade",joined_on::text as "joinedOn",added_later as "addedLater",score::float8 as score,feedback,app.homework_submission_state(id,${child??null}::uuid) as submission`;
+  can_grade as "canGrade",joined_on::text as "joinedOn",added_later as "addedLater",score::float8 as score,feedback,app.homework_submission_state(id,${child??null}::uuid) as submission,
+  case when ${child??null}::uuid is null and can_grade then app.homework_workspace_counts(h.id) else null end as "workspaceCounts"`;
 
 export async function homeworkRecord(tx:Transaction,id:string,child?:string){
   const [row]=await tx`select ${fields(tx,child)} from app.homework_projection(${child??null}::uuid,null,null,${id}) h`;

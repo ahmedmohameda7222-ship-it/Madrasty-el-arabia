@@ -16,6 +16,7 @@ export const threadReceipt=z.object({threadId:id,kind:threadKind,canReply:z.bool
 export const threadQuery=pageQuerySchema.extend({kind:threadKind.optional(),inbox:inboxSchema.optional(),
   unread:z.enum(["true","false"]).transform((value)=>value==="true").optional(),
   includeEmpty:z.enum(["true","false"]).transform((value)=>value==="true").optional(),
+  includeArchived:z.enum(["true","false"]).transform(value=>value==="true").optional(),
   archived:z.enum(["true","false"]).transform((value)=>value==="true").optional(),q:z.string().trim().max(120).optional(),
 });
 export const threadSummary=z.object({

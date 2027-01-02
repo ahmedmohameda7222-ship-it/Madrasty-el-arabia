@@ -6,16 +6,15 @@ const ts=createRequire(new URL("../../apps/web/package.json",import.meta.url))("
 const read=(path)=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
 const mod={exports:{}};
 new Function("module","exports",ts.transpileModule(read("apps/web/src/features/school/home-lesson-priority.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(mod,mod.exports);
-test("W02 exact live timetable assignment must confer current academic log authority",()=>{
- const slot={teaching:true,date:"2026-12-30",assignmentId:"a",classId:"c",substitute:false};
- const row={id:"a",classId:"c",offeringId:"o",from:"2026-12-01",untilExclusive:"2027-01-01",substitute:false,revoked:false,capabilities:["academics.log"]};
- const get=(s=slot,r=[row],d=slot.date)=>mod.exports.homeTeachingContext(s,r,d);
- assert.deepEqual(get(),{assignmentId:"a",classId:"c",offeringId:"o",date:"2026-12-30"});
- assert.equal(get(slot,[row,row]),undefined);
- for(const patch of [{id:"other"},{classId:"other"},{offeringId:null},{revoked:true},{substitute:true},{from:"2026-12-31"},{untilExclusive:slot.date},{capabilities:[]}])assert.equal(get(slot,[{...row,...patch}]),undefined,JSON.stringify(patch));
+test("W02 direct Unterricht consumes exact signed dated context, never a class default",()=>{
+ const context={assignmentId:"a",classId:"c",offeringId:"o",date:"2026-12-30"};
+ const slot={teaching:true,date:context.date,assignmentId:"a",classId:"c",teachingContext:context};
+ const get=(s=slot,d=slot.date)=>mod.exports.homeTeachingContext(s,d);
+ assert.deepEqual(get(),context);
+ for(const patch of [{assignmentId:"other"},{classId:"other"},{offeringId:""},{date:"2026-12-31"}])assert.equal(get({...slot,teachingContext:{...context,...patch}}),undefined,JSON.stringify(patch));
+ assert.equal(get({...slot,teachingContext:null}),undefined);
  assert.equal(get({...slot,teaching:false}),undefined);
- assert.equal(get(slot,[row],"2026-12-31"),undefined);
- assert.equal(get({...slot,substitute:true},[{...row,substitute:true}])?.offeringId,"o");
+ assert.equal(get(slot,"2026-12-31"),undefined);
 });
 test("W02 contextual teaching performs current offering and dated assignment checks before write-enabled forms",()=>{
  const web=read("apps/web/src/features/academics/TeachingActivity.tsx");
@@ -28,7 +27,8 @@ test("W02 contextual teaching performs current offering and dated assignment che
 });
 test("W02 Home secondary action has explicit bilingual lesson intent, distinct from destination toggle",()=>{
  const home=read("apps/android/app/src/main/java/de/madrasty/app/school/SchoolHomeScreen.kt");
- assert.equal((home.match(/R\.string\.home_lesson_follow_up/g)||[]).length,2);
+ assert.match(home,/Text\(fm\("Unterricht","الدرس"\)\)/);
+ assert.match(home,/onClick=\{openFollowUp\(row\)\}/);
  const de=read("apps/android/app/src/main/res/values-de/lesson-wrap-up.xml");
  const ar=read("apps/android/app/src/main/res/values/lesson-wrap-up.xml");
  assert.match(de,/<string name="home_lesson_follow_up">Unterricht nachbereiten<\/string>/);

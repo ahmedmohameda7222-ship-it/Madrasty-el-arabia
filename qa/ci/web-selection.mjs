@@ -106,13 +106,10 @@ const lanes=Object.freeze({
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
-    ['family-import-mapping-edit-'+adapter,lane(engine,[{
-      ...run('ui-family-import-mapping-edit.spec.ts',undefined,{QA_V3_IMPORT_MAPPING_EDIT_ADAPTER:adapter},'off'),
-      requiredPngs:['','-review','-receipt'].map(stage=>`qa-artifacts/ui-after/family-import-mapping-edit-${adapter}${stage}.png`),
-    }],{trace:'off'})],
-    ['final-import-commit-held-'+adapter,lane(engine,[{
-      ...run('ui-family-import-mapping-edit.spec.ts',undefined,{QA_V3_IMPORT_MAPPING_EDIT_ADAPTER:adapter,QA_V3_FINANCE_CONFIRMED_DELIVERY_HELD:'1'},'off'),
-      requiredPngs:['','-review','-held-commit','-receipt'].map(stage=>`qa-artifacts/ui-after/family-import-mapping-edit-${adapter}${stage}.png`),
+    ['family-import-retired-'+adapter,lane(engine,[{
+      ...run('ui-family-import-retired.spec.ts',undefined,{QA_V3_IMPORT_RETIREMENT_ADAPTER:adapter},'off',2),
+      requiredPngs:['de','ar'].flatMap(locale=>['redirect','family-options','teacher-denied'].map(stage=>
+        `qa-artifacts/ui-after/family-import-retired-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'})],
     ['final-invoice-issue-held-'+adapter,lane(engine,[{
       ...run('ui-invoice-preview-edit.spec.ts',undefined,{QA_V3_INVOICE_PREVIEW_EDIT_ADAPTER:adapter,QA_V3_FINANCE_CONFIRMED_DELIVERY_HELD:'1'},'off'),
@@ -205,7 +202,7 @@ const lanes=Object.freeze({
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'academic-report-numeric-'+adapter,lane(engine,[{
       ...run('ui-academic-report-numeric.spec.ts',undefined,{QA_V3_ACADEMIC_REPORT_NUMERIC_ADAPTER:adapter},'off'),
-      requiredPngs:['de','ar'].flatMap(locale=>['held','confirmed-zero','unrecorded'].map(stage=>`qa-artifacts/ui-after/academic-report-numeric-${adapter}-${locale}-${stage}.png`)),
+      requiredPngs:['de','ar'].flatMap(locale=>['owned','foreign','invalid','no-child'].map(stage=>`qa-artifacts/ui-after/academic-report-retired-${adapter}-${locale}-${stage}.png`)),
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries(['android','web'].map(adapter=>[
@@ -276,6 +273,20 @@ const lanes=Object.freeze({
     ['comms-long-press-intent-'+adapter,lane(engine,[
       run('ui-comms-long-press-intent-profiles.spec.ts',undefined,{QA_V3_COMMS_LONG_PRESS_ADAPTER:adapter},'off'),
     ],{trace:'off'})],
+  ])),
+  // The actual scoped pupil search remains supported through Klassen; only
+  // the old duplicate root/desktop preview was retired. New W20/U34 lanes
+  // require their own exact replacement witnesses and real screenshot set.
+  ...Object.fromEntries(['chromium','webkit'].flatMap(engine=>[
+    ['canonical-admin-attendance-'+engine,lane(engine,[{
+      ...run('ui-monitor-lesson-schedule.spec.ts',undefined,{},'off',2),
+      requiredPngs:['legacy-dated-review','canonical-lessons','exact-approved-roster'].map(stage=>`qa-artifacts/ui-after/w20-${engine}-${stage}.png`),
+    }],{trace:'off'})],
+    ['canonical-tablet-teaching-'+engine,lane(engine,[{
+      ...run('ui-u34-tablet-teaching-witness.spec.ts',undefined,{},'off',1),
+      requiredPngs:['de','ar'].flatMap(locale=>['grading-portrait','grading-landscape','compact-week-portrait','compact-week-landscape'].map(stage=>
+        `qa-artifacts/ui-after/u34-${engine}-${locale}-tablet-${stage}.png`)),
+    }],{trace:'off'})],
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
     'class-monitor-pupil-clear-'+adapter,lane(engine,[{
@@ -427,11 +438,11 @@ const lanes=Object.freeze({
     }],{trace:'off'}),
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].map(([adapter,engine])=>[
-    'admissions-draft-language-'+adapter,lane(engine,[{
+    'admissions-and-retired-import-language-'+adapter,lane(engine,[{
       ...run('ui-admissions-draft-language.spec.ts',undefined,{QA_V3_ADMISSION_LANGUAGE_ADAPTER:adapter},'off'),
       requiredPngs:[
-        ...['admissions','import'].map(target=>`qa-artifacts/ui-after/${target}-draft-language-${adapter}.png`),
-        ...(adapter==='web'?[]:[`qa-artifacts/ui-after/import-draft-language-${adapter}-320.png`]),
+        `qa-artifacts/ui-after/admissions-draft-language-${adapter}.png`,
+        `qa-artifacts/ui-after/admissions-retired-import-language-${adapter}.png`,
       ],
     }],{trace:'off'}),
   ])),
@@ -751,12 +762,6 @@ const lanes=Object.freeze({
       requiredPngs:['opener','save'].flatMap(stage=>['de','ar'].flatMap(locale=>['100','200'].map(scale=>
         `qa-artifacts/ui-after/calendar-remove-${stage}-${adapter}-${locale}-${scale}.png`))),
     }],{trace:'off'})],
-    ['import-choice-target-'+adapter,lane(engine,[{
-      ...run('ui-family-import-choice-target.spec.ts',undefined,{QA_V3_IMPORT_CHOICE_TARGET_ADAPTER:adapter},'off'),
-      expected:2,
-      requiredPngs:['de','ar'].flatMap(locale=>['label-checked','glyph-unchecked'].map(stage=>
-        `qa-artifacts/ui-after/import-choice-target-${adapter}-${locale}-${stage}.png`)),
-    }],{trace:'off'})],
   ])),
   ...Object.fromEntries([['ios','webkit'],['android','chromium'],['web','chromium']].flatMap(([adapter,engine])=>[
     ['news-publish-teacher-class-'+adapter,lane(engine,[{
@@ -846,10 +851,10 @@ const lanes=Object.freeze({
     run('ui-native-reference-voice.spec.ts','controlled microphone PCM preview pauses, resumes, plays and discards',{QA_NATIVE_V3_RECORDING_BACK:'1'},'retain-on-failure')],{trace:'off'}),
   'core-webkit':lane('webkit',publicRules,{trace:'off'}),
   'legacy-communication-pilot-inbox':lane('webkit',[run('ui-thread-inbox.spec.ts',undefined,{},'off',3)],{trace:'off'}),
-  'legacy-communication-pilot-chat':lane('webkit',[run('ui-communication-chat.spec.ts',undefined,{},'off',17)],{trace:'off'}),
+  'legacy-communication-pilot-chat':lane('webkit',[run('ui-communication-chat.spec.ts',undefined,{},'off',18)],{trace:'off'}),
   'legacy-communication-webkit':lane('webkit',[
     run('ui-thread-inbox.spec.ts',undefined,{},'off',3),
-    run('ui-communication-chat.spec.ts',undefined,{},'off',17),
+    run('ui-communication-chat.spec.ts',undefined,{},'off',18),
   ],{trace:'off'}),
   // Exact pilot only; Full still owns the same case in each shared Core browser stack.
   ...Object.fromEntries(['chromium','webkit'].map(engine=>[

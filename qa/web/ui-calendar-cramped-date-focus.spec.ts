@@ -48,11 +48,13 @@ test("UI-T07-06 actual Calendar date overlay keeps keyboard focus and scroll acc
       await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
       await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
       await expect(page.getByRole("heading",{level:1,name:labels.heading,exact:true})).toBeVisible();
-      const opener=page.getByRole("button",{name:labels.newYear,exact:true});
+      const opener=page.getByRole("button",{name:locale==="de"?"Schuljahr-Optionen":"خيارات السنة الدراسية",exact:true});
+      if(adapter==="web")await opener.click();else await opener.tap();
+      const create=page.getByRole("button",{name:labels.newYear,exact:true});
       const dialog=page.getByRole("dialog",{name:labels.newYear,exact:true});
       const from=dialog.getByLabel(labels.from,{exact:true}),to=dialog.getByLabel(labels.to,{exact:true});
       const next=dialog.getByRole("button",{name:labels.next,exact:true});
-      if(adapter==="web")await opener.click();else await opener.tap();
+      if(adapter==="web")await create.click();else await create.tap();
       await expect(dialog).toBeVisible();
       await expect(from).toHaveAttribute("type","date");
       await expect(to).toHaveAttribute("type","date");

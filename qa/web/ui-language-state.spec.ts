@@ -19,6 +19,7 @@ test("language switch keeps an unsaved family wizard and signed-in session",asyn
   await expect(page.locator(".family-wizard")).toBeVisible();
   expect((await yearsResponse).ok()).toBeTruthy();
   await page.getByRole("textbox",{name:"Familienname",exact:true}).fill("QA Unsent Family");
+  await page.getByText("Weitere Familienangaben (optional)",{exact:true}).click();
   await page.getByRole("combobox",{name:"Familiensituation (optional)"}).selectOption("divorced");
   const field=page.locator('input[name="guardian1Name"]');
   await field.fill("QA Unsaved Parent");
@@ -45,35 +46,19 @@ test("language switch keeps an unsaved family wizard and signed-in session",asyn
  }finally{await school.close();}
 });
 
-test("language switch keeps selected import file and unsaved column mapping",async({page:importPage})=>{
- test.setTimeout(90000);
- const school=schoolFixtures();
- try{
-    await school.seed();
-    await signIn(importPage,school,"admin");
-    const historyResponse=importPage.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/school/family-imports"&&response.request().method()==="GET");
-    await importPage.goto("/de/school/students/import");
-    expect((await historyResponse).ok()).toBeTruthy();
-    const csv="childKey,childName,guardianKey,guardianName,email,communicationLocale\nC1,QA Child,G1,QA Parent,qa@example.invalid,de";
-    await expect(importPage.locator('input[type="file"]')).toBeEnabled();
-    await importPage.locator('input[type="file"]').setInputFiles({name:"language-draft.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
-    await expect(importPage.locator(".family-file-name").filter({hasText:"language-draft.csv"})).toBeVisible();
-    await importPage.evaluate(()=>{(window as Window & {languageTestSentinel?:boolean}).languageTestSentinel=true;});
-    await toggle(importPage,"ar");
-    expect(await importPage.evaluate(()=>(window as Window & {languageTestSentinel?:boolean}).languageTestSentinel)).toBe(true);
-    await expect(importPage.locator(".family-file-name").filter({hasText:"language-draft.csv"})).toBeVisible();
-    expect(await importPage.locator('input[type="file"]').evaluate((el:HTMLInputElement)=>el.files?.[0]?.name)).toBe("language-draft.csv");
-    await toggle(importPage,"de");
-    await importPage.getByRole("button",{name:"Datei hochladen",exact:true}).click();
-    await expect(importPage.locator(".family-import h2")).toHaveText("Spalten zuordnen",{timeout:30000});
-    const mapped=importPage.locator(".family-import select").last();
-    const chosen=await mapped.locator("option").last().getAttribute("value");expect(chosen).toBeTruthy();
-    await mapped.selectOption(chosen!);
-    const importUrl=importPage.url();
-    await toggle(importPage,"ar");
-    await expect(mapped).toHaveValue(chosen!);expect(importPage.url()).toBe(importUrl);
-    await toggle(importPage,"de");
-    await expect(mapped).toHaveValue(chosen!);
+test("Retired import bookmarks redirect to the localized directory without a file picker",async({page:importPage,context})=>{
+ const school=schoolFixtures();try{
+   await school.seed();await signIn(importPage,school,"admin");
+   const reads:string[]=[];importPage.on("request",r=>{if(new URL(r.url()).pathname.includes("/school/family-imports"))reads.push(r.method());});
+   await importPage.goto("/de/school/students/import");
+   await expect(importPage).toHaveURL(/\/school\/students$/);
+   await expect(importPage.locator(".family-import,input[type=file]")).toHaveCount(0);
+   await context.addCookies([{name:"madrasty-ui-locale",value:"ar",url:importPage.url()}]);
+   await importPage.goto("/ar/school/students/import");
+   await expect(importPage).toHaveURL(/\/ar\/school\/students$/);
+   await expect(importPage.locator("html")).toHaveAttribute("lang","ar");
+   await expect(importPage.locator(".family-import,input[type=file]")).toHaveCount(0);
+   expect(reads).toEqual([]);
  }finally{await school.close();}
 });
 

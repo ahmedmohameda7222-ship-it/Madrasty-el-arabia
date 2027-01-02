@@ -38,7 +38,7 @@ async function checkTaskLanguageLayout(page:Page){
   expect(Math.min(geometry.width,geometry.height)).toBeGreaterThanOrEqual(44);
   expect(geometry.overflow).toBeLessThanOrEqual(1);
 }
-test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs across presentation language",async({page,context,browserName})=>{
+test("UI-T04-10 Admissions retain unsaved family inputs across language; retired Import redirects without access",async({page,context,browserName})=>{
   test.setTimeout(120_000);
   const school=schoolFixtures();
   try{
@@ -47,7 +47,9 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     await setUpCalendar(school,admin);
     await context.addCookies([{name:"madrasty-session",value:admin,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     let writes=0;
+    const importAccesses:string[]=[];
     await context.route(/\/api\/v1\/school\/(?:families|family-imports)(?:\/|\?|$)/,async route=>{
+      if(new URL(route.request().url()).pathname.includes("/family-imports"))importAccesses.push(route.request().method());
       if(!["GET","HEAD"].includes(route.request().method()))writes++;
       await route.continue();
     });
@@ -64,7 +66,7 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     await family.locator('input[name="child1Name"]').fill("QA Child");
     await family.getByRole("button",{name:"Weiter",exact:true}).click();
     await selectArabic(page);
-    await expect(family.locator(".family-review-card")).toContainText(adultName);
+    await expect(family.locator(".family-link-options")).toContainText(adultName);
     await expect(family.locator(".family-step-track li[aria-current=step] span")).toHaveText("2");
     await family.getByRole("button",{name:"السابق",exact:true}).click();
     await expect(family.getByRole("textbox",{name:"اسم الأسرة",exact:true})).toHaveValue(familyName);
@@ -77,57 +79,12 @@ test("UI-T04-10 Admissions and Import keep their actual different unsaved inputs
     await page.close();
     await context.clearCookies({name:"madrasty-ui-locale"});
     const imports=await context.newPage();
-    await imports.goto("/de/school/students");
-    const importLink=imports.getByRole("link",{name:"Familien importieren",exact:true}).filter({visible:true}).first();
-    await expect(importLink).toBeVisible();
-    await importLink.click();
-    await expect(imports).toHaveURL(/\/school\/students\/import$/);
-    await expect(imports.locator(".school-shell")).toHaveAttribute("data-persona","admin");
-    const file=imports.locator('.family-import input[type="file"]');
-    const data=Buffer.from("familyKey,familyName,childKey,childName,guardianKey,guardianName,email,communicationLocale\nqa-family,QA Family,qa-child,QA Child,qa-adult,QA Adult,admissions@madrasty.invalid,de");
-    const filename="qa-v3-unsent-families.csv";
-    await expect(file).toBeEnabled();
-    await file.setInputFiles({name:filename,mimeType:"text/csv",buffer:data});
-    await expect(imports.locator(".family-file-name")).toHaveText(filename);
-    await selectArabic(imports);
-    await expect(imports.locator(".family-file-name")).toHaveText(filename);
-    expect(await file.evaluate(el=>Array.from((el as HTMLInputElement).files??[]).map(f=>[f.name,f.size]))).toEqual([[filename,data.length]]);
-    await checkTaskLanguageLayout(imports);
-    await imports.screenshot({path:"qa-artifacts/ui-after/import-draft-language-"+adapter+".png",animations:"disabled"});
-    if(adapter!=="web"){
-      await imports.setViewportSize({width:320,height:844});
-      await checkTaskLanguageLayout(imports);
-      await imports.screenshot({path:"qa-artifacts/ui-after/import-draft-language-"+adapter+"-320.png",animations:"disabled"});
-    }
-    expect(writes).toBe(0);
-    // The pinned WebKit can expose Navigation API yet skip the canceled
-    // same-document entry on a second Back. Use the actual localized Back
-    // control there; this witness does not certify browser-history traversal.
-    const canGuardHistory=browserName!=="webkit"&&await imports.evaluate(()=>
-      typeof (window as Window&{navigation?:{traverseTo?:unknown}}).navigation?.traverseTo==="function");
-    const back=imports.locator(".family-import .family-back");
-    const leave=imports.getByRole("dialog",{name:"تجاهل التغييرات غير المحفوظة؟",exact:true});
-    const importTaskUrl=imports.url();
-    const requestLeave=async()=>{
-      await back.focus();
-      if(canGuardHistory)await imports.evaluate(()=>history.back());
-      else await back.press("Enter");
-      await expect(leave).toBeVisible();
-      await expect(imports).toHaveURL(importTaskUrl);
-    };
-    await requestLeave();
-    await expect(leave.getByRole("button",{name:"متابعة التعديل",exact:true})).toBeFocused();
-    await leave.getByRole("button",{name:"متابعة التعديل",exact:true}).click();
-    await expect(leave).toBeHidden();
-    await expect(back).toBeFocused();
-    await expect(imports.locator(".family-file-name")).toHaveText(filename);
-    expect(await file.evaluate(el=>Array.from((el as HTMLInputElement).files??[]).map(f=>[f.name,f.size]))).toEqual([[filename,data.length]]);
-    expect(writes).toBe(0);
-    await requestLeave();
-    await leave.getByRole("button",{name:"تجاهل التغييرات",exact:true}).click();
-    await expect(leave).toBeHidden();
+    await imports.goto("/de/school/students/import");
     await expect(imports).toHaveURL(/\/school\/students$/);
+    await expect(imports.locator(".family-import,input[type=file]")).toHaveCount(0);
     await expect(imports.locator(".school-shell")).toHaveAttribute("data-persona","admin");
+    await imports.screenshot({path:"qa-artifacts/ui-after/admissions-retired-import-language-"+adapter+".png",animations:"disabled"});
+    expect(importAccesses).toEqual([]);
     expect(writes).toBe(0);
   }finally{await school.close();}
 });

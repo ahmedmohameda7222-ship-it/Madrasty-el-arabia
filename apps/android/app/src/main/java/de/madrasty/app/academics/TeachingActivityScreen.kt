@@ -85,7 +85,12 @@ import org.json.JSONObject
 internal data class NativeTeachingGate(val dirty:Boolean,val pending:Boolean,val requestExit:(()->Unit)->Unit)
 
 @Composable
-fun TeachingActivityScreen(model:IdentityViewModel,persona:Persona,initialChild:String?,activity:String?,close:()->Unit,openHomework:((String)->Unit)?=null,openLessonAttendance:((String,String)->Unit)?=null,initialContext:NativeHomeTeachingContext?=null){
+fun TeachingActivityScreen(model:IdentityViewModel,persona:Persona,activity:String?,close:()->Unit,openHomework:((String,String?)->Unit)?=null,openLessonAttendance:((String,String)->Unit)?=null,initialContext:NativeHomeTeachingContext?=null){
+    if(persona==Persona.Guardian){
+        BackHandler(onBack=close)
+        AsyncSurface<Unit>(AsyncState.Forbidden(close),standaloneRecovery=true){}
+        return
+    }
     val language=if(LocalConfiguration.current.locales[0].language=="de")"de" else "ar"
     val actor=model.session?.actor
     var refresh by remember(actor){mutableStateOf(0)}
@@ -110,10 +115,9 @@ fun TeachingActivityScreen(model:IdentityViewModel,persona:Persona,initialChild:
         val inset=when{maxWidth>=840.dp->32.dp;maxWidth>=600.dp->24.dp;else->16.dp}
         Column(Modifier.widthIn(max=if(gate!=null)640.dp else 760.dp).fillMaxSize().safeDrawingPadding().imePadding()
             .verticalScroll(scroll).padding(inset),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            PolishDetailHeader(if(persona==Persona.Guardian||activityDetailBack!=null)R.string.academic_activities else R.string.academic_work,
+            PolishDetailHeader(if(activityDetailBack!=null)R.string.academic_activities else R.string.academic_work,
                 ::guardedExit,backEnabled=gate?.pending!=true)
-            if(persona==Persona.Guardian)key(actor){FamilyActivities(model,initialChild,activity,language,refresh,scroll){activityDetailBack=it}}
-            else key(actor,initialContext){StaffActivityWork(model,activity,language,refresh,gate,{gate=it},scroll,{refresh++},openHomework,openLessonAttendance,initialContext.takeIf{persona==Persona.Teacher}){activityDetailBack=it}}
+            key(actor,initialContext){StaffActivityWork(model,activity,language,refresh,gate,{gate=it},scroll,{refresh++},openHomework,openLessonAttendance,initialContext.takeIf{persona==Persona.Teacher}){activityDetailBack=it}}
         }
     }
 }
@@ -141,35 +145,6 @@ private fun nativeActivityChild(items:List<JSONObject>,requested:String?):JSONOb
 private fun nativeActivityOffering(items:List<JSONObject>,requested:String?):JSONObject? =
     nativeActivityChild(items.filter{it.optBoolean("canGrade")},requested)
 
-@Composable
-private fun FamilyActivities(model:IdentityViewModel,initialChild:String?,activity:String?,language:String,refresh:Int,scroll:ScrollState,detailBack:((() -> Unit)?)->Unit){
-    val actor=model.session?.actor
-    var child by remember(actor,initialChild){mutableStateOf(initialChild)}
-    var directChild by remember(actor,initialChild,activity){mutableStateOf(initialChild)}
-    val linked=scheduleRead(if(actor==null)null else "/me/children?limit=100",refresh,{readAcademicChildCatalog(model,refresh)},retainConfirmed=true,retainedScope=actor)
-    val guardianReady=(linked as? AsyncState.Ready)?.content?.revision==refresh
-    AsyncSurface(linked,SkeletonShape.Roster){source->
-        val items=source.rows
-        val chosen=nativeActivityChild(items,child)
-        val current=chosen?.getString("id")
-        LaunchedEffect(guardianReady,current,child){
-            if(guardianReady&&child==null&&current!=null){
-                if(activity!=null&&directChild==null)directChild=current
-                child=current
-            }
-        }
-        if(items.isNotEmpty()){
-            Text(stringResource(R.string.academic_context),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
-            chosen?.let{Text(isolate(it.getString("displayName")))}
-            if(guardianReady)PolishScopeSelector(items.map{ScopeOption(it.getString("id"),it.getString("displayName"))},current){child=it}
-        }
-        if(current!=null)key(current){
-            ActivityWork(model,language,current,null,refresh,if(current==directChild||child==null&&directChild==null)activity else null,
-                scopeCurrent=guardianReady,scroll=scroll,detailBack=detailBack)
-        }else if(child!=null&&guardianReady)AsyncSurface<Nothing>(AsyncState.Forbidden()){}
-        else if(items.isEmpty()&&guardianReady)AsyncSurface<Nothing>(AsyncState.Empty()){}
-    }
-}
 
 private enum class WorkMode{Teaching,Activities}
 
@@ -191,7 +166,7 @@ private fun nativeTeachingReceipt(receipt:JSONObject,previous:JSONObject?):Boole
         (previous==null||receipt.optString("id")==previous.getString("id")&&receipt.optInt("revision")>previous.getInt("revision"))
 
 @Composable
-private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:String,refresh:Int,gate:NativeTeachingGate?,publish:(NativeTeachingGate?)->Unit,scroll:ScrollState,refreshScope:()->Unit,openHomework:((String)->Unit)?,openLessonAttendance:((String,String)->Unit)?,initialContext:NativeHomeTeachingContext?,detailBack:((() -> Unit)?)->Unit){
+private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:String,refresh:Int,gate:NativeTeachingGate?,publish:(NativeTeachingGate?)->Unit,scroll:ScrollState,refreshScope:()->Unit,openHomework:((String,String?)->Unit)?,openLessonAttendance:((String,String)->Unit)?,initialContext:NativeHomeTeachingContext?,detailBack:((() -> Unit)?)->Unit){
     val actor=model.session?.actor
     var mode by remember(actor){mutableStateOf(if(activity==null)WorkMode.Teaching else WorkMode.Activities)}
     var chosen by remember(actor){mutableStateOf<String?>(null)}
@@ -266,9 +241,8 @@ private fun StaffActivityWork(model:IdentityViewModel,activity:String?,language:
                         }
                     }
                 }
-                if(scopeReady&&item.optBoolean("canPlan")&&gate==null&&openHomework!=null)
-                    TextButton(onClick={openHomework(id)}){Text(stringResource(R.string.homework_new))}
-                key(actor,id){TeachingLog(model,id,language,stableRefresh,scopeReady,publish,onConfirmed={summaryRefresh++},initialContext=context)}
+                key(actor,id){TeachingLog(model,id,language,stableRefresh,scopeReady,publish,onConfirmed={summaryRefresh++},initialContext=context.takeIf{contextCurrent},
+                    openHomework=if(scopeReady&&item.optBoolean("canPlan")&&gate==null&&openHomework!=null)({lesson->openHomework(id,lesson)})else null)}
             }
         }
     }else{
@@ -377,7 +351,7 @@ internal fun teachingPager(model:IdentityViewModel,path:String,offering:String,r
 }
 
 @Composable
-private fun TeachingLog(model:IdentityViewModel,offering:String,language:String,refresh:Int,scopeReady:Boolean,publish:(NativeTeachingGate?)->Unit,onConfirmed:()->Unit,initialContext:NativeHomeTeachingContext?=null){
+private fun TeachingLog(model:IdentityViewModel,offering:String,language:String,refresh:Int,scopeReady:Boolean,publish:(NativeTeachingGate?)->Unit,onConfirmed:()->Unit,initialContext:NativeHomeTeachingContext?=null,openHomework:((String?)->Unit)?=null){
     var editing by remember{mutableStateOf(false)}
     var record by remember{mutableStateOf<JSONObject?>(null)}
     var version by remember{mutableIntStateOf(0)}
@@ -406,6 +380,12 @@ private fun TeachingLog(model:IdentityViewModel,offering:String,language:String,
         TeachingForm(model,offering,record,language,refresh+version,sourceCurrent,latestPublish,close=::end,
             reload={version++},onSave={end();confirmed=true;version++;onConfirmed()},initialContext=initialContext.takeIf{record==null})
     }else{
+        if(openHomework!=null&&scopeReady){
+            val complete=list.current&&!list.morePending&&!list.moreError&&(list.state as? AsyncState.Ready)?.content?.nextCursor==null
+            val matched=if(complete&&initialContext!=null)rows.filter{it.optString("offeringId")==offering&&it.optString("assignmentId")==initialContext.assignmentId&&it.optString("actualDate")==initialContext.date}else emptyList()
+            val linked=matched.singleOrNull()?.string("lessonId")?.takeIf{examUuid.matches(it)}
+            TextButton(onClick={openHomework(linked)}){Text(stringResource(R.string.homework_new))}
+        }
         SchoolButton(stringResource(R.string.academic_log_lesson),onClick={record=null;originalOpener="new";editing=true;confirmed=false},
             modifier=Modifier.focusRequester(focus),enabled=sourceCurrent,variant=SchoolButtonVariant.Primary)
         AsyncSurface(list.state,SkeletonShape.Records){items->

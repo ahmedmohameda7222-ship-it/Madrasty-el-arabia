@@ -16,7 +16,7 @@ test("a dated transfer preserves the old class", async () => {
   const school = schoolFixtures();
   try {
     const admin = await school.bearer("admin", "admin");
-    const { apple, berry, ids, offering, command } = await setUpCalendar(school, admin);
+    const { apple, berry, ids, offering, command, year } = await setUpCalendar(school, admin);
     const historyPath = `/school/students/${ids.other}/enrollments`;
     const read = async () => enrollmentSchema.array().parse((await fixtureApi(school, historyPath, { token: admin })).payload.data);
     const original = (await read()).find((item) => item.classId === berry.id);
@@ -48,6 +48,17 @@ test("a dated transfer preserves the old class", async () => {
     });
     const guardian=await school.bearer("guardian-other","guardian"),oldTeacher=await school.bearer("teacher-other","teacher"),newTeacher=await school.bearer("teacher","teacher");
     const beforeDay=shiftDays(effectiveDate,-1);
+    // The child's authorized excuse picker follows the effective enrollment on
+    // each day, not the current class; cancel each side of the transfer in turn.
+    const excusePath=`/children/${ids.other}/attendance/excuses`;
+    const scopedDates=async()=>((await fixtureApi(school,excusePath,{token:guardian,persona:"guardian"})).payload.data.lessonDates as string[]);
+    assert.ok((await scopedDates()).includes(beforeDay));assert.ok((await scopedDates()).includes(effectiveDate));
+    for(const [classId,date,otherDate] of [[berry.id,beforeDay,effectiveDate],[apple.id,effectiveDate,beforeDay]] as const){
+      const target=`/school/years/${year.id}/days/${date}`;
+      const closure=(await fixtureApi(school,target,{token:admin,persona:"admin",method:"PUT",key:school.run+".excuse-transfer-closure."+classId,body:{classId,teaching:false,reason:"QA transferred class closure",revision:0},status:[200,201]})).payload.data;
+      try{const dates=await scopedDates();assert.equal(dates.includes(date),false);assert.equal(dates.includes(otherDate),true);}
+      finally{await fixtureApi(school,target,{token:admin,persona:"admin",method:"DELETE",key:school.run+".excuse-transfer-reset."+classId,body:{classId,revision:closure.revision},status:[200,204]});}
+    }
     for(const [name,day,offeringId,teacher,expected] of [
       ["old-before",beforeDay,oldOffering.offeringId,oldTeacher,true],
       ["new-before",beforeDay,offering.offeringId,newTeacher,false],

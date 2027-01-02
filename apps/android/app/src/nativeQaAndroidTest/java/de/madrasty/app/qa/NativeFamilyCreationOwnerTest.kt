@@ -52,6 +52,10 @@ class NativeFamilyCreationOwnerTest {
     private fun api(path:String):Any=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).get("data")}
     private fun list(path:String)=rows(api(path) as JSONArray)
     private fun obj(path:String)=api(path) as JSONObject
+    private fun post(path:String,body:JSONObject):JSONObject=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path,body,"POST",java.util.UUID.randomUUID().toString())).getJSONObject("data")}
+    private fun uniqueNumber()="0"+java.util.UUID.randomUUID().toString().filter{it in '0'..'9'}.padEnd(24,'7')
+    private fun awaitNumberReady(){compose.waitUntil(25_000){compose.onAllNodes(hasText("Schülernummer verfügbar.",substring=false),useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
+
     private fun denied(path:String){try{api(path);fail("Foreign family scope returned")}catch(error:HttpFailure){assertEquals(403,error.status)}}
     private fun signIn(principal:String,persona:Persona){
         val email=fixture.getJSONObject("emails").getString(principal);check(email.matches(Regex("qa-[a-f0-9]{32}\\.[a-z-]+@madrasty\\.invalid")))
@@ -106,6 +110,7 @@ class NativeFamilyCreationOwnerTest {
             val classId=binding.getString("classId");val yearId=binding.getString("yearId");val yearLabel=binding.getString("yearLabel")
             val classroom=list("/school/classes?yearId=$yearId&limit=100").single{it.getString("id")==classId};val label=classLabel(classroom,"de")
             touch(action("Schüler") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected));compose.waitUntil(25_000){nav.value.tab==SchoolTab.Students&&nav.value.page==WorkspacePage.Tabs}
+            var previousOfficial:String?=null
             for((index,draft) in rows(binding.getJSONArray("scenarios")).withIndex()){
                 val familyName=draft.getString("family");val adults=strings(draft.getJSONArray("adults"));val children=strings(draft.getJSONArray("children"));assertEquals(0,families(familyName).size)
                 phase="wizard-$index-identities";touch(action("Schüler hinzufügen"));touch(action(isolate("Neue Familie hinzufügen")))
@@ -117,6 +122,27 @@ class NativeFamilyCreationOwnerTest {
                 if(compose.onAllNodes(text(selectedYear)).fetchSemanticsNodes().isEmpty())scopeChoice("Schuljahr · Ohne Zuordnung",yearLabel)
                 scopeChoice(selectedYear,yearLabel,true);scopeChoice("Klasse · Ohne Klasse",label)
                 if(children.size==2){touch(action("+ Kind"));names(listOf(familyName)+adults+children)}
+                compose.onAllNodesWithText("Vorhandene Person wählen",substring=false).assertCountEquals(0)
+                compose.onAllNodesWithText("Vorhandenes Kind wählen",substring=false).assertCountEquals(0)
+                var official=uniqueNumber()
+                val numberField=hasTestTag("family-student-number-0") and hasSetTextAction()
+                val nationality=hasSetTextAction() and text("Staatsangehörigkeit")
+                displayed(compose.onAllNodes(nationality)[0]).performTextReplacement("Ägyptisch")
+                previousOfficial?.let{taken->
+                    displayed(one(numberField)).performTextReplacement(taken)
+                    compose.waitUntil(25_000){compose.onAllNodesWithText("Diese Schülernummer ist bereits vergeben",substring=false,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                    displayed(one(text("Weiter"))).assertIsNotEnabled()
+                }
+                displayed(one(numberField)).performTextReplacement(official);awaitNumberReady()
+                if(children.size==2){
+                    val second=hasTestTag("family-student-number-1") and hasSetTextAction()
+                    val same=("00"+official.trimStart('0')).map{c->'٠'+(c-'0')}.joinToString("")
+                    displayed(one(second)).performTextReplacement(same)
+                    compose.waitUntil(25_000){compose.onAllNodesWithText("Diese Schülernummer ist bereits vergeben",substring=false,useUnmergedTree=true).fetchSemanticsNodes().size>=2}
+                    displayed(one(text("Weiter"))).assertIsNotEnabled()
+                    displayed(one(second)).performTextReplacement("")
+                    awaitNumberReady() // sibling intentionally receives a server-generated number
+                }
                 stableIme();touch(action("Weiter"));displayed(one(text("Zuordnung und Prüfung · 2 / 2")))
                 phase="wizard-$index-links"
                 var remaining=adults.size*children.size
@@ -130,9 +156,25 @@ class NativeFamilyCreationOwnerTest {
                 val save=hasTestTag("native-family-wizard-save");displayed(one(save)).assertIsNotEnabled()
                 val consent=hasTestTag("native-family-confirm-review") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Checkbox)
                 displayed(one(consent)).assertIsOff();touch(consent);one(consent).assertIsOn();displayed(one(save)).assertIsEnabled()
+                if(index==0){
+                    // Another authorized synthetic write claims the number after preflight but before Save.
+                    phase="concurrent-number-conflict"
+                    post("/school/students",JSONObject().put("displayName","QA concurrent number owner "+java.util.UUID.randomUUID()).put("officialNumber",official))
+                    touch(save)
+                    displayed(one(text("Familie und Personen · 1 / 2")))
+                    assertEquals(0,families(familyName).size)
+                    displayed(one(numberField)).assertTextContains(official)
+                    compose.waitUntil(25_000){compose.onAllNodesWithText("Diese Schülernummer ist bereits vergeben",substring=false,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                    official=uniqueNumber();displayed(one(numberField)).performTextReplacement(official);awaitNumberReady()
+                    stableIme();touch(action("Weiter"));displayed(one(text("Zuordnung und Prüfung · 2 / 2")))
+                    assertEquals(children.size*adults.size,compose.onAllNodes(hasText("Verknüpfung · Bestätigt",substring=false) or hasText("Verknüpfung · Prüfung ausstehend",substring=false)).fetchSemanticsNodes().size)
+                    displayed(one(save)).assertIsNotEnabled();touch(consent);displayed(one(save)).assertIsEnabled()
+                }
                 phase="wizard-$index-submit";touch(save)
-                displayed(one(text("Die Familie mit ihren Kindern wurde gespeichert.")))
+                displayed(one(hasTestTag("native-family-creation-receipt")))
+                displayed(one(hasText(familyName,substring=true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)))
                 compose.onAllNodes(save).assertCountEquals(0)
+                touch(action("Registrierungsdetails"))
                 val familyList=families(familyName);assertEquals(1,familyList.size);val familyId=familyList.single().getString("id");assertFalse(familyId in createdIds);createdIds.add(familyId)
                 val detail=obj("/school/families/$familyId");assertEquals(adults.size,detail.getInt("guardianCount"));assertEquals(children.size,detail.getInt("childCount"))
                 val guardianRows=rows(detail.getJSONArray("guardians"));val actualChildren=rows(detail.getJSONArray("children"));val links=rows(detail.getJSONArray("links"))
@@ -148,18 +190,44 @@ class NativeFamilyCreationOwnerTest {
                     }
                     val placed=draft.getJSONArray("placed").getBoolean(i);assertEquals(if(placed)listOf(classId)else emptyList<String>(),list("/school/students/$id/enrollments").map{it.getString("classId")})
                     val payerRecord=obj("/finance/children/$id/payer");assertEquals(0,payerRecord.getJSONArray("designations").length());assertEquals(childLinks.filter{it.getString("state")=="approved"}.map{it.getString("guardianId")}.toSet(),rows(payerRecord.getJSONArray("choices")).map{it.getString("id")}.toSet());assertEquals(0,list("/finance/invoices?studentId=$id&limit=100").size)
+                    assertTrue(child.getString("studentNumber").matches(Regex("MA-[0-9]{6,}")))
+                    val childDetail=obj("/school/students/$id")
+                    if(i==0){assertEquals(official,child.getString("officialNumber"));assertEquals("Ägyptisch",childDetail.getString("nationality"))}
+                    else assertTrue(child.optString("officialNumber").isBlank()||child.isNull("officialNumber"))
                     val counts="Profil angelegt · Bestätigte Verknüpfungen: $approved · Ausstehend: $pending"
-                    displayed(one(text(isolate(name))));displayed(one(text(isolate(child.getString("studentNumber")))));displayed(one(text(counts)))
-                    if(placed)displayed(one(hasText(binding.getString("className"),substring=true)))else displayed(one(text("Keine neue Einschreibung bei dieser Registrierung")))
+                    val inReceipt=hasAnyAncestor(hasTestTag("admission-receipt-child-$id"))
+                    displayed(one(text(isolate(name)) and inReceipt));displayed(one(text(isolate(if(i==0)official else child.getString("studentNumber"))) and inReceipt));displayed(one(text(counts) and inReceipt))
+                    if(placed)displayed(one(hasText(binding.getString("className"),substring=true) and inReceipt))else displayed(one(text("Keine neue Einschreibung bei dieser Registrierung") and inReceipt))
                     receiptLabels.add(isolate(name));receiptLabels.add(counts)
                 }
-                val receiptMatch=receiptLabels.map(::text).reduce{left,right->left or right}
+                val receiptMatch=receiptLabels.map(::text).reduce{left,right->left or right} and hasAnyAncestor(hasTestTag("native-family-registration-details"))
                 val order=compose.onAllNodes(receiptMatch).fetchSemanticsNodes().map{n->n.config[SemanticsProperties.Text].map{it.text}.single{it in receiptLabels}}
                 assertEquals(receiptLabels,order)
                 compose.onAllNodes(text("Kein Zahler in dieser Registrierung festgelegt")).assertCountEquals(children.size)
-                compose.onAllNodes(text("Bei dieser Registrierung keine Gebühren ausgestellt und keine Einladung gesendet")).assertCountEquals(children.size)
-                capture("receipt-$index");touch(action("Familie öffnen"));displayed(one(hasText(familyName,substring=true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)))
+                compose.onAllNodes(text("Keine Einladung gesendet und keine Gebühren ausgestellt.")).assertCountEquals(1)
+                capture("receipt-$index")
                 assertEquals(1,families(familyName).size);assertEquals(detail.toString(),obj("/school/families/$familyId").toString());assertEquals(actor,model.session?.actor)
+                previousOfficial=official
+                if(index==0){
+                    phase="existing-family-new-child-number"
+                    touch(action("Registrierungsdetails"));touch(action("+ Kind hinzufügen"))
+                    val extraName="QA sibling "+java.util.UUID.randomUUID().toString().take(8)
+                    val extraNumber=uniqueNumber()
+                    displayed(one(hasSetTextAction() and text("Name"))).performTextReplacement(extraName)
+                    displayed(one(hasSetTextAction() and text("Staatsangehörigkeit"))).performTextReplacement("Deutsch")
+                    val extraField=hasTestTag("existing-family-new-student-number") and hasSetTextAction()
+                    displayed(one(extraField)).performTextReplacement(official)
+                    choice("Zugang · Kein Zugang","Bestätigt",adults.size);choice("Beziehung · Keine Angabe","Mutter")
+                    compose.waitUntil(25_000){compose.onAllNodesWithText("Diese Schülernummer ist bereits vergeben",substring=false,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                    displayed(one(text("Speichern"))).assertIsNotEnabled()
+                    displayed(one(extraField)).performTextReplacement(extraNumber);awaitNumberReady();stableIme();touch(action("Speichern"))
+                    displayed(one(hasText(extraName,substring=true) and hasClickAction()))
+                    val after=obj("/school/families/$familyId")
+                    assertEquals(children.size+1,after.getInt("childCount"))
+                    val added=rows(after.getJSONArray("children")).single{it.getString("displayName")==extraName}
+                    assertEquals(extraNumber,added.getString("officialNumber"));assertEquals("Deutsch",obj("/school/students/"+added.getString("id")).getString("nationality"))
+                    assertEquals(0,list("/finance/invoices?studentId="+added.getString("id")+"&limit=100").size)
+                }
                 touch(action("Zurück"));displayed(one(action("Schüler hinzufügen")))
             }
             phase="foreign-authority";signOut();signIn("teacher",Persona.Teacher);for(id in createdIds)denied("/school/families/$id")

@@ -28,10 +28,10 @@ test("configured administrator sees scoped queue counts and opens every authoriz
     await page.goto("/ar/school/home");
     const main=page.locator(".school-content");
     await expect(main).toBeVisible();
-    await expect(main.locator(".admin-start-hero .role-hero img")).toHaveAttribute("src","/notebook-admin.svg");
-    await expect(main.locator(".admin-start-metrics")).toBeVisible();
+    await expect(main.locator("[data-admin-home]")).toBeVisible();
+    await expect(main.locator("a[data-admin-home-card]")).toHaveCount(4);
     await expect(main.locator("a.group-row")).toHaveCount(0);
-    const tasks=main.locator(".admin-start-hero .hero-action");
+    const tasks=main.locator("#admin-home-open-tasks");
     await expect(tasks).toHaveAttribute("href",/\/school\/home\/tasks/);
     await tasks.click();
     await expect(page).toHaveURL(/\/school\/home\/tasks/,{timeout:performanceProduction?5000:20000});
@@ -89,7 +89,7 @@ test("single pending attendance has exact direct Home and Tasks links; multiple 
     await page.goto("/de/school/home");
     const exact=`/de/school/more/attendance?class=${apple.id}&date=${clock.day}`;
     // Existing server-authorized attendance route redirects admin to canonical oversight.
-    const home=page.locator(".admin-start-hero .hero-highlight-link").filter({hasText:"Offene Anwesenheitsfreigaben"});
+    const home=page.locator("[data-admin-home-tasks] a").filter({hasText:"Offene Anwesenheitsfreigaben"});
     await expect(home).toHaveAttribute("href",exact);
     await home.click();
     await expect(page).toHaveURL(url=>["/de/school/more/attendance","/de/school/more/oversight"].includes(url.pathname)&&url.searchParams.get("class")===apple.id&&url.searchParams.get("date")===clock.day);

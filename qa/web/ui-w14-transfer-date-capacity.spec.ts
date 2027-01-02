@@ -17,7 +17,7 @@ test("W14 transfer shows actual chosen-date seats, server rejects full future in
     {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"},
     {name:"madrasty-ui-locale",value:"de",url:localOrigin}]);
   await page.goto("/de/school/students?student="+ids.other);
-  await page.getByRole("link",{name:"In eine andere Klasse versetzen",exact:true}).click();
+  await page.getByRole("link",{name:"Klasse ändern",exact:true}).click();
   await expect(page.locator("#classes-year")).toHaveValue(year.id,{timeout:30000});
   await expect(page.locator(`#classes-year option[value="${second.id}"]`)).toHaveCount(1);
   await expect(page.locator("#classes-class")).toHaveValue(berry.id);

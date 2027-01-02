@@ -20,3 +20,18 @@ test("timetable event contracts preserve legacy payloads and validate dated and 
     assert.equal(schema.safeParse(payload).success,false);
   }
 });
+
+test("lesson attendance notification contracts require exact occurrence identity, status and no private fields",()=>{
+  const id="c8f284e0-34f0-4461-a510-05c7f7eb44b7";
+  const base={studentId:id,classId:id,schoolDate:"2027-01-03",revision:2,slotId:id,sheetId:id};
+  for(const [type,status] of [["attendance.lesson_unexcused_confirmed","absent_unexcused"],["attendance.lesson_corrected","present"],["attendance.lesson_arrival_confirmed","late"]] as const){
+    const schema=communicationPayloadSchema(type)!;
+    const payload={...base,status};assert.deepEqual(schema.parse(payload),payload);
+    for(const invalid of [{...payload,slotId:undefined},{...payload,sheetId:"wrong"},{...payload,revision:0},{...payload,note:"private"},{...payload,documentId:id},{...payload,schoolDate:"2027-02-31"}])assert.equal(schema.safeParse(invalid).success,false);
+  }
+  assert.equal(communicationPayloadSchema("attendance.lesson_arrival_confirmed")!.safeParse({...base,status:"absent_excused"}).success,false);
+  assert.equal(communicationPayloadSchema("attendance.lesson_unexcused_confirmed")!.safeParse({...base,status:"present"}).success,false);
+  // Old daily contract remains a distinct valid event shape; no new fields required.
+  const daily={studentId:id,classId:id,schoolDate:base.schoolDate,revision:base.revision,sheetId:id,approvalRevision:1};
+  assert.deepEqual(communicationPayloadSchema("attendance.unexcused_confirmed")!.parse(daily),daily);
+});

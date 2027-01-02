@@ -36,6 +36,7 @@ test("UI-T04-04 exact Class editor retains its staged fields when closing or cho
     const open=panel.locator("summary").filter({hasText:"Klassendaten bearbeiten"});
     const name=panel.getByRole("textbox",{name:"Name auf Deutsch",exact:true});
     const capacity=panel.getByRole("spinbutton",{name:"Plätze",exact:true});
+    await page.locator("#classes-directory-options").click();
     const picker=page.getByRole("combobox",{name:"Klassen",exact:true});
     const confirm=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
     const discard=confirm.getByRole("button",{name:"Änderungen verwerfen",exact:true});

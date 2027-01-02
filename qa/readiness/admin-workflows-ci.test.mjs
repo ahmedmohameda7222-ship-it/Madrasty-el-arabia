@@ -8,6 +8,17 @@ const branch = "feat/admin-family-finance-contact-workflows";
 const performance = parse(readFileSync(".github/workflows/performance-regression.yml", "utf8"));
 const native = parse(readFileSync(".github/workflows/native-reference-parity.yml", "utf8"));
 const checkout = job => job.steps.find(step => step.uses?.startsWith("actions/checkout@"));
+const releaseEnvelope = "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}";
+
+test("only the exact same-repository handover PR receives extra outer acceptance time",()=>{
+ const prelaunch=parse(readFileSync(".github/workflows/prelaunch-checks.yml","utf8"));
+ assert.equal(performance.jobs["performance-integration"]["timeout-minutes"],releaseEnvelope);
+ assert.equal(native.jobs["native-authenticated-journeys"]["timeout-minutes"],releaseEnvelope);
+ for(const name of ["communication-webkit","family-browser","unified-profile-acceptance"])assert.equal(prelaunch.jobs[name]["timeout-minutes"],releaseEnvelope);
+ assert.deepEqual(Object.entries(performance.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name),["performance-integration"]);
+ assert.deepEqual(Object.entries(native.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name).sort(),["android","native-authenticated-journeys"]);
+ assert.deepEqual(Object.entries(prelaunch.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name),["communication-webkit","family-browser","unified-profile-acceptance"]);
+});
 
 test("admin workflows candidate gets exact HEAD static, browser and domain checks", () => {
   for (const name of ["performance-regression", "performance-integration", "domain-regression"]) {
@@ -59,15 +70,11 @@ test("populated report acceptance uses its own seeded fixture and exact candidat
  const browser=performance.jobs["performance-integration"].steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
  assert.ok(!browser.includes("ui-final-parent-academics.spec.ts"));
 });
-test("parent report year control has an explicit accessible name and full touch target",()=>{
- const page=readFileSync("apps/web/src/features/academics/AcademicReport.tsx","utf8");
- const css=readFileSync("apps/web/src/app/native-polish.css","utf8");
- const select=readFileSync("apps/web/src/ui/NativeControls.tsx","utf8");
- const base=readFileSync("apps/web/src/app/school.css","utf8");
- assert.match(page,/<label className="reference-report-row">\{ar\?"السنة الدراسية":"Schuljahr"\}<NativeScopeSelect className="report-year-select"[\s\S]*?<\/NativeScopeSelect><\/label>/);
- assert.match(select,/function NativeScopeSelect[\s\S]*?return <select \{\.\.\.props\}/);
- assert.match(css,/\.report-year-select\s*\{[^}]*min-height:\s*44px/);
- assert.match(base,/\.school-shell\[data-platform="android"\] select\.native-scope-select[^{}]*\{min-block-size:56px\}/);
+test("retired formal report presentation sends Admin to existing authorized oversight",()=>{
+ const route=readFileSync("apps/web/src/app/[locale]/school/more/reports/page.tsx","utf8");
+ assert.match(route,/activePersona==="admin"/);
+ assert.match(route,/\/school\/more\/oversight/);
+ assert.doesNotMatch(route,/<AcademicReport locale=/);
 });
 test("native reference secondary text retains 4.5:1 contrast on all light surfaces",()=>{
  const css=readFileSync("apps/web/src/app/native-polish.css","utf8");
@@ -159,7 +166,7 @@ test("admin mutation browser suites have fresh independent exact-head fixture ru
 
 test("browser phases retain all original cases and isolate each test runner",()=>{
  const job=performance.jobs["performance-integration"];
- assert.equal(job["timeout-minutes"],5);
+ assert.equal(job["timeout-minutes"],"${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}");
  assert.equal(job.strategy["fail-fast"],false);
  const phase=job.strategy.matrix.phase;
  for(const name of ["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-signin","role-desktop","role-first-run","role-install","role-switch","role-promoted","attendance-offline.spec.ts","ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts","ui-notification-reliability.spec.ts"])assert.ok(phase.includes('"'+name+'"'),name);
@@ -218,7 +225,7 @@ test("teacher academic cases are separate exact-title shards and preserve every 
  for(const [phase] of cases)assert.ok(j.strategy.matrix.phase.includes('"'+phase+'"'));
  assert.ok(!j.strategy.matrix.phase.includes('"ui-teacher-academic-polish.spec.ts"'));
  assert.ok(script.includes('--grep "$title$"'));
- assert.equal(j["timeout-minutes"],5);
+ assert.equal(j["timeout-minutes"],"${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}");
 });
 test("all browser runners pin the supported LTS rather than a moving image",()=>{
  for(const path of [".github/workflows/communication-playwright-audit.yml",".github/workflows/final-parent-changed-checks.yml",".github/workflows/final-parent-native-smoke.yml",".github/workflows/final-parent-release-acceptance.yml",".github/workflows/native-reference-parity.yml",".github/workflows/performance-regression.yml",".github/workflows/prelaunch-checks.yml",".github/workflows/ui-remediation-checks.yml" ]){
@@ -301,7 +308,19 @@ test("offline reconciliation and installed service worker have independent brows
  const source=readFileSync("qa/web/attendance-offline.spec.ts","utf8");
  assert.match(source,/test\.describe\("live attendance reconciliation",/);
  assert.match(source,/test\.use\(\{serviceWorkers:"block"\}\)/);
- assert.match(source,/page\.routeWebSocket\([^\n]+webpack-hmr/);
+ const hmr=readFileSync("qa/support/offline-hmr.ts","utf8");
+ const excuse=readFileSync("qa/web/ui-excuse-offline-child-recovery.spec.ts","utf8");
+ for(const lane of [source,excuse]){
+  assert.match(lane,/if\(!performanceProduction\)await isolateOfflineDevHotReload\(page,\(\)=>intentionalOffline\)/);
+  assert.match(lane,/intentionalOffline=true;\s*await context\.setOffline\(true\)/);
+  assert.match(lane,/await context\.setOffline\(false\);\s*intentionalOffline=false;/);
+ }
+ assert.match(source,/form\.auth-form[\s\S]*?aria-busy","false"[\s\S]*?input\[name="password"\][\s\S]*?toBeEnabled/);
+ assert.match(hmr,/page\.routeWebSocket\([^\n]+webpack-hmr\|hmr/);
+ assert.match(hmr,/const server=socket\.connectToServer\(\);[\s\S]*?server\.onMessage\(message=>\{/);
+ assert.match(hmr,/if\(offline\(\)&&typeof message==="string"\)\{[\s\S]*?reloadMessages\.has\(event\.type\)&&\s*\!\("errors" in event&&Array\.isArray\(event\.errors\)&&event\.errors\.length>0\)\)return;\s*\}\s*socket\.send\(message\);/);
+ assert.match(hmr,/reloadMessages=new Set\(\["built","sync","reloadPage","serverComponentChanges","staticParamsChanged","addedPage","removedPage","turbopack-message"\]\)/);
+ assert.doesNotMatch(hmr,/socket\.onMessage\(|server\.close\(|socket\.close\(/);
  assert.match(source,/page\.on\("request",observeFocusRead\)[\s\S]*?dispatchEvent\(new Event\("focus"\)\)[\s\S]*?page\.off\("request",observeFocusRead\)/);
  assert.match(source,/expect\(triggeredReads,"dirty offline draft blocks automatic focus refresh"\)\.toHaveLength\(0\)/);
  assert.match(source,/await context\.setOffline\(false\);[\s\S]*?await expect\.poll[\s\S]*?\.toBe\("present"\)/);

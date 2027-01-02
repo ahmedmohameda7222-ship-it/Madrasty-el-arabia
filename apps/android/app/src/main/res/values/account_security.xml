@@ -1,5 +1,5 @@
 <resources>
-    <string name="password_requirements">٦ خانات على الأقل، تشمل حرفًا لاتينيًا كبيرًا وحرفًا صغيرًا ورقمًا ورمزًا خاصًا مثل ! أو @.</string>
+    <string name="password_requirements">٨ خانات على الأقل، تشمل حرفًا لاتينيًا كبيرًا وحرفًا صغيرًا ورقمًا ورمزًا خاصًا مثل ! أو @.</string>
     <string name="password_current_incorrect">كلمة السر الحالية غير صحيحة.</string>
     <string name="password_new_rejected">لم يقبل مزوّد تسجيل الدخول كلمة السر الجديدة. جرّب كلمة سر مختلفة تستوفي الشروط.</string>
     <string name="password_current">كلمة السر الحالية</string>
@@ -17,4 +17,12 @@
     <string name="password_created">تم تعيين كلمة السر بنجاح.</string>
     <string name="password_continue_signin">متابعة لتسجيل الدخول</string>
     <string name="password_confirmation_mismatch">كلمتا السر غير متطابقتين.</string>
+    <string name="password_rule_length">%1$d خانات على الأقل (حتى %2$d)</string>
+    <string name="password_rule_upper">حرف لاتيني كبير (&#x2066;A–Z&#x2069;)</string>
+    <string name="password_rule_lower">حرف لاتيني صغير (&#x2066;a–z&#x2069;)</string>
+    <string name="password_rule_digit">رقم (&#x2066;0–9&#x2069;)</string>
+    <string name="password_rule_symbol">رمز خاص (مثل ! أو @)</string>
+    <string name="password_rule_match">كلمتا السر متطابقتان</string>
+    <string name="password_rule_met">مستوفى</string>
+    <string name="password_rule_unmet">غير مستوفى</string>
 </resources>

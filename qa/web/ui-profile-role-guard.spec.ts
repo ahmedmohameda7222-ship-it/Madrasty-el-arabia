@@ -101,9 +101,9 @@ test("UI-T04-04 actual dual-role Profile hides a dirty cross-role exit and resto
     expect((await returned).ok()).toBe(true);
     await expect(shell).toHaveAttribute("data-persona","guardian");
     await expect(shell.locator('[data-active-role="guardian"]')).toBeVisible();
-    await expect(guide).toContainText("Wählen Sie das Kind aus");
-    await expect(guide).not.toContainText("Prüfen Sie auf der Startseite Ihre Klassen");
-    await guide.getByRole("button",{name:"Anleitung ausblenden",exact:true}).click();
+    // Owner-approved Parents Home never shows a first-use guide; the teacher
+    // preference and authorization are still retained independently.
+    await expect(guide).toHaveCount(0);
     await account.click();
     const again=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/auth/persona"&&r.request().method()==="POST");
     await role.click();

@@ -175,7 +175,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["challenge","newPassword"],"properties":{"challenge":{"type":"string"},"newPassword":{"type":"string","minLength":6,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
+            schema: {"type":"object","required":["challenge","newPassword"],"properties":{"challenge":{"type":"string"},"newPassword":{"type":"string","minLength":8,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
       responses:
         '204':
           description: Completed
@@ -188,7 +188,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["challenge","newPassword"],"properties":{"challenge":{"type":"string"},"newPassword":{"type":"string","minLength":6,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
+            schema: {"type":"object","required":["challenge","newPassword"],"properties":{"challenge":{"type":"string"},"newPassword":{"type":"string","minLength":8,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
       responses:
         '204':
           description: Completed
@@ -202,7 +202,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","additionalProperties":false,"required":["currentPassword","newPassword"],"properties":{"currentPassword":{"type":"string","minLength":1,"maxLength":1024},"newPassword":{"type":"string","minLength":6,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
+            schema: {"type":"object","additionalProperties":false,"required":["currentPassword","newPassword"],"properties":{"currentPassword":{"type":"string","minLength":1,"maxLength":1024},"newPassword":{"type":"string","minLength":8,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
       responses:
         '204':
           description: Password changed and sessions revoked
@@ -713,7 +713,7 @@ paths:
                 role: { type: string, enum: [teacher, admin] }
                 displayName: { type: string, minLength: 1 }
                 email: { type: string, format: email }
-                password: { type: string, minLength: 6, maxLength: 128, writeOnly: true, "allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}] }
+                password: { type: string, minLength: 8, maxLength: 128, writeOnly: true, "allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}] }
                 workPhone: { type: [string, 'null'] }
                 correspondenceLocale: { type: string, enum: [ar, de] }
                 capabilities: { type: array, items: { type: string }, uniqueItems: true }
@@ -736,6 +736,25 @@ paths:
           content:
             application/json:
               example: {"data":[{"id":"07f9999d-5dc2-479d-9c18-bf524b0fd11e","studentNumber":"MA-000001","displayName":"Salma Example","state":"active","revision":1}]}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /school/students/official-number-availability:
+    post:
+      operationId: checkOfficialStudentNumberAvailability
+      summary: Check new official numbers for authorized student registration without exposing pupil identities
+      description: Advisory only. Numeric aliases and duplicates within the supplied batch are unavailable; the generated MA namespace is reserved. The final atomic registration enforces uniqueness.
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["officialNumbers"],"additionalProperties":false,"properties":{"officialNumbers":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"string","minLength":1,"maxLength":80}}}}
+      responses:
+        '200':
+          description: Availability booleans in request order; no stored names, numbers, or pupil IDs
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["available"],"additionalProperties":false,"properties":{"available":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"boolean"}}}}}}
         default:
           $ref: '#/components/responses/AuthError'
   /school/students/{id}:
@@ -817,10 +836,10 @@ paths:
       security: [{ webSession: [] }, { nativeBearer: [] }]
       responses:
         '200':
-          description: Authorized family record
+          description: Authorized family record with invitation eligibility evaluated by the existing active-child eligibility function
           content:
             application/json:
-              example: {"data":{"id":"2d71a427-2ffa-4740-bfa4-308f34973fd0","displayName":"Nora Example","contactEmail":"nora@example.invalid","contactPhone":null,"correspondenceLocale":"ar","linkedAccount":false,"revision":1,"links":[{"id":"93ce0584-3a95-4cfa-8f4a-3819981dd778","guardianId":"2d71a427-2ffa-4740-bfa4-308f34973fd0","studentId":"07f9999d-5dc2-479d-9c18-bf524b0fd11e","state":"pending","studentName":"Salma Example","studentNumber":"MA-000001","revision":1,"reason":""}]}}
+              example: {"data":{"id":"2d71a427-2ffa-4740-bfa4-308f34973fd0","displayName":"Nora Example","contactEmail":"nora@example.invalid","contactPhone":null,"correspondenceLocale":"ar","linkedAccount":false,"revision":1,"invitationEligible":false,"links":[{"id":"93ce0584-3a95-4cfa-8f4a-3819981dd778","guardianId":"2d71a427-2ffa-4740-bfa4-308f34973fd0","studentId":"07f9999d-5dc2-479d-9c18-bf524b0fd11e","state":"pending","studentName":"Salma Example","studentNumber":"MA-000001","revision":1,"reason":""}]}}
         default:
           $ref: '#/components/responses/AuthError'
     patch:
@@ -947,7 +966,7 @@ paths:
         - { name: yearId, in: query, schema: { type: string, format: uuid } }
       responses:
         '200':
-          description: Authorized placement record
+          description: Authorized class list with optional rosterDate and full enrolledCount only for students.manage; null means count not confirmed.
           content:
             application/json:
               example: {"data":[{"id":"07f9999d-5dc2-479d-9c18-bf524b0fd11e","yearId":"2d71a427-2ffa-4740-bfa4-308f34973fd0","code":"A-1","nameAr":"الفصل أ","nameDe":"Klasse A","capacity":24,"revision":1}]}
@@ -1459,7 +1478,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["token","proof","password"],"properties":{"token":{"type":"string"},"proof":{"type":"string"},"password":{"type":"string","minLength":6,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
+            schema: {"type":"object","required":["token","proof","password"],"properties":{"token":{"type":"string"},"proof":{"type":"string"},"password":{"type":"string","minLength":8,"maxLength":128,"allOf":[{"pattern":"[A-Z]"},{"pattern":"[a-z]"},{"pattern":"[0-9]"},{"pattern":"[\\u0021-\\u002f\\u003a-\\u0040\\u005b-\\u0060\\u007b-\\u007e]"}]}}}
       responses:
         '200':
           description: Scoped invitation result
@@ -1817,6 +1836,7 @@ paths:
       operationId: readTimetableWeek
       security: [{ webSession: [] }, { nativeBearer: [] }]
       parameters:
+        - {"name":"view","in":"query","schema":{"type":"string","enum":["today"]}}
         - {"name":"weekOf","in":"query","schema":{"type":"string","format":"date"}}
         - {"name":"classId","in":"query","schema":{"type":"string","format":"uuid"}}
         - {"name":"childId","in":"query","schema":{"type":"string","format":"uuid"}}
@@ -1825,7 +1845,7 @@ paths:
           description: Scoped timetable result
           content:
             application/json:
-              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/TimetableWeek"}}}
+              schema: {"type":"object","required":["data"],"properties":{"data":{"oneOf":[{"$ref":"#/components/schemas/TimetableWeek"},{"$ref":"#/components/schemas/TimetableToday"}]}}}
         default:
           $ref: '#/components/responses/AuthError'
     post:
@@ -1947,6 +1967,281 @@ paths:
                     type: object
                     properties:
                       nextCursor: { type: string, format: uuid }
+        default:
+          $ref: '#/components/responses/AuthError'
+  /attendance/lesson-history:
+    get:
+      operationId: readTeacherLessonAttendanceHistory
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"from","in":"query","required":false,"schema":{"type":"string","format":"date"}}
+        - {"name":"untilExclusive","in":"query","required":false,"schema":{"type":"string","format":"date"}}
+        - {"name":"cursor","in":"query","required":false,"schema":{"type":"string","maxLength":220}}
+        - {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100,"default":25}}
+      responses:
+        '200':
+          description: Teacher-authorized approved lesson occurrences newest first; class-day history remains distinct
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/TeacherLessonAttendanceHistory"},"meta":{"type":"object","properties":{"nextCursor":{"type":"string"}}}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /attendance/lesson-day:
+    get:
+      operationId: readLessonAttendanceDay
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Teacher exact assigned lessons; Admin published-only results and scheduled completeness.
+      parameters:
+        - {"name":"date","in":"query","schema":{"type":"string","format":"date"}}
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonAttendanceDay"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /attendance/lessons/{slotId}/days/{date}:
+    parameters:
+      - {"name":"slotId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"date","in":"path","required":true,"schema":{"type":"string","format":"date"}}
+    get:
+      operationId: readLessonAttendanceSheet
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Assigned-teacher exact occurrence or Admin approved-only sheet.
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonAttendanceSheet"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /attendance/lessons/{slotId}/days/{date}/open:
+    parameters:
+      - {"name":"slotId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"date","in":"path","required":true,"schema":{"type":"string","format":"date"}}
+    post:
+      operationId: openLessonAttendanceSheet
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Materialize the roster for the exact authorized lesson and date.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonAttendanceSheet"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /attendance/lesson-sheets/{sheetId}/rows:
+    parameters:
+      - {"name":"sheetId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    patch:
+      operationId: editLessonAttendanceRows
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Apply exact row revisions within the one lesson.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["edits"],"properties":{"edits":{"type":"array","items":{"type":"object","required":["rowId","revision","status"],"properties":{"rowId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"status":{"anyOf":[{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},{"type":"null"}]}}},"minItems":1,"maxItems":1000}}}
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/AttendanceChanges"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /attendance/lesson-sheets/{sheetId}/mark-present:
+    parameters:
+      - {"name":"sheetId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    post:
+      operationId: bulkMarkLessonPresent
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Bulk mark only selected authorized rows, skip locked rows.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["rows"],"properties":{"rows":{"type":"array","items":{"type":"object","required":["rowId","revision"],"properties":{"rowId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1}}},"maxItems":1000,"minItems":1}}}
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/AttendanceChanges"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /attendance/lesson-sheets/{sheetId}/approve:
+    parameters:
+      - {"name":"sheetId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    post:
+      operationId: approveLessonAttendance
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Approve only this occurrence after complete exact roster validation.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["approvalRevision","expectedRows"],"properties":{"approvalRevision":{"type":"integer","minimum":1},"expectedRows":{"type":"array","items":{"type":"object","required":["rowId","revision"],"properties":{"rowId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1}}},"maxItems":1000}}}
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonAttendanceSheet"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /attendance/lesson-rows/{rowId}:
+    parameters:
+      - {"name":"rowId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    get:
+      operationId: readPrivateLessonAttendanceRow
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Teacher scope only; pending private excuse details are explicitly requested.
+      parameters:
+        - {"name":"detail","in":"query","schema":{"const":"private"}}
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonAttendancePrivateRow"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /attendance/lesson-rows/{rowId}/arrival:
+    parameters:
+      - {"name":"rowId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    post:
+      operationId: confirmLessonArrival
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Confirm actual arrival for one exact pending excuse row.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["revision","status","confirm"],"properties":{"revision":{"type":"integer","minimum":1},"status":{"type":"string","enum":["present","late"]},"confirm":{"const":true}}}
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonAttendanceRowResult"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /attendance/lesson-rows/{rowId}/correct:
+    parameters:
+      - {"name":"rowId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    post:
+      operationId: correctLessonAttendance
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Correct approved lesson row with exact revision and reason.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["revision","status","reason"],"properties":{"revision":{"type":"integer","minimum":1},"status":{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},"reason":{"type":"string","minLength":1,"maxLength":500}}}
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonAttendanceRowResult"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /children/{childId}/attendance/lessons:
+    parameters:
+      - {"name":"childId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    get:
+      operationId: readChildLessonAttendance
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Linked guardian only; approved counts exclude preliminary excuses and confirmed arrivals.
+      parameters:
+        - {"name":"from","in":"query","schema":{"type":"string","format":"date"}}
+        - {"name":"to","in":"query","schema":{"type":"string","format":"date"}}
+        - {"name":"period","in":"query","schema":{"const":"current_month"}}
+        - {"name":"status","in":"query","schema":{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]}}
+        - {"name":"rowId","in":"query","schema":{"type":"string","format":"uuid"}}
+        - {"name":"cursor","in":"query","schema":{"type":"string","maxLength":220}}
+        - {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonAttendanceHistory"},"meta":{"type":"object","required":[],"properties":{"nextCursor":{"type":"string"}}}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /children/{childId}/attendance/lesson-excuses:
+    parameters:
+      - {"name":"childId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    get:
+      operationId: readChildLessonExcuses
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Linked child exact enrolled teaching days and own explanation receipts.
+      parameters:
+        - {"name":"date","in":"query","schema":{"type":"string","format":"date"}}
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonExcuseDay"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+    post:
+      operationId: submitChildLessonExcuse
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Atomic selected-lesson or eligible whole-day excuse, one receipt and optional private attachment.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/LessonExcuseInput"}
+      responses:
+        '201':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonExcuseCommandReceipt"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /children/{childId}/attendance/lesson-excuses/{id}/withdraw:
+    parameters:
+      - {"name":"childId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    post:
+      operationId: withdrawChildLessonExcuse
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      description: Withdraw own exact receipt when all current pending targets permit it.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","required":["revision"],"properties":{"revision":{"type":"integer","minimum":1}}}
+      responses:
+        '200':
+          description: Scoped occurrence result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/LessonExcuseCommandReceipt"}}}
         default:
           $ref: '#/components/responses/AuthError'
   /attendance/classes:
@@ -2368,6 +2663,7 @@ paths:
         - {"name":"offeringId","in":"query","schema":{"type":"string","format":"uuid"}}
         - {"$ref":"#/components/parameters/Limit"}
         - {"$ref":"#/components/parameters/Cursor"}
+        - {"name":"history","in":"query","description":"Optional chronological guardian-only history; childId and offeringId required","schema":{"type":"string","enum":["chronological"]}}
       responses:
         '200':
           description: Scoped curriculum result
@@ -2707,6 +3003,7 @@ paths:
       security: [{ webSession: [] }, { nativeBearer: [] }]
       parameters:
         - {"name":"classId","in":"query","schema":{"type":"string","format":"uuid"}}
+        - {"name":"correctionsOnly","in":"query","schema":{"type":"string","enum":["1"]}}
         - {"$ref":"#/components/parameters/Limit"}
         - {"$ref":"#/components/parameters/Cursor"}
       responses:
@@ -2726,7 +3023,7 @@ paths:
           description: Teacher's exact received and ungraded homework total and ended assignment/day groups with no teaching log
           content:
             application/json:
-              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["correctionsNeeded","missingTeachingGroups"],"properties":{"correctionsNeeded":{"type":"integer","minimum":0},"missingTeachingGroups":{"type":"integer","minimum":0}}}}}
+              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"object","required":["correctionsNeeded","missingTeachingGroups"],"properties":{"correctionsNeeded":{"type":"integer","minimum":0},"missingTeachingGroups":{"type":"integer","minimum":0},"lessonOccurrenceTasksActive":{"type":"boolean"},"missingTeachingOccurrences":{"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]}}}}}
         default:
           $ref: '#/components/responses/AuthError'
   /academics/homework/{id}/grades:
@@ -2950,13 +3247,49 @@ paths:
         required: true
         content:
           application/json:
-            schema: {"type":"object","required":["revision","changes","reason"],"properties":{"revision":{"type":"integer","minimum":1},"changes":{"type":"object","required":["title","participation","understanding","preparation","strengths","improvements"],"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"participation":{"type":"integer","minimum":1,"maximum":5},"understanding":{"type":"integer","minimum":1,"maximum":5},"preparation":{"type":"integer","minimum":1,"maximum":5},"strengths":{"type":"string","maxLength":6000},"improvements":{"type":"string","maxLength":6000}}},"reason":{"type":"string","minLength":1,"maxLength":500}}}
+            schema: {"type":"object","required":["revision","changes","reason"],"properties":{"revision":{"type":"integer","minimum":1},"changes":{"type":"object","required":["title","participation","understanding","preparation","strengths","improvements"],"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"participation":{"type":["integer","null"],"minimum":1,"maximum":5},"understanding":{"type":["integer","null"],"minimum":1,"maximum":5},"preparation":{"type":["integer","null"],"minimum":1,"maximum":5},"strengths":{"type":"string","maxLength":6000},"improvements":{"type":"string","maxLength":6000}}},"reason":{"type":"string","minLength":1,"maxLength":500}}}
       responses:
         '200':
           description: Scoped periodic evaluation result
           content:
             application/json:
               schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/EvaluationPublicationReceipt"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /academics/evaluations/period:
+    get:
+      operationId: listEvaluationPeriodRoster
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"offeringId","in":"query","schema":{"type":"string","format":"uuid"},"required":true}
+        - {"name":"periodStart","in":"query","schema":{"type":"string","format":"date"},"required":true}
+        - {"name":"periodEnd","in":"query","schema":{"type":"string","format":"date"},"required":true}
+        - {"$ref":"#/components/parameters/Limit"}
+        - {"$ref":"#/components/parameters/Cursor"}
+      responses:
+        '200':
+          description: Teacher-only eligible roster with authoritative publication state for exact period
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"array","items":{"$ref":"#/components/schemas/EvaluationPeriodPupil"}},"meta":{"type":"object","properties":{"nextCursor":{"type":"string"}}}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+    post:
+      operationId: publishEvaluationPeriodPupil
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/EvaluationPeriodPublish"}
+      responses:
+        '201':
+          description: Atomic initial evaluation publication, with unassessed dimensions represented as null
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/EvaluationPeriodReceipt"}}}
         default:
           $ref: '#/components/responses/AuthError'
   /academics/evaluations/roster:
@@ -2984,7 +3317,7 @@ paths:
         - {"name":"offeringId","in":"query","schema":{"type":"string","format":"uuid"}}
         - {"name":"classId","in":"query","schema":{"type":"string","format":"uuid"}}
         - {"name":"childId","in":"query","schema":{"type":"string","format":"uuid"}}
-        - {"name":"group","in":"query","schema":{"type":"string","enum":["upcoming","results","pending"]}}
+        - {"name":"group","in":"query","schema":{"type":"string","enum":["upcoming","results","pending","history"]}}
         - {"$ref":"#/components/parameters/Limit"}
         - {"$ref":"#/components/parameters/Cursor"}
       responses:
@@ -3011,6 +3344,108 @@ paths:
           content:
             application/json:
               schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/CurriculumLessonReceipt"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /academics/exams/publish:
+    post:
+      operationId: createAndPublishExam
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/ExamCreatePublished"}
+      responses:
+        '201':
+          description: Scoped authoritative exam scheduling result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/ExamCreatePublishedReceipt"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /academics/exams/{id}/publish:
+    patch:
+      operationId: changeAndPublishExam
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/ExamChangePublished"}
+      responses:
+        '200':
+          description: Scoped authoritative exam scheduling result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/ExamSavePublishedReceipt"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /academics/exams/schedule-options:
+    get:
+      operationId: readExamScheduleOptions
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"offeringId","in":"query","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"examId","in":"query","schema":{"type":"string","format":"uuid"}}
+      responses:
+        '200':
+          description: Scoped authoritative exam scheduling result
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/ExamScheduleOptions"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /academics/unterricht:
+    get:
+      operationId: readTeacherUnterrichtDay
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"date","in":"query","required":false,"schema":{"type":"string","format":"date"}}
+      responses:
+        '200':
+          description: Exact teacher-assigned occurrence workspace or receipt
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/UnterrichtDay"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /academics/unterricht/{id}:
+    get:
+      operationId: readTeacherUnterrichtWorkspace
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"date","in":"query","required":true,"schema":{"type":"string","format":"date"}}
+      responses:
+        '200':
+          description: Exact teacher-assigned occurrence workspace or receipt
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/UnterrichtWorkspace"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+    post:
+      operationId: saveTeacherUnterrichtOccurrence
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/UnterrichtSave"}
+      responses:
+        '200':
+          description: Exact teacher-assigned occurrence workspace or receipt
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/UnterrichtReceipt"}}}
         default:
           $ref: '#/components/responses/AuthError'
   /academics/exams/rooms:
@@ -3256,7 +3691,7 @@ paths:
           description: Published news and addressed announcements visible to the active actor
           content:
             application/json:
-              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"array","items":{"type":"object","required":["id","kind","title","body","publishedAt","canManage"],"properties":{"id":{"type":"string","format":"uuid"},"kind":{"type":"string","enum":["announcement","news"]},"title":{"type":"string"},"body":{"type":"string"},"publishedAt":{"type":"string","format":"date-time"},"canManage":{"type":"boolean"}}}},"meta":{"type":"object","properties":{"nextCursor":{"type":"string"}}}}}
+              schema: {"type":"object","required":["data"],"properties":{"data":{"type":"array","items":{"type":"object","required":["id","kind","title","body","publishedAt","canManage"],"properties":{"id":{"type":"string","format":"uuid"},"kind":{"type":"string","enum":["announcement","news"]},"title":{"type":"string"},"body":{"type":"string"},"publishedAt":{"type":"string","format":"date-time"},"canManage":{"type":"boolean"},"document":{"anyOf":[{"$ref":"#/components/schemas/PrivateDocumentMetadata"},{"type":"null"}]}}}},"meta":{"type":"object","properties":{"nextCursor":{"type":"string"}}}}}
         default:
           $ref: '#/components/responses/AuthError'
   /threads/count:
@@ -3277,6 +3712,7 @@ paths:
       security: [{ webSession: [] }, { nativeBearer: [] }]
       parameters:
         - {"name":"archived","in":"query","schema":{"type":"boolean","default":false}}
+        - {"name":"includeArchived","in":"query","description":"Guardian inbox only: include all authorized active and historically archived conversations without changing preferences","schema":{"type":"boolean","default":false}}
         - {"name":"unread","in":"query","schema":{"type":"boolean","default":false}}
         - {"name":"includeEmpty","in":"query","schema":{"type":"boolean","default":true}}
         - {"name":"q","in":"query","schema":{"type":"string","maxLength":120}}
@@ -3515,11 +3951,11 @@ paths:
   /documents/{namespace}:
     post:
       operationId: issueScopedPrivateDocument
-      summary: Issue a private attendance or homework document grant
+      summary: Issue a private attendance, lesson excuse or homework document grant
       description: "Current guardian-child-day or teacher-offering-day authorization is required. Web writes require same-origin CSRF. A grant is write-only, never a download URL."
       security: [{ webSession: [] }, { nativeBearer: [] }]
       parameters:
-        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework"]}}
+        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework","lesson-attendance"]}}
         - {"$ref":"#/components/parameters/IdempotencyKey"}
       requestBody:
         required: true
@@ -3557,10 +3993,10 @@ paths:
     patch:
       operationId: updateScopedPrivateDocument
       summary: Validate staged bytes or cancel an unbound private document
-      description: "Finalize checks the exact staged object under current domain authority; ready files bind atomically in the existing authorized homework or excuse command. Cancellation by the issuing actor does not reveal document bytes. Web writes require same-origin CSRF."
+      description: "Finalize checks the exact staged object under current domain authority; ready files bind atomically in the existing authorized homework or daily/lesson excuse command. Cancellation by the issuing actor does not reveal document bytes. Web writes require same-origin CSRF."
       security: [{ webSession: [] }, { nativeBearer: [] }]
       parameters:
-        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework"]}}
+        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework","lesson-attendance"]}}
         - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
       requestBody:
         required: true
@@ -3601,10 +4037,10 @@ paths:
       description: "Rechecks exact current entity and child/teacher scope before and after storage I/O. Invalid or foreign entity grants are concealed. No signed read URL is returned."
       security: [{ webSession: [] }, { nativeBearer: [] }]
       parameters:
-        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework"]}}
+        - {"name":"namespace","in":"path","required":true,"schema":{"type":"string","enum":["attendance","homework","lesson-attendance"]}}
         - {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"entity","in":"query","required":true,"schema":{"type":"string","format":"uuid"}}
-        - {"name":"child","in":"query","required":false,"schema":{"type":"string","format":"uuid"},"description":"Exact child scope for guardian read; omitted for authorized staff row or homework offering."}
+        - {"name":"child","in":"query","required":false,"schema":{"type":"string","format":"uuid"},"description":"Exact child scope for guardian read; entity is the exact guardian-owned request for lesson excuses. Omit child for authorized teacher lesson attendance row or staff homework scope."}
         - {"name":"offset","in":"query","required":true,"schema":{"type":"integer","minimum":0,"maximum":10485759,"multipleOf":524288},"description":"Exact chunk boundary; must be below current confirmed document bytes."}
       responses:
         '200':
@@ -4450,6 +4886,31 @@ paths:
               schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/SchoolNewsEntry"}}}
         default:
           $ref: '#/components/responses/AuthError'
+  /news/publish:
+    post:
+      operationId: publishSchoolNewsDirect
+      summary: Atomically publish reviewed news for an authorized audience or update the exact existing publication
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"content":{"type":"object","properties":{"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}}}},"required":["audience","sourceLocale","copy"]},"target":{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1}},"required":["id","revision"],"additionalProperties":false}},"required":["content"],"additionalProperties":false}
+      responses:
+        '201':
+          description: The original committed publication snapshot for a new post, stable on exact command retry
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/SchoolNewsEntry"}}}
+        '200':
+          description: The original committed publication snapshot for an existing exact target, stable on exact command retry
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/SchoolNewsEntry"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
   /news/{id}:
     get:
       operationId: getSchoolNews
@@ -4519,6 +4980,26 @@ paths:
       responses:
         '201':
           description: Create a revisioned draft in a permitted audience
+          content:
+            application/json:
+              schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/SchoolEventEntry"}}}
+        default:
+          $ref: '#/components/responses/AuthError'
+  /events/publish:
+    post:
+      operationId: publishSchoolEventNow
+      summary: Atomically publish reviewed event content in an authorized audience, or update the exact existing event
+      security: [{ webSession: [] }, { nativeBearer: [] }]
+      parameters:
+        - {"$ref":"#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"type":"object","properties":{"content":{"type":"object","properties":{"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}}},"timing":{"$ref":"#/components/schemas/SchoolEventTiming"}},"required":["audience","sourceLocale","copy","timing"]},"target":{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1}},"required":["id","revision"],"additionalProperties":false}},"required":["content"],"additionalProperties":false}
+      responses:
+        '200':
+          description: The original committed publication snapshot, stable on exact command retry
           content:
             application/json:
               schema: {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/SchoolEventEntry"}}}
@@ -5152,6 +5633,7 @@ paths:
       parameters:
         - {"name":"studentId","in":"query","required":false,"schema":{"type":"string","format":"uuid"}}
         - {"name":"status","in":"query","required":false,"schema":{"type":"string","enum":["pending","withdrawn","approved","rejected"]}}
+        - {"name":"pauseMonth","in":"query","required":false,"schema":{"$ref":"#/components/schemas/BillingMonth"}}
         - {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}
         - {"name":"cursor","in":"query","required":false,"schema":{"type":"string"}}
       responses:
@@ -6064,6 +6546,12 @@ components:
       in: query
       schema: { type: string, minLength: 1, maxLength: 2048 }
   schemas:
+    UnterrichtOccurrence: {"type":"object","required":["slotId","date","offeringId","assignmentId","classId","classCode","subjectNameAr","subjectNameDe","teacherName","roomCode","start","end","canPlan","canEditContent","canDeliver","revision","state"],"properties":{"slotId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"},"offeringId":{"type":"string","format":"uuid"},"assignmentId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"teacherName":{"type":"string"},"roomCode":{"type":"string"},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440},"canPlan":{"type":"boolean"},"canEditContent":{"type":"boolean"},"canDeliver":{"type":"boolean"},"revision":{"type":"integer","minimum":0},"state":{"type":"string","enum":["empty","planned","delivered"]}}}
+    UnterrichtPlan: {"type":"object","required":["lessonId","publicationId","sourceLanguage","titleAr","bodyAr","titleDe","bodyDe"],"properties":{"lessonId":{"type":"string","format":"uuid"},"publicationId":{"type":"string","format":"uuid"},"sourceLanguage":{"type":"string","enum":["ar","de"]},"titleAr":{"type":"string","maxLength":200},"bodyAr":{"type":"string","maxLength":12000},"titleDe":{"type":"string","maxLength":200},"bodyDe":{"type":"string","maxLength":12000}}}
+    UnterrichtDay: {"type":"object","required":["schoolDate","date","occurrences"],"properties":{"schoolDate":{"type":"string","format":"date"},"date":{"type":"string","format":"date"},"occurrences":{"type":"array","items":{"$ref":"#/components/schemas/UnterrichtOccurrence"}}}}
+    UnterrichtWorkspace: {"type":"object","required":["schoolDate","occurrence","content","attachablePlans"],"properties":{"schoolDate":{"type":"string","format":"date"},"occurrence":{"$ref":"#/components/schemas/UnterrichtOccurrence"},"content":{"anyOf":[{"type":"object","required":["lessonId","publicationId","sourceLanguage","titleAr","bodyAr","titleDe","bodyDe","internalNote","deliveredAt"],"properties":{"lessonId":{"type":"string","format":"uuid"},"publicationId":{"type":"string","format":"uuid"},"sourceLanguage":{"type":"string","enum":["ar","de"]},"titleAr":{"type":"string","maxLength":200},"bodyAr":{"type":"string","maxLength":12000},"titleDe":{"type":"string","maxLength":200},"bodyDe":{"type":"string","maxLength":12000},"internalNote":{"type":"string","maxLength":12000},"deliveredAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}}},{"type":"null"}]},"attachablePlans":{"type":"array","items":{"$ref":"#/components/schemas/UnterrichtPlan"}}}}
+    UnterrichtSave: {"type":"object","required":["date","revision","mode","sourceLanguage","titleAr","bodyAr","titleDe","bodyDe"],"properties":{"date":{"type":"string","format":"date"},"revision":{"type":"integer","minimum":0},"mode":{"type":"string","enum":["plan","deliver"]},"sourceLanguage":{"type":"string","enum":["ar","de"]},"titleAr":{"type":"string","maxLength":200},"bodyAr":{"type":"string","maxLength":12000},"titleDe":{"type":"string","maxLength":200},"bodyDe":{"type":"string","maxLength":12000},"existingLessonId":{"type":"string","format":"uuid"},"existingPublicationId":{"type":"string","format":"uuid"},"internalNote":{"type":"string","maxLength":12000}}}
+    UnterrichtReceipt: {"type":"object","required":["slotId","date","revision","lessonId","publicationId","teachingLogId","state"],"properties":{"slotId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"},"revision":{"type":"integer","minimum":1},"lessonId":{"type":"string","format":"uuid"},"publicationId":{"type":"string","format":"uuid"},"teachingLogId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"state":{"type":"string","enum":["planned","delivered"]}}}
     PrivateDocumentMetadata: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"mime":{"type":"string","enum":["application/pdf","image/jpeg","image/png"]},"bytes":{"type":"integer","minimum":1,"maximum":10485760}},"required":["id","mime","bytes"],"additionalProperties":false}
     PrivateDocumentGrant: {"type":"object","properties":{"uploadId":{"type":"string","format":"uuid"},"url":{"type":"string","format":"uri","description":"Write-only signed upload URL; HTTPS exact provider/bucket/object."},"expiresAt":{"type":"string","format":"date-time"},"maxBytes":{"type":"integer","const":10485760}},"required":["uploadId","url","expiresAt","maxBytes"],"additionalProperties":false}
     PrivateDocumentState: {"oneOf":[{"type":"object","properties":{"state":{"const":"ready"},"document":{"$ref":"#/components/schemas/PrivateDocumentMetadata"}},"required":["state","document"],"additionalProperties":false},{"type":"object","properties":{"state":{"type":"string","enum":["staged","processing","failed","cancelled"]}},"required":["state"],"additionalProperties":false}]}
@@ -6087,8 +6575,8 @@ components:
     FamilyImportVersionWire: {"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"fileName":{"type":"string"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"state":{"type":"string","enum":["uploaded","review","committed"]},"expiresAt":{"type":"string","format":"date-time","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"mime":{"type":"string","enum":["text/csv","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]}},"required":["id","fileName","revision","state","expiresAt","mime"],"additionalProperties":false}
     FamilyImportReceiptWire: {"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"revision":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"rowsCommitted":{"type":"integer","minimum":0,"maximum":9007199254740991},"linksCreated":{"type":"integer","minimum":0,"maximum":9007199254740991},"eligibleGuardians":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["id","revision","rowsCommitted","linksCreated","eligibleGuardians"],"additionalProperties":false}
     AdminMonitorClassWire: {"type":"object","properties":{"classId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"yearId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"},"teacherName":{"type":["string","null"]},"studentCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"lastAttendanceDate":{"anyOf":[{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},{"type":"null"}]}},"required":["classId","yearId","code","nameAr","nameDe","teacherName","studentCount","lastAttendanceDate"],"additionalProperties":false}
-    AdminMonitorDashboardWire: {"type":"object","properties":{"classroom":{"type":"object","properties":{"classId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"yearId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"},"teacherName":{"type":["string","null"]}},"required":["classId","yearId","code","nameAr","nameDe","teacherName"],"additionalProperties":false},"students":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string"},"number":{"type":"string"}},"required":["studentId","name","number"],"additionalProperties":false}},"lastAttendance":{"anyOf":[{"type":"object","properties":{"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"present":{"type":"integer","minimum":0,"maximum":9007199254740991},"late":{"type":"integer","minimum":0,"maximum":9007199254740991},"absentUnexcused":{"type":"integer","minimum":0,"maximum":9007199254740991},"absentExcused":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["date","present","late","absentUnexcused","absentExcused"],"additionalProperties":false},{"type":"null"}]},"attendance":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"status":{"anyOf":[{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},{"type":"null"}]}},"required":["studentId","date","status"],"additionalProperties":false}},"exams":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"time":{"type":["string","null"]},"kind":{"type":"string","enum":["oral","written"]},"maxScore":{"type":"number"},"publishedCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"publishedResults":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"score":{"type":["number","null"]},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]}},"required":["studentId","studentName","score","maxScore","feedback"],"additionalProperties":false}}},"required":["subjectAr","subjectDe","id","title","date","time","kind","maxScore","publishedCount","publishedResults"],"additionalProperties":false}},"homework":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"instructions":{"type":"string"},"issuedOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"dueOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"publishedCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"publishedResults":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"score":{"type":["number","null"]},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]}},"required":["studentId","studentName","score","maxScore","feedback"],"additionalProperties":false}}},"required":["subjectAr","subjectDe","id","title","instructions","issuedOn","dueOn","publishedCount","publishedResults"],"additionalProperties":false}},"activities":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"maxScore":{"type":"number"},"publishedCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"publishedResults":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"score":{"type":["number","null"]},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]}},"required":["studentId","studentName","score","maxScore","feedback"],"additionalProperties":false}}},"required":["subjectAr","subjectDe","id","title","date","maxScore","publishedCount","publishedResults"],"additionalProperties":false}},"evaluations":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"periodStart":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"periodEnd":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"publishedAt":{"type":"string"},"participation":{"type":"integer","minimum":1,"maximum":5},"understanding":{"type":"integer","minimum":1,"maximum":5},"preparation":{"type":"integer","minimum":1,"maximum":5},"strengths":{"type":"string"},"improvements":{"type":"string"},"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"}},"required":["subjectAr","subjectDe","id","title","periodStart","periodEnd","publishedAt","participation","understanding","preparation","strengths","improvements","studentId","studentName"],"additionalProperties":false}},"teaching":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"notes":{"type":"string"},"recordedAt":{"type":"string"},"teacher":{"type":["string","null"]}},"required":["subjectAr","subjectDe","id","date","notes","recordedAt","teacher"],"additionalProperties":false}}},"required":["classroom","students","lastAttendance","attendance","exams","homework","activities","evaluations","teaching"],"additionalProperties":false}
-    AdminMonitorStudentWire: {"type":"object","properties":{"student":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string"},"number":{"type":"string"},"classId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"yearId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}},"required":["studentId","name","number","classId","classCode","classNameAr","classNameDe","yearId"],"additionalProperties":false},"attendance":{"type":"array","items":{"type":"object","properties":{"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"status":{"anyOf":[{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},{"type":"null"}]}},"required":["date","status"],"additionalProperties":false}},"exams":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"score":{"type":"number"},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]},"publishedAt":{"type":"string"}},"required":["subjectAr","subjectDe","id","title","date","score","maxScore","feedback","publishedAt"],"additionalProperties":false}},"homework":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"issuedOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"dueOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"score":{"type":["number","null"]},"feedback":{"type":["string","null"]}},"required":["subjectAr","subjectDe","id","title","issuedOn","dueOn","score","feedback"],"additionalProperties":false}},"activities":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"maxScore":{"type":"number"},"score":{"type":["number","null"]}},"required":["subjectAr","subjectDe","id","title","date","maxScore","score"],"additionalProperties":false}},"evaluations":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"periodStart":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"periodEnd":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"publishedAt":{"type":"string"},"participation":{"type":"integer","minimum":1,"maximum":5},"understanding":{"type":"integer","minimum":1,"maximum":5},"preparation":{"type":"integer","minimum":1,"maximum":5},"strengths":{"type":"string"},"improvements":{"type":"string"}},"required":["subjectAr","subjectDe","id","title","periodStart","periodEnd","publishedAt","participation","understanding","preparation","strengths","improvements"],"additionalProperties":false}}},"required":["student","attendance","exams","homework","activities","evaluations"],"additionalProperties":false}
+    AdminMonitorDashboardWire: {"type":"object","properties":{"classroom":{"type":"object","properties":{"classId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"yearId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"},"teacherName":{"type":["string","null"]}},"required":["classId","yearId","code","nameAr","nameDe","teacherName"],"additionalProperties":false},"students":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string"},"number":{"type":"string"}},"required":["studentId","name","number"],"additionalProperties":false}},"lastAttendance":{"anyOf":[{"type":"object","properties":{"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"present":{"type":"integer","minimum":0,"maximum":9007199254740991},"late":{"type":"integer","minimum":0,"maximum":9007199254740991},"absentUnexcused":{"type":"integer","minimum":0,"maximum":9007199254740991},"absentExcused":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["date","present","late","absentUnexcused","absentExcused"],"additionalProperties":false},{"type":"null"}]},"attendance":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"status":{"anyOf":[{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},{"type":"null"}]}},"required":["studentId","date","status"],"additionalProperties":false}},"exams":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"time":{"type":["string","null"]},"kind":{"type":"string","enum":["oral","written"]},"maxScore":{"type":"number"},"publishedCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"publishedResults":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"score":{"type":["number","null"]},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]}},"required":["studentId","studentName","score","maxScore","feedback"],"additionalProperties":false}}},"required":["subjectAr","subjectDe","id","title","date","time","kind","maxScore","publishedCount","publishedResults"],"additionalProperties":false}},"homework":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"instructions":{"type":"string"},"issuedOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"dueOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"publishedCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"publishedResults":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"score":{"type":["number","null"]},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]}},"required":["studentId","studentName","score","maxScore","feedback"],"additionalProperties":false}}},"required":["subjectAr","subjectDe","id","title","instructions","issuedOn","dueOn","publishedCount","publishedResults"],"additionalProperties":false}},"activities":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"maxScore":{"type":"number"},"publishedCount":{"type":"integer","minimum":0,"maximum":9007199254740991},"publishedResults":{"type":"array","items":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"},"score":{"type":["number","null"]},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]}},"required":["studentId","studentName","score","maxScore","feedback"],"additionalProperties":false}}},"required":["subjectAr","subjectDe","id","title","date","maxScore","publishedCount","publishedResults"],"additionalProperties":false}},"evaluations":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"periodStart":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"periodEnd":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"publishedAt":{"type":"string"},"participation":{"type":["integer","null"],"minimum":1,"maximum":5},"understanding":{"type":["integer","null"],"minimum":1,"maximum":5},"preparation":{"type":["integer","null"],"minimum":1,"maximum":5},"strengths":{"type":"string"},"improvements":{"type":"string"},"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"studentName":{"type":"string"}},"required":["subjectAr","subjectDe","id","title","periodStart","periodEnd","publishedAt","participation","understanding","preparation","strengths","improvements","studentId","studentName"],"additionalProperties":false}},"teaching":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"notes":{"type":"string"},"recordedAt":{"type":"string"},"teacher":{"type":["string","null"]}},"required":["subjectAr","subjectDe","id","date","notes","recordedAt","teacher"],"additionalProperties":false}}},"required":["classroom","students","lastAttendance","attendance","exams","homework","activities","evaluations","teaching"],"additionalProperties":false}
+    AdminMonitorStudentWire: {"type":"object","properties":{"student":{"type":"object","properties":{"studentId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string"},"number":{"type":"string"},"classId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"yearId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}},"required":["studentId","name","number","classId","classCode","classNameAr","classNameDe","yearId"],"additionalProperties":false},"attendance":{"type":"array","items":{"type":"object","properties":{"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"status":{"anyOf":[{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},{"type":"null"}]}},"required":["date","status"],"additionalProperties":false}},"exams":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"score":{"type":"number"},"maxScore":{"type":"number"},"feedback":{"type":["string","null"]},"publishedAt":{"type":"string"}},"required":["subjectAr","subjectDe","id","title","date","score","maxScore","feedback","publishedAt"],"additionalProperties":false}},"homework":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"issuedOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"dueOn":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"score":{"type":["number","null"]},"feedback":{"type":["string","null"]}},"required":["subjectAr","subjectDe","id","title","issuedOn","dueOn","score","feedback"],"additionalProperties":false}},"activities":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"date":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"maxScore":{"type":"number"},"score":{"type":["number","null"]}},"required":["subjectAr","subjectDe","id","title","date","maxScore","score"],"additionalProperties":false}},"evaluations":{"type":"array","items":{"type":"object","properties":{"subjectAr":{"type":"string"},"subjectDe":{"type":"string"},"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"title":{"type":"string"},"periodStart":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"periodEnd":{"type":"string","format":"date","pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"},"publishedAt":{"type":"string"},"participation":{"type":["integer","null"],"minimum":1,"maximum":5},"understanding":{"type":["integer","null"],"minimum":1,"maximum":5},"preparation":{"type":["integer","null"],"minimum":1,"maximum":5},"strengths":{"type":"string"},"improvements":{"type":"string"}},"required":["subjectAr","subjectDe","id","title","periodStart","periodEnd","publishedAt","participation","understanding","preparation","strengths","improvements"],"additionalProperties":false}}},"required":["student","attendance","exams","homework","activities","evaluations"],"additionalProperties":false}
     FinanceOverviewWire: {"type":"object","properties":{"month":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"schoolMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},"active":{"type":"integer","minimum":0,"maximum":9007199254740991},"paused":{"type":"integer","minimum":0,"maximum":9007199254740991},"months":{"type":"array","items":{"type":"object","properties":{"month":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"cash":{"type":"integer","minimum":0,"maximum":9007199254740991},"bank":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["month","cash","bank"],"additionalProperties":false}}},"required":["month","schoolMonth","currency","active","paused","months"],"additionalProperties":false}
     FinanceLedgerEntry: {type: object, required: [id, date, kind, channel, currency, signedMinor, description, actorId, recordedAt, receiptId], properties: {id: {type: string, format: uuid}, date: {type: string, format: date}, kind: {type: string, enum: [fee, void, refund, income, donation, expense, bank_deposit]}, channel: {type: string, enum: [cash, bank, transfer]}, currency: {type: string}, signedMinor: {type: integer}, description: {type: string}, actorId: {type: string, format: uuid}, recordedAt: {type: string, format: date-time}, receiptId: {type: [string, 'null'], format: uuid}, reversalOf: {type: [string, 'null'], format: uuid}, canReverse: {type: boolean}}}
     AccountProfile:
@@ -6158,7 +6646,7 @@ components:
     AndroidClientVersions: {"type":"object","required":["minimumVersionCode","suggestedVersionCode","suggestedVersionName","downloadUrl","sha256"],"properties":{"minimumVersionCode":{"type":"integer","minimum":1,"maximum":2100000000},"suggestedVersionCode":{"type":"integer","minimum":1,"maximum":2100000000},"suggestedVersionName":{"type":"string","minLength":1,"maxLength":40},"downloadUrl":{"type":"string","format":"uri"},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}}}
     SchoolResourceKind: {"type":"string","enum":["notice","thread","broadcast","child","attendance","exam","evaluation","activity","homework","invoice","receipt","fee_stop","news","event","calendar_day","timetable"]}
     SchoolResourceLink: {"type":"object","required":["kind","id"],"properties":{"kind":{"$ref":"#/components/schemas/SchoolResourceKind"},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}}}
-    StopOptions: {"type":"object","properties":{"schoolMonth":{"$ref":"#/components/schemas/BillingMonth"},"mayDecide":{"type":"boolean"}},"required":["schoolMonth","mayDecide"]}
+    StopOptions: {"type":"object","properties":{"schoolMonth":{"$ref":"#/components/schemas/BillingMonth"},"mayDecide":{"type":"boolean"},"upcomingPauseCount":{"type":"integer","minimum":0}},"required":["schoolMonth","mayDecide"]}
     StopSubmit: {"type":"object","properties":{"studentId":{"type":"string","format":"uuid"},"lastAttendanceMonth":{"$ref":"#/components/schemas/BillingMonth"},"duration":{"type":"string","enum":["one_month","indefinite"]},"reason":{"type":"string","minLength":3,"maxLength":800}},"required":["studentId","lastAttendanceMonth","duration","reason"]}
     StopWithdraw: {"type":"object","properties":{"action":{"const":"withdraw"},"revision":{"type":"integer","minimum":1}},"required":["action","revision"]}
     StopDecision: {"type":"object","properties":{"decision":{"type":"string","enum":["approve","reject"]},"note":{"type":"string","minLength":1,"maxLength":800},"revision":{"type":"integer","minimum":1}},"required":["decision","revision"]}
@@ -6218,7 +6706,7 @@ components:
     SchoolNewsEntry: {"type":"object","properties":{"kind":{"const":"news"},"id":{"type":"string","format":"uuid"},"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}},"required":[]},"classAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"classDe":{"anyOf":[{"type":"string"},{"type":"null"}]},"state":{"type":"string","enum":["draft","published","withdrawn"]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"},"document":{"anyOf":[{"$ref":"#/components/schemas/PrivateDocumentMetadata"},{"type":"null"}]}},"required":["kind","id","audience","sourceLocale","copy","classAr","classDe","state","publishedAt","updatedAt","revision","canEdit"]}
     SchoolEventEntry: {"type":"object","properties":{"kind":{"const":"event"},"id":{"type":"string","format":"uuid"},"audience":{"$ref":"#/components/schemas/PublishingAudience"},"sourceLocale":{"type":"string","enum":["ar","de"]},"copy":{"type":"object","properties":{"ar":{"$ref":"#/components/schemas/BroadcastText"},"de":{"$ref":"#/components/schemas/BroadcastText"}},"required":[]},"classAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"classDe":{"anyOf":[{"type":"string"},{"type":"null"}]},"state":{"type":"string","enum":["draft","published","withdrawn"]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"},"timing":{"$ref":"#/components/schemas/SchoolEventTiming"},"timezone":{"type":"string"},"document":{"anyOf":[{"$ref":"#/components/schemas/PrivateDocumentMetadata"},{"type":"null"}]}},"required":["kind","id","audience","sourceLocale","copy","classAr","classDe","state","publishedAt","updatedAt","revision","canEdit","timing","timezone"]}
     SchoolPublishingOptions: {"type":"object","properties":{"schoolDate":{"type":"string","format":"date"},"timezone":{"type":"string"},"schoolWide":{"type":"boolean"},"classes":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"},"canWrite":{"type":"boolean"}},"required":["id","code","nameAr","nameDe","canWrite"]}},"notificationPreview":{"type":"object","properties":{"asOf":{"type":"string","format":"date-time"},"counts":{"type":"array","items":{"type":"object","properties":{"classId":{"type":["string","null"],"format":"uuid"},"eligibleCount":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["classId","eligibleCount"],"additionalProperties":false}}},"required":["asOf","counts"],"additionalProperties":false}},"required":["schoolDate","timezone","schoolWide","classes"]}
-    NoticeTarget: {"oneOf":[{"type":"object","properties":{"kind":{"type":"string","enum":["thread","broadcast","child","application","invoice","receipt","fee_stop","news","event"]},"id":{"type":"string","format":"uuid"}},"required":["kind","id"]},{"type":"object","properties":{"kind":{"type":"string","enum":["exam","evaluation","activity","homework"]},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"}},"required":["kind","id","childId"]},{"type":"object","properties":{"kind":{"const":"attendance"},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","childId","date"]},{"type":"object","properties":{"kind":{"const":"calendar_day"},"id":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","date"]},{"type":"object","properties":{"kind":{"const":"timetable"},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","date"]}]}
+    NoticeTarget: {"oneOf":[{"type":"object","properties":{"kind":{"const":"message_report"},"id":{"type":"string","format":"uuid"}},"required":["kind","id"],"additionalProperties":false},{"type":"object","properties":{"kind":{"type":"string","enum":["thread","broadcast","child","application","invoice","receipt","fee_stop","news","event"]},"id":{"type":"string","format":"uuid"}},"required":["kind","id"]},{"type":"object","properties":{"kind":{"type":"string","enum":["exam","evaluation","activity","homework"]},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"}},"required":["kind","id","childId"]},{"type":"object","properties":{"kind":{"const":"attendance"},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","childId","date"]},{"type":"object","properties":{"kind":{"const":"calendar_day"},"id":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","date"]},{"type":"object","properties":{"kind":{"const":"timetable"},"id":{"type":"string","format":"uuid"},"childId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}},"required":["kind","id","date"]}]}
     NoticeContext: {"type":"object","properties":{"title":{"type":"string"},"child":{"type":"string"},"subject":{"type":"string"},"date":{"type":"string","format":"date"}}}
     NoticeDestination: {"oneOf":[{"type":"object","properties":{"state":{"const":"open"},"targets":{"type":"array","items":{"$ref":"#/components/schemas/NoticeTarget"},"minItems":1,"maxItems":50},"contexts":{"type":"array","maxItems":50,"items":{"$ref":"#/components/schemas/NoticeContext"}}},"required":["state","targets"]},{"type":"object","properties":{"state":{"const":"unavailable"}},"required":["state"]}]}
     NotificationRecord: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"template":{"type":"string"},"title":{"type":"string"},"createdAt":{"type":"string","format":"date-time"},"readAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"superseded":{"type":"boolean"},"contexts":{"type":"array","maxItems":3,"items":{"$ref":"#/components/schemas/NoticeContext"}}},"required":["id","template","title","createdAt","readAt","superseded"]}
@@ -6254,6 +6742,11 @@ components:
     ReportSubjectGroup: {"type":"object","required":["subjectId","teachingCount","homework","activities","exams","evaluations"],"properties":{"subjectId":{"type":"string","format":"uuid"},"teachingCount":{"type":"integer","minimum":0},"homework":{"type":"object","required":["assigned","scored","mean"],"properties":{"assigned":{"type":"integer","minimum":0},"scored":{"type":"integer","minimum":0},"mean":{"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}}},"activities":{"type":"object","required":["count","earned","possible"],"properties":{"count":{"type":"integer","minimum":0},"earned":{"type":"number","minimum":0},"possible":{"type":"number","minimum":0}}},"exams":{"type":"object","required":["count","earned","possible"],"properties":{"count":{"type":"integer","minimum":0},"earned":{"type":"number","minimum":0},"possible":{"type":"number","minimum":0}}},"evaluations":{"type":"object","required":["participation","understanding","preparation"],"properties":{"participation":{"type":"object","required":["count","average"],"properties":{"count":{"type":"integer","minimum":0},"average":{"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}}},"understanding":{"type":"object","required":["count","average"],"properties":{"count":{"type":"integer","minimum":0},"average":{"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}}},"preparation":{"type":"object","required":["count","average"],"properties":{"count":{"type":"integer","minimum":0},"average":{"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}}}}}}}
     AcademicReport: {"type":"object","required":["from","to","subjectId","student","enrollments","subjects","sources","groups","attendance"],"properties":{"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},"subjectId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"student":{"$ref":"#/components/schemas/ReportPupil"},"enrollments":{"type":"array","items":{"$ref":"#/components/schemas/ReportEnrollment"}},"subjects":{"type":"array","items":{"$ref":"#/components/schemas/ReportSubject"}},"sources":{"type":"array","items":{"$ref":"#/components/schemas/ReportSource"}},"groups":{"type":"array","items":{"$ref":"#/components/schemas/ReportSubjectGroup"}},"attendance":{"type":"object","required":["days","present","late","absent_unexcused","absent_excused","cancelled"],"properties":{"days":{"type":"integer","minimum":0},"present":{"type":"integer","minimum":0},"late":{"type":"integer","minimum":0},"absent_unexcused":{"type":"integer","minimum":0},"absent_excused":{"type":"integer","minimum":0},"cancelled":{"type":"integer","minimum":0}}}}}
     SchoolExam: {"type":"object","required":["date","time","kind","title","maxScore","id","offeringId","classId","classCode","classNameAr","classNameDe","yearId","yearStart","yearEnd","subjectId","subjectNameAr","subjectNameDe","revision","announcementId","announcementRevision","announcedDate","announcedTime","announcedAt","announcementPending","resultId","resultRevision","resultDate","resultScore","resultMaxScore","resultFeedback","resultPublishedAt","canEdit","canAnnounce","canReview","canMark","canPublish"],"properties":{"roomId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"room":{"anyOf":[{"type":"object","required":["id","code","nameAr","nameDe"],"properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}}},{"type":"null"}]},"announcedRoom":{"anyOf":[{"type":"object","required":["id","code","nameAr","nameDe"],"properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}}},{"type":"null"}]},"scheduleGroup":{"type":"string","enum":["upcoming","results","pending"]},"date":{"type":"string","format":"date"},"time":{"anyOf":[{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},{"type":"null"}]},"kind":{"type":"string","enum":["oral","written"]},"title":{"type":"string","minLength":1,"maxLength":200},"maxScore":{"type":"number","minimum":0.0001,"maximum":1000000,"multipleOf":0.0001},"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"yearId":{"type":"string","format":"uuid"},"yearStart":{"type":"string","format":"date"},"yearEnd":{"type":"string","format":"date"},"subjectId":{"type":"string","format":"uuid"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"revision":{"type":"integer","minimum":1},"announcementId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"announcementRevision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"announcedDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"announcedTime":{"anyOf":[{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},{"type":"null"}]},"announcedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"announcementPending":{"type":"boolean"},"resultId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"resultRevision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"resultDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"resultScore":{"anyOf":[{"type":"number","minimum":0,"maximum":1000000,"multipleOf":0.0001},{"type":"null"}]},"resultMaxScore":{"anyOf":[{"type":"number","minimum":0.0001,"maximum":1000000,"multipleOf":0.0001},{"type":"null"}]},"resultFeedback":{"anyOf":[{"type":"string","minLength":1,"maxLength":3000},{"type":"null"}]},"resultPublishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"canEdit":{"type":"boolean"},"canAnnounce":{"type":"boolean"},"canReview":{"type":"boolean"},"canMark":{"type":"boolean"},"canPublish":{"type":"boolean"}}}
+    ExamCreatePublished: {"type":"object","required":["date","time","kind","title","maxScore","offeringId"],"properties":{"date":{"type":"string","format":"date"},"time":{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},"kind":{"type":"string","enum":["oral","written"]},"title":{"type":"string","minLength":1,"maxLength":200},"maxScore":{"type":"number","minimum":0.0001,"maximum":1000000,"multipleOf":0.0001},"roomId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"slotId":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"}},"allOf":[{"if":{"required":["slotId"]},"then":{"required":["roomId"],"properties":{"roomId":{"type":"string","format":"uuid"}}}}]}
+    ExamChangePublished: {"type":"object","required":["date","time","kind","title","maxScore","revision"],"properties":{"date":{"type":"string","format":"date"},"time":{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},"kind":{"type":"string","enum":["oral","written"]},"title":{"type":"string","minLength":1,"maxLength":200},"maxScore":{"type":"number","minimum":0.0001,"maximum":1000000,"multipleOf":0.0001},"roomId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"slotId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1}},"allOf":[{"if":{"required":["slotId"]},"then":{"required":["roomId"],"properties":{"roomId":{"type":"string","format":"uuid"}}}}]}
+    ExamSavePublishedReceipt: {"type":"object","required":["id","announcementId","revision","date","time","change","announcedAt"],"properties":{"id":{"type":"string","format":"uuid"},"announcementId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":2},"date":{"type":"string","format":"date"},"time":{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},"change":{"type":"string","enum":["initial","reschedule"]},"announcedAt":{"type":"string","format":"date-time"}}}
+    ExamCreatePublishedReceipt: {"type":"object","required":["id","announcementId","revision","date","time","change","announcedAt"],"properties":{"id":{"type":"string","format":"uuid"},"announcementId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":2},"date":{"type":"string","format":"date"},"time":{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},"change":{"const":"initial"},"announcedAt":{"type":"string","format":"date-time"}}}
+    ExamScheduleOptions: {"type":"object","required":["schoolDate","dates","occurrences"],"properties":{"schoolDate":{"type":"string","format":"date"},"dates":{"type":"array","items":{"type":"string","format":"date"},"maxItems":368},"occurrences":{"type":"array","items":{"type":"object","required":["slotId","date","time","room"],"properties":{"slotId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"},"time":{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},"room":{"type":"object","required":["id","code","nameAr","nameDe"],"properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}}}}}}}}
     ExamAnnouncementReceipt: {"type":"object","required":["announcementId","revision","date","time","change","announcedAt"],"properties":{"announcementId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"date":{"type":"string","format":"date"},"time":{"anyOf":[{"type":"string","pattern":"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},{"type":"null"}]},"change":{"type":"string","enum":["initial","reschedule"]},"announcedAt":{"type":"string","format":"date-time"}}}
     ExamRosterRow: {"type":"object","required":["studentId","studentName","studentNumber","enrollmentId","resultId","revision","score","feedback","publishedId","publishedRevision","publishedScore","publishedMaxScore","canMark","canCorrect","eligible","readyToPublish"],"properties":{"studentId":{"type":"string","format":"uuid"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"enrollmentId":{"type":"string","format":"uuid"},"resultId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"revision":{"type":"integer","minimum":1},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":1000000,"multipleOf":0.0001},{"type":"null"}]},"feedback":{"anyOf":[{"type":"string","minLength":1,"maxLength":3000},{"type":"null"}]},"publishedId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"publishedRevision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"publishedScore":{"anyOf":[{"type":"number","minimum":0,"maximum":1000000,"multipleOf":0.0001},{"type":"null"}]},"publishedMaxScore":{"anyOf":[{"type":"number","minimum":0.0001,"maximum":1000000,"multipleOf":0.0001},{"type":"null"}]},"canMark":{"type":"boolean"},"canCorrect":{"type":"boolean"},"eligible":{"type":"boolean"},"readyToPublish":{"type":"boolean"}}}
     ExamMarkReceipt: {"type":"object","required":["resultId","revision"],"properties":{"resultId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1}}}
@@ -6261,15 +6754,18 @@ components:
     ExamResultCorrectionReceipt: {"type":"object","required":["studentId","revision","resultId","publicationId","batchId"],"properties":{"studentId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"resultId":{"type":"string","format":"uuid"},"publicationId":{"type":"string","format":"uuid"},"batchId":{"type":"string","format":"uuid"}}}
     ExamResultHistory: {"type":"object","required":["publicationId","revision","score","maxScore","feedback","date","occurredAt","actorName","reason"],"properties":{"publicationId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"score":{"type":"number","minimum":0,"maximum":1000000,"multipleOf":0.0001},"maxScore":{"type":"number","minimum":0.0001,"maximum":1000000,"multipleOf":0.0001},"feedback":{"anyOf":[{"type":"string","minLength":1,"maxLength":3000},{"type":"null"}]},"date":{"type":"string","format":"date"},"occurredAt":{"type":"string","format":"date-time"},"actorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"reason":{"anyOf":[{"type":"string"},{"type":"null"}]}}}
     StudentEvaluation: {"type":"object","required":["title","participation","understanding","preparation","strengths","improvements","periodStart","periodEnd","id","studentId","studentName","studentNumber","offeringId","classId","classCode","classNameAr","classNameDe","yearId","yearStart","yearEnd","subjectId","subjectNameAr","subjectNameDe","revision","publishedId","publishedRevision","publishedAt","canEdit","canPublish","hasCorrections"],"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"participation":{"anyOf":[{"type":"integer","minimum":1,"maximum":5},{"type":"null"}]},"understanding":{"anyOf":[{"type":"integer","minimum":1,"maximum":5},{"type":"null"}]},"preparation":{"anyOf":[{"type":"integer","minimum":1,"maximum":5},{"type":"null"}]},"strengths":{"type":"string","maxLength":6000},"improvements":{"type":"string","maxLength":6000},"periodStart":{"type":"string","format":"date"},"periodEnd":{"type":"string","format":"date"},"id":{"type":"string","format":"uuid"},"studentId":{"type":"string","format":"uuid"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"offeringId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"yearId":{"type":"string","format":"uuid"},"yearStart":{"type":"string","format":"date"},"yearEnd":{"type":"string","format":"date"},"subjectId":{"type":"string","format":"uuid"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"revision":{"type":"integer","minimum":1},"publishedId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"publishedRevision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"canEdit":{"type":"boolean"},"canPublish":{"type":"boolean"},"hasCorrections":{"type":"boolean"}}}
-    EvaluationPublication: {"type":"object","required":["title","participation","understanding","preparation","strengths","improvements","id","revision","publishedAt","actorName","reason"],"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"participation":{"type":"integer","minimum":1,"maximum":5},"understanding":{"type":"integer","minimum":1,"maximum":5},"preparation":{"type":"integer","minimum":1,"maximum":5},"strengths":{"type":"string","maxLength":6000},"improvements":{"type":"string","maxLength":6000},"id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"publishedAt":{"type":"string","format":"date-time"},"actorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"reason":{"anyOf":[{"type":"string"},{"type":"null"}]}}}
+    EvaluationPublication: {"type":"object","required":["title","participation","understanding","preparation","strengths","improvements","id","revision","publishedAt","actorName","reason"],"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"participation":{"type":["integer","null"],"minimum":1,"maximum":5},"understanding":{"type":["integer","null"],"minimum":1,"maximum":5},"preparation":{"type":["integer","null"],"minimum":1,"maximum":5},"strengths":{"type":"string","maxLength":6000},"improvements":{"type":"string","maxLength":6000},"id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"publishedAt":{"type":"string","format":"date-time"},"actorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"reason":{"anyOf":[{"type":"string"},{"type":"null"}]}}}
+    EvaluationPeriodPupil: {"type":"object","required":["studentId","enrollmentId","studentName","studentNumber","officialNumber","evaluationId","revision","publishedId","canPublish","canCorrect"],"properties":{"studentId":{"type":"string","format":"uuid"},"enrollmentId":{"type":"string","format":"uuid"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"officialNumber":{"type":["string","null"],"maxLength":80},"evaluationId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"revision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"publishedId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"canPublish":{"type":"boolean"},"canCorrect":{"type":"boolean"}}}
+    EvaluationPeriodPublish: {"type":"object","required":["offeringId","studentId","enrollmentId","periodStart","periodEnd","evaluationId","revision","participation","understanding","preparation","strengths","improvements"],"properties":{"offeringId":{"type":"string","format":"uuid"},"studentId":{"type":"string","format":"uuid"},"enrollmentId":{"type":"string","format":"uuid"},"periodStart":{"type":"string","format":"date"},"periodEnd":{"type":"string","format":"date"},"evaluationId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"revision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"participation":{"type":["integer","null"],"minimum":1,"maximum":5},"understanding":{"type":["integer","null"],"minimum":1,"maximum":5},"preparation":{"type":["integer","null"],"minimum":1,"maximum":5},"strengths":{"type":"string","maxLength":6000},"improvements":{"type":"string","maxLength":6000}}}
+    EvaluationPeriodReceipt: {"type":"object","required":["evaluationId","publicationId","revision","publishedAt"],"properties":{"evaluationId":{"type":"string","format":"uuid"},"publicationId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"publishedAt":{"type":"string","format":"date-time"}}}
     EvaluationPublicationReceipt: {"type":"object","required":["publicationId","revision","publishedAt"],"properties":{"publicationId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"publishedAt":{"type":"string","format":"date-time"}}}
     AssessmentPupil: {"type":"object","required":["studentId","enrollmentId","studentName","studentNumber"],"properties":{"studentId":{"type":"string","format":"uuid"},"enrollmentId":{"type":"string","format":"uuid"},"studentName":{"type":"string"},"studentNumber":{"type":"string"}}}
-    HomeworkGradingItem: {"type":"object","required":["homeworkId","offeringId","classId","classCode","subjectNameAr","subjectNameDe","title","issuedOn","dueOn","graded","total","canEdit"],"properties":{"homeworkId":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"title":{"type":"string"},"issuedOn":{"type":"string","format":"date"},"dueOn":{"type":"string","format":"date"},"graded":{"type":"integer","minimum":0},"total":{"type":"integer","minimum":0},"canEdit":{"type":"boolean"},"submissionCounts":{"anyOf":[{"type":"object","required":["toGrade","notReceived","unknown","graded"],"properties":{"toGrade":{"type":"integer","minimum":0},"notReceived":{"type":"integer","minimum":0},"unknown":{"type":"integer","minimum":0},"graded":{"type":"integer","minimum":0}}},{"type":"null"}]}}}
+    HomeworkGradingItem: {"type":"object","required":["homeworkId","offeringId","classId","classCode","subjectNameAr","subjectNameDe","title","issuedOn","dueOn","graded","total","canEdit"],"properties":{"homeworkId":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"title":{"type":"string"},"issuedOn":{"type":"string","format":"date"},"dueOn":{"type":"string","format":"date"},"graded":{"type":"integer","minimum":0},"total":{"type":"integer","minimum":0},"canEdit":{"type":"boolean"},"submissionCounts":{"anyOf":[{"type":"object","required":["toGrade","notReceived","unknown","graded"],"properties":{"toGrade":{"type":"integer","minimum":0},"notReceived":{"type":"integer","minimum":0},"unknown":{"type":"integer","minimum":0},"graded":{"type":"integer","minimum":0}}},{"type":"null"}]},"workspaceCounts":{"anyOf":[{"type":"object","required":["submitted","graded","toGrade"],"properties":{"submitted":{"type":"integer","minimum":0},"graded":{"type":"integer","minimum":0},"toGrade":{"type":"integer","minimum":0}}},{"type":"null"}]}}}
     HomeworkGradeRow: {"type":"object","required":["rosterId","studentId","studentName","studentNumber","joinedOn","addedLater","score","feedback","revision","visible","canEdit","corrected"],"properties":{"rosterId":{"type":"string","format":"uuid"},"studentId":{"type":"string","format":"uuid"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"joinedOn":{"type":"string","format":"date"},"addedLater":{"type":"boolean"},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"feedback":{"anyOf":[{"type":"string","minLength":1,"maxLength":3000},{"type":"null"}]},"revision":{"type":"integer","minimum":1},"visible":{"type":"boolean"},"canEdit":{"type":"boolean"},"corrected":{"type":"boolean"},"submission":{"anyOf":[{"type":"object","required":["state","revision"],"properties":{"state":{"enum":["unknown","received","not_received"]},"revision":{"type":"integer","minimum":0}}},{"type":"null"}]}}}
     HomeworkGradeReceipt: {"type":"object","required":["studentId","rosterId","revision","changed","correction"],"properties":{"studentId":{"type":"string","format":"uuid"},"rosterId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"changed":{"type":"boolean"},"correction":{"type":"boolean"}}}
     HomeworkGradeBulkReceipt: {"type":"object","required":["rows","changedCount","graded","total"],"properties":{"rows":{"type":"array","items":{"$ref":"#/components/schemas/HomeworkGradeReceipt"}},"changedCount":{"type":"integer","minimum":0},"graded":{"type":"integer","minimum":0},"total":{"type":"integer","minimum":0}}}
     HomeworkGradeCorrection: {"type":"object","required":["revision","previousScore","score","previousFeedback","feedback","actorName","occurredAt","reason"],"properties":{"revision":{"type":"integer","minimum":1},"previousScore":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"previousFeedback":{"anyOf":[{"type":"string","minLength":1,"maxLength":3000},{"type":"null"}]},"feedback":{"anyOf":[{"type":"string","minLength":1,"maxLength":3000},{"type":"null"}]},"actorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"occurredAt":{"type":"string","format":"date-time"},"reason":{"type":"string","minLength":1,"maxLength":500}}}
-    Homework: {"type":"object","required":["title","instructions","lessonId","issuedOn","dueOn","id","offeringId","classId","classCode","classNameAr","classNameDe","yearId","yearStart","yearEnd","subjectId","subjectNameAr","subjectNameDe","revision","rosterCount","canEdit","canGrade","joinedOn","addedLater","score","feedback"],"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"instructions":{"type":"string","minLength":1,"maxLength":12000},"lessonId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"issuedOn":{"type":"string","format":"date"},"dueOn":{"type":"string","format":"date"},"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"yearId":{"type":"string","format":"uuid"},"yearStart":{"type":"string","format":"date"},"yearEnd":{"type":"string","format":"date"},"subjectId":{"type":"string","format":"uuid"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"revision":{"type":"integer","minimum":1},"rosterCount":{"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},"canEdit":{"type":"boolean"},"canGrade":{"type":"boolean"},"joinedOn":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"addedLater":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"feedback":{"anyOf":[{"type":"string"},{"type":"null"}]},"submission":{"anyOf":[{"type":"object","required":["state","revision"],"properties":{"state":{"enum":["unknown","received","not_received"]},"revision":{"type":"integer","minimum":0}}},{"type":"null"}]}}}
+    Homework: {"type":"object","required":["title","instructions","lessonId","issuedOn","dueOn","id","offeringId","classId","classCode","classNameAr","classNameDe","yearId","yearStart","yearEnd","subjectId","subjectNameAr","subjectNameDe","revision","rosterCount","canEdit","canGrade","joinedOn","addedLater","score","feedback"],"properties":{"title":{"type":"string","minLength":1,"maxLength":200},"instructions":{"type":"string","minLength":1,"maxLength":12000},"lessonId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"issuedOn":{"type":"string","format":"date"},"dueOn":{"type":"string","format":"date"},"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"yearId":{"type":"string","format":"uuid"},"yearStart":{"type":"string","format":"date"},"yearEnd":{"type":"string","format":"date"},"subjectId":{"type":"string","format":"uuid"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"revision":{"type":"integer","minimum":1},"rosterCount":{"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},"canEdit":{"type":"boolean"},"canGrade":{"type":"boolean"},"joinedOn":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"addedLater":{"anyOf":[{"type":"boolean"},{"type":"null"}]},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":20,"multipleOf":0.5},{"type":"null"}]},"feedback":{"anyOf":[{"type":"string"},{"type":"null"}]},"submission":{"anyOf":[{"type":"object","required":["state","revision"],"properties":{"state":{"enum":["unknown","received","not_received"]},"revision":{"type":"integer","minimum":0}}},{"type":"null"}]},"workspaceCounts":{"anyOf":[{"type":"object","required":["submitted","graded","toGrade"],"properties":{"submitted":{"type":"integer","minimum":0},"graded":{"type":"integer","minimum":0},"toGrade":{"type":"integer","minimum":0}}},{"type":"null"}]}}}
     TeachingEntry: {"type":"object","required":["id","offeringId","assignmentId","lessonId","lessonVersionId","actualDate","deliveredNotes","recordedAt","recordedByName","revision","canEdit","plannedDate","planTitleAr","planTitleDe"],"properties":{"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"assignmentId":{"type":"string","format":"uuid"},"lessonId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"lessonVersionId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"actualDate":{"type":"string","format":"date"},"deliveredNotes":{"type":"string","minLength":1,"maxLength":12000},"recordedAt":{"type":"string","format":"date-time"},"recordedByName":{"anyOf":[{"type":"string"},{"type":"null"}]},"revision":{"type":"integer","minimum":1},"canEdit":{"type":"boolean"},"plannedDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"planTitleAr":{"anyOf":[{"type":"string"},{"type":"null"}]},"planTitleDe":{"anyOf":[{"type":"string"},{"type":"null"}]}}}
     TeachingAssignmentChoice: {"type":"object","required":["id","teacherName"],"properties":{"id":{"type":"string","format":"uuid"},"teacherName":{"type":"string"}}}
     Activity: {"type":"object","required":["id","offeringId","date","title","maxScore","score","markId","markRevision","classId","classCode","subjectNameAr","subjectNameDe","canEdit"],"properties":{"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"},"title":{"type":"string"},"maxScore":{"type":"number","minimum":0.0001,"maximum":1000000,"multipleOf":0.0001},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":1000000,"multipleOf":0.0001},{"type":"null"}]},"markId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"markRevision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"canEdit":{"type":"boolean"}}}
@@ -6278,11 +6774,22 @@ components:
     ActivityMarkHistory: {"type":"object","required":["revision","previousScore","score","actorName","occurredAt","reason"],"properties":{"revision":{"type":"integer","minimum":1},"previousScore":{"anyOf":[{"type":"number","minimum":0,"maximum":1000000,"multipleOf":0.0001},{"type":"null"}]},"score":{"anyOf":[{"type":"number","minimum":0,"maximum":1000000,"multipleOf":0.0001},{"type":"null"}]},"actorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"occurredAt":{"type":"string","format":"date-time"},"reason":{"type":"string","minLength":1,"maxLength":500}}}
     CurriculumSubject: {"type":"object","required":["id","code","archived","revision","nameAr","nameDe","descriptionAr","descriptionDe"],"properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string","pattern":"^[A-Z][A-Z0-9_]{1,23}$"},"archived":{"type":"boolean"},"revision":{"type":"integer","minimum":1},"nameAr":{"type":"string","minLength":1,"maxLength":160},"nameDe":{"type":"string","minLength":1,"maxLength":160},"descriptionAr":{"type":"string","minLength":0,"maxLength":3000},"descriptionDe":{"type":"string","minLength":0,"maxLength":3000}}}
     CurriculumOffering: {"type":"object","required":["id","subjectId","classId","classCode","classNameAr","classNameDe","yearId","yearStart","yearEnd","canPlan","canPublish","canLog","canGrade"],"properties":{"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"currentEnrollment":{"type":"boolean"},"lastTaught":{"anyOf":[{"type":"object","required":["id","date","titleAr","titleDe","sourceLanguage"],"properties":{"id":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"},"titleAr":{"type":"string"},"titleDe":{"type":"string"},"sourceLanguage":{"type":"string","enum":["ar","de"]},"location":{"anyOf":[{"type":"object","required":["date","room","start","end"],"properties":{"date":{"type":"string","format":"date"},"room":{"type":"object","required":["id","code","nameAr","nameDe"],"properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}}},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440}}},{"type":"null"}]}}},{"type":"null"}]},"nextPlanned":{"anyOf":[{"type":"object","required":["id","date","titleAr","titleDe","sourceLanguage"],"properties":{"id":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"},"titleAr":{"type":"string"},"titleDe":{"type":"string"},"sourceLanguage":{"type":"string","enum":["ar","de"]},"location":{"anyOf":[{"type":"object","required":["date","room","start","end"],"properties":{"date":{"type":"string","format":"date"},"room":{"type":"object","required":["id","code","nameAr","nameDe"],"properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}}},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440}}},{"type":"null"}]}}},{"type":"null"}]},"id":{"type":"string","format":"uuid"},"subjectId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"yearId":{"type":"string","format":"uuid"},"yearStart":{"type":"string","format":"date"},"yearEnd":{"type":"string","format":"date"},"canPlan":{"type":"boolean"},"canPublish":{"type":"boolean"},"canLog":{"type":"boolean"},"canGrade":{"type":"boolean"}}}
-    CurriculumLesson: {"type":"object","required":["unitId","sortOrder","plannedDate","sourceLanguage","titleAr","bodyAr","titleDe","bodyDe","id","offeringId","revision","publishedRevision","publicationId","publishedAt","canEdit","canPublish","latestDeliveryDate"],"properties":{"unitId":{"type":"string","format":"uuid"},"sortOrder":{"type":"integer","minimum":0,"maximum":10000},"plannedDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"sourceLanguage":{"type":"string","enum":["ar","de"]},"titleAr":{"type":"string","minLength":0,"maxLength":200},"bodyAr":{"type":"string","minLength":0,"maxLength":12000},"titleDe":{"type":"string","minLength":0,"maxLength":200},"bodyDe":{"type":"string","minLength":0,"maxLength":12000},"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"publishedRevision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"publicationId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"canEdit":{"type":"boolean"},"canPublish":{"type":"boolean"},"latestDeliveryDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"plannedLocation":{"anyOf":[{"type":"object","required":["date","room","start","end"],"properties":{"date":{"type":"string","format":"date"},"room":{"type":"object","required":["id","code","nameAr","nameDe"],"properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}}},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440}}},{"type":"null"}]},"deliveryLocation":{"anyOf":[{"type":"object","required":["date","room","start","end"],"properties":{"date":{"type":"string","format":"date"},"room":{"type":"object","required":["id","code","nameAr","nameDe"],"properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}}},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440}}},{"type":"null"}]}}}
+    CurriculumLesson: {"type":"object","required":["unitId","sortOrder","plannedDate","sourceLanguage","titleAr","bodyAr","titleDe","bodyDe","id","offeringId","revision","publishedRevision","publicationId","publishedAt","canEdit","canPublish","latestDeliveryDate"],"properties":{"unitId":{"type":"string","format":"uuid"},"sortOrder":{"type":"integer","minimum":0,"maximum":10000},"plannedDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"sourceLanguage":{"type":"string","enum":["ar","de"]},"titleAr":{"type":"string","minLength":0,"maxLength":200},"bodyAr":{"type":"string","minLength":0,"maxLength":12000},"titleDe":{"type":"string","minLength":0,"maxLength":200},"bodyDe":{"type":"string","minLength":0,"maxLength":12000},"id":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"publishedRevision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"publicationId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"canEdit":{"type":"boolean"},"canPublish":{"type":"boolean"},"latestDeliveryDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"guardianHistoryState":{"type":"string","enum":["upcoming","delivered","published"]},"guardianHistoryDate":{"type":"string","format":"date"},"plannedLocation":{"anyOf":[{"type":"object","required":["date","room","start","end"],"properties":{"date":{"type":"string","format":"date"},"room":{"type":"object","required":["id","code","nameAr","nameDe"],"properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}}},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440}}},{"type":"null"}]},"deliveryLocation":{"anyOf":[{"type":"object","required":["date","room","start","end"],"properties":{"date":{"type":"string","format":"date"},"room":{"type":"object","required":["id","code","nameAr","nameDe"],"properties":{"id":{"type":"string","format":"uuid"},"code":{"type":"string"},"nameAr":{"type":"string"},"nameDe":{"type":"string"}}},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440}}},{"type":"null"}]}}}
     CurriculumLessonReceipt: {"type":"object","required":["id","revision"],"properties":{"id":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1}}}
     CurriculumLessonPublication: {"type":"object","required":["publicationId","publishedAt","revision"],"properties":{"publicationId":{"type":"string","format":"uuid"},"publishedAt":{"type":"string","format":"date-time"},"revision":{"type":"integer","minimum":1}}}
     ApprovedAttendanceEntry: {"type":"object","required":["id","studentId","studentName","studentNumber","classId","classCode","classNameAr","classNameDe","schoolDate","status","revision","cancelled"],"properties":{"id":{"type":"string","format":"uuid"},"studentId":{"type":"string","format":"uuid"},"studentName":{"type":"string"},"studentNumber":{"type":"string"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"schoolDate":{"type":"string","format":"date"},"status":{"anyOf":[{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},{"type":"null"}]},"revision":{"type":"integer","minimum":1},"cancelled":{"type":"boolean"}}}
     FamilyAttendanceHistory: {"type":"object","required":["entries","ownPreliminary"],"properties":{"entries":{"type":"array","items":{"$ref":"#/components/schemas/ApprovedAttendanceEntry"}},"ownPreliminary":{"type":"array","items":{"type":"object","required":["id","schoolDate","submittedAt"],"properties":{"id":{"type":"string","format":"uuid"},"schoolDate":{"type":"string","format":"date"},"submittedAt":{"type":"string","format":"date-time"}}}},"summary":{"type":"object","required":["schoolDate","present","late","absent_unexcused","absent_excused"],"properties":{"schoolDate":{"type":"string","format":"date"},"present":{"type":"integer","minimum":0},"late":{"type":"integer","minimum":0},"absent_unexcused":{"type":"integer","minimum":0},"absent_excused":{"type":"integer","minimum":0}}}}}
+    TeacherLessonAttendanceHistory: {"type":"object","required":["active","cutoverDate","legacyAvailable","lessons"],"properties":{"active":{"type":"boolean"},"cutoverDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"legacyAvailable":{"type":"boolean"},"lessons":{"type":"array","items":{"allOf":[{"$ref":"#/components/schemas/LessonAttendanceOccurrence"},{"type":"object","properties":{"sheetId":{"type":"string","format":"uuid"},"state":{"const":"approved"},"teaching":{"const":true},"canMark":{"const":false},"canApprove":{"const":false},"counts":{"type":"object","required":["unmarked","present","late","absent_unexcused","absent_excused"],"properties":{"unmarked":{"type":"integer","minimum":0},"present":{"type":"integer","minimum":0},"late":{"type":"integer","minimum":0},"absent_unexcused":{"type":"integer","minimum":0},"absent_excused":{"type":"integer","minimum":0}}}}}]}}}}
+    LessonAttendanceOccurrence: {"type":"object","required":["slotId","schoolDate","sheetId","classId","classCode","classNameAr","classNameDe","subjectId","subjectNameAr","subjectNameDe","teacherName","roomCode","start","end","teaching","state","canMark","canApprove","canCorrect","counts"],"properties":{"slotId":{"type":"string","format":"uuid"},"schoolDate":{"type":"string","format":"date"},"sheetId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"subjectId":{"type":"string","format":"uuid"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"teacherName":{"type":"string"},"roomCode":{"type":"string"},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440},"teaching":{"type":"boolean"},"state":{"type":"string","enum":["unstarted","open","approved","cancelled"]},"canMark":{"type":"boolean"},"canApprove":{"type":"boolean"},"canCorrect":{"type":"boolean"},"counts":{"anyOf":[{"type":"object","required":["unmarked","present","late","absent_unexcused","absent_excused"],"properties":{"unmarked":{"type":"integer","minimum":0},"present":{"type":"integer","minimum":0},"late":{"type":"integer","minimum":0},"absent_unexcused":{"type":"integer","minimum":0},"absent_excused":{"type":"integer","minimum":0}}},{"type":"null"}]}}}
+    LessonAttendanceDay: {"type":"object","required":["active","cutoverDate","schoolDate","timezone","lessons"],"properties":{"active":{"type":"boolean"},"cutoverDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"schoolDate":{"type":"string","format":"date"},"timezone":{"type":"string"},"lessons":{"type":"array","items":{"$ref":"#/components/schemas/LessonAttendanceOccurrence"}}}}
+    LessonAttendanceSheet: {"type":"object","required":["lesson","rosterRevision","approvalRevision","approvedAt","rows"],"properties":{"lesson":{"$ref":"#/components/schemas/LessonAttendanceOccurrence"},"rosterRevision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"approvalRevision":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]},"approvedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"rows":{"type":"array","items":{"$ref":"#/components/schemas/AttendanceRow"}}}}
+    LessonAttendanceRowResult: {"type":"object","required":["row","lesson"],"properties":{"row":{"$ref":"#/components/schemas/AttendanceRow"},"lesson":{"$ref":"#/components/schemas/LessonAttendanceOccurrence"}}}
+    LessonAttendancePrivateRow: {"type":"object","required":["row","lesson","excuseReason","excuseNote","excuseDocument"],"properties":{"row":{"$ref":"#/components/schemas/AttendanceRow"},"lesson":{"$ref":"#/components/schemas/LessonAttendanceOccurrence"},"excuseReason":{"anyOf":[{"type":"string"},{"type":"null"}]},"excuseNote":{"anyOf":[{"type":"string"},{"type":"null"}]},"excuseDocument":{"anyOf":[{"$ref":"#/components/schemas/PrivateDocumentMetadata"},{"type":"null"}]}}}
+    LessonAttendanceHistory: {"type":"object","required":["active","cutoverDate","legacyAvailable","entries"],"properties":{"active":{"type":"boolean"},"cutoverDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"legacyAvailable":{"type":"boolean"},"summary":{"type":"object","required":["unmarked","present","late","absent_unexcused","absent_excused"],"properties":{"unmarked":{"type":"integer","minimum":0},"present":{"type":"integer","minimum":0},"late":{"type":"integer","minimum":0},"absent_unexcused":{"type":"integer","minimum":0},"absent_excused":{"type":"integer","minimum":0}}},"entries":{"type":"array","items":{"type":"object","required":["lesson","rowId","studentId","status","revision","publication","excuseState"],"properties":{"lesson":{"$ref":"#/components/schemas/LessonAttendanceOccurrence"},"rowId":{"type":"string","format":"uuid"},"studentId":{"type":"string","format":"uuid"},"status":{"anyOf":[{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},{"type":"null"}]},"revision":{"type":"integer","minimum":1},"publication":{"type":"string","enum":["approved","pending_excuse","confirmed_arrival"]},"excuseState":{"anyOf":[{"type":"string","enum":["pending","withdrawn","superseded","cancelled"]},{"type":"null"}]}}}}}}
+    LessonExcuseReceipt: {"type":"object","required":["id","studentId","schoolDate","mode","state","revision","submittedAt","withdrawable","targets","reason","note","document"],"properties":{"id":{"type":"string","format":"uuid"},"studentId":{"type":"string","format":"uuid"},"schoolDate":{"type":"string","format":"date"},"mode":{"type":"string","enum":["day","lesson"]},"state":{"type":"string","enum":["pending","withdrawn","superseded","cancelled","partially_resolved"]},"revision":{"type":"integer","minimum":1},"submittedAt":{"type":"string","format":"date-time"},"withdrawable":{"type":"boolean"},"targets":{"type":"array","items":{"type":"object","required":["lesson","state"],"properties":{"lesson":{"$ref":"#/components/schemas/LessonAttendanceOccurrence"},"state":{"type":"string","enum":["pending","withdrawn","superseded","cancelled"]}}}},"reason":{"type":"string"},"note":{"anyOf":[{"type":"string"},{"type":"null"}]},"document":{"anyOf":[{"$ref":"#/components/schemas/PrivateDocumentMetadata"},{"type":"null"}]}}}
+    LessonExcuseCommandReceipt: {"type":"object","required":["id","studentId","schoolDate","mode","state","revision","submittedAt","withdrawable","targets"],"properties":{"id":{"type":"string","format":"uuid"},"studentId":{"type":"string","format":"uuid"},"schoolDate":{"type":"string","format":"date"},"mode":{"type":"string","enum":["day","lesson"]},"state":{"type":"string","enum":["pending","withdrawn","superseded","cancelled","partially_resolved"]},"revision":{"type":"integer","minimum":1},"submittedAt":{"type":"string","format":"date-time"},"withdrawable":{"type":"boolean"},"targets":{"type":"array","items":{"type":"object","required":["lesson","state"],"properties":{"lesson":{"$ref":"#/components/schemas/LessonAttendanceOccurrence"},"state":{"type":"string","enum":["pending","withdrawn","superseded","cancelled"]}}}}}}
+    LessonExcuseDay: {"type":"object","required":["active","cutoverDate","child","schoolDate","lessonDates","lessons","receipts"],"properties":{"active":{"type":"boolean"},"cutoverDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"child":{"type":"object","required":["id","displayName"],"properties":{"id":{"type":"string","format":"uuid"},"displayName":{"type":"string"}}},"schoolDate":{"type":"string","format":"date"},"lessonDates":{"type":"array","items":{"type":"string","format":"date"},"maxItems":733},"lessons":{"type":"array","items":{"type":"object","required":["lesson","eligible"],"properties":{"lesson":{"$ref":"#/components/schemas/LessonAttendanceOccurrence"},"eligible":{"type":"boolean"}}}},"receipts":{"type":"array","items":{"$ref":"#/components/schemas/LessonExcuseReceipt"}}}}
+    LessonExcuseInput: {"oneOf":[{"type":"object","required":["schoolDate","mode","reason"],"properties":{"schoolDate":{"type":"string","format":"date"},"mode":{"const":"day"},"reason":{"type":"string","minLength":1,"maxLength":500},"note":{"type":"string","minLength":1,"maxLength":500},"documentId":{"type":"string","format":"uuid"}}},{"type":"object","required":["schoolDate","mode","slotId","reason"],"properties":{"schoolDate":{"type":"string","format":"date"},"mode":{"const":"lesson"},"slotId":{"type":"string","format":"uuid"},"reason":{"type":"string","minLength":1,"maxLength":500},"note":{"type":"string","minLength":1,"maxLength":500},"documentId":{"type":"string","format":"uuid"}}}]}
     AttendanceRevisionHistory: {"type":"object","required":["row","sheetId","classId","schoolDate","calendarCancelled","approvalRevision","canCorrect","canCancel","revisions"],"properties":{"row":{"$ref":"#/components/schemas/AttendanceRow"},"sheetId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"schoolDate":{"type":"string","format":"date"},"calendarCancelled":{"type":"boolean"},"approvalRevision":{"type":"integer","minimum":1},"canCorrect":{"type":"boolean"},"canCancel":{"type":"boolean"},"revisions":{"type":"array","items":{"type":"object","required":["id","kind","revision","priorStatus","status","actorName","occurredAt","reason"],"properties":{"id":{"type":"string","format":"uuid"},"kind":{"type":"string","enum":["approval","correction","calendar_cancellation"]},"revision":{"type":"integer","minimum":1},"priorStatus":{"anyOf":[{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},{"type":"null"}]},"status":{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},"actorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"occurredAt":{"type":"string","format":"date-time"},"reason":{"anyOf":[{"type":"string"},{"type":"null"}]}}}}}}
     AttendanceCorrectionReceipt: {"type":"object","required":["rowId","classId","schoolDate","status","revision","calendarCancelled"],"properties":{"rowId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"schoolDate":{"type":"string","format":"date"},"status":{"type":"string","enum":["present","late","absent_unexcused","absent_excused"]},"revision":{"type":"integer","minimum":1},"calendarCancelled":{"type":"boolean"}}}
     AttendanceCancellationReceipt: {"type":"object","required":["classId","schoolDate","calendarCancelled","correctedRows"],"properties":{"classId":{"type":"string","format":"uuid"},"schoolDate":{"type":"string","format":"date"},"calendarCancelled":{"const":true},"correctedRows":{"type":"integer","minimum":0}}}
@@ -6320,6 +6827,7 @@ components:
                   properties:
                     last: { type: [string, 'null'], format: date }
                     next: { type: [string, 'null'], format: date }
+                    nextSlotCount: { type: [integer, 'null'], minimum: 0, description: Effective teaching slots on the next school day }
                 maySchedule: { type: boolean }
                 mayMonitor: { type: boolean }
                 attendance:
@@ -6332,6 +6840,23 @@ components:
                     present: { type: integer, minimum: 0 }
                     late: { type: integer, minimum: 0 }
                     absent: { type: integer, minimum: 0 }
+                lessonAttendance:
+                  type: [object, 'null']
+                  required: [date, expectedLessons, approvedLessons, pendingApprovals, present, late, absent]
+                  properties:
+                    date: { type: string, format: date }
+                    expectedLessons: { type: integer, minimum: 0 }
+                    approvedLessons: { type: integer, minimum: 0 }
+                    pendingApprovals: { type: integer, minimum: 0, description: Exact existing open attendance sheets pending teacher approval }
+                    present: { type: integer, minimum: 0, description: Approved pupil-lesson marks }
+                    late: { type: integer, minimum: 0 }
+                    absent: { type: integer, minimum: 0 }
+                upcomingPause:
+                  type: object
+                  required: [month, count]
+                  properties:
+                    month: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+                    count: { type: integer, minimum: 0, description: Distinct approved paused pupils next billing month }
                 finance:
                   type: object
                   required: [month, currency, cash, bank]
@@ -6340,6 +6865,7 @@ components:
                     currency: { type: string, minLength: 3, maxLength: 3 }
                     cash: { type: integer, minimum: 0 }
                     bank: { type: integer, minimum: 0 }
+                    outstanding: { type: [integer, 'null'], minimum: 0, description: Current-month collectible invoice balances in school currency }
             queues:
               type: array
               items:
@@ -6398,6 +6924,7 @@ components:
     TimetableSlot: {"type":"object","required":["assignmentId","roomId","weekday","start","end","from","untilExclusive","id","yearId","classId","revision","canceled"],"properties":{"assignmentId":{"type":"string","format":"uuid"},"roomId":{"type":"string","format":"uuid"},"weekday":{"type":"integer","minimum":1,"maximum":7},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440},"from":{"type":"string","format":"date"},"untilExclusive":{"type":"string","format":"date"},"id":{"type":"string","format":"uuid"},"yearId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"revision":{"type":"integer","minimum":1},"canceled":{"type":"boolean"}}}
     TimetablePreview: {"type":"object","required":["yearRevision","entries","canSave"],"properties":{"yearRevision":{"type":"integer","minimum":1},"entries":{"type":"array","items":{"type":"object","required":["slot","issues"],"properties":{"slot":{"anyOf":[{"$ref":"#/components/schemas/TimetableReviewedSlot"},{"type":"null"}]},"issues":{"type":"array","items":{"type":"object","required":["field","kind"],"properties":{"field":{"type":"string","enum":["assignmentId","roomId","weekday","start","end","from","untilExclusive","classId","staffId"]},"kind":{"type":"string","enum":["unavailable","interval","clash"]}}}}}}},"canSave":{"type":"boolean"}}}
     TimetableWeek: {"type":"object","required":["weekOf","timezone","days","slots"],"properties":{"weekOf":{"type":"string","format":"date"},"timezone":{"type":"string"},"days":{"type":"array","items":{"type":"object","required":["date","teaching"],"properties":{"date":{"type":"string","format":"date"},"teaching":{"type":"boolean"}}},"minItems":7,"maxItems":7},"slots":{"type":"array","items":{"type":"object","required":["id","assignmentId","classId","classCode","classNameAr","classNameDe","subjectNameAr","subjectNameDe","roomCode","roomNameAr","roomNameDe","teacherName","substitute","date","teaching","start","end","revision"],"properties":{"id":{"type":"string","format":"uuid"},"assignmentId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"roomCode":{"type":"string"},"roomNameAr":{"type":"string"},"roomNameDe":{"type":"string"},"teacherName":{"type":"string"},"substitute":{"type":"boolean"},"date":{"type":"string","format":"date"},"teaching":{"type":"boolean"},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440},"revision":{"type":"integer","minimum":1}}}}}}
+    TimetableToday: {"type":"object","required":["date","timezone","slots"],"properties":{"date":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"timezone":{"type":["string","null"]},"slots":{"type":"array","items":{"type":"object","required":["id","assignmentId","classId","classCode","classNameAr","classNameDe","subjectNameAr","subjectNameDe","roomCode","roomNameAr","roomNameDe","teacherName","substitute","date","teaching","start","end","revision"],"properties":{"id":{"type":"string","format":"uuid"},"assignmentId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"classCode":{"type":"string"},"classNameAr":{"type":"string"},"classNameDe":{"type":"string"},"subjectNameAr":{"type":"string"},"subjectNameDe":{"type":"string"},"roomCode":{"type":"string"},"roomNameAr":{"type":"string"},"roomNameDe":{"type":"string"},"teacherName":{"type":"string"},"substitute":{"type":"boolean"},"date":{"type":"string","format":"date"},"teaching":{"type":"boolean"},"start":{"type":"integer","minimum":0,"maximum":1439},"end":{"type":"integer","minimum":1,"maximum":1440},"revision":{"type":"integer","minimum":1},"teachingContext":{"anyOf":[{"type":"object","required":["assignmentId","classId","offeringId","date"],"properties":{"assignmentId":{"type":"string","format":"uuid"},"classId":{"type":"string","format":"uuid"},"offeringId":{"type":"string","format":"uuid"},"date":{"type":"string","format":"date"}}},{"type":"null"}]}}}}}}
     AccountPreferences:
       type: object
       required: [uiLocale, correspondenceLocale, theme, revision]

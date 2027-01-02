@@ -1,8 +1,8 @@
 import "server-only";
 import {
   examAnnouncementReceipt,examEntry,examMarkReceipt,examResultBatchReceipt,examResultCorrectionReceipt,
-  examResultHistory,examRosterRow,lessonReceipt,schoolDateSchema,examRoom,type examRoomQuery,
-  type examAnnounce,type examChange,type examCreate,type examListQuery,type examMarkInput,
+  examResultHistory,examRosterRow,lessonReceipt,schoolDateSchema,examRoom,examPageGroup,examCreatePublishedReceipt,examSavePublishedReceipt,examScheduleOptions,type examScheduleOptionsQuery,type examRoomQuery,
+  type examAnnounce,type examChange,type examCreate,type examCreatePublished,type examChangePublished,type examListQuery,type examMarkInput,
   type examResultCorrect,type examResultPublish,type examRosterQuery,
 } from "@madrasty/contracts";
 import { z } from "zod";
@@ -12,7 +12,7 @@ import { withActor,type ActorContext,type Transaction } from "@/server/db/scoped
 import { ApiError } from "@/server/http";
 import { academicReadScope } from "./curriculum";
 
-const position=z.object({date:schoolDateSchema,id:z.uuid(),time:z.string().regex(/^\d{2}:\d{2}:\d{2}$/).optional(),group:z.enum(["upcoming","results","pending"]).optional()});
+const position=z.object({date:schoolDateSchema,id:z.uuid(),time:z.string().regex(/^\d{2}:\d{2}:\d{2}$/).optional(),group:examPageGroup.optional()});
 function cursorFrom(value?:string){
   if(!value)return null;
   try{
@@ -56,8 +56,9 @@ export function listExams(actor:ActorContext,input:z.infer<typeof examListQuery>
       const orderTime=tx`coalesce(announced_time,time '23:59:59')`;
       const order=ascending?tx`asc`:tx`desc`;
       const compare=ascending?tx`>`:tx`<`;
+      const groupFilter=input.group==="history"?tx`(${scheduleGroup(tx)}) in ('results','pending')`:tx`(${scheduleGroup(tx)})=${input.group}`;
       const raw=await tx`select ${fields(tx)},(${orderDate})::text as "cursorDate",(${orderTime})::text as "cursorTime" from app.exam_projection(${input.childId}::uuid,${input.offeringId??null}::uuid,${input.classId??null}::uuid,null) p left join lateral app.exam_room_details(${input.childId}::uuid,p.id) r on true
-        where (${scheduleGroup(tx)})=${input.group} and (${cursor?.id??null}::uuid is null or (${orderDate},${orderTime},id) ${compare} (${cursor?.date??null}::date,${cursor?.time??null}::time,${cursor?.id??null}::uuid))
+        where ${groupFilter} and (${cursor?.id??null}::uuid is null or (${orderDate},${orderTime},id) ${compare} (${cursor?.date??null}::date,${cursor?.time??null}::time,${cursor?.id??null}::uuid))
         order by ${orderDate} ${order},${orderTime} ${order},id ${order} limit ${input.limit+1}`;
       const items=examEntry.array().parse(raw.slice(0,input.limit)),last=raw[input.limit-1];
       return {items,nextCursor:raw.length>input.limit&&last?Buffer.from(JSON.stringify({date:last.cursorDate,time:last.cursorTime,id:last.id,group:input.group})).toString("base64url"):undefined};
@@ -84,25 +85,26 @@ async function scope(tx:Transaction,offering:string,date:string,operation:"acade
   if(!allowed.ok)throw new ApiError("not_found");
 }
 export function saveExam(actor:ActorContext,key:string|null,input:z.infer<typeof examCreate>|z.infer<typeof examChange>,id?:string){
-  const offering="offeringId" in input?input.offeringId:null;
-  const revision="revision" in input?input.revision:null;
   return commitCommand(actor,id?"academics.exam.change":"academics.exam.create",key,hashCommand({id:id??null,...input}),{
     authorize:async(tx)=>{
       await staff(tx,actor);
       if(id){
         const old=await examRecord(tx,id);
         await scope(tx,old.offeringId,old.date,"academics.plan");
-      }else if(offering)await scope(tx,offering,input.date,"academics.plan");
+      }else if("offeringId" in input)await scope(tx,input.offeringId,input.date,"academics.plan");
     },
-    mutate:async(tx)=>{
-      const [raw]=await tx`select id,revision from app.write_exam_room(${id??null}::uuid,${offering}::uuid,${input.date}::date,
-        ${input.time}::time,${input.kind},${input.title},${String(input.maxScore)}::numeric,${revision}::integer,${input.roomId??null}::uuid,${input.roomId===undefined})`;
-      if(!raw)throw new ApiError("stale_revision");
-      const receipt=lessonReceipt.parse(raw);
-      await appendAudit(tx,{action:id?"academics.exam_updated":"academics.exam_created",aggregateId:receipt.id});
-      return receipt;
-    },
+    mutate:tx=>writeExam(tx,input,id),
   });
+}
+async function writeExam(tx:Transaction,input:z.infer<typeof examCreate>|z.infer<typeof examChange>,id?:string){
+  const offering="offeringId" in input?input.offeringId:null;
+  const revision="revision" in input?input.revision:null;
+  const [raw]=await tx`select id,revision from app.write_exam_room(${id??null}::uuid,${offering}::uuid,${input.date}::date,
+    ${input.time}::time,${input.kind},${input.title},${String(input.maxScore)}::numeric,${revision}::integer,${input.roomId??null}::uuid,${input.roomId===undefined})`;
+  if(!raw)throw new ApiError("stale_revision");
+  const receipt=lessonReceipt.parse(raw);
+  await appendAudit(tx,{action:id?"academics.exam_updated":"academics.exam_created",aggregateId:receipt.id});
+  return receipt;
 }
 type Announcement=z.infer<typeof examAnnouncementReceipt>&{classId:string;offeringId:string;priorAnnouncementId:string|null};
 export function announceExam(actor:ActorContext,id:string,key:string|null,input:z.infer<typeof examAnnounce>){
@@ -112,7 +114,10 @@ export function announceExam(actor:ActorContext,id:string,key:string|null,input:
       const record=await examRecord(tx,id);
       await scope(tx,record.offeringId,input.date,"academics.publish");
     },
-    mutate:async(tx)=>{
+    mutate:tx=>announceExamInTransaction(tx,actor,id,input),
+  });
+}
+async function announceExamInTransaction(tx:Transaction,actor:ActorContext,id:string,input:z.infer<typeof examAnnounce>){
       const [raw]=await tx<Announcement[]>`select announcement_id as "announcementId",prior_announcement_id as "priorAnnouncementId",revision,
         exam_date::text as date,left(exam_time::text,5) as time,class_id as "classId",offering_id as "offeringId",change_kind as change,
         to_char(announced_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "announcedAt"
@@ -124,9 +129,44 @@ export function announceExam(actor:ActorContext,id:string,key:string|null,input:
         classId:raw.classId,offeringId:raw.offeringId,date:raw.date,time:raw.time,revision:raw.revision,change:raw.change,
       }});
       return examAnnouncementReceipt.parse(raw);
-    },
-  });
 }
+
+export function listExamScheduleOptions(actor:ActorContext,input:z.infer<typeof examScheduleOptionsQuery>){
+ return withActor(actor,async tx=>{
+  await staff(tx,actor);
+  const [entry]=await tx`select app.teacher_exam_schedule_options(${input.offeringId}::uuid,${input.examId??null}::uuid) as value`;
+  if(!entry?.value)throw new ApiError("not_found");
+  return examScheduleOptions.parse(entry.value);
+ });
+}
+/** Both the row and its announcement (including audits and outbox) belong to
+ * this one command transaction. Failure of any step rolls the whole change back. */
+export function savePublishedExam(actor:ActorContext,key:string|null,input:z.infer<typeof examCreatePublished>|z.infer<typeof examChangePublished>,id?:string){
+ return commitCommand(actor,id?"academics.exam.change_publish":"academics.exam.create_publish",key,hashCommand({id:id??null,...input}),{
+  authorize:async tx=>{
+   await staff(tx,actor);
+   const old=id?await examRecord(tx,id):undefined;
+   const offering=old?.offeringId??("offeringId" in input?input.offeringId:undefined);
+   if(!offering)throw new ApiError("not_found");
+   if(old){await scope(tx,offering,old.date,"academics.plan");await scope(tx,offering,old.date,"academics.publish");if(old.announcedDate&&old.announcedDate!==old.date){await scope(tx,offering,old.announcedDate,"academics.plan");await scope(tx,offering,old.announcedDate,"academics.publish");}}
+   await scope(tx,offering,input.date,"academics.plan");await scope(tx,offering,input.date,"academics.publish");
+  },
+  mutate:async tx=>{
+   const old=id?await examRecord(tx,id):undefined;
+   const offering=old?.offeringId??("offeringId" in input?input.offeringId:undefined);
+   if(!offering)throw new ApiError("not_found");
+   // Explicitly preserve the authoritative current room on edit when omitted;
+   // null means remove the room, not an accidental reset.
+   const roomId=input.roomId===undefined?old?.roomId??null:input.roomId;
+   await tx`select app.assert_teacher_exam_selection(${offering}::uuid,${input.slotId??null}::uuid,${input.date}::date,${input.time}::time,${roomId}::uuid,${id??null}::uuid)`;
+   const saved=await writeExam(tx,{...input,roomId},id);
+   const announced=await announceExamInTransaction(tx,actor,saved.id,{revision:saved.revision,date:input.date,time:input.time,roomId});
+   if(announced.change!==(old?.announcementId?"reschedule":"initial")||announced.date!==input.date||announced.time!==input.time||announced.revision!==saved.revision+1)throw new ApiError("conflict");
+   return (id?examSavePublishedReceipt:examCreatePublishedReceipt).parse({id:saved.id,...announced});
+  },
+ });
+}
+
 async function rosterScope(tx:Transaction,actor:ActorContext,id:string){
   await staff(tx,actor);
   const exam=await examRecord(tx,id);

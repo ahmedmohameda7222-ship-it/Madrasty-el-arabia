@@ -4,8 +4,7 @@ import { ActiveTask } from "../../ui/ScreenMode";
 import { NativeActionGroup, NativeButton, NativeChoiceRow } from "../../ui/NativeControls";
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
-import Link from "next/link";
-import {useLayoutEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from "react";
 import {automaticBillingInput,automaticBillingSettings,type Locale} from "@madrasty/contracts";
 import {useTimetableRead,TimetableRead,timetableError} from "@/features/school/timetable/shared";
 import {useSchoolCommand} from "@/api/commands";
@@ -17,7 +16,7 @@ export function AutomaticBilling({locale,editing,start,finish}:{locale:Locale;ed
   const scope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona]);
   const [confirmed,setConfirmed]=useState<{scope:string;receipt:Settings}>();
   const value=useTimetableRead("/finance/automatic-billing",automaticBillingSettings,version);
-  const current=!value.pending&&!value.value?.error;
+  const current=value.value?.readRevision===version&&!value.pending&&!value.value?.error;
   const recent=confirmed?.scope===scope?confirmed.receipt:undefined;
   return <section className={`${css.panel} auth-form`}>
     {editing&&<ActiveTask/>}
@@ -39,19 +38,20 @@ function BillingSummary({locale,data,current,start}:{locale:Locale;data:Settings
     catch{return value;}
   };
   return <>
-    <p>{data.enabled?(ar?"الإصدار التلقائي مُفعّل":"Automatische Ausstellung aktiv"):(ar?"الإصدار التلقائي متوقف":"Automatische Ausstellung aus")}</p>
-    <p>{ar?"شهر البداية":"Startmonat"}: <bdi>{financeDate(data.startMonth,locale,"month")}</bdi></p>
-    <p>{ar?"يوم ووقت الإصدار":"Ausstellungstag und Uhrzeit"}: <bdi>{data.issueDay} · {data.issueTime}</bdi></p>
-    <p className={css.secondary}>{ar?"التوقيت المحلي للمدرسة":"Schulzeitzone"}: <bdi>{data.timezone}</bdi></p>
-    {data.nextIssueAt&&<p>{ar?"موعد الإصدار التالي المخطط":"Nächste geplante Ausstellung"}: <bdi>{formatInstant(data.nextIssueAt)}</bdi></p>}
-    {data.dueDay!==null&&<p>{ar?"موعد السداد":"Zahlungsfrist"}: <bdi>{data.dueDay}</bdi> {ar?"من الشهر":"des Monats"}{data.issueDay>data.dueDay&&(ar?" التالي":" (Folgemonat)")}</p>}
+    <dl className={css.valueRows} data-automatic-billing-summary>
+      <div><dt>{ar?"الحالة":"Status"}</dt><dd><strong data-billing-enabled={data.enabled}>{data.enabled?(ar?"مفعّل":"Aktiv"):(ar?"متوقف":"Aus")}</strong></dd></div>
+      <div><dt>{ar?"شهر البداية":"Startmonat"}</dt><dd><bdi>{financeDate(data.startMonth,locale,"month")}</bdi></dd></div>
+      <div><dt>{ar?"يوم إصدار الفاتورة":"Ausstellungstag"}</dt><dd>{data.issueDay}</dd></div>
+      <div><dt>{ar?"موعد الإصدار التالي المخطط":"Nächste geplante Ausstellung"}</dt><dd>{data.nextIssueAt?<bdi>{formatInstant(data.nextIssueAt)}</bdi>:(ar?"لا يوجد موعد مخطط":"Keine geplant")}</dd></div>
+    </dl>
+    <details className={css.disclosure}><summary>{ar?"خيارات الجدول":"Weitere Zeitangaben"}</summary>
+      <p>{ar?"وقت الإصدار":"Uhrzeit"}: <bdi>{data.issueTime}</bdi></p>
+      <p className={css.secondary}>{ar?"التوقيت المحلي للمدرسة":"Schulzeitzone"}: <bdi>{data.timezone}</bdi></p>
+      {data.currentIssueAt&&<p>{ar?"موعد هذا الشهر":"Termin dieses Monats"}: <bdi>{formatInstant(data.currentIssueAt)}</bdi></p>}
+      {data.dueDay!==null&&<p>{ar?"موعد السداد":"Zahlungsfrist"}: <bdi>{data.dueDay}</bdi> {ar?"من الشهر":"des Monats"}{data.issueDay>data.dueDay&&(ar?" التالي":" (Folgemonat)")}</p>}
+    </details>
     {data.missingPayers>0&&<p className="notice">{ar?`طلاب بدون مسؤول سداد جاهز: ${data.missingPayers}`:data.missingPayers===1?"Für einen Schüler fehlt ein verfügbarer Zahler.":`Für ${data.missingPayers} Schüler fehlt ein verfügbarer Zahler.`}</p>}
     {data.payerIssues.some(item=>item.reason==="payer_unreachable")&&<p className="notice" role="status">{ar?`طلاب لا يستطيع مسؤول السداد لديهم استقبال الإشعارات حاليًا: ${data.payerIssues.filter(item=>item.reason==="payer_unreachable").length}`:`Schüler mit derzeit nicht erreichbarem Zahler: ${data.payerIssues.filter(item=>item.reason==="payer_unreachable").length}`}</p>}
-    {data.payerIssues.length>0&&<details className={css.disclosure}>
-      <summary>{ar?"طلاب يحتاجون متابعة":"Handlungsbedarf"} · {data.payerIssues.length}</summary>
-      <p className={css.secondary}>{ar?"راجع مسؤول السداد وتفعيل حساب ولي الأمر قبل الاعتماد على الإشعارات.":"Zahler und Kontofreischaltung prüfen, bevor Sie sich auf Benachrichtigungen verlassen."}</p>
-      <ul className={css.recordList}>{data.payerIssues.map(item=><li key={item.studentId}><Link className={css.recordRow} href={`/${locale}/school/more/fee-settings?student=${item.studentId}`}><span><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{item.studentNumber}</bdi> · {item.reason==="payer_missing"?(ar?"مسؤول سداد غير جاهز":"Zahler fehlt oder ist nicht verfügbar"):(ar?"الحساب غير جاهز للإشعارات":"Konto nicht für Benachrichtigungen bereit")}</small></span><span className={css.chevron} aria-hidden="true"/></Link></li>)}</ul>
-    </details>}
     <NativeButton id="automatic-billing-edit" disabled={!current} onClick={event=>start(event.currentTarget)}>{ar?"تعديل الإصدار التلقائي":"Automatische Ausstellung bearbeiten"}</NativeButton>
   </>;
 }
@@ -69,10 +69,13 @@ function BillingForm({locale,data,current,finish,onConfirmed}:{locale:Locale;dat
   const allowedMonth=month===initial.startMonth||month>=data.schoolMonth;
   const dirty=enabled!==initial.enabled||month!==initial.startMonth||day!==String(initial.issueDay)||time!==initial.issueTime;
   const outdated=initial.revision!==data.revision;
+  const catchup=enabled&&month<=data.schoolMonth;
+  const [acknowledged,setAcknowledged]=useState(false);
+  useEffect(()=>setAcknowledged(false),[enabled,month,day,time]);
   const exit=useAcademicDraftExit({locale,gate,active:true,dirty,busy,flight:busyLock,pendingNote:()=>setPendingExit(true)});
   async function save(event:FormEvent){
     event.preventDefault();
-    if(!input.success||!dirty||busyLock.current||!allowedMonth||!current||outdated)return;
+    if(!input.success||!dirty||busyLock.current||!allowedMonth||!current||outdated||catchup&&!acknowledged)return;
     busyLock.current=true;setBusy(true);setError("");setPendingExit(false);
     try{
       const receipt=await command("/finance/automatic-billing","PUT",input.data,automaticBillingSettings);
@@ -102,15 +105,18 @@ function BillingForm({locale,data,current,finish,onConfirmed}:{locale:Locale;dat
         {badMonth&&<p role="alert">{ar?"اختر شهر بداية صالحًا.":"Wähle einen gültigen Startmonat."}</p>}
         <label>{ar?"يوم إصدار الفاتورة":"Ausstellungstag"}<input dir="ltr" type="number" min={1} max={31} step={1} required value={day} aria-invalid={badDay} onChange={e=>setDay(e.target.value)}/></label>
         {badDay&&<p role="alert">{ar?"اختر يومًا من ١ إلى ٣١.":"Gib einen Tag zwischen 1 und 31 ein."}</p>}
-        <label>{ar?"وقت الإصدار":"Uhrzeit"}<input dir="ltr" type="time" required value={time} aria-invalid={badTime} onChange={e=>setTime(e.target.value)}/></label>
-        {badTime&&<p role="alert">{ar?"اختر وقت إصدار صالحًا.":"Wähle eine gültige Uhrzeit."}</p>}
+        <details className={css.disclosure}><summary>{ar?"خيارات إضافية":"Weitere Optionen"}</summary>
+          <label>{ar?"وقت الإصدار":"Uhrzeit"}<input dir="ltr" type="time" required value={time} aria-invalid={badTime} onChange={e=>setTime(e.target.value)}/></label>
+          {badTime&&<p role="alert">{ar?"اختر وقت إصدار صالحًا.":"Wähle eine gültige Uhrzeit."}</p>}
+          <p className={css.secondary}>{ar?"التوقيت المحلي للمدرسة":"Schulzeitzone"}: <bdi>{data.timezone}</bdi></p>
+        </details>
       </fieldset>
-      <p className={css.secondary}>{ar?"التوقيت المحلي للمدرسة":"Schulzeitzone"}: <bdi>{data.timezone}</bdi></p>
-      {enabled&&month<=data.schoolMonth&&<p className="notice">{ar?"إذا كان موعد الشهر الحالي قد مر، فقد تصدر الفواتير المؤهلة فورًا بعد الحفظ.":"Liegt der Ausstellungszeitpunkt dieses Monats bereits zurück, können berechtigte Rechnungen nach dem Speichern sofort ausgestellt werden."}</p>}
+      {catchup&&<div className="notice"><p>{ar?"إذا كان موعد الشهر الحالي قد مر، فقد تصدر الفواتير المؤهلة فورًا بعد الحفظ.":"Liegt der Ausstellungszeitpunkt dieses Monats bereits zurück, können berechtigte Rechnungen nach dem Speichern sofort ausgestellt werden."}</p>
+        <NativeChoiceRow checked={acknowledged} disabled={busy||!current||outdated} onChange={event=>setAcknowledged(event.target.checked)}>{ar?"أفهم أن الفواتير قد تصدر فورًا":"Ich verstehe, dass Rechnungen sofort ausgestellt werden können."}</NativeChoiceRow></div>}
       {data.dueDay!==null&&<p>{ar?"موعد السداد":"Zahlungsfrist"}: <bdi>{data.dueDay}</bdi> {ar?"من الشهر":"des Monats"}{Number(day)>data.dueDay&&(ar?" التالي":" (Folgemonat)")}</p>}
       <NativeActionGroup>
         <NativeButton disabled={busy} onClick={event=>exit.requestExit(finish,event.currentTarget,true)}>{ar?"رجوع":"Zurück"}</NativeButton>
-        <NativeButton type="submit" variant="primary" busy={busy} busyLabel={ar?"جارٍ الحفظ":"Wird gespeichert"} disabled={!input.success||!allowedMonth||!dirty||!current||outdated}>{ar?"حفظ":"Speichern"}</NativeButton>
+        <NativeButton type="submit" variant="primary" busy={busy} busyLabel={ar?"جارٍ الحفظ":"Wird gespeichert"} disabled={!input.success||!allowedMonth||!dirty||!current||outdated||catchup&&!acknowledged}>{ar?"حفظ":"Speichern"}</NativeButton>
       </NativeActionGroup>
     </form>
   </>;

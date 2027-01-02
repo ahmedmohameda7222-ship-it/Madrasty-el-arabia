@@ -1,0 +1,8 @@
+import {readFileSync as file} from 'node:fs';import assert from 'node:assert/strict';import {test} from 'node:test';
+test('Admin More root is exactly five scoped destinations; direct finance owner, no duplicate staff or parent navigation',()=>{
+ const web=file('apps/web/src/features/school/AdminMoreMenu.tsx','utf8');const route=file('apps/web/src/app/[locale]/school/[tab]/page.tsx','utf8');const native=file('apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt','utf8');
+ assert.deepEqual([...web.matchAll(/allowed:access\.(\w+),path:"([^"]+)"/g)].map(m=>m.slice(1)),[['classes','classes'],['staff','assignments'],['timetable','timetable'],['calendar','calendar'],['finance','finance-reports']]);
+ assert.match(web,/\.filter\(row=>row.allowed\)/);assert.match(route,/session.activePersona==="admin"&&<AdminMoreMenu/);assert.match(route,/session.activePersona!=="admin"&&<div className="more-index">/);
+ const owner=native.slice(native.indexOf('private fun SchoolManagement('),native.indexOf('Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(24.dp))',native.indexOf('private fun SchoolManagement(')));
+ assert.equal([...owner.matchAll(/rights.allows\(WorkspacePage\./g)].length,5);for(const p of ['Enrollment','Assignments','Timetable','Calendar','FinanceReport'])assert.ok(owner.includes('rights.allows(WorkspacePage.'+p));assert.match(owner,/AdminCalendarOpener\(model,session.actor,state\)/);assert.match(owner,/WorkspacePage.FinanceReport\(\),R.string.parent_finance/);assert.match(owner,/return\s*\}/);assert.doesNotMatch(owner,/WorkspacePage.(Invitations|Import|MessageReports|Receipts|Invoices|Stops|AttendanceReview)/);
+});

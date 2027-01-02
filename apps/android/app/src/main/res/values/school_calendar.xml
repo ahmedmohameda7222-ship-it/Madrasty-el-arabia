@@ -9,9 +9,9 @@
     <string name="school_years">السنوات الدراسية</string>
     <string name="school_new_year">إضافة سنة دراسية</string>
     <string name="school_start">أول يوم (YYYY-MM-DD)</string>
-    <string name="school_end">أول يوم بعد النهاية (YYYY-MM-DD)</string>
+    <string name="school_end">آخر يوم في السنة الدراسية (YYYY-MM-DD)</string>
     <string name="school_weekdays">أيام الدراسة الأسبوعية</string>
-    <string name="school_draft">مسودة</string>
+    <string name="school_draft">مخطط لها</string>
     <string name="school_active">نشطة</string>
     <string name="school_closed">مغلقة</string>
     <string name="school_exceptions">استثناءات أيام الدراسة</string>
@@ -30,4 +30,21 @@
     <string name="school_class_exception">استثناء لفصل معين</string>
     <string name="school_invalid_date">أدخل تاريخًا صحيحًا ضمن النطاق المطلوب.</string>
     <string name="school_required_reason">أدخل سبب الاستثناء.</string>
+    <string name="school_selected_year">السنة الدراسية المختارة</string>
+    <string name="school_year_options">خيارات السنة الدراسية</string>
+    <string name="school_no_year">لا توجد سنة دراسية</string>
+    <string name="school_edit_year">تعديل السنة الدراسية</string>
+    <string name="school_activate_year">تفعيل السنة الدراسية</string>
+    <string name="school_close_year">إغلاق السنة الدراسية</string>
+    <string name="school_active_exists">توجد سنة نشطة بالفعل. أغلقها قبل تفعيل سنة أخرى.</string>
+    <string name="school_activate_confirmation">هل تريد تفعيل هذه السنة المخطط لها؟</string>
+    <string name="school_close_confirmation">لا يمكن تعديل السنة بعد إغلاقها. راجع الأعمال المفتوحة قبل التأكيد.</string>
+    <string name="school_close_check">راجعت النتائج وأوافق على إغلاق السنة.</string>
+    <string name="school_regular_teaching">يوم دراسة عادي</string>
+    <string name="school_regular_free">إجازة أسبوعية</string>
+    <string name="school_additional_teaching">يوم دراسة إضافي</string>
+    <string name="school_saved_exceptions">الاستثناءات المحفوظة</string>
+    <string name="school_remove_exception">إزالة الاستثناء</string>
+    <string name="school_remove_confirmation">سيعود اليوم إلى الجدول الأسبوعي أو الاستثناء العام للمدرسة.</string>
+    <string name="school_closed_readonly">هذه السنة مغلقة ولا يمكن تعديلها.</string>
 </resources>

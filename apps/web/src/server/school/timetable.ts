@@ -485,11 +485,12 @@ async function authorizeTimetableRead(tx:Transaction,actor:ActorContext,input:Ti
     }
 }
 
-function readTimetableSlots(tx:Transaction,weekOf:string,classId:string|null,childId:string|null,date?:string){
+function readTimetableSlots(tx:Transaction,weekOf:string,classId:string|null,childId:string|null,date?:string,teacherContext=false){
   return tx`select slot_id as id,assignment_id as "assignmentId",class_id as "classId",class_code as "classCode",
       class_name_ar as "classNameAr",class_name_de as "classNameDe",subject_name_ar as "subjectNameAr",subject_name_de as "subjectNameDe",
       room_code as "roomCode",room_name_ar as "roomNameAr",room_name_de as "roomNameDe",teacher_name as "teacherName",
       substitute,local_date::text as date,teaching,starts_minute as start,ends_minute as end,revision
+      ${teacherContext?tx`, app.lesson_home_context(slot_id,local_date) as "teachingContext"`:tx``}
       from app.timetable_week(${weekOf}::date,${classId},${childId})
       where (${date??null}::date is null or local_date=${date??null}::date) order by local_date,starts_minute,class_code,slot_id`;
 }
@@ -500,7 +501,7 @@ export function readTimetableToday(actor:ActorContext,input:TimetableQuery){
     const [scope]=await tx<{date:string;weekOf:string;timezone:string}[]>`
       select app.school_today()::text as date,week_of::text as "weekOf",timezone from app.timetable_week_info(null::date)`;
     if(!scope?.date)return timetableTodaySchema.parse({date:null,timezone:null,slots:[]});
-    const slots=await readTimetableSlots(tx,scope.weekOf,input.classId??null,input.childId??null,scope.date);
+    const slots=await readTimetableSlots(tx,scope.weekOf,input.classId??null,input.childId??null,scope.date,actor.persona==="teacher");
     return timetableTodaySchema.parse({date:scope.date,timezone:scope.timezone,slots});
   });
 }

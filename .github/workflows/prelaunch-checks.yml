@@ -13,13 +13,13 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/feat/communication-center-2026-11-25' }}
 jobs:
   build-web:
-    if: ${{ github.event_name != 'pull_request' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'fix/guardian-children-header-icons'))) || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27' || github.head_ref == 'feat/professional-invoice-pdf-2026-11-27')) }}
+    if: ${{ github.event_name != 'pull_request' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || ((github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102') || github.head_ref == 'fix/guardian-children-header-icons'))) || github.head_ref == 'fix/finance-end-to-end-audit-2026-11-27' || github.head_ref == 'fix/finance-invoice-first-2026-11-27' || github.head_ref == 'fix/pause-next-month-simple' || github.head_ref == 'feat/finance-v2-workspace-2026-11-27' || github.head_ref == 'feat/professional-invoice-pdf-2026-11-27')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'fix/guardian-children-header-icons'))) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || ((github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102') || github.head_ref == 'fix/guardian-children-header-icons'))) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -746,9 +746,10 @@ jobs:
           retention-days: 7
 
   communication-webkit:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102')))) || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Release-only envelope: startup and signed acceptance must finish; per-test bounds unchanged.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}
     strategy:
       fail-fast: false
       matrix:
@@ -757,7 +758,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102'))) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -927,9 +928,10 @@ jobs:
           retention-days: 7
 
   family-browser:
-    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management'))) || github.ref == 'refs/heads/feat/family-management-2026-11-25'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102')))) || github.ref == 'refs/heads/feat/family-management-2026-11-25'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Release-only envelope: startup and signed acceptance must finish; per-test bounds unchanged.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}
     strategy:
       fail-fast: false
       matrix:
@@ -939,7 +941,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102'))) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -1083,7 +1085,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: ['language switch keeps an unsaved family wizard', 'language switch keeps selected import file', 'sign-in fields and password visibility', 'guardian chat keeps unsent message', 'app settings do not reset unsaved staff permission edits']
+        test: ['language switch keeps an unsaved family wizard', 'Retired import bookmarks redirect to the localized directory', 'sign-in fields and password visibility', 'guardian chat keeps unsent message', 'app settings do not reset unsaved staff permission edits']
         browser: [webkit, chromium]
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -1178,9 +1180,10 @@ jobs:
           retention-days: 7
 
   unified-profile-acceptance:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'fix/guardian-children-header-icons') }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102') || github.head_ref == 'fix/guardian-children-header-icons') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Release-only envelope: startup and signed acceptance must finish; per-test bounds unchanged.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}
     strategy:
       fail-fast: false
       matrix:

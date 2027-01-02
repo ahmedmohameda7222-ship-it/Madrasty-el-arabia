@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8');
+test('teacher workspace counts are exact, scoped, and not inferred from grade or page length',()=>{
+ const sql=read('supabase/migrations/20261231230000_teacher_homework_workspace_counts.sql');
+ assert.match(sql,/app.guard_actor\(\).*app.actor_persona\(\)='teacher'/);
+ assert.match(sql,/homework_staff_scope\(h.offering_id,h.issued_on,'academics.grade'\)/);
+ assert.match(sql,/'submitted',count\(\*\) filter\(where s.state='received'\)/);
+ assert.match(sql,/'graded',count\(\*\) filter\(where g.score is not null\)/);
+ assert.match(sql,/'toGrade',count\(\*\) filter\(where g.can_edit and g.score is null and s.state='received' and h.can_grade and h.issued_on<=app.school_today\(\)\)/);
+ assert.match(sql,/revoke all.*public,anon,authenticated/);
+ const api=read('apps/web/src/server/academics/homework.ts');
+ assert.match(api,/case when \$\{child\?\?null\}::uuid is null and can_grade then app.homework_workspace_counts\(h.id\) else null/);
+ const grading=read('apps/web/src/server/academics/gradebook.ts');
+ assert.match(grading,/input.correctionsOnly==="1".*toGrade.*>0\)/);
+ assert(grading.indexOf('input.correctionsOnly')<grading.indexOf('limit ${input.limit+1}'));
+});
+test('teacher single workspace reuses exact grade editor and no longer offers duplicate menu root; contextual lesson uses only an exact actual log',()=>{
+ const web=read('apps/web/src/features/academics/Homework.tsx'),grade=read('apps/web/src/features/academics/Gradebook.tsx');
+ assert.match(web,/mode==="corrections"\|\|mode==="roster"/);
+ assert.match(web,/mode=roster&work=\$\{value.id\}/);
+ assert.match(web,/exactLesson.*offeringId===offering/);
+ assert.match(grade,/correctionsOnly\?"&correctionsOnly=1"/);
+ assert.match(grade,/useState<GradebookFilter>\(correctionsOnly\?"received":"all"\)/);
+ const source=read('apps/web/src/features/academics/TeacherUnterricht.tsx'),model=read('apps/web/src/features/academics/unterricht-model.ts');
+ assert.match(source,/exactOccurrence\(data.occurrences,slot,data.date\)/);
+ assert.match(source,/!sameOccurrence\(data.occurrence,occurrence\)/);
+ assert.match(source,/workspace.occurrence.offeringId,date:workspace.occurrence.date,create:"1",\.\.\.\(workspace.content\?\{lesson:workspace.content.lessonId\}:/);
+ assert.match(model,/a.slotId===b.slotId&&a.date===b.date&&a.offeringId===b.offeringId&&a.assignmentId===b.assignmentId&&a.classId===b.classId/);
+ const native=read('apps/android/app/src/main/java/de/madrasty/app/academics/HomeworkScreen.kt');assert.match(native,/it.optString\("id"\)!=requestedLesson\|\|it.optString\("offeringId"\)!=offering/);
+ const nav=read('apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt');assert.match(nav,/WorkspacePage.Gradebook\(correctionsOnly=true,homeworkWorkspace=true\)/);
+ assert.match(nav,/rights.persona!=Persona.Teacher&&rights.allows\(WorkspacePage.Gradebook/);
+});

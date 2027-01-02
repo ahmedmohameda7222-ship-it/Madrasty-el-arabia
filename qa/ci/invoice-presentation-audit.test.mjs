@@ -8,7 +8,9 @@ test("U17 partial invoices show verified due date, paid and remaining amounts",(
  assert.match(read(ui),/text\.due[^\n]+item\.dueDate/);
  assert.match(read(pres),/R\.string\.parent_invoice_allocated[^\n]+amount\("allocatedMinor"\)/);
  assert.match(read(pres),/R\.string\.parent_invoice_due[^\n]+item\.getString\("dueDate"\)/);
- assert.match(read(native),/displayedAmountLabel/);
+ assert.match(read(native),/R\.string\.fee_allocated[^\n]+item.getLong\("allocatedMinor"\)/);
+ assert.match(read(native),/R\.string\.parent_invoice_due[^\n]+item.getString\("dueDate"\)/);
+ assert.match(read(native),/amount=financeDisplayMoney\(item.getLong\("balanceMinor"\)/);
 });
 test("U07 U21 recording payment is primary and verified cancellation names invoice",()=>{
  const n=read(native);const d=n.slice(n.indexOf("private fun InvoiceDocument"),n.indexOf("private fun InvoiceSectionHeading"));
@@ -18,11 +20,11 @@ test("U07 U21 recording payment is primary and verified cancellation names invoi
  assert.match(n,/reply\?\.let\{Text\(stringResource\(it\)\+" · "\+isolate\(item.getString\("invoiceNumber"\)\)/);
 });
 
-test("U14 U05 U07 student profile uses role-appropriate avatar size in compact header and disallows clean writes",()=>{
+test("U14 U05 U07 Admin student profile has no avatar in the compact header and disallows clean writes",()=>{
  const w=read("apps/web/src/features/school/Families.tsx"),n=read("apps/android/app/src/main/java/de/madrasty/app/school/FamiliesScreen.kt");
  assert.match(w,/record&&!changed/);
  assert.match(w,/onConfirmed\(row.displayName\)/);
- assert.match(n,/Row\(Modifier.fillMaxWidth\(\).padding\(16.dp\),horizontalArrangement=Arrangement.spacedBy\(12.dp\),verticalAlignment=Alignment.CenterVertically\)\{\n\s*SchoolAvatar\(displayName,if\(isStudent\)48.dp else 80.dp\)\n\s*Column\(Modifier.weight\(1f\)/);
+ assert.match(n,/Row\(Modifier.fillMaxWidth\(\).padding\(16.dp\),horizontalArrangement=Arrangement.spacedBy\(12.dp\),verticalAlignment=Alignment.CenterVertically\)\{\n\s*if\(!compactStudent&&!compactGuardian\)SchoolAvatar\(displayName,if\(isStudent\)48.dp else 80.dp\)\n\s*Column\(Modifier.weight\(1f\)/);
  assert.match(n,/Submit\(valid&&ready&&!clean&&!receipt/);
 });
 

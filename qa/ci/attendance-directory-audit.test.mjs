@@ -33,26 +33,32 @@ test('W14: student enrollment opens the existing class in the only confirmed act
  const profile=read('apps/web/src/features/school/Families.tsx');
  const source=read('apps/web/src/features/school/Enrollments.tsx');
  assert.match(profile,/classes\?student=\$\{target\}\$\{currentStudent\.currentClass\?/);
- assert.match(source,/if\(!student\|\|yearId\|\|params\.has\("year"\)\|\|yearReading\|\|failure\|\|manualYearSelection\.current\|\|inspectExit\(\)!=="clean"\)return/);
+ assert.match(source,/if\(yearId\|\|params\.has\("year"\)\|\|yearReading\|\|failure\|\|manualYearSelection\.current\|\|inspectExit\(\)!=="clean"\)return/);
  assert.match(source,/const activeYears=years\?\.filter\(row=>row\.state==="active"\)/);
  assert.match(source,/if\(activeYears\?\.length===1\)choose\(activeYears\[0\]\.id,classId\)/);
 });
 test('W14: Android picks a sole confirmed active year for a student without overriding restored or manually selected years',()=>{
  const source=read('apps/android/app/src/main/java/de/madrasty/app/school/EnrollmentScreen.kt');
- assert.match(source,/if\(student!=null&&next is AsyncState\.Ready&&!yearWasSelected&&selectedYear\.isEmpty\(\)&&!interaction\.pending\)/);
+ assert.match(source,/if\(next is AsyncState\.Ready&&!yearWasSelected&&selectedYear\.isEmpty\(\)&&!interaction\.pending\)/);
  assert.match(source,/next\.content\.filter\{it\.getString\("state"\)=="active"\}\.singleOrNull\(\)/);
  assert.match(source,/yearWasSelected=true;classWasSelected=true;sourceClassReadFailed=false;selectedYear = id/);
  assert.match(source,/model\.session\?\.actor==sourceActor&&\s*selectedYear==requestedYear&&!yearWasSelected&&!classWasSelected&&selectedClass\.isEmpty\(\)&&!interaction\.pending/);
 });
 
-test('W04: confirmed family creation stays on receipt until explicit open; child list is server returned',()=>{
+test('W04: confirmed family creation opens exact family once; confirmed child list is server returned',()=>{
  const web=read('apps/web/src/features/school/NewFamily.tsx');
  const native=read('apps/android/app/src/main/java/de/madrasty/app/school/FamilyWizard.kt');
- assert.match(web,/setCreated\(response\);\s*\}catch/);
- assert.match(web,/created\.children\.map\(child=>/);
+ assert.match(web,/setCreated\(response\);\s*saved\(response.guardianIds\[0\],response.familyId\);/);
+ const profile=read('apps/web/src/features/school/FamilyGroups.tsx');
+ assert.match(profile,/creationConfirmed&&ready&&<p role="status"/);
+ assert.match(profile,/group\.children\.map\(/);
+ assert.match(read('apps/web/src/features/school/Families.tsx'),/createdFamilyNotice.current=\{scope:callerScope,id:familyId\}/);
  assert.match(web,/\{w\.noInvite\}/);
- assert.match(native,/createdFamilyReceipt=result/);
- assert.match(native,/createdFamilyReceipt\?\.let \{ receipt->/);
- assert.match(native,/receipt\.getJSONArray\("children"\)/);
- assert.match(native,/onClick=\{done\(receipt\.getString\("familyId"\)\)\}/);
+ const parent=read('apps/android/app/src/main/java/de/madrasty/app/school/FamiliesScreen.kt');
+ const group=read('apps/android/app/src/main/java/de/madrasty/app/school/FamilyGroupScreen.kt');
+ assert.match(native,/receipt.getJSONArray\("children"\)/);
+ assert.match(native,/if\(model.session\?\.actor==actor\)\{gate.dirty=false;done\(result\)\}/);
+ assert.match(parent,/createdFamily=id;createdFamilyReceipt=receipt;wizard=false;group=id;mode="families"/);
+ assert.match(group,/creationResult\?\.optString\("familyId"\)==id/);
+ assert.match(group,/registration.getJSONArray\("children"\)/);
 });

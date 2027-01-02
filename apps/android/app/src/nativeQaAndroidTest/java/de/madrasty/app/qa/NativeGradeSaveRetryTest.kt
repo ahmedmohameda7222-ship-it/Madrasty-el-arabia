@@ -157,12 +157,11 @@ class NativeGradeSaveRetryTest {
                 }
             }
             tap(exact(clickable("Mehr")))
-            tap(exact(clickable("Hausaufgaben korrigieren")),scroll=true)
+            tap(exact(clickable("Hausaufgaben")),scroll=true)
             tap(exact(hasClickAction() and hasText(title,substring=true)),scroll=true)
-            // The authorized More caller is Gradebook(null). The production
-            // Gradebook owns its selected work locally; below we require the
-            // actual roster fields and exact provider work in the write gate.
-            compose.runOnIdle{assertEquals(WorkspacePage.Gradebook(),navigation.page)}
+            tap(exact(clickable("Bewertungsliste")),scroll=true)
+            // The ordinary Homework workspace opens its exact authorized roster.
+            compose.runOnIdle{assertEquals(WorkspacePage.Gradebook(work,homeworkWorkspace=true),navigation.page)}
             val opener=clickable("Einzelbewertung")
             var stage="roster-openers"
             val editedScore:SemanticsNodeInteraction

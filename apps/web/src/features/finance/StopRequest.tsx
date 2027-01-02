@@ -95,12 +95,13 @@ function RequestForm({locale,initialStudent,returnChild,month,optionsAvailable,s
       const result=await command("/enrollment-stops","POST",input.data,enrollmentStop);
       if(!active.current)return;
       if(result.studentId!==input.data.studentId||result.lastAttendanceMonth!==month||result.duration!=="one_month"||
-        result.startMonth!==start||result.endMonthExclusive!==end)throw new Error("Stop receipt mismatch");
+        result.startMonth!==start||result.endMonthExclusive!==end||result.state!=="approved"||result.canDecide||result.canWithdraw)throw new Error("Stop receipt mismatch");
       setSaved(result);submitted();
     }catch(problem){if(active.current)setError(timetableError(locale,problem));}
     finally{submitting.current=false;if(active.current){setPending(false);setBusy(false);}}
   }
-  if(saved)return <div className="notice auth-form" role="status"><p ref={confirmationFocus} tabIndex={-1}>{text.saved} · {text[saved.state]}</p>
+  if(saved)return <div className="notice auth-form" role="status"><p ref={confirmationFocus} tabIndex={-1}>{text.pauseSaved}</p>
+    <StopMonths locale={locale} last={saved.lastAttendanceMonth} start={saved.startMonth} end={saved.endMonthExclusive} grouped/>
     <Link className="plain-button" href={`${root}?request=${saved.id}${initialStudent?"&student="+encodeURIComponent(initialStudent):""}${returnChild?"&returnChild="+encodeURIComponent(returnChild):""}`}>{text.title}</Link></div>;
   return <>
     <form className="auth-form" onSubmit={(event)=>void save(event)}>
@@ -111,7 +112,7 @@ function RequestForm({locale,initialStudent,returnChild,month,optionsAvailable,s
         <option value="">{text.choose}</option>{items.map((item)=><option key={item.id} value={item.id}>{item.displayName} · {item.studentNumber}</option>)}
       </NativeScopeSelect></label>}</AcademicPageItems>
       {start&&end&&<StopMonths locale={locale} last={month} start={start} end={end} grouped/>}
-      <p id="stop-request-warning">{ar?"الطلب للشهر القادم فقط. يبدأ التوقف فقط بعد تأكيد الموافقة في نظام المدرسة. رسوم الشهر الحالي لا تتغير؛ وأي تغيير في الرسوم اللاحقة يُؤكَّد بعد القرار.":"Der Antrag gilt nur für den nächsten Monat. Die Pause beginnt erst nach bestätigter Genehmigung im Schulsystem. Der Beitrag für diesen Monat bleibt unverändert; Änderungen späterer Beiträge werden nach der Entscheidung bestätigt."}</p>
+      <p id="stop-request-warning">{ar?"التوقف للشهر القادم فقط ويُسجَّل تلقائيًا دون موافقة. رسوم الشهر الحالي لا تتغير، ولا تُستحق رسوم المشاركة الشهرية خلال شهر التوقف. بعد شهر التوقف تُستأنف المشاركة تلقائيًا. إذا سبق دفع رسوم شهر التوقف، تتولى المدرسة تسويتها.":"Die Pause gilt nur für den nächsten Monat und wird ohne Genehmigung erfasst. Der Beitrag für diesen Monat bleibt unverändert. Für den Pausenmonat fällt kein regulärer Monatsbeitrag an. Danach beginnt die Teilnahme automatisch wieder. Bereits gezahlte Beiträge für den Pausenmonat klärt die Schule."}</p>
       <NativeButton type="submit" variant="primary" disabled={!valid} busy={busy}
         aria-describedby="stop-request-warning" busyLabel={ar?"جارٍ الحفظ":"Wird gespeichert"}>{text.submit}</NativeButton>
     </form>

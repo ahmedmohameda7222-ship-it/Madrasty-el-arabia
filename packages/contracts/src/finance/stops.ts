@@ -11,8 +11,8 @@ export const stopWithdraw=z.object({action:z.literal("withdraw"),revision:revisi
 export const stopDecision=z.object({
   decision:z.enum(["approve","reject"]),note:z.string().trim().min(1).max(800).optional(),revision:revisionSchema,
 }).strict();
-export const stopQuery=pageQuerySchema.extend({studentId:id.optional(),status:stopState.optional()});
-export const stopOptions=z.object({schoolMonth:billingMonth,mayDecide:z.boolean()});
+export const stopQuery=pageQuerySchema.extend({studentId:id.optional(),status:stopState.optional(),pauseMonth:billingMonth.optional()});
+export const stopOptions=z.object({schoolMonth:billingMonth,mayDecide:z.boolean(),upcomingPauseCount:z.int().nonnegative().optional()});
 const namedStudent={studentId:id,studentNumber:text,studentName:text};
 export const enrollmentStop=z.object({
   id,...namedStudent,requesterId:id,lastAttendanceMonth:billingMonth,startMonth:billingMonth,endMonthExclusive:billingMonth.nullable(),

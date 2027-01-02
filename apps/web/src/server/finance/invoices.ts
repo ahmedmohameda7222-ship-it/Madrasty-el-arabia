@@ -14,7 +14,7 @@ const time="YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"";
 const position=z.object({id:z.uuid(),issuedAt:z.iso.datetime()});
 const previewSource=invoicePreviewRow.omit({totalMinor:true}).array();
 const publishedBatch=z.object({
-  issued:z.array(z.object({invoiceId:z.uuid(),studentId:z.uuid(),payerId:z.uuid(),period:billingMonth,dueDate:schoolDateSchema,revision:z.int().min(1)})),
+  issued:z.array(z.object({invoiceId:z.uuid(),studentId:z.uuid(),payerId:z.uuid().nullable(),period:billingMonth,dueDate:schoolDateSchema,revision:z.int().min(1)})),
   existing:z.uuid().array(),skipped:z.array(z.object({studentId:z.uuid(),reason:previewOutcome})),
 });
 function readCursor(value?:string){
@@ -80,23 +80,30 @@ export function listInvoices(actor:ActorContext,input:z.infer<typeof invoiceQuer
       if(!scope.allowed)throw new ApiError("forbidden");
     }
     if(input.familyId&&actor.persona!=="admin")throw new ApiError("forbidden");
+    if(input.state==="applied"&&actor.persona!=="admin")throw new ApiError("forbidden");
+    if(input.state==="history"&&actor.persona!=="guardian")throw new ApiError("forbidden");
     if(input.payerInvoice)await requireCapability(tx,actor,"finance.post");
-    const rows=invoiceSummary.array().parse(await tx`select ${fields(tx)}
-      from app.invoice_rows(null,${input.period?input.period+"-01":null}::date,${input.studentId??null}::uuid,${input.state==="open"?null:input.state??null}::text,false) j
+    const rows=invoiceSummary.array().parse(await tx`select ${fields(tx)}${actor.persona==="admin"?tx`,array(select distinct g.display_name from app.family_group_student f join app.family_group g on g.id=f.family_id where f.student_id=j.student_id order by g.display_name) as "familyNames"`:tx``}
+      from app.invoice_rows(null,${input.period?input.period+"-01":null}::date,${input.studentId??null}::uuid,${input.state==="open"||input.state==="history"||input.state==="applied"?null:input.state??null}::text,false) j
       where (${input.familyId??null}::text is null or j.student_id in (select student_id from app.finance_family_students(${input.familyId??null}::text)))
         and (not ${input.state==="open"}::boolean or j.state in ('unpaid','partial'))
+        and (not ${actor.persona==="guardian"&&input.state==="open"}::boolean or j.balance_minor>0)
+        and (not ${input.state==="applied"}::boolean or j.allocated_minor>0)
+        and (not ${input.state==="history"}::boolean or j.state in ('paid','cancelled'))
         and (${input.payerInvoice??null}::uuid is null or j.id in (select invoice_id from app.finance_same_payer_invoices(${input.payerInvoice??null}::uuid)))
         and (${after?.id??null}::uuid is null or (j.issued_at,j.id)<(${after?.issuedAt??null}::timestamptz,${after?.id??null}::uuid))
         and (${input.q||null}::text is null or strpos(lower(j.student_name),lower(${input.q||null}::text))>0
           or strpos(lower(j.student_number),lower(${input.q||null}::text))>0 or strpos(lower(j.invoice_number),lower(${input.q||null}::text))>0
-          or strpos(lower(j.payer_name),lower(${input.q||null}::text))>0)
+          or strpos(lower(j.payer_name),lower(${input.q||null}::text))>0
+          or (${actor.persona==="admin"}::boolean and exists(select 1 from app.family_group_student f join app.family_group g on g.id=f.family_id
+            where f.student_id=j.student_id and strpos(lower(g.display_name),lower(${input.q||null}::text))>0)))
       order by j.issued_at desc,j.id desc limit ${input.limit+1}`);
     const items=rows.slice(0,input.limit),end=items.at(-1);
     return {items,nextCursor:rows.length>input.limit&&end?Buffer.from(JSON.stringify(position.parse(end))).toString("base64url"):undefined};
   });
 }
 
-const correctedInvoice=invoiceCorrectionResult.extend({studentId:z.uuid(),payerId:z.uuid(),period:billingMonth,dueDate:schoolDateSchema});
+const correctedInvoice=invoiceCorrectionResult.extend({studentId:z.uuid(),payerId:z.uuid().nullable(),period:billingMonth,dueDate:schoolDateSchema});
 export async function correctInvoice(actor:ActorContext,id:string,key:string|null,input:z.infer<typeof invoiceCorrectionInput>){
   const result=await commitCommand(actor,"finance.invoice.correct",key,hashCommand({id,...input}),{
     authorize:async tx=>{

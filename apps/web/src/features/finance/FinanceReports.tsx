@@ -18,7 +18,6 @@ import {receiptCopy} from "./receipt-ui";
 import css from "./FinanceWorkspace.module.css";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 import {FinanceOverview} from "./FinanceOverview";
-import {ParentFinanceTabs} from "./FinanceNavigation";
 import {ParentFinanceFilters} from "./ParentFinanceFilters";
 import {readFinanceReportContext,writeFinanceReportContext} from "./report-context";
 
@@ -53,9 +52,9 @@ type ParentInvoice=ReturnType<typeof invoiceSummary.parse>;
 function enabledReportFilters(selected:FinanceReportQuery,staff:boolean){
   return staff?selected:{period:selected.period,studentId:selected.studentId};
 }
-function guardianPreviewMatches(items:ParentInvoice[],filters:FinanceReportQuery){
-  return items.length<=3&&new Set(items.map(item=>item.id)).size===items.length&&items.every(item=>
-    (item.state==="unpaid"||item.state==="partial")&&item.balanceMinor>0&&
+function guardianInvoiceListMatches(items:ParentInvoice[],filters:FinanceReportQuery,history:boolean){
+  return new Set(items.map(item=>item.id)).size===items.length&&items.every(item=>
+    (history?(item.state==="paid"||item.state==="cancelled"):(item.state==="unpaid"||item.state==="partial")&&item.balanceMinor>0)&&
     (!filters.period||item.period===filters.period)&&(!filters.studentId||item.studentId===filters.studentId));
 }
 function guardianReportDocumentHref(root:string,params:URLSearchParams,kind:"invoice"|"receipt",id:string){
@@ -77,7 +76,7 @@ function queryString(filters:FinanceReportQuery){
   return search.toString();
 }
 
-export function FinanceReports({locale,staff,initial,canPost=false,canIssue=false}:{locale:Locale;staff:boolean;initial:FinanceReportQuery;canPost?:boolean;canIssue?:boolean}){
+export function FinanceReports({locale,staff,initial,canPost=false,canIssue=false,canBank=false,schoolMonth}:{locale:Locale;staff:boolean;initial:FinanceReportQuery;canPost?:boolean;canIssue?:boolean;canBank?:boolean;schoolMonth?:string}){
   const text=copy[locale];
   const routeParams=useSearchParams();
   const [filters,setFilters]=useState(()=>enabledReportFilters({...initial,...readFinanceReportContext(routeParams)},staff));
@@ -86,13 +85,19 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
     const params=writeFinanceReportContext(new URLSearchParams(routeParams.toString()),next);
     window.history.replaceState(null,"",window.location.pathname+(params.size?`?${params}`:"")+window.location.hash);
   }
+  const [optionsOpen,setOptionsOpen]=useState(()=>staff&&!!(filters.studentId||filters.status||filters.asOf||filters.classId||filters.receivedFrom||filters.receivedThrough));
+  const [reportOpen,setReportOpen]=useState(optionsOpen);
+  const [overviewMonth,setOverviewMonth]=useState(initial.period??schoolMonth);
   const [refresh,update]=useState(0);
   const [filterOpen,setFilterOpen]=useState(false),[didTry,setDidTry]=useState(false),[applied,setApplied]=useState(false);
   const filtersOrigin=useRef<HTMLButtonElement>(null),filterId=useId();
-  function openFilters(){edit(filters);setDidTry(false);setFilterOpen(true);}
+  function openFilters(){edit(filters);setDidTry(false);setFilterOpen(true);setReportOpen(true);}
   function closeFilters(){setDidTry(false);setFilterOpen(false);}
   const ar=locale==="ar",close=ar?"إغلاق":"Schließen";
-  const summary=useTimetableRead(`/finance/reports/summary?${queryString(filters)}`,financeReportSummary,refresh);
+  const sameCohort=staff&&!!overviewMonth&&queryString(filters)===queryString({period:overviewMonth});
+  const cohort=useTimetableRead(staff&&overviewMonth?`/finance/reports/summary?period=${overviewMonth}`:null,financeReportSummary,refresh);
+  const otherSummary=useTimetableRead(!staff||optionsOpen&&(reportOpen||filterOpen)&&!sameCohort?`/finance/reports/summary?${queryString(filters)}`:null,financeReportSummary,refresh);
+  const summary=sameCohort?cohort:otherSummary;
   function patch<Key extends keyof FinanceReportQuery>(field:Key,value:FinanceReportQuery[Key]){
     edit(old=>({...old,[field]:value,...(field==="period"&&value!==old.period?{classId:undefined}:{})}));
   }
@@ -101,7 +106,7 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
     setDidTry(true);
     const checked=reportFilterValid(draft,summary.value?.data?.schoolDate);
     if(!checked){const form=event.currentTarget as HTMLFormElement;requestAnimationFrame(()=>form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());return;}
-    setFilters(checked);persist(checked);update(n=>n+1);setApplied(true);closeFilters();
+    setFilters(checked);if(staff&&checked.period&&(!schoolMonth||checked.period<=schoolMonth))setOverviewMonth(checked.period);persist(checked);update(n=>n+1);setApplied(true);closeFilters();
   }
   function focus(values:Partial<FinanceReportQuery>){
     const next=financeReportQuery.safeParse(enabledReportFilters({...filters,...values},staff));
@@ -117,9 +122,9 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
   const reportFiltered=!!(filters.period||filters.classId||filters.studentId||filters.status||filters.receivedFrom||filters.receivedThrough||filters.asOf);
   return <section className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1>{staff?text.title:locale==="ar"?"الرسوم والمدفوعات":"Finanzen"}</h1>
-    {!staff&&<><ParentFinanceTabs locale={locale} section="overview" student={filters.studentId} period={filters.period}/><ParentFinanceFilters locale={locale} month={filters.period} student={filters.studentId} onMonth={period=>focus({period,cutoff:undefined})} onStudent={studentId=>focus({studentId,cutoff:undefined})}/></>}
-    {staff&&<FinanceOverview locale={locale} month={filters.period} refresh={refresh} canPost={canPost} canIssue={canIssue}/>}
-    {staff&&<>
+    {staff&&<><FinanceOverview locale={locale} month={overviewMonth} schoolMonth={schoolMonth} refresh={refresh} canPost={canPost} canIssue={canIssue} canBank={canBank} optionsOpen={optionsOpen} cohort={cohort} onOptions={()=>setOptionsOpen(value=>!value)} onMonth={month=>{setOverviewMonth(month);const next={period:month};setFilters(next);edit(next);persist(next);update(n=>n+1);}}/></>}
+    {staff&&optionsOpen&&<>
+      <NativeButton onClick={()=>update(n=>n+1)}>{ar?"تحديث":"Aktualisieren"}</NativeButton>
       <button ref={filtersOrigin} className="plain-button" type="button" aria-haspopup="dialog" aria-expanded={filterOpen} onClick={openFilters}>{ar?"تصفية التقرير":"Bericht filtern"}</button>
       {applied&&!summary.pending&&summary.value?.readRevision===refresh&&!summary.value.error&&summary.value.data?.scope==="staff"&&
         <p role="status" className={css.secondary}>{ar?"تم تحديث التقرير.":"Der Bericht wurde aktualisiert."}</p>}
@@ -133,7 +138,7 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
           .map(value=>financeDate(value,locale)).join(" / ")}</>}
       </p>}
     </>}
-    {staff&&<NativeOverlay open={filterOpen} trigger={filtersOrigin} onDismiss={closeFilters} restoreFallback
+    {staff&&optionsOpen&&<NativeOverlay open={filterOpen} trigger={filtersOrigin} onDismiss={closeFilters} restoreFallback
       dismissOutside sheet={{closeLabel:close,blocked:false}} className="scope-sheet auth-form" aria-labelledby={filterId}>
       <h2 id={filterId}>{ar?"تصفية التقرير":"Bericht filtern"}</h2>
       <form className="auth-form" onSubmit={apply} noValidate>
@@ -166,22 +171,27 @@ export function FinanceReports({locale,staff,initial,canPost=false,canIssue=fals
         </NativeActionGroup>
       </form>
     </NativeOverlay>}
-    <AsyncRegion shape="finance"><TimetableRead locale={locale} result={summary} showRefresh>{data=>
+    {(!staff||optionsOpen&&reportOpen)&&<AsyncRegion shape="finance"><TimetableRead locale={locale} result={summary} showRefresh>{data=>
       data.scope===(staff?"staff":"payer")?<ReportBody locale={locale} data={data} filters={filters} reportFiltered={reportFiltered}
-        current={!summary.pending&&!summary.value?.error&&summary.value?.readRevision===refresh} refresh={refresh} focus={focus}/>:
-        <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}</TimetableRead></AsyncRegion>
+        current={!summary.pending&&!summary.value?.error&&summary.value?.readRevision===refresh} refresh={refresh} focus={focus} childBound={!!routeParams.get("returnChild")}/>:
+        <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}</TimetableRead></AsyncRegion>}
 
   </section>;
 }
 
-function ReportBody({locale,data,filters,refresh,focus,current,reportFiltered}:{
-  locale:Locale;data:Summary;filters:FinanceReportQuery;refresh:number;focus:(updates:Partial<FinanceReportQuery>)=>void;current:boolean;reportFiltered:boolean;
+function ReportBody({locale,data,filters,refresh,focus,current,reportFiltered,childBound}:{
+  locale:Locale;data:Summary;filters:FinanceReportQuery;refresh:number;focus:(updates:Partial<FinanceReportQuery>)=>void;current:boolean;reportFiltered:boolean;childBound:boolean;
 }){
   const text=copy[locale],root=`/${locale}/school/more`,isSchool=data.scope==="staff"&&!filters.studentId&&!filters.classId;
   const query=queryString({...filters,asOf:data.asOf,cutoff:data.cutoff});
-  const [historyOpen,setHistoryOpen]=useState(false);
-  const page=useAcademicPage(data.scope==="staff"||historyOpen?`/finance/reports/statement?limit=25&${query}`:null,entries,refresh,true,true);
   const route=useSearchParams();
+  const fromHome=route.get("from")==="home"||["finance-home","finance-home-history"].includes(route.get("view")??"");
+  const [filtersExpanded,setFiltersExpanded]=useState(false);
+  const [historyOpen,setHistoryOpen]=useState(()=>["finance-history","finance-home-history"].includes(route.get("view")??""));
+  useLayoutEffect(()=>{if(data.scope==="payer"&&fromHome&&route.get("from")!=="home"){const params=new URLSearchParams(window.location.search);params.set("from","home");window.history.replaceState(null,"",window.location.pathname+"?"+params);}},[data.scope,fromHome,route]);
+  function selectHistory(history:boolean){setHistoryOpen(history);const params=new URLSearchParams(window.location.search);if(history||fromHome)params.set("view",fromHome?(history?"finance-home-history":"finance-home"):"finance-history");else params.delete("view");window.history.replaceState(null,"",window.location.pathname+(params.size?"?"+params:"")+window.location.hash);}
+  const [statementOpen,setStatementOpen]=useState(false);
+  const page=useAcademicPage(data.scope==="staff"||historyOpen&&statementOpen?`/finance/reports/statement?limit=25&${query}`:null,entries,refresh,true,true);
   const {persona,accountId,sessionId}=useAccountScope();
   const [busy,setBusy]=useState(false),[failed,setFailed]=useState(false);
   const exportScope=JSON.stringify([accountId,sessionId,persona,data.scope,query]);
@@ -213,11 +223,13 @@ function ReportBody({locale,data,filters,refresh,focus,current,reportFiltered}:{
   const invoiceParams=new URLSearchParams();
   if(filters.studentId)invoiceParams.set("student",filters.studentId);
   if(filters.period)invoiceParams.set("period",filters.period);
-  for(const key of ["returnChild","returnFamily"]){const value=route.get(key);if(value)invoiceParams.set(key,value);}
-  const openParams=new URLSearchParams({limit:"3",state:"open"});
+  for(const key of ["returnChild","returnFamily","from"]){const value=route.get(key);if(value)invoiceParams.set(key,value);}
+  if(historyOpen||fromHome)invoiceParams.set("view",fromHome?(historyOpen?"finance-home-history":"finance-home"):"finance-history");
+  const openParams=new URLSearchParams({limit:"25",state:historyOpen?"history":"open"});
   if(filters.studentId)openParams.set("studentId",filters.studentId);
   if(filters.period)openParams.set("period",filters.period);
-  const preview=useTimetableRead(data.scope==="payer"?`/finance/invoices?${openParams}`:null,openInvoices,refresh);
+  const invoiceList=useAcademicPage(data.scope==="payer"?`/finance/invoices?${openParams}`:null,openInvoices,refresh,true,true);
+  const payerRows=invoiceList.visible?.items;
   const documentHref=(kind:"invoice"|"receipt",id:string)=>guardianReportDocumentHref(root,invoiceParams,kind,id);
   if(data.scope==="payer")return <>
     {data.totals.length===0&&<div className={css.panel}><h2>{locale==="ar"?"لا توجد فواتير بعد":"Noch keine Rechnungen"}</h2><p className={css.secondary}>{locale==="ar"?"هنا هتلاقي رسوم أطفالك ومدفوعاتك بعد إصدار الفواتير.":"Hier sehen Sie die Gebühren und Zahlungen Ihrer Kinder, sobald Rechnungen ausgestellt wurden."}</p></div>}
@@ -225,18 +237,22 @@ function ReportBody({locale,data,filters,refresh,focus,current,reportFiltered}:{
       <div className={css.balance}><small>{locale==="ar"?"المبلغ المتبقي":"Offener Betrag"}</small><strong><bdi dir="ltr">{financeAmount(value.outstandingMinor,value.currency,locale)}</bdi></strong></div>
       <dl className={`${css.parentSummaryRows} confirmed-number`}>{([[locale==="ar"?"الرسوم":"Gebühren",value.collectibleMinor],[locale==="ar"?"المدفوع":"Bezahlt",value.appliedMinor]] as const).map(([label,amount])=><div key={label}><dt>{label}</dt><dd><bdi dir="ltr">{financeAmount(amount,value.currency,locale)}</bdi></dd></div>)}</dl>
     </div>)}
-    <section className="auth-form" data-parent-open-invoices aria-label={locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen"}>
-      <h2>{locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen"}</h2>
-      <AsyncRegion shape="records"><TimetableRead locale={locale} result={preview} showRefresh>{items=>
-        !guardianPreviewMatches(items,filters)?<AsyncSurface locale={locale} state={{kind:"error",retry:preview.retry}}/>:
-        items.length?<ul className={css.recordList}>{items.map(item=><li key={item.id}><InvoiceSummaryRow locale={locale} item={item} href={documentHref("invoice",item.id)}/></li>)}</ul>:
-          <p className={css.secondary} role="status">{locale==="ar"?"لا توجد فواتير مستحقة في الفترة المختارة.":"Keine offenen Rechnungen im gewählten Zeitraum."}</p>}
-      </TimetableRead></AsyncRegion>
-      <Link className="plain-button" href={`${root}/invoices${invoiceParams.size?"?"+invoiceParams.toString():""}`}>{locale==="ar"?"كل الفواتير":"Alle Rechnungen"}</Link>
+    {filters.studentId&&payerRows?.length&&guardianInvoiceListMatches(payerRows,filters,historyOpen)?<p className={css.secondary}><bdi>{payerRows[0].studentName}</bdi></p>:null}
+    <details className={css.disclosure} onToggle={event=>setFiltersExpanded(event.currentTarget.open)}><summary>{locale==="ar"?"تصفية (اختياري)":"Filter (optional)"}</summary>{filtersExpanded&&<ParentFinanceFilters locale={locale} month={filters.period} student={filters.studentId} allowStudent={!childBound} onMonth={period=>focus({period,cutoff:undefined})} onStudent={studentId=>focus({studentId,cutoff:undefined})}/>}</details>
+    <div className={css.tabs} role="group" aria-label={locale==="ar"?"الفواتير":"Rechnungen"}>
+      <button type="button" className="plain-button" aria-pressed={!historyOpen} onClick={()=>selectHistory(false)}>{locale==="ar"?"مستحقة":"Offen"}</button>
+      <button type="button" className="plain-button" aria-pressed={historyOpen} onClick={()=>selectHistory(true)}>{locale==="ar"?"السجل":"Verlauf"}</button>
+    </div>
+    <section className="auth-form" data-parent-finance-history={historyOpen?true:undefined} data-parent-open-invoices={!historyOpen?true:undefined} aria-label={historyOpen?(locale==="ar"?"سجل الفواتير":"Rechnungsverlauf"):(locale==="ar"?"الفواتير المستحقة":"Offene Rechnungen")}>
+      <AsyncRegion shape="records">{payerRows&&!guardianInvoiceListMatches(payerRows,filters,historyOpen)?<AsyncSurface locale={locale} state={{kind:"error",retry:invoiceList.retry}}/>:
+        <AcademicPageItems locale={locale} page={invoiceList} emptyMessage={historyOpen?(locale==="ar"?"لا توجد فواتير مسددة أو ملغاة.":"Keine bezahlten oder stornierten Rechnungen."):(locale==="ar"?"لا توجد فواتير مستحقة.":"Keine offenen Rechnungen.")}>
+          {items=><ul className={css.recordList}>{items.map(item=><li key={item.id}><InvoiceSummaryRow locale={locale} item={item} href={documentHref("invoice",item.id)} showStudent={!filters.studentId}/></li>)}</ul>}
+        </AcademicPageItems>}
+      </AsyncRegion>
     </section>
-    {data.totals.length>0&&<details className={css.disclosure} data-parent-finance-history onToggle={event=>setHistoryOpen(event.currentTarget.open)}>
+    {historyOpen&&<details className={css.disclosure} data-payer-movements onToggle={event=>setStatementOpen(event.currentTarget.open)}>
       <summary>{locale==="ar"?"حركات كشف الحساب":"Buchungsvorgänge"}</summary>
-      {historyOpen&&<AcademicPageItems locale={locale} page={page} filteredEmpty={reportFiltered} emptyMessage={locale==="ar"?"لا توجد حركات مالية.":"Keine Buchungen."}>
+      {statementOpen&&<AcademicPageItems locale={locale} page={page} filteredEmpty={reportFiltered} emptyMessage={locale==="ar"?"لا توجد حركات مالية.":"Keine Buchungen."}>
         {rows=><ul className={css.recordList}>{rows.map(item=><StatementLine key={item.kind+":"+item.id} locale={locale} item={item} documentHref={documentHref}/>)}</ul>}
       </AcademicPageItems>}
     </details>}
@@ -269,7 +285,7 @@ function ReportBody({locale,data,filters,refresh,focus,current,reportFiltered}:{
         </dl></details>
         <div className="header-actions">
           {value.overdueCount>0&&<button type="button" className="plain-button" disabled={!current} onClick={()=>focus({status:"overdue",asOf:data.asOf,cutoff:data.cutoff})}>{text.lateQueue} · {value.overdueCount}</button>}
-          {value.matchingCount!==null&&value.matchingCount>0&&<Link className="plain-button" href={`${root}/receipts?state=needs_matching`}>{text.matchQueue} · {value.matchingCount}</Link>}
+          {value.matchingCount!==null&&value.matchingCount>0&&<p role="status">{text.matchQueue} · {value.matchingCount}</p>}
         </div>
       </div>;
     })}

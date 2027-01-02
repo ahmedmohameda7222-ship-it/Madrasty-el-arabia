@@ -35,8 +35,20 @@ test("UI-T04-04 the actual Guardian excuse keeps its authorized device draft thr
     const reason=page.getByRole("textbox",{name:"Grund der Abwesenheit"});
     const staged="Synthetischer QA-Entwurf, nicht gesendet";
     await reason.fill(staged);
-    await expect(page.getByText("Entschuldigung nicht gesendet",{exact:true})).toBeVisible();
-    await expect(page.getByLabel("Tag der Abwesenheit")).toHaveValue(initial.schoolDate);
+    await expect(page.getByText("Entschuldigung nicht gesendet",{exact:true})).toHaveCount(0);
+    const selector=page.getByLabel("Tag der Abwesenheit");
+    await expect(selector).toHaveValue(initial.schoolDate);
+    expect(await selector.locator("option").evaluateAll(options=>options.map(option=>(option as HTMLOptionElement).value))).toEqual(initial.lessonDates);
+    const next=initial.lessonDates.find((date:string)=>date!==initial.schoolDate);expect(next).toBeTruthy();
+    const exactDateRequest=`**/api/v1${path}?date=${next}`;
+    let release!:()=>void;const hold=new Promise<void>(resolve=>{release=resolve;});
+    await page.route(exactDateRequest,async route=>{await hold;await route.continue();});
+    try{
+      await selector.selectOption(next);
+      await expect(page.getByRole("button",{name:"Entschuldigung an die Schule senden"})).toHaveCount(0);
+    }finally{release();}
+    await expect(selector).toHaveValue(next);await expect(reason).toHaveValue("");
+    await selector.selectOption(initial.schoolDate);await expect(reason).toHaveValue(staged);
     await expect(page.locator("nav.school-nav")).toHaveCount(0);
     const back=page.getByRole("link",{name:/^Zurück.*Kinder/});
     await expect(back).toHaveCount(1);
@@ -45,7 +57,7 @@ test("UI-T04-04 the actual Guardian excuse keeps its authorized device draft thr
     await entry.click();
     await expect(reason).toHaveValue(staged);
     await expect(page.getByLabel("Tag der Abwesenheit")).toHaveValue(initial.schoolDate);
-    await expect(page.getByText("Entschuldigung nicht gesendet",{exact:true})).toBeVisible();
+    await expect(page.getByText("Entschuldigung nicht gesendet",{exact:true})).toHaveCount(0);
     expect((await snapshot()).receipts).toEqual(initial.receipts);
     expect(writes).toBe(0);
     await mkdir("qa-artifacts/ui-after",{recursive:true});

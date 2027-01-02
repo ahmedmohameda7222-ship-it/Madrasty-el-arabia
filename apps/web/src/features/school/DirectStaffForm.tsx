@@ -1,4 +1,5 @@
 "use client";
+import {PasswordChecklist} from "@/features/identity/PasswordChecklist";
 import {NativeOverlay} from "@/ui/NativeOverlays";
 import {useRouter} from "next/navigation";
 import {ActiveTask} from "@/ui/ScreenMode";
@@ -29,19 +30,6 @@ const copy={
     select:"Auswählen",assigning:"Klasse",assignmentUnavailable:"Die gewählte Klasse konnte nicht bestätigt werden. Laden Sie die Klassen erneut oder wählen Sie ausdrücklich ein Konto ohne Klasse.",withoutAssignment:"Konto ohne Klasse",assignmentLater:"Das Konto kann ohne Klasse erstellt werden. Ergänzen Sie die Zuordnung anschließend unter Klassen und Zuordnungen.",emptyYears:"Kein Schuljahr verfügbar.",emptyClasses:"Keine Klassen für dieses Schuljahr verfügbar.",
   },
 } as const;
-const grants:Record<string,[string,string]>={
-  "school.manage":["إدارة المدرسة والفصول","Schule und Klassen"],
-  "students.manage":["الأطفال والأسر","Schüler und Familien"],
-  "staff.invite":["إضافة المدرسين","Lehrkräfte hinzufügen"],
-  "attendance.supervise":["الإشراف على الحضور","Anwesenheit beaufsichtigen"],
-  "academics.supervise":["الإشراف الأكاديمي","Unterricht beaufsichtigen"],
-  "comms.publish":["الإعلانات","Mitteilungen"],
-  "finance.read":["عرض الحسابات","Gebühren einsehen"],
-  "finance.issue":["الفواتير","Rechnungen erstellen"],
-  "finance.post":["المدفوعات","Zahlungen erfassen"],
-  "finance.export":["التصدير المالي","Abrechnungen exportieren"],
-  "bank.configure":["إعداد البنك","Zahlungskonto konfigurieren"],
-};
 const yearList=yearSchema.array(), classList=schoolClassSchema.array();
 type Year=z.infer<typeof yearSchema>;
 type Classroom=z.infer<typeof schoolClassSchema>;
@@ -130,7 +118,7 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
     requestApi("/school/years",yearList,{signal:controller.signal}).then(({data})=>{
       if(controller.signal.aborted)return;
       setYearRead({kind:"ready",data});
-      const active=data.find(y=>y.state==="active")??data.find(y=>y.state!=="closed");
+      const active=data.find(y=>y.state==="active");
       if(active)setYearId(current=>current||active.id);
     }).catch(e=>{if(!controller.signal.aborted)setYearRead({kind:"error",message:assignmentError(e)});});
     return()=>controller.abort();
@@ -180,27 +168,25 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
       <fieldset disabled={!hydrated||busy} className={styles.provisionFields}>
       <label className={styles.field}>{t.name}<input {...field("displayName")} className={styles.input} name="displayName" maxLength={200} required/>{fieldProblem("displayName")}</label>
       <label className={styles.field}>{t.email}<input {...field("email")} className={styles.input} name="email" type="email" dir="ltr" required autoComplete="off"/>{fieldProblem("email")}</label>
+      <label className={styles.field}>{t.phone}<input {...field("workPhone")} className={styles.input} name="workPhone" type="tel" dir="ltr" maxLength={48}/>{fieldProblem("workPhone")}</label>
       <div className={styles.field}><label htmlFor="staff-account-password">{t.password}</label><PasswordField locale={locale} className={styles.input} {...field("password","staff-password-requirements")} name="password" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" required/>{fieldProblem("password")}</div>
-      <p id="staff-password-requirements" className={styles.muted}>{dictionary(locale)["password.requirements"]}</p>
-      <div className={styles.field}><label htmlFor="staff-confirm-password">{locale==="ar"?"تأكيد كلمة المرور":"Passwort bestätigen"}</label><PasswordField locale={locale} className={styles.input} {...field("confirmPassword")} name="confirmPassword" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" required/>{fieldProblem("confirmPassword")}</div>
-      <p className={styles.muted}>{t.passwordHint}</p>
-      <div className={styles.twoCols}>
-        <label className={styles.field}>{t.phone}<input {...field("workPhone")} className={styles.input} name="workPhone" type="tel" dir="ltr" maxLength={48}/>{fieldProblem("workPhone")}</label>
+      <PasswordChecklist locale={locale} id="staff-password-requirements" passwordName="password" confirmationName="confirmPassword"/>
+      <div className={styles.field}><label htmlFor="staff-confirm-password">{locale==="ar"?"تأكيد كلمة المرور":"Passwort bestätigen"}</label><PasswordField locale={locale} className={styles.input} {...field("confirmPassword","staff-password-requirements-match")} name="confirmPassword" minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" required/>{fieldProblem("confirmPassword")}</div>
+      <details className={styles.details} open={problemField==="locale"||undefined}><summary>{t.language}</summary>
         <label className={styles.field}>{t.language}<select {...field("locale")} className={styles.select} name="locale" defaultValue={locale}>
           <option value="ar">العربية</option><option value="de">Deutsch</option>
         </select>{fieldProblem("locale")}</label>
-      </div>
+      </details>
       {role==="teacher"&&canAssignClasses&&<>
-        <hr className={styles.rule}/>
-        <h3 className={styles.cardTitle}>{t.assigning}</h3>
+
         <div className={styles.stack} aria-busy={assignmentReading}>
-          <div className={styles.twoCols}>
-            <label className={styles.field}>{t.year}<select className={styles.select} value={yearId}
+          <div className={styles.stack}>
+            <details className={styles.details}><summary>{t.year}</summary><label className={styles.field}>{t.year}<select className={styles.select} value={yearId}
               disabled={yearRead.kind!=="ready"||availableYears.length===0}
               onChange={e=>{const nextYear=e.target.value;if(nextYear===yearId)return;setYearId(nextYear);setClassId("");setClassRead({kind:"loading",yearId:nextYear});}}>
               <option value="">{t.select}</option>{availableYears.map(y=>
                 <option key={y.id} value={y.id}>{y.startsOn} – {y.endsExclusive}</option>)}
-            </select></label>
+            </select></label></details>
             <label className={styles.field}>{t.class}<select className={styles.select} value={classReady?classId:""}
               onChange={e=>setClassId(e.target.value)} disabled={!classReady||activeClasses.length===0}>
               <option value="">{t.noClass}</option>{activeClasses.map(c=><option key={c.id} value={c.id}>{c.code} · {locale==="ar"?c.nameAr:c.nameDe}</option>)}
@@ -216,16 +202,12 @@ export function DirectStaffForm({locale,role,canCreateAdmin,canAssignClasses=tru
           {classReady&&activeClasses.length===0&&<p className={styles.muted} role="status">{t.emptyClasses}</p>}
         </div>
         {assignmentReading&&<p className={styles.muted} role="status">{dictionary(locale).loading}</p>}
-        {!classId&&<p className={styles.muted}>{t.assignmentLater}</p>}
-        {assignmentBlocked&&<div className={styles.stack}>
+          {assignmentBlocked&&<div className={styles.stack}>
           <p className={styles.error} role="alert">{t.assignmentUnavailable}</p>
           <NativeButton onClick={()=>{setClassId("");setProblem("");}}>{t.withoutAssignment}</NativeButton>
         </div>}
       </>}
-      {role==="admin"&&canCreateAdmin&&<fieldset className={styles.details}><legend>{t.permissions}</legend>
-        <p className={styles.muted}>{locale==="ar"?"كل صلاحيات الإدارة التشغيلية متاحة تلقائيًا. يدير مدير المدرسة الرئيسي أدوار الإدارة.":"Alle operativen Admin-Berechtigungen werden automatisch vergeben. Die Admin-Rollenverwaltung bleibt dem Hauptadmin vorbehalten."}</p>
-        <ul>{adminOperationalCapabilities.map(key=><li key={key}>{grants[key][locale==="ar"?0:1]}</li>)}</ul>
-      </fieldset>}
+
       </fieldset>
       {problem&&!problemField&&<p className={styles.error} id="staff-provision-error" tabIndex={-1} role="alert">{problem}</p>}
       <NativeActionGroup className={styles.actions}>

@@ -24,7 +24,7 @@ test("UI-T08-10 Android Web Home pulls one real work queue refresh while retaini
     const shell=page.locator(".school-shell"),main=page.locator("#school-content");
     await expect(shell).toHaveAttribute("data-platform","android");
     await expect(shell).toHaveAttribute("data-persona","admin");
-    const queue=main.getByRole("link",{name:"Aufgaben öffnen",exact:true});
+    const queue=main.getByRole("link",{name:"Alle Aufgaben",exact:true});
     await expect(queue).toBeVisible();
     const active=page.locator("nav.school-nav").getByRole("link",{name:"Start",exact:true});
     await expect(active).toHaveAttribute("aria-current","page");
@@ -51,7 +51,7 @@ test("UI-T08-10 Android Web Home pulls one real work queue refresh while retaini
     await expect.poll(()=>reads).toBe(1);
     const indicator=main.getByRole("status",{name:"Aktualisieren"});
     await expect(indicator).toBeVisible();
-    const retainedQueue=main.locator('.admin-start-hero .hero-action[aria-disabled="true"]').filter({hasText:"Aufgaben öffnen"});
+    const retainedQueue=main.locator('#admin-home-open-tasks[aria-disabled="true"]').filter({hasText:"Alle Aufgaben"});
     await expect(retainedQueue).toBeVisible();
     await expect(queue).toHaveCount(0);
     await mkdir("qa-artifacts/ui-after",{recursive:true});

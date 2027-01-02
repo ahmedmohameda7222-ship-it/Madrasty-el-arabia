@@ -87,6 +87,7 @@ test("UI-T05-04 actual Teacher Homework Save retains unsaved form and confirms o
     const success=page.getByRole("status").filter({hasText:"Hausaufgabe gespeichert."});
     await title.fill(draft.title);
     await instructions.fill(draft.instructions);
+    if(!await from.isVisible())await form.locator("[data-homework-issue-disclosure] summary").click();
     await from.fill(draft.issuedOn);
     await due.fill(draft.dueOn);
     const assertDraft=async()=>{

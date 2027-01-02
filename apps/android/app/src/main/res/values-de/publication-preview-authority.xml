@@ -6,4 +6,6 @@
     <string name="publish_preview_count_unavailable">Nicht verfügbar</string>
     <string name="publish_preview_eligible_count">Berechtigte Benachrichtigungsempfänger beim Laden der Optionen:</string>
     <string name="publish_preview_not_delivered">Die Anzahl kann sich ändern; keine Zustellbestätigung.</string>
+    <string name="publish_event_direct_now">Die Veranstaltung wird nach Bestätigung sofort veröffentlicht.</string>
+    <string name="publish_event_add_attachment">Anhang hinzufügen (optional)</string>
 </resources>

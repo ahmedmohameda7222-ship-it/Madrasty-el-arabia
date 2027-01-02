@@ -28,7 +28,7 @@ test("UI-T06-04 actual authorized Web Staff visible Clear restores provider resu
     const subjects=["teacher","teacher-other"] as const;
     const queries=subjects.map(principal=>fixtureEmail(school.run,principal));
     const read=async(query:string)=>staffSchema.array().parse((await fixtureApi(school,
-      "/school/staff?"+new URLSearchParams({limit:"50",query}),{token:admin,persona:"admin"})).payload.data);
+      "/school/staff?"+new URLSearchParams({limit:"50",query,directoryRole:"teacher"}),{token:admin,persona:"admin"})).payload.data);
     const baseline=await read("");
     const [first,second]=queries.map(q=>baseline.find(row=>row.workEmail===q||row.membership?.email===q));
     expect(first?.id).toBeTruthy();
@@ -81,10 +81,10 @@ test("UI-T06-04 actual authorized Web Staff visible Clear restores provider resu
         await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
         await expect(page.getByRole("heading",{name:labels.heading,exact:true})).toBeVisible();
-        const section=page.getByRole("heading",{name:labels.list,exact:true}).locator("xpath=../..");
+        const section=page.locator("section").filter({has:page.getByRole("searchbox",{name:labels.query,exact:true})});
         const input=section.getByRole("searchbox",{name:labels.query,exact:true});
         const clear=section.getByRole("button",{name:labels.clear,exact:true});
-        const rowButtons=section.locator("ul > li > button[aria-pressed]");
+        const rowButtons=section.locator("ul > li > button[id^=staff-row-]");
         // The decorative avatar carries its own aria-hidden BDI initial.
         // Match only the real name in each actual, visible Staff result.
         const names=rowButtons.locator(":scope > span:not([aria-hidden=true]) > bdi");

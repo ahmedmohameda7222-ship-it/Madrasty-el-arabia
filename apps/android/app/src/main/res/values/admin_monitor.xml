@@ -1,5 +1,5 @@
 <resources>
-    <string name="monitor_title">متابعة الفصول</string>
+    <string name="monitor_title">التدريس والنتائج</string>
     <string name="monitor_read_only">عرض فقط · بيانات المدرسة الرسمية</string>
     <string name="monitor_students">الطلبة</string>
     <string name="monitor_attendance">الحضور</string>
@@ -7,7 +7,7 @@
     <string name="monitor_homework">الواجبات</string>
     <string name="monitor_activities">الأنشطة</string>
     <string name="monitor_evaluations">التقييمات</string>
-    <string name="monitor_teaching">سجل الحصص</string>
+    <string name="monitor_teaching">التدريس</string>
     <string name="monitor_student_profile">ملف الطالب</string>
     <string name="monitor_teacher">المدرس</string>
     <string name="monitor_no_teacher">لم يُعين مدرس</string>
@@ -25,4 +25,7 @@
     <string name="monitor_improvements">نقاط للتحسين</string>
     <string name="monitor_last_attendance">آخر حضور معتمد</string>
     <string name="monitor_max_score">الدرجة النهائية</string>
+    <string name="monitor_participation_unassessed">المشاركة: لم يُقيّم</string>
+    <string name="monitor_understanding_unassessed">الفهم: لم يُقيّم</string>
+    <string name="monitor_preparation_unassessed">التحضير: لم يُقيّم</string>
 </resources>

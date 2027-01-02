@@ -305,6 +305,7 @@ class NativeHomeworkCreateRetryTest {
                 tap(button("Hausaufgabe anlegen"))
                 shown(field("Titel der Hausaufgabe")).performTextReplacement(title)
                 shown(field("Aufgabenstellung")).performTextReplacement(body)
+                tap(hasClickAction() and hasText("Ausgabe planen",substring=true))
                 selectDate("Aufgegeben am")
                 selectDate("Fällig am")
                 draftHeld()

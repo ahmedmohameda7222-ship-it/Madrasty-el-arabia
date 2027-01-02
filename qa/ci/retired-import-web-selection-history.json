@@ -1,0 +1,42 @@
+{
+  "status": "owner-retired-historical-only",
+  "note": "Former UI invocation fingerprints retained for historical review only; never runnable or accepted for current evidence. Frozen approved registry not changed.",
+  "selectionDigests": {
+    "family-import-mapping-edit-ios": [
+      "276d3d5bbf960b5a510874dbb407c86863c5922fac381d13c17be1eec6bf8523"
+    ],
+    "family-import-mapping-edit-android": [
+      "46d180038aa296ed178b0f363c586f1632eedde1a60c6a345891621807e89b23"
+    ],
+    "family-import-mapping-edit-web": [
+      "46d180038aa296ed178b0f363c586f1632eedde1a60c6a345891621807e89b23"
+    ],
+    "import-choice-target-android": [
+      "9414f19f3f04ff99e5194c21eb15f4f02fee367a44b5b160394ba80fcb4981b3"
+    ],
+    "import-choice-target-ios": [
+      "5fa8aee900f20f2bcb9f6c6cf25d9a80376561ae559bd320e49e434d111439b7"
+    ],
+    "import-choice-target-web": [
+      "9414f19f3f04ff99e5194c21eb15f4f02fee367a44b5b160394ba80fcb4981b3"
+    ],
+    "admissions-draft-language-android": [
+      "51a91735127d160a7f60b6b768cd0935dded8a968b823e622059d462ccaeddc4"
+    ],
+    "admissions-draft-language-ios": [
+      "505577f55929519819b68c9ed7d4879b429c5dedfffc72f0396e21b41bd0ed33"
+    ],
+    "admissions-draft-language-web": [
+      "51a91735127d160a7f60b6b768cd0935dded8a968b823e622059d462ccaeddc4"
+    ],
+    "final-import-commit-held-ios": [
+      "276d3d5bbf960b5a510874dbb407c86863c5922fac381d13c17be1eec6bf8523"
+    ],
+    "final-import-commit-held-android": [
+      "46d180038aa296ed178b0f363c586f1632eedde1a60c6a345891621807e89b23"
+    ],
+    "final-import-commit-held-web": [
+      "46d180038aa296ed178b0f363c586f1632eedde1a60c6a345891621807e89b23"
+    ]
+  }
+}

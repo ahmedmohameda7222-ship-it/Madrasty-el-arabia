@@ -1,0 +1,34 @@
+<resources>
+    <string name="unterricht_title">Unterricht</string>
+    <string name="unterricht_today">Heute</string>
+    <string name="unterricht_planning">Planung</string>
+    <string name="unterricht_date">Unterrichtstag</string>
+    <string name="unterricht_empty">Nicht geplant</string>
+    <string name="unterricht_planned">Geplant</string>
+    <string name="unterricht_delivered">Erteilt</string>
+    <string name="unterricht_no_lessons">Keine Unterrichtsstunden an diesem Tag.</string>
+    <string name="unterricht_existing_plan">Vorhandene Unterrichtsplanung verwenden</string>
+    <string name="unterricht_new_content">Neuer Unterrichtsinhalt</string>
+    <string name="unterricht_public_content">Unterrichtsinhalt für Eltern</string>
+    <string name="unterricht_private_note">Interne Notiz (optional)</string>
+    <string name="unterricht_private_help">Diese Notiz ist nur für berechtigte Lehrkräfte sichtbar, nicht für Eltern.</string>
+    <string name="unterricht_add_translation">Übersetzung hinzufügen</string>
+    <string name="unterricht_plan_publish">Planung veröffentlichen</string>
+    <string name="unterricht_deliver">Unterricht bestätigen</string>
+    <string name="unterricht_correct">Unterricht korrigieren</string>
+    <string name="unterricht_confirm">Veröffentlichung bestätigen</string>
+    <string name="unterricht_plan_success">Unterrichtsplanung veröffentlicht.</string>
+    <string name="unterricht_delivery_success">Unterricht bestätigt und veröffentlicht.</string>
+    <string name="unterricht_verifying">Gespeichert. Aktueller Eintrag wird geprüft.</string>
+    <string name="unterricht_edit_again">Eintrag erneut öffnen</string>
+    <string name="unterricht_attendance">Anwesenheit öffnen</string>
+    <string name="unterricht_attendance_approved">Anwesenheit bestätigt</string>
+    <string name="unterricht_attendance_open">Anwesenheit offen</string>
+    <string name="unterricht_attendance_unstarted">Anwesenheit noch nicht erfasst</string>
+    <string name="unterricht_homework">Hausaufgabe erstellen</string>
+    <string name="unterricht_legacy">Historischer Eintrag · Nur lesen</string>
+    <string name="unterricht_homework_context">Unterricht am %1$s</string>
+    <string name="unterricht_attendance_unavailable">Anwesenheit für diese Unterrichtsstunde nicht verfügbar.</string>
+    <string name="unterricht_attendance_unknown">Anwesenheitsstatus noch nicht bestätigt.</string>
+    <string name="unterricht_verification_failed">Gespeichert, aber der aktuelle Eintrag konnte nicht bestätigt werden. Bitte erneut prüfen.</string>
+</resources>

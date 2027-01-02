@@ -22,9 +22,9 @@ test("W21 confirmed empty Guardian inbox opens current-class contact and sends e
   const context=await session(browser,family.token);
   try{
    const page=await context.newPage();await page.goto("/de/school/messages");
-   const start=page.getByRole("link",{name:"Unterhaltung beginnen",exact:true});
-   await expect(page.locator(".inbox-panel [data-async-state='empty']")).toHaveText("Noch keine Unterhaltungen.");await expect(start).toBeVisible();await expect(page.locator(".comms-compose-action")).toHaveCount(0);
-   const arabic=await context.newPage();await arabic.goto("/ar/school/messages");await expect(arabic.locator(".inbox-panel [data-async-state='empty']")).toHaveText("لا توجد محادثات بعد.");await expect(arabic.getByRole("link",{name:"ابدأ محادثة",exact:true})).toBeVisible();await expect(arabic.locator(".comms-compose-action")).toHaveCount(0);await arabic.screenshot({path:info.outputPath("w21-empty-ar.png")});await arabic.close();
+   const start=page.getByRole("link",{name:"Neue Nachricht",exact:true});
+   await expect(page.locator(".inbox-panel [data-async-state='empty']")).toHaveText("Noch keine Unterhaltungen.");await expect(start).toBeVisible();await expect(page.locator(".comms-compose-action")).toHaveCount(1);await expect(page.locator("[data-inbox-start-conversation]")).toHaveCount(0);
+   const arabic=await context.newPage();await arabic.goto("/ar/school/messages");await expect(arabic.locator(".inbox-panel [data-async-state='empty']")).toHaveText("لا توجد محادثات بعد.");await expect(arabic.getByRole("link",{name:"رسالة جديدة",exact:true})).toBeVisible();await expect(arabic.locator(".comms-compose-action")).toHaveCount(1);await expect(arabic.locator("[data-inbox-start-conversation]")).toHaveCount(0);await arabic.screenshot({path:info.outputPath("w21-empty-ar.png")});await arabic.close();
    await page.screenshot({path:info.outputPath("w21-empty.png")});await start.click();
    const target=page.locator(`[data-directory-id="${a.target.id}"]`);
    await expect(target).toContainText(a.target.displayName!);await expect(target).toContainText(a.appleName);
@@ -56,7 +56,7 @@ test("W22 exact class audience preview publishes once and receipt opens real sen
   const {admin,family,otherFamily,stranger,teacher,sent,acceptance:a}=await w21w22ContactAudience(school,await setUpCalendar(school,adminToken),false);
   const context=await session(browser,admin.token);
   try{
-   const page=await context.newPage();await page.goto("/de/school/messages");await page.getByRole("button",{name:"Erstellen",exact:true}).click();await page.getByRole("link",{name:"Broadcast",exact:true}).click();
+   const page=await context.newPage();await page.goto("/de/school/messages");await expect(page.getByRole("link",{name:"Broadcast",exact:true})).toHaveCount(0);await page.goto("/de/school/more/broadcasts");await page.getByRole("button",{name:"Neue Mitteilung",exact:true}).click();
    // Whole-tab reflow at the actual rendered 320/390px widths and 100/200%
    // root text scale; measure real glyph boxes, not only the outer button.
    const geometry:unknown[]=[];

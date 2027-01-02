@@ -32,9 +32,10 @@ export const staffSchema = profile.extend({
   id: z.uuid(), revision: revisionSchema, disabled: z.boolean(), membership: staffMembershipSchema.nullable().optional(),
   // Read-only school-local day projection on the authorized staff directory only.
   assignmentToday: z.object({asOf:schoolDateSchema,state:z.enum(["assigned","missing","inactive"])}).nullable().optional(),
+  currentAssignments:z.array(z.object({id:z.uuid(),classId:z.uuid(),yearId:z.uuid(),classCode:z.string(),classNameAr:z.string(),classNameDe:z.string(),subjectNameAr:z.string().nullable(),subjectNameDe:z.string().nullable(),kind:z.enum(["primary","subject","support"]),cover:z.boolean()})).optional(),
 });
 
-export const staffListInput = pageQuerySchema.extend({ query: z.string().trim().max(120).optional(), cursor: z.uuid().optional() });
+export const staffListInput = pageQuerySchema.extend({ query: z.string().trim().max(120).optional(), cursor: z.uuid().optional(), directoryRole:staffRoleSchema.optional() });
 export const staffAccountSchema = z.object({ accountId: z.uuid(), displayName: z.string(), roles: personaSchema.array() });
 export const subjectSchema = z.object({ id: z.uuid(), code: z.string(), nameAr: z.string(), nameDe: z.string() });
 const range = z.object({ from: schoolDateSchema, untilExclusive: schoolDateSchema, capabilities: caps });

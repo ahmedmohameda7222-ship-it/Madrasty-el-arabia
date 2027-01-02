@@ -75,12 +75,12 @@ test("UI-T08-12 actual Admin Home retains loading announcements and identical fi
           const key="__qaFrozenDashboardFirst";
           const read=()=>{
             const root=document.querySelector<HTMLElement>(".admin-start");
-            const rows=root?.querySelectorAll<HTMLDivElement>(".admin-start-metrics > div");
+            const rows=root?.querySelectorAll<HTMLDivElement>("[data-admin-home-card]:not([data-admin-home-card=finance])");
             if(!root||rows?.length!==3)return;
             if(Reflect.has(window,key))return;
             Reflect.set(window,key,{
               ms:performance.now(),
-              values:[...rows].map(row=>({label:row.querySelector("dt")?.textContent?.trim(),value:row.querySelector("dd")?.textContent?.trim()})),
+              values:[...rows].map(row=>({label:row.querySelector("[data-admin-home-label]")?.textContent?.trim(),value:row.querySelector("[data-admin-home-value]")?.textContent?.trim()})),
             });
           };
           const observe=new MutationObserver(read);
@@ -123,7 +123,7 @@ test("UI-T08-12 actual Admin Home retains loading announcements and identical fi
         const payload=workQueuesSchema.parse((await refreshed.json()).data);
         if(payload.setupRequired)throw Error("Real browser response was not a ready dashboard");
         expect(kpis.map(([,key])=>payload.overview?.[key])).toEqual(kpis.map(([,key])=>authority.overview?.[key]));
-        const tasks=dashboard.getByRole("link",{name:"Aufgaben öffnen",exact:true});
+        const tasks=dashboard.getByRole("link",{name:"Alle Aufgaben",exact:true});
         await expect(tasks).toBeVisible();
         await expect(skeleton).toHaveCount(0);
         await expect(loading).toHaveCount(0);
@@ -142,9 +142,9 @@ test("UI-T08-12 actual Admin Home retains loading announcements and identical fi
             const {left,top,width,height}=node.getBoundingClientRect();return {left,top,width,height};
           };
           return {
-            values:[...el.querySelectorAll(".admin-start-metrics > div")].map(row=>({label:row.querySelector("dt")?.textContent?.trim(),
-              value:row.querySelector("dd")?.textContent?.trim(),bounds:bounds(row)})),
-            hero:bounds(el.querySelector(".admin-start-hero")!),
+            values:[...el.querySelectorAll("[data-admin-home-card]:not([data-admin-home-card=finance])")].map(row=>({label:row.querySelector("[data-admin-home-label]")?.textContent?.trim(),
+              value:row.querySelector("[data-admin-home-value]")?.textContent?.trim(),bounds:bounds(row)})),
+            hero:bounds(el.querySelector("[data-admin-home-tasks]")!),
             mainScroll:el.closest("main")?.scrollTop,
           };
         });

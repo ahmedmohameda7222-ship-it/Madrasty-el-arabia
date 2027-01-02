@@ -64,9 +64,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.academics.CurriculumScreen
+import de.madrasty.app.academics.UnterrichtScreen
+import de.madrasty.app.academics.TeacherLegacyAcademicRecord
 import de.madrasty.app.academics.AdminClassMonitorScreen
 import de.madrasty.app.academics.ClassMonitorBrowse
-import de.madrasty.app.academics.AcademicReportScreen
 import de.madrasty.app.academics.ReportTarget
 import de.madrasty.app.academics.EvaluationScreen
 import de.madrasty.app.academics.ExamScreen
@@ -81,6 +82,13 @@ import de.madrasty.app.attendance.DailySheetScreen
 import de.madrasty.app.attendance.FamilyExcuseScreen
 import de.madrasty.app.attendance.OfflineAttendanceScreen
 import de.madrasty.app.attendance.SupervisorAttendanceScreen
+import de.madrasty.app.attendance.TeacherLessonAttendanceEntry
+import de.madrasty.app.attendance.TeacherLessonAttendanceDetail
+import de.madrasty.app.attendance.SupervisorLessonAttendanceEntry
+import de.madrasty.app.attendance.GuardianLessonHistoryEntry
+import de.madrasty.app.attendance.GuardianLessonExcuseEntry
+import de.madrasty.app.attendance.LessonGate
+import de.madrasty.app.attendance.validateNativeLessonDay
 import de.madrasty.app.comms.BroadcastHub
 import de.madrasty.app.comms.BroadcastBrowsePosition
 import de.madrasty.app.comms.BroadcastExternalExit
@@ -135,11 +143,11 @@ import de.madrasty.app.school.ChildrenScreen
 import de.madrasty.app.school.EnrollmentScreen
 import de.madrasty.app.school.EnrollmentBrowsePosition
 import de.madrasty.app.school.EnrollmentExternalExit
+import de.madrasty.app.api.decodeData
+import de.madrasty.app.school.records
 import de.madrasty.app.school.FamiliesScreen
 import de.madrasty.app.school.NativeStudentBrowse
 import de.madrasty.app.school.NativeHomeTeachingContext
-import de.madrasty.app.school.ImportScreen
-import de.madrasty.app.school.ImportExternalExit
 import de.madrasty.app.school.SchoolHomeScreen
 import de.madrasty.app.school.AdminTasksScreen
 import de.madrasty.app.school.AdminTasksBrowse
@@ -177,13 +185,13 @@ internal sealed interface WorkspacePage {
     data object Directory : WorkspacePage
     data object Updates : WorkspacePage
     data class Thread(val id:String) : WorkspacePage
-    data object MessageReports : WorkspacePage
+    data class MessageReports(val id:String?=null) : WorkspacePage
     data object Bank : WorkspacePage
     data class FeeSettings(val student: String? = null) : WorkspacePage
     data class IssueInvoices(val student: String? = null,val period:String?=null,val family:String?=null,val custom:Boolean=false) : WorkspacePage
-    data class Invoices(val id: String? = null, val student: String? = null, val period: String? = null,val status:String="",val family:String?=null,val all:Boolean=false) : WorkspacePage
+    data class Invoices(val id: String? = null, val student: String? = null, val period: String? = null,val status:String="",val family:String?=null,val all:Boolean=false,val query:String="",val families:Boolean=false) : WorkspacePage
     data class Payment(val invoice: String? = null) : WorkspacePage
-    data class Receipts(val id: String? = null, val state: String? = null) : WorkspacePage
+    data class Receipts(val id: String? = null, val state: String? = null,val month:String?=null) : WorkspacePage
     data class FinanceReport(val student: String? = null,val period:String?=null) : WorkspacePage
     data class Stops(val id: String? = null, val student: String? = null) : WorkspacePage
     data class StopReviews(val id: String? = null) : WorkspacePage
@@ -193,20 +201,24 @@ internal sealed interface WorkspacePage {
     data class Publication(val section:PublicationSection,val item:String?=null,val create:Boolean=false,val managed:Boolean=false,val day:String?=null,val classId:String?=null) : WorkspacePage
     data object Calendar : WorkspacePage
     data class Enrollment(val student:String?=null) : WorkspacePage
-    data class AttendanceReview(val classId:String?=null,val date:String?=null) : WorkspacePage
+    data class AttendanceReview(val classId:String?=null,val date:String?=null,val legacy:Boolean=false) : WorkspacePage
     data class AttendanceHistory(val child:String?=null,val classId:String?=null,val rowId:String?=null) : WorkspacePage
+    data class TeacherAttendanceRecord(val slotId:String,val date:String) : WorkspacePage
     data object OfflineAttendance : WorkspacePage
     data class Excuse(val child: String,val date:String?=null) : WorkspacePage
     data object AcademicMonitor : WorkspacePage
     data class StudentMonitor(val classId:String,val studentId:String):WorkspacePage
+    data class ClassMonitor(val yearId:String,val classId:String):WorkspacePage
     data class Curriculum(val child:String?=null,val lesson:String?=null) : WorkspacePage
-    data class Homework(val child:String?=null,val work:String?=null,val offering:String?=null,val create:Boolean=false) : WorkspacePage
-    data class Gradebook(val work:String?=null) : WorkspacePage
+    data class Unterricht(val slotId:String?=null,val date:String?=null) : WorkspacePage
+    data class UnterrichtAttendance(val slotId:String,val date:String) : WorkspacePage
+    data class Homework(val child:String?=null,val work:String?=null,val offering:String?=null,val create:Boolean=false,val lesson:String?=null,val contextDate:String?=null) : WorkspacePage
+    data class Gradebook(val work:String?=null,val correctionsOnly:Boolean=false,val homeworkWorkspace:Boolean=false) : WorkspacePage
     data class AcademicWork(val child:String?=null,val activity:String?=null,val context:NativeHomeTeachingContext?=null) : WorkspacePage
     data class Report(val pupil:String?=null,val yearId:String?=null) : WorkspacePage
     data class Evaluations(val child:String?=null,val entry:String?=null) : WorkspacePage
     data class Exams(val child:String?=null,val entry:String?=null) : WorkspacePage
-    data class Timetable(val child: String? = null,val date:String?=null) : WorkspacePage
+    data class Timetable(val child: String? = null,val date:String?=null,val adminYear:String?=null,val adminClass:String?=null) : WorkspacePage
     data class Invitations(val batch: String? = null, val id: String? = null) : WorkspacePage
     data class Import(val job: String? = null) : WorkspacePage
     data class Assignments(val classTarget: SchoolWorkTarget.ClassAssignment? = null) : WorkspacePage
@@ -232,7 +244,7 @@ private fun workspaceScreenKind(page: WorkspacePage, notificationHasTabCaller: B
     is WorkspacePage.AttendanceHistory -> if(page.child==null&&!staffAttendanceHasTabCaller)ScreenKind.Account else ScreenKind.Browse
     is WorkspacePage.Invitations -> if(invitationHasTabCaller)ScreenKind.Browse else ScreenKind.Account
     WorkspacePage.AcademicMonitor -> if(monitorHasTabCaller)ScreenKind.Browse else ScreenKind.Account
-    is WorkspacePage.StudentMonitor -> ScreenKind.Account
+    is WorkspacePage.StudentMonitor,is WorkspacePage.ClassMonitor -> ScreenKind.Account
     is WorkspacePage.Timetable -> if(adminTimetable&&!timetableHasTabCaller)ScreenKind.Account else ScreenKind.Browse
     is WorkspacePage.Stops -> if(page.id!=null&&!stopHasTabCaller)ScreenKind.Account else ScreenKind.Browse
     is WorkspacePage.StopReviews -> if(page.id!=null&&!reviewHasTabCaller)ScreenKind.Account else ScreenKind.Browse
@@ -299,10 +311,6 @@ internal class SchoolNavigation {
     fun calendarBrowse()=calendarBrowsePosition
     fun storeCalendarBrowse(position:CalendarBrowsePosition?){if(page==WorkspacePage.Calendar)calendarBrowsePosition=position}
     fun clearCalendarBrowse(){calendarBrowsePosition=null}
-    private var importExit:Pair<WorkspacePage.Import,ImportExternalExit>?=null
-    fun registerImportExit(route:WorkspacePage.Import,guard:ImportExternalExit?){
-        if(guard!=null)importExit=route to guard else if(importExit?.first==route)importExit=null
-    }
     private var calendarExit:CalendarExternalExit?=null
     fun registerCalendarExit(guard:CalendarExternalExit?){calendarExit=guard}
     private val enrollmentBrowsePositions=mutableMapOf<WorkspacePage.Enrollment,EnrollmentBrowsePosition>()
@@ -339,11 +347,6 @@ internal class SchoolNavigation {
     private var timetableExit:Pair<WorkspacePage.Timetable,TimetableTaskExit>?=null
     fun registerTimetableExit(route:WorkspacePage.Timetable,guard:TimetableTaskExit?){
         if(guard!=null)timetableExit=route to guard else if(timetableExit?.first==route)timetableExit=null
-    }
-    private val teacherTimetableDays=mutableStateMapOf<WorkspacePage.Timetable,String>()
-    fun teacherTimetableDay(route:WorkspacePage.Timetable)=teacherTimetableDays[route]
-    fun storeTeacherTimetableDay(route:WorkspacePage.Timetable,day:String?){
-        if(page==route){if(day==null)teacherTimetableDays.remove(route) else teacherTimetableDays[route]=day}
     }
     private val teacherTimetableDates=mutableStateMapOf<WorkspacePage.Timetable,String>()
     fun teacherTimetableDate(route:WorkspacePage.Timetable)=teacherTimetableDates[route]
@@ -408,7 +411,7 @@ internal class SchoolNavigation {
         deferredExternalRoute=null
         prior?.cancel?.invoke()
         // Active dirty workspace owners share the existing authorized external route resolution.
-        val guard=enrollmentExit?.takeIf{it.first==page}?.second?:broadcastExit?.takeIf{page==WorkspacePage.Broadcasts()}?:noticeExit?.takeIf{it.first==page}?.second?:timetableExit?.takeIf{it.first==page}?.second?:calendarExit?.takeIf{page==WorkspacePage.Calendar}?:importExit?.takeIf{it.first==page}?.second?:publicationCreateExit?.takeIf{it.first==page}?.second?:staffHistoryExit?.takeIf{it.first==page}?.second?:invitationExit?.takeIf{it.first==page}?.second?:stopRequestExit?.takeIf{it.first==page}?.second?:stopReviewExit?.takeIf{it.first==page}?.second?:receiptExit?.takeIf{it.first==page}?.second
+        val guard=enrollmentExit?.takeIf{it.first==page}?.second?:broadcastExit?.takeIf{page==WorkspacePage.Broadcasts()}?:noticeExit?.takeIf{it.first==page}?.second?:timetableExit?.takeIf{it.first==page}?.second?:calendarExit?.takeIf{page==WorkspacePage.Calendar}?:publicationCreateExit?.takeIf{it.first==page}?.second?:staffHistoryExit?.takeIf{it.first==page}?.second?:invitationExit?.takeIf{it.first==page}?.second?:stopRequestExit?.takeIf{it.first==page}?.second?:stopReviewExit?.takeIf{it.first==page}?.second?:receiptExit?.takeIf{it.first==page}?.second
         if(guard!=null){guard(proceed,cancel);return}
         // Existing editors without a registered external discard callback keep their own Back/finish path.
         if(unboundExternalRouteBusy())deferredExternalRoute=DeferredExternalDestination(proceed,cancel)
@@ -438,7 +441,7 @@ internal class SchoolNavigation {
     fun clearNoticeBrowse(){noticeBrowsePositions.clear();noticeAutoOpened.clear();noticeTargetFocus.clear();tabBrowse.entries.removeAll{it.value is WorkspacePage.Notifications}}
     private var reportBrowsePosition:ReportBrowsePosition?=null
     fun reportBrowse()=reportBrowsePosition
-    fun storeReportBrowse(position:ReportBrowsePosition?){if(page==WorkspacePage.MessageReports)reportBrowsePosition=position}
+    fun storeReportBrowse(position:ReportBrowsePosition?){if(page is WorkspacePage.MessageReports)reportBrowsePosition=position}
     fun clearReportBrowse(){reportBrowsePosition=null}
 
     // One-use caller metadata lives in the existing session-actor navigation instance.
@@ -476,10 +479,10 @@ internal class SchoolNavigation {
             is WorkspacePage.FinanceReport -> {financeMonths.remove(route);financeHistories.remove(route)}
             is WorkspacePage.AttendanceHistory -> {attendanceFilters.remove(route);staffHistoryBrowseStates.remove(route)}
             is WorkspacePage.Invitations -> invitationBrowseStates.remove(route)
-            is WorkspacePage.Timetable -> {timetableWeeks.remove(route);adminTimetablePickers.remove(route);teacherTimetableDates.remove(route);teacherTimetableDays.remove(route)}
+            is WorkspacePage.Timetable -> {timetableWeeks.remove(route);adminTimetablePickers.remove(route);teacherTimetableDates.remove(route)}
             WorkspacePage.AdminTasks -> adminTasksBrowse.clear()
             is WorkspacePage.Queue -> nativeWorkQueueBrowses.remove(route.selection)
-            WorkspacePage.MessageReports -> reportBrowsePosition=null
+            is WorkspacePage.MessageReports -> reportBrowsePosition=null
             WorkspacePage.Updates -> {pendingUpdatesNewsFilter=null;backToUpdatesNewsOptions=null}
             WorkspacePage.Calendar -> calendarBrowsePosition=null
             WorkspacePage.AcademicMonitor -> {classMonitorBrowse.year=null;classMonitorBrowse.query="";classMonitorBrowse.clearViewport()}
@@ -498,6 +501,8 @@ internal class SchoolNavigation {
     }
     var tab by mutableStateOf(SchoolTab.Home)
     var child by mutableStateOf<String?>(null)
+    var attendanceSlot by mutableStateOf<String?>(null)
+    var teacherAttendanceHistory by mutableStateOf(false)
     var attendanceClass by mutableStateOf<String?>(null)
     var attendanceDate by mutableStateOf<String?>(null)
     var workDate by mutableStateOf("")
@@ -521,7 +526,7 @@ internal class SchoolNavigation {
 
     // One-use actor-scoped presentation metadata, never a cached Profile record.
     private data class ProfileSecurityToken(val actor:SchoolPartition,val anchor:ProfileSecurityReturn,val returning:Boolean=false)
-    private var profileSecurityToken:ProfileSecurityToken?=null
+    private var profileSecurityToken by mutableStateOf<ProfileSecurityToken?>(null)
     fun openProfileSecurity(actor:SchoolPartition,anchor:ProfileSecurityReturn){
         if(page!=WorkspacePage.Profile)return
         open(WorkspacePage.Credential(anchor.action))
@@ -568,6 +573,8 @@ internal class SchoolNavigation {
         adminTasksHomeReturn=false
         clearCalendarKeyboardReturn()
         tab = next
+        attendanceSlot = null
+        teacherAttendanceHistory=false
         attendanceClass = null
         attendanceDate = null
     }
@@ -616,7 +623,7 @@ internal class SchoolNavigation {
         }
         val cleanDetail = when (val current = page) {
             is WorkspacePage.FinanceReport,
-            is WorkspacePage.Invoices, WorkspacePage.MessageReports -> current
+            is WorkspacePage.Invoices, is WorkspacePage.MessageReports -> current
             is WorkspacePage.Timetable -> current.takeIf{persona!=Persona.Admin||adminTimetablePickers[current]?.ready==true}
             is WorkspacePage.AttendanceHistory -> current.takeIf{it.child!=null||it.rowId==null&&staffHistoryBrowseStates[current]?.ready==true}
             is WorkspacePage.Invitations -> current.takeIf{it.batch==null&&it.id==null&&invitationBrowseStates[current]?.ready==true}
@@ -658,13 +665,13 @@ internal class SchoolNavigation {
             is SchoolWorkTarget.EnrollmentStop -> WorkspacePage.Stops(id=target.id)
             is SchoolWorkTarget.ReceiptMatch -> WorkspacePage.Receipts(id=target.id)
             is SchoolWorkTarget.ClassAssignment -> WorkspacePage.Assignments(target)
-            is SchoolWorkTarget.FamilyImport -> WorkspacePage.Import(target.jobId)
+            is SchoolWorkTarget.FamilyImport -> WorkspacePage.Import() // Legacy sentinel, no job data.
             is SchoolWorkTarget.GuardianLink -> WorkspacePage.Family(guardian=target.guardianId,link=target.linkId)
         })
     }
     fun openThread(id:String)=open(WorkspacePage.Thread(id))
     fun selectSplitThread(id:String){if(page is WorkspacePage.Thread)page=WorkspacePage.Thread(id)else openThread(id)}
-    fun openThreadWithDraft(id:String,body:String,voice:Boolean){chatDrafts.write(id,NativeChatDraft(body,openMedia=!voice));openThread(id)}
+    fun openThreadWithDraft(id:String,body:String,voice:Boolean){chatDrafts.write(id,NativeChatDraft(body,openMedia=!voice,openVoice=voice));openThread(id)}
     fun openNoticeTarget(target:JSONObject):Boolean{
         val id=target.getString("id")
         val childId=target.optString("childId").takeIf{it.isNotBlank()}
@@ -698,6 +705,7 @@ internal class SchoolNavigation {
             "homework"->WorkspacePage.Homework(childId,id)
             "invoice"->WorkspacePage.Invoices(id=id)
             "receipt"->WorkspacePage.Receipts(id=id)
+            "message_report"->WorkspacePage.MessageReports(id)
             "fee_stop"->WorkspacePage.Stops(id=id)
             else->return false
         }
@@ -738,7 +746,7 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
     val invoiceViewer = persona == Persona.Guardian || billing || receiptViewer
 
     fun allows(page: WorkspacePage): Boolean = when(page){
-        WorkspacePage.MessageReports -> moderation
+        is WorkspacePage.MessageReports -> moderation
         WorkspacePage.Bank -> bank
         is WorkspacePage.FeeSettings, is WorkspacePage.IssueInvoices -> billing
         is WorkspacePage.Invoices -> invoiceViewer
@@ -751,19 +759,24 @@ private data class SchoolRights(val persona: Persona,val capabilities: SchoolCap
         is WorkspacePage.Enrollment -> school || students
         is WorkspacePage.AttendanceReview -> attendance
         is WorkspacePage.AttendanceHistory -> if(page.child!=null)persona==Persona.Guardian else persona==Persona.Teacher||attendance
+        is WorkspacePage.TeacherAttendanceRecord -> persona==Persona.Teacher
+        is WorkspacePage.Publication -> !(page.section==PublicationSection.Events&&page.create&&persona==Persona.Teacher)
         is WorkspacePage.Assignments -> school || academic || staffProvisioning
-        is WorkspacePage.Import,is WorkspacePage.Family -> students
+        is WorkspacePage.Import -> students && persona==Persona.Admin
+        is WorkspacePage.Family -> students
         is WorkspacePage.Invitations -> students
-        WorkspacePage.AdminTasks, is WorkspacePage.Queue -> persona == Persona.Admin
-        WorkspacePage.AcademicMonitor,is WorkspacePage.StudentMonitor -> monitor
+        WorkspacePage.AdminTasks -> persona == Persona.Admin
+        is WorkspacePage.Queue -> persona==Persona.Admin&&(page.selection.key!="family_imports"||students)
+        WorkspacePage.AcademicMonitor,is WorkspacePage.StudentMonitor,is WorkspacePage.ClassMonitor -> monitor
         is WorkspacePage.Gradebook -> persona==Persona.Teacher||monitor
         is WorkspacePage.Homework -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
         is WorkspacePage.Exams -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
         is WorkspacePage.Evaluations -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
-        is WorkspacePage.Report -> persona!=Persona.Admin||monitor
-        is WorkspacePage.AcademicWork -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
+        is WorkspacePage.Report -> persona==Persona.Admin&&monitor
+        is WorkspacePage.AcademicWork -> page.child==null&&(persona==Persona.Teacher||monitor)
         is WorkspacePage.Curriculum -> if(page.child!=null)persona==Persona.Guardian else persona!=Persona.Admin||monitor
-        is WorkspacePage.Timetable -> persona != Persona.Admin || school || academic
+        is WorkspacePage.Unterricht,is WorkspacePage.UnterrichtAttendance -> persona==Persona.Teacher
+        is WorkspacePage.Timetable -> if(page.adminClass!=null||page.adminYear!=null)persona==Persona.Admin&&(school||academic)else persona != Persona.Admin || school || academic
         is WorkspacePage.Excuse -> persona == Persona.Guardian
         else -> true
     }
@@ -899,6 +912,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                 val (kind,id,date)=parts
                 if(kind=="excuse"&&session.actor.persona==Persona.Guardian)state.open(WorkspacePage.Excuse(id,date))
                 else if(kind=="sheet"&&session.actor.persona==Persona.Teacher){
+                    state.attendanceSlot=null
+                    state.teacherAttendanceHistory=false
                     state.attendanceClass=id
                     state.attendanceDate=date
                     state.tab=SchoolTab.Attendance
@@ -920,6 +935,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             if(model.session?.actor!=session.actor||model.pendingSchoolResource!=pending)return@LaunchedEffect
             state.requestEnrollmentExternalExit(proceed={if(stillPending()){
                 if(link.kind==SchoolResourceKind.NOTICE)state.open(WorkspacePage.Notifications(link.id))
+                else if(session.actor.persona==Persona.Guardian&&link.kind==SchoolResourceKind.ACTIVITY)state.open(WorkspacePage.ResourceUnavailable())
                 else if(!state.openNoticeTarget(link.navigationTarget()))state.open(WorkspacePage.ResourceUnavailable())
                 model.routeSchoolResource(null)
             }},cancel=cancelPending)
@@ -934,6 +950,12 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
         }
     }
     val requestedPage=state.page
+    // Teacher report bookmarks no longer mount the former presentation. A
+    // guardian's old child-specific link remains safely denied in this owner.
+    if(session.actor.persona==Persona.Teacher&&requestedPage is WorkspacePage.Report){
+        LaunchedEffect(requestedPage){state.switchRoot(SchoolTab.More)}
+        return
+    }
     // Legacy administrative academic links use the same published-only monitor
     // as the web application. Never mount a teacher mutation surface for Admin.
     val page=if(session.actor.persona==Persona.Admin && requestedPage.isLegacyAcademicPage())WorkspacePage.AcademicMonitor else requestedPage
@@ -946,6 +968,11 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                 AsyncSurface<Unit>(AsyncState.Forbidden(state::back), standaloneRecovery = true) {}
             }
         }
+        return
+    }
+    if(page is WorkspacePage.Import || page is WorkspacePage.Queue&&page.selection.key=="family_imports"){
+        // Retired ordinary import UI; never mount a job screen or request job data.
+        LaunchedEffect(requestedPage){state.switchRoot(SchoolTab.Students)}
         return
     }
     val publicationHasTabCaller=(page as? WorkspacePage.Publication)?.let{
@@ -977,9 +1004,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                     val allowCompose=state.chatDrafts.canLeave(page.id)
                     ThreadInbox(model,state.inbox,{if(state.chatDrafts.canLeave(page.id))state.selectSplitThread(it)},
                         ChatThreadCounts(model,state.inbox.countRevision).archivedThreads,selectedThread=page.id,compose={
-                            ContactInboxCompose(admin=rights.persona==Persona.Admin,enabled=allowCompose,
-                                directory={if(state.chatDrafts.canLeave(page.id))state.open(WorkspacePage.Directory)},
-                                broadcast={if(state.chatDrafts.canLeave(page.id))state.open(WorkspacePage.Broadcasts())})
+                            ContactInboxCompose(enabled=allowCompose,
+                                directory={if(state.chatDrafts.canLeave(page.id))state.open(WorkspacePage.Directory)})
                         })
                 }
                 // A single call site preserves the current thread's state when the list pane appears or disappears.
@@ -993,10 +1019,8 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
     InterfaceLanguageWorkspace(action=null) {
     when(page){
         WorkspacePage.Tabs -> SchoolTabs(model,session,state,rights,roleAction,menuRead,studentsRootBrowse)
-        WorkspacePage.Profile -> ProfileScreen(model,state::back,securityReturn=state.profileSecurityReturn(session.actor),clearSecurityReturn={state.consumeProfileSecurityReturn(session.actor)}){anchor->state.openProfileSecurity(session.actor,anchor)}
-        WorkspacePage.Account -> AccountScreen(model,
-            openProfile={state.open(WorkspacePage.Profile)},openSecurity={state.open(WorkspacePage.Security)},
-            openNotifications={state.open(WorkspacePage.Notifications())},roleAction=roleAction,close=state::back)
+        WorkspacePage.Profile -> ProfileScreen(model,state::back,securityReturn=state.profileSecurityReturn(session.actor),clearSecurityReturn={state.consumeProfileSecurityReturn(session.actor)},roleAction=roleAction){anchor->state.openProfileSecurity(session.actor,anchor)}
+        WorkspacePage.Account -> LaunchedEffect(session.actor){state.replace(WorkspacePage.Profile)}
         WorkspacePage.Security -> SecurityScreen(model,close=state::back)
         is WorkspacePage.Credential -> SecurityScreen(model,page.action,close=state::back)
         WorkspacePage.Directory -> DirectoryScreen(model,state::openThread,state::openThreadWithDraft,state::back)
@@ -1007,16 +1031,19 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                 TextButton(onClick=state::back){Text(stringResource(R.string.back))}
                 Text(stringResource(R.string.comms_feed),style=MaterialTheme.typography.headlineMedium)
                 CommunicationFeed(model,session.actor.persona,{state.open(WorkspacePage.Broadcasts())},{state.open(WorkspacePage.Publication(PublicationSection.News,managed=true))},
-                    state::openNewsCreateFromUpdates,returnFromNewsCreate=state.backToUpdatesNewsOptions,onNewsCreateFocusRestored=state::consumeUpdatesNewsReturn)
+                    state::openNewsCreateFromUpdates,returnFromNewsCreate=state.backToUpdatesNewsOptions,onNewsCreateFocusRestored=state::consumeUpdatesNewsReturn,
+                    openNewsItem={state.open(WorkspacePage.Publication(PublicationSection.News,it))}, guardianChild=state.child.takeIf{session.actor.persona==Persona.Guardian})
             }
         }
-        WorkspacePage.MessageReports -> ReportQueue(model,state::back,state.reportBrowse(),state::storeReportBrowse)
+        is WorkspacePage.MessageReports -> if(page.id==null){LaunchedEffect(page){state.replace(WorkspacePage.Notifications())}}else key(page.id){ReportQueue(model,state::back,state.reportBrowse(),state::storeReportBrowse,exactReport=page.id)}
         WorkspacePage.Bank -> BankSettings(model,state::back)
         is WorkspacePage.FeeSettings -> FeeSettings(model,page.student,state::back,if(rights.bank)({state.open(WorkspacePage.Bank)})else null)
         is WorkspacePage.IssueInvoices -> IssueInvoices(model,page.student,
             if(rights.bank) ({state.open(WorkspacePage.Bank)}) else null,
             {state.open(WorkspacePage.FeeSettings(it))}, {id,period->state.open(WorkspacePage.Invoices(id,period=period,family=page.family,all=page.family==null))},state::back,page.period,page.custom)
-        is WorkspacePage.Invoices -> if(rights.persona==Persona.Admin&&page.id==null&&page.student==null&&!page.all&&page.status.isEmpty()){
+        is WorkspacePage.Invoices -> if(rights.persona==Persona.Guardian&&page.id==null){
+            LaunchedEffect(page){val report=WorkspacePage.FinanceReport(page.student,page.period);state.replace(report);state.storeFinanceHistory(report,page.status in setOf("history","paid","cancelled"))}
+        }else if(rights.persona==Persona.Admin&&page.id==null&&page.student==null&&!page.all&&(page.families||page.family!=null)&&page.status.isEmpty()){
             FamilyFinanceScreen(model,page.family,state.familyFinance.filters(page.family,page.period),state::back,
                 {family,period->state.open(WorkspacePage.Invoices(period=period,family=family))},
                 {family,period,status->state.open(WorkspacePage.Invoices(period=period,status=status,family=family,all=true))},
@@ -1031,18 +1058,19 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             initialState=page.status,family=page.family,automaticBilling=if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null,openFromList=if(rights.persona==Persona.Guardian)({id,student,period,status->state.replace(WorkspacePage.Invoices(student=student,period=period,status=status));state.open(WorkspacePage.Invoices(id=id))})else null,
             // Capture the active valid list context before opening the child.
             // Back then restores the same branch rather than its initial month.
-            retainListContext=if(page.id==null&&rights.persona==Persona.Admin)({student,period,status->
-                state.replace(page.copy(student=student,period=period,status=status))
-            })else null)
+            retainListContext=if(page.id==null&&rights.persona==Persona.Admin)({student,period,status,query->
+                state.replace(page.copy(student=student,period=period,status=status,query=query))
+            })else null,initialQuery=page.query,
+            issueForMonth=if(rights.persona==Persona.Admin&&rights.billing)({month->state.open(WorkspacePage.IssueInvoices(page.student,month,page.family))})else null,
+            openFamilyBrowse=if(rights.persona==Persona.Admin&&rights.invoiceViewer)({month->state.open(WorkspacePage.Invoices(period=month,families=true))})else null)
         is WorkspacePage.Payment -> RecordPayment(model,page.invoice,{state.open(WorkspacePage.Receipts(id=it))},
             {state.open(WorkspacePage.Receipts())},state::back)
         is WorkspacePage.Receipts -> if(page.id!=null)ReceiptDetails(model,page.id,
             {state.open(WorkspacePage.Invoices(id=it))},state::back,registerExit={guard->state.registerReceiptExit(page,guard)})
-        else Reconciliation(model,page.state,rights.posting,{state.open(WorkspacePage.Payment())},
-            {state.open(WorkspacePage.Receipts(id=it))},state::back,{state.open(WorkspacePage.StopReviews())})
+        else Reconciliation(model,{state.open(WorkspacePage.Receipts(id=it))},state::back,initialMonth=page.month)
         is WorkspacePage.FinanceReport -> FinanceReports(model,page.student,rights.receiptViewer,
             {state.open(WorkspacePage.Invoices(id=it))},{state.open(WorkspacePage.Receipts(id=it))},
-            {state.open(WorkspacePage.Receipts(state="needs_matching"))},state::back,{student,period->state.open(WorkspacePage.Invoices(student=student,period=period))},
+            {state.open(WorkspacePage.StopReviews())},state::back,{student,period->state.open(WorkspacePage.Invoices(student=student,period=period))},
             if(rights.billing)({state.open(WorkspacePage.FeeSettings())})else null,page.period,if(rights.persona==Persona.Guardian)({student,period->state.replace(WorkspacePage.Invoices(student=student,period=period))})else null,
             openPreviewInvoice=if(rights.persona==Persona.Guardian)({id,student,period->
                 val report=WorkspacePage.FinanceReport(student,period)
@@ -1055,7 +1083,10 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
                 state.open(if(receipt)WorkspacePage.Receipts(id=id) else WorkspacePage.Invoices(id=id))
             })else null,
             retainedMonth=state.financeMonth(page),
-            retainMonth=if(rights.persona==Persona.Guardian)({month->state.storeFinanceMonth(page,month)})else null)
+            retainMonth={month->state.storeFinanceMonth(page,month)},
+            openAdminInvoices=if(rights.persona==Persona.Admin&&rights.invoiceViewer)({month,status->state.open(WorkspacePage.Invoices(period=month,status=status,all=true))})else null,
+            openPayment=if(rights.posting)({state.open(WorkspacePage.Payment())})else null,
+            openCashbook=if(rights.persona==Persona.Admin&&rights.receiptViewer)({month->state.open(WorkspacePage.Receipts(month=month))})else null)
         is WorkspacePage.Stops -> StopQueue(model,page.id,page.student,rights.stopManager,
             {state.open(WorkspacePage.Stops(id=it))},state::back,state.stopBrowse(page),
             registerStopRequestExit={guard->state.registerStopRequestExit(page,guard)})
@@ -1063,6 +1094,7 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             {state.open(WorkspacePage.Invoices(id=it))},{state.open(WorkspacePage.Receipts(id=it))},state::back,state.stopReviewBrowse(page),registerReviewExternalExit={guard->state.registerStopReviewExit(page,guard)})
         is WorkspacePage.Broadcasts -> {
             if (page.announcement != null) BroadcastThreadLink(model, page.announcement, { state.replace(WorkspacePage.Thread(it)) }, state::back)
+            else if (session.actor.persona==Persona.Teacher)LaunchedEffect(Unit){ state.replace(WorkspacePage.Updates) }
             else if (session.actor.persona == Persona.Guardian) LaunchedEffect(Unit) { state.switchRoot(SchoolTab.Messages) }
             else BroadcastHub(model,state::back,state.broadcastBrowse(),registerExit={guard->state.registerBroadcastExit(guard)},storeBrowse=state::storeBroadcastBrowse)
         }
@@ -1084,66 +1116,93 @@ private fun SchoolWorkspaceContent(model: IdentityViewModel,session: SchoolSessi
             autoOpenConsumed=state.noticeAutoOpenConsumed(page,session.actor),consumeAutoOpen={state.consumeNoticeAutoOpen(page,session.actor)},
             targetAnchor=state.noticeTargetAnchor(page,session.actor),storeTargetAnchor={state.storeNoticeTargetAnchor(page,session.actor,it)},
             registerExit={guard->state.registerNoticeExit(page,guard)})}
-        is WorkspacePage.Publication -> SchoolPublicationScreen(model,page.section,page.item,state::back,initialCreate=page.create,initialManaged=page.managed,initialDay=page.day,initialClass=page.classId,
+        is WorkspacePage.Publication -> if(page.section==PublicationSection.News&&page.item==null&&(session.actor.persona==Persona.Teacher||session.actor.persona==Persona.Admin&&!page.create)){
+            LaunchedEffect(page){state.replace(WorkspacePage.Updates)}
+        }else SchoolPublicationScreen(model,page.section,page.item,state::back,initialCreate=page.create,initialManaged=page.managed,initialDay=page.day,initialClass=page.classId,
             browse=state.publicationNewsBrowse(page),registerCreateExit={guard->state.registerPublicationCreateExit(page,guard)})
         WorkspacePage.Calendar -> CalendarScreen(model,state::back,state.calendarBrowse(),state::storeCalendarBrowse,
             registerExit=state::registerCalendarExit)
-        is WorkspacePage.Enrollment -> key(page,rights.school,rights.students){EnrollmentScreen(model,rights.school,rights.students,state::back,page.student,state.enrollmentBrowse(page),registerExit={guard->state.registerEnrollmentExit(page,guard)}){position->state.storeEnrollmentBrowse(page,position)}}
-        is WorkspacePage.AttendanceReview -> SupervisorAttendanceScreen(model,page.classId,page.date,close=state::back)
-        is WorkspacePage.AttendanceHistory -> AttendanceHistoryScreen(model,page.child,page.classId,page.rowId,
+        is WorkspacePage.Enrollment -> key(page,rights.school,rights.students){EnrollmentScreen(model,rights.school,rights.students,state::back,page.student,state.enrollmentBrowse(page),registerExit={guard->state.registerEnrollmentExit(page,guard)},openPupil=if(rights.students)({id->state.open(WorkspacePage.Family(student=id))})else null,openClassMonitor=if(rights.monitor)({year,room->state.open(WorkspacePage.ClassMonitor(year,room))})else null,openTimetable=if(rights.school||rights.academic)({year,room,day->state.open(WorkspacePage.Timetable(date=day,adminYear=year,adminClass=room))})else null,openAssignments=if(rights.school||rights.academic)({year,room->state.open(WorkspacePage.Assignments(SchoolWorkTarget.ClassAssignment(room,year)))})else null,manageTeachers=rights.school||rights.academic){position->state.storeEnrollmentBrowse(page,position)}}
+        is WorkspacePage.AttendanceReview -> if(page.legacy)SupervisorAttendanceScreen(model,page.classId,page.date,close=state::back,legacyMode=true) else SupervisorLessonAttendanceEntry(model,page.date,state::back,{day->state.open(WorkspacePage.AttendanceReview(page.classId,day,legacy=true))},classId=page.classId){SupervisorAttendanceScreen(model,page.classId,page.date,close=state::back,legacyMode=true)}
+        is WorkspacePage.TeacherAttendanceRecord -> TeacherLessonAttendanceDetail(model,page.slotId,page.date,state::back,history=true)
+        is WorkspacePage.AttendanceHistory -> {
+            val archived:@Composable (Boolean)->Unit={readOnly->AttendanceHistoryScreen(model,page.child,page.classId,page.rowId,
             {child,date->state.open(WorkspacePage.Excuse(child,date))},state::openThread,state::back,
             retainedHistory=state.attendanceFilter(page),
             retainHistory=if(rights.persona==Persona.Guardian)({value ->
                 if (state.page == page) state.storeAttendanceFilter(page,value)
             })else null,
             onMissingInitialChild=if(rights.persona==Persona.Guardian)({state.discardDeniedAttendanceResume(page)})else null,
-            registerStaffExit={guard->state.registerStaffHistoryExit(page,guard)},retainedStaffBrowse=state.staffHistoryBrowse(page))
-        WorkspacePage.OfflineAttendance -> OfflineAttendanceScreen(model,session,state::back)
-        is WorkspacePage.Excuse -> FamilyExcuseScreen(model,page.child,page.date,state::back)
-        WorkspacePage.AcademicMonitor -> key(requestedPage){
-            val section=when(requestedPage){
-                is WorkspacePage.Exams->"exams"
-                is WorkspacePage.Homework,is WorkspacePage.Gradebook->"homework"
-                is WorkspacePage.Evaluations->"evaluations"
-                is WorkspacePage.AcademicWork->"activities"
-                is WorkspacePage.Curriculum->"teaching"
-                else->"students"
-            }
-            AdminClassMonitorScreen(model,initialSection=section,retainedBrowse=state.classMonitorBrowse.takeIf{requestedPage==WorkspacePage.AcademicMonitor},openQueue={state.open(WorkspacePage.Queue(it))},close=state::back)
+            registerStaffExit={guard->state.registerStaffHistoryExit(page,guard)},retainedStaffBrowse=state.staffHistoryBrowse(page),legacyReadOnly=readOnly)}
+            if(page.child!=null)GuardianLessonHistoryEntry(model,page.child,page.rowId,state::back,{child,date->state.open(WorkspacePage.Excuse(child,date.takeIf{it.isNotBlank()}))}){archived(false)}
+            else LessonGate(model,"/attendance/lesson-day",{validateNativeLessonDay(it)},{archived(false)}){_,_->archived(true)}
         }
+        WorkspacePage.OfflineAttendance -> OfflineAttendanceScreen(model,session,state::back)
+        is WorkspacePage.Excuse -> GuardianLessonExcuseEntry(model,page.child,page.date,state::back){FamilyExcuseScreen(model,page.child,page.date,state::back)}
+        WorkspacePage.AcademicMonitor -> LaunchedEffect(requestedPage){state.replace(WorkspacePage.Enrollment())}
         is WorkspacePage.StudentMonitor -> AdminClassMonitorScreen(model,close=state::back,initialTarget=page.classId to page.studentId)
+        is WorkspacePage.ClassMonitor -> AdminClassMonitorScreen(model,close=state::back,initialClassTarget=page.classId to page.yearId)
         is WorkspacePage.Exams -> ExamScreen(model,session.actor.persona,page.child,page.entry,state::back)
         is WorkspacePage.Evaluations -> EvaluationScreen(model,session.actor.persona,page.child,page.entry,state::back)
-        is WorkspacePage.AcademicWork -> TeachingActivityScreen(model,session.actor.persona,page.child,page.activity,state::back,
-            openHomework={state.open(WorkspacePage.Homework(offering=it,create=true))},
-            openLessonAttendance=if(rights.persona==Persona.Teacher)({classId,date->
-                if(state.page==page&&model.session?.actor==session.actor){
-                    state.switchRoot(SchoolTab.Attendance);state.attendanceClass=classId;state.attendanceDate=date
-                }
-            })else null,initialContext=page.context)
-        is WorkspacePage.Report -> AcademicReportScreen(model,session.actor.persona,page.pupil,state::openReportSource,state::back,page.yearId){child,year->state.replace(WorkspacePage.Report(child,year))}
-        is WorkspacePage.Curriculum -> CurriculumScreen(model,session.actor.persona,page.child,page.lesson,state::back)
+        is WorkspacePage.Unterricht -> UnterrichtScreen(model,page.slotId,page.date,state::back,
+            openAttendance={slot,date->if(state.page==page&&model.session?.actor==session.actor)state.open(WorkspacePage.UnterrichtAttendance(slot,date))},
+            openHomework={offering,lesson,date->if(state.page==page&&model.session?.actor==session.actor)state.open(WorkspacePage.Homework(offering=offering,create=true,lesson=lesson,contextDate=date))})
+        is WorkspacePage.UnterrichtAttendance -> TeacherLessonAttendanceDetail(model,page.slotId,page.date,state::back)
+        is WorkspacePage.AcademicWork -> if(rights.persona==Persona.Teacher){
+            if(page.activity!=null)TeacherLegacyAcademicRecord(model,"activities",page.activity,state::back)
+            else LaunchedEffect(page,session.actor){
+                val context=page.context
+                if(context!=null&&context.slotId.isNotBlank())state.replace(WorkspacePage.Unterricht(context.slotId,context.date))
+                else if(context==null)state.replace(WorkspacePage.Unterricht())
+                else state.replace(WorkspacePage.ResourceUnavailable())
+            }
+        }else TeachingActivityScreen(model,session.actor.persona,page.activity,state::back)
+        is WorkspacePage.Report -> AsyncSurface<Unit>(AsyncState.Forbidden(state::back)){}
+        is WorkspacePage.Curriculum -> if(rights.persona==Persona.Teacher){
+            if(page.lesson!=null)TeacherLegacyAcademicRecord(model,"lessons",page.lesson,state::back)
+            else LaunchedEffect(page,session.actor){state.replace(WorkspacePage.Unterricht())}
+        }else CurriculumScreen(model,session.actor.persona,page.child,page.lesson,state::back)
         is WorkspacePage.Homework -> HomeworkScreen(model,session.actor.persona,page.child,page.work,
-            {child,lesson->state.open(WorkspacePage.Curriculum(child,lesson))},{state.open(WorkspacePage.Gradebook(it))},state::openThread,state::back,
-            initialOffering=page.offering,initialCreate=page.create)
-        is WorkspacePage.Gradebook -> GradebookScreen(model,page.work,{state.open(WorkspacePage.Homework(work=it))},state::back)
+            {child,lesson->state.open(WorkspacePage.Curriculum(child,lesson))},{state.open(WorkspacePage.Gradebook(it,homeworkWorkspace=true))},state::openThread,state::back,
+            initialOffering=page.offering,initialCreate=page.create,initialLesson=page.lesson,initialContextDate=page.contextDate,openCorrections=if(rights.persona==Persona.Teacher)({state.open(WorkspacePage.Gradebook(correctionsOnly=true,homeworkWorkspace=true))})else null)
+        is WorkspacePage.Gradebook -> GradebookScreen(model,page.work,{state.open(WorkspacePage.Homework(work=it))},state::back,homeworkWorkspace=page.homeworkWorkspace,correctionsOnly=page.correctionsOnly)
         is WorkspacePage.Timetable -> TimetableScreen(model,session.actor.persona,page.child,state::back,page.date,
             retainedWeek=state.timetableWeek(page),retainedPicker=if(rights.persona==Persona.Admin)state.adminTimetablePicker(page)else null,
             retainWeek=if(rights.persona==Persona.Guardian)({value->state.storeTimetableWeek(page,value)})else null,
             retainedTeacherDate=if(rights.persona==Persona.Teacher)state.teacherTimetableDate(page)else null,
             retainTeacherDate=if(rights.persona==Persona.Teacher)({date->state.storeTeacherTimetableDate(page,date)})else null,
-            retainedTeacherDay=if(rights.persona==Persona.Teacher)state.teacherTimetableDay(page)else null,
-            retainTeacherDay=if(rights.persona==Persona.Teacher)({day->state.storeTeacherTimetableDay(page,day)})else null,
-            registerEditorExit={guard->state.registerTimetableExit(page,guard)},
-            openAttendance=if(rights.persona==Persona.Teacher)({classId,date->
-                state.selectBrowseTab(SchoolTab.Attendance,Persona.Teacher,rights::allows);state.attendanceClass=classId;state.attendanceDate=date
+            registerEditorExit={guard->state.registerTimetableExit(page,guard)},initialAdminYear=page.adminYear,initialAdminClass=page.adminClass,
+            openLesson=if(rights.persona==Persona.Teacher)({slot,date->
+                if(state.page==page&&model.session?.actor==session.actor)state.open(WorkspacePage.Unterricht(slot,date))
             })else null)
         is WorkspacePage.Assignments -> StaffAssignmentsScreen(model,page.classTarget,rights.access,rights.school||rights.academic,
             openSecurity={state.open(WorkspacePage.Security)},openTimetable={state.open(WorkspacePage.Timetable())},close=state::back)
-        is WorkspacePage.Invitations -> GuardianInvitationsScreen(model,page.batch,page.id,state.invitationBrowse(page),
-            registerExit={guard->state.registerInvitationExit(page,guard)},close=state::back)
-        is WorkspacePage.Import -> ImportScreen(model,{state.open(WorkspacePage.Invitations(it))},page.job,state::back,
-            registerExit={guard->state.registerImportExit(page,guard)})
+        is WorkspacePage.Invitations -> {
+            // Legacy exact deep link: resolve one invitation and its authorized owner;
+            // never mount the retired queue or fetch the unscoped list/batch.
+            val exact=page.id?.takeIf{runCatching{java.util.UUID.fromString(it).toString()==it}.getOrDefault(false)}
+            var attempt by remember(page,session.actor){mutableStateOf(0)}
+            var read by remember(page,session.actor){mutableStateOf<AsyncState<Unit>>(AsyncState.InitialLoading(SkeletonShape.List))}
+            LaunchedEffect(page,session.actor,attempt){
+                if(exact==null){state.switchRoot(SchoolTab.Students);return@LaunchedEffect}
+                try{
+                    val invite=model.records("/invitations?id=$exact&limit=1").singleOrNull()
+                    val guardian=invite?.takeIf{it.optString("id")==exact&&it.optString("kind")=="guardian"}?.optString("recipientId")
+                    if(guardian==null||runCatching{java.util.UUID.fromString(guardian).toString()!=guardian}.getOrDefault(true)){
+                        read=AsyncState.Forbidden(state::back);return@LaunchedEffect
+                    }
+                    val owner=decodeData(model.schoolRequest("/school/guardians/$guardian")){it as org.json.JSONObject}.data
+                    if(state.page==page&&model.session?.actor==session.actor){
+                        if(owner.optString("id")==guardian)state.replace(WorkspacePage.Family(guardian=guardian))
+                        else read=AsyncState.Forbidden(state::back)
+                    }
+                }catch(e:kotlinx.coroutines.CancellationException){throw e}
+                catch(e:HttpFailure){read=if(e.status in listOf(401,403,404))AsyncState.Forbidden(state::back)else AsyncState.Error({attempt++})}
+                catch(_:Exception){read=AsyncState.Error({attempt++})}
+            }
+            AsyncSurface(read,standaloneRecovery=true){}
+        }
+        is WorkspacePage.Import -> Unit // Legacy route handled by the authorized root redirect above.
         is WorkspacePage.Family -> FamilyWorkspace(model,page,state::back,rights,state)
         WorkspacePage.AdminTasks -> AdminTasksScreen(model,state.adminTasksBrowse,{state.open(WorkspacePage.Queue(it))},state::back,
             openSingleAttendance=if(rights.attendance&&rights.academic)({target->state.openWork(target)})else null,
@@ -1186,21 +1245,11 @@ private val Persona.workspaceLabel: Int
     }
 
 @Composable
-private fun ContactInboxCompose(admin:Boolean,enabled:Boolean=true,directory:()->Unit,broadcast:()->Unit){
-    var menu by remember{mutableStateOf(false)}
+private fun ContactInboxCompose(enabled:Boolean=true,directory:()->Unit){
     val messageLabel=stringResource(R.string.comms_new_message)
-    val broadcastLabel=stringResource(R.string.chat_broadcast_marker)
-    Box{
-        de.madrasty.app.ui.SchoolIconButton(
-            onClick={if(admin)menu=true else directory()},enabled=enabled,
-            modifier=Modifier.testTag("contact-compose"),
-        ){Icon(painterResource(R.drawable.ic_comms_add),contentDescription=messageLabel)}
-        androidx.compose.material3.DropdownMenu(expanded=menu&&enabled,onDismissRequest={menu=false}){
-            androidx.compose.material3.DropdownMenuItem(text={Text(messageLabel)},onClick={menu=false;directory()})
-            androidx.compose.material3.DropdownMenuItem(text={Text(broadcastLabel)},onClick={menu=false;broadcast()},
-                modifier=Modifier.testTag("contact-compose-broadcast"))
-        }
-    }
+    de.madrasty.app.ui.SchoolIconButton(
+        onClick=directory,enabled=enabled,modifier=Modifier.testTag("contact-compose"),
+    ){Icon(painterResource(R.drawable.ic_comms_add),contentDescription=messageLabel)}
 }
 
 private class StudentsRootBrowse {
@@ -1234,7 +1283,7 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
         }
         if(state.tab==SchoolTab.Calendar&&next!=SchoolTab.Calendar&&calendarBrowse.selectedEventId==null)calendarBrowse.tabOffset=calendarRootScroll.value
         state.selectBrowseTab(next,session.actor.persona,rights::allows)
-    },roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction={state.open(WorkspacePage.Account)},
+    },roleAction=roleAction,mayManageStudents=rights.students,scrollContent=!inboxActive && state.tab != SchoolTab.Attendance,unreadMessages=counts.unread,profileAction={state.open(WorkspacePage.Profile)},settingsAction=null,
         childrenRootScroll=kinderScroll.takeIf{guardian},studentsRootScroll=studentsRootScroll.takeIf{rights.students},calendarRootScroll=calendarRootScroll,
         onChildrenRootReselected={state.clearKinderBrowse();focusedAction=null},
         onCalendarReselected={
@@ -1266,6 +1315,12 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openSingleAttendance=if(rights.attendance&&rights.academic)({target->state.openWork(target)})else null,
                 singleAttendanceRoutingReady=rights.singleAttendanceRoutingReady,retrySingleAttendanceRouting=rights.retrySingleAttendanceRouting,
                 openTasks=state::openAdminTasks,
+                openStopNotices=if(rights.stopManager)({
+                    val route=WorkspacePage.Stops()
+                    val browse=state.stopBrowse(route)
+                    if(browse.pausePeriod!="next"){browse.upcomingNotices=true;browse.pausePeriod="next";browse.depth=0;browse.offset=0;browse.rowId=null;browse.ready=false}
+                    state.open(route)
+                })else null,
                 openFinance={state.open(WorkspacePage.FinanceReport())},
                 openPayment=if(rights.posting)({state.open(WorkspacePage.Invoices(status="open",all=true))})else null,
                 openAttendanceReview={state.open(WorkspacePage.AttendanceReview(date=it))},
@@ -1275,6 +1330,12 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 createEvent={state.open(WorkspacePage.Publication(PublicationSection.Events,create=true))},
                 openDirectory={state.open(WorkspacePage.Directory)},openSetup={state.open(WorkspacePage.Calendar)},
                 openStudents=if(rights.students)({state.choose(SchoolTab.Students)})else null,
+                openAdminClasses=if(rights.persona==Persona.Admin&&(rights.school||rights.students))({state.open(WorkspacePage.Enrollment())})else null,
+                openAdminTeachers=if(rights.persona==Persona.Admin&&(rights.school||rights.academic))({state.open(WorkspacePage.Assignments())})else null,
+                openAdminFinance=if(rights.persona==Persona.Admin&&rights.receiptViewer)({state.open(WorkspacePage.FinanceReport())})else if(rights.persona==Persona.Admin&&rights.billing)({state.open(WorkspacePage.Invoices(all=true))})else null,
+                openAdminOutstanding=if(rights.persona==Persona.Admin&&rights.invoiceViewer)({month->state.open(WorkspacePage.Invoices(period=month,status="open",all=true))})else null,
+                openAdminSchedule=if(rights.persona==Persona.Admin&&(rights.school||rights.academic))({day->state.open(WorkspacePage.Timetable(date=day))})else null,
+                openAdminAttendance=if(rights.persona==Persona.Admin&&rights.attendance)({day->state.open(WorkspacePage.AttendanceReview(date=day))})else null,
                 addGuardian={state.open(WorkspacePage.Family(addGuardian=true))},
                 openEvents={state.choose(SchoolTab.Calendar)},
                 openNews={state.open(WorkspacePage.Publication(PublicationSection.News))},
@@ -1282,37 +1343,34 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 openMore={state.choose(SchoolTab.More)},
                 openAnnouncement={state.open(WorkspacePage.Broadcasts())},
                 child=state.child,pickChild={state.child=it},
-                openProfile={state.child=it;state.tab=SchoolTab.Children},
-                openGuardianExcuse={state.open(WorkspacePage.Excuse(it))},
-                openGuardianHomework={state.open(WorkspacePage.Homework(it))},
-                openGuardianExams={state.open(WorkspacePage.Exams(it))},
-                openGuardianFinance={state.open(WorkspacePage.FinanceReport(student=it))},
-                openAttendance={classId,date->state.attendanceClass=classId;state.attendanceDate=date;state.tab=SchoolTab.Attendance},
+                openAttendance={classId,date->state.attendanceSlot=null;state.attendanceClass=classId;state.attendanceDate=date;state.tab=SchoolTab.Attendance},
+                openLessonAttendance={slot,date->state.teacherAttendanceHistory=false;state.attendanceSlot=slot;state.attendanceClass=null;state.attendanceDate=date;state.tab=SchoolTab.Attendance},
                 openSchedule={state.open(WorkspacePage.Timetable(it))},
-                openTeachingFollowUp=if(rights.persona==Persona.Teacher)({context->state.open(WorkspacePage.AcademicWork(context=context))})else null,
-                openTeacherGrading=if(rights.persona==Persona.Teacher&&rights.allows(WorkspacePage.Gradebook()))({state.open(WorkspacePage.Gradebook())})else null,
+                openTeachingFollowUp=if(rights.persona==Persona.Teacher)({context->if(context.slotId.isNotBlank()&&model.session?.actor==session.actor)state.open(WorkspacePage.Unterricht(context.slotId,context.date))})else null,
+                openTeacherGrading=if(rights.persona==Persona.Teacher&&rights.allows(WorkspacePage.Gradebook()))({state.open(WorkspacePage.Gradebook(correctionsOnly=true,homeworkWorkspace=true))})else null,
+                openTeacherUnterricht=if(rights.persona==Persona.Teacher)({state.open(WorkspacePage.Unterricht())})else null,
                  openUpdates={state.open(WorkspacePage.Updates)},
+                 openGuardianUpdates={id->state.child=id;state.open(WorkspacePage.Updates)},
                  openNotificationPreferences={state.open(WorkspacePage.Account)},
                 restoreTasksFocus=state.adminTasksHomeReturn,onTasksFocusRestored=state::consumeAdminTasksHomeReturn,
                  pullRefreshVersion=homeRefresh,
                  onRefreshSettled={homeRefreshing=false},
             )
-            SchoolTab.Attendance -> DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,reselection=attendanceReselection,
-                openOffline={state.open(WorkspacePage.OfflineAttendance)},
-                onHistoryContext={classId,day->state.attendanceClass=classId;state.attendanceDate=day},openHistory={classId,rowId->
-                    state.open(WorkspacePage.AttendanceHistory(classId=classId,rowId=rowId))})
+            SchoolTab.Attendance -> TeacherLessonAttendanceEntry(model,state.attendanceClass,state.attendanceDate,state.attendanceSlot,{state.open(WorkspacePage.AttendanceHistory())},
+                historySelected=state.teacherAttendanceHistory,selectHistory={history->if(!history){state.attendanceSlot=null;state.attendanceClass=null;state.attendanceDate=null};state.teacherAttendanceHistory=history},
+                openHistoryLesson={slot,date->state.open(WorkspacePage.TeacherAttendanceRecord(slot,date))},
+                openRecovery={state.open(WorkspacePage.OfflineAttendance)}){onLocked->DailySheetScreen(model,initialClass=state.attendanceClass,initialDate=state.attendanceDate,reselection=attendanceReselection,
+                openOffline={state.open(WorkspacePage.OfflineAttendance)},onInteractionLocked=onLocked,
+                onHistoryContext={classId,day->state.attendanceSlot=null;state.attendanceClass=classId;state.attendanceDate=day},openHistory={classId,rowId->
+                    state.open(WorkspacePage.AttendanceHistory(classId=classId,rowId=rowId))})}
             SchoolTab.Children -> ChildrenScreen(model,
                 openTimetable={state.open(WorkspacePage.Timetable(it))},openExcuse={state.open(WorkspacePage.Excuse(it))},
                 openHistory={state.open(WorkspacePage.AttendanceHistory(child=it))},
-                openCurriculum={state.open(WorkspacePage.Curriculum(it))},openActivities={state.open(WorkspacePage.AcademicWork(it))},
+                openCurriculum={state.open(WorkspacePage.Curriculum(it))},
                 openHomework={state.open(WorkspacePage.Homework(it))},openEvaluations={state.open(WorkspacePage.Evaluations(it))},
-                openExams={state.open(WorkspacePage.Exams(it))},openReport={state.open(WorkspacePage.Report(it))},
-                openInvoices={state.open(WorkspacePage.Invoices(student=it))},
+                openExams={state.open(WorkspacePage.Exams(it))},
                 openFinance={state.open(WorkspacePage.FinanceReport(student=it))},
                 openStop={state.open(WorkspacePage.Stops(student=it))},
-                openNews={state.open(WorkspacePage.Publication(PublicationSection.News))},
-                openEvents={state.open(WorkspacePage.Publication(PublicationSection.Events))},
-                openOffline={state.open(WorkspacePage.OfflineAttendance)},
                 rootScroll=kinderScroll.takeIf{guardian},requestedChild=state.child,
                 selectChild={state.child=it},
                 takeBrowsePosition=state::takeKinderBrowse,
@@ -1320,15 +1378,14 @@ private fun SchoolTabs(model:IdentityViewModel,session:SchoolSession,state:Schoo
                 onKeyboardActionFocus={focusedAction=it},
                 onScopeChanged={state.clearKinderBrowse();focusedAction=null;readyChild=null})
             SchoolTab.Students -> if(rights.students){
-                FamiliesScreen(model,rootScroll=studentsRootScroll,studentsBrowse=studentsDirectory,familiesBrowse=familiesDirectory,ungroupedBrowse=ungroupedDirectory,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null,openOversight=if(rights.monitor)state::openStudentMonitor else null)
+                FamiliesScreen(model,rootScroll=studentsRootScroll,studentsBrowse=studentsDirectory,familiesBrowse=familiesDirectory,ungroupedBrowse=ungroupedDirectory,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null,openOversight=if(rights.monitor)state::openStudentMonitor else null)
             }
             SchoolTab.Calendar -> SchoolPublicationScreen(model,PublicationSection.Events,null,{calendarBrowse.tabOffset=calendarRootScroll.value;state.choose(SchoolTab.Home)},embedded=true,browse=calendarBrowse,browseScroll=calendarRootScroll,
                 registerCreateExit={guard->state.registerPublicationCreateExit(WorkspacePage.Tabs,guard)})
             SchoolTab.More -> SchoolManagement(model,session,state,rights,menuRead)
             SchoolTab.Messages -> Column(Modifier.fillMaxSize()) {
                 ThreadInbox(model,state.inbox,state::openThread,counts.archivedThreads,onStartConversation={state.open(WorkspacePage.Directory)},compose={
-                    ContactInboxCompose(admin=session.actor.persona==Persona.Admin,
-                        directory={state.open(WorkspacePage.Directory)},broadcast={state.open(WorkspacePage.Broadcasts())})
+                    ContactInboxCompose(directory={state.open(WorkspacePage.Directory)})
                 })
             }
         }
@@ -1341,45 +1398,56 @@ private fun FamilyWorkspace(model:IdentityViewModel,page:WorkspacePage.Family,cl
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(familyScroll).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)){
         FamiliesScreen(model,rootScroll=familyScroll,initialStudent=page.student,initialGuardian=page.guardian,initialLink=page.link,closeWorkspace=close,
-            addGuardian=page.addGuardian,initialGroup=page.group,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openImport={state.open(WorkspacePage.Import())},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null,openOversight=if(rights.monitor)state::openStudentMonitor else null)
+            addGuardian=page.addGuardian,initialGroup=page.group,openEnrollment={state.open(WorkspacePage.Enrollment(it))},openPayer=if(rights.billing)({state.open(WorkspacePage.FeeSettings(it))})else null,openInvoices=if(rights.invoiceViewer)({state.open(WorkspacePage.Invoices(student=it))})else null,openStops=if(rights.stopManager)({state.open(WorkspacePage.Stops(student=it))})else null,openOversight=if(rights.monitor)state::openStudentMonitor else null)
     }
 }
 
 @Composable
 private fun SchoolManagement(model:IdentityViewModel,session:SchoolSession,state:SchoolNavigation,rights:SchoolRights,menuRead:AsyncState<Unit>){
+    if(rights.persona==Persona.Admin){
+        if(menuRead !is AsyncState.Ready){AsyncSurface(menuRead,SkeletonShape.Settings){};return}
+        PolishGroup {
+            if(rights.allows(WorkspacePage.Enrollment()))OpenPage(state,WorkspacePage.Enrollment(),R.string.enrollments)
+            if(rights.allows(WorkspacePage.Assignments()))OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments)
+            if(rights.allows(WorkspacePage.Timetable()))OpenPage(state,WorkspacePage.Timetable(),R.string.timetable_title)
+            if(rights.allows(WorkspacePage.Calendar))AdminCalendarOpener(model,session.actor,state)
+            if(rights.allows(WorkspacePage.FinanceReport()))OpenPage(state,WorkspacePage.FinanceReport(),R.string.parent_finance)
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(24.dp)) {
-        SettingsGroup(R.string.settings_group_account) {
-            add(ManagementEntry(R.string.drafts_on_device) { OpenPage(state,WorkspacePage.OfflineAttendance,R.string.drafts_on_device) })
+        if(rights.persona!=Persona.Teacher)SettingsGroup(R.string.settings_group_account) {
+            if(rights.persona!=Persona.Teacher)add(ManagementEntry(R.string.drafts_on_device) { OpenPage(state,WorkspacePage.OfflineAttendance,R.string.drafts_on_device) })
         }
         if(menuRead !is AsyncState.Ready)AsyncSurface(menuRead,SkeletonShape.Settings){}
         if(rights.persona!=Persona.Admin){
             SettingsGroup(R.string.more_group_teaching) {
+                if(rights.persona==Persona.Teacher)add(ManagementEntry(R.string.unterricht_title) { OpenPage(state,WorkspacePage.Unterricht(),R.string.unterricht_title) })
                 if(rights.allows(WorkspacePage.Homework()))add(ManagementEntry(R.string.homework_title) { OpenPage(state,WorkspacePage.Homework(),R.string.homework_title) })
-                if(rights.allows(WorkspacePage.Gradebook()))add(ManagementEntry(R.string.gradebook_title) { OpenPage(state,WorkspacePage.Gradebook(),R.string.gradebook_title) })
+                if(rights.persona!=Persona.Teacher&&rights.allows(WorkspacePage.Gradebook()))add(ManagementEntry(R.string.gradebook_title) { OpenPage(state,WorkspacePage.Gradebook(),R.string.gradebook_title) })
                 if(rights.allows(WorkspacePage.Exams()))add(ManagementEntry(R.string.exam_title) { OpenPage(state,WorkspacePage.Exams(),R.string.exam_title) })
                 if(rights.allows(WorkspacePage.Evaluations()))add(ManagementEntry(R.string.evaluation_title) { OpenPage(state,WorkspacePage.Evaluations(),R.string.evaluation_title) })
             }
         }
         if(rights.persona!=Persona.Admin||rights.school||rights.students||rights.academic||rights.staffProvisioning||rights.attendance){
             SettingsGroup(if(rights.persona==Persona.Teacher)R.string.more_group_class_reports else R.string.settings_group_school) {
-                if(rights.monitor)add(ManagementEntry(R.string.monitor_title) { OpenPage(state,WorkspacePage.AcademicMonitor,R.string.monitor_title) })
                 if(rights.persona!=Persona.Admin){
-                if(rights.allows(WorkspacePage.Report()))add(ManagementEntry(R.string.report_title) { OpenPage(state,WorkspacePage.Report(),R.string.report_title) })
-                if(rights.allows(WorkspacePage.AcademicWork()))add(ManagementEntry(R.string.academic_work) { OpenPage(state,WorkspacePage.AcademicWork(),R.string.academic_work) })
-                if(rights.allows(WorkspacePage.Curriculum()))add(ManagementEntry(R.string.curriculum_title) { OpenPage(state,WorkspacePage.Curriculum(),R.string.curriculum_title) })
+                if(rights.persona!=Persona.Teacher){
+                    if(rights.allows(WorkspacePage.AcademicWork()))add(ManagementEntry(R.string.academic_work) { OpenPage(state,WorkspacePage.AcademicWork(),R.string.academic_work) })
+                    if(rights.allows(WorkspacePage.Curriculum()))add(ManagementEntry(R.string.curriculum_title) { OpenPage(state,WorkspacePage.Curriculum(),R.string.curriculum_title) })
+                }
                 }
                 if(rights.allows(WorkspacePage.Timetable()))add(ManagementEntry(R.string.timetable_title) { OpenPage(state,WorkspacePage.Timetable(),R.string.timetable_title) })
                 if(rights.allows(WorkspacePage.Assignments()))add(ManagementEntry(R.string.staff_assignments) { OpenPage(state,WorkspacePage.Assignments(),R.string.staff_assignments) })
-                if(rights.attendance)add(ManagementEntry(R.string.attendance_review) { OpenPage(state,WorkspacePage.AttendanceReview(),R.string.attendance_review) })
+                if(rights.persona!=Persona.Admin&&rights.attendance)add(ManagementEntry(R.string.attendance_review) { OpenPage(state,WorkspacePage.AttendanceReview(),R.string.attendance_review) })
                 if(rights.school){
                     if(session.actor.persona==Persona.Admin)add(ManagementEntry(R.string.school_calendar) { AdminCalendarOpener(model,session.actor,state) })
                     else add(ManagementEntry(R.string.school_calendar) { OpenPage(state,WorkspacePage.Calendar,R.string.school_calendar) })
                 }
                 if(rights.school||rights.students)add(ManagementEntry(R.string.enrollments) { OpenPage(state,WorkspacePage.Enrollment(),R.string.enrollments) })
-                if(rights.students)add(ManagementEntry(R.string.invite_title) { OpenPage(state,WorkspacePage.Invitations(),R.string.invite_title) })
             }
         }
-        if(rights.stopManager||rights.persona==Persona.Guardian){
+        if(rights.persona==Persona.Guardian){
             PolishGroup { OpenPage(state, WorkspacePage.Stops(), R.string.stop_title) }
         }
         if(rights.invoiceViewer||rights.bank||rights.receiptViewer){
@@ -1387,13 +1455,9 @@ private fun SchoolManagement(model:IdentityViewModel,session:SchoolSession,state
                 if(rights.receiptViewer||rights.persona==Persona.Guardian)add(ManagementEntry(if(rights.persona==Persona.Guardian)R.string.parent_finance else R.string.finance_report_title) { OpenPage(state,WorkspacePage.FinanceReport(),if(rights.persona==Persona.Guardian)R.string.parent_finance else R.string.finance_report_title) })
                 if(rights.invoiceViewer&&rights.persona!=Persona.Guardian)add(ManagementEntry(R.string.fee_invoices) { OpenPage(state,WorkspacePage.Invoices(),R.string.fee_invoices) })
                 if(rights.receiptViewer)add(ManagementEntry(R.string.finance_cash_bank) { OpenPage(state,WorkspacePage.Receipts(),R.string.finance_cash_bank) })
+                if(rights.billing&&rights.persona==Persona.Admin)add(ManagementEntry(R.string.fee_issue) { OpenPage(state,WorkspacePage.IssueInvoices(),R.string.fee_issue) })
                 if(rights.billing)add(ManagementEntry(R.string.fee_settings) { OpenPage(state,WorkspacePage.FeeSettings(),R.string.fee_settings) })
                 else if(rights.bank)add(ManagementEntry(R.string.fee_settings) { OpenPage(state,WorkspacePage.Bank,R.string.fee_settings) })
-            }
-        }
-        if(rights.moderation){
-            SettingsGroup(R.string.settings_group_access) {
-                add(ManagementEntry(R.string.chat_reports) { OpenPage(state,WorkspacePage.MessageReports,R.string.chat_reports) })
             }
         }
     }

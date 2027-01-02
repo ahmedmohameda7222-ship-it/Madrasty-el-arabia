@@ -56,6 +56,7 @@ test("signed private document controls preserve failed upload draft, attach once
     await teacherPage.getByRole("button",{name:"Hausaufgabe anlegen",exact:true}).click();
     const form=teacherPage.locator("main form").filter({has:teacherPage.getByRole("textbox",{name:"Titel der Hausaufgabe",exact:true})});
     await form.getByLabel("Titel der Hausaufgabe",{exact:true}).fill(title);await form.getByLabel("Aufgabenstellung",{exact:true}).fill(instructions);
+    if(!await form.getByLabel("Aufgegeben am",{exact:true}).isVisible())await form.locator("[data-homework-issue-disclosure] summary").click();
     await form.getByLabel("Aufgegeben am",{exact:true}).fill(day);await form.getByLabel("Fällig am",{exact:true}).fill(schoolClock.homeworkDue);
     await form.getByLabel("Anhang (optional)",{exact:true}).setInputFiles(file);
     const save=form.getByRole("button",{name:"Hausaufgabe speichern",exact:true});await save.click();
@@ -78,6 +79,7 @@ test("signed private document controls preserve failed upload draft, attach once
     await gpage.close();const epage=await gctx.newPage();
     await epage.goto(`/de/school/children/${ids.ahmed}/excuse?date=${day}`);
     await epage.getByLabel("Grund der Abwesenheit",{exact:true}).fill("QA private excuse attachment");
+    await epage.locator(".guardian-excuse-editor details summary").click();
     await epage.getByLabel("Anhang (optional)",{exact:true}).setInputFiles(file);
     const submit=epage.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname===`/api/v1/children/${ids.ahmed}/attendance/excuses`);
     await epage.getByRole("button",{name:"Entschuldigung an die Schule senden",exact:true}).click();expect((await submit).status()).toBe(201);
@@ -96,7 +98,7 @@ test("signed private document controls preserve failed upload draft, attach once
     await expect(audience).toBeVisible({timeout:30_000});await audience.selectOption(apple.id);
     await apage.getByLabel("Titel",{exact:true}).fill("QA private News "+randomUUID().slice(0,8));await apage.getByLabel("Text",{exact:true}).fill("Synthetische Nachricht");
     await apage.getByRole("button",{name:"Vorschau",exact:true}).click();const draftResponse=apage.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname==="/api/v1/news");
-    await apage.getByRole("button",{name:"Speichern",exact:true}).click();const news=schoolPublishingEntry.parse((await (await draftResponse).json()).data);
+    await apage.getByRole("button",{name:"Anhang hinzufügen (optional)",exact:true}).click();const news=schoolPublishingEntry.parse((await (await draftResponse).json()).data);
     // The first actual grant commits but its response is lost, while the
     // real component receives pagehide. Its exact recovery must free the
     // one-active slot before a distinct, same-sized PDF can be selected.
@@ -132,10 +134,37 @@ test("signed private document controls preserve failed upload draft, attach once
     const exactChunk=await fixtureApi(school,"/news/"+news.id+"/attachment/"+replacementRead.document!.id+"/chunk?offset=0",admin);
     expect(Buffer.from(exactChunk.payload.data.data,"base64")).toEqual(replacement);
     await screenshot(apage,"publication-attachment-preview");const ready=schoolPublishingEntry.parse((await fixtureApi(school,"/news/"+news.id,admin)).payload.data);expect(ready.revision).toBe(news.revision+1);
-    const published=apage.waitForResponse(r=>r.request().method()==="PATCH"&&new URL(r.url()).pathname==="/api/v1/news/"+news.id);
+    const published=apage.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname==="/api/v1/news/publish");
     await apage.getByRole("button",{name:"Veröffentlichen",exact:true}).click();expect((await published).status()).toBe(200);
     const readBack=schoolPublishingEntry.parse((await fixtureApi(school,"/news/"+news.id,guardian)).payload.data);expect(readBack.document?.id).toBe(ready.document?.id);expect(readBack.state).toBe("published");
     await fixtureApi(school,"/news/"+news.id,{...outsider,status:404});
+    const plain=schoolPublishingEntry.parse((await fixtureApi(school,"/news",{...admin,method:"POST",key:randomUUID(),status:201,body:{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title:"QA Nachricht ohne Anhang",body:"Vollständig sichtbarer synthetischer Text ohne Anhang."}}}})).payload.data);
+    await fixtureApi(school,"/news/"+plain.id,{...admin,method:"PATCH",key:randomUUID(),body:{action:"publish",revision:plain.revision}});
+    const feed=schoolPublishingEntry.array().parse((await fixtureApi(school,"/news?limit=60&view=feed",guardian)).payload.data);
+    expect(feed.find(x=>x.id===news.id)?.document).toEqual(readBack.document);
+    expect(feed.find(x=>x.id===plain.id)?.document).toBeNull();
+    expect(feed.findIndex(x=>x.id===plain.id)).toBeLessThan(feed.findIndex(x=>x.id===news.id));
+    const outsiderFeed=schoolPublishingEntry.array().parse((await fixtureApi(school,"/news?limit=60&view=feed",outsider)).payload.data);
+    expect(outsiderFeed.some(x=>x.id===news.id||x.id===plain.id)).toBe(false);
+    const parentNews=await gctx.newPage();
+    await parentNews.goto("/de/school/more/news");
+    const attachedCard=parentNews.locator(`[data-parent-news-card="${news.id}"]`),plainCard=parentNews.locator(`[data-parent-news-card="${plain.id}"]`);
+    await expect(attachedCard.getByText("Synthetische Nachricht",{exact:true})).toBeVisible();
+    await expect(plainCard.getByText("Vollständig sichtbarer synthetischer Text ohne Anhang.",{exact:true})).toBeVisible();
+    await expect(plainCard.getByRole("link")).toHaveCount(0);
+    await expect(plainCard.getByRole("button")).toHaveCount(0);
+    const attachmentButton=attachedCard.getByRole("button",{name:"Anhang herunterladen",exact:true});
+    await expect(attachmentButton).toBeVisible();
+    await screenshot(parentNews,"guardian-news-full-feed");
+    const newsDownload=parentNews.waitForEvent("download");
+    await attachmentButton.click();
+    expect(await readFile(await (await newsDownload).path())).toEqual(replacement);
+    // Notification deep links must still open the exact published article,
+    // with the same authorized attachment and a scoped Back.
+    await parentNews.goto(`/de/school/more/news?item=${news.id}`);
+    await expect(parentNews.locator("[data-parent-news-card]")).toContainText("Synthetische Nachricht");
+    await expect(parentNews.getByRole("button",{name:"Anhang herunterladen",exact:true})).toBeVisible();
+    await screenshot(parentNews,"guardian-news-attachment-detail");
     await mkdir(info.outputDir,{recursive:true});await writeFile(info.outputPath("private-documents-ui-evidence.json"),JSON.stringify({browserName,profile,candidate:process.env.EXACT_CANDIDATE,actualUi:true,interrupted,uploaded,creates,captures},null,2));
   }finally{try{for(const context of contexts)await context.close();}finally{await school.close();}}
 });

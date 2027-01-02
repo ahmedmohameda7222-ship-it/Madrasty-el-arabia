@@ -9,10 +9,11 @@ import {readBoundedEvidenceEntry} from './evidence-archive.mjs';
 import {verifyReferenceRaster} from './compiled-reference-image-evidence.mjs';
 import {androidMatrix} from './android-selection.mjs';
 import {getWebLane} from './web-selection.mjs';
+import {retiredImportNativeMarker,retiredImportNativeStages,retiredImportWebStages,readRetiredImportNativeManifest,readRetiredImportWebManifests} from './evidence-retired-import.mjs';
 
 const caseId='UI-T02-05';
-const scope='signed-existing-import-family-and-f05-choice-targets';
-const assertion='Real signed Import and Family consent and existing ExamMarks, Staff assignment and advanced Finance checkboxes physically toggle once from label and glyph, retaining authorized scope and causing no applicable business write; Native disabled Import commit remains physically inert';
+const scope='signed-existing-family-f05-choice-targets-and-owner-retired-import';
+const assertion='Real signed Family consent, ExamMarks, Staff assignment and advanced Finance checkboxes physically toggle once from label and glyph without applicable business writes; owner-retired Import legacy redirect preserves private job, no app import access or writes; former Import checkbox/commit not applicable';
 const uploadStep='Run actions/upload-artifact@v4';
 const instrumentStep='Verify the exact authenticated emulator method';
 const xmlPath='apps/android/app/build/outputs/androidTest-results/connected/debug/TEST-native-shard.xml';
@@ -24,7 +25,7 @@ const pathManifest='qa-artifacts/ui-manifests/';
 const nativePath='qa-artifacts/native-account/';
 const pair=['label-checked','glyph-unchecked'];
 const webOwners=[
-  ['WF-068','import-choice-target','import-choice-target','ui-family-import-choice-target.spec.ts',pair,2],
+  ['WF-068-owner-retired','family-import-retired','family-import-retired','ui-family-import-retired.spec.ts',retiredImportWebStages,2],
   ['existing-authorized-family-review','family-review-choice-target','family-review-choice','ui-family-review-consent-target.spec.ts',pair,1],
   ['WF-005','exam-choice-hit-target','exam-choice','ui-exam-choice-target.spec.ts',pair,1],
   ['WF-074','staff-assignment-choice-target','staff-assignment-choice','ui-staff-assignment-choice-target.spec.ts',pair,1],
@@ -33,8 +34,7 @@ const webOwners=[
 const nativeOwners=[
   ['AK-075',optionalNativeJourneys.familyWizardBackEdit,'admin-de-family-wizard-consent-',pair,
     'Verified exact isolated Native Family Back-edit and return dispatched no Family write.'],
-  ['AK-076',optionalNativeJourneys.importChoiceTarget,'admin-de-import-choice-target-',[...pair,'disabled-commit-inert'],
-    'Verified one exact Native Import saved review and no app import/family/invitation writes.'],
+  ['AK-076-owner-retired',optionalNativeJourneys.importChoiceTarget,'',retiredImportNativeStages,retiredImportNativeMarker],
 ];
 const finite=(value,min,max)=>assert.ok(Number.isFinite(value)&&value>=min&&value<=max,'Choice geometry outside checked limits');
 function identity(value,candidate,owner,profile){
@@ -87,6 +87,7 @@ function exactWebChoiceWitness(source,candidate,bytes,images){
     locales.forEach((locale,index)=>assertImportWeb(source,candidate,read('-'+locale),each(index),locale));
     return;
   }
+  if(source.owner==='WF-068-owner-retired'){readRetiredImportWebManifests(source,candidate,bytes,images);return;}
   const value=read('');
   identity(value,candidate,source.owner,source.profile);
   const items=value.evidence??value.witness??value.witnesses;
@@ -175,6 +176,10 @@ export function nativeChoiceMarkers(job,log,source){
   assert.deepEqual(scope.filter(line=>line.startsWith('Verified native HTTPS configuration and ')||
     line.startsWith('Verified private native fixture; starting exact Android method ')||
     line.startsWith('Verified 1/1 selected real authenticated Android journeys')),expected);
+  if(source.owner==='AK-076-owner-retired'){
+    assert.deepEqual(scope.filter(line=>line===source.marker),[source.marker]);
+    assert.ok(scope.indexOf(source.marker)>scope.indexOf(expected[1])&&scope.indexOf(source.marker)<scope.indexOf(expected[2]));return;
+  }
   const seal='Sealed exact Native choice target '+source.owner+' with zero applicable writes.';
   assert.deepEqual(scope.filter(line=>line===source.marker||line===seal),[source.marker,seal]);
   assert.ok(scope.indexOf(source.marker)>scope.indexOf(expected[1])&&scope.indexOf(source.marker)<scope.indexOf(expected[2]));
@@ -193,7 +198,8 @@ function verifyNative({candidate,branch,source,run,job,artifact,log,bytes}){
   assert.doesNotMatch(xml,/<(?:failure|error|skipped)\b/);
   verifyNativeXml(xml,[source.method]);
   const screenshots=exactChoiceRasters(source,bytes);
-  exactNativeChoiceWitness(source,candidate,bytes,screenshots);
+  if(source.owner==='AK-076-owner-retired')readRetiredImportNativeManifest(source,candidate,bytes,screenshots);
+  else exactNativeChoiceWitness(source,candidate,bytes,screenshots);
   return {...proof,archiveDigest:proof.digest,screenshots};
 }
 

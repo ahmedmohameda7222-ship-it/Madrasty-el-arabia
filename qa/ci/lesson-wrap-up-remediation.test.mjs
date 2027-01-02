@@ -26,5 +26,6 @@ test("W11 current Native class-day review is directly actionable, and both summa
  assert.match(web,/row.maxScore/);assert.match(native,/row.getDouble\("maxScore"\)/);
  assert.match(web,/linkedPublication/);assert.match(native,/lesson_wrap_linked_publication/);
  assert.match(native,/liveAttendanceTarget/);assert.match(native,/actor==model.session\?\.actor/);
- assert.match(workspace,/openLessonAttendance=if\(rights.persona==Persona.Teacher/);
+ assert.match(workspace,/is WorkspacePage\.UnterrichtAttendance -> TeacherLessonAttendanceDetail\(model,page\.slotId,page\.date,state::back\)/);
+ assert.match(workspace,/state\.page==page&&model\.session\?\.actor==session\.actor\)state\.open\(WorkspacePage\.UnterrichtAttendance\(slot,date\)\)/);
 });

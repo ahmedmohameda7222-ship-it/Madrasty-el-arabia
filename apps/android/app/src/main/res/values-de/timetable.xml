@@ -6,9 +6,11 @@
     <string name="timetable_current">Diese Woche</string>
     <string name="timetable_next">Nächste Woche</string>
     <string name="timetable_date">Woche mit Datum (YYYY-MM-DD)</string>
+    <string name="timetable_choose_week">Woche auswählen</string>
+    <string name="timetable_week_empty">Für diese Woche ist kein Stundenplan vorhanden.</string>
     <string name="timetable_open_week">Woche anzeigen</string>
     <string name="timetable_all_classes">Alle Klassen</string>
-    <string name="timetable_build">Stundenplan erstellen</string>
+    <string name="timetable_build">Unterricht hinzufügen</string>
     <string name="timetable_edit">Termin bearbeiten</string>
     <string name="timetable_empty">Für diesen Tag sind keine Stunden geplant.</string>
     <string name="timetable_has_lessons">Unterrichtsstunden geplant</string>

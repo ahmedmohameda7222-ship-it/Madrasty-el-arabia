@@ -9,8 +9,8 @@ const publishedMark=z.object({studentId:id,studentName:z.string(),score:z.number
 const attendanceStatus=z.enum(["present","late","absent_unexcused","absent_excused"]).nullable();
 const officialEvaluation=subject.extend({
   id,title:z.string(),periodStart:day,periodEnd:day,publishedAt:z.string(),
-  participation:z.int().min(1).max(5),understanding:z.int().min(1).max(5),
-  preparation:z.int().min(1).max(5),strengths:z.string(),improvements:z.string(),
+  participation:z.int().min(1).max(5).nullable(),understanding:z.int().min(1).max(5).nullable(),
+  preparation:z.int().min(1).max(5).nullable(),strengths:z.string(),improvements:z.string(),
 });
 export const adminMonitorClass=z.object({
   classId:id,yearId:id,code:z.string(),nameAr:z.string(),nameDe:z.string(),

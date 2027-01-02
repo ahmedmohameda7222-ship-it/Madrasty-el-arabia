@@ -8,9 +8,12 @@ test("attendance transport retains only the previously confirmed identical actor
  assert.match(sheet,/useLiveAttendance\(path,streamLease.current\?sheet\?\.id\?\?null:null/);
  assert.match(sheet,/authority=\{authoritative\}/);
 });
-test("attendance fixture checks full-width class control and nonoverlapping secondary links",()=>{
+test("attendance fixture checks full-width class control and one canonical 44px secondary history link",()=>{
  const spec=read("qa/web/ui-teacher-attendance-polish.spec.ts");
  assert.match(spec,/classes.evaluate\(element=>/);
- assert.match(spec,/separatedVertically\|\|separatedHorizontally/);
- assert.match(spec,/secondary.first\(\).click\(\{trial:true\}\)/);
+ assert.match(spec,/expect\(secondary\).toHaveCount\(1\)/);
+ assert.match(spec,/expect\(secondary\).toHaveText\("Anwesenheitsverlauf"\)/);
+ assert.match(spec,/history!\.width\).toBeGreaterThanOrEqual\(44\)/);
+ assert.match(spec,/history!\.height\).toBeGreaterThanOrEqual\(44\)/);
+ assert.match(spec,/secondary.click\(\{trial:true\}\)/);
 });

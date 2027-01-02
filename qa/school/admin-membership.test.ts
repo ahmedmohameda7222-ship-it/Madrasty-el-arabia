@@ -56,7 +56,17 @@ test("existing accounts gain Admin without losing teacher or guardian identity; 
      for(const action of ["deactivate","delete","reactivate"]){
       await fixtureApi(school,"/staff/"+p.accountId+"/account-lifecycle",{token:ordinary,persona:"admin",method:"POST",key:randomUUID(),body:{action,revision:p.membership.revision},status:403});
      }
-     assert.deepEqual((await fixtureApi(school,"/school/staff/"+p.id,options)).payload.data,p);
+     const exact=(await fixtureApi(school,"/school/staff/"+p.id,options)).payload.data;
+     const {currentAssignments,...profile}=exact;assert.deepEqual(profile,p);
+     assert.ok(currentAssignments.length>0);
+     assert.ok(currentAssignments.every((a:{classId:string;yearId:string})=>a.classId&&a.yearId));
+     for(const role of ["teacher","admin"]){
+       const tab=(await fixtureApi(school,"/school/staff?directoryRole="+role+"&query="+encodeURIComponent(fixtureEmail(school.run,principal)),options)).payload.data;
+       assert.equal(tab.length,1);assert.equal(tab[0].id,p.id);assert.equal(tab[0].accountId,p.accountId);
+     }
+     await fixtureApi(school,"/school/staff?directoryRole=admin",{token:teacher,persona:"teacher",status:403});
+     await fixtureApi(school,"/staff/"+p.accountId+"/grants",{token:ordinary,persona:"admin",status:403});
+     assert.equal((await fixtureApi(school,"/staff/"+p.accountId+"/grants",options)).payload.data.accountId,p.accountId);
     }
     await membership(initial.accountId,false,initial.revision,randomUUID(),409);
     assert.equal((await fixtureApi(school,"/auth/session",{token})).payload.data.activePersona,persona);

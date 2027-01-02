@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {getWebLane} from './web-selection.mjs';
 
 export const dedicatedLanguageWebLanes=Object.freeze(['ios','android','web']
-  .flatMap(adapter=>['preferences-draft-language-','admissions-draft-language-'].map(prefix=>prefix+adapter)));
+  .flatMap(adapter=>['preferences-draft-language-','admissions-and-retired-import-language-'].map(prefix=>prefix+adapter)));
 export const calendarLanguageWebLanes=Object.freeze(['ios','android','desktop'].map(adapter=>'calendar-day-busy-'+adapter));
 
 export function findDedicatedLanguageWebProducers({run,jobs,artifacts}){

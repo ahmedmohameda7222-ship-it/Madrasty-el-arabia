@@ -63,6 +63,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.madrasty.app.R
 import de.madrasty.app.academics.academicPages
+import de.madrasty.app.academics.academicRead
+import de.madrasty.app.ui.SchoolSearchField
+import kotlinx.coroutines.delay
 import de.madrasty.app.comms.StartConversation
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.schoolCommand
@@ -75,7 +78,7 @@ import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 
 private data class NativeInvoiceBrowseKey(val actorId:String,val session:String,val persona:Persona,val family:String?,
-    val student:String?,val period:String?,val state:String)
+    val student:String?,val period:String?,val state:String,val query:String="")
 private data class NativeInvoiceBrowseReturn(val id:String,val offset:Int,val materializedCount:Int,val payment:Boolean,val expiry:Long)
 private object NativeInvoiceBrowseMemory{
     private val entries=linkedMapOf<NativeInvoiceBrowseKey,NativeInvoiceBrowseReturn>()
@@ -88,11 +91,12 @@ private object NativeInvoiceBrowseMemory{
     }
     fun consume(key:NativeInvoiceBrowseKey,returnValue:NativeInvoiceBrowseReturn){if(entries[key]===returnValue)entries.remove(key)}
 }
-private fun nativeInvoiceListMatches(items:List<JSONObject>,period:String?,student:String?,state:String):Boolean=
+private fun nativeInvoiceListMatches(items:List<JSONObject>,period:String?,student:String?,state:String,query:String=""):Boolean=
     items.map{it.optString("id")}.toSet().size==items.size&&items.all{item->
         item.optString("id").isNotBlank()&&item.optString("state") in invoiceStates.keys&&
             (student==null||item.optString("studentId")==student)&&(period==null||item.optString("period")==period)&&
-            when(state){""->true;"open"->item.optString("state") in setOf("unpaid","partial");else->item.optString("state")==state}
+            (query.isBlank()||(listOf("studentName","studentNumber","invoiceNumber","payerName").map(item::optString)+(item.optJSONArray("familyNames")?.let{a->(0 until a.length()).map(a::getString)}.orEmpty())).any{it.lowercase().contains(query.lowercase())})&&
+            when(state){""->true;"open"->item.optString("state") in setOf("unpaid","partial");"applied"->item.optLong("allocatedMinor",0)>0;else->item.optString("state")==state}
     }
 
 private data class NativeInvoiceDocumentSnapshot(val invoice:JSONObject,val version:Int)
@@ -106,7 +110,7 @@ internal fun InvoiceDetails(
     model: IdentityViewModel, id: String?, student: String?, period: String?,
     open: (String) -> Unit, thread: (String) -> Unit, receipt: (String) -> Unit, payment: ((String) -> Unit)?, close: () -> Unit, issue: (() -> Unit)? = null, overview: ((String?,String?) -> Unit)? = null,
     initialState:String="",openFromList:((String,String?,String?,String)->Unit)?=null,family:String?=null,automaticBilling:(()->Unit)?=null,
-    retainListContext:((String?,String?,String)->Unit)?=null,
+    retainListContext:((String?,String?,String,String)->Unit)?=null,initialQuery:String="",issueForMonth:((String)->Unit)?=null,openFamilyBrowse:((String)->Unit)?=null,
 ) {
     val actor=model.session?.actor?:return
     val guardian=actor.persona==Persona.Guardian
@@ -144,9 +148,8 @@ internal fun InvoiceDetails(
                 }
             }
         } else {
-            if(issue!=null) Button(onClick=issue){Text(stringResource(R.string.fee_issue))}
-            if(automaticBilling!=null)TextButton(onClick=automaticBilling){Text(stringResource(R.string.finance_auto))}
-            InvoiceList(model,student,period,open,payment,overview,initialState,openFromList,family,retainListContext,invoiceListScroll,invoiceListHeading)
+            if(issueForMonth==null&&issue!=null)Button(onClick=issue){Text(stringResource(R.string.fee_issue))}
+            InvoiceList(model,student,period,open,payment,overview,initialState,openFromList,family,retainListContext,invoiceListScroll,invoiceListHeading,initialQuery,issueForMonth,openFamilyBrowse,automaticBilling)
         }
     }
 }
@@ -154,15 +157,36 @@ internal fun InvoiceDetails(
 @Composable
 private fun InvoiceList(model:IdentityViewModel,student:String?,period:String?,open:(String)->Unit,payment:((String)->Unit)?,
     overview:((String?,String?)->Unit)?,initialState:String,openFromList:((String,String?,String?,String)->Unit)?,
-    family:String?,retainListContext:((String?,String?,String)->Unit)?,invoiceListScroll:ScrollState,invoiceListHeading:FocusRequester){
+    family:String?,retainListContext:((String?,String?,String,String)->Unit)?,invoiceListScroll:ScrollState,invoiceListHeading:FocusRequester,initialQuery:String,issueForMonth:((String)->Unit)?,openFamilyBrowse:((String)->Unit)?,automaticBilling:(()->Unit)?){
     val actor=model.session?.actor?:return
     val guardian=actor.persona==Persona.Guardian
-    val payerInvoiceListActions=linkedMapOf("" to R.string.fee_all_states,"open" to R.string.parent_finance_open).apply{putAll(invoiceStates)}
+    val payerInvoiceListActions=linkedMapOf("" to R.string.fee_all_states,"open" to R.string.parent_finance_open).apply{putAll(invoiceStates);if(!guardian)put("applied",R.string.finance_applied_filter)}
     var month by remember(actor,period){mutableStateOf(period.orEmpty())}
     var selectedStudent by remember(actor,student){mutableStateOf(student)}
     var state by remember(actor,initialState){mutableStateOf(initialState.takeIf{it in payerInvoiceListActions}.orEmpty())}
+    var search by remember(actor,initialQuery){mutableStateOf(if(guardian)"" else initialQuery.take(100))}
+    var query by remember(actor,initialQuery){mutableStateOf(if(guardian)"" else initialQuery.trim().take(100))}
+    LaunchedEffect(search,guardian){if(!guardian){delay(220);query=search.trim()}}
     val currentMonth=month.takeIf(::validBillingMonth)
-    fun retainCaller(){retainListContext?.invoke(selectedStudent,currentMonth,state)}
+    if(!guardian&&currentMonth==null){
+        val current=academicRead("/finance/overview",model.attendanceNetworkRevision){model.financeObject(it)}
+        AsyncSurface(current,SkeletonShape.Card){data->
+            val schoolMonth=data.optString("schoolMonth")
+            if(validBillingMonth(schoolMonth))LaunchedEffect(schoolMonth){month=schoolMonth}
+            else Text(stringResource(R.string.generic_error))
+        }
+        return
+    }
+    fun retainCaller(){retainListContext?.invoke(selectedStudent,currentMonth,state,query)}
+    if(!guardian){
+        if(issueForMonth!=null&&currentMonth!=null)SchoolButton(stringResource(R.string.finance_invoice_add),variant=SchoolButtonVariant.Primary,onClick={retainCaller();issueForMonth(currentMonth)})
+        SchoolSearchField(R.string.finance_invoice_search,search,{search=it.take(100)},onClear={search="";query=""},placeholderOnly=true)
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            listOf("" to R.string.finance_invoice_all,"open" to R.string.finance_invoice_open,"paid" to R.string.fee_paid).forEach{(key,label)->
+                androidx.compose.material3.FilterChip(selected=state==key,onClick={state=key},label={Text(stringResource(label))})
+            }
+        }
+    }
     if(overview!=null)ParentFinanceTabs(false){overview(selectedStudent,currentMonth)}
     if(guardian)FinanceMonthPicker(month){month=it}
     var showFilters by remember(actor){mutableStateOf(false)}
@@ -172,7 +196,7 @@ private fun InvoiceList(model:IdentityViewModel,student:String?,period:String?,o
     val invoiceFilterFocus=remember{FocusRequester()}
     fun closeFilters(){showFilters=false;filterReturning=true}
     val filtersLabel=stringResource(if(guardian)R.string.parent_finance_open else R.string.finance_filters)
-    SchoolButton(if(guardian)stringResource(payerInvoiceListActions.getValue(state)) else filtersLabel,
+    SchoolButton(if(guardian)stringResource(payerInvoiceListActions.getValue(state)) else filtersLabel+" · "+(currentMonth?.let{YearMonth.parse(it).format(DateTimeFormatter.ofPattern("MMMM yyyy",LocalConfiguration.current.locales[0]))}?:"")+(if(state !in setOf("","open","paid"))" · "+stringResource(payerInvoiceListActions.getValue(state)) else ""),
         modifier=Modifier.focusRequester(invoiceFilterFocus),onClick={draftInvoiceMonth=month;draftState=state;showFilters=true})
     LaunchedEffect(showFilters,filterReturning){
         if(!showFilters&&filterReturning){withFrameNanos{};if(runCatching{invoiceFilterFocus.requestFocus()}.getOrDefault(false))filterReturning=false}
@@ -189,11 +213,13 @@ private fun InvoiceList(model:IdentityViewModel,student:String?,period:String?,o
                     }
                 }
             }
+            if(!guardian&&openFamilyBrowse!=null&&currentMonth!=null)SchoolButton(stringResource(R.string.finance_invoice_families),onClick={closeFilters();retainCaller();openFamilyBrowse(currentMonth)})
+            if(!guardian&&automaticBilling!=null)SchoolButton(stringResource(R.string.finance_auto),onClick={closeFilters();retainCaller();automaticBilling()})
             FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 SchoolButton(stringResource(R.string.cancel),onClick={closeFilters()})
                 SchoolButton(stringResource(R.string.finance_report_apply),variant=SchoolButtonVariant.Primary,
-                    enabled=draftInvoiceMonth.isBlank()||validBillingMonth(draftInvoiceMonth),
-                    onClick={if(draftInvoiceMonth.isBlank()||validBillingMonth(draftInvoiceMonth)){month=draftInvoiceMonth;state=draftState;closeFilters()}})
+                    enabled=guardian&&draftInvoiceMonth.isBlank()||validBillingMonth(draftInvoiceMonth),
+                    onClick={if(guardian&&draftInvoiceMonth.isBlank()||validBillingMonth(draftInvoiceMonth)){month=draftInvoiceMonth;state=draftState;closeFilters()}})
             }
         }
     }
@@ -203,18 +229,19 @@ private fun InvoiceList(model:IdentityViewModel,student:String?,period:String?,o
         selectedStudent?.let{append("&studentId=").append(Uri.encode(it))}
         currentMonth?.let{append("&period=").append(Uri.encode(it))}
         if(state.isNotEmpty())append("&state=").append(Uri.encode(state))
+        if(!guardian&&query.isNotBlank())append("&q=").append(Uri.encode(query))
     }
-    val browseKey=NativeInvoiceBrowseKey(actor.accountId,actor.sessionId,actor.persona,selectedFamily,selectedStudent,currentMonth,state)
+    val browseKey=NativeInvoiceBrowseKey(actor.accountId,actor.sessionId,actor.persona,selectedFamily,selectedStudent,currentMonth,state,query)
     val restoreInvoice=remember(browseKey){NativeInvoiceBrowseMemory.take(browseKey)}
     val invoiceActionFocus=remember{FocusRequester()}
     var positioned by remember(browseKey){mutableStateOf(false)}
     var retry by remember(browseKey){mutableIntStateOf(0)}
-    val filtered=selectedFamily!=null||selectedStudent!=null||currentMonth!=null||state.isNotEmpty()
+    val filtered=selectedFamily!=null||selectedStudent!=null||currentMonth!=null||state.isNotEmpty()||query.isNotBlank()
     val empty=if(filtered)stringResource(R.string.finance_invoice_filtered_empty) else null
     SkeletonRegion(SkeletonShape.Records){
         val loaded=academicPages(model,"/finance/invoices?limit=25$filter",model.attendanceNetworkRevision+retry,
             emptyMessage=empty,preservePagination=true,restoredCount=restoreInvoice?.materializedCount?:0){items->
-            if(!nativeInvoiceListMatches(items,currentMonth,selectedStudent,state)){
+            if(!nativeInvoiceListMatches(items,currentMonth,selectedStudent,state,query)){
                 Text(stringResource(R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                 SchoolButton(stringResource(R.string.retry),onClick={retry++})
             }else if(items.isNotEmpty())PolishGroup{
@@ -237,14 +264,15 @@ private fun InvoiceList(model:IdentityViewModel,student:String?,period:String?,o
                             else{
                                 val stateLabel=invoiceStates.getValue(item.getString("state"))
                                 val displayedPeriod=YearMonth.parse(item.getString("period")).format(DateTimeFormatter.ofPattern("LLLL yyyy",locale))
-                                val outstanding=item.getLong("balanceMinor")>0L
-                                val displayedAmountLabel=stringResource(if(outstanding)R.string.fee_balance else R.string.fee_total)
-                                val due=if(outstanding&&item.getString("state")!="cancelled")"\n"+stringResource(R.string.fee_due)+" · "+isolate(formatSchoolDate(item.getString("dueDate"),locale)) else ""
-                                val partial=if(item.getString("state")=="partial")"\n"+stringResource(R.string.fee_total)+" · "+financeMoney(item.getLong("totalMinor"),item.getString("currency"))+"\n"+stringResource(R.string.fee_allocated)+" · "+financeMoney(item.getLong("allocatedMinor"),item.getString("currency")) else ""
+                                val unit=item.getString("currency")
+                                val families=item.optJSONArray("familyNames")?.let{names->(0 until names.length()).map(names::getString)}.orEmpty()
+                                val familyLine=if(families.isNotEmpty())families.joinToString(" · "){isolate(it)} else isolate(item.getString("payerName"))
+                                val due=if(item.getLong("balanceMinor")>0L&&item.getString("state")!="cancelled")"\n"+stringResource(R.string.parent_invoice_due)+" · "+isolate(formatSchoolDate(item.getString("dueDate"),locale)) else ""
+                                val amounts=stringResource(R.string.fee_total)+" · "+financeDisplayMoney(item.getLong("totalMinor"),unit)+"\n"+stringResource(R.string.fee_allocated)+" · "+financeDisplayMoney(item.getLong("allocatedMinor"),unit)
                                 FinanceRecordRow(title=isolate(item.getString("studentName")),
-                                    subtitle=isolate(displayedPeriod)+" · "+isolate(item.getString("invoiceNumber"))+due+partial,
-                                    amount=financeMoney(item.getLong("balanceMinor").takeIf{it>0L}?:item.getLong("totalMinor"),item.getString("currency")),
-                                    status=displayedAmountLabel+" · "+stringResource(stateLabel),modifier=rowFocus,onClick=openDocument)
+                                    subtitle=isolate(item.getString("studentNumber"))+" · "+isolate(item.getString("invoiceNumber"))+"\n"+familyLine+"\n"+isolate(displayedPeriod)+due+"\n"+amounts,
+                                    amount=financeDisplayMoney(item.getLong("balanceMinor"),unit),
+                                    status=stringResource(R.string.fee_balance)+" · "+stringResource(stateLabel),modifier=rowFocus,onClick=openDocument)
                                 if(payment!=null&&item.getLong("balanceMinor")>0L&&item.getString("state")!="cancelled"){
                                     val payFocus=if(restoreInvoice?.id==id&&restoreInvoice.payment)Modifier.focusRequester(invoiceActionFocus) else Modifier
                                     TextButton(modifier=payFocus,onClick={
@@ -258,7 +286,7 @@ private fun InvoiceList(model:IdentityViewModel,student:String?,period:String?,o
             }
         }
         LaunchedEffect(loaded,positioned){
-            if(!positioned&&loaded!=null&&nativeInvoiceListMatches(loaded,currentMonth,selectedStudent,state)){
+            if(!positioned&&loaded!=null&&nativeInvoiceListMatches(loaded,currentMonth,selectedStudent,state,query)){
                 withFrameNanos{}
                 invoiceListScroll.scrollTo((restoreInvoice?.offset?:0).coerceAtMost(invoiceListScroll.maxValue))
                 if(restoreInvoice!=null){

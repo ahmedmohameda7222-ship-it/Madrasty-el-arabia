@@ -641,7 +641,7 @@ test('the replacement preserves both exact legacy WebKit communication suites wi
   const target=getWebLane('legacy-communication-webkit');
   assert.equal(target.engine,'webkit');
   assert.deepEqual(target.specs.map(r=>[r.file,r.expected,r.grep]),[
-    ['ui-thread-inbox.spec.ts',3,undefined],['ui-communication-chat.spec.ts',17,undefined],
+    ['ui-thread-inbox.spec.ts',3,undefined],['ui-communication-chat.spec.ts',18,undefined],
   ]);
 });
 
@@ -706,13 +706,14 @@ test('Preferences language-only and clean-only pull are independent exact authen
   }
 });
 
-test('both permitted Admissions drafts use separate exact browser profiles and two visuals each',()=>{
+test('Admissions retains family draft and proves retired Import across exact browser profiles',()=>{
   for(const [adapter,engine] of [['android','chromium'],['ios','webkit'],['web','chromium']]){
-    const target=getWebLane('admissions-draft-language-'+adapter);
+    const target=getWebLane('admissions-and-retired-import-language-'+adapter);
     assert.equal(target.engine,engine);
     assert.equal(target.specs.length,1);
     assert.equal(target.specs[0].file,'ui-admissions-draft-language.spec.ts');
-    assert.equal(target.specs[0].requiredPngs.length,adapter==='web'?2:3);
+    assert.equal(target.specs[0].requiredPngs.length,2);
+    assert.ok(target.specs[0].requiredPngs.includes(`qa-artifacts/ui-after/admissions-retired-import-language-${adapter}.png`));
   }
 });
 
@@ -1246,4 +1247,47 @@ test('Full uses verified X11 Inbox blur without requiring an unsupported duplica
   const [diagnostic]=getWebLane('inbox-real-focus-android').specs;
   const [realWindow]=getWebLane('inbox-real-focus-android-x11').specs;
   assert.deepEqual(realWindow,{...diagnostic,env:{...diagnostic.env,QA_V3_INBOX_OS_FOCUS:'1'}});
+});
+
+test('owner-retired import has only the new bilingual signed selection and cannot reuse historic UI proof',()=>{
+  const lock=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  const historical=JSON.parse(readFileSync('qa/ci/retired-import-web-selection-history.json','utf8'));
+  assert.equal(historical.status,'owner-retired-historical-only');
+  for(const [adapter,engine] of [['ios','webkit'],['android','chromium'],['web','chromium']]){
+    const id='family-import-retired-'+adapter,selected=getWebLane(id);
+    assert.equal(selected.engine,engine);
+    assert.equal(selected.specs.length,1);
+    const [spec]=selected.specs;
+    assert.equal(spec.file,'ui-family-import-retired.spec.ts');
+    assert.equal(spec.expected,2);
+    assert.equal(spec.env.QA_V3_IMPORT_RETIREMENT_ADAPTER,adapter);
+    assert.deepEqual(spec.requiredPngs,['de','ar'].flatMap(locale=>['redirect','family-options','teacher-denied'].map(stage=>
+      `qa-artifacts/ui-after/${id}-${locale}-${stage}.png`)));
+    for(const prefix of ['family-import-mapping-edit-','final-import-commit-held-','import-choice-target-','admissions-draft-language-']){
+      const old=prefix+adapter;
+      assert.throws(()=>getWebLane(old),/unknown/i);
+      assert.equal(lock[old],undefined);
+      assert.ok(historical.selectionDigests[old].every(digest=>!lock[id].includes(digest)));
+    }
+  }
+});
+
+test('owner-retired duplicate monitoring and tablet controls have new exact signed replacement evidence, never old screenshots',async()=>{
+  const {digestWebSelection}=await import('./web-result.mjs');
+  const lock=JSON.parse(readFileSync('qa/ci/web-selection-lock.json','utf8'));
+  const historical=JSON.parse(readFileSync('qa/ci/retired-monitor-web-selection-history.json','utf8'));
+  assert.equal(historical.status,'owner-retired-historical-only');
+  for(const engine of ['chromium','webkit']){
+    const aid='canonical-admin-attendance-'+engine,tid='canonical-tablet-teaching-'+engine;
+    const [attendance]=getWebLane(aid).specs,[tablet]=getWebLane(tid).specs;
+    assert.equal(attendance.file,'ui-monitor-lesson-schedule.spec.ts');assert.equal(attendance.expected,2);
+    assert.deepEqual(attendance.requiredPngs,['legacy-dated-review','canonical-lessons','exact-approved-roster'].map(stage=>`qa-artifacts/ui-after/w20-${engine}-${stage}.png`));
+    assert.deepEqual(lock[aid],[digestWebSelection([['',engine,attendance.file,'Admin actual class monitor separates timetable and attendance; stale date never labels an unknown day as no lesson'],['',engine,attendance.file,'Admin canonical active attendance reviews exact approved occurrence only, pending never opens private rows']])]);
+    assert.equal(tablet.file,'ui-u34-tablet-teaching-witness.spec.ts');assert.equal(tablet.expected,1);
+    assert.deepEqual(tablet.requiredPngs,['de','ar'].flatMap(locale=>['grading-portrait','grading-landscape','compact-week-portrait','compact-week-landscape'].map(stage=>`qa-artifacts/ui-after/u34-${engine}-${locale}-tablet-${stage}.png`)));
+    assert.deepEqual(lock[tid],[digestWebSelection([['',engine,tablet.file,'U34 signed tablet Homework grading retains exact pupil and unsaved score across rotation; compact week retains exact scheduled dates']])]);
+    assert.ok(!lock[aid].includes(historical.selectionDigests.w20[engine]));
+    assert.ok(!lock[tid].includes(historical.selectionDigests.u34[engine]));
+    for(const lane of [aid,tid])assert.ok(listWebMatrix().some(row=>row.lane===lane));
+  }
 });

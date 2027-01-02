@@ -83,15 +83,15 @@ test('native Profile hold only gates the exact authorized PATCH, not the existin
   assert.equal(attempts,1);
 });
 
-test('calendar hold gates only real isolated event draft creation, never a read, notice or publish update',async()=>{
+test('calendar hold gates only real isolated direct event publication, never a read, staging or notice',async()=>{
   let attempts=0;
   const gate=createPendingExitGate('publication',async()=>{attempts++});
-  for(const [method,url] of [['GET','/api/v1/events'],['POST','/api/v1/news'],['PATCH','/api/v1/events/other'],['POST','/api/v1/events?unknown=1']]){
+  for(const [method,url] of [['GET','/api/v1/events'],['POST','/api/v1/news'],['PATCH','/api/v1/events/other'],['POST','/api/v1/events'],['POST','/api/v1/events/publish?unknown=1']]){
     await gate.beforeForward({method,url});
   }
   assert.equal(attempts,0);
   assert.throws(()=>gate.verifyCompleted(),/exactly one/);
-  await gate.beforeForward({method:'POST',url:'/api/v1/events'});
+  await gate.beforeForward({method:'POST',url:'/api/v1/events/publish'});
   gate.verifyCompleted();
   assert.equal(attempts,1);
 });

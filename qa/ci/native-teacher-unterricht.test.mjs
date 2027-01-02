@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync as read} from "node:fs";
+const base="apps/android/app/src/main/java/de/madrasty/app/";
+test("teacher Unterricht is an exact signed occurrence workspace, reads plan and delivers only after explicit review",()=>{
+ const s=read(base+"academics/UnterrichtScreen.kt","utf8");
+ assert.match(s,/\/academics\/unterricht/);
+ assert.match(s,/slotId.*date/);
+ assert.match(s,/existingPublicationId/);
+ assert.match(s,/unterricht-review/);
+ assert.match(s,/model.schoolCommand/);
+ assert.match(s,/matchingUnterrichtReceipt/);
+ assert.match(s,/canEditContent/);
+ assert.match(s,/canDeliver/);
+ assert.match(s,/validateNativeLessonDay/);
+ assert.match(s,/internalNote/);
+});
+test("Teacher navigation uses exact canonical slot/date; retired routes are read-only and Homework date is context only",()=>{
+ const workspace=read(base+"identity/SchoolWorkspace.kt","utf8");
+ const home=read(base+"school/SchoolHomeScreen.kt","utf8");
+ const context=read(base+"school/HomeLessonPriority.kt","utf8");
+ const homework=read(base+"academics/HomeworkScreen.kt","utf8");
+ assert.match(workspace,/WorkspacePage\.Unterricht\(context\.slotId,context\.date\)/);
+ assert.match(workspace,/WorkspacePage\.UnterrichtAttendance\(slot,date\)/);
+ assert.match(workspace,/TeacherLegacyAcademicRecord\(model,"lessons",page\.lesson/);
+ assert.match(workspace,/TeacherLegacyAcademicRecord\(model,"activities",page\.activity/);
+ assert.match(workspace,/contextDate=date/);
+ assert.match(home,/missingTeachingOccurrences/);
+ assert.match(home,/if\(tasks\.lessonOccurrenceTasksActive\)tasks\.missingTeachingOccurrences else tasks\.missingTeachingGroups/);
+ assert.match(context,/NativeHomeTeachingContext\(assignment,classId,offering,day,slotId\)/);
+ assert.match(homework,/createContextDate\?\.let\{Text\(stringResource\(R\.string\.unterricht_homework_context/);
+ assert.match(homework,/if\(issue\.isBlank\(\)\)\{issue=today;initialIssue=today\}/);
+});
+test("signed native fixture distinguishes plan, delivery, private note, exact attendance and sibling untouched",()=>{
+ const qa=read("apps/android/app/src/nativeQaAndroidTest/java/de/madrasty/app/qa/NativeLessonSummaryOwnerTest.kt","utf8");
+ const seed=read("qa/native/seed.ts","utf8");
+ const roster=read(base+"attendance/LessonAttendanceScreen.kt","utf8");
+ assert.match(seed,/w11NativeTeacherUnterrichtAtomicPlanDelivery/);
+ assert.match(seed,/prepareLessonAttendanceAcceptance\(school,admin,calendar\)/);
+ assert.match(qa,/assertEquals\(0,obj\(firstPath\).getJSONObject\("occurrence"\).getInt\("revision"\)\)/);
+ assert.match(qa,/assertEquals\(lesson,content.getString\("lessonId"\)\)/);
+ assert.match(qa,/assertEquals\(unrelatedBefore.toString\(\),obj\(secondPath\).toString\(\)\)/);
+ assert.match(qa,/assertFalse\(family.toString\(\).contains\(note\)\)/);
+ assert.match(roster,/internal fun TeacherLessonAttendanceDetail[\s\S]*TeacherLessonSheet\(model,lesson,day/);
+});
+test("confirmed publication refreshes exact same occurrence and prefilled record only after full reviewed content read-back",()=>{
+ const s=read(base+"academics/UnterrichtScreen.kt","utf8");
+ assert.match(s,/value.optJSONObject\("content"\)\?\.let\{UnterrichtCopy.from\(it,language\).normalized\(\)\}==verifiedCopy/);
+ assert.match(s,/LaunchedEffect\(readBack,receipt\)\{if\(readBack&&receipt!=null\)onVerified/);
+ assert.match(s,/key\(actor,slot,date,editorEpoch\)/);
+ assert.match(s,/if\(current&&!readBack\)SchoolButton\(stringResource\(R.string.retry\)/);
+});

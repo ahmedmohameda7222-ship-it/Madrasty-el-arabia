@@ -202,8 +202,9 @@ internal fun FamilyFinanceScreen(
                                         }
                                         Text(stringResource(status),color=MaterialTheme.colorScheme.onSurfaceVariant)
                                         val guardians=child.financeRows("approvedGuardians")
-                                        val designated=guardians.find{g->g.getString("id")==child.optString("payerId")&&g.getBoolean("activeAccount")}
+                                        val designated=guardians.find{g->g.getString("id")==child.optString("payerId")}
                                         Text(stringResource(R.string.family_finance_payer,designated?.getString("displayName")?.let(::isolate)?:stringResource(R.string.family_finance_missing)))
+                                        if(designated?.optBoolean("activeAccount")==false)Text(stringResource(R.string.fee_payer_inactive),style=MaterialTheme.typography.bodySmall)
                                         Text(stringResource(R.string.family_finance_guardians,guardians.joinToString(" · "){isolate(it.getString("displayName"))}.ifBlank{"—"}))
                                         fun focus(kind:String)=if(saved.second==FamilyChildBrowseAnchor(id,kind))Modifier.focusRequester(detailActionFocus) else Modifier
                                         FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){

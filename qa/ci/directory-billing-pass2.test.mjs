@@ -19,7 +19,9 @@ test('W15: a chosen teacher assignment cannot be silently omitted if its class a
  assert.match(web,/if\(assignmentBlocked\)\{rejectField\(undefined,t\.assignmentUnavailable\);return;\}/);
  assert.match(web,/disabled=\{!hydrated\|\|assignmentBlocked\}/);
  assert.match(native,/!assign \|\| classConfirmed/);
- assert.match(native,/Keine Klasse ausgewählt/);
+ assert.match(native,/Ohne Klasse fortfahren/);
+ assert.match(native,/it.optString\("yearId"\)==year/);
+ assert.match(native,/if\(!readyToSubmit\(checkedClass\)\)return@Submit/);
 });
 test('W19/U14: child record makes confirmed identity, class and state clear before editable details',()=>{
  const web=read('apps/web/src/features/school/Families.tsx');

@@ -81,18 +81,19 @@ test("UI-T09-09 actual Finance summary retains confirmed scope after refresh fai
     await expect(shell).toHaveAttribute("data-platform",adapter);
     await expect(shell).toHaveAttribute("data-persona","admin");
     const surface=page.getByRole("heading",{name:"Finanzübersicht",exact:true}).locator("..");
-    const outstanding=surface.locator("small").filter({hasText:/^Offen$/}).locator("..");
+    const cohort=surface.locator("[data-finance-cohort]");
+    const outstanding=cohort.locator('[data-finance-metric="outstandingMinor"]');
     const confirmedAmount=outstanding.locator("strong bdi");
     // FinanceOverview renders independent cash/chart loaders inside its
     // own wrapper. Count only the directly rendered Finance summary region.
-    const directNotice=surface.locator(":scope > .notice");
+    const directNotice=cohort.locator(":scope > .notice");
     const retryButton=page.getByRole("button",{name:"Erneut versuchen",exact:true});
     const retry=directNotice.getByRole("button",{name:"Erneut versuchen",exact:true});
     // Stale data uses AsyncSurface's generic status copy, not the
     // transport-specific message shown only on the cold error branch.
     const warning=directNotice.getByRole("status").filter({hasText:/^Daten konnten nicht geladen werden$/});
-    const coldError=surface.locator(':scope > [data-async-state="error"]').filter({has:retryButton});
-    const state=surface.locator(':scope > [data-async-state="loading"]');
+    const coldError=cohort.locator(':scope > [data-async-state="error"]').filter({has:retryButton});
+    const state=cohort.locator(':scope > [data-async-state="loading"]');
     const activate=async(control:ReturnType<typeof page.getByRole>)=>{
       if(adapter==="web")await control.click();else await control.tap();
     };
@@ -109,7 +110,7 @@ test("UI-T09-09 actual Finance summary retains confirmed scope after refresh fai
     };
 
     await expect.poll(()=>summaries.length).toBe(1);
-    await expect(surface.locator(":scope > .skeleton-finance")).toBeVisible();
+    await expect(cohort.locator(":scope > .skeleton-card")).toBeVisible();
     await expect(confirmedAmount).toHaveCount(0);
     const initialError=page.waitForEvent("requestfailed",{predicate:isSummary});
     cold.release();
@@ -131,12 +132,9 @@ test("UI-T09-09 actual Finance summary retains confirmed scope after refresh fai
     await expect(state).toHaveCount(0);
     expect(summaries).toHaveLength(2);
 
-    await activate(surface.getByRole("button",{name:"Bericht filtern",exact:true}));
-    const filter=surface.getByRole("dialog",{name:"Bericht filtern",exact:true});
-    await expect(filter).toBeVisible();
+    await activate(surface.getByRole("button",{name:"Weitere Optionen",exact:true}));
     allowedStage=3;
-    await activate(filter.getByRole("button",{name:"Bericht anzeigen",exact:true}));
-    await expect(filter).toBeHidden();
+    await activate(surface.getByRole("button",{name:"Aktualisieren",exact:true}));
     await expect.poll(()=>summaries.length).toBe(3);
     await expect(confirmedAmount).toHaveText(stableText);
     await expect(confirmedAmount).toBeVisible();

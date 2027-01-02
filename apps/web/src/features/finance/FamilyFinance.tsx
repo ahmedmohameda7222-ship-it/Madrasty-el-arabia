@@ -71,7 +71,7 @@ export function FamilyFinance({locale,family,period,schoolMonth,canIssue,initial
   true,true,undefined,restoreScope?returnRoute.current.count:0);
  const familyList=list.visible?.items;
  const listCurrent=!!familyList&&familyBrowseMatches(familyList,month);
- const groupReturnSuffix=new URLSearchParams(suffix);
+ const groupReturnSuffix=new URLSearchParams(suffix);groupReturnSuffix.set("view","families");
  const restoredFamily=financeFamilyKey.safeParse(family).data;
  if(restoredFamily)groupReturnSuffix.set("focusFamily",restoredFamily);
  const restoredRows=familyReturnCount(route.get("familyRows"));
@@ -109,7 +109,7 @@ export function FamilyFinance({locale,family,period,schoolMonth,canIssue,initial
  },[detailCurrent,childCursor]);
  useEffect(()=>{
   if(!valid.success)return;
-  const next=new URLSearchParams(route.toString());next.set("period",valid.data);
+  const next=new URLSearchParams(route.toString());next.set("period",valid.data);if(!family)next.set("view","families");
   if(!restoreScope&&!family){next.delete("focusFamily");next.delete("familyRows");}
   if(family&&childCursor)next.set("childCursor",childCursor);else next.delete("childCursor");
   if(q)next.set("q",q);else next.delete("q");
@@ -150,13 +150,13 @@ export function FamilyFinance({locale,family,period,schoolMonth,canIssue,initial
     </section>
     <h2 ref={detailHeading} tabIndex={-1}>{ar?"الطلاب ومسؤول الدفع":"Schüler und Zahlungspflichtige"}</h2>
     {item.children.length===0?<AsyncSurface locale={locale} state={{kind:"empty"}}/>:<ul className={css.recordList}>{item.children.map(child=>{
-     const payer=child.approvedGuardians.find(g=>g.id===child.payerId&&g.activeAccount);
+     const payer=child.approvedGuardians.find(g=>g.id===child.payerId);
      const issueParams=new URLSearchParams({student:child.id,period:item.period,family,kind:"custom_monthly"});
      return <li key={child.id} className={css.familyChildRecord}>
       <h3><bdi>{child.studentName}</bdi> · <bdi>{child.studentNumber}</bdi></h3>
       <p>{child.state==="inactive"?(ar?"غير نشط":"Inaktiv"):child.stopped?(ar?"الرسوم متوقفة":"Gebühren ausgesetzt"):child.enrolled?(ar?"مسجل":"Eingeschrieben"):(ar?"بدون تسجيل دراسي":"Ohne Einschreibung")}</p>
       <dl className={css.valueRows}>
-       <div><dt>{ar?"مسؤول الدفع":"Zahlungspflichtig"}</dt><dd>{payer?<bdi>{payer.displayName}</bdi>:(ar?"غير محدد أو غير متاح":"Nicht festgelegt oder nicht verfügbar")}</dd></div>
+       <div><dt>{ar?"مسؤول الدفع":"Zahlungspflichtig"}</dt><dd>{payer?<><bdi>{payer.displayName}</bdi>{!payer.activeAccount&&<small> · {ar?"الحساب غير مفعّل":"Konto nicht aktiv"}</small>}</>:(ar?"غير محدد أو غير متاح":"Nicht festgelegt oder nicht verfügbar")}</dd></div>
        <div><dt>{ar?"أولياء الأمور المعتمدون":"Bestätigte Erziehungsberechtigte"}</dt><dd>{child.approvedGuardians.length?
          child.approvedGuardians.map((item,index)=><span key={item.id}>{index>0?" · ":""}<bdi>{item.displayName}</bdi></span>):"—"}</dd></div>
       </dl>

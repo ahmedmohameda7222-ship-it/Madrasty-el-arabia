@@ -13,7 +13,8 @@ test("calendar workspace reads options, grid and agenda in one actor transaction
   const service=readFileSync("apps/web/src/server/comms/schoolPublishing.ts","utf8");
   const workspace=service.slice(service.indexOf("export function readCalendarWorkspace("));
   assert.match(workspace,/withActor\(actor,async/);
-  assert.match(workspace,/readPublishingOptions\(tx,actor\.persona!=="guardian"\)/);
+  assert.match(workspace,/readPublishingOptions\(tx,actor\.persona==="admin"\)/);
+  assert.match(workspace,/actor\.persona==="teacher"\?\{\.\.\.publishing,schoolWide:false,classes:publishing\.classes\.map\(item=>\(\{\.\.\.item,canWrite:false\}\)\)\}/);
   assert.match(service,/readPublishingOptions\(tx:Transaction,includeNotificationPreview=true\)/);
   assert.match(workspace,/readCalendarDays\(tx,/);
   assert.match(workspace,/readPublishingPage\(tx,/);

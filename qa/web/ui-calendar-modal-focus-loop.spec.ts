@@ -53,7 +53,7 @@ test("UI-T07-01 actual Calendar weekdays dialog wraps keyboard focus and isolate
       await expect(page.getByRole("heading",{level:1,name:sample.title,exact:true})).toBeVisible();
 
       const opener=page.getByRole("button",{name:sample.weekdays,exact:true});
-      const outside=page.getByRole("button",{name:sample.newYear,exact:true});
+      const outside=page.getByRole("button",{name:sample.locale==="de"?"Schuljahr-Optionen":"خيارات السنة الدراسية",exact:true});
       await expect(outside).toBeEnabled();
       await expect(outside).toBeVisible();
       // Keep that exact real button after the modal makes it inaccessible.
@@ -81,7 +81,7 @@ test("UI-T07-01 actual Calendar weekdays dialog wraps keyboard focus and isolate
         path:`qa-artifacts/ui-after/calendar-modal-focus-loop-${adapter}-${sample.locale}.png`,animations:"disabled",timeout:8000,
       });
 
-      // The background button is a real enabled New Year action. Its direct focus attempt
+      // The background button is a real enabled school-year options action. Its direct focus attempt
       // must be rejected by top-layer inertness; a real keyboard activation still hits Close.
       const background=await backgroundButton.evaluate(button=>{
         (button as HTMLButtonElement).focus();

@@ -26,7 +26,7 @@ for(const locale of ["de","ar"] as const){
    await context.addCookies([{name:prefix+"session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
    await page.setViewportSize({width:locale==="de"?320:430,height:844});
    await page.emulateMedia({colorScheme:locale==="de"?"light":"dark"});
-   await page.goto("/"+locale+"/school/more/invoices");
+   await page.goto("/"+locale+"/school/more/invoices?view=families");
    await expect(page.getByRole("heading",{name:locale==="ar"?"فواتير العائلات":"Familienrechnungen",exact:true})).toBeVisible();
    const search=page.getByRole("searchbox");
    await expect(search).toBeVisible();

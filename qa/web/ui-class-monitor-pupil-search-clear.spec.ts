@@ -34,9 +34,9 @@ test("UI-T06-04 actual Class Monitor pupil Clear retains class scope and immedia
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     for(const entry of [
       {locale:"de",name:"Name oder Schülernummer suchen",root:"Klasse suchen",clear:"Suche leeren",
-        empty:"Keine passenden Schüler",dir:"ltr",classView:"Klasse ansehen",back:"Zurück zu Klassen",heading:"Klassenübersicht"},
+        empty:"Keine passenden Schüler",dir:"ltr",classView:"Klasse ansehen",back:"Zurück zu Klassen",heading:"Unterricht & Leistungen"},
       {locale:"ar",name:"البحث باسم الطالب أو رقمه",root:"ابحث عن فصل",clear:"مسح البحث",
-        empty:"لا يوجد طلاب مطابقون",dir:"rtl",classView:"عرض الفصل",back:"العودة إلى الفصول",heading:"متابعة الفصل"},
+        empty:"لا يوجد طلاب مطابقون",dir:"rtl",classView:"عرض الفصل",back:"العودة إلى الفصول",heading:"التدريس والنتائج"},
     ]){
       await context.addCookies([
         {...cookies,name:prefix+"madrasty-session",value:token,httpOnly:true},
@@ -45,18 +45,12 @@ test("UI-T06-04 actual Class Monitor pupil Clear retains class scope and immedia
       await page.goto(`/${entry.locale}/school/more/oversight?year=${year.id}`);
       await expect(page.locator("html")).toHaveAttribute("dir",entry.dir);
       await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
-      const root=page.getByRole("searchbox",{name:entry.root,exact:true});
-      const classA=page.locator(`button[id="monitor-class-${apple.id}"]`);
-      const classB=page.locator(`button[id="monitor-class-${berry.id}"]`);
-      for(const [card,code] of [[classA,apple.code],[classB,berry.code]] as const){
-        await expect(card).toBeVisible();
-        await expect(card.getByText(code,{exact:true})).toBeVisible();
-        await expect(card.getByText(entry.classView,{exact:true})).toBeVisible();
-      }
-      await root.fill(apple.code);
-      await expect(classA).toBeVisible();
-      await expect(classB).toHaveCount(0);
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/more/classes"));
+      const classA=page.locator(".class-directory-row").filter({hasText:apple.code});
+      const classB=page.locator(".class-directory-row").filter({hasText:berry.code});
+      await expect(classA).toBeVisible();await expect(classB).toBeVisible();
       await activate(classA);
+      await activate(page.getByRole("link",{name:entry.locale==="ar"?"التدريس والنتائج":"Unterricht & Leistungen",exact:true}));
       await expect(page.getByRole("heading",{name:entry.heading,exact:true})).toBeVisible();
       const input=page.getByRole("searchbox",{name:entry.name,exact:true}),clear=page.getByRole("button",{name:entry.clear,exact:true});
       const pupil=(name:string)=>page.getByText(name,{exact:true});
@@ -99,9 +93,7 @@ test("UI-T06-04 actual Class Monitor pupil Clear retains class scope and immedia
         expect(monitored).toEqual([]);
       }finally{page.off("request",requests);}
       await activate(page.getByRole("button",{name:entry.back,exact:true}));
-      await expect(root).toHaveValue(apple.code);
-      await expect(classA).toBeVisible();
-      await expect(classB).toHaveCount(0);
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/more/classes")&&url.searchParams.get("class")===apple.id);
     }
   }finally{await school.close();}
 });

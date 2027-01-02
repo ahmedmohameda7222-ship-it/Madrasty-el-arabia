@@ -47,9 +47,11 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
     account=header.getByRole("dialog",{name:"Profil",exact:true});
     await expect(account).toBeVisible();
    }
-   const profile=account.getByRole("link",{name:"Profil",exact:true});
+   const title=!baseline?"Profil & Einstellungen":"Profil";
+   const profile=account.getByRole("link",{name:title,exact:true});
    await expect(profile).toHaveCount(1);
-   await expect(account.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveAttribute("href", /\/account\/preferences\?returnTo=/);
+   if(!baseline)await expect(account.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
+   else await expect(account.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveAttribute("href", /\/account\/preferences\?returnTo=/);
    const target=new URL((await profile.getAttribute("href"))!,localOrigin);
    expect(target.pathname).toBe("/de/account/profile");
    expect(target.searchParams.get("returnTo")).toBe("/de/school/home");
@@ -57,18 +59,67 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    // Wait for the shell mount marker, not a sleep or second tap.
    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
    const failedProfileResponses:number[]=[];
-   page.on("response",response=>{if(new URL(response.url()).pathname===target.pathname&&response.status()>=500)failedProfileResponses.push(response.status());});
-   await profile.click();
-   await expect(page).toHaveURL(/\/account\/profile(?:\?.*)?$/,{timeout:performanceProduction?5000:20000});
-   expect(failedProfileResponses).toEqual([]);
+   // Record only semantic event / transport metadata, never URLs with query
+   // values, cookie/header values, account fields or protected response bodies.
+   const trace:string[]=[];
+   const started=performance.now();
+   const note=(event:string)=>trace.push(Math.round(performance.now()-started)+"ms "+event);
+   const targetPath=(url:string)=>new URL(url).pathname===target.pathname;
+   page.on("request",request=>{if(targetPath(request.url()))note("profile request "+request.resourceType());});
+   page.on("response",response=>{if(targetPath(response.url())){
+    note("profile response "+response.status()+" "+(response.headers()["content-type"]?.startsWith("text/x-component")?"RSC":"other"));
+    if(response.status()>=500)failedProfileResponses.push(response.status());
+   }});
+   page.on("requestfinished",request=>{if(targetPath(request.url()))note("profile body complete");});
+   page.on("requestfailed",request=>{if(targetPath(request.url()))note("profile transport failed");});
+   page.on("framenavigated",frame=>{if(frame===page.mainFrame())note("route "+(targetPath(frame.url())?"profile":new URL(frame.url()).pathname==="/de/school/home"?"home":"other"));});
+   page.on("console",message=>{if(/Fast Refresh.*full reload/i.test(message.text()))note("dev Fast Refresh full reload");});
+   page.on("pageerror",()=>note("page error"));
+   await page.evaluate((path)=>{
+    const capture={events:[] as {kind:string;trusted:boolean;prevented:boolean}[],hidden:0};
+    Object.defineProperty(window,"__qaProfileDeparture",{value:capture,configurable:true});
+    const record=(event:Event)=>{
+     const anchor=event.target instanceof Element?event.target.closest("a[href]"):null;
+     if(!anchor||new URL((anchor as HTMLAnchorElement).href).pathname!==path)return;
+     const item={kind:event.type,trusted:event.isTrusted,prevented:event.defaultPrevented};
+     capture.events.push(item);
+     queueMicrotask(()=>{item.prevented=event.defaultPrevented;});
+    };
+    for(const type of ["pointerdown","pointerup","click"])document.addEventListener(type,record,true);
+    window.addEventListener("pagehide",()=>{capture.hidden++;});
+   },target.pathname);
+   try{
+    await profile.click();
+    await expect(page).toHaveURL(/\/account\/profile(?:\?.*)?$/,{timeout:performanceProduction?5000:20000});
+    const observed=await page.evaluate(()=>Reflect.get(window,"__qaProfileDeparture") as {events:{kind:string;trusted:boolean}[];hidden:number}|undefined);
+    // Exact one real activation and same document, not a second click or a reload.
+    if(!baseline){
+     expect(observed?.hidden).toBe(0);
+     expect(observed?.events.filter(event=>event.kind==="click"&&event.trusted)).toHaveLength(1);
+    }
+    expect(failedProfileResponses).toEqual([]);
+   }catch(problem){
+    const diagnostics=await page.evaluate(()=>({
+     retainedDocument:!!Reflect.get(window,"__qaProfileDeparture"),
+     departure:Reflect.get(window,"__qaProfileDeparture")??null,
+     shellReady:!!document.querySelector(".school-shell[data-platform]"),
+     profileMenuOpen:!!document.querySelector(".school-header dialog[open]"),
+     pendingLinkCount:document.querySelectorAll(".school-header .school-link-pending").length,
+     routeLoading:!!document.querySelector(".school-route-loading"),
+    })).catch(()=>({unavailable:true}));
+    console.error("Profile navigation diagnostics",persona,trace,JSON.stringify(diagnostics));
+    throw problem;
+   }
    const main=page.locator("#school-content");
-   await expect(main.getByRole("heading",{name:"Profil",exact:true})).toBeVisible();
+   await expect(main.getByRole("heading",{name:title,exact:true})).toBeVisible();
    await expect(main.locator('input:not([type="hidden"])')).toHaveCount(0);
    const edit=main.getByRole("button",{name:"Bearbeiten",exact:true}).first();
    await expect(edit).toBeEnabled();
    await edit.click();
-   await expect(main.locator('input[name="name"]')).toBeVisible();
+   if(persona==="guardian"&&!baseline)await expect(main.locator('input[name="name"],input[name="birth"]')).toHaveCount(0);
+   else await expect(main.locator('input[name="name"]')).toBeVisible();
    const phone=main.locator('input[name="phone"]');
+   if(persona!=="guardian"&&!baseline){await expect(main.locator("input[name=birth],textarea[name=address]")).toHaveCount(0);}
    const original=await phone.inputValue();
    const changed="+491700000042";
    await phone.fill(changed);
@@ -93,12 +144,13 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await main.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
    await phone.fill(changed);
    const name=main.locator('input[name="name"]');
-   const originalName=await name.inputValue();
    const getOwn=async()=> (await fixtureApi(school,"/account/profile",{token,persona})).payload.data;
+   const preserved=await getOwn();
+   const originalName=persona==="guardian"&&!baseline?preserved.displayName:await name.inputValue();
    const save=main.getByRole("button",{name:"Speichern",exact:true});
    // The isolated production root administrator need not have an existing
    // personal record. Exercise required-name validation before completing it.
-   if(!originalName.trim()){
+   if(!(persona==="guardian"&&!baseline)&&!originalName.trim()){
     expect(persona).toBe("admin");
     const before=await getOwn();
     await save.click();
@@ -111,7 +163,9 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await expect(phone).toHaveCount(0);
    const saved=await getOwn();
    expect(saved[persona==="guardian"?"guardian":"staff"].phone).toBe(changed);
-   expect(saved.displayName).toBe(originalName.trim()||"QA Administrator");
+   expect(saved.displayName).toBe(originalName?.trim()||"QA Administrator");
+   if(persona==="guardian"&&!baseline){expect(saved.guardian.birthDate).toBe(preserved.guardian.birthDate);expect(saved.children).toEqual(preserved.children);}
+   if(persona==="teacher"&&!baseline){expect(saved.staff.birthDate).toBe(preserved.staff.birthDate);expect(saved.staff.address).toBe(preserved.staff.address);}
    await page.reload();
    await expect(main.getByText(changed,{exact:true})).toBeVisible();
    await main.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
@@ -122,13 +176,30 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await expect(main.getByRole("link",{name:"E-Mail-Adresse ändern",exact:true})).toBeVisible();
    await expect(main.getByRole("link",{name:"Passwort ändern",exact:true})).toBeVisible();
    if(persona==="teacher")await expect(main.getByRole("heading",{name:"Klassen und Fächer",exact:true})).toBeVisible();
+   if(!baseline){
+     await expect(main.locator(".profile-identity,.reference-preference-account")).toHaveCount(0);
+     for(const label of ["Darstellung","App-Sprache"])await expect(main.getByLabel(label,{exact:true})).toBeVisible();
+     if(persona==="teacher")await expect(main.getByLabel("Sprache für Schulmitteilungen",{exact:true})).toBeVisible();
+     else await expect(main.getByLabel("Sprache für Schulmitteilungen",{exact:true})).toHaveCount(0);
+     await expect(main.getByRole("button",{name:"Abmelden",exact:true})).toBeVisible();
+     await expect(main.getByRole("heading",{name:"Konto",exact:true})).toHaveCount(1);
+   }
    await main.getByRole("link",{name:"Passwort ändern",exact:true}).click();
+   await expect(page).toHaveURL(/\/account\/security\?[^#]*action=password/);
    const fields=page.locator(".password-field input");
    await expect(fields).toHaveCount(3);
    await fields.nth(0).fill("qa-current-example");
-   await fields.nth(1).fill("qa-new-password-example");
-   await fields.nth(2).fill("qa-new-password-other");
-   await page.getByRole("button",{name:"Passwort anzeigen",exact:true}).first().click();
+   await fields.nth(1).fill("Aa1!Example");
+   await fields.nth(2).fill("Aa1!Different");
+   const eye=page.locator('button[aria-controls="change-currentPassword"]');
+   await expect(eye).toBeEnabled();
+   await expect(eye).toHaveAccessibleName("Passwort anzeigen");
+   await eye.click();
+   await expect(fields.nth(0)).toHaveAttribute("type","text");
+   await expect(fields.nth(0)).toHaveValue("qa-current-example");
+   await eye.press("Enter");
+   await expect(fields.nth(0)).toHaveAttribute("type","password");
+   await eye.click();
    await expect(fields.nth(0)).toHaveAttribute("type","text");
    let requests=0;
    page.on("request",r=>{if(r.method()==="POST"&&new URL(r.url()).pathname==="/api/v1/auth/password-change")requests++});
@@ -138,9 +209,11 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await expect(fields.nth(0)).toHaveAttribute("type","password");
    await page.locator("main.public-page .more-back-link").click();
    await expect(page).toHaveURL(/\/account\/profile(?:\?.*)?$/);
-   await expect(main.getByRole("heading",{name:"Profil",exact:true})).toBeVisible();
+   await expect(main.getByRole("heading",{name:title,exact:true})).toBeVisible();
    await page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first().click();
    await expect(page).toHaveURL(/\/school\/home$/);
+   // Keep the main user journey foreground throughout. Verify legacy redirect afterward.
+   if(!baseline){const legacy=await context.newPage();try{await legacy.goto("/de/account/preferences?returnTo=%2Fde%2Fschool%2Fhome");await expect(legacy).toHaveURL(/\/account\/profile/);await expect(legacy.getByRole("heading",{name:title,exact:true})).toBeVisible();}finally{await legacy.close();}}
   }finally{await school.close();}
  });
 }
@@ -155,32 +228,34 @@ test("guardian settings contain only app preferences and Kinder omits redundant 
   await context.addCookies([{name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"}]);
   await page.goto("/de/account/preferences");
   const main=page.locator("#school-content");
-  await expect(main.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
-  await expect(main.getByRole("heading",{name:"Allgemein",exact:true})).toBeVisible();
+  await expect(page).toHaveURL(/\/account\/profile/);
+  await expect(main.getByRole("heading",{name:"Profil & Einstellungen",exact:true})).toBeVisible();
+  await expect(main.getByRole("heading",{name:"Einstellungen",exact:true})).toBeVisible();
   await expect(main.getByLabel("App-Sprache",{exact:true})).toBeVisible();
-  await expect(main.locator(".reference-preference-account").getByRole("link",{name:"Profil",exact:true})).toHaveAttribute("href",/returnTo=%2Fde%2Fschool%2Fhome/);
-  await expect(main.locator(".reference-preference-account").getByRole("link",{name:"Mitteilungen",exact:true})).toHaveAttribute("href",/returnTo=%2Fde%2Fschool%2Fhome/);
+  await expect(main.getByLabel("Sprache für Schulmitteilungen",{exact:true})).toHaveCount(0);
+  await expect(main.locator(".reference-preference-account,.profile-child-row")).toHaveCount(0);
   await expect(main.getByRole("button",{name:"Abmelden",exact:true})).toBeVisible();
-  for(const label of ["Sprache für Schulmitteilungen","Darstellung"])await expect(main.getByLabel(label,{exact:true})).toBeVisible();
-  await expect(main.getByRole("heading",{name:"Gerätebenachrichtigungen",exact:true})).toBeVisible();
+  await expect(main.getByLabel("Darstellung",{exact:true})).toBeVisible();
+  await expect(main.locator("#notice-device-heading")).toBeVisible();
   await expect(main.locator('a[href*="/school/more/invoices"]')).toHaveCount(0);
-  const mail=main.getByLabel("Sprache für Schulmitteilungen",{exact:true}),theme=main.getByLabel("Darstellung",{exact:true});
-  const originalMail=await mail.inputValue(),originalTheme=await theme.inputValue();
-  const selectedMail=originalMail==="de"?"ar":"de",selectedTheme=originalTheme==="dark"?"light":"dark";
-  async function savePreferences(m:string,t:string){
-   await expect(mail).toBeEnabled();await expect(theme).toBeEnabled();
-   await mail.selectOption(m);await theme.selectOption(t);
-   await expect(mail).toHaveValue(m);await expect(theme).toHaveValue(t);
+  const theme=main.getByLabel("Darstellung",{exact:true});
+  const preferencePath="/account/preferences?locale=de";
+  const stored=(await fixtureApi(school,preferencePath,{token,persona:"guardian"})).payload.data;
+  const originalTheme=await theme.inputValue(),selectedTheme=originalTheme==="dark"?"light":"dark";
+  async function saveTheme(t:string){
+   await expect(theme).toBeEnabled();await theme.selectOption(t);await expect(theme).toHaveValue(t);
    const response=page.waitForResponse(r=>r.request().method()==="PATCH"&&new URL(r.url()).pathname==="/api/v1/account/preferences");
    await main.getByRole("button",{name:"Einstellungen speichern",exact:true}).click();
    expect((await response).status()).toBe(200);
-   const saved=(await fixtureApi(school,"/account/preferences?locale=de",{token,persona:"guardian"})).payload.data;
-   expect(saved.correspondenceLocale).toBe(m);expect(saved.theme).toBe(t);
+   const saved=(await fixtureApi(school,preferencePath,{token,persona:"guardian"})).payload.data;
+   expect(saved.correspondenceLocale).toBe(stored.correspondenceLocale);expect(saved.theme).toBe(t);
+   await expect(page.locator(".school-shell")).toHaveAttribute("data-theme",t);
   }
-  await savePreferences(selectedMail,selectedTheme);
-  try{await page.reload();await expect(mail).toHaveValue(selectedMail);await expect(theme).toHaveValue(selectedTheme)}finally{await savePreferences(originalMail,originalTheme)}
+  await saveTheme(selectedTheme);
+  try{await page.reload();await expect(theme).toHaveValue(selectedTheme)}finally{await saveTheme(originalTheme)}
   await page.goto("/de/school/children");
-  await expect(main.locator(".guardian-child-panel a")).toHaveCount(13);
+  await expect(main.locator(".guardian-child-panel a.guardian-child-action")).toHaveCount(9);
+  await expect(main.locator(".guardian-child-group")).toHaveCount(3);
   await expect(main.locator(".guardian-family-actions")).toHaveCount(0);
   await expect(main.getByRole("heading",{name:"Familienübersicht",exact:true})).toHaveCount(0);
   const header=page.locator(".school-header");
@@ -220,23 +295,23 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
     await page.setViewportSize({width,height:width===1280?900:844});
     await page.goto("/"+locale+"/account/profile");
     const profile=page.locator(".account-profile");
-    await expect(profile.getByRole("heading",{name:locale==="de"?"Profil":"الملف الشخصي",exact:true})).toBeVisible();
+    await expect(profile.getByRole("heading",{name:locale==="de"?"Profil & Einstellungen":"الملف الشخصي والإعدادات",exact:true})).toBeVisible();
     await expect(profile.getByText(/@madrasty\.invalid/)).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
     const prefix=directory+"/"+width+"-"+locale+"-"+mode;
     if(width===320&&locale==="de"){
-     const heading=profile.locator(".profile-section-title").first().getByRole("heading",{name:"Meine Daten"}),edit=profile.getByRole("button",{name:"Bearbeiten",exact:true}).first();
+     const heading=profile.locator(".profile-section-title").first().getByRole("heading",{name:"Mein Profil"}),edit=profile.getByRole("button",{name:"Bearbeiten",exact:true}).first();
      const h=(await heading.boundingBox())!,b=(await edit.boundingBox())!;
      expect(Math.abs(h.y+h.height/2-b.y-b.height/2)).toBeLessThan(12);
     }
     await page.screenshot({path:prefix+".png",fullPage:true,animations:"disabled"});
     await profile.getByRole("button",{name:locale==="de"?"Bearbeiten":"تعديل",exact:true}).first().click();
-    await expect(profile.locator('input[name="name"]')).toBeVisible();
+    if(persona==="guardian"){await expect(profile.locator('input[name="name"],input[name="birth"]')).toHaveCount(0);await expect(profile.locator('input[name="phone"]')).toBeVisible();}
+    else await expect(profile.locator('input[name="name"]')).toBeVisible();
     await page.screenshot({path:prefix+"-edit.png",animations:"disabled"});
     await profile.getByRole("button",{name:locale==="de"?"Abbrechen":"إلغاء",exact:true}).click();
     if(persona==="guardian"){
-     const child=profile.locator(".profile-child-row").first();
-     if(await child.count()){await child.click();await page.screenshot({path:prefix+"-child.png",animations:"disabled"});}
+     await expect(profile.locator(".profile-child-row")).toHaveCount(0);
      await page.goto("/"+locale+"/account/preferences");
      await expect(page.locator(".reference-preferences")).toBeVisible();
      await page.screenshot({path:prefix+"-settings.png",animations:"disabled"});
@@ -304,17 +379,16 @@ test("a delayed profile refresh cannot silently replace the revision of an open 
   await profile.getByRole("button",{name:"Bearbeiten",exact:true}).first().click();
   const phone=profile.locator('input[name="phone"]');
   await phone.fill("+491700000071");
-  const otherName="Synthetic concurrent edit";
   const otherPhone="+491700000072";
   await fixtureApi(school,path,{token,persona,method:"PATCH",key:school.collisionRun+".concurrent",body:{
-   kind:"guardian",revision:before.guardian.revision,displayName:otherName,
+   kind:"guardian",revision:before.guardian.revision,
    birthDate:before.guardian.birthDate,phone:otherPhone,emergencyAddress:before.guardian.emergencyAddress
   }});
   const refresh=page.waitForResponse(r=>r.request().method()==="GET"&&new URL(r.url()).pathname==="/api/v1/account/profile");
   release();
   expect((await refresh).status()).toBe(200);
   // Wait for React to consume the genuine newer response, not a timer or mocked DTO.
-  await expect(profile.locator(".profile-identity h2")).toHaveText(otherName);
+  await expect(profile.locator(".profile-read-indicator").getByRole("status")).toHaveCount(0);
   await expect(phone).toHaveValue("+491700000071");
   const save=page.waitForResponse(r=>r.request().method()==="PATCH"&&new URL(r.url()).pathname==="/api/v1/account/profile");
   await profile.getByRole("button",{name:"Speichern",exact:true}).click();
@@ -322,63 +396,42 @@ test("a delayed profile refresh cannot silently replace the revision of an open 
   await expect(phone).toHaveValue("+491700000071");
   await expect(profile.getByRole("alert")).toBeVisible();
   const after=(await fixtureApi(school,path,{token})).payload.data;
-  expect(after.displayName).toBe(otherName);
+  expect(after.displayName).toBe(before.displayName);
   expect(after.guardian.phone).toBe(otherPhone);
  }finally{release();await local.cleanup();await school.close()}
 });
 
-test("guardian edits the selected second child, never the first, and reloads confirmed values",async({page,context})=>{
+test("guardian child data is read-only, scoped to Kinder and protected against direct profile mutations",async({page,context})=>{
  test.setTimeout(90000);
  const school=schoolFixtures();
  const path="/account/profile";
  type Child={id:string;displayName:string;birthDate:string|null;revision:number;age:number|null};
- let selected:Child|undefined,token:string|undefined;
  try{
   await school.seed();
-  token=await school.bearer("guardian-ar","guardian");
+  const token=await school.bearer("guardian-ar","guardian");
   const children:Child[]=(await fixtureApi(school,path,{token})).payload.data.children;
   expect(children).toHaveLength(2);
-  const first=children[0];
-  selected=children[1];
-  const chosen=selected;
-  const changedName=chosen.displayName+" QA";
   await context.addCookies([
    {name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},
    {name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"}
   ]);
   await page.goto("/de/account/profile");
-  const profile=page.locator(".account-profile"),rows=profile.locator(".profile-child-row");
-  await expect(rows).toHaveCount(2);
-  await rows.filter({hasText:chosen.displayName}).click();
-  const childCard=profile.locator(".profile-card").filter({has:page.getByRole("heading",{name:chosen.displayName,exact:true})});
-  await expect(childCard).toBeVisible();
-  await expect(childCard.locator("input")).toHaveCount(0);
-  await childCard.getByRole("button",{name:"Bearbeiten",exact:true}).click();
-  await expect(childCard.locator('input[name="name"]')).toHaveValue(chosen.displayName);
-  await childCard.locator('input[name="name"]').fill(changedName);
-  await childCard.locator('input[name="birth"]').fill("2015-03-07");
-  const response=page.waitForResponse(r=>r.request().method()==="PATCH"&&new URL(r.url()).pathname==="/api/v1/account/profile");
-  await childCard.getByRole("button",{name:"Speichern",exact:true}).click();
-  const saved=await response;
-  expect(saved.status()).toBe(200);
-  expect(saved.request().postDataJSON()).toMatchObject({kind:"child",id:chosen.id,revision:chosen.revision});
-  await expect(profile.getByRole("heading",{name:changedName,exact:true})).toBeVisible();
+  const profile=page.locator(".account-profile");
+  await expect(profile.locator(".profile-child-row,#profile-edit-child")).toHaveCount(0);
+  for(const child of children){
+   await fixtureApi(school,path,{token,persona:"guardian",method:"PATCH",key:school.run+".identity-denied."+child.id,body:{kind:"child",id:child.id,revision:child.revision,displayName:child.displayName+" QA",birthDate:"2015-03-07"},status:403});
+   await page.goto("/de/school/children?child="+child.id);
+   const identity=page.locator(".guardian-child-identity");
+   await expect(identity).toContainText(child.displayName);
+   await expect(identity.locator('input,textarea,#profile-edit-child')).toHaveCount(0);
+   const links=page.locator(".guardian-child-panel a.guardian-child-action");
+   await expect(links).toHaveCount(9);
+   for(const link of await links.all())expect(new URL((await link.getAttribute("href"))!,localOrigin).searchParams.get("returnChild")).toBe(child.id);
+  }
   await page.reload();
-  await rows.filter({hasText:changedName}).click();
-  const reloaded=profile.locator(".profile-card").filter({has:page.getByRole("heading",{name:changedName,exact:true})});
-  await expect(reloaded.getByText("2015-03-07",{exact:true})).toBeVisible();
-  const after:Child[]=(await fixtureApi(school,path,{token})).payload.data.children;
-  expect(after.find(child=>child.id===first.id)).toEqual(first);
-  expect(after.find(child=>child.id===chosen.id)).toMatchObject({displayName:changedName,birthDate:"2015-03-07"});
- }finally{
-  try{
-   if(selected&&token){
-    const original=selected;
-    const current:Child|undefined=(await fixtureApi(school,path,{token})).payload.data.children.find((child:Child)=>child.id===original.id);
-    if(current&&(current.displayName!==original.displayName||current.birthDate!==original.birthDate))await fixtureApi(school,path,{token,persona:"guardian",method:"PATCH",key:school.run+".child-visual-restore."+randomBytes(8).toString("hex"),body:{kind:"child",id:original.id,revision:current.revision,displayName:original.displayName,birthDate:original.birthDate}});
-   }
-  }finally{await school.close()}
- }
+  await expect(page.locator(".guardian-child-identity")).toContainText(children[1].displayName);
+  expect((await fixtureApi(school,path,{token})).payload.data.children).toEqual(children);
+ }finally{await school.close()}
 });
 
 test("server rendered profile never offers an inert edit action before hydration",async({page,context})=>{
@@ -397,14 +450,30 @@ test("server rendered profile never offers an inert edit action before hydration
   });
   const result=await page.goto("/de/account/profile",{waitUntil:"commit"});
   expect(result?.status()).toBe(200);
-  await expect(page.locator("#school-content").getByRole("heading",{name:"Profil",exact:true})).toBeVisible({timeout:30000});
+  const heading=page.locator("#school-content").getByRole("heading",{name:"Profil & Einstellungen",exact:true});
   const edit=page.getByRole("button",{name:"Bearbeiten",exact:true}).first();
+  const fallback=page.locator(".profile-route-loading [data-async-state=loading][aria-busy=true]");
   await expect.poll(()=>blocked).toBeGreaterThan(0);
-  await expect(edit).toBeDisabled();
+  // In a streamed document WebKit may keep the actual server segment hidden
+  // until the blocked Next scripts execute. Either the real profile is visible
+  // with its inert edit disabled, or the real private-free route fallback is
+  // visibly loading with no visible profile/edit/input whatsoever. A blank
+  // document, fake heading or enabled pre-hydration action cannot pass.
+  await expect.poll(async()=>{
+   if(await heading.isVisible())return await edit.count()===1&&await edit.isDisabled()?"safe-server-profile":"unsafe-server-profile";
+   if(await fallback.count()===1&&await fallback.isVisible()&&await fallback.getByRole("status").isVisible()){
+    const privateVisible=await page.locator("#school-content:visible,input:visible,textarea:visible").count();
+    return privateVisible===0&&await page.getByRole("button",{name:"Bearbeiten",exact:true}).count()===0?"safe-streaming-fallback":"unsafe-streaming-fallback";
+   }
+   return "not-ready";
+  },{timeout:30000}).toMatch(/^safe-(server-profile|streaming-fallback)$/);
   resume();
+  await expect(heading).toBeVisible({timeout:30000});
+  await expect(fallback).toHaveCount(0);
   await expect(edit).toBeEnabled({timeout:30000});
   await edit.click();
-  await expect(page.locator('#school-content input[name="name"]')).toBeVisible();
+  await expect(page.locator('#school-content input[name="phone"]')).toBeVisible();
+  await expect(page.locator('#school-content input[name="name"],#school-content input[name="birth"]')).toHaveCount(0);
  }finally{resume();await school.close();}
 });
 
@@ -419,21 +488,29 @@ test("recovery password explains the rules and requires matching entries", async
   const confirmation = page.locator('input[name="confirmPassword"]');
   const save = page.getByRole("button", { name: "Bestätigen", exact: true });
   const feedback = page.locator(".auth-card");
-  await expect(password).toHaveAttribute("minlength", "6");
-  await expect(page.getByText(/Mindestens 6 Zeichen.*Sonderzeichen/)).toBeVisible();
+  await expect(password).toHaveAttribute("minlength", "8");
+  await expect(page.locator('[data-password-rule="length"]')).toContainText("8–128 Zeichen");
+  await expect(page.locator('[data-password-rule="symbol"]')).toBeVisible();
+  await expect(page.locator('[data-password-rule][data-met="false"]')).toHaveCount(6);
+  await password.fill("Abc");
+  await expect(page.locator('[data-password-rule][data-met="true"]')).toHaveCount(2);
+  await expect(page.locator('[data-password-rule="length"]')).toHaveAttribute("data-met","false");
 
-  await password.fill("Abcd12");
-  await confirmation.fill("Abcd12");
+  await password.fill("Abcd1234");
+  await confirmation.fill("Abcd1234");
   await save.click();
   await expect(feedback.getByRole("alert")).toContainText("Sonderzeichen");
 
-  await password.fill("Abc1!x");
-  await confirmation.fill("Abc1!y");
+  await password.fill("Abc1!xxx");
+  await confirmation.fill("Abc1!yyy");
+  await expect(page.locator('[data-password-rule][data-met="true"]')).toHaveCount(5);
+  await expect(page.locator('[data-password-rule="match"]')).toHaveAttribute("data-met","false");
   await save.click();
   await expect(feedback.getByRole("alert")).toHaveText("Die Passwörter stimmen nicht überein.");
   expect(submitted).toBe(0);
 
-  await confirmation.fill("Abc1!x");
+  await confirmation.fill("Abc1!xxx");
+  await expect(page.locator('[data-password-rule][data-met="true"]')).toHaveCount(6);
   await save.click();
   await expect(page.getByRole("status")).toHaveText("Das Passwort wurde erfolgreich geändert.");
   await page.getByRole("link", { name: "Weiter zur Anmeldung" }).click();

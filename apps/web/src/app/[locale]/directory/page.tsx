@@ -20,7 +20,7 @@ export default async function DirectoryPage({ params, searchParams }: {
   }
   const selected = directoryIdSchema.safeParse(contact);
   return <SchoolShell actor={{accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona,expiresAt:session.expiresAt}} locale={locale}
-    theme={settings.value.theme} mayManageStudents={mayManageStudents.value}>
+    theme={settings.value.theme} themeRevision={settings.value.revision} mayManageStudents={mayManageStudents.value}>
     <ContactDirectory locale={locale} contact={selected.data} />
   </SchoolShell>;
 }

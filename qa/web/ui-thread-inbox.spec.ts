@@ -42,8 +42,8 @@ for(const scenario of [
       await expect(menu).toHaveCount(0);
       await filterMenu.click();
       const menuFilters=menu.locator("button[aria-pressed]");
-      await expect(menuFilters).toHaveCount(2);
-      await expect(menu.locator('button[aria-pressed]:visible')).toHaveCount(2);
+      await expect(menuFilters).toHaveCount(scenario.persona==="admin"?3:2);
+      await expect(menu.locator('button[aria-pressed]:visible')).toHaveCount(scenario.persona==="admin"?3:2);
       const visuals=await menu.evaluate(el=>{
         const active=el.querySelector('button[aria-pressed="true"]');
         const inactive=el.querySelector('button[aria-pressed="false"]');
@@ -58,28 +58,22 @@ for(const scenario of [
       }));
       for(const bounds of filterBounds){expect(bounds.inside).toBe(true);expect(bounds.height).toBeGreaterThanOrEqual(44);}
       const unread=page.waitForResponse(r=>r.url().includes("/api/v1/threads?")&&new URL(r.url()).searchParams.get("unread")==="true"&&r.request().method()==="GET");
-      await menu.locator('button[aria-pressed="false"]').click();
+      await menu.getByRole("button",{name:scenario.locale==="ar"?"غير مقروءة":"Ungelesen",exact:true}).click();
       expect((await unread).ok()).toBe(true);
       await expect(menu).toHaveCount(0);
-      if(scenario.persona==="admin"){
-        const kinds=page.getByRole("group",{name:"نوع المحادثة",exact:true});
-        await expect(kinds.locator("button")).toHaveCount(3);
-        await expect(kinds.locator('button[aria-pressed="true"]')).toHaveCount(1);
-        expect(await kinds.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
-      }
       const status=page.locator(".inbox-panel [data-async-state='empty'], .inbox-panel [data-async-state='filtered-empty'], .inbox-panel ul.group-list").last();
       await expect(status).toBeVisible({timeout:25000});
       const placement=await status.boundingBox();
       expect(placement!.y,"first result/empty state must appear high on mobile").toBeLessThanOrEqual(450);
       const bodyOverflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
       expect(bodyOverflow).toBeLessThanOrEqual(1);
-      const archive=page.getByRole("button",{name:scenario.locale==="ar"?"الأرشيف":"Archiviert",exact:true});
-      await expect(archive).toHaveAttribute("aria-pressed","false");
-      await archive.click();
-      await expect(archive).toHaveAttribute("aria-pressed","true");
-      const archiveBounds=await archive.boundingBox();
-      expect(archiveBounds!.height).toBeGreaterThanOrEqual(44);
-      if(scenario.persona==="admin")await page.getByRole("button",{name:"إنشاء",exact:true}).click();
+      await filterMenu.click();
+      const archive=menu.getByRole("button",{name:scenario.locale==="ar"?/^الأرشيف/:/^Archiviert/});
+      if(scenario.persona==="guardian"){
+        await expect(archive).toHaveCount(0);await page.keyboard.press("Escape");
+      }else{
+        await expect(archive).toBeVisible();await archive.click();await expect(page.locator(".inbox-panel")).toBeVisible();
+      }
       await expect(page.getByRole("link",{name:scenario.locale==="ar"?"رسالة جديدة":"Neue Nachricht",exact:true})).toBeVisible();
       await expect(page.locator(".inbox-mobile-shortcuts")).toHaveCount(0);
       await expect(status).toBeVisible({timeout:25000});
@@ -124,8 +118,8 @@ test("communication entry links remain inside their touch targets at 320px",asyn
   }finally{await school.close();}
 });
 
-// W21: Only an authoritative, unfiltered empty inbox offers a direct way to
-// start a conversation. Filtered emptiness remains a clear-filter task.
+// The approved compact inbox has one persistent, accessible new-message icon.
+// Filtered emptiness offers clear filters, not a second start-conversation CTA.
 test("confirmed empty inbox has a working start-conversation action",async({page,context})=>{
   const school=schoolFixtures();
   let isolated=false;
@@ -138,19 +132,30 @@ test("confirmed empty inbox has a working start-conversation action",async({page
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.setViewportSize({width:320,height:844});
     await page.goto("/de/school/messages");
-    const action=page.getByRole("link",{name:"Unterhaltung beginnen",exact:true});
+    const action=page.getByRole("link",{name:"Neue Nachricht",exact:true});
     await expect(page.locator(".inbox-panel [data-async-state='empty']")).toBeVisible({timeout:30000});
+    await expect(action).toHaveCount(1);
     await expect(action).toBeVisible();
+    await expect(action).toHaveClass(/comms-compose-action/);
+    await expect(page.locator("[data-inbox-start-conversation]")).toHaveCount(0);
     await expect(action).toHaveAttribute("href","/de/directory");
     expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const search=page.locator('.inbox-search input[type="search"]');
     await search.fill("QA unmatched contact");
     await expect(page.locator(".inbox-panel [data-async-state='filtered-empty']")).toBeVisible({timeout:30000});
-    await expect(action).toHaveCount(0);
+    await expect(action).toBeVisible();
+    await expect(page.locator("[data-inbox-start-conversation]")).toHaveCount(0);
     await search.fill("");
+    await expect(page.locator(".inbox-panel [data-async-state='empty']")).toBeVisible({timeout:30000});
+    await expect(action).toHaveCount(1);
     await expect(action).toBeVisible({timeout:30000});
     await action.click();
     await expect(page).toHaveURL(/\/de\/directory(?:\?.*)?$/);
+    // The isolated parent has no class assignment; the canonical school office
+    // is still an authorized recipient. Navigation alone must not create a thread.
+    const office=page.locator(".comms-office-group").getByRole("button",{name:"Schulverwaltung",exact:true});
+    await expect(office).toBeVisible({timeout:30000});
+    await expect(office).toBeEnabled();
   }finally{
     try{await page.close();if(isolated)expect(await school.purgeUnused(school.collisionRun)).toBe(12);}
     finally{await school.close();}

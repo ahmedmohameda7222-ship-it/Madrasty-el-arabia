@@ -46,9 +46,10 @@ export function gradingInbox(actor:ActorContext,input:z.infer<typeof gradingInbo
     const cursor=inboxCursor(input.cursor);
     const rows=homeworkGradingItem.array().parse(await tx`select homework_id as "homeworkId",offering_id as "offeringId",
       class_id as "classId",class_code as "classCode",subject_name_ar as "subjectNameAr",subject_name_de as "subjectNameDe",
-      title,issued_on::text as "issuedOn",due_on::text as "dueOn",graded,total,can_edit as "canEdit",app.homework_submission_counts(homework_id) as "submissionCounts"
+      title,issued_on::text as "issuedOn",due_on::text as "dueOn",graded,total,can_edit as "canEdit",app.homework_submission_counts(homework_id) as "submissionCounts",app.homework_workspace_counts(homework_id) as "workspaceCounts"
       from app.homework_grade_inbox(${input.classId??null}::uuid)
-      where (${cursor?.id??null}::uuid is null or (due_on,homework_id)<(${cursor?.dueOn??null}::date,${cursor?.id??null}::uuid))
+      where (not ${input.correctionsOnly==="1"} or coalesce((app.homework_workspace_counts(homework_id)->>'toGrade')::integer,0)>0)
+      and (${cursor?.id??null}::uuid is null or (due_on,homework_id)<(${cursor?.dueOn??null}::date,${cursor?.id??null}::uuid))
       order by due_on desc,homework_id desc limit ${input.limit+1}`);
     const items=rows.slice(0,input.limit),last=items.at(-1);
     return {items,nextCursor:rows.length>input.limit&&last
@@ -59,7 +60,9 @@ export function gradingInbox(actor:ActorContext,input:z.infer<typeof gradingInbo
 export function gradingSummary(actor:ActorContext){
   return withActor(actor,async tx=>{
     await staff(tx,actor);
-    const [summary]=await tx`select app.homework_grading_summary() as "correctionsNeeded",app.teacher_missing_log_groups() as "missingTeachingGroups"`;
+    const [summary]=await tx`select app.homework_grading_summary() as "correctionsNeeded",app.teacher_missing_log_groups() as "missingTeachingGroups",
+      coalesce((select active from app.lesson_attendance_mode()),false) as "lessonOccurrenceTasksActive",
+      app.teacher_missing_lesson_occurrences() as "missingTeachingOccurrences"`;
     if(summary?.correctionsNeeded===null||summary?.missingTeachingGroups===null)throw new ApiError("not_found");
     return homeworkGradingSummary.parse(summary);
   });

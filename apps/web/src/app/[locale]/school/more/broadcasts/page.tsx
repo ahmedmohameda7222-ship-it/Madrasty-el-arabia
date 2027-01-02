@@ -18,6 +18,7 @@ export default async function BroadcastPage({params,searchParams}:{
     if(!thread)notFound();
     redirect(`/${locale}/school/messages?thread=${thread}`);
   }
+  if(session.activePersona==="teacher")redirect(`/${locale}/school/more/updates`);
   if(session.activePersona==="guardian")redirect(`/${locale}/school/messages`);
   return <BroadcastHub locale={locale}/>;
 }

@@ -1,13 +1,13 @@
 // Route-specific primary content, not merely a shell without a spinner.
 // Empty inbox is a legitimate loaded state; all other benchmark fixtures are populated.
-export function primarySelector(persona,tab){
+export function primarySelector(persona,tab,baselineDiagnostic=false){
   if(tab==="students")return ".family-list .family-list-row";
   if(tab==="children")return ".guardian-child-panel a";
   if(tab==="attendance")return ".teacher-attendance-controls select:has(option[value]:not([value='']))";
   if(tab==="calendar")return ".school-month-grid[data-calendar-ready='true']";
   if(tab==="messages")return ".inbox-panel .comms-thread-row,.inbox-panel [data-async-state='empty']";
   if(tab==="more")return persona==="guardian"?'.reference-preferences .reference-preference-form select[name="theme"]':".more-row";
-  return persona==="admin"?".admin-start-hero":persona==="guardian"?".guardian-home-day":".teacher-home-assignment";
+  return persona==="admin"?(baselineDiagnostic?".admin-start-hero":"[data-admin-home] a[data-admin-home-card]"):persona==="guardian"?".guardian-home-day":".teacher-home-section";
 }
 
 // Browser-monotonic DOM readiness proxy. Keep the existing host-clock
@@ -34,8 +34,9 @@ export function installNavigationProbe(target, options) {
   }
   const primarySelector = typeof options === "string" ? options : options?.primarySelector;
   const standalonePreferences = options?.standalonePreferences === true;
-  if(standalonePreferences && (!/^\/(ar|de)\/account\/preferences$/.test(expectedPath) ||
-    !target.closest(".school-header dialog.account-actions[open]")))throw Error("Expected the actual Guardian account-menu Preferences link");
+  const standalonePath = options?.standalonePath;
+  if(standalonePreferences && (!/^\/(ar|de)\/account\/(profile|preferences)$/.test(standalonePath) || expectedPath!==standalonePath ||
+    !target.closest(".school-header dialog.account-actions[open]")))throw Error("Expected the exact Guardian account-menu settings link");
   const root = document.querySelector(".school-shell") ?? document.body;
   const tasks = typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes.includes("longtask") ? [] : null;
   const taskObserver = tasks ? new PerformanceObserver(list => tasks.push(...list.getEntries())) : null;

@@ -1,0 +1,22 @@
+.scope {display:grid;gap:6px;min-inline-size:0}
+.toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-inline-size:0}
+.toolbar h2,.form h3,.list h3{margin:0}
+.list{display:grid;gap:12px;min-inline-size:0}
+.section{display:grid;gap:6px;min-inline-size:0}
+.section h3{font-size:var(--supporting-size,.875rem);color:var(--muted);font-weight:600}
+.row{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-block-size:64px;padding:12px 14px;text-align:start;border:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.row:hover,.row:focus-visible{background:var(--inset)}
+.row[aria-disabled=true]{cursor:default;color:var(--muted)}
+.row>span:first-child{display:grid;gap:3px;min-inline-size:0}
+.row small{font-size:var(--supporting-size,.875rem);line-height:1.4;color:var(--muted)}
+.marker{font-size:1.2em;color:var(--muted)}
+.form{display:grid;gap:12px;min-inline-size:0}
+.form label{display:grid;gap:6px;min-inline-size:0}
+.form :is(input,select){min-inline-size:0;max-inline-size:100%;width:100%;box-sizing:border-box;min-block-size:48px}
+.form :is(p,small,bdi){overflow-wrap:anywhere}
+.context{font-size:var(--supporting-size,.875rem);color:var(--muted);margin:0}
+.summary{display:grid;gap:10px;padding:12px 14px}
+.summary p{margin:0;overflow-wrap:anywhere}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:start}
+.actions button{white-space:normal;max-inline-size:100%;min-block-size:48px}
+@media (max-width:390px){.list,.form{gap:10px}.toolbar{gap:8px}.row{padding:10px 12px}.context{font-size:.875rem}}

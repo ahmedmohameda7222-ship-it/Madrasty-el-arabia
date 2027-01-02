@@ -156,6 +156,8 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
     var lastRevision by remember{mutableIntStateOf(revision)}
     var name by remember{mutableStateOf(originalName)}
     var iban by remember{mutableStateOf(originalIban)}
+    var editing by remember{mutableStateOf(false)}
+    val methods=scheduleRead("/finance/receipt-options",revision,{request(it,null,"GET",null)},retainConfirmed=false)
     var proposal by remember{mutableStateOf<NativeBankProposal?>(null)}
     var proof by remember{mutableStateOf<NativeBankProof?>(null)}
     var commandId by remember{mutableStateOf<String?>(null)}
@@ -175,8 +177,8 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
     LaunchedEffect(draftDirty){onDraftChanged(draftDirty)}
     LaunchedEffect(revision){
         if(lastRevision!=revision){
-            if(!draftDirty){name=bank?.optString("beneficiary").orEmpty();iban=bank?.optString("iban").orEmpty()}
-            if(proposal!=null){proposal=null;resetVerification();message=R.string.finance_bank_stale}
+            name=bank?.optString("beneficiary").orEmpty();iban=bank?.optString("iban").orEmpty()
+            if(draftDirty){proposal=null;editing=false;resetVerification();message=R.string.finance_bank_stale}
             originalName=bank?.optString("beneficiary").orEmpty();originalIban=bank?.optString("iban").orEmpty()
             lastRevision=revision
         }
@@ -221,13 +223,22 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
         ConfirmedAt(bank.getString("effectiveAt"))
     }
     message?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
+    if(!editing){
+        Text(stringResource(R.string.fee_payment_methods),style=MaterialTheme.typography.titleMedium)
+        AsyncSurface(methods,SkeletonShape.Settings){value->
+            Text(stringResource(R.string.receipt_cash)+" · "+stringResource(if(value.getBoolean("cashEnabled"))R.string.fee_method_active else R.string.fee_method_inactive))
+            Text(stringResource(R.string.receipt_bank)+" · "+stringResource(if(bank==null)R.string.finance_bank_empty else R.string.fee_method_active))
+        }
+        SchoolButton(stringResource(R.string.publish_edit),enabled=current,onClick={name=originalName;iban=originalIban;editing=true;message=null})
+        return
+    }
     val reviewed=proposal
     if(reviewed==null){
         Text(stringResource(R.string.finance_bank_new),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
         Field(R.string.finance_beneficiary,name,!pending){name=it.take(140)}
         OutlinedTextField(value=iban,onValueChange={iban=it.take(80)},enabled=!pending,singleLine=true,shape=SchoolInputShape(),
             modifier=Modifier.fillMaxWidth(),label={Text(stringResource(R.string.finance_iban))},textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr))
-        SchoolButton(stringResource(R.string.finance_bank_review),enabled=current&&name.isNotBlank()&&iban.isNotBlank(),
+        SchoolButton(stringResource(R.string.finance_bank_review),enabled=current&&name.isNotBlank()&&iban.isNotBlank()&&draftDirty,
             variant=SchoolButtonVariant.Primary,busy=pending,reserveBusy=true,onClick={
                 run{
                     val expected=nativeBankProposal(name,iban,revision)
@@ -236,6 +247,7 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
                     if(claimCurrent(revision)){proposal=expected;resetVerification()}
                 }
             })
+        SchoolButton(stringResource(R.string.cancel),enabled=!pending,onClick={name=originalName;iban=originalIban;editing=false;message=null})
         return
     }
     Text(stringResource(R.string.finance_bank_review),Modifier.focusRequester(bankProposalFocus).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
@@ -261,7 +273,7 @@ private fun BankEditor(request:suspend (String,JSONObject?,String,String?)->JSON
                 val id=commandId?:UUID.randomUUID().toString().also{commandId=it}
                 val response=request(bankPath,input,"PUT",id)
                 check(matchesNativeBankReceipt(response,reviewed,previous))
-                if(claimCurrent(reviewed.revision)){proposal=null;resetVerification();saved(response.getString("maskedIban"))}
+                if(claimCurrent(reviewed.revision)){originalName=reviewed.beneficiary;originalIban=reviewed.iban;proposal=null;editing=false;resetVerification();saved(response.getString("maskedIban"))}
             }
         })
     TextButton(enabled=!pending,onClick={proposal=null;resetVerification();message=null}){Text(stringResource(R.string.publish_edit))}

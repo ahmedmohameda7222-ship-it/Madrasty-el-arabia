@@ -57,7 +57,7 @@ test("UI-T04-04 monthly fee draft guards contextual Back before the real Bank li
     await expect(amount).toHaveCount(0);
     await bank.click();
     await expect(page).toHaveURL(bankUrl);
-    await expect(page.getByRole("heading",{name:"Zahlungskonto",level:1,exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Bankverbindung & Zahlungsarten",level:1,exact:true})).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(caller);
@@ -90,7 +90,7 @@ test("UI-T04-04 monthly fee draft guards contextual Back before the real Bank li
       await expect(page).toHaveURL(caller);
       await bank.click();
       await expect(page).toHaveURL(bankUrl);
-      await expect(page.getByRole("heading",{name:"Zahlungskonto",level:1,exact:true})).toBeVisible();
+      await expect(page.getByRole("heading",{name:"Bankverbindung & Zahlungsarten",level:1,exact:true})).toBeVisible();
       await page.goBack();
       await expect(page).toHaveURL(caller);
       await expect(settings).toBeVisible();

@@ -60,3 +60,6 @@ export * from "./account-profile";
 
 export * from "./comms/feed";
 export * from "./finance/families";
+
+export * from "./attendance/lessons";
+export * from "./academics/unterricht";

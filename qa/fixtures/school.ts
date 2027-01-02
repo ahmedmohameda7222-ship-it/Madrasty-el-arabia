@@ -287,7 +287,11 @@ export function schoolFixtures() {
     const [row]=await sql<{id:string}[]>`select qa.project_historical_broadcast_fixture(${run},${publication}::uuid,${recipient}::uuid) as id`;
     return row.id;
   }
-  return { origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, readInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, seedHistoricalStopPair, markW04InvitationBounced, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, projectW06HomeworkNotice, projectW06ExamNotice, probeConcurrentClaims, probeDeviceLifecycle,
+  async function enableLessonAttendance(day:string){
+    const [row]=await sql<{enabled:boolean}[]>`select qa.enable_lesson_attendance(${run},${day}::date) as enabled`;
+    assert.equal(row?.enabled,true,"Fixture attendance cutover must be enabled once at the exact day");
+  }
+  return { enableLessonAttendance,origin: target.origin, run, collisionRun, references, seed, seedInvitationClaim, readInvitationClaim, historicalBroadcastFixture, projectHistoricalBroadcastFixture, seedFinanceGuardians, seedNotificationGuardian, purgeUnused, bearer, expireSession, seedHistoricalBillingStart, seedHistoricalStopPair, markW04InvitationBounced, unlinkedGuardian, password, notificationPushEvidence, probeFutureInvoiceReminders, notificationSourceEvidence, probeNotificationPush, probeSchoolReminder, probePushFanout, projectW06HomeworkNotice, projectW06ExamNotice, probeConcurrentClaims, probeDeviceLifecycle,
     close: () => sql.end() };
 }
 

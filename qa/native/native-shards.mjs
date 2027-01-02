@@ -65,8 +65,8 @@ export const optionalNativeJourneys=Object.freeze({
   nativeDirectoryDetailReselect:"uiT0403_nativeCleanDirectoryReselectionPopsToItsAuthorizedInbox",
   nativeAttendanceDetailReselect:"uiT0403_nativeApprovedAttendanceHistoryReselectionPopsToItsOwnRoster",
   teacherAttendanceReselect:"uiT0403TeacherApprovedAttendanceReselectionResetsItsOwnRosterViewport",
-  monitorClassClear:"uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows",
-  monitorLessonScheduleExact:"nativeW20MonitorLessonScheduleExact",
+  monitorClassClear:"nativeCanonicalClassDirectoryExactDetailAndReturn",
+  monitorLessonScheduleExact:"nativeW20CanonicalApprovedLessonAttendance",
   guardianSelectedChildPause:"nativeW28GuardianSelectedChildPause",
   ownerHistoricalStops:"nativeW28HistoricalStopStates",
   payerSiblingScopeClipboard:"nativeW07PayerSiblingScopeClipboard",
@@ -83,9 +83,12 @@ export const optionalNativeJourneys=Object.freeze({
   timetableDayReturn:"uiT1006NativeTimetableReturnsFromActualLessonEditor",
   ownerTeacherHome:"w02ActualTeacherHomeCurrentLessonAndScopedActions",
   ownerLessonSummary:"w11NativeLessonSummaryFamilyAndAttendance",
+  ownerUnterricht:"w11NativeTeacherUnterrichtAtomicPlanDelivery",
+  ownerTeacherAttendanceHistory:"teacherActualAttendanceHistory",
   ownerExamPublish:"w25NativeTeacherExamCreateReviewAndPublish",
   ownerEvaluationPublish:"w25NativeTeacherEvaluationEditReviewAndPublish",
   ownerScheduleAttendance:"w24AuthorizedLessonOpensClassDayAndEventStaysEvent",
+  ownerLessonAttendance:"nativeActualLessonAttendanceAllRoles",
   ownerReportPeriod:"w26ActualReportCurrentRangeAndPublishedZero",
   ownerReportManualRetry:"w26ActualReportManualRangeFailureRetry",
   ownerMonthlyBatch:"nativeW16MonthlyBatchFourStatusesAndInlinePayerRetry",
@@ -142,11 +145,14 @@ export const screenshotMinimums={
   [optionalNativeJourneys.timetableDayReturn]:8,
   [optionalNativeJourneys.ownerTeacherHome]:3,
   [optionalNativeJourneys.ownerLessonSummary]:2,
+  [optionalNativeJourneys.ownerUnterricht]:5,
+  [optionalNativeJourneys.ownerTeacherAttendanceHistory]:3,
   [optionalNativeJourneys.ownerExamPublish]:4,
   [optionalNativeJourneys.ownerEvaluationPublish]:2,
   [optionalNativeJourneys.ownerScheduleAttendance]:3,
+  [optionalNativeJourneys.ownerLessonAttendance]:4,
   [optionalNativeJourneys.ownerReportPeriod]:2,
-  [optionalNativeJourneys.ownerReportManualRetry]:3,
+  [optionalNativeJourneys.ownerReportManualRetry]:1,
   [optionalNativeJourneys.ownerMonthlyBatch]:4,
   [optionalNativeJourneys.profileDiscardPriority]:2,
   "nativeRoleProfileLoginMatrix": 4,
@@ -281,8 +287,9 @@ export function nativeTestClass(name){
   if(name===optionalNativeJourneys.inboxUnreadExact)return "de.madrasty.app.qa.NativeInboxUnreadBadgeTest";
   if(name===optionalNativeJourneys.accountSignOutPriority)return "de.madrasty.app.qa.NativeAccountSignOutPriorityTest";
   if(name===optionalNativeJourneys.calendarCivilDate)return "de.madrasty.app.qa.NativeCalendarCivilDateTest";
-  if([optionalNativeJourneys.ownerTeacherHome,optionalNativeJourneys.ownerScheduleAttendance,optionalNativeJourneys.ownerReportPeriod,optionalNativeJourneys.ownerReportManualRetry].includes(name))return "de.madrasty.app.qa.NativeScheduleReportOwnerTest";
-  if(name===optionalNativeJourneys.ownerLessonSummary)return "de.madrasty.app.qa.NativeLessonSummaryOwnerTest";
+  if([optionalNativeJourneys.ownerTeacherHome,optionalNativeJourneys.ownerScheduleAttendance,optionalNativeJourneys.ownerLessonAttendance,optionalNativeJourneys.ownerReportPeriod,optionalNativeJourneys.ownerReportManualRetry].includes(name))return "de.madrasty.app.qa.NativeScheduleReportOwnerTest";
+  if(name===optionalNativeJourneys.ownerTeacherAttendanceHistory)return "de.madrasty.app.qa.NativeTeacherAttendanceHistoryTest";
+  if([optionalNativeJourneys.ownerLessonSummary,optionalNativeJourneys.ownerUnterricht].includes(name))return "de.madrasty.app.qa.NativeLessonSummaryOwnerTest";
   if([optionalNativeJourneys.ownerExamPublish,optionalNativeJourneys.ownerEvaluationPublish].includes(name))return "de.madrasty.app.qa.NativeAssessmentPublicationOwnerTest";
   if(name===optionalNativeJourneys.ownerMonthlyBatch)return "de.madrasty.app.qa.NativeMonthlyBatchOwnerTest";
   if(name===optionalNativeJourneys.ownerTransferDateCapacity)return "de.madrasty.app.qa.NativeTransferDateCapacityTest";

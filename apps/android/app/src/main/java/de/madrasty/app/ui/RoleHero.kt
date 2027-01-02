@@ -40,15 +40,11 @@ fun AdminRoleHero(title:String,detail:String,action:String,highlights:List<Strin
         actionModifier=actionModifier,actionEnabled=actionEnabled,primaryMetric=primaryMetric,highlightActions=highlightActions)
 
 @Composable
-internal fun GuardianRoleHero(title: String, detail: String, action: String, choices: List<ScopeOption>, selectedId: String,
-    choose:(String)->Unit,actionEnabled:Boolean=true,pickerEnabled:Boolean=true,onAction:()->Unit) =
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary,RoundedCornerShape(24.dp)).padding(horizontal=16.dp,vertical=8.dp),
-        verticalArrangement=Arrangement.spacedBy(2.dp)) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onPrimary) {
+internal fun GuardianRoleHero(title: String, choices: List<ScopeOption>, selectedId: String,
+    choose:(String)->Unit,pickerEnabled:Boolean=true) =
+    PolishGroup {
+        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp)) {
             GuardianHomeChildPicker(choices,selectedId,title,enabled=pickerEnabled,choose=choose)
-            Text(detail,style=MaterialTheme.typography.bodyMedium)
-            androidx.compose.material3.TextButton(onClick=onAction,enabled=actionEnabled,
-                colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.onPrimary),modifier=Modifier.heightIn(min=48.dp)){Text(action)}
         }
     }
 

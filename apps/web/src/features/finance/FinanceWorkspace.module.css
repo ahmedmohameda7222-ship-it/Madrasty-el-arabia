@@ -401,3 +401,27 @@
 .workspace[data-cashbook-workspace] :is(.entries,.metrics,.balance) strong>bdi{display:inline-block;white-space:nowrap;overflow-wrap:normal}
 .workspace[data-cashbook-workspace] .entries li>div>:global(.plain-button){justify-self:start;max-inline-size:100%;overflow-wrap:normal;white-space:normal}
 .workspace[data-cashbook-workspace] .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+
+/* Admin monthly overview: cohort cards and receipt period have separate labels. */
+.overviewCompact{display:grid;gap:12px;min-width:0}.overviewCompact section{display:grid;gap:8px}.monthStepper{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;text-align:center;gap:8px}.monthStepper button{font-size:1.35rem}.overviewCards{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}.overviewCard{display:grid;align-content:center;gap:6px;border:1px solid var(--rule);background:var(--card);border-radius:14px;padding:12px;color:var(--ink);text-decoration:none;min-width:0;position:relative}.overviewCard strong{font-variant-numeric:tabular-nums;font-size:clamp(1rem,3vw,1.35rem);overflow-wrap:anywhere}.overviewCard small{color:var(--muted);padding-inline-end:8px}.overviewCard .chevron{position:absolute;inset-inline-end:10px;inset-block-start:13px}.overviewReceipts{padding:12px;border:1px solid var(--rule);border-radius:14px;background:var(--card)}.overviewActions{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}.overviewActions a{text-align:center;display:flex;align-items:center;justify-content:center}@media(max-width:480px){.overviewCards{grid-template-columns:1fr}.overviewCard{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-inline-end:25px}.overviewCard .chevron{inset-block-start:calc(50% - 3px)}.overviewCard strong{text-align:end}.overviewCard strong+strong{grid-column:2}}
+
+@media(max-width:540px){.overviewActions{grid-template-columns:1fr}}
+
+.adminInvoiceRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;align-items:center;gap:12px;padding:12px 14px}.adminInvoiceRow>.adminInvoiceIdentity{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}.adminInvoiceRow>.adminInvoiceValues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;min-width:0;text-align:end}.adminInvoiceValues>span{display:grid;gap:3px;min-width:0}.adminInvoiceValues strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:clamp(.85rem,2vw,1.1rem)}.adminInvoiceValues small{font-size:.8rem;overflow-wrap:anywhere}.adminInvoiceIdentity small[data-state=paid]{color:var(--success);font-weight:600}.adminInvoiceIdentity small[data-state=partial]{font-weight:600;color:var(--ink)}.adminInvoiceTabs button[aria-pressed=true]{background:var(--primary);color:var(--on-primary,#fff);border-color:var(--primary)}.adminInvoiceTabs button[aria-pressed=false]{background:transparent;color:var(--ink)}.adminInvoiceSearch :global(.native-search-field)>input[type=search]{border:0;background:transparent;padding:0;outline:0;min-width:0}.adminInvoiceSearch :global(.native-search-field)>input[type=search]:focus-visible{outline:0}.adminInvoiceSearch :global(.native-search-field){min-inline-size:0}.adminInvoiceRow+.invoiceQuickAction{inline-size:max-content;max-inline-size:calc(100% - 24px);margin-inline-start:auto}
+@media(max-width:550px){.adminInvoiceRow{grid-template-columns:minmax(0,1fr) auto;gap:10px}.adminInvoiceRow>.adminInvoiceIdentity{grid-column:1;grid-row:1}.adminInvoiceRow>.adminInvoiceValues{grid-column:1/-1;grid-row:2;text-align:start;padding-top:8px;border-block-start:1px solid var(--rule)}.adminInvoiceRow>.chevron{grid-column:2;grid-row:1}}
+.adminInvoiceSearch{align-items:stretch}
+.feeFuture{border-block-start:1px solid var(--rule);padding-top:8px;display:grid;gap:4px}.feeFuture>small{font-weight:600;color:var(--primary)}.valueRows [data-billing-enabled=true]{color:var(--success)}.valueRows [data-billing-enabled=false]{color:var(--muted)}
+
+/* Account views share a single period selector, never a duplicate receipt queue. */
+.cashbookTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--rule);gap:8px;min-width:0}
+.cashbookTabs button{border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;background:transparent;color:var(--ink);font:inherit;padding:12px;min-width:0;cursor:pointer}
+.cashbookTabs button[aria-selected="true"]{border-bottom-color:var(--primary);background:var(--selected-container);color:var(--on-selected-container);font-weight:600}
+.cashbookPanel{display:grid;gap:12px;min-width:0}
+.cashbookTransferFilter{display:flex;align-items:center;gap:8px;min-height:44px;font-size:.875rem}
+.cashbookTransferFilter input{width:20px!important;height:20px;min-height:0!important;flex:none}
+
+.cashbookPanel .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cashbookPanel .metrics>div{padding:10px;overflow-wrap:anywhere}
+.cashbookPanel .panel .metrics>div:last-child:nth-child(odd){grid-column:1/-1}
+
+.invoiceQuickAction[aria-disabled=true]{color:var(--muted);cursor:not-allowed}
