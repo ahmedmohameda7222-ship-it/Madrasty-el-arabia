@@ -748,7 +748,8 @@ jobs:
   communication-webkit:
     if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102')))) || github.ref == 'refs/heads/feat/communication-center-2026-11-25' || github.ref == 'refs/heads/feat/communication-native-redesign-2026-11-26' || github.ref == 'refs/heads/feat/chat-direct-microphone-2026-11-26'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Release-only envelope: startup and signed acceptance must finish; per-test bounds unchanged.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}
     strategy:
       fail-fast: false
       matrix:

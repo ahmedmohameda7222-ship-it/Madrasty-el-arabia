@@ -59,10 +59,53 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    // Wait for the shell mount marker, not a sleep or second tap.
    await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/);
    const failedProfileResponses:number[]=[];
-   page.on("response",response=>{if(new URL(response.url()).pathname===target.pathname&&response.status()>=500)failedProfileResponses.push(response.status());});
-   await profile.click();
-   await expect(page).toHaveURL(/\/account\/profile(?:\?.*)?$/,{timeout:performanceProduction?5000:20000});
-   expect(failedProfileResponses).toEqual([]);
+   // Record only semantic event / transport metadata, never URLs with query
+   // values, cookie/header values, account fields or protected response bodies.
+   const trace:string[]=[];
+   const started=performance.now();
+   const note=(event:string)=>trace.push(Math.round(performance.now()-started)+"ms "+event);
+   const targetPath=(url:string)=>new URL(url).pathname===target.pathname;
+   page.on("request",request=>{if(targetPath(request.url()))note("profile request "+request.resourceType());});
+   page.on("response",response=>{if(targetPath(response.url())){note("profile response "+response.status());if(response.status()>=500)failedProfileResponses.push(response.status());}});
+   page.on("requestfailed",request=>{if(targetPath(request.url()))note("profile transport failed");});
+   page.on("framenavigated",frame=>{if(frame===page.mainFrame())note("route "+(targetPath(frame.url())?"profile":new URL(frame.url()).pathname==="/de/school/home"?"home":"other"));});
+   page.on("console",message=>{if(/Fast Refresh.*full reload/i.test(message.text()))note("dev Fast Refresh full reload");});
+   page.on("pageerror",()=>note("page error"));
+   await page.evaluate((path)=>{
+    const capture={events:[] as {kind:string;trusted:boolean;prevented:boolean}[],hidden:0};
+    Object.defineProperty(window,"__qaProfileDeparture",{value:capture,configurable:true});
+    const record=(event:Event)=>{
+     const anchor=event.target instanceof Element?event.target.closest("a[href]"):null;
+     if(!anchor||new URL((anchor as HTMLAnchorElement).href).pathname!==path)return;
+     const item={kind:event.type,trusted:event.isTrusted,prevented:event.defaultPrevented};
+     capture.events.push(item);
+     queueMicrotask(()=>{item.prevented=event.defaultPrevented;});
+    };
+    for(const type of ["pointerdown","pointerup","click"])document.addEventListener(type,record,true);
+    window.addEventListener("pagehide",()=>{capture.hidden++;});
+   },target.pathname);
+   try{
+    await profile.click();
+    await expect(page).toHaveURL(/\/account\/profile(?:\?.*)?$/,{timeout:performanceProduction?5000:20000});
+    const observed=await page.evaluate(()=>Reflect.get(window,"__qaProfileDeparture") as {events:{kind:string;trusted:boolean}[];hidden:number}|undefined);
+    // Exact one real activation and same document, not a second click or a reload.
+    if(!baseline){
+     expect(observed?.hidden).toBe(0);
+     expect(observed?.events.filter(event=>event.kind==="click"&&event.trusted)).toHaveLength(1);
+    }
+    expect(failedProfileResponses).toEqual([]);
+   }catch(problem){
+    const diagnostics=await page.evaluate(()=>({
+     retainedDocument:!!Reflect.get(window,"__qaProfileDeparture"),
+     departure:Reflect.get(window,"__qaProfileDeparture")??null,
+     shellReady:!!document.querySelector(".school-shell[data-platform]"),
+     profileMenuOpen:!!document.querySelector(".school-header dialog[open]"),
+     pendingLinkCount:document.querySelectorAll(".school-header .school-link-pending").length,
+     routeLoading:!!document.querySelector(".school-route-loading"),
+    })).catch(()=>({unavailable:true}));
+    console.error("Profile navigation diagnostics",persona,trace,JSON.stringify(diagnostics));
+    throw problem;
+   }
    const main=page.locator("#school-content");
    await expect(main.getByRole("heading",{name:title,exact:true})).toBeVisible();
    await expect(main.locator('input:not([type="hidden"])')).toHaveCount(0);

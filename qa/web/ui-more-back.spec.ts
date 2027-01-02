@@ -245,6 +245,10 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
         const warm=await context.newPage();
         try{await warm.goto(path,{waitUntil:"domcontentloaded"});await expect(warm.locator(".school-shell")).toHaveAttribute("data-platform",/^(web|ios|android)$/,{timeout:20000});}finally{await warm.close();}
       }
+      // Compile the actual child-bound history endpoint before the live page.
+      // This remains a read-only authenticated fixture request, not a bypass.
+      const historyWarm=await context.request.get(localOrigin+`/api/v1/finance/invoices?limit=25&state=history&studentId=${childId}`,{headers:{"X-School-Persona":"guardian"}});
+      expect(historyWarm.ok()).toBe(true);await historyWarm.dispose();
     }
     await page.goto("/de/school/more");
     await expect(page.getByRole("heading",{name:performanceProduction&&process.env.QA_PERFORMANCE_BASELINE==="1"?"App-Einstellungen":"Profil & Einstellungen",exact:true})).toBeVisible();
@@ -283,11 +287,34 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await expect(selected).toHaveCount(1);
     await expect(selected).toHaveText("Kinder");
     await expect(page.locator("[data-parent-open-invoices]")).toBeVisible({timeout:30_000});
-    await page.getByRole("navigation",{name:"Finanzen",exact:true}).getByRole("link",{name:"Rechnungen",exact:true}).click();
-    await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/,{timeout:performanceProduction?5000:20000});
-    await expect(selected).toHaveText("Kinder");
-    await page.reload();
-    await expect(selected).toHaveText("Kinder");
+    if(declaredBaseline){
+      await page.getByRole("navigation",{name:"Finanzen",exact:true}).getByRole("link",{name:"Rechnungen",exact:true}).click();
+      await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/,{timeout:performanceProduction?5000:20000});
+      await expect(selected).toHaveText("Kinder");
+      await page.reload();
+      await expect(selected).toHaveText("Kinder");
+    }else{
+      // Owner-approved Parent finance has one canonical page, not another
+      // Finance navigation. Exercise its actual history action while retaining
+      // the exact selected child and signed invoice read on the same route.
+      await expect(page.getByRole("navigation",{name:"Finanzen",exact:true})).toHaveCount(0);
+      const invoices=page.getByRole("group",{name:"Rechnungen",exact:true});
+      await expect(invoices.getByRole("button",{name:"Offen",exact:true})).toHaveAttribute("aria-pressed","true");
+      const history=invoices.getByRole("button",{name:"Verlauf",exact:true});
+      const read=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==="/api/v1/finance/invoices"&&url.searchParams.get("state")==="history"&&url.searchParams.get("studentId")===childId&&response.request().method()==="GET";});
+      await history.click();
+      expect((await read).ok()).toBe(true);
+      const exactHistory=(url:URL)=>url.pathname==="/de/school/more/finance-reports"&&url.searchParams.get("returnChild")===childId&&url.searchParams.get("student")===childId&&url.searchParams.get("view")==="finance-history";
+      await expect(page).toHaveURL(exactHistory,{timeout:performanceProduction?5000:20000});
+      await expect(history).toHaveAttribute("aria-pressed","true");
+      await expect(page.locator("[data-parent-finance-history]")).toBeVisible();
+      await expect(selected).toHaveText("Kinder");
+      await page.reload();
+      await expect(page).toHaveURL(exactHistory);
+      await expect(history).toHaveAttribute("aria-pressed","true");
+      await expect(page.locator("[data-parent-finance-history]")).toBeVisible();
+      await expect(selected).toHaveText("Kinder");
+    }
     await page.goto("/de/school/more/finance-reports");
     await expect(selected).toHaveText("Kinder");
     await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();

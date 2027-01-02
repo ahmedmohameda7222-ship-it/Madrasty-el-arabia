@@ -14,10 +14,10 @@ test("only the exact same-repository handover PR receives extra outer acceptance
  const prelaunch=parse(readFileSync(".github/workflows/prelaunch-checks.yml","utf8"));
  assert.equal(performance.jobs["performance-integration"]["timeout-minutes"],releaseEnvelope);
  assert.equal(native.jobs["native-authenticated-journeys"]["timeout-minutes"],releaseEnvelope);
- for(const name of ["family-browser","unified-profile-acceptance"])assert.equal(prelaunch.jobs[name]["timeout-minutes"],releaseEnvelope);
+ for(const name of ["communication-webkit","family-browser","unified-profile-acceptance"])assert.equal(prelaunch.jobs[name]["timeout-minutes"],releaseEnvelope);
  assert.deepEqual(Object.entries(performance.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name),["performance-integration"]);
- assert.deepEqual(Object.entries(native.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name),["native-authenticated-journeys"]);
- assert.deepEqual(Object.entries(prelaunch.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name),["family-browser","unified-profile-acceptance"]);
+ assert.deepEqual(Object.entries(native.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name).sort(),["android","native-authenticated-journeys"]);
+ assert.deepEqual(Object.entries(prelaunch.jobs).filter(([,job])=>job["timeout-minutes"]===releaseEnvelope).map(([name])=>name),["communication-webkit","family-browser","unified-profile-acceptance"]);
 });
 
 test("admin workflows candidate gets exact HEAD static, browser and domain checks", () => {

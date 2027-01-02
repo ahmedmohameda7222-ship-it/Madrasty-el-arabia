@@ -172,8 +172,23 @@ test("Administrator attendance shortcut keeps its day through class selection, r
    }
   }
   await signInAdmin(context,admin);
-  await page.goto("/de/school/more/attendance?date="+day);
-  await expect(page).toHaveURL("/de/school/more/attendance-review?date="+day);
+  const legacyPath="/de/school/more/attendance?date="+day;
+  const reviewPath="/de/school/more/attendance-review?date="+day;
+  // The actual WebKit dev trace reloaded the intermediate /oversight page
+  // during Fast Refresh while the canonical review route was compiling.
+  // Precompile the authenticated route chain before a live document exists;
+  // retain the actual legacy journey and unchanged production cold bound.
+  if(!performanceProduction){
+   for(const path of [reviewPath,"/de/school/more/oversight?date="+day,legacyPath]){
+    const warmed=await context.request.get(localOrigin+path,{maxRedirects:0});
+    // Next sends a streamed 200 or redirect, depending on rendering phase.
+    expect([200,307,308],path).toContain(warmed.status());
+    await warmed.body();await warmed.dispose();
+   }
+  }
+  await page.goto(legacyPath);
+  await page.waitForURL(url=>url.pathname==="/de/school/more/attendance-review"&&url.searchParams.get("date")===day,{waitUntil:"load",timeout:5000});
+  await expect(page).toHaveURL(reviewPath);
   await page.locator("[data-legacy-attendance-review] li").filter({hasText:apple.code}).getByRole("link",{name:"Anwesenheit ansehen"}).click();
   const dateLabel=(date:string)=>new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z"));
   const section=page.getByRole("tabpanel",{name:"Anwesenheit",exact:true});

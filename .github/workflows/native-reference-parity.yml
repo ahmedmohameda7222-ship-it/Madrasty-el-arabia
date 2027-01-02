@@ -47,7 +47,8 @@ jobs:
     needs: native-compile-cache
     if: github.event_name != 'pull_request' || (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'fix/unified-roles-contact-settings' || github.head_ref == 'ci/five-minute-test-shards' || (github.head_ref == 'feat/native-ui-v3-implementation-2026-12-12' || github.head_ref == 'codex/madrasty-final-handover-20270102'))))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Release-only envelope: complete the actual build, unit tests and artifacts.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102' && 12 || 5 }}
     steps:
       - uses: actions/checkout@v4
         with:

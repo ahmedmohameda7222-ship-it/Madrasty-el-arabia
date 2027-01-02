@@ -3856,7 +3856,12 @@ class AuthenticatedJourneyTest {
             compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out").fetchSemanticsNodes().size==1}
             signOut.performScrollTo().assertIsDisplayed().assertIsEnabled().assertTextContains("Abmelden",substring=false).performTouchInput{click()}
             compose.waitUntil(30_000){compose.onAllNodesWithTag("settings-sign-out-confirm").fetchSemanticsNodes().size==1}
-            compose.onNodeWithTag("settings-sign-out-confirm").assertIsDisplayed().assertIsEnabled().assertTextContains("Abmelden",substring=false).performClick()
+            val confirmSignOut=compose.onNodeWithTag("settings-sign-out-confirm")
+            confirmSignOut.assertIsDisplayed().assertIsEnabled().assertTextContains("Abmelden",substring=false)
+            // Lernbericht is intentionally retired; retain six genuine visual
+            // states by recording the actual approved sign-out confirmation.
+            captureProfile("guardian-de-light-sign-out-confirm",fullWindow=true)
+            confirmSignOut.performClick()
             compose.waitUntil(30_000){model.session==null&&!model.pending}
             assertNull(model.failure)
             waitForText("Passwort zurücksetzen")
@@ -5853,6 +5858,39 @@ class AuthenticatedJourneyTest {
             if(touch)node.performTouchInput{click()} else node.performClick()
         }
         fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
+        // Test-only bounded diagnostics: no fixture text, account, token or window dump.
+        // Read actual app-window/IME metadata; never change focus or dispatch an extra Back.
+        fun calendarBackDiagnostic(stage:String){
+            var windowState="unavailable"
+            instrumentation.runOnMainSync{
+                val ime=android.view.WindowInsets.Type.ime()
+                val own=android.view.inspector.WindowInspector.getGlobalWindowViews().filter{
+                    it.context.packageName==context.packageName&&it.isAttachedToWindow&&it.isShown&&it.windowToken!=null
+                }
+                val focused=own.filter{it.hasWindowFocus()}
+                val owner=focused.singleOrNull()
+                val manager=owner?.context?.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                windowState="own="+own.size+"; focused="+focused.size+
+                    "; imeVisible="+owner?.rootWindowInsets?.isVisible(ime)+
+                    "; imeBottom="+owner?.rootWindowInsets?.getInsets(ime)?.bottom+
+                    "; rootId="+owner?.let{System.identityHashCode(it)}+
+                    "; focusClass="+owner?.findFocus()?.javaClass?.simpleName+
+                    "; inputActive="+manager?.isActive+
+                    "; acceptingText="+manager?.isAcceptingText
+            }
+            // Shell output can contain private fixture details: extract fixed booleans
+            // only in the isolated emulator, and never print or retain raw output.
+            val input=runCatching{
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                    instrumentation.uiAutomation.executeShellCommand("dumpsys input_method")
+                ).bufferedReader().use{reader->
+                    val state=reader.readText()
+                    fun flag(name:String)=Regex("\\b"+name+"=(true|false)\\b").find(state)?.groupValues?.get(1)?:"unknown"
+                    "inputShown="+flag("mInputShown")+"; showRequested="+flag("mShowRequested")
+                }
+            }.getOrDefault("inputMethodState=unavailable")
+            android.util.Log.e("MadrastyNativeQA","Calendar Back diagnostic "+stage+"; "+windowState+"; "+input)
+        }
         var phase="initial composition"
         try{
             compose.setContent {
@@ -5903,9 +5941,14 @@ class AuthenticatedJourneyTest {
                 // is still being restored. Require a settled owner after layout.
                 awaitFocusedImeHidden(stableMillis=350)
                 assertFalse(focusedImeVisible())
-                // Inject one actual Android Back after the editor window regained focus.
-                // Never invoke the dispatcher or toolbar as a substitute.
+                calendarBackDiagnostic("before-key")
+                runCatching{captureProfile("calendar-system-back-before",fullWindow=true)}
+                // Recheck the same real window after capturing evidence. Inject exactly
+                // one actual Android Back, never the dispatcher or toolbar substitute.
+                awaitFocusedImeHidden(stableMillis=350)
+                assertFalse(focusedImeVisible())
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                calendarBackDiagnostic("after-key")
                 try{waitForText("Ungespeicherte Änderungen verwerfen?")}
                 catch(failure:ComposeTimeoutException){
                     val fieldRetained=compose.onAllNodes(hasSetTextAction() and hasText("Titel",substring=false)).fetchSemanticsNodes().isNotEmpty()
@@ -5913,6 +5956,7 @@ class AuthenticatedJourneyTest {
                     val dialogPresent=compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty()
                     // Fixed synthetic-fixture booleans only. Preserve the failing
                     // phase even if the CI deadline interrupts artifact upload.
+                    calendarBackDiagnostic("timeout")
                     android.util.Log.e("MadrastyNativeQA","Calendar Back state: editorRetained=$fieldRetained; callerRetained=$callerRetained; dialogPresent=$dialogPresent")
                     runCatching{captureProfile("calendar-system-back-draft-failure",fullWindow=true)}
                     throw AssertionError("Calendar system Back did not show draft guard; editorRetained=$fieldRetained",failure)
@@ -6929,8 +6973,16 @@ class AuthenticatedJourneyTest {
             compose.onNode(hasClickAction() and hasText("Zurück",substring=false)).performScrollTo().performClick()
             compose.waitUntil(25_000){supervisorCaller.value==null}
             waitForText("Anwesenheit prüfen")
-            val otherClass=compose.onNode(hasClickAction() and hasText("Klasse B",substring=true))
-            otherClass.performScrollTo().assertIsDisplayed().performClick()
+            // The caller route now remounts and performs its actual scoped
+            // class read. Wait for the authoritative returned class, not the
+            // first paint of the heading while that lease is still pending.
+            val choices=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/attendance/classes?date=$date")).getJSONObject("data")}
+            assertEquals(date,choices.getString("date"))
+            val otherChoice=(0 until choices.getJSONArray("classes").length()).map(choices.getJSONArray("classes")::getJSONObject).single{it.getString("id")==other}
+            val otherLabel=de.madrasty.app.school.classLabel(otherChoice,"de")
+            val otherTarget=hasClickAction() and hasText(otherLabel,substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(otherTarget).fetchSemanticsNodes().size==1}
+            compose.onNode(otherTarget).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
             // The supervisor opens StaffAttendanceHistoryList with a class
             // filter, so an empty result uses the shared filtered state.
             waitForText("Bestätigte Anwesenheit")
@@ -7501,8 +7553,30 @@ class AuthenticatedJourneyTest {
         fun fill(label:String,value:String){
             val target=hasSetTextAction() and hasText(label,substring=false)
             compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
-            compose.onNode(target).performScrollTo().performTextReplacement(value)
-            awaitFocusedImeHidden()
+            val field=compose.onNode(target)
+            // Real editor focus before typing, rather than a semantics-only
+            // replacement that may leave the emulator window unfocused.
+            // No submission, Back key, duplicate write or IME waiver.
+            field.performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+            field.assertIsFocused()
+            field.performTextReplacement(value)
+            field.assertTextContains(value,substring=false)
+            try{
+                awaitFocusedImeHidden()
+                field.assertTextContains(value,substring=false)
+            }catch(problem:Throwable){
+                val focused=compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().size
+                var rootSummary=""
+                instrumentation.runOnMainSync{
+                    val roots=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                    val own=roots.filter{it.context.packageName==context.packageName&&it.isAttachedToWindow&&it.isShown&&it.rootWindowInsets!=null}
+                    rootSummary="roots="+roots.size+"; allWindowFocused="+roots.count{it.hasWindowFocus()}+
+                        "; ownFocused="+own.count{it.hasWindowFocus()}+"; ownHasFocusedView="+own.count{it.findFocus()!=null}
+                }
+                android.util.Log.e("MadrastyNativeQA","Broadcast editor IME: fieldFocused=$focused; "+rootSummary)
+                runCatching{captureProfile("admin-broadcast-ime-field-failure",fullWindow=true)}
+                throw problem
+            }
         }
         fun rows(path:String)=runBlocking(Dispatchers.Main.immediate){array(model.schoolRequest(path))}.let{value->(0 until value.length()).map(value::getJSONObject)}
         val publications=mutableMapOf<String,String>()
@@ -7927,6 +8001,17 @@ class AuthenticatedJourneyTest {
             compose.onNode(requiredSave).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
             assertEquals(beforeFollow,array(request(assignmentPath)).toString())
             assertEquals(1,array(request("/school/staff?limit=20&query="+android.net.Uri.encode(staffName))).length())
+            // Assignment is owned by the exact teacher profile, not a direct
+            // Admin-root page. Follow the actual visible Back chain.
+            click("Zurück")
+            compose.waitUntil(30_000){compose.onAllNodesWithTag("staff-provision-confirmed-name").fetchSemanticsNodes().size==1}
+            compose.onNodeWithTag("staff-provision-confirmed-name").performScrollTo().assertIsDisplayed().assertTextContains(staffName,substring=true)
+            assertEquals(beforeFollow,array(request(assignmentPath)).toString())
+            click("Zurück")
+            val teacherTab=hasText("Lehrkräfte",substring=false) and hasClickAction() and isSelected()
+            compose.waitUntil(30_000){compose.onAllNodes(teacherTab).fetchSemanticsNodes().size==1}
+            compose.onNode(teacherTab).performScrollTo().assertIsDisplayed().assertIsSelected()
+            compose.onNodeWithTag("staff-provision-confirmed-name").assertDoesNotExist()
             click("Zurück")
             waitForText("Finanzen")
             openAccountMenu()

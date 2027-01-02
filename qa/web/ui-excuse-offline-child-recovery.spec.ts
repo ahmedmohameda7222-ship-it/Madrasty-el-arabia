@@ -52,7 +52,8 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
       {name:"madrasty-ui-locale",value:locale,url:localOrigin,sameSite:"Lax"},
     ]);
     const page=await context.newPage();
-    await page.routeWebSocket(/\/_next\/webpack-hmr(?:\?|$)/,socket=>socket.onMessage(()=>{}));
+    // Next 16 also uses /_next/hmr; isolate only these dev WebSocket paths.
+    await page.routeWebSocket(/\/_next\/(?:webpack-hmr|hmr)(?:\?|$)/,socket=>socket.onMessage(()=>{}));
     const posts:{child:string;key:string|undefined;body:unknown}[]=[];
     context.on("request",request=>{
       if(request.method()!=="POST")return;
