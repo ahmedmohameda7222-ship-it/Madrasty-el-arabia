@@ -7979,40 +7979,52 @@ class AuthenticatedJourneyTest {
             val suffix=java.util.UUID.randomUUID().toString().replace("-","").take(12)
             val staffName="QA Native Direct $suffix"
             val staffEmail=email("teacher-other").substringBefore(".")+".native-direct-$suffix@madrasty.invalid"
+            val filledStaffFields=mutableListOf<Triple<String,String?,Boolean>>()
+            fun staffField(label:String)=hasSetTextAction() and hasText(label,substring=false)
+            fun assertStaffField(label:String,value:String?,secret:Boolean){
+                val field=compose.onNode(staffField(label))
+                if(secret)field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+                else assertEquals(value,field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+            }
             fun fillStaff(label:String,value:String,secret:Boolean=false){
-                val target=hasSetTextAction() and hasText(label,substring=false)
+                val target=staffField(label)
                 compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
                 val field=compose.onNode(target)
-                // Use the signed user-facing field's actual touch target before
-                // text replacement, not a semantics-only edit of an unfocused window.
+                // Type through actual user-facing touch targets. Do not force
+                // the OS keyboard to close and reopen between every field.
                 field.performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
                 field.assertIsFocused()
                 if(secret)field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
                 field.performTextReplacement(value)
-                if(!secret)assertEquals(value,field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
-                try{
-                    awaitFocusedImeHidden()
-                    if(secret)field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
-                    else assertEquals(value,field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
-                }catch(problem:Throwable){
-                    val focused=compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().size
-                    var rootsSummary=""
-                    instrumentation.runOnMainSync{
-                        val roots=android.view.inspector.WindowInspector.getGlobalWindowViews()
-                        val own=roots.filter{it.context.packageName==context.packageName&&it.isAttachedToWindow&&it.isShown&&it.rootWindowInsets!=null}
-                        rootsSummary="roots="+roots.size+"; allWindowFocused="+roots.count{it.hasWindowFocus()}+
-                            "; ownFocused="+own.count{it.hasWindowFocus()}+"; ownHasFocusedView="+own.count{it.findFocus()!=null}
-                    }
-                    android.util.Log.e("MadrastyNativeQA","Staff editor IME: secretField=$secret; fieldFocused=$focused; "+rootsSummary)
-                    // No password field screenshot or credential value in logs.
-                    if(!secret)runCatching{captureProfile("admin-staff-ime-field-failure",fullWindow=true)}
-                    throw problem
-                }
+                assertStaffField(label,if(secret)null else value,secret)
+                // Never retain raw password in the diagnostic/verification list.
+                filledStaffFields.add(Triple(label,if(secret)null else value,secret))
             }
             fillStaff("Dienstlicher Name",staffName)
             fillStaff("Dienstliche E-Mail",staffEmail)
             fillStaff("Passwort",password,secret=true)
             fillStaff("Neues Passwort bestätigen",password,secret=true)
+            // Finish the continuous editing flow at the actual non-action title.
+            // An ordinary touch can return the Android app window from the IME;
+            // it cannot submit, navigate, dismiss a dialog or modify a field.
+            val editorTitle=hasText("Konto erstellen",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and !hasClickAction()
+            compose.waitUntil(30_000){compose.onAllNodes(editorTitle).fetchSemanticsNodes().size==1}
+            compose.onNode(editorTitle).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+            try{
+                awaitFocusedImeHidden()
+                filledStaffFields.forEach{(label,value,secret)->assertStaffField(label,value,secret)}
+            }catch(problem:Throwable){
+                var rootsSummary=""
+                instrumentation.runOnMainSync{
+                    val roots=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                    val own=roots.filter{it.context.packageName==context.packageName&&it.isAttachedToWindow&&it.isShown&&it.rootWindowInsets!=null}
+                    rootsSummary="roots="+roots.size+"; allWindowFocused="+roots.count{it.hasWindowFocus()}+
+                        "; ownFocused="+own.count{it.hasWindowFocus()}+"; ownHasFocusedView="+own.count{it.findFocus()!=null}
+                }
+                android.util.Log.e("MadrastyNativeQA","Staff editor final IME: "+rootsSummary)
+                // Password-field screenshot and credential values intentionally omitted.
+                throw problem
+            }
             clickWorkflowControl("staff-create-submit","Konto erstellen",scroll=true)
             compose.waitUntil(45_000){compose.onAllNodesWithTag("staff-create-submit").fetchSemanticsNodes().isEmpty()}
             val provisioned=array(request("/school/staff?limit=20&query="+android.net.Uri.encode(staffName)))

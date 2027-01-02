@@ -66,7 +66,11 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    const note=(event:string)=>trace.push(Math.round(performance.now()-started)+"ms "+event);
    const targetPath=(url:string)=>new URL(url).pathname===target.pathname;
    page.on("request",request=>{if(targetPath(request.url()))note("profile request "+request.resourceType());});
-   page.on("response",response=>{if(targetPath(response.url())){note("profile response "+response.status());if(response.status()>=500)failedProfileResponses.push(response.status());}});
+   page.on("response",response=>{if(targetPath(response.url())){
+    note("profile response "+response.status()+" "+(response.headers()["content-type"]?.startsWith("text/x-component")?"RSC":"other"));
+    if(response.status()>=500)failedProfileResponses.push(response.status());
+   }});
+   page.on("requestfinished",request=>{if(targetPath(request.url()))note("profile body complete");});
    page.on("requestfailed",request=>{if(targetPath(request.url()))note("profile transport failed");});
    page.on("framenavigated",frame=>{if(frame===page.mainFrame())note("route "+(targetPath(frame.url())?"profile":new URL(frame.url()).pathname==="/de/school/home"?"home":"other"));});
    page.on("console",message=>{if(/Fast Refresh.*full reload/i.test(message.text()))note("dev Fast Refresh full reload");});

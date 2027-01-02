@@ -161,13 +161,42 @@ class NativeAssessmentPublicationOwnerTest {
                 }
                 stage("exact-mark-zero-entry"){
                     val points=shown(field("Punkte") and isEnabled())
+                    points.performTouchInput{click()};points.assertIsFocused()
                     points.performTextReplacement("0");points.assertTextContains("0")
-                    // The focused decimal IME can cover physical coordinates of
-                    // the action. Activate the actual accessible enabled Save,
-                    // not a screen coordinate behind the IME; provider readback
-                    // below must still prove the precise score and pupil.
-                    val save=shown(button("Speichern") and hasClickAction() and isEnabled())
-                    save.assertIsEnabled().performClick()
+                    val saveControl=button("Speichern") and hasClickAction() and isEnabled()
+                    exact(saveControl).assertIsEnabled()
+                    // The exact enabled action existed in the failed run, but
+                    // the display assertion failed while the decimal IME occupied
+                    // the editor viewport. Close only this app's actual IME,
+                    // never send application Back or bypass the editor action.
+                    val ime=android.view.WindowInsets.Type.ime()
+                    val requests=java.util.IdentityHashMap<android.view.View,Long>()
+                    val fallbacks=java.util.Collections.newSetFromMap(java.util.IdentityHashMap<android.view.View,Boolean>())
+                    compose.waitUntil(15_000){
+                        var hidden=false
+                        instrumentation.runOnMainSync{
+                            val own=android.view.inspector.WindowInspector.getGlobalWindowViews().filter{
+                                it.isAttachedToWindow&&it.isShown&&it.windowToken!=null&&
+                                    it.context.packageName==context.packageName&&it.rootWindowInsets!=null
+                            }
+                            val focused=own.filter{it.hasWindowFocus()}
+                            fun visible(view:android.view.View)=view.rootWindowInsets?.let{it.isVisible(ime)||it.getInsets(ime).bottom>0}==true
+                            hidden=focused.isNotEmpty()&&focused.none(::visible)
+                            val owners=if(focused.isEmpty()&&own.size==1)own.filter(::visible) else focused.filter(::visible)
+                            for(owner in owners){
+                                val now=android.os.SystemClock.elapsedRealtime()
+                                val first=requests[owner]
+                                if(first==null){requests[owner]=now;owner.windowInsetsController?.hide(ime)}
+                                else if(now-first>=500&&fallbacks.add(owner))owner.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(owner.windowToken,0)
+                            }
+                        }
+                        hidden
+                    }
+                    shown(heading("Punktzahl erfassen") and hasText(target.getString("studentName"),substring=true))
+                    exact(field("Punkte") and isEnabled()).assertTextContains("0")
+                    stage("exact-mark-zero-save-visible"){
+                        shown(saveControl).assertIsEnabled().performTouchInput{click()}
+                    }
                 }
                 stage("exact-mark-zero-receipt"){shown(text("Punktzahl gespeichert."))}
                 val after=list(root()+"/marks?limit=30");val zero=after.single{it.getString("studentId")==child};assertEquals(0.0,zero.getDouble("score"),0.0);assertTrue(zero.isNull("publishedId"));assertTrue(zero.getBoolean("readyToPublish"));assertEquals(siblingRow.toString(),after.single{it.getString("studentId")==sibling}.toString())
