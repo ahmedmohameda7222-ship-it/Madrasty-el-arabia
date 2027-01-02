@@ -3282,19 +3282,39 @@ class AuthenticatedJourneyTest {
                 // Capability-only/root Admin intentionally starts without a staff
                 // record or personal display name. Populate the required name
                 // through the actual editor; do not fabricate a staff grant.
+                fun touchEditor(field:SemanticsNodeInteraction,value:String){
+                    field.performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                    field.assertIsFocused()
+                    field.performTextReplacement(value)
+                    assertEquals(value,field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+                }
                 if(before.isNull("displayName")||before.optString("displayName").isBlank()){
-                    compose.onNode(hasSetTextAction() and hasText("Name",substring=false))
-                        .performScrollTo().performTextReplacement("Synthetic QA administrator")
+                    touchEditor(compose.onNode(hasSetTextAction() and hasText("Name",substring=false)),"Synthetic QA administrator")
                 }
                 val phone=compose.onNode(hasSetTextAction() and hasText("Handynummer",substring=false))
-                phone.performScrollTo().performTextReplacement("+491700009991")
+                touchEditor(phone,"+491700009991")
+                // Recheck the live focused window through IME transitions,
+                // using actual touch focus before typing, not just semantics text.
+                // Assess the controls once the real keyboard is hidden.
+                phase="$principal hide Profile IME before cancel"
+                try{
+                    awaitFocusedImeHidden()
+                }catch(problem:Throwable){
+                    val focused=compose.onAllNodes(hasSetTextAction() and hasText("Handynummer",substring=false) and isFocused()).fetchSemanticsNodes().size
+                    var rootsSummary=""
+                    instrumentation.runOnMainSync{
+                        val roots=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                        val own=roots.filter{it.context.packageName==context.packageName&&it.isAttachedToWindow&&it.isShown&&it.rootWindowInsets!=null}
+                        rootsSummary="roots="+roots.size+"; allWindowFocused="+roots.count{it.hasWindowFocus()}+
+                            "; ownFocused="+own.count{it.hasWindowFocus()}+"; ownHasFocusedView="+own.count{it.findFocus()!=null}
+                    }
+                    android.util.Log.e("MadrastyNativeQA","Profile editor IME: fieldFocused=$focused; "+rootsSummary)
+                    runCatching{captureProfile("profile-"+principal+"-ime-cancel-failure",fullWindow=true)}
+                    throw problem
+                }
                 phone.assertTextContains("+491700009991")
                 compose.onNode(hasClickAction() and hasText("Abbrechen",substring=false)).assertIsDisplayed()
                 compose.onNode(hasClickAction() and hasText("Speichern",substring=false)).assertIsDisplayed()
-                // Recheck the live focused window through IME transitions, not only
-                // the first window observed before the real Cancel action.
-                phase="$principal hide Profile IME before cancel"
-                awaitFocusedImeHidden()
                 phase="$principal Profile cancel and keep"
                 click("Abbrechen")
                 try{
@@ -3341,7 +3361,7 @@ class AuthenticatedJourneyTest {
                 compose.waitUntil(30_000){compose.onAllNodesWithText("+491700009991",substring=true).fetchSemanticsNodes().isNotEmpty()}
                 click("Bearbeiten")
                 assertEquals("+491700009991",phone.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
-                phone.performScrollTo().performTextReplacement(previous)
+                touchEditor(phone,previous)
                 phase="$principal Profile confirm restoration save"
                 try{
                     tapProfileSave(previous)
@@ -7030,15 +7050,36 @@ class AuthenticatedJourneyTest {
             compose.onNodeWithText("Native private draft exam",substring=true).assertDoesNotExist()
             compose.onNodeWithText("16,5 / 20",substring=true).performScrollTo().assertIsDisplayed()
             openMonitorSection("students","Schüler")
-            clickMonitor(fixture.getString("monitorStudent"),true)
-            waitForText("Schülerprofil")
+            val targetName=fixture.getString("monitorStudent")
+            val monitorPupil=runBlocking(Dispatchers.Main.immediate){
+                val students=JSONObject(model.schoolRequest("/school/monitor/classes/$classroom")).getJSONObject("data").getJSONArray("students")
+                val target=(0 until students.length()).map(students::getJSONObject).single{it.getString("name")==targetName}
+                val id=target.getString("studentId")
+                val pupil=JSONObject(model.schoolRequest("/school/monitor/classes/$classroom/students/$id")).getJSONObject("data").getJSONObject("student")
+                assertEquals(id,pupil.getString("studentId"));assertEquals(classroom,pupil.getString("classId"));assertEquals(year,pupil.getString("yearId"));assertEquals(targetName,pupil.getString("name"))
+                pupil
+            }
+            clickMonitor(targetName,true)
+            // Actual read-only monitor uses Schülerakte, not the separate
+            // editable family admission Schülerprofil screen.
+            waitForText("Schülerakte")
+            val pupilHeading=hasText(de.madrasty.app.ui.isolate(monitorPupil.getString("name")),substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            compose.waitUntil(30_000){compose.onAllNodes(pupilHeading).fetchSemanticsNodes().size==1}
+            compose.onNode(pupilHeading).performScrollTo().assertIsDisplayed()
             openMonitorSection("exams","Prüfungen und Noten")
             compose.waitUntil(30_000){compose.onAllNodesWithText("Native official exam",substring=true).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithText("Native official exam",substring=true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("16,5 / 20",substring=true).performScrollTo().assertIsDisplayed()
             clickMonitor("Zurück")
-            compose.waitUntil(30_000){compose.onAllNodesWithText("Klasse A",substring=true).fetchSemanticsNodes().isNotEmpty()}
+            waitForText("Unterricht & Leistungen")
+            val currentClass=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/school/monitor/classes/$classroom")).getJSONObject("data").getJSONObject("classroom")}
+            assertEquals(classroom,currentClass.getString("classId"));assertEquals(year,currentClass.getString("yearId"))
+            val classHeading=hasText(de.madrasty.app.school.classLabel(currentClass,"de"),substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            compose.waitUntil(30_000){compose.onAllNodes(classHeading).fetchSemanticsNodes().size==1}
+            compose.onNode(classHeading).performScrollTo().assertIsDisplayed()
+            assertEquals(WorkspacePage.ClassMonitor(year,classroom),navigation.page)
             clickMonitor("Zurück")
+            compose.waitUntil(30_000){navigation.page==WorkspacePage.Tabs&&navigation.tab==SchoolTab.More}
             instrumentation.runOnMainSync{navigation.open(WorkspacePage.ClassMonitor(year,other))}
             compose.waitUntil(30_000){navigation.page==WorkspacePage.ClassMonitor(year,other)}
             openMonitorSection("exams","Prüfungen und Noten")
@@ -7179,9 +7220,32 @@ class AuthenticatedJourneyTest {
         }
         fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
         fun fill(label:String,value:String){
-            compose.waitUntil(30_000){compose.onAllNodes(hasSetTextAction() and hasText(label,substring=false)).fetchSemanticsNodes().size==1}
-            field(label).performScrollTo().performTextReplacement(value)
-            awaitFocusedImeHidden()
+            val target=hasSetTextAction() and hasText(label,substring=false)
+            compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            val input=field(label)
+            // Actual editor touch/focus first; semantics-only replacement
+            // previously left the isolated device's app window unfocused.
+            input.performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+            input.assertIsFocused()
+            input.performTextReplacement(value)
+            assertEquals(value,input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+            try{
+                awaitFocusedImeHidden()
+                assertEquals(value,input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+            }catch(problem:Throwable){
+                val focused=compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().size
+                var rootSummary=""
+                instrumentation.runOnMainSync{
+                    val roots=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                    val own=roots.filter{it.context.packageName==context.packageName&&it.isAttachedToWindow&&it.isShown&&it.rootWindowInsets!=null}
+                    rootSummary="roots="+roots.size+"; allWindowFocused="+roots.count{it.hasWindowFocus()}+
+                        "; ownFocused="+own.count{it.hasWindowFocus()}+"; ownHasFocusedView="+own.count{it.findFocus()!=null}
+                }
+                // Synthetic fixture only; log booleans/counts, never pupil or finance values.
+                android.util.Log.e("MadrastyNativeQA","Family invoice editor IME: fieldFocused=$focused; "+rootSummary)
+                runCatching{captureProfile("admin-family-invoice-ime-failure",fullWindow=true)}
+                throw problem
+            }
         }
         var originalSchedule:JSONObject?=null
         try{
@@ -7915,16 +7979,40 @@ class AuthenticatedJourneyTest {
             val suffix=java.util.UUID.randomUUID().toString().replace("-","").take(12)
             val staffName="QA Native Direct $suffix"
             val staffEmail=email("teacher-other").substringBefore(".")+".native-direct-$suffix@madrasty.invalid"
-            fun fillStaff(label:String,value:String){
+            fun fillStaff(label:String,value:String,secret:Boolean=false){
                 val target=hasSetTextAction() and hasText(label,substring=false)
                 compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
-                compose.onNode(target).performScrollTo().performTextReplacement(value)
-                awaitFocusedImeHidden()
+                val field=compose.onNode(target)
+                // Use the signed user-facing field's actual touch target before
+                // text replacement, not a semantics-only edit of an unfocused window.
+                field.performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+                field.assertIsFocused()
+                if(secret)field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+                field.performTextReplacement(value)
+                if(!secret)assertEquals(value,field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+                try{
+                    awaitFocusedImeHidden()
+                    if(secret)field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+                    else assertEquals(value,field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+                }catch(problem:Throwable){
+                    val focused=compose.onAllNodes(target and isFocused()).fetchSemanticsNodes().size
+                    var rootsSummary=""
+                    instrumentation.runOnMainSync{
+                        val roots=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                        val own=roots.filter{it.context.packageName==context.packageName&&it.isAttachedToWindow&&it.isShown&&it.rootWindowInsets!=null}
+                        rootsSummary="roots="+roots.size+"; allWindowFocused="+roots.count{it.hasWindowFocus()}+
+                            "; ownFocused="+own.count{it.hasWindowFocus()}+"; ownHasFocusedView="+own.count{it.findFocus()!=null}
+                    }
+                    android.util.Log.e("MadrastyNativeQA","Staff editor IME: secretField=$secret; fieldFocused=$focused; "+rootsSummary)
+                    // No password field screenshot or credential value in logs.
+                    if(!secret)runCatching{captureProfile("admin-staff-ime-field-failure",fullWindow=true)}
+                    throw problem
+                }
             }
             fillStaff("Dienstlicher Name",staffName)
             fillStaff("Dienstliche E-Mail",staffEmail)
-            fillStaff("Passwort",password)
-            fillStaff("Neues Passwort bestätigen",password)
+            fillStaff("Passwort",password,secret=true)
+            fillStaff("Neues Passwort bestätigen",password,secret=true)
             clickWorkflowControl("staff-create-submit","Konto erstellen",scroll=true)
             compose.waitUntil(45_000){compose.onAllNodesWithTag("staff-create-submit").fetchSemanticsNodes().isEmpty()}
             val provisioned=array(request("/school/staff?limit=20&query="+android.net.Uri.encode(staffName)))

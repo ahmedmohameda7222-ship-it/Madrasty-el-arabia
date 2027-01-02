@@ -308,7 +308,19 @@ test("offline reconciliation and installed service worker have independent brows
  const source=readFileSync("qa/web/attendance-offline.spec.ts","utf8");
  assert.match(source,/test\.describe\("live attendance reconciliation",/);
  assert.match(source,/test\.use\(\{serviceWorkers:"block"\}\)/);
- assert.match(source,/page\.routeWebSocket\([^\n]+webpack-hmr/);
+ const hmr=readFileSync("qa/support/offline-hmr.ts","utf8");
+ const excuse=readFileSync("qa/web/ui-excuse-offline-child-recovery.spec.ts","utf8");
+ for(const lane of [source,excuse]){
+  assert.match(lane,/if\(!performanceProduction\)await isolateOfflineDevHotReload\(page,\(\)=>intentionalOffline\)/);
+  assert.match(lane,/intentionalOffline=true;\s*await context\.setOffline\(true\)/);
+  assert.match(lane,/await context\.setOffline\(false\);\s*intentionalOffline=false;/);
+ }
+ assert.match(source,/form\.auth-form[\s\S]*?aria-busy","false"[\s\S]*?input\[name="password"\][\s\S]*?toBeEnabled/);
+ assert.match(hmr,/page\.routeWebSocket\([^\n]+webpack-hmr\|hmr/);
+ assert.match(hmr,/const server=socket\.connectToServer\(\);[\s\S]*?server\.onMessage\(message=>\{/);
+ assert.match(hmr,/if\(offline\(\)&&typeof message==="string"\)\{[\s\S]*?reloadMessages\.has\(event\.type\)&&\s*\!\("errors" in event&&Array\.isArray\(event\.errors\)&&event\.errors\.length>0\)\)return;\s*\}\s*socket\.send\(message\);/);
+ assert.match(hmr,/reloadMessages=new Set\(\["built","sync","reloadPage","serverComponentChanges","staticParamsChanged","addedPage","removedPage","turbopack-message"\]\)/);
+ assert.doesNotMatch(hmr,/socket\.onMessage\(|server\.close\(|socket\.close\(/);
  assert.match(source,/page\.on\("request",observeFocusRead\)[\s\S]*?dispatchEvent\(new Event\("focus"\)\)[\s\S]*?page\.off\("request",observeFocusRead\)/);
  assert.match(source,/expect\(triggeredReads,"dirty offline draft blocks automatic focus refresh"\)\.toHaveLength\(0\)/);
  assert.match(source,/await context\.setOffline\(false\);[\s\S]*?await expect\.poll[\s\S]*?\.toBe\("present"\)/);
